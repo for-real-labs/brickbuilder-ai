@@ -1,6 +1,7 @@
 """Order measured stud joints in their own mounting direction, including sideways covers."""
 
 from collections import defaultdict
+from itertools import permutations
 from math import dist, hypot
 
 
@@ -9,7 +10,9 @@ class BlockedStudPlacement(ValueError):
 
 
 class StudMounts:
-    def __init__(self, count, studs):
+    def __init__(self, count, studs, underside_clear=None):
+        self.underside_clear = underside_clear
+        self.overhead = defaultdict(set)
         self.motion = [defaultdict(set) for _ in range(count)]
         self.supports = [set() for _ in range(count)]
         faces = defaultdict(set)
@@ -21,12 +24,21 @@ class StudMounts:
             self.motion[stud][receiver].add(direction)
             self.motion[receiver][stud].add(tuple(-v for v in direction))
             faces[receiver, direction].add(stud)
-        for (receiver, _), backing in faces.items():
+        for (receiver, axis), backing in faces.items():
             if len(backing) > 1:
-                self.supports[receiver].update(backing)
+                if underside_clear is not None and axis == (0, -1, 0):
+                    for part in backing:
+                        self.overhead[part].add(receiver)
+                else:
+                    self.supports[receiver].update(backing)
 
     def can_seat(self, group, placed, incoming=()):
         """All engaged studs across the moving assembly's boundary must slide the same way."""
+        if self.underside_clear is not None:
+            fixed = placed.union(incoming)
+            if any(fixed.intersection(self.overhead.get(part, ())) for part in group):
+                if not all(self.underside_clear(part, fixed) for part in group):
+                    return False
         directions = (axis for part in group for other, axes in self.motion[part].items()
                       if other in placed or other in incoming for axis in axes)
         first = next(directions, None)
@@ -43,11 +55,16 @@ class StudMounts:
         # The individual backing pieces must also seat on the loose cover in order.
         if loose and (neighbors[cap] & placed) - self.motion[cap].keys():
             return None
-        bench = {cap}
-        for part in sorted(loose):
-            if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
-                return None
-            bench.add(part)
+        for backing in permutations(sorted(loose)):
+            bench = {cap}
+            for part in backing:
+                if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
+                    break
+                bench.add(part)
+            else:
+                break
+        else:
+            return None
         if not self.can_seat(bench, placed):
             return None
         # A loose backing may also need a bracket that mounts in another direction.
@@ -55,7 +72,16 @@ class StudMounts:
         adjacent = {other for part in bench for other in self.motion[part] if other not in bench and other not in placed}
         if any(not self.can_seat((other,), placed, bench) for other in adjacent):
             return None
-        return bench
+        if self.underside_clear is not None:
+            # An axle can block the upward path of a still-loose carrier even when
+            # the axle has no studs of its own.
+            fixed = placed | bench
+            for part, covers in self.overhead.items():
+                if part not in fixed and not covers.isdisjoint(fixed):
+                    obstacles = fixed if covers & bench else bench
+                    if not self.underside_clear(part, obstacles):
+                        return None
+        return backing
 
     def verify(self, order, groups, neighbors, foundation, cap_last=()):
         """Replay each printed assembly at the bench, then seat it on the preceding model."""
@@ -106,12 +132,12 @@ class StudMounts:
                     continue
                 if placed and cap not in foundation and not neighbors[cap] & placed:
                     continue
-                group = self.group_for(cap, placed, neighbors, foundation, limit)
-                if group is None:
+                backing = self.group_for(cap, placed, neighbors, foundation, limit)
+                if backing is None:
                     continue
                 # Check the older upright-stack and axle rules in connected order, with
                 # the cap holding its backing. Export the backing first in the bench step.
-                backing = sorted(group - {cap})
+                group = {cap, *backing}
                 seated = placed.copy() if backing else placed
                 for part in [cap, *backing]:
                     if blocked(part, seated):

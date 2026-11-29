@@ -7,6 +7,7 @@
 # Modified by BrickBuilder, 2026-11-27: definition() also accepts a part whose exact geometry differs
 # from the measured one when its size and its holes match what was recorded (``data/technic-sizes.json``),
 # so a release of the parts library that redraws a part's outline does not turn its checks off.
+# Modified by BrickBuilder, 2026-11-29: restrict port comparisons to nearby measured spans.
 """Reviewed Technic interfaces and seating, independent of mechanism simulation.
 
 The registry replaces only mechanical features on measured, fingerprinted parts.
@@ -205,22 +206,42 @@ def fit(first, second):
                 friction=male.profile.friction)
 
 
+def nearby_ports(inspection):
+    """Pairs of occurrences whose measured ports could share any shaft span."""
+    spans = []
+    for item in inspection.occurrences:
+        ports = [p for p in item.connections if managed(p)]
+        if not ports:
+            continue
+        ends = np.array([jsonable(p.position + p.axis * (sign * p.length / 2))
+                         for p in ports for sign in (-1, 1)])
+        # Almost-parallel bores are projected onto the shaft during seating review.
+        # Allow for the largest sideways projection permitted by its .9999 threshold.
+        pad = TOL + max(p.length for p in ports) * .015
+        spans.append((item, ports, ends.min(axis=0) - pad, ends.max(axis=0) + pad))
+    spans.sort(key=lambda span: span[2][0])
+    for i, (a, first, low, high) in enumerate(spans):
+        for j in range(i + 1, len(spans)):
+            b, second, other_low, other_high = spans[j]
+            if other_low[0] > high[0]:
+                break
+            if (low[1] <= other_high[1] and other_low[1] <= high[1]
+                    and low[2] <= other_high[2] and other_low[2] <= high[2]):
+                yield a, first, b, second
+
+
 def contacts(inspection):
     """Only reviewed port pairs; other connection families are handled upstream."""
-    items = inspection.occurrences
-    for i, first in enumerate(items):
-        for second in items[i+1:]:
-            for a in first.connections:
-                if not managed(a):
+    for first, ports, second, others in nearby_ports(inspection):
+        for a in ports:
+            for b in others:
+                details = fit(a, b)
+                if details is None:
                     continue
-                for b in second.connections:
-                    details = fit(a, b)
-                    if details is None:
-                        continue
-                    male = a if a.kind in MALE else b
-                    yield ConnectionContact(first, second, a, b, connection_residual(a, b),
-                        Status.POTENTIAL if male.kind is Kind.PIN and details['engagement'] < male.length-TOL
-                        else Status.CONFIRMED)
+                male = a if a.kind in MALE else b
+                yield ConnectionContact(first, second, a, b, connection_residual(a, b),
+                    Status.POTENTIAL if male.kind is Kind.PIN and details['engagement'] < male.length-TOL
+                    else Status.CONFIRMED)
 
 
 def endpoints(contact):

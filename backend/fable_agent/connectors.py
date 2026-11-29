@@ -33,9 +33,6 @@ SEATED = 2.0  # LDU between two seat connectors that still counts as seated: mod
 RIM_PLAY = 1.0  # LDU a rim's seat may differ from the rims a tyre is sold on
 AXLE_RADIUS = 6.0  # LDU
 ON_LINE = 0.5  # LDU a hole's centre may be off the line of the axle through it
-# The seating review compares every measured Technic part with every other. 300 take about three
-# seconds; past that a build is told its Technic seating was not reviewed.
-TECHNIC_LIMIT = 300
 
 
 @dataclass(frozen=True)
@@ -54,13 +51,23 @@ class ConnectorFindings:
     technic: list[TechnicFinding] = field(default_factory=list)
     reviewed: int = 0  # placements that have a connector other than a stud
     unreviewed: int = 0  # Technic placements whose geometry is not the one their connectors were measured on
-    technic_unchecked: int = 0  # measured Technic placements, when there are too many to review their seating
     skipped: str = ""  # why nothing was measured, when nothing was
     # What sits on each measured axle: axle -> (place along the axle in LDU, the part there).
     shafts: dict[int, list[tuple[float, int]]] = field(default_factory=dict)
     _features: dict[int, tuple] = field(default_factory=dict, repr=False)
     _bounds: dict[int, tuple] = field(default_factory=dict, repr=False)  # low and high corner, model space
     _library: ConnectorLibrary | None = field(default=None, repr=False)  # to look up the rims a tyre is sold on
+
+    def allows_stud_contact(self, receiver, placement, axis) -> bool:
+        """A wheel spoke or door handle inside a coarse box can miss every socket on the part."""
+        if receiver not in self._features or self._library is None:
+            return True
+        axes = self._library.stud_axes(placement.part)
+        if not axes:
+            return True
+        matrix = np.array(placement.matrix).reshape(3, 3)
+        local = np.asarray(axis) @ matrix
+        return any(abs(local @ direction) > 0.999 for direction in axes)
 
     def misfit(self, first: int, second: int) -> str | None:
         """Why two placements that are not joined cannot be, or None when the data cannot say.
@@ -173,6 +180,7 @@ class ConnectorLibrary:
         self._cache = Path(cache_dir) / "connectors"
         self.shadow = shadow
         self._local: dict[str, tuple | None] = {}
+        self._stud_axes: dict[str, set] = {}
 
     @cached_property
     def parts(self):
@@ -187,6 +195,17 @@ class ConnectorLibrary:
         if part not in self._local:
             self._local[part] = self._read(part)
         return self._local[part]
+
+    def stud_axes(self, part):
+        from ldraw.connection_types import ConnectionKind as Kind, CylindricalProfile
+        # Include shallow wing cavities and through holes that can accept a stud. A
+        # partial data record with no candidate receptacle leaves the shape test alone.
+        if part not in self._stud_axes:
+            self._stud_axes[part] = {
+                (f.axis.x, f.axis.y, f.axis.z) for f in self.parts.geometry(part).connections
+                if f.kind in (Kind.STUD_RECEPTACLE, Kind.PIN_HOLE) and isinstance(f.profile, CylindricalProfile)
+                and any(abs(section.radius - 6) < 0.1 for section in f.profile.sections)}
+        return self._stud_axes[part]
 
     def _read(self, part: str) -> tuple | None:
         from ldraw.connection_types import ConnectionKind as Kind
@@ -211,7 +230,7 @@ class ConnectorReview:
         self._library = library
 
     def review(self, placements: list[Placement]) -> ConnectorFindings:
-        """Never raises: a build the connector data cannot read is measured the old way."""
+        """Return a diagnostic on a library failure so the publication review can reject the draft."""
         try:
             return self._review(placements)
         except Exception as exc:  # third-party parsing of a third-party library
@@ -232,7 +251,8 @@ class ConnectorReview:
                                          np.array([item.bounds.max.x, item.bounds.max.y, item.bounds.max.z]))
                             for item in inspection.occurrences}
         studs = (Kind.STUD, Kind.STUD_RECEPTACLE)
-        for contact in connection_contacts(inspection):
+        contacts = connection_contacts(inspection)
+        for contact in contacts:
             if contact.first.kind in studs or contact.second.kind in studs:
                 continue
             a, b = contact.first_occurrence.index, contact.second_occurrence.index
@@ -242,11 +262,8 @@ class ConnectorReview:
                 if shaft.kind is Kind.AXLE:  # a measured part seated on a measured axle
                     findings.shafts.setdefault(male.index, []).append((_station(hole, shaft),
                                                                         receiver.index))
-        measured = sum(1 for item in inspection.occurrences if any(managed(f) for f in item.connections))
-        if measured > TECHNIC_LIMIT:
-            findings.technic_unchecked = measured
-        elif measured:
-            findings.technic = self._technic(inspection)
+        if any(managed(f) for item in inspection.occurrences for f in item.connections):
+            findings.technic = self._technic(inspection, contacts)
             for axle, other, station in self._on_measured_axles(inspection):
                 findings.joints.add((min(axle, other), max(axle, other)))
                 findings.shafts.setdefault(axle, []).append((station, other))
@@ -327,12 +344,12 @@ class ConnectorReview:
         return [(axle, other, station) for (axle, other), station in found.items()]
 
     @staticmethod
-    def _technic(inspection) -> list[TechnicFinding]:
+    def _technic(inspection, contacts) -> list[TechnicFinding]:
         from .toolkit.technic_review import review_inspection
         advisory = {"technic.axial_retention", "technic.bearing_rotation", "technic.pivot_support",
                     "technic.unbraced_loop"}
         found = []
-        for item in review_inspection(inspection)["diagnostics"]:
+        for item in review_inspection(inspection, found=contacts)["diagnostics"]:
             error = item["severity"] == "error" and item["code"] != "technic.mechanism_scope"
             if not error and item["code"] not in advisory:
                 continue

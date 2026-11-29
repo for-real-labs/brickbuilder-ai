@@ -161,6 +161,27 @@ def test_an_overlap_declared_intended_is_still_an_error_when_solid_plastic_meets
     assert "3001 Red at x=0 y=2 z=0" in report.errors[0].message and report.plan is None
 
 
+def test_duplicate_unprofiled_parts_are_rejected_even_across_colors_and_modules(tmp_path):
+    from fable_agent.kit import yaw_matrix
+    world = World(tmp_path, assembly=True)
+    turn = yaw_matrix(17)
+    first = Placement("3039", 0, (0, 0, 0), turn, "left", allow_overlap=True)
+    same = Placement("3039", 4, (0, 0.0000001, 0), turn, "right", allow_overlap=True)
+    report = world.checker.check(Build([first, same]))
+    assert report.plan is None
+    assert [issue.placements for issue in report.errors if issue.kind == "duplicate"] == [(0, 1)]
+
+
+def test_a_failed_connector_review_blocks_publication(tmp_path):
+    from fable_agent.connectors import ConnectorLibrary, ConnectorReview
+    world = World(tmp_path, assembly=True)
+    kit = world.kit()
+    kit.place("3001", "Red", 0, 0, 0)
+    world.checker._assembly._connectors = ConnectorReview(ConnectorLibrary(tmp_path / "missing", tmp_path))
+    report = world.checker.check(kit.build)
+    assert report.plan is None and "connector" in kinds(report.errors)
+
+
 def test_a_part_turned_off_the_grid_is_checked_for_solid_plastic(tmp_path):
     world = World(tmp_path, assembly=True)
     kit = world.kit()
@@ -353,8 +374,7 @@ def test_every_wheel_the_helper_mounts_is_measured_on_the_real_parts():
             declared = {(min(a, b), max(a, b)) for a, b, _ in kit.build.links}
             measured = review.measure(placed)
             unmeasured = {(placed[a].part, placed[b].part) for a, b in declared - measured.fits}
-            # Only the trolley wheel, which clips into its holder, is taken on the helper's word.
-            assert unmeasured <= {("2655", "2496")}, (style, width, unmeasured)
+            assert not unmeasured, (style, width, unmeasured)
             # Nothing the helper mounts is called a misfit by the connector data.
             assert not measured.refuted and not measured.connectors.unseated(), (style, width)
 
@@ -413,6 +433,24 @@ def test_a_technic_pin_must_lie_in_a_hole_of_the_part_it_is_joined_to(tmp_path):
                              for note in seated.notes)
     beside = pinned(tmp_path / "off", lift=6)  # still touching the brick, but above the hole
     assert kinds(beside.errors) == ["joint"] and "in none of the other part's holes" in beside.errors[0].message
+
+
+def test_a_side_touch_cannot_hold_a_declared_piece_in_the_air(tmp_path):
+    world = World(tmp_path, assembly=True)
+    kit = world.kit()
+    kit.place("3005", "Red", 0, 0, 0)
+    post = kit.place("3005", "Red", 0, 3, 0)
+    sign = kit.place("3005", "White", 1, 3, 0)
+    kit.connect(post, sign, "hang from the smooth side")
+    report = world.checker.check(kit.build)
+    assert report.plan is None and any(sign in issue.placements for issue in report.errors)
+
+
+def test_a_declared_support_needs_contact_below_its_footprint():
+    upper = [(0, 0, 0, 10, 8, 10)]
+    assert SequencePlanner._rests_on(upper, [(0, 8, 0, 10, 16, 10)])
+    assert not SequencePlanner._rests_on(upper, [(10, 8, 0, 20, 16, 10)])
+    assert not SequencePlanner._rests_on(upper, [(0, 10, 0, 10, 18, 10)])
 
 
 def test_a_joint_the_library_cannot_name_is_checked_for_touching_and_counted(tmp_path):
@@ -645,6 +683,39 @@ def test_truck_deck_cuts_into_the_old_wheels_and_clears_the_wider_axle(tmp_path)
         assert any(issue.kind == "material" for issue in report.errors) is expected
 
 
+def test_bevelled_axle_is_measured_tip_to_tip_and_an_open_barrel_is_not_an_axle(tmp_path):
+    barrel = "1 16 87.5 0 0 0 -175 0 1 0 0 0 0 1 axlehol8.dat"
+    left = "1 16 -90 0 0 0 1 0 1 0 0 0 0 -1 axleend2.dat"
+    right = "1 16 90 0 0 0 -1 0 1 0 0 0 0 1 axleend2.dat"
+    parts = {name: "\n".join(["0 Test part", *refs]) + "\n" for name, refs in
+             {"shaft": [left, barrel, right], "open": [barrel, right],
+              "offset": [left.replace("-90 0 0", "-90 3 0"), barrel, right]}.items()}
+    world = World(tmp_path, extra=parts)
+    shaft, = world.library.ports("shaft")
+    assert shaft.kind == "axle" and shaft.length == 180 and shaft.position == (90, 0, 0)
+    assert world.library.ports("open") == world.library.ports("offset") == ()
+
+
+def test_shaped_axle_must_reach_the_far_edge_of_a_bearing(tmp_path):
+    from fable_agent.fits import FitFinder
+    world = World(tmp_path, extra={
+        "shaft": "0 Axle\n1 16 0 0 0 1 0 0 0 40 0 0 0 1 axle.dat\n",
+        "bearing": "0 Bearing\n1 16 0 0 0 1 0 0 0 20 0 0 0 1 axlehole.dat\n",
+    })
+    finder = FitFinder(world.library)
+    shaft = Placement("shaft", 0, (0, 0, 0), IDENTITY)
+    assert finder.find([shaft, Placement("bearing", 0, (0, 20, 0), IDENTITY)]) == {(0, 1)}
+    assert not finder.find([shaft, Placement("bearing", 0, (0, 30, 0), IDENTITY)])
+
+
+def test_placing_a_backing_from_below_requires_a_clear_path_past_every_built_part():
+    boxes = {0: [(0, 0, 0, 20, 8, 20)], 1: [(0, -8, 0, 20, 0, 20)],
+             2: [(19, 60, 19, 40, 68, 40)], 3: [(20, 8, 0, 40, 16, 20)]}
+    assert SequencePlanner._clear_below(0, {1, 3}, boxes)
+    assert not SequencePlanner._clear_below(0, {1, 2}, boxes)
+    assert not SequencePlanner._clear_below(0, {4}, boxes)
+
+
 def test_through_axle_bricks_get_an_earlier_instruction_step_than_either_wheel(tmp_path):
     from fable_agent_support import HELPER_PARTS
     from fable_agent.assembly import AssemblyReview
@@ -722,3 +793,13 @@ def test_a_bench_cover_cannot_trap_a_future_right_angle_mount():
     order, groups = mounts.arrange(list(range(6)), neighbors, {0}, 5, lambda *_: set(), lambda _: {})
     assert order == [0, 1, 2, 5, 4, 3]
     assert groups == {}
+
+
+def test_a_recessed_backing_plate_can_be_seated_at_the_bench_before_the_mudguard():
+    from fable_agent.stud_order import StudMounts
+    up = (0, -1, 0)
+    # The cap (3) spans a built support (0), a mudguard (1) and its recessed plate (2).
+    mounts = StudMounts(4, [(0, 3, up), (1, 3, up), (2, 3, up), (1, 2, up)])
+    neighbors = [set(edges) for edges in mounts.motion]
+    order, groups = mounts.arrange([0, 3, 1, 2], neighbors, {0}, 5, lambda *_: set(), lambda _: {})
+    assert order == [0, 2, 1, 3] and groups == {1: 3}

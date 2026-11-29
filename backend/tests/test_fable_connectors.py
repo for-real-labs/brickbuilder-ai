@@ -1,6 +1,7 @@
 """Joints from connector data, Technic seating and the wheel review of the v2 methods."""
 
 import importlib.util
+import os
 from pathlib import Path
 
 import numpy as np
@@ -172,11 +173,14 @@ def test_what_sits_along_a_measured_axle_is_recorded_for_the_building_order(revi
 
 
 @real_parts
-def test_a_build_with_too_many_technic_parts_is_told_its_seating_was_not_reviewed(review, monkeypatch):
-    from fable_agent import connectors
-    monkeypatch.setattr(connectors, "TECHNIC_LIMIT", 2)
-    found = review.review([placed("3700"), placed("3700", (0, 0, 20)), placed("2780", (0, 10, 14), X_ONTO_Z)])
-    assert found.technic_unchecked == 3 and not found.technic
+def test_seating_and_shaft_order_are_reviewed_above_300_technic_parts(review):
+    bricks = [placed("3700", (i * 100, 0, 0)) for i in range(300)]
+    found = review.review([*bricks, placed("32062", (0, 10, 14), X_ONTO_Z),
+                           placed("32062", (100, 10, 10), X_ONTO_Z)])
+    assert found.reviewed == 302
+    assert any(item.code == "technic.invalid_seating" and item.placements == (300, 0)
+               for item in found.technic)
+    assert {part for _, part in found.shafts[301]} == {1}
 
 
 @real_parts
@@ -328,3 +332,23 @@ def test_saved_truck_rims_are_outside_the_bricks_even_when_connector_anchors_coi
     measured = bench.checker._assembly.measure(parts)
     stations = {part: at for at, part in measured.connectors.shafts[0]}
     assert stations[1] < stations[3] < stations[4] < stations[2]
+
+
+@real_parts
+def test_original_nova_caddy_refuses_the_unmounted_motor_drive(bench):
+    from ldraw import parse_model_result
+
+    source = os.environ.get("NOVA_CADDY_FIXTURE")
+    if not source:
+        pytest.skip("requires the pinned Nova caddy model")
+    path = Path(source)
+    model = parse_model_result(path.read_text(), name=path.name, source=str(path),
+                               parts=bench.checker._assembly._connectors._library.parts).model
+    build = Build([Placement(p.part_code.lower(), p.colour.code, (p.position.x, p.position.y, p.position.z),
+                             tuple(value for row in p.matrix.rows for value in row))
+                   for p in model.iter_occurrences()])
+    assert len(build.placements) == 258
+    report = bench.checker.check(build)
+    assert report.plan is None
+    assert [issue.placements for issue in report.errors if issue.kind == "floating"] == [(232, 233)]
+    assert [build.placements[i].part for i in (232, 233)] == ["4716", "4519"]
