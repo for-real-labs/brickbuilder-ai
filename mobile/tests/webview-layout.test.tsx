@@ -51,6 +51,19 @@ describe('native shell layout', () => {
     expect(openURL).toHaveBeenCalledWith('https://github.com/for-real-labs');
   });
 
+  it.each([
+    ['https://www.facebook.com/sharer/sharer.php', 'u'],
+    ['https://twitter.com/intent/tweet', 'url'],
+  ])('hands off model sharing at %s to iOS with the full link', (destination, parameter) => {
+    platform.OS = 'ios';
+    openURL.mockClear();
+    const webView = elements(BrickBuilderWebView()).find(element => element.type === 'WebView')!.props as WebViewProps;
+    const url = new URL(destination);
+    url.searchParams.set(parameter, 'https://brickbuilder.ai/?id=shared-model&card=4&ref=sender');
+    webView.onOpenWindow!({ nativeEvent: { targetUrl: url.href } } as Parameters<NonNullable<WebViewProps['onOpenWindow']>>[0]);
+    expect(openURL).toHaveBeenCalledExactlyOnceWith(url.href);
+  });
+
   it.each(['ios', 'android'])('preserves navigation and safe areas on %s, with no iOS toolbar', os => {
     platform.OS = os;
     const tree = elements(BrickBuilderWebView());
