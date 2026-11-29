@@ -39,6 +39,28 @@ jobs:
           enable-cache: true
       - run: uv run --group dev pytest --cov=src --cov-report=term-missing --cov-fail-under=29
 
+  pip-physical-regressions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Load the official parts library used by production
+        run: |
+          curl --fail --location --retry 3 https://library.ldraw.org/library/updates/complete.zip -o "$RUNNER_TEMP/ldraw.zip"
+          unzip -q "$RUNNER_TEMP/ldraw.zip" -d "$RUNNER_TEMP"
+          test -s "$RUNNER_TEMP/ldraw/LDConfig.ldr"
+          echo "LDRAW_DIR=$RUNNER_TEMP/ldraw" >> "$GITHUB_ENV"
+      - name: Check assembly, vehicle and wheel regressions with real geometry
+        run: >-
+          uv run --group dev pytest -q tests/test_fable_assembly.py tests/test_fable_connectors.py
+          tests/test_fable_helpers_real.py::test_truck_instructions_install_both_axle_bricks_before_the_wheels
+          tests/test_fable_helpers_real.py::test_truck_tyres_clear_the_deck_and_still_fit_the_axle
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

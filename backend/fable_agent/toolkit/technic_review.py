@@ -5,6 +5,7 @@
 # root of this repository and NOTICE.md in this folder. There is NO WARRANTY.
 # Modified by BrickBuilder, 2026-11-26: the structure-contract entry points (contract_check, review_structure) and
 # their imports were left out; review_inspection is unchanged.
+# Modified by BrickBuilder, 2026-11-29: inspect nearby spans and reuse measured contacts.
 """Conservative structural review of curated joints, required mounts and bracing."""
 from __future__ import annotations
 
@@ -17,12 +18,12 @@ import numpy as np
 from .common import jsonable
 from .connection_adapter import connection_contacts
 from .technic import (definition, canonical, registry, managed, endpoints, fit,
-                      conflicts, Kind, MALE, HOLES, TOL)
+                      conflicts, nearby_ports, Kind, MALE, HOLES, TOL)
 
 MECHANISMS = re.compile(r'\b(gear|differential|universal joint|motor|actuator|pneumatic|shock absorber|steering)\b', re.I)
 
 
-def review_inspection(inspection, *, contract=None, seating_only=False):
+def review_inspection(inspection, *, contract=None, seating_only=False, found=None):
     contract = contract or {}
     diagnostics = []
 
@@ -47,7 +48,8 @@ def review_inspection(inspection, *, contract=None, seating_only=False):
               'error' if contract.get('require_rigid') else 'warning')
     if mechanism_parts:
         issue('technic.mechanism_scope', 'This check is for fixed structures. Use mechanism studies for moving assemblies; their function is outside structural review.', mechanism_parts, 'error')
-    found = connection_contacts(inspection)
+    if found is None:
+        found = connection_contacts(inspection)
     joints, male_spans, shaft_contacts, member_links = [], defaultdict(list), defaultdict(list), defaultdict(list)
     tech = [c for c in found if managed(c.first) and managed(c.second)]
     for c in tech:
@@ -75,16 +77,17 @@ def review_inspection(inspection, *, contract=None, seating_only=False):
 
     valid_pairs = {tuple(sorted((c.first_occurrence.index, c.second_occurrence.index))) for c in tech}
     # Diagnose almost-mates without interpreting every nearby bounding box as a hole.
-    for i, a in items.items():
-        for j, b in items.items():
-            if i == j or tuple(sorted((i, j))) in valid_pairs:
-                continue
+    for first, ports, second, others in nearby_ports(inspection):
+        if tuple(sorted((first.index, second.index))) in valid_pairs:
+            continue
+        for a, males, b, holes in ((first, ports, second, others), (second, others, first, ports)):
+            i, j = a.index, b.index
             close, short_shafts = [], []
-            for male in a.connections:
-                if not managed(male) or male.kind not in MALE:
+            for male in males:
+                if male.kind not in MALE:
                     continue
-                for hole in b.connections:
-                    if not managed(hole) or hole.kind not in HOLES:
+                for hole in holes:
+                    if hole.kind not in HOLES:
                         continue
                     delta = hole.position-male.position
                     along = delta.dot(male.axis)

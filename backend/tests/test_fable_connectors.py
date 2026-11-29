@@ -172,11 +172,14 @@ def test_what_sits_along_a_measured_axle_is_recorded_for_the_building_order(revi
 
 
 @real_parts
-def test_a_build_with_too_many_technic_parts_is_told_its_seating_was_not_reviewed(review, monkeypatch):
-    from fable_agent import connectors
-    monkeypatch.setattr(connectors, "TECHNIC_LIMIT", 2)
-    found = review.review([placed("3700"), placed("3700", (0, 0, 20)), placed("2780", (0, 10, 14), X_ONTO_Z)])
-    assert found.technic_unchecked == 3 and not found.technic
+def test_seating_and_shaft_order_are_reviewed_above_300_technic_parts(review):
+    bricks = [placed("3700", (i * 100, 0, 0)) for i in range(300)]
+    found = review.review([*bricks, placed("32062", (0, 10, 14), X_ONTO_Z),
+                           placed("32062", (100, 10, 10), X_ONTO_Z)])
+    assert found.reviewed == 302
+    assert any(item.code == "technic.invalid_seating" and item.placements == (300, 0)
+               for item in found.technic)
+    assert {part for _, part in found.shafts[301]} == {1}
 
 
 @real_parts

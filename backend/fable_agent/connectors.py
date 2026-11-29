@@ -33,9 +33,6 @@ SEATED = 2.0  # LDU between two seat connectors that still counts as seated: mod
 RIM_PLAY = 1.0  # LDU a rim's seat may differ from the rims a tyre is sold on
 AXLE_RADIUS = 6.0  # LDU
 ON_LINE = 0.5  # LDU a hole's centre may be off the line of the axle through it
-# The seating review compares every measured Technic part with every other. 300 take about three
-# seconds; past that a build is told its Technic seating was not reviewed.
-TECHNIC_LIMIT = 300
 
 
 @dataclass(frozen=True)
@@ -54,7 +51,6 @@ class ConnectorFindings:
     technic: list[TechnicFinding] = field(default_factory=list)
     reviewed: int = 0  # placements that have a connector other than a stud
     unreviewed: int = 0  # Technic placements whose geometry is not the one their connectors were measured on
-    technic_unchecked: int = 0  # measured Technic placements, when there are too many to review their seating
     skipped: str = ""  # why nothing was measured, when nothing was
     # What sits on each measured axle: axle -> (place along the axle in LDU, the part there).
     shafts: dict[int, list[tuple[float, int]]] = field(default_factory=dict)
@@ -211,7 +207,7 @@ class ConnectorReview:
         self._library = library
 
     def review(self, placements: list[Placement]) -> ConnectorFindings:
-        """Never raises: a build the connector data cannot read is measured the old way."""
+        """Return a diagnostic on a library failure so the publication review can reject the draft."""
         try:
             return self._review(placements)
         except Exception as exc:  # third-party parsing of a third-party library
@@ -232,7 +228,8 @@ class ConnectorReview:
                                          np.array([item.bounds.max.x, item.bounds.max.y, item.bounds.max.z]))
                             for item in inspection.occurrences}
         studs = (Kind.STUD, Kind.STUD_RECEPTACLE)
-        for contact in connection_contacts(inspection):
+        contacts = connection_contacts(inspection)
+        for contact in contacts:
             if contact.first.kind in studs or contact.second.kind in studs:
                 continue
             a, b = contact.first_occurrence.index, contact.second_occurrence.index
@@ -242,11 +239,8 @@ class ConnectorReview:
                 if shaft.kind is Kind.AXLE:  # a measured part seated on a measured axle
                     findings.shafts.setdefault(male.index, []).append((_station(hole, shaft),
                                                                         receiver.index))
-        measured = sum(1 for item in inspection.occurrences if any(managed(f) for f in item.connections))
-        if measured > TECHNIC_LIMIT:
-            findings.technic_unchecked = measured
-        elif measured:
-            findings.technic = self._technic(inspection)
+        if any(managed(f) for item in inspection.occurrences for f in item.connections):
+            findings.technic = self._technic(inspection, contacts)
             for axle, other, station in self._on_measured_axles(inspection):
                 findings.joints.add((min(axle, other), max(axle, other)))
                 findings.shafts.setdefault(axle, []).append((station, other))
@@ -327,12 +321,12 @@ class ConnectorReview:
         return [(axle, other, station) for (axle, other), station in found.items()]
 
     @staticmethod
-    def _technic(inspection) -> list[TechnicFinding]:
+    def _technic(inspection, contacts) -> list[TechnicFinding]:
         from .toolkit.technic_review import review_inspection
         advisory = {"technic.axial_retention", "technic.bearing_rotation", "technic.pivot_support",
                     "technic.unbraced_loop"}
         found = []
-        for item in review_inspection(inspection)["diagnostics"]:
+        for item in review_inspection(inspection, found=contacts)["diagnostics"]:
             error = item["severity"] == "error" and item["code"] != "technic.mechanism_scope"
             if not error and item["code"] not in advisory:
                 continue
