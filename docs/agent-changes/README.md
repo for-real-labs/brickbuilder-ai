@@ -8,6 +8,9 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-11-29 | Nova | [Order side-mounted plates and tiles](2026-11-29-nova-side-mounted-covers.md) |
+| 2026-11-29 | Pip agent | [Order side-mounted plates and tiles](2026-11-29-pip-agent-side-mounted-covers.md) |
+| 2026-11-29 | Fable Thorough v2 · GPT-6.2 Sol | [Order side-mounted plates and tiles](2026-11-29-fable-thorough-v2-gpt-6.2-sol-side-mounted-covers.md) |
 | 2026-11-27 | Pip agent | [Restore the original parts palette](2026-11-27-pip-agent-restore-storefront-palette.md) |
 | 2026-11-27 | Pip agent | [Verify the Brickwith Studio palette and use supplier SKUs for orders](2026-11-27-pip-agent-brickwith-palette.md) |
 | 2026-11-26 | Pip agent | [Build with an existing set](2026-11-26-pip-agent-existing-sets.md) |

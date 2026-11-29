@@ -1,0 +1,136 @@
+"""Order measured stud joints in their own mounting direction, including sideways covers."""
+
+from collections import defaultdict
+from math import dist, hypot
+
+
+class BlockedStudPlacement(ValueError):
+    pass
+
+
+class StudMounts:
+    def __init__(self, count, studs):
+        self.motion = [defaultdict(set) for _ in range(count)]
+        self.supports = [set() for _ in range(count)]
+        faces = defaultdict(set)
+        for stud, receiver, axis in studs:
+            length = hypot(*axis)
+            if not 0.99 < length < 1.01:
+                raise BlockedStudPlacement("Invalid stud direction")
+            direction = tuple(round(value / length, 5) for value in axis)
+            self.motion[stud][receiver].add(direction)
+            self.motion[receiver][stud].add(tuple(-v for v in direction))
+            faces[receiver, direction].add(stud)
+        for (receiver, _), backing in faces.items():
+            if len(backing) > 1:
+                self.supports[receiver].update(backing)
+
+    def can_seat(self, group, placed, incoming=()):
+        """All engaged studs across the moving assembly's boundary must slide the same way."""
+        directions = (axis for part in group for other, axes in self.motion[part].items()
+                      if other in placed or other in incoming for axis in axes)
+        first = next(directions, None)
+        return all(dist(first, axis) < 1e-4 for axis in directions)
+
+    def group_for(self, cap, placed, neighbors, foundation, limit):
+        loose = self.supports[cap] - placed
+        if len(loose) >= limit or loose & foundation:
+            return None
+        # Seat any independently attachable backing first. A loose backing can instead
+        # go on the cover at the bench, if nothing else must go behind it first.
+        if any(neighbors[part] & placed or self.supports[part] - placed for part in loose):
+            return None
+        # The individual backing pieces must also seat on the loose cover in order.
+        if loose and (neighbors[cap] & placed) - self.motion[cap].keys():
+            return None
+        bench = {cap}
+        for part in sorted(loose):
+            if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
+                return None
+            bench.add(part)
+        if not self.can_seat(bench, placed):
+            return None
+        # A loose backing may also need a bracket that mounts in another direction.
+        # Leave it loose until the bracket is seated if this move would trap the bracket.
+        adjacent = {other for part in bench for other in self.motion[part] if other not in bench and other not in placed}
+        if any(not self.can_seat((other,), placed, bench) for other in adjacent):
+            return None
+        return bench
+
+    def verify(self, order, groups, neighbors, foundation, cap_last=()):
+        """Replay each printed assembly at the bench, then seat it on the preceding model."""
+        if sorted(order) != list(range(len(neighbors))):
+            raise BlockedStudPlacement("Incomplete stud insertion order")
+        placed = set()
+        ground_left = set(foundation)
+        position = 0
+        while position < len(order):
+            size = groups.get(position, 1)
+            members = order[position:position + size]
+            group = set(members)
+            if any(self.supports[part] - placed - group for part in members):
+                raise BlockedStudPlacement("A cover closes over a missing backing piece")
+            if (ground_left and not group <= foundation
+                    or placed and not group <= foundation and not any(neighbors[i] & placed for i in members)):
+                raise BlockedStudPlacement("The assembly has no available mounting point")
+            if not self.can_seat(members, placed):
+                raise BlockedStudPlacement("Studs engage the assembly from incompatible directions")
+            if size > 1:
+                # A bench cover is listed after the backing it spans. It holds the loose
+                # pieces together while the builder connects this group off the model.
+                bench_order = [members[-1], *members[:-1]] if position in cap_last else members
+                seated = {bench_order[0]}
+                for part in bench_order[1:]:
+                    if not neighbors[part] & seated or not self.can_seat((part,), seated):
+                        raise BlockedStudPlacement("The pieces cannot be connected at the bench")
+                    seated.add(part)
+            placed.update(group)
+            ground_left.difference_update(group)
+            position += size
+
+    def arrange(self, baseline, neighbors, foundation, limit, blocked, underside_groups):
+        """Preserve the connected planner's priorities. Revisit deferred covers as backing arrives."""
+        ordinary = underside_groups(baseline)
+        try:
+            self.verify(baseline, ordinary, neighbors, foundation)
+            return baseline, ordinary
+        except BlockedStudPlacement:
+            pass
+        placed, order, groups = set(), [], {}
+        ground_left = set(foundation)
+        pending = list(baseline)
+        while pending:
+            start = len(order)
+            for cap in pending:
+                if cap in placed or (ground_left and cap not in foundation):
+                    continue
+                if placed and cap not in foundation and not neighbors[cap] & placed:
+                    continue
+                group = self.group_for(cap, placed, neighbors, foundation, limit)
+                if group is None:
+                    continue
+                # Check the older upright-stack and axle rules in connected order, with
+                # the cap holding its backing. Export the backing first in the bench step.
+                backing = sorted(group - {cap})
+                seated = placed.copy() if backing else placed
+                for part in [cap, *backing]:
+                    if blocked(part, seated):
+                        break
+                    if backing:
+                        seated.add(part)
+                else:
+                    if backing:
+                        groups[len(order)] = len(group)
+                    order.extend([*backing, cap])
+                    placed.update(group)
+                    ground_left.difference_update(group)
+            if len(order) == start:
+                raise BlockedStudPlacement("No connected order seats the remaining studded faces")
+            pending = [part for part in pending if part not in placed]
+        bench_starts = set(groups)
+        occupied = {pos for start, size in groups.items() for pos in range(start, start + size)}
+        for start, size in underside_groups(order).items():
+            if occupied.isdisjoint(range(start, start + size)):
+                groups[start] = size
+        self.verify(order, groups, neighbors, foundation, bench_starts)
+        return order, groups

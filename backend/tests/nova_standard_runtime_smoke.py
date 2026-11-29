@@ -63,7 +63,7 @@ async def run():
         runtime = (await client.get('/integration/runtime')).json()
         assert runtime == worker.runtime()
         assert 'preview_build_version' not in runtime and 'build_review_version' not in runtime
-        assert runtime['instruction_plan_version'] == 4 and runtime['instruction_publication_version'] == 3
+        assert runtime['instruction_plan_version'] == 5 and runtime['instruction_publication_version'] == 3
         assert runtime['generation_cost_limit_usd'] == 20 and runtime['parts_catalog_version'] == 1
     store = get_store()
     entry = llm_config.create({'litellm_params': {'model': 'openai/gpt-5.5', 'api_key': 'smoke-fake-key'},
@@ -153,6 +153,17 @@ async def run():
         assert response.status_code == 200, response.text
         assert response.text.index(right.strip()) < response.text.index(bridge.strip())
         assert 'BUILD_TOGETHER' not in response.text
+        # A tile spans two sideways plates. Each underlying bracket also seats vertically.
+        brackets = [placement(x, -24, 0, '87087.dat') for x in (-10, 10)]
+        plates = [f'1 4 {x} -14 -18 1 0 0 0 0 -1 0 1 0 3024.dat\n' for x in (-10, 10)]
+        tile = '1 4 0 -14 -26 1 0 0 0 0 -1 0 1 0 3069b.dat\n'
+        source = ('0 FILE main.ldr\n' + placement(0, 0, 0, '3023.dat')
+                  + brackets[0] + plates[0] + tile + plates[1] + brackets[1])
+        response = await client.post('/integration/instructions', content=source.encode())
+        assert response.status_code == 200, response.text
+        steps = {line: step for step, chunk in enumerate(response.text.split('0 STEP')) for line in chunk.splitlines()}
+        for bracket, plate in zip(brackets, plates):
+            assert steps[bracket.strip()] < steps[plate.strip()] < steps[tile.strip()]
         disconnected = '0 FILE main.ldr\n' + placement(0, 0, 0, '3001.dat') + placement(400, 0, 0, '3001.dat')
         response = await client.post('/integration/instructions', content=disconnected.encode())
         assert response.status_code == 422 and 'Repair disconnected' in response.text

@@ -28,7 +28,7 @@ from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
 from ..utils.build_design_guidance import guided_build_prompt
 from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, RETIRED_AGENTS, in_process_agent, open_to_everyone
-from ..utils.nova_service import NovaService, NovaDraftError, INSTRUCTIONS_FILE
+from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_FILE
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
@@ -288,7 +288,7 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
         await upload_artifact(bucket, path=f"{generation_id}/nova-source.zip", file=result.archive,
                               content_type="application/zip")
         if result.instructions:
-            await upload_artifact(bucket, path=f"{generation_id}/{INSTRUCTIONS_FILE}",
+            await upload_artifact(bucket, path=f"{generation_id}/{NOVA_INSTRUCTIONS_FILE}",
                                   file=result.instructions.encode('utf-8'), content_type="text/plain")
         await deduct_credits(user_info=user_info, auth_info=auth_info, credits_to_deduct=1,
                              operation_description=f"Nova generation ({request.model})")
