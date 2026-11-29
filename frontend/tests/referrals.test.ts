@@ -52,3 +52,50 @@ it('preserves first-touch attribution when a second sender link is opened', asyn
   expect(await (await load()).referralSignupMetadata()).toEqual({ referral_visit: visit });
   expect(rpc).not.toHaveBeenCalled();
 });
+
+it('saves the sender before the request finishes and retries at signup after a reload without ref', async () => {
+  window.history.replaceState({}, '', `/?ref=${referrer}`);
+  const service = await load();
+  let rejectVisit!: (error: Error) => void;
+  rpc.mockReturnValueOnce(new Promise((_, reject) => { rejectVisit = reject; }));
+  const capture = service.captureReferralLink();
+  const stored = JSON.parse(localStorage.getItem('brickbuilder:referral-visit')!);
+  expect(stored).toEqual({ referrer, expires: expect.any(Number) });
+
+  window.history.replaceState({}, '', '/signup');
+  rejectVisit(new Error('Offline'));
+  await capture;
+  vi.resetModules();
+  rpc.mockResolvedValueOnce({ data: visit, error: null });
+  expect(await (await load()).referralSignupMetadata()).toEqual({ referral_visit: visit });
+  expect(rpc).toHaveBeenNthCalledWith(2, 'begin_referral_visit', { p_referrer: referrer });
+  expect(JSON.parse(localStorage.getItem('brickbuilder:referral-visit')!)).toEqual({ id: visit, expires: stored.expires });
+});
+
+it('retries before creating an account if the in-flight visit failed during navigation', async () => {
+  window.history.replaceState({}, '', `/?ref=${referrer}`);
+  const service = await load();
+  let failVisit!: (value: unknown) => void;
+  rpc.mockReturnValueOnce(new Promise(resolve => { failVisit = resolve; }))
+    .mockResolvedValueOnce({ data: visit, error: null });
+
+  void service.captureReferralLink();
+  window.history.replaceState({}, '', '/signup');
+  const metadata = service.referralSignupMetadata();
+  failVisit({ data: null, error: new Error('Network') });
+
+  expect(await metadata).toEqual({ referral_visit: visit });
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it('discards a sender rejected by the server and accepts a later eligible link', async () => {
+  window.history.replaceState({}, '', '/?ref=33333333-3333-4333-8333-333333333333');
+  const service = await load();
+  rpc.mockResolvedValueOnce({ data: null, error: null });
+  expect(await service.referralSignupMetadata()).toEqual({});
+  expect(localStorage.getItem('brickbuilder:referral-visit')).toBeNull();
+
+  window.history.replaceState({}, '', `/?ref=${referrer}`);
+  rpc.mockResolvedValueOnce({ data: visit, error: null });
+  expect(await service.referralSignupMetadata()).toEqual({ referral_visit: visit });
+});
