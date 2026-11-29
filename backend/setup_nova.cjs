@@ -43,6 +43,7 @@ function deploymentDockerfile(upstream) {
   const versions = JSON.stringify(Object.fromEntries(SOURCES.map(s => [s.name, s.commit])));
   return '# Generated from the pinned Nova forks by backend/setup_nova.cjs.\n' + sources + '\n' + recipe + '\n' +
     'COPY backend/nova-service/ /app/web/backend/brickbuilder_integration/\n' +
+    'COPY backend/fable_agent/stud_order.py /app/web/backend/brickbuilder_integration/stud_order.py\n' +
     'COPY backend/src/utils/generation_budget.py /app/web/backend/brickbuilder_integration/generation_budget.py\n' +
     `RUN printf '%s' '${versions}' > /app/web/backend/brickbuilder_integration/versions.json && chmod -R a-w /opt/ldraw-nova/ldraw_tools\n` +
     // Hosted containers do not receive Docker's --init. Reap orphaned render
@@ -87,6 +88,7 @@ function prepare(run = spawnSync) {
   const web = ensureSource(SOURCES[1], run);
   const integration = path.join(web, 'brickbuilder-integration');
   cpSync(path.join(__dirname, 'nova-service'), integration, { recursive: true });
+  cpSync(path.join(__dirname, 'fable_agent/stud_order.py'), path.join(integration, 'stud_order.py'));
   cpSync(path.join(__dirname, 'src/utils/generation_budget.py'), path.join(integration, 'generation_budget.py'));
   writeFileSync(path.join(integration, 'versions.json'), JSON.stringify(Object.fromEntries(SOURCES.map(s => [s.name, s.commit]))));
   // Build upstream's actual Dockerfile, including its renderer, sandbox and SDKs.

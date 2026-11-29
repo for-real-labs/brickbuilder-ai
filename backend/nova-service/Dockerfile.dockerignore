@@ -3,5 +3,10 @@
 !backend/
 !backend/nova-service/
 !backend/nova-service/**
+!backend/fable_agent/
+!backend/fable_agent/stud_order.py
+!backend/src/
+!backend/src/utils/
+!backend/src/utils/generation_budget.py
 **/__pycache__/
 **/*.pyc

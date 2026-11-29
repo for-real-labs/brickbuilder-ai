@@ -6,8 +6,8 @@ is closed in between two others before it is placed. A piece that hangs under it
 shown as built together with that support.
 
 The planner reads what the checker measured: which stud sits in which part, and the joints the
-script declared. It accounts for upright stud stacks and parts threaded onto an axle. Balance and whether a hand can reach
-a part are outside it.
+script declared. It checks stud mounting directions, including side-mounted covers, and parts threaded onto an
+axle. Balance and clearance around the moving parts are outside it.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 
 from .kit import Build
 from .ldraw import LDrawError
+from .stud_order import BlockedStudPlacement, StudMounts, merge_bench_steps
 from .shape import STUD, ShapeLibrary
 
 MAX_PARTS_PER_STEP = 5
@@ -151,7 +152,15 @@ class SequencePlanner:
         inside = _inside_axle_ends(shafts or {})
         order = self._order(build, joints, foundation, inside)
         self._verify(order, joints, foundation)
-        groups = self._together(order, joints)
+        try:
+            mounts = StudMounts(len(order), ((c.stud, c.receiver, c.axis) for c in contacts))
+            order, bench = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP,
+                                          lambda i, p: _trapped(i, p, joints.above, joints.below)
+                                          | _trapped_on_shaft(i, p, joints.stacks))
+        except BlockedStudPlacement as exc:
+            raise NoSequence(str(exc)) from exc
+        groups = merge_bench_steps(self._together(order, joints), bench, order, mounts.supports)
+        inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 
     @staticmethod

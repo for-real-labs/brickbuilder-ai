@@ -363,3 +363,20 @@ def test_axle_receivers_remain_insertable_between_retaining_bushes():
     assert flatten.connected_instruction_order(parts, contacts) == [0, 1, 3, 2]
     with pytest.raises(flatten.DisconnectedInstructions):
         flatten.verify_instruction_order([0, 1, 2, 3], contacts, parts)
+
+
+@pytest.mark.parametrize("axis", [(1, 0, 0), (0, 0, -1), (0, 1, 0), (0.6, 0, 0.8)])
+def test_side_mounted_cover_and_face_tile_are_insertable(monkeypatch, axis):
+    import sys
+    from fable_agent import stud_order
+    monkeypatch.setitem(sys.modules, 'stud_order', stud_order)
+    # Two independently mounted arcs, two seam plates and a tile spanning both seams.
+    parts = placements(6)
+    contacts = edges((0, 1), (0, 4)) + [
+        dict(c, axes=[axis, axis]) for c in stud_edges((1, 2), (4, 2), (1, 5), (4, 5), (2, 3), (5, 3))]
+    original = flatten.connected_instruction_order(parts, contacts, {0})
+    order, groups, mounts = flatten.stud_mount_steps(parts, contacts, original, {0})
+    steps = dict(zip(order, flatten.instruction_steps([parts[i] for i in order], groups, mounts)))
+    assert groups == {}
+    assert max(steps[1], steps[4]) < min(steps[2], steps[5])
+    assert max(steps[2], steps[5]) < steps[3]

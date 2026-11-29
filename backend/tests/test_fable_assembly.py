@@ -679,3 +679,34 @@ def test_axle_end_reachable_from_the_body_waits_for_its_supports(tmp_path):
     steps = dict(zip(plan.order, plan.steps))
     assert plan.order[0] == 0
     assert max(steps[3], steps[4]) < min(steps[1], steps[6])
+
+
+def test_pip_builds_loose_backing_and_side_cover_at_the_bench(tmp_path):
+    from fable_agent.checks import StudContact
+
+    world = World(tmp_path, assembly=True)
+    build = Build()
+    build.placements = [Placement("3001", 0, (0, 0, 0), IDENTITY) for _ in range(5)]
+    # One backing is mounted, one is held only by the cover. The face tile also spans a second cover.
+    side = (0, 0, -1)
+    contacts = [StudContact(i, j, side) for i, j in [(0, 1), (2, 1), (0, 3), (2, 3), (1, 4), (3, 4)]]
+    plan = SequencePlanner(world.shapes).plan(build, contacts, {})
+    assert plan.order == (0, 2, 1, 3, 4)
+    assert plan.together == {1}
+    assert plan.steps == (1, 2, 2, 3, 4)
+    assert to_ldraw(build, "Side cover", plan).count(BUILD_TOGETHER) == 1
+
+
+def test_stud_motion_rejects_opposing_insertions_and_premature_covers():
+    from fable_agent.stud_order import BlockedStudPlacement, StudMounts
+
+    side = (0, 0, -1)
+    mounts = StudMounts(3, [(0, 1, side), (1, 2, side)])
+    with pytest.raises(BlockedStudPlacement):
+        mounts.verify([0, 2, 1], {}, [{1, 2}, {0, 2}, {0, 1}], {0, 2})
+    cover = StudMounts(3, [(0, 2, side), (1, 2, side)])
+    neighbors = [{2}, {2}, {0, 1}]
+    with pytest.raises(BlockedStudPlacement):
+        cover.verify([0, 2, 1], {}, neighbors, {0})
+    with pytest.raises(BlockedStudPlacement):
+        cover.arrange([0, 2, 1], neighbors, {0}, 1, lambda *_: set())
