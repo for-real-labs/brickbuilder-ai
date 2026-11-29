@@ -9,12 +9,12 @@ from functools import lru_cache
 
 import httpx
 from fastapi import HTTPException
-from PIL import Image
 from storage3.exceptions import StorageApiError
 
 from ..astrology.agent import design
 from ..astrology.design import sections
-from ..astrology.render import Renderer, prepare_reference
+from ..astrology.render import Renderer
+from ..utils.reference_photos import prepare_reference_photos
 from ..astrology.session import Session, open_client
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import require_generation_access
@@ -129,7 +129,7 @@ async def _build(
             content_type="text/plain",
         )
         if reference:
-            image = "data:image/jpeg;base64," + base64.b64encode(reference).decode("ascii")
+            image = "data:image/jpeg;base64," + base64.b64encode(reference[0]).decode("ascii")
             await generation_storage.store_images(
                 generation_id, original_image_url=image, processed_image_url=image
             )
@@ -171,16 +171,7 @@ async def astrology_to_bricks(request, auth_info, source=None):
         renderer = Renderer()
     except ValueError:
         raise HTTPException(503, "Astrology rendering is temporarily unavailable.") from None
-    try:
-        reference = (
-            await asyncio.to_thread(prepare_reference, base64.b64decode(request.image_base64))
-            if request.image_base64
-            else None
-        )
-    except (OSError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(
-            422, "Choose a valid reference image within the supported size."
-        ) from None
+    reference = await prepare_reference_photos(request.image_inputs)
     # Both engines use the same All parts admission, credit policy and viewer.
     handle_auth_and_tracking(
         auth_info,

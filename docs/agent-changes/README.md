@@ -8,6 +8,10 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-11-29 | Pip agent | [Multiple reference photos](2026-11-29-pip-agent-reference-photos.md) |
+| 2026-11-29 | Fable | [Multiple reference photos](2026-11-29-fable-reference-photos.md) |
+| 2026-11-29 | Nova | [Multiple reference photos](2026-11-29-nova-reference-photos.md) |
+| 2026-11-29 | Astrology | [Multiple reference photos](2026-11-29-astrology-reference-photos.md) |
 | 2026-11-29 | Nova | [Check alternate orders inside small assemblies](2026-11-29-nova-bench-backing-order.md) |
 | 2026-11-29 | Pip agent | [Audit Nova instruction, Technic and vehicle fixes](2026-11-29-pip-agent-nova-build-audit.md) |
 | 2026-11-29 | Fable Thorough v2 · GPT-6.2 Sol | [Instruction and vehicle checks](2026-11-29-fable-thorough-v2-gpt-6.2-sol-nova-build-audit.md) |

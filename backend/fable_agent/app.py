@@ -121,7 +121,7 @@ class Workbench:
                        self.runner, self.renderer, repairer)
 
 
-def save_reference(source: Path, session: Session) -> Path:
+def save_reference(source: Path, session: Session, filename: str = "reference.jpg") -> Path:
     """Store an upright, bounded JPEG copy of the customer's picture inside the session."""
     if not source.is_file() or source.stat().st_size > MAX_REFERENCE_BYTES:
         raise ValueError("The reference image is missing or larger than 40 MB")
@@ -133,7 +133,7 @@ def save_reference(source: Path, session: Session) -> Path:
     flat = Image.new("RGB", picture.size, "white")
     flat.paste(picture, mask=picture.getchannel("A"))
     flat.thumbnail((REFERENCE_SIDE, REFERENCE_SIDE))
-    target = session.path("reference.jpg")
+    target = session.path(filename)
     flat.save(target, "JPEG", quality=88)  # re-encoding also drops EXIF such as GPS position
     return target
 
@@ -160,7 +160,8 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
 
 def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference: Path | None = None,
                 on_event: Event | None = None, client: ModelClient | None = None,
-                workbench: Workbench | None = None, script: str | None = None) -> RunResult:
+                workbench: Workbench | None = None, script: str | None = None,
+                references: list[Path] | None = None) -> RunResult:
     """Create a session in ``run_dir`` and build the request.
 
     ``script`` starts from an existing model's build script, for a change made without the
@@ -192,14 +193,16 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
-    if reference is not None:
-        content.append(session.image_block(save_reference(Path(reference), session)))
+    pictures = ([reference] if reference is not None else []) + (references or [])
+    for index, picture in enumerate(pictures, start=1):
+        filename = "reference.jpg" if index == 1 else f"reference-{index}.jpg"
+        content.append(session.image_block(save_reference(Path(picture), session, filename)))
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
     if settings["examples"]:
         _add_examples(session, budget, prompt if options.example_query is None else options.example_query, on_event)
     agent = _agent(options, session, client, bench, on_event, budget)
     existing = agent.load(script) if script and script.strip() else None
-    content.append({"type": "text", "text": build_request(prompt, has_reference=reference is not None,
+    content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
 

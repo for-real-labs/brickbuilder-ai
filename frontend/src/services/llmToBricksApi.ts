@@ -1,3 +1,4 @@
+import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
 import type { PartsInventory } from './partsInventoryApi';
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
 export type LlmProvider = 'anthropic' | 'openai';
@@ -37,6 +38,7 @@ export interface LlmToBricksRequest {
   prompt?: string;
   imageBase64?: string;
   imageMediaType?: string;
+  referencePhotos?: ReferencePhoto[];
   detailLevel?: number;
   maxParts?: number;
   model?: string;
@@ -110,7 +112,7 @@ export class LlmToBricksApiService {
 
   private static buildRequestBody(request: LlmToBricksRequest) {
     const prompt = request.prompt?.trim();
-    if (!prompt && !request.imageBase64) {
+    if (!prompt && !request.imageBase64 && !request.referencePhotos?.length) {
       throw new Error('A prompt or image is required');
     }
     const model = request.model ?? DEFAULT_LLM_MODEL;
@@ -125,6 +127,7 @@ export class LlmToBricksApiService {
       prompt: prompt || undefined,
       image_base64: request.imageBase64,
       image_media_type: request.imageMediaType || 'image/png',
+      reference_images: referencePhotoPayload(request.referencePhotos),
       detail_level: request.detailLevel ?? 40,
       max_parts: request.maxParts,
       model,

@@ -19,6 +19,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 import httpx
 from fastapi import HTTPException
 
+from .reference_photos import ReferencePhoto
 from .generation_budget import GenerationBudget, input_token_bound
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,12 @@ class UserInput:
     text: str
     image_base64: Optional[str] = None
     image_media_type: str = "image/png"
+    reference_photos: Sequence[ReferencePhoto] = ()
+
+    def images(self) -> Sequence[ReferencePhoto]:
+        if self.image_base64:
+            return [ReferencePhoto.model_construct(image_base64=self.image_base64, image_media_type=self.image_media_type)]
+        return self.reference_photos
 
 
 @dataclass(frozen=True)
@@ -238,9 +245,9 @@ class AnthropicToolConversation(ToolConversation):
         super().__init__(client, settings)
         self._headers = self._build_headers()
         content: List[Dict[str, Any]] = []
-        if user_input.image_base64:
+        for photo in user_input.images():
             content.append({"type": "image", "source": {
-                "type": "base64", "media_type": user_input.image_media_type, "data": user_input.image_base64}})
+                "type": "base64", "media_type": photo.image_media_type, "data": photo.image_base64}})
         content.append({"type": "text", "text": user_input.text})
         self.messages: List[Dict[str, Any]] = [{"role": "user", "content": content}]
 
@@ -316,9 +323,9 @@ class OpenAIToolConversation(ToolConversation):
             "Content-Type": "application/json",
         }
         content: List[Dict[str, Any]] = []
-        if user_input.image_base64:
+        for photo in user_input.images():
             content.append({"type": "input_image", "detail": "high",
-                            "image_url": f"data:{user_input.image_media_type};base64,{user_input.image_base64}"})
+                            "image_url": photo.data_url})
         content.append({"type": "input_text", "text": user_input.text})
         self.pending: List[Dict[str, Any]] = [{"role": "user", "content": content}]
         self.previous_response_id: Optional[str] = None

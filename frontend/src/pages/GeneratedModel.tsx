@@ -41,7 +41,8 @@ import { LlmToBricksApiService } from "../services/llmToBricksApi";
 import { isAgentGeneration, isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService } from "../services/novaToBricksApi";
 import { allPartsAgentEndpoint, inProcessAgent } from "../utils/buildingAgents";
-import { VoxelPromptEditor, type EditReferenceImage } from "../components/VoxelPromptEditor";
+import { buildPhotoOptions, type ReferencePhoto } from "../utils/referencePhotos";
+import { VoxelPromptEditor } from "../components/VoxelPromptEditor";
 import { GetGenerationApiService, GetGenerationResponse } from "../services/getGenerationApi";
 import { GetGenerationsByImageApiService, GenerationIteration } from "../services/getGenerationsByImageApi";
 import { LdrToMpdApiService } from "../services/ldrToMpdApi";
@@ -373,7 +374,7 @@ export default function GeneratedModel() {
     (isModelEditing && isAllPartsAgentEndpoint(stateData?.editSourceEndpoint));
   const hasNovaGeometry = isNovaModel && pendingGeneration?.status === 'completed'
     && pendingGeneration.generation_id === currentGenerationId;
-  // Astrology and Fable builds keep their own design, so edits go back to the agent that made them.
+  // The original agent handles owned edits. The API imports public geometry for forks.
   const builtBy = inProcessAgent(pendingGeneration?.building_agent);
   const hasNovaSource = hasNovaGeometry && !isLDrawUpload && !builtBy;
 
@@ -1645,7 +1646,7 @@ export default function GeneratedModel() {
     }
   }, [mpdContent, accessToken, currentGenerationId, modelName]);
 
-  const handlePromptEditModel = React.useCallback(async (image?: EditReferenceImage) => {
+  const handlePromptEditModel = React.useCallback(async (referencePhotos: ReferencePhoto[]) => {
     if (isModelEditing || isResizing || isSavePolling) return;
     if (!editPrompt.trim()) {
       console.error('No prompt provided for editing');
@@ -1659,7 +1660,7 @@ export default function GeneratedModel() {
     }
 
     posthog.capture('generated_model_ai_edit_submitted', {
-      generation_id: currentGenerationId, prompt_length: editPrompt.trim().length, has_image: Boolean(image),
+      generation_id: currentGenerationId, prompt_length: editPrompt.trim().length, has_image: Boolean(referencePhotos.length),
     });
 
     setIsPromptEditing(true);
@@ -1669,14 +1670,14 @@ export default function GeneratedModel() {
     try {
       // Start the async edit operation
       const response = builtBy
-        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, image,
+        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
           { ...DEFAULT_NOVA_OPTIONS, buildingAgent: builtBy })
         : hasNovaGeometry
-        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, image)
+        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
           prompt: editPrompt.trim(),
-          ...image,
+          ...buildPhotoOptions(referencePhotos),
         }, accessToken || undefined);
 
       const newGenerationId = response.generation_id;

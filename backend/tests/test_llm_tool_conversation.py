@@ -264,3 +264,24 @@ def test_direct_anthropic_stream_records_cumulative_usage_even_if_interrupted(mo
         finally:
             current_generation_usage.reset(token)
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(("conversation_type", "message_key", "image_type", "text_type"), [
+    (AnthropicToolConversation, "messages", "image", "text"),
+    (OpenAIToolConversation, "input", "input_image", "input_text"),
+])
+def test_four_reference_photos_and_text_reach_each_provider(monkeypatch, conversation_type, message_key, image_type, text_type):
+    from src.requests.llmToBricks import LlmToBricksRequest, _user_input
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    encoded = ["ZnJvbnQ=", "YmFjaw==", "bGVmdA==", "cmlnaHQ="]
+    request = LlmToBricksRequest(prompt="Use a tall roof", reference_images=[
+        {"image_base64": image, "image_media_type": "image/jpeg"} for image in encoded
+    ])
+    conversation = conversation_type(None, SETTINGS, _user_input(request))
+    content = conversation.payload()[message_key][0]["content"]
+    assert [block["type"] for block in content] == [image_type] * 4 + [text_type]
+    assert content[-1]["text"] == "Use a tall roof"
+    assert [block["source"]["data"] if image_type == "image" else block["image_url"].split(",")[1]
+            for block in content[:-1]] == encoded

@@ -436,7 +436,9 @@ describe('LandingPage', () => {
           nextPrompt.dispatchEvent(new Event('input', { bubbles: true }));
         });
         await act(async () => nextPrompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-        expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Anime girl', imageBase64: undefined }), undefined);
+        expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Anime girl' }), undefined);
+        expect(start.mock.lastCall?.[0].imageBase64).toBeUndefined();
+        expect(start.mock.lastCall?.[0].referencePhotos).toBeUndefined();
       } else {
         expect(document.querySelector('[role="dialog"]')).toBeNull();
         expect(container.querySelector('[alt="Uploaded preview"]')).toBeTruthy();
@@ -1509,4 +1511,68 @@ it.each([2, 0])('uses only %s compatible pieces in Basic bricks mode and retains
     await vi.waitFor(() => expect(nova).toHaveBeenCalled());
     expect(nova).toHaveBeenCalledWith(expect.objectContaining({ partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
   } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with a detailed prompt on %s', async path => {
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+  const classify = vi.mocked(BuildBuddyApi.classify);
+  classify.mockClear();
+  classify.mockResolvedValue({ intent: 'clarify', confidence: 1 });
+  const start = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test request'));
+  let nextUrl = 0;
+  vi.unstubAllGlobals();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const BrowserURL = URL;
+  class TestURL extends BrowserURL {}
+  Object.defineProperties(TestURL, {
+    createObjectURL: { value: () => `blob:photo-${++nextUrl}` },
+    revokeObjectURL: { value: vi.fn() },
+  });
+  vi.stubGlobal('URL', TestURL);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage imageLandingPath={path} />));
+    const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
+    const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const upload = container.querySelector<HTMLButtonElement>(path
+      ? '[aria-label="Image upload"] button'
+      : 'button[aria-label="Upload image"]')!;
+    const select = (names: string[]) => act(async () => {
+      Object.defineProperty(picker, 'files', { configurable: true, value: names.map(name => new File([name], name, { type: 'image/png' })) });
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await select(['front.png']);
+    expect(upload.disabled).toBe(false);
+    await select(['back.png', 'left.png', 'right.png', 'ignored.png']);
+    expect(container.querySelectorAll('[alt="Uploaded preview"]')).toHaveLength(4);
+    expect(upload.disabled).toBe(true);
+    expect(picker.disabled).toBe(true);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Remove image left.png"]')!.click());
+    expect(upload.disabled).toBe(false);
+    expect(container.querySelectorAll('[alt="Uploaded preview"]')).toHaveLength(3);
+    await select(['top.png']);
+    const text = 'Build the facade from the front photo, put the red door at the back, and make the roof flat.';
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, text);
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    });
+    expect(classify).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: text,
+      referencePhotos: ['front.png', 'back.png', 'right.png', 'top.png'].map(name => ({
+        imageBase64: btoa(name), imageMediaType: 'image/png',
+      })),
+    }), undefined);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
 });

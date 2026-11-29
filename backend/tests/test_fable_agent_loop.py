@@ -21,11 +21,11 @@ def bench(world, renderer=None):
     return Workbench.open(world.settings(), runner=InlineRunner(world), renderer=renderer or FakeRenderer())
 
 
-def run(tmp_path, replies, *, options=None, renderer=None, events=None, reference=None):
+def run(tmp_path, replies, *, options=None, renderer=None, events=None, reference=None, references=None):
     world = World(tmp_path / "world")
     client = FakeClient(replies)
     result = start_build("A small cabin", tmp_path / "run", options or Options(max_parts=500), client=client,
-                         workbench=bench(world, renderer), reference=reference,
+                         workbench=bench(world, renderer), reference=reference, references=references,
                          on_event=(lambda kind, data: events.append((kind, data))) if events is not None else None)
     return result, client, Session.load(tmp_path / "run"), world
 
@@ -349,3 +349,21 @@ def test_a_v2_session_continues_with_its_own_tools(tmp_path):
     assert result.status == "published" and result.published["number"] == 2
     assert later.requests[0]["tools"] == THOROUGH_V2_TOOLS
     assert "range(3)" in (tmp_path / "run" / "published" / "002" / "build.py").read_text()
+
+
+def test_all_four_references_reach_the_agent_with_the_written_brief(tmp_path):
+    references = []
+    for index, color in enumerate(("red", "green", "blue", "yellow")):
+        source = tmp_path / f"photo-{index}.png"
+        Image.new("RGB", (12, 8), color).save(source)
+        references.append(source)
+
+    _, client, session, _ = run(tmp_path, happy_path(), references=references)
+    content = client.requests[0]["messages"][0]["content"]
+    assert [block["type"] for block in content] == ["image", "image", "image", "image", "text"]
+    assert len({block["source"]["data"] for block in content[:-1]}) == 4
+    assert "Follow the written request" in content[-1]["text"]
+    assert "A small cabin" in content[-1]["text"]
+    assert [block["source"]["path"] for block in session.messages[0]["content"][:-1]] == [
+        "reference.jpg", "reference-2.jpg", "reference-3.jpg", "reference-4.jpg",
+    ]

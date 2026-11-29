@@ -87,12 +87,12 @@ it('uploads, submits and removes a reference image while retaining text on failu
     });
     expect(container.querySelector('img[alt="Edit reference"]')?.getAttribute('src')).toBe('data:image/png;base64,cGl4ZWxz');
     await act(async () => { container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(submit).toHaveBeenCalledWith({ imageBase64: 'cGl4ZWxz', imageMediaType: 'image/png' });
+    expect(submit).toHaveBeenCalledWith([{ imageBase64: 'cGl4ZWxz', imageMediaType: 'image/png' }]);
     expect(container.querySelector('img[alt="Edit reference"]')).not.toBeNull();
     act(() => (container.querySelector('[aria-label="Remove edit image"]') as HTMLButtonElement).click());
     expect(container.querySelector('img[alt="Edit reference"]')).toBeNull();
     await act(async () => { container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(submit).toHaveBeenLastCalledWith(undefined);
+    expect(submit).toHaveBeenLastCalledWith([]);
   } finally { act(() => root.unmount()); }
 });
 
@@ -111,5 +111,41 @@ it('rejects non-images and disables image controls while editing', async () => {
     await act(async () => render(true));
     expect(picker.disabled).toBe(true);
     expect((container.querySelector('[aria-label="Upload edit image"]') as HTMLButtonElement).disabled).toBe(true);
+  } finally { act(() => root.unmount()); }
+});
+
+it('keeps the edit image picker available until four photos and sends every retained photo', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const submit = vi.fn().mockResolvedValue(true);
+  try {
+    await act(async () => root.render(<VoxelPromptEditor prompt="Match the side profiles" onPromptChange={vi.fn()}
+      onSubmit={submit} loading={false} disabled={false} error={null} />));
+    const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const upload = container.querySelector<HTMLButtonElement>('[aria-label="Upload edit image"]')!;
+    const select = async (names: string[]) => {
+      await act(async () => {
+        Object.defineProperty(picker, 'files', { configurable: true, value: names.map(name => new File([name], name, { type: 'image/png' })) });
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await vi.waitFor(async () => {
+        await act(async () => {});
+        expect(container.querySelector('p[role="status"]')).toBeNull();
+      });
+    };
+    await select(['front.png']);
+    expect(upload.disabled).toBe(false);
+    await select(['back.png', 'left.png', 'right.png', 'ignored.png']);
+    expect(container.querySelectorAll('[alt="Edit reference"]')).toHaveLength(4);
+    expect(upload.disabled).toBe(true);
+    act(() => container.querySelectorAll<HTMLButtonElement>('[aria-label="Remove edit image"]')[1].click());
+    expect(upload.disabled).toBe(false);
+    await act(async () => {
+      container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(submit).toHaveBeenCalledWith(['front.png', 'left.png', 'right.png'].map(name => ({
+      imageBase64: btoa(name), imageMediaType: 'image/png',
+    })));
+    expect(container.querySelectorAll('[alt="Edit reference"]')).toHaveLength(0);
   } finally { act(() => root.unmount()); }
 });
