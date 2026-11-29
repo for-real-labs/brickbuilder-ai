@@ -1,4 +1,5 @@
 import { apiFetch } from './apiFetch';
+import { referralSignupMetadata } from './referrals';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
 
@@ -62,6 +63,8 @@ export async function signInWithApple(signal: AbortSignal): Promise<boolean> {
   const hashed = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   const credential = await requestAppleCredential(hashed, signal);
   if (!credential || signal.aborted) return false;
+  await referralSignupMetadata();
+  if (signal.aborted) return false;
   const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.token, nonce });
   if (error || !data.session) throw new Error('Apple sign-in could not finish. You can also sign in with email.');
   try {
