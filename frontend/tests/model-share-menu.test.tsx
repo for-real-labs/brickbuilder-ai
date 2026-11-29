@@ -100,6 +100,42 @@ it('closes when keyboard focus moves to an outside control', () => {
   outside.remove();
 });
 
+it.each(['Copy link', 'Instagram', 'Facebook', 'X (Twitter)'])(
+  'keeps %s mounted when WebKit focuses the surrounding model dialog before click',
+  async label => {
+    const panel = document.createElement('dialog');
+    panel.open = true;
+    panel.tabIndex = -1;
+    document.body.appendChild(panel);
+    panel.appendChild(container);
+    try {
+      open();
+      const popup = container.querySelector('[role="dialog"]')!;
+      const action = [...popup.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a')]
+        .find(item => item.textContent?.includes(label))!;
+      act(() => {
+        action.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        panel.focus();
+      });
+      expect(document.activeElement).toBe(panel);
+      expect(action.isConnected).toBe(true);
+
+      if (action instanceof HTMLAnchorElement) {
+        expect(action.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(true);
+        expect(posthog.capture).toHaveBeenCalledWith('generated_model_share_clicked', {
+          generation_id: 'revision & 2', destination: label === 'Facebook' ? 'facebook' : 'twitter',
+        });
+      } else {
+        await act(async () => action.click());
+        expect(writeText).toHaveBeenCalledWith(container.querySelector('input')!.value);
+      }
+    } finally {
+      document.body.appendChild(container);
+      panel.remove();
+    }
+  },
+);
+
 it.each(['Copy link', 'Instagram'])('writes the exact link with the selected-input fallback for %s', async label => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
   const setData = vi.fn();
