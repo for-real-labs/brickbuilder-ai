@@ -365,7 +365,7 @@ def test_axle_receivers_remain_insertable_between_retaining_bushes():
         flatten.verify_instruction_order([0, 1, 2, 3], contacts, parts)
 
 
-@pytest.mark.parametrize("axis", [(1, 0, 0), (0, 0, -1), (0, 1, 0), (0.6, 0, 0.8)])
+@pytest.mark.parametrize("axis", [(0, -1, 0), (1, 0, 0), (0, 0, -1), (0, 1, 0), (0.6, 0, 0.8)])
 def test_side_mounted_cover_and_face_tile_are_insertable(monkeypatch, axis):
     import sys
     from fable_agent import stud_order

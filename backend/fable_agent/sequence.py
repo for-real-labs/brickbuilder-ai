@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 
 from .kit import Build
 from .ldraw import LDrawError
-from .stud_order import BlockedStudPlacement, StudMounts, merge_bench_steps
+from .stud_order import BlockedStudPlacement, StudMounts
 from .shape import STUD, ShapeLibrary
 
 MAX_PARTS_PER_STEP = 5
@@ -154,12 +154,12 @@ class SequencePlanner:
         self._verify(order, joints, foundation)
         try:
             mounts = StudMounts(len(order), ((c.stud, c.receiver, c.axis) for c in contacts))
-            order, bench = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP,
+            order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP,
                                           lambda i, p: _trapped(i, p, joints.above, joints.below)
-                                          | _trapped_on_shaft(i, p, joints.stacks))
+                                          | _trapped_on_shaft(i, p, joints.stacks),
+                                          lambda plan: self._together(plan, joints))
         except BlockedStudPlacement as exc:
             raise NoSequence(str(exc)) from exc
-        groups = merge_bench_steps(self._together(order, joints), bench, order, mounts.supports)
         inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 

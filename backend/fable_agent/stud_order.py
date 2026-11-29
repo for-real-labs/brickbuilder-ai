@@ -12,7 +12,6 @@ class StudMounts:
     def __init__(self, count, studs):
         self.motion = [defaultdict(set) for _ in range(count)]
         self.supports = [set() for _ in range(count)]
-        self.sideways = False
         faces = defaultdict(set)
         for stud, receiver, axis in studs:
             length = hypot(*axis)
@@ -21,9 +20,7 @@ class StudMounts:
             direction = tuple(round(value / length, 5) for value in axis)
             self.motion[stud][receiver].add(direction)
             self.motion[receiver][stud].add(tuple(-v for v in direction))
-            if dist(direction, (0, -1, 0)) > 1e-4:
-                self.sideways = True
-                faces[receiver, direction].add(stud)
+            faces[receiver, direction].add(stud)
         for (receiver, _), backing in faces.items():
             if len(backing) > 1:
                 self.supports[receiver].update(backing)
@@ -53,37 +50,52 @@ class StudMounts:
             bench.add(part)
         return bench if self.can_seat(bench, placed) else None
 
-    def verify(self, order, groups, neighbors, foundation):
+    def verify(self, order, groups, neighbors, foundation, cap_last=()):
+        """Replay each printed assembly at the bench, then seat it on the preceding model."""
+        if sorted(order) != list(range(len(neighbors))):
+            raise BlockedStudPlacement("Incomplete stud insertion order")
         placed = set()
+        ground_left = set(foundation)
         position = 0
         while position < len(order):
             size = groups.get(position, 1)
             members = order[position:position + size]
-            cap = members[-1]
-            expected = self.group_for(cap, placed, neighbors, foundation, size)
-            if (expected != set(members) or len(expected) != size or placed.intersection(members)
-                    or (placed and cap not in foundation and not neighbors[cap] & placed)):
-                raise BlockedStudPlacement("A cover or previously placed stud blocks insertion")
-            placed.update(members)
+            group = set(members)
+            if any(self.supports[part] - placed - group for part in members):
+                raise BlockedStudPlacement("A cover closes over a missing backing piece")
+            if (ground_left and not group <= foundation
+                    or placed and not group <= foundation and not any(neighbors[i] & placed for i in members)):
+                raise BlockedStudPlacement("The assembly has no available mounting point")
+            if not self.can_seat(members, placed):
+                raise BlockedStudPlacement("Studs engage the assembly from incompatible directions")
+            if size > 1:
+                # A bench cover is listed after the backing it spans. It holds the loose
+                # pieces together while the builder connects this group off the model.
+                bench_order = [members[-1], *members[:-1]] if position in cap_last else members
+                seated = {bench_order[0]}
+                for part in bench_order[1:]:
+                    if not neighbors[part] & seated or not self.can_seat((part,), seated):
+                        raise BlockedStudPlacement("The pieces cannot be connected at the bench")
+                    seated.add(part)
+            placed.update(group)
+            ground_left.difference_update(group)
             position += size
-        if placed != set(range(len(neighbors))):
-            raise BlockedStudPlacement("Incomplete stud insertion order")
 
-    def arrange(self, baseline, neighbors, foundation, limit, blocked):
+    def arrange(self, baseline, neighbors, foundation, limit, blocked, underside_groups):
         """Preserve the connected planner's priorities. Revisit deferred covers as backing arrives."""
-        if not self.sideways:
-            return baseline, {}
+        ordinary = underside_groups(baseline)
         try:
-            self.verify(baseline, {}, neighbors, foundation)
-            return baseline, {}
+            self.verify(baseline, ordinary, neighbors, foundation)
+            return baseline, ordinary
         except BlockedStudPlacement:
             pass
         placed, order, groups = set(), [], {}
+        ground_left = set(foundation)
         pending = list(baseline)
         while pending:
             start = len(order)
             for cap in pending:
-                if cap in placed or (foundation - placed and cap not in foundation):
+                if cap in placed or (ground_left and cap not in foundation):
                     continue
                 if placed and cap not in foundation and not neighbors[cap] & placed:
                     continue
@@ -104,20 +116,14 @@ class StudMounts:
                         groups[len(order)] = len(group)
                     order.extend([*backing, cap])
                     placed.update(group)
+                    ground_left.difference_update(group)
             if len(order) == start:
                 raise BlockedStudPlacement("No connected order seats the remaining studded faces")
             pending = [part for part in pending if part not in placed]
-        self.verify(order, groups, neighbors, foundation)
+        bench_starts = set(groups)
+        occupied = {pos for start, size in groups.items() for pos in range(start, start + size)}
+        for start, size in underside_groups(order).items():
+            if occupied.isdisjoint(range(start, start + size)):
+                groups[start] = size
+        self.verify(order, groups, neighbors, foundation, bench_starts)
         return order, groups
-
-
-def merge_bench_steps(ordinary, bench, order, supports):
-    """Keep an existing underside group only when it can still be shown as one operation."""
-    occupied = {pos for start, size in bench.items() for pos in range(start, start + size)}
-    groups = dict(bench)
-    for start, size in ordinary.items():
-        positions = range(start, start + size)
-        members = set(order[start:start + size])
-        if occupied.isdisjoint(positions) and not any(supports[part] & members for part in members):
-            groups[start] = size
-    return groups

@@ -360,7 +360,7 @@ def instruction_assemblies(order, contacts, occurrences):
 
 
 def stud_mount_steps(occurrences, contacts, baseline, foundation):
-    from stud_order import BlockedStudPlacement, StudMounts, merge_bench_steps
+    from stud_order import BlockedStudPlacement, StudMounts
 
     studs = []
     for contact in contacts:
@@ -372,12 +372,12 @@ def stud_mount_steps(occurrences, contacts, baseline, foundation):
     stacks = shaft_stacks(contacts)
     try:
         mounts = StudMounts(len(occurrences), studs)
-        order, bench = mounts.arrange(baseline, connection_neighbors(len(baseline), contacts), foundation,
+        order, groups = mounts.arrange(baseline, connection_neighbors(len(baseline), contacts), foundation,
                                       MAX_PARTS_PER_STEP, lambda i, p: trapped_parts(i, p, above, below)
-                                      | trapped_on_shaft(i, p, stacks))
+                                      | trapped_on_shaft(i, p, stacks),
+                                      lambda plan: instruction_assemblies(plan, contacts, occurrences))
     except BlockedStudPlacement as exc:
         raise DisconnectedInstructions(str(exc)) from exc
-    groups = merge_bench_steps(instruction_assemblies(order, contacts, occurrences), bench, order, mounts.supports)
     positions = {part: pos for pos, part in enumerate(order)}
     mounts_by_position = [{positions[j] for j in mounts.motion[i]} for i in order]
     return order, groups, mounts_by_position

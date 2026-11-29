@@ -709,4 +709,4 @@ def test_stud_motion_rejects_opposing_insertions_and_premature_covers():
     with pytest.raises(BlockedStudPlacement):
         cover.verify([0, 2, 1], {}, neighbors, {0})
     with pytest.raises(BlockedStudPlacement):
-        cover.arrange([0, 2, 1], neighbors, {0}, 1, lambda *_: set())
+        cover.arrange([0, 2, 1], neighbors, {0}, 1, lambda *_: set(), lambda _: {})
