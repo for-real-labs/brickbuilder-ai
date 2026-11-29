@@ -96,11 +96,8 @@ class AssemblyReview:
             report.notes.append(f"{len(fits)} joints were measured ({measured.by_data} from connector data): a pin, "
                                 "bar, hinge, axle, tyre or pane of one part seated in another. They need no connect().")
         if measured.connectors.skipped:
-            report.notes.append("Connector data was not used on this build, so joints were measured from the "
-                                f"parts' shapes only ({measured.connectors.skipped}).")
-        if measured.connectors.technic_unchecked:
-            report.notes.append(f"The build has {measured.connectors.technic_unchecked} measured Technic parts, more "
-                                "than are reviewed at once: whether their pins and axles are seated was not checked.")
+            report.errors.append(Issue("connector", "The connector review could not finish: "
+                                       f"{measured.connectors.skipped}."))
         if measured.connectors.unreviewed:
             report.notes.append(f"{measured.connectors.unreviewed} Technic part(s) are a different release of the "
                                 "part than the one whose holes were measured; their joints were measured from "
@@ -118,6 +115,18 @@ class AssemblyReview:
             self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts)
 
     def _review_material(self, build: Build, report: Report, label: Label) -> None:
+        seen = {}
+        duplicates = []
+        for index, part in enumerate(build.placements):
+            pose = (part.part, *(round(value, 6) for value in (*part.position, *part.matrix)))
+            first = seen.setdefault(pose, index)
+            if first != index:
+                duplicates.append((first, index))
+        for first, second in duplicates[:MAX_LISTED]:
+            report.errors.append(Issue("duplicate", f"{label(second)} duplicates the placement of {label(first)}. "
+                                       "Remove one copy.", (first, second)))
+        if len(duplicates) > MAX_LISTED:
+            report.errors.append(Issue("duplicate", f"{len(duplicates) - MAX_LISTED} more duplicate placements."))
         pairs = self._material.collisions(build.placements)
         for first, second in pairs[:MAX_LISTED]:
             report.errors.append(Issue(

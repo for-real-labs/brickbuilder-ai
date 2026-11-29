@@ -20,7 +20,7 @@ import numpy as np
 from .kit import Placement
 from .ldraw import LDrawError, LDrawLibrary
 
-MIN_RADIUS, MAX_RADIUS = 2.5, 11.0  # LDU: from a thin bar's neighbours to a tyre's bead
+MIN_RADIUS, MAX_RADIUS = 2.0, 11.0  # LDU: from a trolley wheel spindle to a tyre's bead
 MIN_LENGTH = 1.0
 RADIUS_PLAY = 0.6  # a hole may be this much wider or narrower than the peg drawn for it
 OFF_LINE = 0.75  # how far the two centre lines may be apart
@@ -29,7 +29,7 @@ OVERLAP = 1.5  # along the line, the least a peg must be inside its hole
 CELL = 16.0  # the grid that brings neighbours together before the exact test
 AXLE_FITS = {("axle", "axle_hole"), ("axle", "pin_hole")}
 AXLE_RADIUS = 6.0
-AXLE_END = 2.0  # a hole may start this far past the end of the axle as drawn
+AXLE_END = 2.0  # LDraw primitives may omit the small bevel at the tips
 AXLE_CELL = 20.0
 WHEEL_SLACK = 12.0  # a rim may sit this far along its pin from where the pin is drawn, or off its tyre's middle
 PIN_RADIUS = 6.6  # the widest peg a wheel turns on
@@ -152,7 +152,10 @@ class FitFinder:
                 for other, point, line, depth in holes.get(cell, ()):
                     offset = point - start
                     along = float(offset @ axis)
-                    if (other != owner and abs(float(axis @ line)) >= PARALLEL and -AXLE_END <= along <= reach
+                    turn = float(axis @ line)
+                    far = along + turn * depth
+                    if (other != owner and abs(turn) >= PARALLEL
+                            and min(along, far) >= -AXLE_END and max(along, far) <= reach
                             and np.linalg.norm(offset - along * axis) <= OFF_LINE):
                         found.add((min(owner, other), max(owner, other)))
                         if single and shaft_seats is not None:

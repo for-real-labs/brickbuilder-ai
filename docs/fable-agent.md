@@ -405,6 +405,7 @@ Nova's publication checks and are now the Fable agents' own code: nothing is loa
 | Rule | What it refuses | Code |
 |---|---|---|
 | Solid plastic | Two plain bricks, plates or tiles in the same place at any rotation, and anything that cuts into a seat back, dish rim, curved tile or side stud. `allow_overlap` does not excuse it. | `material.py`, `solids.py` |
+| Duplicate placements | The same part at the same position and rotation, across colors and modules. | `assembly.py` |
 | Measured joints | Nothing: these are found, not refused. A connector of one part seated in a connector of another counts as attached without `connect()`, and the space the two share is not called an overlap: a Technic pin or axle in a hole, a bar in a clip or a hollow stud, hinge halves, a wheel on its pin or axle, a tyre on its rim, a pane or door in its frame. | `connectors.py`, `fits.py` |
 | Fit | A tyre on a rim of another size and a pane in a frame it was not made for, however well it is centred (`[fit]`). | `connectors.py` |
 | Technic seating | A pin that is not centred in its holes, an axle that does not reach through a hole, two parts in one hole (`[technic]`). An axle with no stop at both ends and a single pin that leaves a pivot are warnings. | `toolkit/technic.py`, `toolkit/technic_review.py` |
@@ -439,10 +440,10 @@ The code in `toolkit/` was copied from the Nova toolkit and is licensed AGPL-3.0
 data is CC BY-SA 4.0. See the [README](../README.md#license). Pip imports nothing from the Nova
 service or its toolkit, and a test keeps it that way.
 
-What this still does not prove: a frame the data has no seat for (the 1 x 4 x 3 window and
-some doors) and a trolley wheel in its holder are still declared and checked for touching only;
-the report counts them. A measured joint says the parts line up, not that the joint is strong
-enough. Strength, balance and whether a hand can reach a part are not checked.
+A declared joint needs measured support to carry the next piece in a plan. For example, the
+trolley wheel's spindle fits the clip in its holder, and a wheel can rest on the road. A
+frame whose seat cannot be measured may need an alternate attachment. The checks leave
+strength, balance and hand clearance to physical testing.
 
 When no revision passes, the last build is kept in `rejected/` with its failed checks, and the
 website offers it as an unverified draft.

@@ -270,8 +270,13 @@ class LDrawLibrary:
             if depth > MAX_REFERENCE_DEPTH:
                 raise LDrawError("LDraw reference nesting is too deep")
             found: list[Port] = []
+            tips, barrels = [], []
             for matrix, offset, name, _ in self._parse(path)[0]:
                 stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".dat")
+                if stem == "axleend2":
+                    tips.append(offset)
+                elif stem == "axlehol8":
+                    barrels.append((offset, matrix[:, 1]))
                 kind = next((kind for kind, pattern in PORT_KINDS if pattern.fullmatch(stem)), None)
                 if kind:
                     axis = matrix @ np.array([0.0, 1.0, 0.0])
@@ -288,6 +293,18 @@ class LDrawLibrary:
                         if length > 1e-9:
                             found.append(Port(port.kind, tuple(float(v) for v in matrix @ np.array(port.position) + offset),
                                               tuple(float(v) for v in axis / length), length))
+            # A bevelled straight axle has a cross-profile barrel with a tip 2.5 LDU
+            # beyond each end. The same barrel primitive alone can also describe a socket.
+            if len(tips) == 2 and len(barrels) == 1:
+                start, span = barrels[0]
+                length = float(np.linalg.norm(span))
+                if length > 0:
+                    axis = span / length
+                    tip = start - axis * 2.5
+                    end = start + span + axis * 2.5
+                    if any(np.linalg.norm(tip - a) < 0.01 and np.linalg.norm(end - b) < 0.01
+                           for a, b in (tips, reversed(tips))):
+                        found.append(Port("axle", tuple(tip), tuple(axis), length + 5))
             self._ports[key] = tuple(found)
         return self._ports[key]
 

@@ -5,8 +5,7 @@ the ground and go upward. No step asks for a piece before something that holds i
 is closed in between two others before it is placed. A piece that hangs under its support is
 shown as built together with that support.
 
-The planner reads what the checker measured: which stud sits in which part, and the joints the
-script declared. It checks stud mounting directions, including side-mounted covers, and parts threaded onto an
+The planner uses stud contacts, measured joints and pieces resting on a declared support. It checks stud mounting directions, including side-mounted covers, and parts threaded onto an
 axle. Balance and clearance around the moving parts are outside it.
 """
 
@@ -145,21 +144,34 @@ class SequencePlanner:
         each measured axle (see ``connectors``)."""
         if not build.placements:
             raise NoSequence("There are no pieces to place")
-        joints = self._joints(build, contacts, fits)
+        # A script can declare that pieces touch. Only a fit or an actual supporting
+        # surface (for example, tyres resting on a road) can hold the next piece.
+        supports = {(a, b) for a, b, _ in build.links
+                    if self._rests_on(boxes.get(a, ()), boxes.get(b, ()))
+                    or self._rests_on(boxes.get(b, ()), boxes.get(a, ()))}
+        joints = self._joints(build, contacts, fits | supports)
         if shafts:
             joints = replace(joints, stacks=_shaft_stacks(shafts))
         foundation = self._foundation(build, boxes)
         inside = _inside_axle_ends(shafts or {})
         order = self._order(build, joints, foundation, inside)
         self._verify(order, joints, foundation)
-        try:
-            mounts = StudMounts(len(order), ((c.stud, c.receiver, c.axis) for c in contacts))
-            order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP,
-                                          lambda i, p: _trapped(i, p, joints.above, joints.below)
-                                          | _trapped_on_shaft(i, p, joints.stacks),
-                                          lambda plan: self._together(plan, joints))
-        except BlockedStudPlacement as exc:
-            raise NoSequence(str(exc)) from exc
+        studs = [(c.stud, c.receiver, c.axis) for c in contacts]
+
+        def blocked(index, placed):
+            return _trapped(index, placed, joints.above, joints.below) | _trapped_on_shaft(index, placed, joints.stacks)
+
+        # Prefer all backing first. A long chassis may need its cross plates attached to
+        # the underside of an existing beam. Replay that alternative with swept clearance.
+        for clearance in (None, lambda part, placed: self._clear_below(part, placed, boxes)):
+            try:
+                mounts = StudMounts(len(order), studs, clearance)
+                order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
+                                              lambda plan: self._together(plan, joints))
+                break
+            except BlockedStudPlacement as exc:
+                if clearance is not None:
+                    raise NoSequence(str(exc)) from exc
         inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 
@@ -179,10 +191,29 @@ class SequencePlanner:
                     and placements[lower].position[1] > placements[upper].position[1] + 1e-6):
                 above[lower].add(upper)
                 below[upper].add(lower)
-        for first, second in [*((first, second) for first, second, _ in build.links), *fits]:
+        for first, second in fits:
             neighbours[first].add(second)
             neighbours[second].add(first)
         return _Joints(neighbours, above, below)
+
+    @staticmethod
+    def _clear_below(part, placed, boxes) -> bool:
+        """Can the whole piece slide up to its stud seat from below the built model?"""
+        if part not in boxes or any(other not in boxes for other in placed):
+            return False
+        return not any(block[4] > foot[1] + 1e-6
+                       and min(foot[3], block[3]) > max(foot[0], block[0]) + 1e-6
+                       and min(foot[5], block[5]) > max(foot[2], block[2]) + 1e-6
+                       for other in placed for block in boxes[other] for foot in boxes[part])
+
+    @staticmethod
+    def _rests_on(upper, lower) -> bool:
+        """The bottom of a piece meets an upward face with positive footprint overlap."""
+        bottom = max((box[4] for box in upper), default=None)
+        return any(abs(foot[4] - base[1]) <= GROUND_TOLERANCE
+                   and min(foot[3], base[3]) > max(foot[0], base[0])
+                   and min(foot[5], base[5]) > max(foot[2], base[2])
+                   for foot in upper if foot[4] == bottom for base in lower)
 
     def _foundation(self, build: Build, boxes: dict[int, list]) -> set[int]:
         """Upright pieces that rest flat on the ground, on one stud grid: what a baseplate would hold."""
