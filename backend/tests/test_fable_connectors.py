@@ -1,6 +1,7 @@
 """Joints from connector data, Technic seating and the wheel review of the v2 methods."""
 
 import importlib.util
+import os
 from pathlib import Path
 
 import numpy as np
@@ -331,3 +332,23 @@ def test_saved_truck_rims_are_outside_the_bricks_even_when_connector_anchors_coi
     measured = bench.checker._assembly.measure(parts)
     stations = {part: at for at, part in measured.connectors.shafts[0]}
     assert stations[1] < stations[3] < stations[4] < stations[2]
+
+
+@real_parts
+def test_original_nova_caddy_refuses_the_unmounted_motor_drive(bench):
+    from ldraw import parse_model_result
+
+    source = os.environ.get("NOVA_CADDY_FIXTURE")
+    if not source:
+        pytest.skip("requires the pinned Nova caddy model")
+    path = Path(source)
+    model = parse_model_result(path.read_text(), name=path.name, source=str(path),
+                               parts=bench.checker._assembly._connectors._library.parts).model
+    build = Build([Placement(p.part_code.lower(), p.colour.code, (p.position.x, p.position.y, p.position.z),
+                             tuple(value for row in p.matrix.rows for value in row))
+                   for p in model.iter_occurrences()])
+    assert len(build.placements) == 258
+    report = bench.checker.check(build)
+    assert report.plan is None
+    assert [issue.placements for issue in report.errors if issue.kind == "floating"] == [(232, 233)]
+    assert [build.placements[i].part for i in (232, 233)] == ["4716", "4519"]

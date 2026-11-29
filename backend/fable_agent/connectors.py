@@ -58,6 +58,17 @@ class ConnectorFindings:
     _bounds: dict[int, tuple] = field(default_factory=dict, repr=False)  # low and high corner, model space
     _library: ConnectorLibrary | None = field(default=None, repr=False)  # to look up the rims a tyre is sold on
 
+    def allows_stud_contact(self, receiver, placement, axis) -> bool:
+        """A wheel spoke or door handle inside a coarse box can miss every socket on the part."""
+        if receiver not in self._features or self._library is None:
+            return True
+        axes = self._library.stud_axes(placement.part)
+        if not axes:
+            return True
+        matrix = np.array(placement.matrix).reshape(3, 3)
+        local = np.asarray(axis) @ matrix
+        return any(abs(local @ direction) > 0.999 for direction in axes)
+
     def misfit(self, first: int, second: int) -> str | None:
         """Why two placements that are not joined cannot be, or None when the data cannot say.
 
@@ -169,6 +180,7 @@ class ConnectorLibrary:
         self._cache = Path(cache_dir) / "connectors"
         self.shadow = shadow
         self._local: dict[str, tuple | None] = {}
+        self._stud_axes: dict[str, set] = {}
 
     @cached_property
     def parts(self):
@@ -183,6 +195,17 @@ class ConnectorLibrary:
         if part not in self._local:
             self._local[part] = self._read(part)
         return self._local[part]
+
+    def stud_axes(self, part):
+        from ldraw.connection_types import ConnectionKind as Kind, CylindricalProfile
+        # Include shallow wing cavities and through holes that can accept a stud. A
+        # partial data record with no candidate receptacle leaves the shape test alone.
+        if part not in self._stud_axes:
+            self._stud_axes[part] = {
+                (f.axis.x, f.axis.y, f.axis.z) for f in self.parts.geometry(part).connections
+                if f.kind in (Kind.STUD_RECEPTACLE, Kind.PIN_HOLE) and isinstance(f.profile, CylindricalProfile)
+                and any(abs(section.radius - 6) < 0.1 for section in f.profile.sections)}
+        return self._stud_axes[part]
 
     def _read(self, part: str) -> tuple | None:
         from ldraw.connection_types import ConnectionKind as Kind

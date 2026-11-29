@@ -273,7 +273,7 @@ class ModelChecker:
         measured = self._assembly.measure(placements) if self._assembly is not None else None
         fits = measured.fits if measured is not None else set()
         self._check_overlaps(placements, boxes, cells, report, self._assembly.seated(fits) if fits else fits)
-        contacts = self._check_connections(build, boxes, cells, report, fits)
+        contacts = self._check_connections(build, boxes, cells, report, fits, measured.connectors if measured else None)
         if self._assembly is not None:
             self._assembly.review(build, boxes, contacts, measured, report,
                                   lambda i: self._label(i, placements[i], boxes))
@@ -350,10 +350,12 @@ class ModelChecker:
                                 "(pin, bar, clip, hinge, wheel, pane or door).")
 
     def _check_connections(self, build: Build, boxes, cells, report: Report,
-                           fits: set = frozenset()) -> list[StudContact]:
+                           fits: set = frozenset(), connectors=None) -> list[StudContact]:
         placements = build.placements
         groups = _Groups(len(placements))
         contacts = stud_contacts(placements, self._shapes, boxes, cells, free_rotation=self._assembly is not None)
+        if connectors is not None:
+            contacts = [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)]
         for contact in contacts:
             groups.join(contact.stud, contact.receiver)
         for first, second, _ in build.links:

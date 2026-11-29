@@ -8,6 +8,8 @@
 
 Pip recognizes bevel-ended straight axles in the official parts library, measures where the carrier and rim sit on the shaft, and checks the full depth of a bearing. It also measures the 2 LDU trolley spindle in the wheel holder's clips.
 
+When the parts library identifies socket directions on a mechanical part, Pip checks the candidate stud direction against them. This prevents a door handle inside a frame opening or a steering wheel near a floor from creating a false stud attachment. Small assemblies can try each backing order at the bench, including a recessed plate on a mudguard.
+
 A declared side contact alone cannot hold up a piece in a building step. Identical placements are errors even across colors and modules. A connector review that fails blocks publication. Measured Technic seating and axle order now run above 300 measured parts using nearby port spans.
 
 The instruction planner first tries to seat all the backing pieces. On a chassis that needs a plate attached underneath an existing beam, it can also check the vertical path from below against the pieces already installed. It defers an axle if inserting it now would obstruct a carrier on that path.

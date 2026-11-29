@@ -793,3 +793,13 @@ def test_a_bench_cover_cannot_trap_a_future_right_angle_mount():
     order, groups = mounts.arrange(list(range(6)), neighbors, {0}, 5, lambda *_: set(), lambda _: {})
     assert order == [0, 1, 2, 5, 4, 3]
     assert groups == {}
+
+
+def test_a_recessed_backing_plate_can_be_seated_at_the_bench_before_the_mudguard():
+    from fable_agent.stud_order import StudMounts
+    up = (0, -1, 0)
+    # The cap (3) spans a built support (0), a mudguard (1) and its recessed plate (2).
+    mounts = StudMounts(4, [(0, 3, up), (1, 3, up), (2, 3, up), (1, 2, up)])
+    neighbors = [set(edges) for edges in mounts.motion]
+    order, groups = mounts.arrange([0, 3, 1, 2], neighbors, {0}, 5, lambda *_: set(), lambda _: {})
+    assert order == [0, 2, 1, 3] and groups == {1: 3}

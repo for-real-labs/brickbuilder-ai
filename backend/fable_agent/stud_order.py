@@ -1,6 +1,7 @@
 """Order measured stud joints in their own mounting direction, including sideways covers."""
 
 from collections import defaultdict
+from itertools import permutations
 from math import dist, hypot
 
 
@@ -54,11 +55,16 @@ class StudMounts:
         # The individual backing pieces must also seat on the loose cover in order.
         if loose and (neighbors[cap] & placed) - self.motion[cap].keys():
             return None
-        bench = {cap}
-        for part in sorted(loose):
-            if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
-                return None
-            bench.add(part)
+        for backing in permutations(sorted(loose)):
+            bench = {cap}
+            for part in backing:
+                if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
+                    break
+                bench.add(part)
+            else:
+                break
+        else:
+            return None
         if not self.can_seat(bench, placed):
             return None
         # A loose backing may also need a bracket that mounts in another direction.
@@ -75,7 +81,7 @@ class StudMounts:
                     obstacles = fixed if covers & bench else bench
                     if not self.underside_clear(part, obstacles):
                         return None
-        return bench
+        return backing
 
     def verify(self, order, groups, neighbors, foundation, cap_last=()):
         """Replay each printed assembly at the bench, then seat it on the preceding model."""
@@ -126,12 +132,12 @@ class StudMounts:
                     continue
                 if placed and cap not in foundation and not neighbors[cap] & placed:
                     continue
-                group = self.group_for(cap, placed, neighbors, foundation, limit)
-                if group is None:
+                backing = self.group_for(cap, placed, neighbors, foundation, limit)
+                if backing is None:
                     continue
                 # Check the older upright-stack and axle rules in connected order, with
                 # the cap holding its backing. Export the backing first in the bench step.
-                backing = sorted(group - {cap})
+                group = {cap, *backing}
                 seated = placed.copy() if backing else placed
                 for part in [cap, *backing]:
                     if blocked(part, seated):
