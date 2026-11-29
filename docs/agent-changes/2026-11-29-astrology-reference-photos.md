@@ -2,6 +2,7 @@
 
 - **Date** 2026-11-29
 - **Agent** Astrology (`astrology`)
+- **Pull request** [#443](https://github.com/for-real-labs/brickbuilder-ai/pull/443)
 
 ## What changed
 
