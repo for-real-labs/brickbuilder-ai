@@ -77,10 +77,10 @@ def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypa
     assert fields["max_parts"] == 69
 
 
-def test_astrology_revision_keeps_its_engine_and_accepts_only_owners(monkeypatch):
+def test_unfinished_astrology_revision_is_private(monkeypatch):
     source = {
         "id": "previous",
-        "status": "completed",
+        "status": "failed",
         "model_used_3d": "astrology",
         "user_id": "other-owner",
         "user_type": "authenticated",

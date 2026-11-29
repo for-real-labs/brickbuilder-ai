@@ -219,8 +219,8 @@ def test_fable_is_unavailable_without_its_key_or_its_tools(monkeypatch, missing)
     create.assert_not_called()
 
 
-def test_a_revision_keeps_its_engine_and_accepts_only_owners(monkeypatch):
-    source = {"id": "previous", "status": "completed", "model_used_3d": AGENT, "user_id": "other-owner",
+def test_an_unfinished_revision_is_private(monkeypatch):
+    source = {"id": "previous", "status": "failed", "model_used_3d": AGENT, "user_id": "other-owner",
               "user_type": "authenticated"}
     monkeypatch.setattr(nova, "generation_storage",
                         SimpleNamespace(get_generation=AsyncMock(return_value=source)))
@@ -485,7 +485,8 @@ def test_pip_model_call_defaults_to_sol_and_only_runs_pip(monkeypatch):
     assert fable.handle_auth_and_tracking.call_args.args[2]["agent_model"] == "gpt-6.2-sol"
     assert client.post("/pipModelCall", json={"prompt": "A boat", "building_agent": "nova"}).status_code == 422
     monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(
-        return_value={"model_used_3d": AGENT})))
+        return_value={"model_used_3d": AGENT, "status": "completed", "user_id": ACCOUNT["user_id"],
+                      "user_type": "authenticated"})))
     assert client.post("/pipModelCall", json={"prompt": "Add sails", "source_generation_id": "old"}).status_code == 409
     create.assert_awaited_once()
 
@@ -625,9 +626,16 @@ def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
 
 
-def test_implicit_edit_of_legacy_geometry_uses_pip_and_keeps_submodel_transforms(monkeypatch):
+@pytest.mark.parametrize(("source_agent", "source_endpoint", "request_type"), [
+    (None, "novaToBricks", nova.NovaToBricksRequest),
+    (PIP_AGENT, "pipModelCall", nova.PipModelCallRequest),
+    ("fable-lean-v2-gpt-6.2-sol", "novaToBricks", nova.PipModelCallRequest),
+    (AGENT, "novaToBricks", nova.NovaToBricksRequest),
+    ("astrology", "novaToBricks", nova.NovaToBricksRequest),
+])
+def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch, source_agent, source_endpoint, request_type):
     create, _ = start_recorder(monkeypatch)
-    source = {"endpoint": "novaToBricks", "user_type": "authenticated", "user_id": "another-builder",
+    source = {"endpoint": source_endpoint, "model_used_3d": source_agent, "user_type": "authenticated", "user_id": "another-builder",
               "status": "completed", "ldr_url": "geometry", "has_parts_inventory": True}
     monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
@@ -636,11 +644,14 @@ def test_implicit_edit_of_legacy_geometry_uses_pip_and_keeps_submodel_transforms
         b"0 FILE wall.ldr\n1 16 1 0 0 1 0 0 0 1 0 0 0 1 3005.dat"))
     jobs = []
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
-    request = nova.NovaToBricksRequest(prompt="Add a tower", source_generation_id="legacy")
+    keyword_args = {"building_agent": source_agent} if source_agent else {}
+    request = request_type(prompt="Add a tower", source_generation_id="legacy", **keyword_args)
     asyncio.run(nova.nova_to_bricks(request, {**ACCOUNT, "user_email": "other@example.test"}))
     assert jobs[0][5].script == "place_ldu('3005', 4, (2, 0, 2), (0, 0, 1, 0, 1, 0, -1, 0, 0))"
     assert request.parts_inventory is None
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
+    assert create.await_args.kwargs["edit_generation_id"] == "legacy"
+    fable.generation_storage.download_file_from_storage.assert_awaited_once_with("geometry")
 
 
 def test_pip_refuses_a_source_with_direct_color_instead_of_dropping_a_placement():
@@ -671,3 +682,30 @@ def test_pip_keeps_the_storefront_part_id_in_its_default_palette():
     palette = load_palette(library)
     assert palette.allows("4073", 46)
     assert not palette.allows("6141", 46)
+
+
+def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_job(monkeypatch):
+    import base64
+    from PIL import Image
+
+    create, _ = start_recorder(monkeypatch)
+    monkeypatch.setitem(app.dependency_overrides, get_user_with_optional_auth, lambda: ACCOUNT)
+    jobs = []
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
+    photos = []
+    for color in ("red", "green", "blue", "yellow"):
+        buffer = io.BytesIO()
+        Image.new("RGB", (12, 8), color).save(buffer, "PNG")
+        photos.append({"image_base64": base64.b64encode(buffer.getvalue()).decode(), "image_media_type": "image/png"})
+
+    client = TestClient(app)
+    prompt = "Build the cabin shown, but give it a steeper roof and a red door."
+    response = client.post("/pipModelCall", json={"prompt": prompt, "reference_images": photos})
+    assert response.status_code == 200
+    assert create.await_args.kwargs["prompt"] == prompt
+    assert jobs[0][2].prompt == prompt
+    assert len(set(jobs[0][6])) == 4
+    assert all(photo.startswith(b"\xff\xd8") for photo in jobs[0][6])
+    assert client.post("/pipModelCall", json={"prompt": prompt, "reference_images": photos + photos[:1]}).status_code == 422
+    assert client.post("/pipModelCall", json={"reference_images": [{"image_base64": "!"}]}).status_code == 422
+    create.assert_awaited_once()

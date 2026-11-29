@@ -419,3 +419,4 @@ body:has(.landing-page[data-model-edit-focused]) [data-app-banner],
     transition: none;
   }
 }
+.landing-upload-target[data-photo-limit] { cursor: not-allowed; opacity: .6; }

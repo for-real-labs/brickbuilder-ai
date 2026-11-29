@@ -28,8 +28,8 @@ class Session:
     def __init__(self, client, prompt, limit, reference):
         self.client = client
         self.brief = [{"type": "input_text", "text": f"Piece ceiling: {limit}.\nBrief: {prompt}"}]
-        if reference:
-            self.brief.append(picture(reference, "image/jpeg"))
+        photos = [reference] if isinstance(reference, bytes) else reference or []
+        self.brief.extend(picture(photo, "image/jpeg") for photo in photos)
         self.budget = GenerationBudget(MODEL)
 
     async def decide(self, program, feedback, view, *, final_review=False):

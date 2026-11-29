@@ -1,3 +1,4 @@
+import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
 import type { PartsInventory } from './partsInventoryApi';
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
 import { DEFAULT_LLM_MODEL, getLlmModelOption, validateMaxParts, type LlmToBricksResponse } from './llmToBricksApi';
@@ -38,6 +39,7 @@ export interface NovaToBricksRequest extends NovaBuilderOptions {
   prompt?: string;
   imageBase64?: string;
   imageMediaType?: string;
+  referencePhotos?: ReferencePhoto[];
   detailLevel?: number;
 }
 
@@ -105,13 +107,13 @@ export class NovaToBricksApiService {
     return response.blob();
   }
 
-  static async edit(generationId: string, prompt: string, authToken?: string, image?: Pick<NovaToBricksRequest, 'imageBase64' | 'imageMediaType'>, options: NovaBuilderOptions = DEFAULT_NOVA_OPTIONS): Promise<LlmToBricksResponse> {
+  static async edit(generationId: string, prompt: string, authToken?: string, image?: Pick<NovaToBricksRequest, 'imageBase64' | 'imageMediaType' | 'referencePhotos'>, options: NovaBuilderOptions = DEFAULT_NOVA_OPTIONS): Promise<LlmToBricksResponse> {
     return this.generate({ ...options, sourceGenerationId: generationId, prompt, ...image }, authToken);
   }
 
   static async generate(request: NovaToBricksRequest, authToken?: string): Promise<LlmToBricksResponse> {
     validateMaxParts(request.maxParts);
-    if (!request.prompt?.trim() && !request.imageBase64) throw new Error('A prompt or image is required');
+    if (!request.prompt?.trim() && !request.imageBase64 && !request.referencePhotos?.length) throw new Error('A prompt or image is required');
     if (!getLlmModelOption(request.model)) throw new Error('Choose a supported agent model');
     if (!['api_key', 'native'].includes(request.authMode)) throw new Error('Choose a supported provider connection');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -125,6 +127,7 @@ export class NovaToBricksApiService {
         prompt: request.prompt?.trim() || undefined,
         image_base64: request.imageBase64,
         image_media_type: request.imageMediaType || 'image/png',
+        reference_images: referencePhotoPayload(request.referencePhotos),
         detail_level: request.detailLevel ?? 40,
         max_parts: request.maxParts,
         model: endpoint === 'pipModelCall' ? undefined : request.model,

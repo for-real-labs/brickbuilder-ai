@@ -314,7 +314,7 @@ class NovaService:
             text = f"Use at most {maximum} physical parts in the complete finished model. Simplify the design to fit this mandatory limit.\n\n" + text
         if inventory is not None:
             text = ('Build only from the configured finite inventory. Match exact part IDs and colors, never exceed any max_quantity, and do not add a baseplate or other pieces outside that inventory. You may leave pieces unused. Adapt the requested design to the available pieces.\n\n' + text)
-        images = ([f'data:{request.image_media_type};base64,{request.image_base64}'] if request.image_base64 else [])
+        images = [photo.data_url for photo in request.image_inputs]
         started = False
         usage_poller = None
         usage = current_generation_usage.get()

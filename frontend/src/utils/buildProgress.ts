@@ -13,6 +13,8 @@ export function buildFailureMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : error;
   if (message === LEGACY_GUEST_CREDITS_LIMIT_MESSAGE || message === 'You have used your free Basic guest trial. Sign in for your remaining monthly credits, usable for Basic or All parts builds.') return GUEST_CREDITS_LIMIT_MESSAGE;
   if (typeof message === 'string' && message.startsWith('You have used your available credits.')) return 'You’re out of BrickBuilder credits.';
+  if (message === 'Choose valid reference images within the supported size.'
+    || message === 'This model has no saved geometry to edit.') return message;
   if (message === 'Generation cancelled. Your AI account was not charged.') return message;
   if (typeof message === 'string' && /^Add your (OpenAI|Claude|openai|anthropic) API key in AI billing settings, or (choose BrickBuilder credits|select BrickBuilder credits)\.$/.test(message)) return message;
   return typeof message === 'string' && (/^You have reached the daily limit of ([1-9]|[12][0-9]|30) generations\. Please wait until /.test(message)

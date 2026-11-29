@@ -5,19 +5,15 @@ import { usePet } from '../contexts/PetContext';
 import { useBuildBuddyChat } from '../hooks/useBuildBuddyChat';
 
 import posthog from 'posthog-js';
-import { IMAGE_UPLOAD_ACCEPT, prepareImageUpload } from '../utils/prepareImageUpload';
-
-export interface EditReferenceImage {
-  imageBase64: string;
-  imageMediaType: string;
-}
+import { IMAGE_UPLOAD_ACCEPT } from '../utils/prepareImageUpload';
+import { encodeReferencePhoto, MAX_REFERENCE_PHOTOS, prepareReferencePhoto, type ReferencePhoto } from '../utils/referencePhotos';
 
 interface Props {
   prompt: string;
   examplePrompt?: string | null;
   modelName?: string;
   onPromptChange: (prompt: string) => void;
-  onSubmit: (image?: EditReferenceImage) => Promise<boolean | void> | void;
+  onSubmit: (photos: ReferencePhoto[]) => Promise<boolean | void> | void;
   loading: boolean;
   disabled: boolean;
   error: string | null;
@@ -30,27 +26,29 @@ export function VoxelPromptEditor({ examplePrompt, modelName, prompt, onPromptCh
   const { pet, activity } = usePet();
   const [focused, setFocused] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const [image, setImage] = useState<EditReferenceImage | null>(null);
+  const [photos, setPhotos] = useState<ReferencePhoto[]>([]);
+  const preparingRef = useRef(false);
   const [preparing, setPreparing] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const busy = loading || disabled || preparing;
-  const selectImage = async (file: File) => {
+  const photoLimitReached = photos.length >= MAX_REFERENCE_PHOTOS;
+  const selectPhotos = async (files: File[]) => {
+    const selected = files.slice(0, MAX_REFERENCE_PHOTOS - photos.length);
+    if (!selected.length || busy || preparingRef.current) return;
+    preparingRef.current = true;
     setPreparing(true);
     setImageError(null);
-    try {
-      const prepared = await prepareImageUpload(file);
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Unable to read this image.'));
-        reader.onerror = () => reject(new Error('Unable to read this image.'));
-        reader.readAsDataURL(prepared);
-      });
-      setImage({ imageBase64: dataUrl.split(',')[1], imageMediaType: prepared.type });
-      posthog.capture('generated_model_ai_edit_image_uploaded', { format: prepared.type });
-    } catch (cause) {
-      setImageError(cause instanceof Error ? cause.message : 'Unable to read this image.');
+    const results = await Promise.allSettled(selected.map(async file => encodeReferencePhoto(await prepareReferencePhoto(file))));
+    const prepared = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    setPhotos(current => [...current, ...prepared]);
+    for (const photo of prepared) posthog.capture('generated_model_ai_edit_image_uploaded', { format: photo.imageMediaType });
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) {
+      setImageError(failure.reason instanceof Error ? failure.reason.message : 'Unable to read this image.');
       posthog.capture('generated_model_ai_edit_image_rejected');
-    } finally { setPreparing(false); }
+    }
+    preparingRef.current = false;
+    setPreparing(false);
   };
   const chat = useBuildBuddyChat(pet.id, authToken, ownerId);
   return (
@@ -60,7 +58,7 @@ export function VoxelPromptEditor({ examplePrompt, modelName, prompt, onPromptCh
         if (!prompt.trim() || busy) return;
         const turn = chat.startTurn(prompt.trim(), null);
         chat.requestReply(turn, prompt.trim());
-        if (await onSubmit(image || undefined)) setImage(null);
+        if (await onSubmit(photos)) setPhotos([]);
       }}>
       <PetPromptGreeting mode="edit" state={loading ? 'building' : focused ? 'listening' : activity} />
       {chat.turns.length > 0 && <div className="pet-dialogue" role="log" aria-label="Model edit conversation" aria-live="polite">
@@ -71,23 +69,29 @@ export function VoxelPromptEditor({ examplePrompt, modelName, prompt, onPromptCh
       </div>}
       <label htmlFor="voxel-edit-prompt" className="block text-lg font-semibold text-slate-900">Refine your model</label>
       <p id="voxel-edit-help" className="mt-1 text-sm text-slate-500">Tell {pet.name} what you’d like to change, and optionally add a reference image.</p>
-      <input ref={picker} type="file" accept={IMAGE_UPLOAD_ACCEPT} aria-label="Choose edit reference image"
-        className="hidden" disabled={busy} onChange={event => {
-          const file = event.target.files?.[0];
+      <input ref={picker} type="file" multiple accept={IMAGE_UPLOAD_ACCEPT} aria-label="Choose edit reference image"
+        className="hidden" disabled={busy || photoLimitReached} onChange={event => {
+          const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          if (file) void selectImage(file);
+          void selectPhotos(files);
         }} />
-      {image && <div className="relative mt-3 w-fit max-w-full">
-        <img src={`data:${image.imageMediaType};base64,${image.imageBase64}`} alt="Edit reference"
-          className="max-h-32 max-w-full rounded-xl object-contain" />
-        <button type="button" aria-label="Remove edit image" disabled={busy}
-          className="absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:text-red-500 disabled:opacity-50"
-          onClick={() => { setImage(null); setImageError(null); posthog.capture('generated_model_ai_edit_image_removed'); }}>
-          <X size={16} aria-hidden="true" />
-        </button>
+      {photos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+        {photos.map((image, index) => <div key={index} className="relative w-fit max-w-full">
+          <img src={`data:${image.imageMediaType};base64,${image.imageBase64}`} alt="Edit reference"
+            className="max-h-32 max-w-full rounded-xl object-contain" />
+          <button type="button" aria-label="Remove edit image" disabled={busy}
+            className="absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:text-red-500 disabled:opacity-50"
+            onClick={() => {
+              setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index));
+              setImageError(null);
+              posthog.capture('generated_model_ai_edit_image_removed', { photo_position: index + 1 });
+            }}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>)}
       </div>}
       <div className="relative mt-3">
-      <button type="button" aria-label="Upload edit image" title="Upload image" disabled={busy}
+      <button type="button" aria-label="Upload edit image" title="Upload image" disabled={busy || photoLimitReached}
         onClick={() => { posthog.capture('generated_model_ai_edit_image_picker_opened', { upload_position: 'input_left_icon' }); picker.current?.click(); }}
         className="absolute left-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50">
         <ImageIcon aria-hidden="true" className="h-5 w-5" />

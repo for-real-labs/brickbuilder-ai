@@ -14,7 +14,9 @@ import { LandingToolsMenu, type LandingToolsHandle, type GenerationSettingsActio
 import { isBuddyToolIntent } from '../utils/buddyTools';
 import { LDrawUploadSection } from '../components/LDrawUploadSection';
 import { ImageUploadSection } from '../components/ImageUploadSection';
-import { IMAGE_UPLOAD_ACCEPT, prepareImageUpload } from '../utils/prepareImageUpload';
+import { IMAGE_UPLOAD_ACCEPT } from '../utils/prepareImageUpload';
+import { MAX_REFERENCE_PHOTOS, buildPhotoOptions, encodeReferencePhoto, prepareReferencePhoto, type PhotoPreview } from '../utils/referencePhotos';
+import { AdditionalPhotoPreviews } from '../components/AdditionalPhotoPreviews';
 import { IMAGE_LANDING_PAGES, type ImageLandingPath } from '../imageLandingPages';
 import { GIFT_PROMPT_SUGGESTION } from '../utils/promptExamples';
 import { PetAvatar, PetPromptGreeting } from '../components/PetCompanion';
@@ -282,8 +284,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return null;
     } finally { checkingProviderRef.current = false; setCheckingProvider(false); }
   };
-  const [imgFile, setImgFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<PhotoPreview[]>([]);
+  const imgFile = photos[0];
+  const imagePreviewUrl = photoPreviews[0]?.url ?? null;
+  const photoLimitReached = photos.length >= MAX_REFERENCE_PHOTOS;
+  const preparingPhotosRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [preparingImage, setPreparingImage] = useState(false);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
@@ -405,8 +411,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   }, []);
   // Login modal state
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [pendingGenerateAfterLogin, setPendingGenerateAfterLogin] = useState<{ prompt: string; image: File | null; edit: boolean } | null>(null);
-  const requireGenerationSignup = (requestedPrompt: string, requestedImage: File | null, edit = false) => {
+  const [pendingGenerateAfterLogin, setPendingGenerateAfterLogin] = useState<{ prompt: string; photos: File[]; edit: boolean } | null>(null);
+  const requireGenerationSignup = (requestedPrompt: string, requestedPhotos: File[], edit = false) => {
     if (!isSupabaseConfigured && localDevelopment) return false;
     if (authLoading) return true;
     if (!localDevelopment && (!session || billingAccount?.paid_features === false)) {
@@ -415,23 +421,18 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
     if (session) return false;
     setPrompt(requestedPrompt);
-    setImgFile(requestedImage);
-    setPendingGenerateAfterLogin({ prompt: requestedPrompt, image: requestedImage, edit });
+    setPhotos(requestedPhotos);
+    setPendingGenerateAfterLogin({ prompt: requestedPrompt, photos: requestedPhotos, edit });
     setShowLoginModal(true);
-    posthog.capture('generation_signup_gate_shown', { surface: 'landing', input_type: requestedImage ? 'image' : 'text', is_edit: edit });
+    posthog.capture('generation_signup_gate_shown', { surface: 'landing', input_type: requestedPhotos.length ? 'image' : 'text', is_edit: edit });
     return true;
   };
 
-  // Generate preview URL for uploaded image
   useEffect(() => {
-    if (imgFile) {
-      const url = URL.createObjectURL(imgFile);
-      setImagePreviewUrl(url);
-      return () => URL.revokeObjectURL(url);
-    } else {
-      setImagePreviewUrl(null);
-    }
-  }, [imgFile]);
+    const previews = photos.map(file => ({ url: URL.createObjectURL(file), name: file.name }));
+    setPhotoPreviews(previews);
+    return () => previews.forEach(photo => URL.revokeObjectURL(photo.url));
+  }, [photos]);
 
   // Restore pending form state after returning from a login redirect
   useEffect(() => {
@@ -451,6 +452,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         partsInventory?: PartsInventory;
         resumeGeneration?: boolean;
         edit?: boolean;
+        photos?: { name: string; type: string; base64: string }[];
         image?: { name: string; type: string; base64: string } | null;
       };
       if (typeof payload.prompt === 'string') setPrompt(payload.prompt);
@@ -470,26 +472,22 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         if (payload.threeDModel === 'sam3d' || payload.threeDModel === 'trellis') setThreeDModel(payload.threeDModel);
         if (GENERATION_MODEL_OPTIONS.some(option => option.id === payload.llmModel)) setLlmModel(payload.llmModel!);
       }
-      let restoredImage: File | null = null;
-      if (payload.image && payload.image.base64) {
+      const savedPhotos = payload.photos ?? (payload.image ? [payload.image] : []);
+      const restoredPhotos = savedPhotos.slice(0, MAX_REFERENCE_PHOTOS).flatMap(photo => {
         try {
-          const binary = atob(payload.image.base64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-          }
-          const restored = new File([bytes], payload.image.name, { type: payload.image.type });
-          setImgFile(restored);
-          restoredImage = restored;
-        } catch (decodeErr) {
-          console.warn('Failed to restore uploaded image after login:', decodeErr);
+          const bytes = Uint8Array.from(atob(photo.base64), character => character.charCodeAt(0));
+          return [new File([bytes], photo.name, { type: photo.type })];
+        } catch (error) {
+          console.warn('Failed to restore uploaded image after login:', error);
+          return [];
         }
-      }
+      });
+      setPhotos(restoredPhotos);
       if (payload.resumeGeneration) {
         if (basicDraft && !basicBricksEnabled && !payload.edit) {
           setInputValidationMessage('Your draft is ready. Select Generate to build with All parts for 20 credits.');
         } else {
-          setPendingGenerateAfterLogin({ prompt: payload.prompt || '', image: restoredImage, edit: Boolean(payload.edit) });
+          setPendingGenerateAfterLogin({ prompt: payload.prompt || '', photos: restoredPhotos, edit: Boolean(payload.edit) });
         }
       }
     } catch (err) {
@@ -498,6 +496,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   }, []);
 
   const onPickImage = (uploadPosition: 'landing_upload_card' | 'input_left_icon' | 'image_upload_section' | 'buddy_dialogue' = 'image_upload_section') => {
+    if (photoLimitReached || preparingPhotosRef.current) return;
     posthog.capture('landing_image_picker_opened', { page: imageLandingPath ?? '/', upload_position: uploadPosition });
     fileInputRef.current?.click();
   };
@@ -506,29 +505,47 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       page: imageLandingPath ?? '/', upload_position: imageLanding ? 'input_left_icon' : 'landing_upload_card',
     });
   }, [imageLandingPath, ldrawLanding]);
-  const selectImage = async (file: File, source: 'picker' | 'drop') => {
+  const selectPhotos = async (files: File[], source: 'picker' | 'drop') => {
+    const selected = files.slice(0, MAX_REFERENCE_PHOTOS - photos.length);
+    if (!selected.length || preparingPhotosRef.current) return;
     if (settingsOpen) toggleSettings(false);
     const revision = ++uploadRevision.current;
-    setPreparingImage(true); setImageUploadError(null);
-    try {
-      const prepared = await prepareImageUpload(file);
-      if (revision !== uploadRevision.current) return;
-      setGiftPlanning(false); setImgFile(prepared); setInputValidationMessage(null);
-      posthog.capture('landing_image_uploaded', { page: imageLandingPath ?? '/', source, format: prepared.type });
-    } catch (error) {
-      if (revision === uploadRevision.current) setImageUploadError(error instanceof Error ? error.message : 'Unable to read this image. Please try another file.');
-    } finally { if (revision === uploadRevision.current) setPreparingImage(false); }
+    preparingPhotosRef.current = true;
+    setPreparingImage(true);
+    setImageUploadError(null);
+    const results = await Promise.allSettled(selected.map(prepareReferencePhoto));
+    if (revision !== uploadRevision.current) return;
+    const prepared = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) setImageUploadError(failure.reason instanceof Error ? failure.reason.message : 'Unable to read this image.');
+    if (prepared.length) {
+      setGiftPlanning(false);
+      setPhotos(current => [...current, ...prepared]);
+      setInputValidationMessage(null);
+      for (const photo of prepared) {
+        posthog.capture('landing_image_uploaded', { page: imageLandingPath ?? '/', source, format: photo.type });
+      }
+    }
+    preparingPhotosRef.current = false;
+    setPreparingImage(false);
   };
-  const clearSelectedImage = () => {
-    uploadRevision.current++; setPreparingImage(false); setImageUploadError(null);
-    posthog.capture('landing_image_removed', { page: imageLandingPath ?? '/' });
-    setImgFile(null);
+  const removePhoto = (index: number) => {
+    setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index));
+    setImageUploadError(null);
+    posthog.capture('landing_image_removed', { page: imageLandingPath ?? '/', photo_position: index + 1 });
+  };
+  const clearPhotos = () => {
+    uploadRevision.current++;
+    preparingPhotosRef.current = false;
+    setPreparingImage(false);
+    setImageUploadError(null);
+    setPhotos([]);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
-  const onFileChange: React.ChangeEventHandler<HTMLInputElement> = (e) => {
-    const file = e.target.files?.[0];
-    if (file) void selectImage(file, 'picker');
-    e.target.value = '';
+  const onFileChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    void selectPhotos(files, 'picker');
   };
 
   // Drag-and-drop state & handlers
@@ -539,7 +556,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current++;
-    if (e.dataTransfer.types.includes('Files')) {
+    if (!photoLimitReached && e.dataTransfer.types.includes('Files')) {
       setIsDragging(true);
     }
   };
@@ -563,37 +580,16 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     e.stopPropagation();
     setIsDragging(false);
     dragCounter.current = 0;
-    if (loading || buddyChat.routing) return;
-    const file = e.dataTransfer.files?.[0];
-    if (file) void selectImage(file, 'drop');
-  };
-
-  // Helper function to convert File to base64
-  const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          // Remove the data URL prefix (e.g., "data:image/png;base64,")
-          const base64 = reader.result.split(',')[1];
-          resolve(base64);
-        } else {
-          reject(new Error('Failed to read file as base64'));
-        }
-      };
-      reader.onerror = (error) => reject(error);
-    });
+    if (loading || buddyChat.routing || modelBusy) return;
+    void selectPhotos(Array.from(e.dataTransfer.files ?? []), 'drop');
   };
 
   // Persist current form state so it can be restored after a login redirect.
   const savePendingLandingState = async (): Promise<void> => {
     try {
-      let imageData: { name: string; type: string; base64: string } | null = null;
-      if (imgFile) {
-        const base64 = await fileToBase64(imgFile);
-        imageData = { name: imgFile.name, type: imgFile.type, base64 };
-      }
+      const draftPhotos = await Promise.all(photos.map(async file => ({
+        name: file.name, type: file.type, base64: (await encodeReferencePhoto(file)).imageBase64,
+      })));
       const payload = {
         prompt,
         size,
@@ -604,7 +600,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         maxParts,
         novaOptions: { ...novaOptions, model: llmModel },
         partsInventory,
-        image: imageData,
+        photos: draftPhotos,
         resumeGeneration: Boolean(pendingGenerateAfterLogin),
         edit: pendingGenerateAfterLogin?.edit,
       };
@@ -614,7 +610,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
-  const onGenerate = async (requestedPrompt = prompt, requestedImage = imgFile, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+  const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+    const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
     if (loading || preparingImage || checkingProviderRef.current || providerLogin) return;
 
@@ -639,7 +636,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       setInputValidationMessage(basicInventory.loading ? 'Checking your pieces. Please wait…' : basicInventory.error || 'No pieces match the Basic bricks palette. Choose All parts in generation settings.');
       return;
     }
-    if (requireGenerationSignup(requestedPrompt, requestedImage)) return;
+    if (requireGenerationSignup(requestedPrompt, requestedPhotos)) return;
 
     let novaAuthMode = novaOptions.authMode;
     if (generationMethod === 'nova' && buildingAgent === 'nova' && localDevelopment) {
@@ -665,7 +662,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, requestedImage);
     
     try {
-      const imageBase64 = requestedImage ? await fileToBase64(requestedImage) : undefined;
+      const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
+      const imageBase64 = referencePhotos[0]?.imageBase64;
       buddyChat.requestReply(turnId, submittedPrompt, imageBase64, requestedImage?.type);
       // Convert size to voxelSize (similar to BrickBuilder component)
       // scale conversion from: https://chatgpt.com/share/690f88ae-7234-8006-bca8-a56e991721fb
@@ -695,7 +693,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         const pipeline = event as PipelineEvent;
         if (pipeline.generation_id) {
           setActiveGenerationId(pipeline.generation_id);
-          clearSelectedImage();
+          clearPhotos();
         }
       };
 
@@ -715,8 +713,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           agentModel: agentModel,
           useExamples,
           prompt: requestedPrompt.trim() || undefined,
-          imageBase64,
-          imageMediaType: requestedImage?.type || 'image/png',
+          ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
           detailLevel: getVoxelSize(size),
         }, authToken);
         modelName = requestedPrompt.trim() || requestedImage?.name.replace(/\.[^/.]+$/, '') || 'full-set-model';
@@ -725,8 +722,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           {
             partsInventory: partsInventory ? basicInventory.result?.inventory ?? undefined : undefined,
             prompt: requestedPrompt.trim() || undefined,
-            imageBase64,
-            imageMediaType: requestedImage?.type || 'image/png',
+            ...buildPhotoOptions(referencePhotos),
             detailLevel: getVoxelSize(size),
             model: llmModel,
             maxParts,
@@ -736,9 +732,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         modelName = requestedPrompt.trim() || requestedImage?.name.replace(/\.[^/.]+$/, '') || 'llm-model';
       } else if (requestedImage) {
         console.log(`Generating from image (3D model: ${threeDModel}):`, requestedImage.name);
-        const imageBase64 = await fileToBase64(requestedImage);
         postResponse = await ImageToBricksApiService.generateBricksFromImageStream(
-          imageBase64,
+          referencePhotos[0].imageBase64,
           getVoxelSize(size),
           authToken,
           modelOption,
@@ -748,6 +743,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           'trimesh',
           requestedPrompt.trim(),
           controller.signal,
+          referencePhotos.slice(1),
         );
         modelName = requestedPrompt.trim() || requestedImage.name.replace(/\.[^/.]+$/, ''); // Remove file extension
       } else {
@@ -775,7 +771,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (generationSource === 'random_suggestion') {
         posthog.capture('landing_random_build_started', { generation_id: generationId, generation_method: generationMethod });
       }
-      clearSelectedImage();
+      clearPhotos();
       setActiveGenerationId(generationId);
       console.log('Generation started, polling for status:', generationId);
       
@@ -825,30 +821,30 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
-  const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedImage = imgFile) => {
+  const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedPhotos = photos) => {
     const model = landingModel.model;
     if (!model || modelBusy || preparingImage || editSubmittingRef.current || !requestedPrompt.trim()) return;
-    if (requireGenerationSignup(requestedPrompt, requestedImage, true)) return;
+    if (requireGenerationSignup(requestedPrompt, requestedPhotos, true)) return;
     editSubmittingRef.current = true;
     setCreateNewStage(null);
     setEditSubmitting(true);
     setGenerationError(null);
     const submittedPrompt = requestedPrompt.trim();
     const sourceId = model.generation.generation_id;
-    const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, null);
+    const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, requestedPhotos[0] ?? null);
     buddyChat.requestReply(turnId, submittedPrompt);
-    posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedImage) });
+    posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
-      const image = requestedImage ? { imageBase64: await fileToBase64(requestedImage), imageMediaType: requestedImage.type } : undefined;
+      const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
       const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || model.generation.endpoint === 'uploadLdraw';
       const builtBy = inProcessAgent(model.generation.building_agent);
       const editAgent = builtBy ?? buildingAgent;
       const response = nova
-        ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, image, {
+        ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
           buildingAgent: editAgent,
         })
-        : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...image }, session?.access_token);
+        : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
       const id = response.generation_id;
       localStorage.setItem(STORAGE_KEYS.GENERATION_ID, id);
       if (!session) recordAnonymousGeneration(id);
@@ -856,7 +852,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: nova ? allPartsAgentEndpoint(editAgent) : 'llmToBricks',
         buildingAgent: inProcessAgent(editAgent), createdAt: new Date().toISOString() });
       openModel(id, true);
-      setImgFile(null);
+      clearPhotos();
       setNotificationPromptId(id);
       setCreateNewStage(null);
       setPrompt('');
@@ -887,7 +883,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setPrompt('');
     setGenerationError(null);
     setInputValidationMessage(null);
-    clearSelectedImage();
+    clearPhotos();
   };
   const resetToWelcome = () => {
     resetWorkspace();
@@ -904,20 +900,20 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     resetToWelcome();
   };
 
-  const submitGeneration = (requestedPrompt = prompt, requestedImage = imgFile, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+  const submitGeneration = (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
     if (loading) return;
     posthog.capture('landing_generate_clicked', {
       page: window.location.pathname,
-      input_type: requestedImage ? 'image' : 'text',
+      input_type: requestedPhotos.length ? 'image' : 'text',
       generation_method: generationMethod,
       model: generationMethod === '3d' ? threeDModel
         : generationMethod === 'nova' && buildingAgent === 'pip-agent' ? agentModel ?? 'gpt-6.2-sol' : llmModel,
       has_prompt: Boolean(requestedPrompt.trim()),
-      has_image: Boolean(requestedImage),
+      has_image: Boolean(requestedPhotos.length),
       size,
       is_authenticated: Boolean(session),
     });
-    void onGenerate(requestedPrompt, requestedImage, existingTurnId, generationSource);
+    void onGenerate(requestedPrompt, requestedPhotos, existingTurnId, generationSource);
   };
   const requestRandomIdea = (previousIdeas: string[] = []) => {
     randomRequestRef.current?.abort();
@@ -950,7 +946,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setHasEnteredChat(true);
     dismissRandomIdea();
     setCreateNewStage(null);
-    submitGeneration(idea, null, undefined, 'random_suggestion');
+    submitGeneration(idea, [], undefined, 'random_suggestion');
   };
   const showBuilds = () => {
     posthog.capture('landing_builds_opened', { surface: 'pet_dialogue', processing_count: processingBuilds.length, completed_count: completedBuilds.length });
@@ -966,13 +962,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setGiftPlanning(false);
     setPrompt('');
     setInputValidationMessage(null);
-    clearSelectedImage();
+    clearPhotos();
   };
 
   const startGiftPlanning = (message: string, id: number) => {
     setGiftPlanning(true);
     setPrompt('');
-    clearSelectedImage();
+    clearPhotos();
     setInputValidationMessage(null);
     buddyChat.updateTurn(id, { kind: 'gift' });
     void buddyChat.requestGiftReply(id, message, true);
@@ -1002,14 +998,15 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     const text = prompt.trim();
-    const image = imgFile;
     setFocused(false);
     setHasEnteredChat(true);
-    if (partsInventory && !landingModel.model) {
-      submitGeneration(text, image);
+    // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
+    if (imgFile || (partsInventory && !landingModel.model)) {
+      if (landingModel.model) void submitModelEdit(undefined, text, photos);
+      else submitGeneration(text, photos);
       return;
     }
-    const result = await buddyChat.routeMessage(text, image,
+    const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);
     if (!result) return;
@@ -1021,8 +1018,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       buddyChat.updateTurn(result.id, { reply });
     } else if (result.intent === 'generate') {
       setGiftPlanning(false);
-      if (landingModel.model) void submitModelEdit(result.id, result.buildPrompt ?? text, image);
-      else submitGeneration(result.buildPrompt ?? text, image, result.id);
+      if (landingModel.model) void submitModelEdit(result.id, result.buildPrompt ?? text, photos);
+      else submitGeneration(result.buildPrompt ?? text, photos, result.id);
     } else if (result.intent === 'upload') {
       posthog.capture('build_buddy_suggestion_submitted', { suggestion: 'upload' });
       suggestImageUpload(result.id);
@@ -1035,12 +1032,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       }
     } else {
       setPrompt('');
-      try {
-        const imageBase64 = image ? await fileToBase64(image) : undefined;
-        buddyChat.requestReply(result.id, text, imageBase64, image?.type, result.intent);
-      } catch {
-        buddyChat.updateTurn(result.id, { reply: 'I couldn’t read that image. Please choose it again.' });
-      }
+      buddyChat.requestReply(result.id, text, undefined, undefined, result.intent);
     }
   };
 
@@ -1054,8 +1046,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setShowLoginModal(false);
     sessionStorage.removeItem(PENDING_LANDING_STATE_KEY);
     posthog.capture('generation_signup_gate_completed', { surface: 'landing' });
-    if (pending.edit) void submitModelEdit(undefined, pending.prompt, pending.image);
-    else void onGenerate(pending.prompt, pending.image);
+    if (pending.edit) void submitModelEdit(undefined, pending.prompt, pending.photos);
+    else void onGenerate(pending.prompt, pending.photos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingGenerateAfterLogin, session, authLoading, loading, landingModel.model, partsInventory, generationMethod, basicInventory.loading]);
 
@@ -1278,16 +1270,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               {imageLanding && !landingModel.model && <>
                 <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding.uploadTitle}</h2>
                 <p className="mb-4 text-left text-sm text-slate-600">{imageLanding.uploadDescription}</p>
-                <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} busy={loading || buddyChat.routing || preparingImage}
-                  error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={clearSelectedImage} />
+                <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)} photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)} busy={loading || buddyChat.routing || preparingImage}
+                  error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={() => removePhoto(0)} />
               </>}
               {uploadFirstComposer ? <LandingCreateInput prompt={prompt} onChange={value => {
                 setPrompt(value);
                 if (settingsOpen) toggleSettings(false);
                 if (value.trim()) setInputValidationMessage(null);
               }} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} inputRef={promptInputRef}
-                previewUrl={imagePreviewUrl} fileName={imgFile?.name}
-                onPick={() => { setGiftPlanning(false); onPickImage('landing_upload_card'); }} onRemove={clearSelectedImage}
+                previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)}
+                photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)}
+                onPick={() => { setGiftPlanning(false); onPickImage('landing_upload_card'); }} onRemove={() => removePhoto(0)}
                 onRandom={buildSomethingRandom} random={Boolean(randomSuggestion)} generationSettings={generationSettings}
                 busy={loading || buddyChat.routing || preparingImage}
                 submitDisabled={loading || buddyChat.routing || preparingImage || Boolean(randomSuggestion && randomSuggestion.status !== 'ready')}
@@ -1295,7 +1288,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               <div className="flex w-full items-center gap-2">
                 <div className="relative min-w-0 flex-1">
                   <button type="button" aria-label="Upload image" title="Upload image"
-                    disabled={loading || buddyChat.routing || preparingImage || modelBusy} onClick={() => { setGiftPlanning(false); onPickImage('input_left_icon'); }}
+                    disabled={loading || buddyChat.routing || preparingImage || modelBusy || photoLimitReached} onClick={() => { setGiftPlanning(false); onPickImage('input_left_icon'); }}
                     className="absolute left-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50">
                     <ImageIcon aria-hidden="true" className="h-5 w-5" />
                   </button>
@@ -1466,7 +1459,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </div>
                 )}
               </div>
-              <input ref={fileInputRef} type="file" accept={IMAGE_UPLOAD_ACCEPT} className="hidden" onChange={onFileChange} disabled={loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)} />
+              <input ref={fileInputRef} type="file" multiple accept={IMAGE_UPLOAD_ACCEPT} className="hidden" onChange={onFileChange} disabled={photoLimitReached || loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)} />
               {checkingProvider && <p role="status" className="mt-2 text-left text-sm text-slate-500">Checking provider connection…</p>}
               {/* Image thumbnail preview */}
               {!uploadFirstComposer && (!imageLanding || landingModel.model) && imagePreviewUrl && (
@@ -1484,7 +1477,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </div>
                   <button
                     type="button"
-                    onClick={clearSelectedImage}
+                    onClick={() => removePhoto(0)}
+                    disabled={preparingImage || loading || buddyChat.routing || modelBusy}
                     className="text-slate-400 hover:text-red-500 transition-colors"
                     aria-label="Remove image"
                   >
@@ -1494,6 +1488,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </button>
                 </div>
               )}
+              {!uploadFirstComposer && (!imageLanding || landingModel.model) && <AdditionalPhotoPreviews
+                photos={photoPreviews.slice(1)} busy={preparingImage || loading || buddyChat.routing || modelBusy} onRemove={index => removePhoto(index + 1)} />}
             </form> : null}
             {welcomeScreen && hasBuildsToday && <button type="button" className="landing-recent-builds pet-chat-action" onClick={showBuilds}>Recent builds</button>}
               {landingModel.error && <p role="alert" className="mt-3 text-left text-sm text-red-600">{landingModel.error}</p>}
