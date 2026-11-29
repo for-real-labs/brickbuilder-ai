@@ -99,3 +99,19 @@ it('discards a sender rejected by the server and accepts a later eligible link',
   rpc.mockResolvedValueOnce({ data: visit, error: null });
   expect(await service.referralSignupMetadata()).toEqual({ referral_visit: visit });
 });
+
+it('validates the current link when a saved, unverified sender is rejected', async () => {
+  const invalid = '33333333-3333-4333-8333-333333333333';
+  localStorage.setItem('brickbuilder:referral-visit', JSON.stringify({ referrer: invalid, expires: Date.now() + 10000 }));
+  window.history.replaceState({}, '', `/?ref=${referrer}`);
+  rpc.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: visit, error: null });
+  const service = await load();
+  const capture = service.captureReferralLink();
+  window.history.replaceState({}, '', '/signup');
+  await capture;
+  expect(await service.referralSignupMetadata()).toEqual({ referral_visit: visit });
+  expect(rpc.mock.calls).toEqual([
+    ['begin_referral_visit', { p_referrer: invalid }],
+    ['begin_referral_visit', { p_referrer: referrer }],
+  ]);
+});

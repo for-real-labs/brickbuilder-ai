@@ -3,7 +3,8 @@ import { supabase } from '../lib/supabase';
 const storageKey = 'brickbuilder:referral-visit';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lifetime = 30 * 24 * 60 * 60 * 1000;
-type Attribution = { expires: number } & ({ id: string } | { referrer: string });
+type Candidate = { referrer: string; expires: number };
+type Attribution = Candidate | { id: string; expires: number };
 let memory: Attribution | undefined;
 let pending: Promise<void> | undefined;
 
@@ -28,34 +29,42 @@ function saveAttribution(value?: Attribution): void {
   } catch { /* Use memory. */ }
 }
 
+// A null receipt confirms an ineligible sender. A failed request is retryable.
+async function registerVisit(candidate: Candidate): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('begin_referral_visit', { p_referrer: candidate.referrer });
+    if (error) return false;
+
+    const current = savedAttribution();
+    if (!current || !('referrer' in current) || current.referrer !== candidate.referrer) return false;
+    if (typeof data === 'string' && uuid.test(data)) {
+      saveAttribution({ id: data, expires: candidate.expires });
+    } else if (data === null) {
+      saveAttribution();
+      return true;
+    }
+  } catch { /* Retry from storage when the visitor starts signup. */ }
+  return false;
+}
+
 /** Save the link before navigation and obtain a server receipt before creating an account. */
 export function captureReferralLink(): Promise<void> {
   if (pending) return pending;
 
-  let visit = savedAttribution();
-  if (visit && 'id' in visit) return Promise.resolve();
+  const saved = savedAttribution();
+  if (saved && 'id' in saved) return Promise.resolve();
   const referrer = new URLSearchParams(window.location.search).get('ref') || '';
-  if (!visit) {
-    if (!uuid.test(referrer)) return Promise.resolve();
-    visit = { referrer, expires: Date.now() + lifetime };
-    saveAttribution(visit);
-  }
+  const linked = uuid.test(referrer) ? { referrer, expires: Date.now() + lifetime } : undefined;
+  const candidate = saved || linked;
+  if (!candidate) return Promise.resolve();
+  if (!saved) saveAttribution(candidate);
 
-  const candidate = visit;
   pending = (async () => {
-    try {
-      const { data, error } = await supabase.rpc('begin_referral_visit', { p_referrer: candidate.referrer });
-      if (error) return;
-
-      const current = savedAttribution();
-      if (!current || !('referrer' in current) || current.referrer !== candidate.referrer) return;
-      if (typeof data === 'string' && uuid.test(data)) {
-        saveAttribution({ id: data, expires: candidate.expires });
-      } else if (data === null) {
-        // The server rejected this sender. Allow a subsequent shared link to count.
-        saveAttribution();
-      }
-    } catch { /* Retry from storage when the visitor starts signup. */ }
+    const rejected = await registerVisit(candidate);
+    if (rejected && linked && linked.referrer !== candidate.referrer && !savedAttribution()) {
+      saveAttribution(linked);
+      await registerVisit(linked);
+    }
   })().finally(() => { pending = undefined; });
   return pending;
 }
