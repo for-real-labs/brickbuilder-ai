@@ -710,3 +710,15 @@ def test_stud_motion_rejects_opposing_insertions_and_premature_covers():
         cover.verify([0, 2, 1], {}, neighbors, {0})
     with pytest.raises(BlockedStudPlacement):
         cover.arrange([0, 2, 1], neighbors, {0}, 1, lambda *_: set(), lambda _: {})
+
+
+def test_a_bench_cover_cannot_trap_a_future_right_angle_mount():
+    from fable_agent.stud_order import StudMounts
+
+    side, up = (0, 0, -1), (0, -1, 0)
+    mounts = StudMounts(6, [(0, 1, up), (0, 5, up), (1, 2, side), (2, 3, side),
+                            (5, 4, side), (4, 3, side)])
+    neighbors = [set(contacts) for contacts in mounts.motion]
+    order, groups = mounts.arrange(list(range(6)), neighbors, {0}, 5, lambda *_: set(), lambda _: {})
+    assert order == [0, 1, 2, 5, 4, 3]
+    assert groups == {}

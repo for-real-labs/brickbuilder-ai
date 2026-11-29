@@ -25,10 +25,10 @@ class StudMounts:
             if len(backing) > 1:
                 self.supports[receiver].update(backing)
 
-    def can_seat(self, group, placed):
+    def can_seat(self, group, placed, incoming=()):
         """All engaged studs across the moving assembly's boundary must slide the same way."""
         directions = (axis for part in group for other, axes in self.motion[part].items()
-                      if other in placed for axis in axes)
+                      if other in placed or other in incoming for axis in axes)
         first = next(directions, None)
         return all(dist(first, axis) < 1e-4 for axis in directions)
 
@@ -48,7 +48,14 @@ class StudMounts:
             if (neighbors[part] & bench) - self.motion[part].keys() or not self.can_seat((part,), bench):
                 return None
             bench.add(part)
-        return bench if self.can_seat(bench, placed) else None
+        if not self.can_seat(bench, placed):
+            return None
+        # A loose backing may also need a bracket that mounts in another direction.
+        # Leave it loose until the bracket is seated if this move would trap the bracket.
+        adjacent = {other for part in bench for other in self.motion[part] if other not in bench and other not in placed}
+        if any(not self.can_seat((other,), placed, bench) for other in adjacent):
+            return None
+        return bench
 
     def verify(self, order, groups, neighbors, foundation, cap_last=()):
         """Replay each printed assembly at the bench, then seat it on the preceding model."""
