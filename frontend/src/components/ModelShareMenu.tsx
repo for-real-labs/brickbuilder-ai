@@ -34,10 +34,14 @@ export function ModelShareMenu({ generationId, modelName, placement = 'below' }:
     const dismiss = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
-    // Safari can blur a button to the document body before dispatching a tap.
-    // Dismiss only when focus actually enters another control, or on an outside tap.
     const dismissOnFocus = (event: FocusEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
+      const menu = container.current;
+      const target = event.target;
+      // WebKit can focus the surrounding model dialog before dispatching a tap
+      // on a share action. Outside taps are already handled by pointerdown.
+      if (menu && target instanceof Node && !menu.contains(target) && !target.contains(menu)) {
+        setOpen(false);
+      }
     };
     document.addEventListener('pointerdown', dismiss);
     document.addEventListener('focusin', dismissOnFocus);
