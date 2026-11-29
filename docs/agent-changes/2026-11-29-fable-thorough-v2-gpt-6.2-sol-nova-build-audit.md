@@ -2,6 +2,7 @@
 
 - **Date** 2026-11-29
 - **Agent** Fable Thorough v2 · GPT-6.2 Sol (`fable-thorough-v2-gpt-6.2-sol`)
+- **Pull request** [#442](https://github.com/for-real-labs/brickbuilder-ai/pull/442)
 
 ## What changed
 
