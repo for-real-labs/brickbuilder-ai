@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LocalOpenAiSetup } from '../src/components/LocalOpenAiSetup';
-import { LocalProvidersApiService } from '../src/services/localProvidersApi';
+import { InvalidLocalOpenAiKeyError, LocalProvidersApiService } from '../src/services/localProvidersApi';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 afterEach(() => vi.restoreAllMocks());
@@ -28,8 +28,29 @@ it('asks for an OpenAI key when missing and saves it through the local provider 
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true })));
-    expect(save).toHaveBeenCalledWith('openai', 'sk-test-project-key');
+    expect(save).toHaveBeenCalledWith('openai', 'sk-test-project-key', true);
     expect(container.querySelector('input')).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('offers to replace a saved key rejected by OpenAI and keeps the form open on rejection', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus')
+    .mockResolvedValue({ api_key_configured: true, api_key_rejected: true });
+  vi.spyOn(LocalProvidersApiService, 'saveApiKey').mockRejectedValue(new InvalidLocalOpenAiKeyError());
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    const error = () => container.querySelector('[role="alert"]')?.textContent;
+    expect(error()).toContain('OpenAI rejected this API key');
+    const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-bad-project-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true })));
+    expect(error()).toContain('OpenAI rejected this API key');
+    expect(container.querySelector('input')).not.toBeNull();
   } finally { act(() => root.unmount()); }
 });
 

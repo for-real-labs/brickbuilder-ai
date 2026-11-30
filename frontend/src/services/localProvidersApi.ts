@@ -41,11 +41,17 @@ export function safeProviderLoginUrl(provider: LocalProviderId, value?: string):
   } catch { return undefined; }
 }
 
+export class InvalidLocalOpenAiKeyError extends Error {}
+
 export class LocalProvidersApiService {
   private static async request<T>(path = '', init: RequestInit = {}): Promise<T> {
     if (!isLocalDevelopment()) throw new Error('Provider connections are available on localhost');
     const response = await apiFetch(`${LOCAL_API_URL}/local/providers${path}`, { ...init, cache: 'no-store' });
     if (!response.ok) {
+      if (response.status === 422) {
+        const data = await response.json().catch(() => null);
+        if (data?.detail?.code === 'invalid_openai_key') throw new InvalidLocalOpenAiKeyError();
+      }
       if (response.status === 404) throw new Error('Local provider connections are disabled. Restart the local development server with local connections enabled.');
       // Credentials are deliberately excluded from error messages and analytics.
       throw new Error('Unable to update the local provider connection. Check the local server and try again.');
@@ -61,17 +67,18 @@ export class LocalProvidersApiService {
     return this.request(`/${provider}`, { signal });
   }
 
-  static getApiKeyStatus(provider: LocalProviderId, signal?: AbortSignal): Promise<{ api_key_configured: boolean }> {
-    return this.request(`/${provider}/credentials`, { signal });
+  static getApiKeyStatus(provider: LocalProviderId, signal?: AbortSignal): Promise<{ api_key_configured: boolean; api_key_rejected?: boolean }> {
+    const query = provider === 'openai' ? '?validate=true' : '';
+    return this.request(`/${provider}/credentials${query}`, { signal });
   }
 
   static login(provider: LocalProviderId): Promise<LocalProviderStatus> {
     return this.request(`/${provider}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   }
 
-  static saveApiKey(provider: LocalProviderId, apiKey: string): Promise<LocalProviderStatus> {
+  static saveApiKey(provider: LocalProviderId, apiKey: string, validate = false): Promise<LocalProviderStatus> {
     if (!apiKey.trim()) return Promise.reject(new Error('Enter an API key'));
-    return this.request(`/${provider}/credentials`, {
+    return this.request(`/${provider}/credentials${validate ? '?validate=true' : ''}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: apiKey.trim() }),
     });
   }

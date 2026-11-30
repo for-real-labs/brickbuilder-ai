@@ -1,6 +1,8 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import posthog from 'posthog-js';
-import { LocalProvidersApiService } from '../services/localProvidersApi';
+import { InvalidLocalOpenAiKeyError, LocalProvidersApiService } from '../services/localProvidersApi';
+
+const INVALID_KEY_MESSAGE = 'OpenAI rejected this API key. Enter a valid OpenAI project key.';
 
 export function LocalOpenAiSetup() {
   const [needsKey, setNeedsKey] = useState(false);
@@ -15,7 +17,10 @@ export function LocalOpenAiSetup() {
     async function checkStatus() {
       try {
         const status = await LocalProvidersApiService.getApiKeyStatus('openai', controller.signal);
-        if (!controller.signal.aborted) setNeedsKey(status.api_key_configured === false);
+        if (!controller.signal.aborted) {
+          setNeedsKey(status.api_key_configured === false || status.api_key_rejected === true);
+          if (status.api_key_rejected) setError(INVALID_KEY_MESSAGE);
+        }
       } catch (error) {
         // A cold Python startup can take longer than Vite. Retry network failures until it is reachable.
         if (!controller.signal.aborted && error instanceof TypeError) {
@@ -38,11 +43,12 @@ export function LocalOpenAiSetup() {
     setError('');
     posthog.capture('landing_local_openai_key_submitted');
     try {
-      await LocalProvidersApiService.saveApiKey('openai', key);
+      await LocalProvidersApiService.saveApiKey('openai', key, true);
       setKey('');
       setNeedsKey(false);
-    } catch {
-      setError('Could not save the OpenAI API key. Check the key and try again.');
+    } catch (reason) {
+      setError(reason instanceof InvalidLocalOpenAiKeyError
+        ? INVALID_KEY_MESSAGE : 'Could not save the OpenAI API key. Check the key and try again.');
     } finally {
       setSaving(false);
     }
