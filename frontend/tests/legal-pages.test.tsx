@@ -12,6 +12,7 @@ describe('directory legal pages', () => {
 
   it('makes full policy disclosures accessible without executing JavaScript', () => {
     const privacy = renderLegalDocument(shell, 'privacy');
+    expect(privacy).toContain('BrickBuilder, Inc., the operator of BrickBuilder AI');
     expect(privacy).toContain('Retention and deletion');
     expect(privacy).toContain('OpenAI, Anthropic, fal.ai, and RunPod');
     expect(privacy).toContain('href="https://brickbuilder.ai/privacy"');
@@ -23,7 +24,7 @@ describe('directory legal pages', () => {
     const terms = renderLegalDocument(shell, 'terms');
     expect(terms).not.toContain('Basic builds');
     expect(terms).toContain('AI edits to models created at the 2-credit rate');
-    expect(terms).toContain('Operator: Jake Johnson');
+    expect(terms).toContain('Operator: BrickBuilder, Inc.');
     expect(terms).toContain('at least 13 years old');
     expect(terms).toContain('An active subscription is required');
     const text = new DOMParser().parseFromString(terms, 'text/html').body.textContent;
