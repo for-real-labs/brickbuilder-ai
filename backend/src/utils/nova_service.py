@@ -30,7 +30,8 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
 
 
-INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v5.ldr'
+INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v5.ldr'  # in-process agents store their own export
+NOVA_INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v6.ldr'
 
 
 class NovaInstructionPlanError(ValueError):
@@ -166,8 +167,10 @@ class NovaService:
 
     async def generation_ready(self) -> dict:
         info = await self.ready()
-        if info.get('instruction_publication_version') != 2:
+        if info.get('instruction_publication_version') != 3:
             raise ValueError('Rebuild Nova with instruction checks before publication before starting All parts builds.')
+        if info.get('instruction_plan_version') != 5:
+            raise ValueError('Rebuild the Nova runtime with direction-aware stud placement instructions.')
         return info
 
     @staticmethod
@@ -235,8 +238,8 @@ class NovaService:
 
     async def instructions(self, mpd: str) -> str:
         versions = await self.ready()
-        if versions.get('instruction_plan_version') != 4:
-            raise ValueError('Rebuild the Nova runtime with baseplate-aware connected instructions and underside assemblies.')
+        if versions.get('instruction_plan_version') != 5:
+            raise ValueError('Rebuild the Nova runtime with direction-aware stud placement instructions.')
         try:
             response = await self.client.post('integration/instructions', content=mpd.encode('utf-8'),
                 headers={'Content-Type': 'text/plain'}, timeout=1830)
@@ -311,7 +314,7 @@ class NovaService:
             text = f"Use at most {maximum} physical parts in the complete finished model. Simplify the design to fit this mandatory limit.\n\n" + text
         if inventory is not None:
             text = ('Build only from the configured finite inventory. Match exact part IDs and colors, never exceed any max_quantity, and do not add a baseplate or other pieces outside that inventory. You may leave pieces unused. Adapt the requested design to the available pieces.\n\n' + text)
-        images = ([f'data:{request.image_media_type};base64,{request.image_base64}'] if request.image_base64 else [])
+        images = [photo.data_url for photo in request.image_inputs]
         started = False
         usage_poller = None
         usage = current_generation_usage.get()

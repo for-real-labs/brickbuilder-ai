@@ -7,7 +7,7 @@ from typing import Optional
 from datetime import datetime
 from fastapi import HTTPException, Depends, BackgroundTasks
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, Field, model_validator, validator
 import base64
 
 # Add parent directories to path for imports
@@ -32,6 +32,7 @@ from ..utils.generate_3d_model_from_image import generate_3d_model_from_image
 from ..utils.generate_image import generate_image_from_image
 from ..utils.sam3d_stream import run_streaming_pipeline
 from ..utils.falApiClient import FalApiClient
+from ..utils.reference_photos import MAX_REFERENCE_PHOTOS, ReferencePhoto, prepare_reference_photos
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class ImageToBricksRequest(BaseModel):
     entry_page: Optional[str] = None
     image_url: Optional[str] = None
     image_base64: Optional[str] = None
+    additional_reference_images: list[ReferencePhoto] = Field(default_factory=list, max_length=MAX_REFERENCE_PHOTOS - 1)
     prompt: Optional[str] = None
     detail_level: Optional[float] = 1.6  # Default to 1.6 for fewer bricks
     edit_image: Optional[bool] = True   # Flag to apply nano banana edit preprocessing
@@ -49,6 +51,14 @@ class ImageToBricksRequest(BaseModel):
     stream: Optional[bool] = False  # If True, return an SSE stream (image frames always stream)
     stream_3d: Optional[bool] = True  # If True, use SAM3D streamed voxels; if False, use Trellis (non-streamed 3D)
     voxelizer: Optional[str] = "trimesh"  # Voxelizer for non-streamed 3D: "trimesh" or "obj2voxel"
+
+    @model_validator(mode="after")
+    def validate_additional_photos(self):
+        if self.additional_reference_images and (
+            not self.stream or not self.edit_image or not (self.image_base64 or self.image_url)
+        ):
+            raise ValueError("Additional reference photos require a primary image and streaming image preprocessing")
+        return self
 
     @validator('image_base64')
     def validate_base64(cls, v):
@@ -586,6 +596,14 @@ async def image_to_bricks_stream(
         storage_original_url = image_url
 
     try:
+        additional_image_urls = ()
+        if request.additional_reference_images:
+            photos = await prepare_reference_photos(request.additional_reference_images)
+            upload = FalApiClient().client.upload
+            additional_image_urls = tuple(await asyncio.gather(*(
+                asyncio.to_thread(upload, photo, "image/jpeg") for photo in photos
+            )))
+
         generation_id = await generation_storage.create_generation(
             guest_ip_hash=auth_info.get('rate_limit_id'),
             user_id=user_id,
@@ -609,6 +627,7 @@ async def image_to_bricks_stream(
                 model_option=request.model_option,
                 prompt_option=request.prompt_option,
                 image_prompt=request.prompt,
+                additional_image_urls=additional_image_urls,
                 edit_image=request.edit_image,
                 stream_3d=request.stream_3d,
             ),

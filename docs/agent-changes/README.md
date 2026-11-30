@@ -1,0 +1,43 @@
+# Agent change log
+
+One document per change to a building agent (Nova, Astrology, Fable and their variants): which
+agent, what changed, why, and what was measured. The agent's name is in each title.
+
+New documents are written with the `agent-change-log` skill
+(`.agents/skills/agent-change-log/SKILL.md`) and ship in the same pull request as the change.
+
+| Date | Agent | Change |
+|---|---|---|
+| 2026-11-29 | Pip agent | [Multiple reference photos](2026-11-29-pip-agent-reference-photos.md) |
+| 2026-11-29 | Fable | [Multiple reference photos](2026-11-29-fable-reference-photos.md) |
+| 2026-11-29 | Nova | [Multiple reference photos](2026-11-29-nova-reference-photos.md) |
+| 2026-11-29 | Astrology | [Multiple reference photos](2026-11-29-astrology-reference-photos.md) |
+| 2026-11-29 | Nova | [Check alternate orders inside small assemblies](2026-11-29-nova-bench-backing-order.md) |
+| 2026-11-29 | Pip agent | [Audit Nova instruction, Technic and vehicle fixes](2026-11-29-pip-agent-nova-build-audit.md) |
+| 2026-11-29 | Fable Thorough v2 · GPT-6.2 Sol | [Instruction and vehicle checks](2026-11-29-fable-thorough-v2-gpt-6.2-sol-nova-build-audit.md) |
+| 2026-11-29 | Nova | [Order side-mounted plates and tiles](2026-11-29-nova-side-mounted-covers.md) |
+| 2026-11-29 | Pip agent | [Order side-mounted plates and tiles](2026-11-29-pip-agent-side-mounted-covers.md) |
+| 2026-11-29 | Fable Thorough v2 · GPT-6.2 Sol | [Order side-mounted plates and tiles](2026-11-29-fable-thorough-v2-gpt-6.2-sol-side-mounted-covers.md) |
+| 2026-11-27 | Pip agent | [Restore the original parts palette](2026-11-27-pip-agent-restore-storefront-palette.md) |
+| 2026-11-27 | Pip agent | [Verify the Brickwith Studio palette and use supplier SKUs for orders](2026-11-27-pip-agent-brickwith-palette.md) |
+| 2026-11-26 | Pip agent | [Build with an existing set](2026-11-26-pip-agent-existing-sets.md) |
+| 2026-11-26 | Nova | [Explicit selection in Generation settings](2026-11-26-nova-explicit-selection.md) |
+| 2026-11-27 | Pip agent | [The default All parts agent for every account, with example builds on](2026-11-27-pip-agent-default-for-everyone.md) |
+| 2026-11-26 | Pip agent | [Nova's connector data, Technic checks, vehicle review, guides and example retrieval](2026-11-26-pip-agent-nova-toolkit-checks.md) |
+| 2026-11-26 | Fable Thorough v2 · GPT-6.2 Sol | [Nova's connector data, Technic checks, vehicle review, guides and example retrieval](2026-11-26-fable-thorough-v2-gpt-6.2-sol-nova-toolkit-checks.md) |
+| 2026-11-26 | Pip agent | [Pins, clips, hinges and wheels are measured, and examples have no size cap](2026-11-26-pip-agent-measured-joints.md) |
+| 2026-11-26 | Fable Thorough v2 · GPT-6.2 Sol | [Pins, clips, hinges and wheels are measured, and examples have no size cap](2026-11-26-fable-thorough-v2-gpt-6.2-sol-measured-joints.md) |
+| 2026-11-25 | Pip agent | [Optional example builds, chosen by category](2026-11-25-pip-agent-example-builds.md) |
+| 2026-11-25 | Fable Thorough v2 · GPT-6.2 Sol | [Optional example builds, chosen by category](2026-11-25-fable-thorough-v2-gpt-6.2-sol-example-builds.md) |
+| 2026-11-25 | Pip agent | [Held to Nova's publication rules, with instructions in five-piece steps](2026-11-25-pip-agent-nova-publication-rules.md) |
+| 2026-11-25 | Fable Thorough v2 · GPT-6.2 Sol | [Held to Nova's publication rules, with instructions in five-piece steps](2026-11-25-fable-thorough-v2-gpt-6.2-sol-nova-publication-rules.md) |
+| 2026-11-25 | Pip agent | [Helpers checked against official sets, with vehicle bases and furniture](2026-11-25-pip-agent-helpers-from-official-sets.md) |
+| 2026-11-25 | Fable Thorough v2 · GPT-6.2 Sol | [Helpers checked against official sets, with vehicle bases and furniture](2026-11-25-fable-thorough-v2-gpt-6.2-sol-helpers-from-official-sets.md) |
+| 2026-11-25 | Pip agent | [16 helpers with 310 styles](2026-11-25-pip-agent-helpers.md) |
+| 2026-11-25 | Fable Thorough v2 · GPT-6.2 Sol | [16 helpers with 310 styles](2026-11-25-fable-thorough-v2-gpt-6.2-sol-helpers.md) |
+| 2026-11-25 | Pip agent | [Fable Lean v2 renamed, with a choice of five models](2026-11-25-pip-agent-model-choice.md) |
+| 2026-11-24 | Fable Lean v2 · GPT-6.2 Sol | [New agent with ready-made trees and automatic repair](2026-11-24-fable-lean-v2-gpt-6.2-sol-new-agent.md) |
+| 2026-11-24 | Fable Thorough v2 · GPT-6.2 Sol | [New agent that takes fewer turns](2026-11-24-fable-thorough-v2-gpt-6.2-sol-new-agent.md) |
+
+Earlier changes were not logged here. The Fable agents and their first options are described in
+[docs/fable-agent.md](../fable-agent.md); Nova in [docs/nova-agent-builder.md](../nova-agent-builder.md).

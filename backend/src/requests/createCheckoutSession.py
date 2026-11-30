@@ -8,14 +8,14 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, ValidationInfo, field_validator
 from fastapi import HTTPException
 import stripe
 
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.database import execute_query
-from ..utils.imported_kit import fulfillment_csv
+from ..utils.supplier_catalog import brickwith_csv
 from .getPrice import GetPriceRequest, GetPriceResponse, get_price
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,9 @@ INSTRUCTIONS_POSTCARD_CENTS = 399
 # Verified against Brickwith's checkout dropdown on 2026-10-09.
 SHIPPING_COUNTRIES = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'shipping_countries.json').read_text())
 SHIPPING_COUNTRY_CODES = {row['code'] for row in SHIPPING_COUNTRIES}
+# Required administrative areas from Google libaddressinput, CC BY 4.0.
+# https://github.com/google/libaddressinput/blob/81eb9628382b07d371d8ea0b11badf7de3857fd5/cpp/src/region_metadata_constants.cc
+SHIPPING_COUNTRIES_REQUIRING_REGION = {row['code'] for row in SHIPPING_COUNTRIES if row.get('requiresRegion')}
 # Stripe's address selector enum omits these ISO regions. New on-page orders
 # supply their address via payment_intent_data.shipping instead of that selector.
 STRIPE_SELECTOR_UNSUPPORTED = {'AS', 'CC', 'CU', 'CX', 'FM', 'HM', 'IR', 'KP', 'MH', 'MP', 'NF', 'PW', 'SY', 'UM', 'VI'}
@@ -35,9 +38,9 @@ class ShippingAddress(BaseModel):
     line1: str = Field(min_length=1, max_length=200)
     line2: Optional[str] = Field(default=None, max_length=200)
     city: str = Field(min_length=1, max_length=200)
-    state: Optional[str] = Field(default=None, max_length=200)
     postal_code: str = Field(min_length=1, max_length=200)
     country: str = Field(min_length=2, max_length=2)
+    state: Optional[str] = Field(default=None, max_length=200, validate_default=True)
 
     @field_validator('country')
     @classmethod
@@ -45,6 +48,14 @@ class ShippingAddress(BaseModel):
         value = value.upper()
         if value not in SHIPPING_COUNTRY_CODES:
             raise ValueError('Unsupported shipping country')
+        return value
+
+
+    @field_validator('state')
+    @classmethod
+    def require_state_for_destination(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get('country') in SHIPPING_COUNTRIES_REQUIRING_REGION and not value:
+            raise ValueError('Enter a state or province for this shipping country')
         return value
 
 
@@ -123,16 +134,11 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
         postcard_cents = INSTRUCTIONS_POSTCARD_CENTS if request.shipInstructionsPostcard else 0
         amount = checkout_price_cents(quote) + postcard_cents
-        if imported or request.quantity > 1:
-            # Pin the exact BOM that was priced, rather than using any existing
-            # artifact attached to the original import.
-            inventory = {(item.part_id.removesuffix('.dat'), item.color_id): item.quantity
-                         for item in quote.parts_breakdown}
-            if not inventory:
-                raise HTTPException(409, "Kit parts list is unavailable.")
-            csv = fulfillment_csv(inventory)
-            checksum = sha256(csv.encode()).hexdigest()
-            parts_list_csv_url = await generation_storage.store_order_parts_snapshot(request.generationId, checksum, csv)
+        if not quote.parts_breakdown:
+            raise HTTPException(409, "Kit parts list is unavailable.")
+        csv = brickwith_csv((item.part_id, item.color_id, item.sku, item.quantity) for item in quote.parts_breakdown)
+        checksum = sha256(csv.encode()).hexdigest()
+        parts_list_csv_url = await generation_storage.store_order_parts_snapshot(request.generationId, checksum, csv)
         pricing = quote.order_pricing
         track_api_call(endpoint="/create-checkout-session", user_id=user_email,
                        request_data={"generationId": request.generationId, "uiMode": request.uiMode, "priceCents": amount})

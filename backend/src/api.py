@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 import logging
+from typing import Annotated
 from urllib.parse import urlparse
 
 import httpx
@@ -40,7 +41,9 @@ from .requests.generationEmail import NotificationEmailRequest, save_notificatio
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.uploadLdraw import upload_ldraw, UploadLdrawResponse
-from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest
+from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
+from .requests.astrologyToBricks import astrology_allowed
+from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
 from .requests.supportEmail import router as support_email_router
@@ -70,6 +73,8 @@ from .requests.updateUsername import update_username, UpdateUsernameRequest, Upd
 
 from .requests.generationNotifications import list_generation_notifications, mark_generation_viewed, latest_generation_edit, MarkNotificationsReadRequest, mark_notifications_read
 from .requests.cancelGeneration import cancel_generation
+from .requests.deleteGeneration import DeleteGenerationRequest, DeleteGenerationResponse, delete_generation
+from .requests.restoreGeneration import RestoreGenerationRequest, RestoreGenerationResponse, restore_generation
 
 # Import utilities
 from .utils.pack_ldraw_model import LDrawPacker
@@ -80,6 +85,7 @@ from .utils.anthropic_reconciliation import start_anthropic_reconciliation
 from .utils.llm_output import output_events
 from .utils.generation_storage import generation_storage
 from .utils.share_card import render_share_card
+from .utils.instruction_links import has_instruction_key
 from .utils.auth import get_user_with_optional_auth, require_paid_auth
 
 # Load environment variables
@@ -162,6 +168,24 @@ async def upload_ldraw_endpoint(file: UploadFile = File(...), auth_info: dict = 
     return await upload_ldraw(file, auth_info, entry_page)
 
 
+@app.get("/generation-settings/building-agents")
+async def building_agents(response: Response, auth_info: dict = Depends(get_optional_identity)):
+    response.headers["Cache-Control"] = "private, no-store"
+    # One allowlist covers choosing an agent or a model. Everyone else builds with the Pip agent on its
+    # default model, and may still turn example builds on or off.
+    if not astrology_allowed(auth_info):
+        return {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
+    # Agents that offer a choice of model list it; the first model is the default.
+    models = {agent: [FABLE_AGENTS[agent].model, *(m for m in FABLE_AGENTS[agent].models if m != FABLE_AGENTS[agent].model)]
+              for agent in OFFERED_AGENTS if agent in FABLE_AGENTS and FABLE_AGENTS[agent].models}
+    return {"agents": ["nova", *OFFERED_AGENTS], "models": models, "examples": list(EXAMPLE_AGENTS)}
+
+
+@app.post("/pipModelCall", response_model=ImageToBricksResponse)
+async def pip_model_call_endpoint(request: PipModelCallRequest, auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await nova_to_bricks(request, auth_info)
+
+
 @app.post("/novaToBricks", response_model=ImageToBricksResponse)
 async def nova_to_bricks_endpoint(
     request: NovaToBricksRequest,
@@ -179,14 +203,16 @@ async def nova_source_endpoint(generation_id: UUID, auth_info: dict = Depends(ge
 
 
 @app.get("/generation/{generation_id}/nova-instructions.ldr")
-async def nova_instructions_endpoint(generation_id: UUID):
-    return await get_nova_instructions(str(generation_id))
+async def nova_instructions_endpoint(generation_id: UUID, x_instruction_key: Annotated[str | None, Header(max_length=128)] = None):
+    revision_id = str(generation_id)
+    if x_instruction_key and await has_instruction_key(revision_id, x_instruction_key):
+        return await get_nova_instructions(revision_id, instruction_access=True)
+    return await get_nova_instructions(revision_id)
 
 
 @app.get('/generation/{generation_id}/instruction-access')
 async def instruction_link_access(generation_id: UUID, response: Response,
                                   x_instruction_key: str | None = Header(default=None, max_length=128)):
-    from .utils.instruction_links import has_instruction_key
     response.headers['Cache-Control'] = 'private, no-store'
     return {'allowed': await has_instruction_key(str(generation_id), x_instruction_key)}
 
@@ -563,12 +589,15 @@ async def get_generation_endpoint(
 
 @app.get("/generation/{generation_id}", response_model=GetGenerationResponse)
 async def get_generation_by_id_endpoint(
-    generation_id: str, auth_info: dict = Depends(get_optional_identity), response: Response = None
+    generation_id: str, auth_info: dict = Depends(get_optional_identity), response: Response = None,
+    x_instruction_key: Annotated[str | None, Header(max_length=128)] = None,
 ) -> GetGenerationResponse:
     """Get generation status and data by generation ID (GET version for polling)"""
     if response is not None:
         response.headers["Cache-Control"] = "private, no-store"
     request = GetGenerationRequest(generation_id=generation_id)
+    if x_instruction_key and await has_instruction_key(generation_id, x_instruction_key):
+        return await get_generation(request, auth_info, instruction_access=True)
     return await get_generation(request, auth_info)
 
 
@@ -831,6 +860,20 @@ async def generation_viewed_endpoint(generation_id: UUID, auth_info: dict = Depe
 @app.get("/generation/{generation_id}/latest-edit")
 async def generation_latest_edit_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
     return await latest_generation_edit(str(generation_id), auth_info)
+
+
+@app.post("/generation/{generation_id}/restore", response_model=RestoreGenerationResponse)
+async def restore_generation_endpoint(
+    generation_id: UUID, request: RestoreGenerationRequest, auth_info: dict = Depends(get_optional_identity),
+) -> RestoreGenerationResponse:
+    return await restore_generation(str(generation_id), request, auth_info)
+
+
+@app.post("/generation/{generation_id}/delete", response_model=DeleteGenerationResponse)
+async def delete_generation_endpoint(
+    generation_id: UUID, request: DeleteGenerationRequest, auth_info: dict = Depends(get_optional_identity),
+) -> DeleteGenerationResponse:
+    return await delete_generation(str(generation_id), request, auth_info)
 
 
 if mcp_app is not None:

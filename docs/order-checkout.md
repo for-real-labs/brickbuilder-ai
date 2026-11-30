@@ -8,6 +8,36 @@ only the price breakdown collapsible. Checkout previews hide ruler/explode contr
 It offers all 249 countries and regions listed in Brickwith’s checkout, verified
 on October 9, 2026, with the standard shipping calculation. Kits are charged at full price without a launch discount.
 The frontend/backend country snapshots are checked for parity by tests.
+
+The truck row shows an estimated arrival window based on the selected
+destination. `frontend/src/data/brickwithTransitDays.json` contains the
+English transit ranges from Brickwith's checkout quote service. On November 27,
+2026, all 249 destinations were rechecked using one 616-piece, 509.740 g kit.
+Brickwith returned the same ranges as the November 19 snapshot, with a method
+for 152 destinations and Fast for 18. The remaining 97 show that an estimate is
+unavailable. The sample's Utah ZIP returned 7–10 days for Fast and 8–15 for
+Standard. Postal codes, parcel weights, and carrier availability can affect quotes.
+
+The estimate uses Fast where available and labels it in the checkout summary.
+Standard supplies the estimate for destinations without Fast. The shipping
+charge still uses the standard pricing calculation. The arrival window combines
+1–5 warehouse business days for typical processing, the published busy-period
+extensions, and the quoted transit range. In 16 matched order confirmations,
+dispatch notices, and delivery notices, warehouse processing took 1–2 weekdays
+and median carrier transit was about 8 calendar days. Brickwith allows up to 12
+business days for normal fulfillment of 1–99 copies. Its checkout does not
+specify a unit beyond days for carrier transit, so the estimate assumes calendar
+days based on the shipment history.
+
+The warehouse date uses China Standard Time and skips weekends and published
+China holidays through 2027. The supplier's Nov 27–Dec 9 and Dec 25–Jan 6 order
+windows add 7–10 business days. Its Jan 27–Feb 27 window adds 10–20 business
+days. Refresh the quotes and holiday schedule when Brickwith changes its guidance.
+
+Sources: [Brickwith shipping policy](https://www.brickwith.com/en/about/help/article/shipping-and-delivery),
+[Brickwith busy periods](https://www.brickwith.com/en/about/help/article/busy-periods-and-holidays-processing-updates),
+and [China's 2027 public holidays](https://english.www.gov.cn/policies/latestreleases/202611/06/content_WS6aed74dcc6d00ca5f9a0e22e.html).
+
 The order summary offers quantities from 1–99. Changing quantity refreshes the server quote using the combined parts and weight, including stock checks and one shipping estimate. Quantity is locked during payment; return to Contact & delivery to edit it. Multi-kit orders save a combined fulfillment CSV and record the model quantity in order shipping information.
 Model data and quantity survive a reload; contact details and payment client secrets stay in memory.
 

@@ -20,6 +20,7 @@ import { usePet } from "../contexts/PetContext";
 import { useAuth } from "../contexts/AuthContext";
 import { getOrderReturnModelPath } from "../utils/generationRoutes";
 import { getOrderPricing, formatOrderPrice, getShippingContact, INSTRUCTIONS_POSTCARD_CENTS, type DeliveryDetails, type OrderQuote } from "../utils/orderCheckout";
+import { getEstimatedArrival } from "../utils/orderDelivery";
 import shippingCountries from "../data/shippingCountries.json";
 import "./OrderKit.css";
 
@@ -89,6 +90,11 @@ function OrderCheckout() {
   const fullTotalCents = (pricing?.fullTotalCents ?? 0) + postcardCents;
   const [step, setStep] = React.useState(0);
   const [country, setCountry] = React.useState<string>('US');
+  const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
+  const estimatedArrival = getEstimatedArrival(country);
+  const deliveryEstimateLabel = estimatedArrival
+    ? `Estimated arrival ${estimatedArrival.dates}${estimatedArrival.fast ? ' with fast shipping' : ''}`
+    : 'Delivery estimate unavailable for this destination';
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState<DeliveryDetails>(emptyDelivery);
@@ -236,6 +242,12 @@ function OrderCheckout() {
       document.getElementById('checkout-argentina-tax-id')?.focus();
       return;
     }
+    const shippingAddress = getShippingContact(delivery, country);
+    if (regionRequired && !shippingAddress.address.state) {
+      setError('Enter your state or province.');
+      stepFocusRef.current?.querySelector<HTMLInputElement>('input[name="region"]')?.focus();
+      return;
+    }
     setLoading(true); setError(null);
     posthog.capture('order_delivery_completed', { generation_id: generationId, country });
     try {
@@ -246,7 +258,7 @@ function OrderCheckout() {
         name, priceCents: totalCents, quantity,
         generationId, brickowlCartId: state.cart_id || localStorage.getItem('current_cart_id') || undefined,
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
-        shippingAddress: getShippingContact(delivery, country),
+        shippingAddress,
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
       };
       // Keep both the session and its mounted Stripe fields when merely reviewing delivery.
@@ -336,7 +348,11 @@ function OrderCheckout() {
               </dl>
             </> : <p className="checkout-section-note">{quoteLoading ? 'Calculating your kit price…' : 'Kit price unavailable'}</p>}
             </div>
-            <div className="checkout-summary-benefits"><p><Truck size={16} />Estimated delivery: 8–12 business days</p></div>
+            <div className="checkout-summary-benefits">
+              <p aria-live="polite"><Truck size={16} aria-hidden="true" />
+                {deliveryEstimateLabel}
+              </p>
+            </div>
           </div>
         </aside>
         <div className="checkout-flow" ref={stepFocusRef} tabIndex={-1}>
@@ -381,7 +397,7 @@ function OrderCheckout() {
                 </div>}
                 {field('line1', 'Address line 1', 'shipping address-line1')}
                 {field('line2', 'Address line 2', 'shipping address-line2', true)}
-                {field('region', 'State/Province', 'shipping address-level1', true)}
+                {field('region', 'State/Province', 'shipping address-level1', !regionRequired)}
                 {field('city', 'City', 'shipping address-level2')}
                 {field('postalCode', 'Postal Code', 'shipping postal-code')}
               </div>

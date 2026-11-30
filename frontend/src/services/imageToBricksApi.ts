@@ -1,3 +1,4 @@
+import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
 import { apiFetch } from './apiFetch';
 // Response from async POST endpoint (initiates generation)
 export interface ImageToBricksResponse {
@@ -245,6 +246,7 @@ export class ImageToBricksApiService {
     voxelizer: string = 'trimesh',
     prompt?: string,
     signal?: AbortSignal,
+    additionalPhotos?: ReferencePhoto[],
   ): Promise<ImageToBricksResponse> {
     console.log('[stream] Sending streaming image-to-bricks request');
 
@@ -269,6 +271,7 @@ export class ImageToBricksApiService {
       headers,
       body: JSON.stringify({
         image_base64: imageBase64,
+        additional_reference_images: referencePhotoPayload(additionalPhotos),
         detail_level: voxelSize,
         edit_image: true,
         model_option: modelOption,

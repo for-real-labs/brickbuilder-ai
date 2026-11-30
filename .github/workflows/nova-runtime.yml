@@ -7,6 +7,7 @@ on:
       - backend/setup_nova.cjs
       - backend/nova-service/**
       - backend/src/utils/generation_budget.py
+      - backend/fable_agent/stud_order.py
       - backend/tests/nova_standard_runtime_smoke.py
       - backend/tests/test_nova_fast_transport.py
       - backend/tests/test_nova_cost_limits.py
@@ -17,6 +18,7 @@ on:
       - backend/setup_nova.cjs
       - backend/nova-service/**
       - backend/src/utils/generation_budget.py
+      - backend/fable_agent/stud_order.py
       - backend/tests/nova_standard_runtime_smoke.py
       - backend/tests/test_nova_fast_transport.py
       - backend/tests/test_nova_cost_limits.py

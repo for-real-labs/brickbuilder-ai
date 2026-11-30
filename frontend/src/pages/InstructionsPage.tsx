@@ -8,12 +8,13 @@ import { instructionPartKey, useInstructionPartImages } from '../components/Inst
 import { supabase } from '../lib/supabase';
 import { parseLDrawColors, getColorNameWithFallback, type LDrawColor } from '../utils/colorParser';
 import { LdrToMpdApiService } from '../services/ldrToMpdApi';
+import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { NovaToBricksApiService, NovaInstructionPlanError } from '../services/novaToBricksApi';
 import { GetGenerationApiService } from '../services/getGenerationApi';
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
 import { InstructionsAccessGate } from '../components/PaidFeatureDialog';
-import { Loader2, Upload, Coins, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
+import { Loader2, Upload, Coins, Info, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import jsPDF from 'jspdf';
 import posthog from 'posthog-js';
 import { SEO } from '../components/SEO';
@@ -237,17 +238,41 @@ const getSingleStepMpd = (parsed: ParsedMpd, stepIndex: number): string => {
 export function InstructionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const linkedStep = searchParams.get('step');
   const onStepChange = useCallback((step: number) => {
     if (searchParams.get('step') === String(step)) return;
     setSearchParams(previous => {
       const next = new URLSearchParams(previous);
       next.set('step', String(step));
       return next;
-    }, { replace: true });
-  }, [searchParams, setSearchParams]);
+    }, { replace: true, state: location.state });
+  }, [searchParams, setSearchParams, location.state]);
   return <InstructionsViewer key={searchParams.get('id') || 'local'} generationId={searchParams.get('id')}
-    initialStep={Number(searchParams.get('step')) || 1} navigationState={location.state}
+    initialStep={linkedStep === null ? undefined : Number(linkedStep)} navigationState={location.state}
     onStepChange={onStepChange} />;
+}
+
+function instructionProgressKey(generationId: string | null, ldr: string | null) {
+  if (generationId) return `brickbuilder:instruction-step:generation:${generationId}`;
+  if (!ldr) return null;
+  // Key local models by their contents so two uploads with the same filename stay independent.
+  let hash = 2166136261;
+  for (let index = 0; index < ldr.length; index++) {
+    hash = Math.imul(hash ^ ldr.charCodeAt(index), 16777619);
+  }
+  return `brickbuilder:instruction-step:local:${ldr.length}:${hash >>> 0}`;
+}
+
+function getInitialStepIndex(linkedStep: number | undefined, progressKey: string | null, stepCount: number) {
+  let step = linkedStep;
+  if (step === undefined && progressKey) {
+    try {
+      step = Number(localStorage.getItem(progressKey));
+    } catch {
+      // The viewer must also work when browser storage is unavailable.
+    }
+  }
+  return step !== undefined && Number.isInteger(step) && step >= 1 && step <= stepCount ? step - 1 : 0;
 }
 
 interface InstructionsViewerProps {
@@ -255,8 +280,71 @@ interface InstructionsViewerProps {
   initialStep?: number;
   navigationState?: unknown;
   onStepChange?: (step: number) => void;
+  backToModelButton?: React.ReactNode;
+  mobileBackButton?: React.ReactNode;
   embedded?: boolean;
   active?: boolean;
+}
+
+function InstructionsControlsHelp({ generationId, embedded }: Pick<InstructionsViewerProps, 'generationId' | 'embedded'>) {
+  const [open, setOpen] = useState(false);
+  const helpId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const help = useRef<HTMLElement>(null);
+  const triggerLabel = open ? 'Close 3D controls' : '3D controls';
+  const closeHelp = (method: 'button' | 'escape') => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+    posthog.capture('instructions_viewer_controls_closed', {
+      generation_id: generationId, source: embedded ? 'landing' : 'instructions', method,
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    help.current?.focus({ preventScroll: true });
+    const dismissOutside = (event: Event) => {
+      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+    };
+  }, [open]);
+
+  return <div ref={wrapper} className="instructions-controls-help" onKeyDown={event => {
+    if (!open || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeHelp('escape');
+  }}>
+    <button ref={trigger} type="button" className="instructions-controls-help-toggle" aria-label={triggerLabel}
+      title={triggerLabel} aria-expanded={open} aria-controls={helpId} onClick={() => {
+        if (open) {
+          closeHelp('button');
+          return;
+        }
+        posthog.capture('instructions_viewer_controls_opened', {
+          generation_id: generationId, source: embedded ? 'landing' : 'instructions',
+        });
+        setOpen(true);
+      }}>
+      {open ? <X size={18} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
+    </button>
+    <section ref={help} id={helpId} className="instructions-controls-help-panel" aria-label="3D controls" tabIndex={-1} hidden={!open}>
+      <table>
+        <thead><tr><td /><th scope="col">Desktop</th><th scope="col">Mobile</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Rotate</th><td>Left-click and drag</td><td>One-finger drag</td></tr>
+          <tr><th scope="row">Pan</th><td>Right-click and drag</td><td>Two-finger drag</td></tr>
+          <tr><th scope="row">Zoom</th><td>Scroll</td><td>Pinch in or out</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>;
 }
 
 export function InstructionsViewer(props: InstructionsViewerProps) {
@@ -268,9 +356,11 @@ export function InstructionsViewer(props: InstructionsViewerProps) {
   </>;
 }
 
-function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationState, onStepChange, embedded = false, active = true }: InstructionsViewerProps) {
+function UnlockedInstructionsViewer({ generationId, initialStep, navigationState, onStepChange, backToModelButton, mobileBackButton, embedded = false, active = true }: InstructionsViewerProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { ldrContent: navigationLdr, modelName: navigationModelName, mpdContent: navigationMpd } =
+    (navigationState as { ldrContent?: string; modelName?: string; mpdContent?: string } | null) ?? {};
   // Core state
   const [model, setModel] = useState<LDrawModel | null>(null);
   const [loading, setLoading] = useState(true);
@@ -278,6 +368,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [showPartsList, setShowPartsList] = useState(false);
+  const [showStepParts, setShowStepParts] = useState(false);
   const partsListId = useId();
   const [partHover, setPartHover] = useState<InstructionPartHover | null>(null);
   const [stepInputValue, setStepInputValue] = useState('1'); // Separate state for input field
@@ -290,6 +381,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
   
   // LDR content for download
   const [ldrContent, setLdrContent] = useState<string | null>(null);
+  const progressKey = useMemo(() => instructionProgressKey(generationId, ldrContent), [generationId, ldrContent]);
   
   // MPD content for download
   const [mpdContent, setMpdContent] = useState<string | null>(null);
@@ -319,8 +411,17 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
   }, [currentStepIndex]);
 
   useEffect(() => {
-    if (model && !loading) onStepChange?.(currentStepIndex + 1);
-  }, [currentStepIndex, model, loading, onStepChange]);
+    if (active && model?.steps[currentStepIndex] && !loading && !error) onStepChange?.(currentStepIndex + 1);
+  }, [active, currentStepIndex, model, loading, error, onStepChange]);
+
+  useEffect(() => {
+    if (!progressKey || !active || !model?.steps[currentStepIndex] || loading || error) return;
+    try {
+      localStorage.setItem(progressKey, String(currentStepIndex + 1));
+    } catch {
+      // Navigation still works when browser storage is unavailable or full.
+    }
+  }, [active, currentStepIndex, model, loading, error, progressKey]);
 
   // Get LDR content from navigation state, URL params, or localStorage
   useEffect(() => {
@@ -330,6 +431,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
     setCameraState(null);
     setShowAllColors(false);
     setShowPartsList(false);
+    setShowStepParts(false);
     const parseModel = async () => {
       // Check for id parameter in URL
       
@@ -342,7 +444,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
           const generationData = await GetGenerationApiService.getGeneration(generationId);
           if (disposed) return;
           const { prompt } = generationData;
-          const ldr_content = generationData.endpoint === 'novaToBricks'
+          const ldr_content = isAllPartsAgentEndpoint(generationData.endpoint)
             ? await NovaToBricksApiService.instructions(generationId)
             : generationData.ldr_content;
           
@@ -357,9 +459,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
           setModel(parsedModel);
           setLdrContent(ldr_content);
           
-          // Initialize step from URL param if valid, otherwise start at 0
-          const stepFromUrl = Math.trunc(initialStep) - 1;
-          const initialIndex = (stepFromUrl >= 0 && stepFromUrl < parsedModel.steps.length) ? stepFromUrl : 0;
+          const initialIndex = getInitialStepIndex(initialStep, instructionProgressKey(generationId, ldr_content), parsedModel.steps.length);
           setCurrentStepIndex(initialIndex);
           setStepInputValue(String(initialIndex + 1));
           
@@ -392,16 +492,8 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
         }
       }
       
-      // First, try to get LDR content from navigation state
-      const stateData = navigationState as {
-        ldrContent?: string,
-        modelName?: string,
-        mpdContent?: string
-      } | null;
-
-      let ldrContent = stateData?.ldrContent;
-      let mpdContent = stateData?.mpdContent;
-      let modelName = stateData?.modelName || 'model.ldr';
+      let ldrContent = navigationLdr;
+      let modelName = navigationModelName || 'model.ldr';
       
       // If not in state, try localStorage
       if (!ldrContent) {
@@ -424,15 +516,13 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
         setModel(parsedModel);
         setLdrContent(ldrContent);
         
-        // Initialize step from URL param if valid, otherwise start at 0
-        const stepFromUrl = Math.trunc(initialStep) - 1;
-        const initialIndex = (stepFromUrl >= 0 && stepFromUrl < parsedModel.steps.length) ? stepFromUrl : 0;
+        const initialIndex = getInitialStepIndex(initialStep, instructionProgressKey(null, ldrContent), parsedModel.steps.length);
         setCurrentStepIndex(initialIndex);
         setStepInputValue(String(initialIndex + 1));
         
         // Also load MPD content if available for BrickOwl wishlist
         // First try navigation state, then localStorage
-        let mpdContentToSet = mpdContent;
+        let mpdContentToSet = navigationMpd;
         if (!mpdContentToSet) {
           mpdContentToSet = localStorage.getItem('lastMpdContent') || undefined;
         }
@@ -454,7 +544,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
 
     parseModel();
     return () => { disposed = true; };
-  }, [generationId, navigationState, loadAttempt]);
+  }, [generationId, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
 
   // Helper to export LDR for a single step
   function exportStepLdr(model: LDrawModel, stepIndex: number): string {
@@ -1148,7 +1238,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
   };
 
   if (loading) {
-    if (embedded) return <div className="instructions-inline-message" role="status"><Loader2 size={24} className="animate-spin" /><p>Loading building instructions…</p></div>;
+    if (embedded) return <div className="instructions-inline-message"><Loader2 size={24} className="animate-spin" /><p role="status">Loading building instructions…</p>{mobileBackButton ?? backToModelButton}</div>;
     return (
       <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
         <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pb-16 pt-6">
@@ -1168,7 +1258,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
     if (embedded) return <div className="instructions-inline-message" role="alert"><p>{error}</p><button type="button" className="instructions-retry" onClick={() => {
       posthog.capture('instructions_retry_clicked', { generation_id: generationId, source: 'landing' });
       setLoadAttempt(attempt => attempt + 1);
-    }}>Try again</button></div>;
+    }}>Try again</button>{mobileBackButton ?? backToModelButton}</div>;
     return (
       <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
         <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pb-16 pt-6">
@@ -1194,7 +1284,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
 
 
   if (!model || model.steps.length === 0) {
-    if (embedded) return <div className="instructions-inline-message" role="status"><p>No building steps found in this model.</p></div>;
+    if (embedded) return <div className="instructions-inline-message"><p role="status">No building steps found in this model.</p>{mobileBackButton ?? backToModelButton}</div>;
     return (
       <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
         <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pb-16 pt-6">
@@ -1218,6 +1308,29 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
     );
   }
 
+  const partsListButton = (
+    <button type="button" className="instructions-heading-button instructions-parts-toggle" aria-pressed={showPartsList} aria-controls={partsListId}
+      onClick={() => {
+        setShowPartsList(!showPartsList);
+        posthog.capture('instructions_parts_list_toggled', { generation_id: generationId, show_all_parts: !showPartsList, source: embedded ? 'landing' : 'instructions' });
+      }}>
+      {showPartsList ? 'Step parts' : 'Parts list'}
+    </button>
+  );
+  const hasStepParts = Boolean(currentLastStepMpd && active);
+  const stepPartsButton = hasStepParts && !showPartsList && (
+    <button type="button" className="instructions-heading-button instructions-step-parts-toggle"
+      aria-expanded={showStepParts} aria-controls={partsListId}
+      onClick={() => {
+        setShowStepParts(!showStepParts);
+        posthog.capture('instructions_step_parts_toggled', {
+          generation_id: generationId, step: currentStepIndex + 1, expanded: !showStepParts, source: embedded ? 'landing' : 'instructions',
+        });
+      }}>
+      {showStepParts ? 'Hide parts this step' : 'Show parts this step'}
+    </button>
+  );
+
   const instructionsContent = (
     <>        {/* Instructions Content */}
         <div className={embedded ? "instructions-embedded-content" : "bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6"}>
@@ -1227,19 +1340,18 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
             {model.steps[currentStepIndex] && (
               <div className={embedded ? "instructions-step" : "border border-slate-200 rounded-xl p-6"}>
               <div className="instructions-step-heading flex justify-between items-center mb-4">
-                <h4 className="text-lg font-semibold text-[#f44336]">
-                Step {model.steps[currentStepIndex].stepNumber}
+                {mobileBackButton}
+                <h4 className="text-right text-lg font-semibold text-[#f44336]">
+                  Step {model.steps[currentStepIndex].stepNumber}
+                  {mobileBackButton && ` * Parts added ${model.steps[currentStepIndex].parts.length}`}
                 </h4>
-                <button type="button" className="instructions-parts-toggle" aria-pressed={showPartsList} aria-controls={partsListId}
-                  onClick={() => {
-                    setShowPartsList(!showPartsList);
-                    posthog.capture('instructions_parts_list_toggled', { generation_id: generationId, show_all_parts: !showPartsList, source: embedded ? 'landing' : 'instructions' });
-                  }}>
-                  {showPartsList ? 'Step parts' : 'Parts list'}
-                </button>
-                <div className="text-sm text-slate-600">
-                Add {model.steps[currentStepIndex].parts.length} {model.steps[currentStepIndex].parts.length === 1 ? 'part' : 'parts'}
-                </div>
+                {!mobileBackButton && <div className="instructions-heading-actions">
+                  {backToModelButton}
+                  {partsListButton}
+                </div>}
+                {!mobileBackButton && <div className="text-sm text-slate-600">
+                  Add {model.steps[currentStepIndex].parts.length} {model.steps[currentStepIndex].parts.length === 1 ? 'part' : 'parts'}
+                </div>}
               </div>
 
               <div className={embedded ? "instructions-canvas" : "instructions-canvas mb-4 relative h-[380px] sm:h-[460px]"}>
@@ -1268,6 +1380,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
                         <span>Color: {getColorNameWithFallback(hoveredPart.colorCode, colors)}</span>
                       </div>
                     )}
+                    <InstructionsControlsHelp generationId={generationId} embedded={embedded} />
                     <button
                       type="button"
                       onClick={() => {
@@ -1350,9 +1463,16 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
                 </div>
               </div>
 
-              {/* Parts added in this step - Shows only new parts */}
-              {currentLastStepMpd && active && (
-                <div id={partsListId} className="instructions-parts bg-slate-50 p-4 rounded-xl" data-all-parts={showPartsList || undefined} data-build-together={(!showPartsList && model.steps[currentStepIndex].buildTogether) || undefined}>
+              {mobileBackButton && <div className="instructions-parts-actions">
+                {stepPartsButton}
+                {partsListButton}
+              </div>}
+
+              {hasStepParts && <>
+                {!mobileBackButton && stepPartsButton}
+                <div id={partsListId} className="instructions-parts bg-slate-50 p-4 rounded-xl"
+                  data-step-parts-collapsed={(!showPartsList && !showStepParts) || undefined}
+                  data-all-parts={showPartsList || undefined} data-build-together={(!showPartsList && model.steps[currentStepIndex].buildTogether) || undefined}>
                   <h5 className="font-medium mb-3 text-slate-900">
                     {showPartsList ? `Parts list · ${model.parts.length} pieces` : model.steps[currentStepIndex].buildTogether ? 'Assemble first' : 'Parts added in this step:'}
                   </h5>
@@ -1378,7 +1498,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep = 1, navigationS
                     })}
                   </ul>
                 </div>
-                )}
+              </>}
               </div>
             )}
             </div>

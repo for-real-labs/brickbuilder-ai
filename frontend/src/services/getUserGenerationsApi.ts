@@ -1,4 +1,5 @@
 import { apiFetch } from './apiFetch';
+import { inProcessAgent } from '../utils/buildingAgents';
 // API Configuration
 const API_MODE = import.meta.env.VITE_API_MODE || 'local';
 const LOCAL_API_URL = import.meta.env.VITE_LOCAL_API_URL || 'http://127.0.0.1:8002';
@@ -31,6 +32,8 @@ export interface OrderInfo {
   cancelled?: boolean;
   created_at?: string;
   image_url?: string;
+  preview_image_url?: string | null;
+  name?: string | null;
   prompt?: string;
 }
 
@@ -53,6 +56,7 @@ export interface GenerationWithOrder {
   xyzrgb_url?: string;
   image_url?: string;
   thumbnail_url?: string;
+  original_image_url?: string;
   external_image_url?: string;
   processed_image_url?: string;
   preview_image_url?: string;
@@ -106,7 +110,7 @@ export class GetUserGenerationsApiService {
 
   static async getResumableNovaGenerations(authToken?: string, signal?: AbortSignal): Promise<GenerationWithOrder[]> {
     const page = await this.getUserGenerations(authToken, 50, 0, false, signal, false);
-    return page.generations.filter(row => row.endpoint === 'novaToBricks'
+    return page.generations.filter(row => row.endpoint === 'novaToBricks' && !inProcessAgent(row.model_used_3d)
       && ['failed', 'cancelled'].includes(row.status));
   }
 

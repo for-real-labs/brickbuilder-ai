@@ -147,7 +147,8 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.textContent).not.toContain('Stripe');
   expect(container.textContent).not.toMatch(/regular kit/i);
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('240 pieces');
-  expect(container.querySelector('.checkout-summary-benefits')?.textContent).toContain('Estimated delivery: 8–12 business days');
+  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toMatch(/Estimated arrival [A-Z][a-z]{2}/);
+  expect(container.querySelector('.checkout-summary-benefits svg[aria-hidden="true"]')).not.toBeNull();
   const preview = container.querySelector('[data-testid="model-preview"]')!;
   expect(preview.getAttribute('data-controls')).toBe('false');
   expect(preview.closest('#checkout-price-breakdown')).toBeNull();
@@ -155,6 +156,65 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   await act(async () => container.querySelector<HTMLButtonElement>('.checkout-summary-toggle')!.click());
   expect(container.querySelector('.checkout-summary-toggle')!.getAttribute('aria-expanded')).toBe('true');
   expect(container.querySelector('[data-testid="model-preview"]')).toBe(preview);
+});
+
+it('requires a state or province only for destinations that require it', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+  await renderOrder();
+  const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+  const region = container.querySelector<HTMLInputElement>('input[name="region"]')!;
+  const chooseCountry = (code: string) => act(async () => {
+    country.value = code;
+    country.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(country.value).toBe('US');
+  for (const code of ['US', 'CA', 'AU', 'JP']) {
+    await chooseCountry(code);
+    expect(region.required, code).toBe(true);
+    expect(region.validity.valueMissing).toBe(true);
+    expect(region.closest('label')?.textContent).toBe('State/Province');
+  }
+  act(() => Object.entries({ ...details, region: '   ' }).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  expect(container.querySelector('.checkout-error')?.textContent).toBe('Enter your state or province.');
+  expect(document.activeElement).toBe(region);
+
+  await chooseCountry('GB');
+  expect(region.required).toBe(false);
+  expect(region.closest('label')?.textContent).toBe('State/Province (optional)');
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shippingAddress: getShippingContact({ ...details, region: '' }, 'GB'),
+  }), 'auth-token');
+});
+
+it('shows fast or standard arrival estimates by destination when a quote is available', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-19T22:00:00Z'));
+  try {
+    await renderOrder();
+    const summary = container.querySelector('.checkout-summary-benefits')!;
+    const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+    const selectCountry = (value: string) => act(async () => {
+      country.value = value;
+      country.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const summaryText = () => summary.textContent?.replaceAll(/\s/g, ' ').trim();
+
+    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7 with fast shipping');
+    await selectCountry('GB');
+    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5 with fast shipping');
+    await selectCountry('CN');
+    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2 with fast shipping');
+    await selectCountry('AR');
+    expect(summaryText()).toBe('Estimated arrival Dec 10 – 22');
+    await selectCountry('AQ');
+    expect(summaryText()).toBe('Delivery estimate unavailable for this destination');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('retains country and optional apartment details when editing after payment', async () => {
@@ -411,7 +471,7 @@ it('matches Brickwith address order and optional fields without collecting a pho
     'email', 'firstName', 'lastName', 'country', 'line1', 'line2', 'region', 'city', 'postalCode', 'shipInstructionsPostcard',
   ]);
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.required).toBe(false);
-  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(true);
   expect(container.querySelector('input[type="tel"], input[name="phone"]')).toBeNull();
   expect(form.textContent).not.toMatch(/phone/i);
 });
@@ -507,7 +567,8 @@ it('offers every verified Brickwith country and sends the selected address to ch
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret', shipping_address_provided: true });
   await renderOrder();
   const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
-  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent }))).toEqual(shippingCountries);
+  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent })))
+    .toEqual(shippingCountries.map(({ code, name }) => ({ code, name })));
   expect(select.options).toHaveLength(249);
   await act(async () => { select.value = 'CX'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
@@ -636,7 +697,7 @@ it.each([['builder', 299, '2.99'], ['creator', 1999, '19.99']] as const)('confir
 it('requotes quantities, retains delivery, and sends the selected number to payment', async () => {
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
   await renderOrder();
-  await act(async () => fill('firstName', 'Jake'));
+  act(() => Object.entries({ ...details, firstName: 'Jake' }).forEach(([name, value]) => fill(name, value)));
   vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, total_parts: 720, order_pricing: orderPricing(14000) } as never);
   await act(async () => {
     const select = container.querySelector('[aria-label="Model quantity"]') as HTMLSelectElement;

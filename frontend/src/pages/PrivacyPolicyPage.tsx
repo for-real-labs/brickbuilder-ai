@@ -198,6 +198,10 @@ export default function PrivacyPolicyPage() {
               </p>
             </PolicySection>
 
+            {import.meta.env.VITE_META_AD_MEASUREMENT === 'true' && <PolicySection title="Optional Meta ad measurement">
+              <p>If you allow measurement after clicking a Meta ad, we keep the click ID in that browser tab for up to seven days. To measure a first paid web subscription, we share the click ID, browser user agent, payment time, amount, currency, and a deduplication ID with Meta. You can decline when prompted or turn off Meta ad measurement in checkout before paying.</p>
+            </PolicySection>}
+
             <PolicySection title="AI processing and your permission">
               <p>
                 In the Expo mobile app, before a generation, AI edit, or model conversion request
@@ -217,7 +221,7 @@ export default function PrivacyPolicyPage() {
                 In the Expo mobile app, permission is saved on this device. You can decline and continue browsing or ordering
                 physical bricks, or withdraw permission using AI privacy in the app footer. Withdrawal
                 stops future AI requests; it does not reverse processing already started. After
-                withdrawal, we ask again before another AI request. Delete your account in Profile → Settings → Delete account. This removes your account, saved models, community posts, settings, and unused credits. Physical order records and necessary model files are retained for fulfillment and financial records; a minimal security record prevents reuse of a deleted account. Apple subscriptions must be canceled separately in Apple subscription settings.
+                withdrawal, we ask again before another AI request. Delete your account in Profile → Settings → Delete account. This removes your account, saved models, community posts, settings, and unused credits. Physical order records and necessary model files are retained for fulfillment and financial records; a minimal security record prevents reuse of a deleted account. If you sign in with Apple, we store an encrypted authorization token so we can revoke BrickBuilder’s access when you delete your account. Apple subscriptions must be canceled separately in Apple subscription settings.
               </p>
             </PolicySection>
 
