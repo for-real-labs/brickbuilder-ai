@@ -325,7 +325,7 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
 @media (max-width: 767px) {
   .landing-header--model { display: flex; flex-wrap: nowrap; }
   .landing-header--model > nav { gap: 4px; }
-  .landing-header--model .landing-header-github,
+  .landing-header--model .landing-header-github-stars,
   .landing-header--model .landing-header-brand > .landing-create-new { display: none; }
   .landing-header--model .landing-header-brand > a > span { font-size: clamp(12px, 4vw, 16px); }
 
