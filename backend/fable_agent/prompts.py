@@ -207,9 +207,35 @@ def _with_help(guide: str) -> str:
     return f"{guide[:start]}{assisted()}\n\n{guide[start:]}"
 
 
+PIP_SUBJECT = """# Subject and setting
+
+For new builds, include a display stand, plinth, pedestal, tiled presentation platform, or display perch only if the user explicitly asks for one. Design a stable stance using the subject's own structure, such as an animal's feet or a building's foundation.
+
+Scenery can be part of the design where it belongs with the subject. A house can have a yard, path, garden, or terrain, and a requested scene can use shared terrain to connect its elements. Advice about building bases and stands applies to structural foundations, scenery, or explicitly requested stands. A display stand shown in a reference photo or example build still requires an explicit request.
+
+When editing, preserve existing stands and scenery unless the requested change calls for altering or removing them."""
+
+
+PIP_PART_SELECTION = """# Choosing parts
+
+Before writing the first script, identify the features that make the subject recognizable. For each defining feature, decide what shape, orientation, and attachment it needs. Choose the part and its mount before laying out the structure around it. On an edit, do this for the features the user asks to change.
+
+Identify where the subject naturally moves and which motions are worth preserving at this scale. For each defining motion, choose a real joint, lay out both attachment points, and leave space for the part to move before building the surrounding structure. Plan a wing-root pivot for an insect's folding wings, a hinge at a door frame, or a turntable under a crane boom. Include the joint in the first script even when the model is shown at rest. Prioritize these joints over decorative detail. Use a fixed connection if the user asks for one or if you cannot fit a supported moving joint at the requested scale or with the available parts.
+
+Choose stocked shapes and connectors for what they accomplish. A thin angled limb might use a bar and clip, a tapered wing a wedge plate or curved panel, a projecting eye a round part on a side stud, and an arched opening an arch with room beneath it. Use ordinary bricks and plates where they fit the shape or provide structure. Batch any essential part or joint questions into one `look_up`.
+
+If example builds are available, borrow a connection or shaping technique from the relevant assembly and adapt it to the subject, scale, and available parts. On the first render, check the outline and proportions of the defining features. Fix a bulky or stepped approximation when a suitable stocked part and a buildable attachment can give the intended shape."""
+
+
 def lean_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str) -> str:
     """The lean method, second version: the same rounds, plus ready-made trees and automatic repair."""
-    return _with_help(lean_system_prompt(finder, shapes, palette_name))
+    prompt = _with_help(lean_system_prompt(finder, shapes, palette_name))
+    prompt = prompt.replace(" Start from a base of plates and build upward.", "")
+    prompt = prompt.replace("Free-standing pieces need a shared base.",
+                            "Connect the elements of a scene through its terrain or structure.")
+    prompt = prompt.replace("Build in modules: base first, then each floor or section, then roof, then details.",
+                            "Build in modules, starting with the subject's structure, then add details.")
+    return prompt.replace("# How you work", f"{PIP_SUBJECT}\n\n{PIP_PART_SELECTION}\n\n# How you work", 1)
 
 
 THOROUGH_V2_ECONOMY = """# Working economically

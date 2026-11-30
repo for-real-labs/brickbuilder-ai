@@ -8,6 +8,10 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-11-29 | Pip agent | [Plan defining movements before building](2026-11-29-pip-agent-moving-joints.md) |
+| 2026-11-29 | Pip agent | [Expand short requests before example search](2026-11-29-pip-agent-example-query-expansion.md) |
+| 2026-11-29 | Pip agent | [Choose parts for defining features before building](2026-11-29-pip-agent-feature-part-selection.md) |
+| 2026-11-29 | Pip agent | [Make display stands and plinths opt-in](2026-11-29-pip-agent-opt-in-display-stands.md) |
 | 2026-11-29 | Pip agent | [Find examples from reference images](2026-11-29-pip-agent-image-examples.md) |
 | 2026-11-29 | Pip agent | [Enable examples for local builds](2026-11-29-pip-agent-local-examples.md) |
 | 2026-11-29 | Pip agent | [Personal OpenAI keys and optional Jev example search](2026-11-29-pip-agent-personal-provider-keys.md) |
