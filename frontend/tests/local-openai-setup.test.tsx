@@ -18,6 +18,7 @@ it('asks for an OpenAI key when missing and saves it through the local provider 
   const root = createRoot(container);
   try {
     await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toContain('Pip (the brick building agent) needs an OpenAI project key.');
     expect(container.textContent).toContain('backend/.env');
     expect(container.textContent).not.toContain('Anthropic');
     const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;

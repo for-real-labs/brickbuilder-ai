@@ -54,7 +54,7 @@ export function LocalOpenAiSetup() {
     <section aria-labelledby="local-openai-heading" className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-left">
       <h2 id="local-openai-heading" className="text-base font-semibold text-slate-900">Add your OpenAI API key</h2>
       <p className="mt-1 text-sm leading-6 text-slate-600">
-        Pip needs an OpenAI project key. Saving it here writes it to <code>backend/.env</code> and uses it on your local server.
+        Pip (the brick building agent) needs an OpenAI project key. Saving it here writes it to <code>backend/.env</code> and uses it on your local server.
         You can also add <code>OPENAI_API_KEY</code> to that file yourself and restart the app.
       </p>
       <form className="ph-no-capture mt-3" onSubmit={save}>
