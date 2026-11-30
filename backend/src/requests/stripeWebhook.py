@@ -14,6 +14,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
+from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_email import order_email_content
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
@@ -239,7 +240,7 @@ async def handle_checkout_session_completed(session):
         'email': customer_details.get('email'),
         'phone': customer_details.get('phone'),
         'model_quantity': int(metadata.get('quantity', '1')),
-        'instructions_postcard': metadata.get('shipInstructionsPostcard') == 'true',
+        'instructions_postcard': await purchased_postcard(full_session, stripe_key),
         'address': {
             'line1': shipping_address.get('line1'),
             'line2': shipping_address.get('line2'),

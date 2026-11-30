@@ -18,8 +18,9 @@ from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
 from .getPrice import GetPriceRequest, GetPriceResponse, get_price
 
+from ..utils.postcard_purchase import POSTCARD_PRODUCT
+
 logger = logging.getLogger(__name__)
-INSTRUCTIONS_POSTCARD_CENTS = 399
 
 # Verified against Brickwith's checkout dropdown on 2026-10-09.
 SHIPPING_COUNTRIES = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'shipping_countries.json').read_text())
@@ -132,7 +133,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             shipping_country=country), auth_info)
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
-        postcard_cents = INSTRUCTIONS_POSTCARD_CENTS if request.shipInstructionsPostcard else 0
+        postcard_cents = POSTCARD_PRODUCT['unit_amount'] if request.shipInstructionsPostcard else 0
         amount = checkout_price_cents(quote) + postcard_cents
         if not quote.parts_breakdown:
             raise HTTPException(409, "Kit parts list is unavailable.")
@@ -172,11 +173,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             "phone_number_collection": {"enabled": False},
         }
         if postcard_cents:
-            params["line_items"].append({"price_data": {
-                "currency": "usd",
-                "product_data": {"name": "Instructions postcard"},
-                "unit_amount": postcard_cents,
-            }, "quantity": 1})
+            params["line_items"].append({"price_data": POSTCARD_PRODUCT, "quantity": 1})
         shipping_address_provided = request.shippingAddress is not None
         if shipping_address_provided:
             params.pop('shipping_address_collection')

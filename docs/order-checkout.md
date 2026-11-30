@@ -202,7 +202,7 @@ quoted shipping for later reconciliation.
 After applying migration `20261130020000_mypostcard_orders.sql`, set the Railway production backend secrets
 `MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`, `MYPOSTCARD_CAMPAIGN_ID`
 and `MYPOSTCARD_LINK_SECRET` (a stable random secret of at least 32 bytes).
-Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option.
+Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option. The webhook verifies the selection and a positive post-discount amount on the Stripe postcard line item.
 Use the production campaign from the Print API activation email. Keep the link secret stable across deployments.
 Existing orders stay on their original fulfillment workflow.
 
