@@ -179,5 +179,11 @@ async def notification(payload):
     except VerificationException:
         raise HTTPException(400, 'Invalid Apple notification.') from None
     owner = validate_transaction(tx, expected_environment=env)
+    if env == Environment.PRODUCTION and event.notificationType == 'DID_FAIL_TO_RENEW':
+        from . import owner_alerts
+        if await owner_alerts.report('Apple subscription payment failed',
+                f'App Store renewal failed for transaction {tx.transactionId}.',
+                f'apple-renewal/{event.notificationUUID}') is False:
+            raise HTTPException(503, 'Could not record renewal failure.')
     await reconcile(tx.transactionId, owner)
     return {'received': True}

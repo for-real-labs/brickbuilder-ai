@@ -248,7 +248,12 @@ class GenerationStorage:
                 ) from None
             if 'BB_GENERATION_CONCURRENCY_LIMIT' in str(e):
                 raise HTTPException(status_code=429, detail='You can have up to 3 generations running at a time. Wait for one to finish or cancel one before starting another.') from None
-            logger.error(f"Failed to create generation record")
+            if not isinstance(e, ValueError):
+                from . import owner_alerts
+                await owner_alerts.report('Generation could not start',
+                    f'Could not create generation {generation_id} ({type(e).__name__}).',
+                    f'generation-start/{generation_id}')
+            logger.error("Failed to create generation record")
             raise
     
     async def _upload_file_to_storage(
@@ -819,6 +824,11 @@ class GenerationStorage:
             # A cancelled job stays cancelled even if an executor finishes later.
             
         except Exception as e:
+            if status == "failed":
+                from . import owner_alerts
+                await owner_alerts.report('Generation failed',
+                    f'Generation {generation_id} failed and its status could not be saved ({type(e).__name__}).',
+                    f'generation-status/{generation_id}')
             logger.error(f"Failed to update status for generation {generation_id}: {e}")
             # Don't raise - this shouldn't break the main flow
 

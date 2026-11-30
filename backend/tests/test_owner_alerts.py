@@ -1,0 +1,134 @@
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock
+from uuid import uuid4
+
+import httpx
+import pgserver
+import psycopg
+import pytest
+import stripe
+
+from src.requests import stripeWebhook as webhook
+from src.utils import mypostcard, owner_alerts as alerts
+
+MIGRATIONS = Path(__file__).resolve().parents[2] / 'supabase/migrations'
+
+
+def test_failure_transitions_and_delivery_leases(tmp_path):
+    server = pgserver.get_server(tmp_path / 'postgres', cleanup_mode='delete')
+    try:
+        with psycopg.connect(server.get_uri(), autocommit=True) as db:
+            for role in ('anon', 'authenticated', 'service_role'):
+                db.execute(f'create role {role}')
+            db.execute('create table generations(id uuid primary key, status text, billing_livemode boolean default true)')
+            db.execute('create table orders(id int primary key, cancelled boolean, fulfilled boolean)')
+            db.execute((MIGRATIONS / '20261130020000_mypostcard_orders.sql').read_text())
+            db.execute((MIGRATIONS / '20261130030000_owner_failure_alerts.sql').read_text())
+            generation = uuid4()
+            db.execute("insert into generations values (%s,'failed')", (generation,))
+            db.execute("update generations set status='failed'")
+            db.execute("update generations set status='processing'")
+            db.execute("update generations set status='failed'")
+            db.execute("insert into generations values (%s,'failed',false)", (uuid4(),))
+            db.execute("insert into orders(id,postcard_status) values (1,'submitting')")
+            db.execute("update orders set postcard_status='review'")
+            db.execute("update orders set postcard_status='review'")
+            db.execute("update orders set postcard_job_id=123")
+            assert db.execute('select postcard_check_at is not null from orders').fetchone() == (True,)
+            assert db.execute("select count(*) from owner_failure_alerts").fetchone() == (3,)
+            first = db.execute("select incident,lease from claim_owner_failure_alert()").fetchone()
+            assert first
+            others = {db.execute("select incident from claim_owner_failure_alert()").fetchone()[0] for _ in range(2)}
+            assert first[0] not in others and len(others) == 2
+            assert not db.execute("select * from claim_owner_failure_alert()").fetchone()
+            db.execute("update owner_failure_alerts set available_at=now() where incident=%s", (first[0],))
+            again = db.execute("select incident,lease from claim_owner_failure_alert()").fetchone()
+            assert first[0] == again[0] and first[1] != again[1]
+            assert not db.execute("select has_table_privilege('anon','owner_failure_alerts','select')").fetchone()[0]
+    finally:
+        server.cleanup()
+
+
+@pytest.mark.parametrize('env', ['production', 'staging'])
+def test_alert_falls_back_to_email_only_in_production(monkeypatch, env):
+    monkeypatch.setenv('RAILWAY_ENVIRONMENT_NAME', env)
+    monkeypatch.setenv('API_MODE', 'production')
+    monkeypatch.setattr(alerts.auth, 'supabase_client', None)
+    send = AsyncMock()
+    monkeypatch.setattr(alerts, 'send', send)
+    asyncio.run(alerts.report('Order failed', 'Order 42', 'order/42'))
+    assert send.await_count == int(env == 'production')
+
+
+def test_email_failure_keeps_alert_outstanding(monkeypatch):
+    client = MagicMock()
+    row = {'incident': 'abc', 'detail': 'Order 42', 'subject': 'Order failed', 'lease': 'lease'}
+    execute = AsyncMock(return_value=SimpleNamespace(data=[row]))
+    monkeypatch.setattr(alerts, 'execute_query', execute)
+    monkeypatch.setattr(alerts, 'send', AsyncMock(side_effect=httpx.ConnectError('unavailable')))
+    with pytest.raises(httpx.ConnectError):
+        asyncio.run(alerts.deliver_one(client))
+    client.table.assert_not_called()
+    monkeypatch.setattr(alerts, 'send', AsyncMock())
+    assert asyncio.run(alerts.deliver_one(client))
+    assert 'sent_at' in client.table.return_value.update.call_args.args[0]
+
+
+@pytest.mark.parametrize('kind,live,count', [('payment_intent.payment_failed', True, 1),
+    ('charge.failed', True, 1), ('invoice.payment_failed', True, 1),
+    ('checkout.session.async_payment_failed', True, 1), ('invoice.payment_failed', False, 0),
+    ('invoice.paid', True, 0)])
+def test_verified_payment_failure_alert_before_billing_dispatch(monkeypatch, kind, live, count):
+    monkeypatch.setenv('STRIPE_WEBHOOK_SECRET', 'test')
+    monkeypatch.setenv('API_MODE', 'local')
+    event = stripe.Event.construct_from({'id': 'evt_1', 'type': kind, 'livemode': live,
+        'data': {'object': {'id': 'ch_1' if kind == 'charge.failed' else 'obj', 'latest_charge': 'ch_1'}}}, None)
+    monkeypatch.setattr(stripe.Webhook, 'construct_event', Mock(return_value=event))
+    monkeypatch.setattr(webhook, 'handle_billing_event', AsyncMock(return_value=True))
+    monkeypatch.setattr(webhook, 'track_api_call', Mock())
+    report = AsyncMock()
+    monkeypatch.setattr(alerts, 'report', report)
+    asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
+    assert report.await_count == count
+    if kind in ('charge.failed', 'payment_intent.payment_failed') and live:
+        assert report.call_args.args[-1] == 'stripe-charge/ch_1'
+
+
+def test_postage_monitor_alerts_only_for_matching_problem_jobs(monkeypatch):
+    client, http = MagicMock(), AsyncMock()
+    for name in ('API_KEY', 'USERNAME', 'PASSWORD'):
+        monkeypatch.setenv('MYPOSTCARD_' + name, 'test')
+    rows = [{'id': i, 'postcard_job_id': i, 'postcard_available_at': '2026-11-20T00:00:00+00:00'}
+            for i in (1, 2, 3)]
+    monkeypatch.setattr(mypostcard, 'execute_query', AsyncMock(return_value=SimpleNamespace(data=rows)))
+    http.post.return_value = httpx.Response(200, request=httpx.Request('POST', mypostcard.API), json={
+        'orders': [{'job_id': 1, 'status': 'success'}, {'job_id': '2', 'status': 'undeliverable'},
+                   {'job_id': 9, 'status': 'failed'}]})
+    report = AsyncMock()
+    monkeypatch.setattr(alerts, 'report', report)
+    asyncio.run(mypostcard.check_postage(client, http))
+    assert [c.args[-1] for c in report.call_args_list] == ['postcard-status/2/undeliverable', 'postcard-status/3/missing']
+    http.post.assert_awaited_once()
+
+
+@pytest.mark.parametrize('billing_purchase', [True, False])
+def test_paid_checkout_failure_alerts_and_preserves_webhook_retry(monkeypatch, billing_purchase):
+    from fastapi import HTTPException
+    monkeypatch.setenv('STRIPE_WEBHOOK_SECRET', 'test')
+    monkeypatch.setenv('API_MODE', 'local')
+    event = stripe.Event.construct_from({'id': 'evt_retry', 'type': 'checkout.session.completed',
+        'livemode': True, 'data': {'object': {'id': 'cs_1'}}}, None)
+    monkeypatch.setattr(stripe.Webhook, 'construct_event', Mock(return_value=event))
+    failure = HTTPException(503, 'Could not record purchase')
+    monkeypatch.setattr(webhook, 'handle_billing_event', AsyncMock(
+        side_effect=failure if billing_purchase else None, return_value=False))
+    monkeypatch.setattr(webhook, 'handle_checkout_session_completed', AsyncMock(side_effect=failure))
+    monkeypatch.setattr(webhook, 'track_api_call', Mock())
+    report = AsyncMock()
+    monkeypatch.setattr(alerts, 'report', report)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
+    assert error.value.status_code == 503
+    assert report.call_args.args[-1] == ('billing-processing/evt_retry' if billing_purchase else 'order-processing/cs_1')

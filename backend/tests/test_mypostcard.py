@@ -75,7 +75,7 @@ def test_submission_boundary(monkeypatch, case, last_state):
     if case == 'timeout':
         place.side_effect = httpx.ReadTimeout('timeout')
     monkeypatch.setattr(cards, 'place_order', place)
-    monkeypatch.setattr(cards, 'notify_review', AsyncMock())
+    monkeypatch.setattr(cards.owner_alerts, 'report', AsyncMock())
     asyncio.run(cards.deliver_one(client))
     updates = [call.args[0] for call in client.table.return_value.update.call_args_list]
     assert place.await_count == int(case in ('timeout', 'success'))

@@ -18,6 +18,7 @@ from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
 from .getPrice import GetPriceRequest, GetPriceResponse, get_price
 
+from ..utils import owner_alerts
 from ..utils.postcard_purchase import POSTCARD_PRODUCT
 
 logger = logging.getLogger(__name__)
@@ -205,7 +206,9 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             price_data=quote, shipping_address_provided=shipping_address_provided,
             argentina_tax_id_saved=customs_id is not None,
         )
-    except HTTPException:
+    except HTTPException as error:
+        if error.status_code >= 500 or error.detail in ("Kit parts list is unavailable", "Kit parts list is unavailable.", "Kit pricing is unavailable"):
+            await owner_alerts.report("Order checkout failed", f"Kit checkout for generation {request.generationId} failed (HTTP {error.status_code}).")
         raise
     except Exception as error:
         # Stripe exceptions may carry customer/payment data; log only diagnostic identifiers.
@@ -216,6 +219,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         logger.error("Checkout creation failed: generation=%s type=%s code=%s param=%s stripe_request=%s",
                      request.generationId, type(error).__name__, diagnostic_token('code'),
                      diagnostic_token('param'), diagnostic_token('request_id'))
+        await owner_alerts.report("Order checkout failed", f"Kit checkout for generation {request.generationId} failed ({type(error).__name__}).")
         track_error(error_type=type(error).__name__, error_message="Failed to create checkout session",
                     endpoint="/create-checkout-session", user_id=user_email)
         raise HTTPException(status_code=500, detail="Failed to create checkout session") from error

@@ -17,6 +17,7 @@ import zxingcpp
 from PIL import Image, ImageOps
 from playwright.async_api import async_playwright
 
+from . import owner_alerts
 from .database import execute_query
 from .instruction_links import instruction_key_hash, instruction_link
 
@@ -128,11 +129,9 @@ async def deliver_one(client):
                                .order('postcard_available_at').limit(1))
     if not rows.data:
         # A process can stop after the binding request and before saving its receipt.
-        stale = await execute_query(orders.update({'postcard_status': 'review'})
+        await execute_query(orders.update({'postcard_status': 'review'})
                                     .eq('postcard_status', 'submitting')
                                     .lt('postcard_available_at', (now - timedelta(minutes=10)).isoformat()))
-        for row in stale.data:
-            await notify_review(row['id'], True)
         return False
     candidate = rows.data[0]
     order_id = candidate['id']
@@ -194,26 +193,14 @@ async def deliver_one(client):
     except Exception as exc:
         logger.warning('Postcard order %s attempt %s failed (%s)', order_id, attempt, type(exc).__name__)
         if submitted or attempt >= 4:
-            changed = await execute_query(orders.update({'postcard_status': 'review'}).eq('id', order_id)
+            await execute_query(orders.update({'postcard_status': 'review'}).eq('id', order_id)
                                 .eq('postcard_attempts', attempt)
                                 .eq('postcard_status', 'submitting' if submitted else 'pending'))
-            if changed.data:
-                await notify_review(order_id, submitted)
+        else:
+            await owner_alerts.report('Postcard preparation failed',
+                                      f'Order {order_id}: {type(exc).__name__} before submission. The worker will retry.',
+                                      f'postcard-preparation/{order_id}')
     return True
-
-
-async def notify_review(order_id, submitted):
-    if not os.getenv('RESEND_API_KEY'):
-        return
-    state = ('MyPostcard may have received the submission. Check the B2B receipts before retrying.'
-             if submitted else 'Postcard preparation failed before submission.')
-    async with httpx.AsyncClient(timeout=20) as http:
-        response = await http.post('https://api.resend.com/emails', headers={
-            'Authorization': 'Bearer ' + os.environ['RESEND_API_KEY'],
-            'Idempotency-Key': f'postcard-review/{order_id}',
-        }, json={'from': 'BrickBuilder <no-reply@info.brickbuilder.ai>', 'to': ['jake@brickbuilder.ai'],
-                 'subject': f'BrickBuilder order {order_id} postcard needs review', 'text': state})
-        response.raise_for_status()
 
 
 def start_postcard_worker(client):
@@ -227,6 +214,63 @@ def start_postcard_worker(client):
                     continue
             except Exception as exc:
                 logger.warning('Postcard queue unavailable (%s)', type(exc).__name__)
+                await owner_alerts.report('Postcard fulfillment worker failed',
+                    f'Postcard queue processing failed ({type(exc).__name__}). Check the production worker logs.',
+                    f'postcard-worker/{datetime.now(timezone.utc).date()}')
             await asyncio.sleep(30)
+
+    return asyncio.create_task(run())
+
+
+async def check_postage(client, http):
+    now = datetime.now(timezone.utc)
+    orders = client.table('orders')
+    due = await execute_query(orders.select('id,postcard_job_id,postcard_available_at').lte(
+        'postcard_check_at', now.isoformat()).order('postcard_check_at').limit(50))
+    by_date = {}
+    for row in due.data:
+        # This lease timestamp is ten minutes after the start of the purchase attempt.
+        day = datetime.fromisoformat(row['postcard_available_at']).date()
+        by_date.setdefault(day, []).append(row)
+    for day, rows in by_date.items():
+        response = await http.post(API + 'request_orders', data={
+            'api_key': os.environ['MYPOSTCARD_API_KEY'], 'username': os.environ['MYPOSTCARD_USERNAME'],
+            'password': os.environ['MYPOSTCARD_PASSWORD'], 'date_from': (day - timedelta(days=1)).isoformat(),
+            'date_to': min(now.date(), day + timedelta(days=1)).isoformat(),
+        })
+        response.raise_for_status()
+        statuses = {str(item['job_id']): str(item['status']).lower().strip() for item in response.json()['orders']}
+        for row in rows:
+            job = str(row['postcard_job_id'])
+            status = statuses.get(job, 'missing')
+            next_check = (now + timedelta(hours=6)).isoformat()
+            if status == 'delivered':
+                next_check = None
+            elif status not in {'success', 'received', 'accepted', 'queued', 'pending', 'processing',
+                                'printing', 'printed', 'sent', 'shipped', 'posted', 'dispatched'}:
+                # Unknown supplier states deserve review as well. Never resubmit a purchased job.
+                detail = f"Check MyPostcard job {job} for order {row['id']}. Supplier status: {status[:100]}."
+                if await owner_alerts.report('Postcard delivery needs review', detail,
+                                             f'postcard-status/{job}/{status[:100]}') is False:
+                    continue
+            await execute_query(orders.update({'postcard_check_at': next_check,
+                                               'postcard_postage_status': status[:100]})
+                                .eq('id', row['id']).eq('postcard_job_id', row['postcard_job_id']))
+
+
+def start_postage_monitor(client):
+    if not client or not postcard_enabled():
+        return None
+
+    async def run():
+        async with httpx.AsyncClient(timeout=30) as http:
+            while True:
+                try:
+                    await check_postage(client, http)
+                except Exception as exc:
+                    await owner_alerts.report('Postcard status check failed',
+                        f'MyPostcard status lookup failed ({type(exc).__name__}). Monitoring will retry.',
+                        f'postcard-monitor/{datetime.now(timezone.utc).date()}')
+                await asyncio.sleep(300)
 
     return asyncio.create_task(run())

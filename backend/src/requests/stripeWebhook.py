@@ -14,6 +14,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
+from ..utils import owner_alerts
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_email import order_email_content
@@ -81,13 +82,43 @@ async def stripe_webhook(request: Request, auth_info: dict):
 
         # Handle the event
 
-        if await handle_billing_event(event):
-            return StripeWebhookResponse(success=True)
+        if event.type in ('payment_intent.payment_failed', 'checkout.session.async_payment_failed',
+                          'invoice.payment_failed', 'charge.failed') and event.get('livemode'):
+            obj = event.data.object
+            # Stripe can emit both a failed charge and a failed intent for the same attempt.
+            charge_id = obj.id if event.type == 'charge.failed' else obj.get('latest_charge')
+            if isinstance(charge_id, str) and charge_id.startswith('ch_'):
+                incident = f'stripe-charge/{charge_id}'
+                detail = f'Stripe charge {charge_id} failed. See https://dashboard.stripe.com/payments/{charge_id}'
+            else:
+                incident = f'stripe/{event.id}'
+                detail = f'Stripe reported {event.type} for {obj.id}. See https://dashboard.stripe.com/events/{event.id}'
+            if await owner_alerts.report('Payment failed', detail, incident) is False:
+                raise HTTPException(503, 'Could not record the payment failure.')
+
+        try:
+            if await handle_billing_event(event):
+                return StripeWebhookResponse(success=True)
+        except Exception as exc:
+            if event.get('livemode') and event.type in (
+                'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid'
+            ):
+                await owner_alerts.report('Purchase processing failed',
+                    f'Could not apply Stripe purchase {event.data.object.id} ({type(exc).__name__}). '
+                    f'See https://dashboard.stripe.com/events/{event.id}', f'billing-processing/{event.id}')
+            raise
 
         if event.type in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
             session = event.data.object  # contains a stripe.checkout.Session
             logger.info(f"Checkout session completed: {session.id}")
-            await handle_checkout_session_completed(session)
+            try:
+                await handle_checkout_session_completed(session)
+            except Exception as exc:
+                if event.get('livemode'):
+                    await owner_alerts.report('Paid order processing failed',
+                        f'Checkout {session.id} could not be processed ({type(exc).__name__}). Check the order before fulfilling.',
+                        f'order-processing/{session.id}')
+                raise
             
         elif event.type == 'payment_intent.succeeded':
             payment_intent = event.data.object  # contains a stripe.PaymentIntent
@@ -289,6 +320,12 @@ async def handle_checkout_session_completed(session):
         if order_id:
             logger.info(f"Successfully updated payment status for generation {generation_id} with order ID {order_id}")
             
+            if (shipping_info['instructions_postcard'] and full_session.get('livemode')
+                    and os.getenv('MYPOSTCARD_ENABLED') == 'true' and not queue_postcard):
+                await owner_alerts.report('Postcard could not be queued',
+                    f'Order {order_id} includes a paid postcard. Check MyPostcard configuration and fulfill it manually.',
+                    f'postcard-config/{order_id}')
+
             # Send order confirmation email
             customer_email = customer_details.get('email')
             if customer_email:
@@ -356,6 +393,9 @@ async def handle_checkout_session_completed(session):
                     else:
                         logger.warning("RESEND_API_KEY not configured, skipping order confirmation email")
                 except Exception as email_error:
+                    await owner_alerts.report('Order confirmation email failed',
+                        f'Order {order_id} was recorded, but the customer confirmation failed ({type(email_error).__name__}).',
+                        f'order-confirmation/{order_id}')
                     # Don't fail the webhook if email fails
                     logger.error('Failed to send order confirmation email (%s)', type(email_error).__name__)
             else:

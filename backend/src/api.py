@@ -38,7 +38,8 @@ from .requests.llmRender import llm_render, llm_render_stream, LlmRenderRequest,
 from .requests.llmToBricks import llm_to_bricks, llm_to_bricks_stream, LlmToBricksRequest
 from .requests.novaInstructions import get_nova_instructions
 from .requests.generationEmail import NotificationEmailRequest, save_notification_email, notification_status
-from .utils.mypostcard import start_postcard_worker
+from .utils.owner_alerts import start_owner_alert_worker
+from .utils.mypostcard import start_postcard_worker, start_postage_monitor
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.uploadLdraw import transfer_local_model, upload_ldraw, UploadLdrawResponse
@@ -111,6 +112,8 @@ if os.getenv("MCP_ENABLED", "false").lower() == "true":
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    alert_task = start_owner_alert_worker(generation_storage.client if generation_storage else None)
+    postage_task = start_postage_monitor(generation_storage.client if generation_storage else None)
     postcard_task = start_postcard_worker(generation_storage.client if generation_storage else None)
     email_task = start_email_worker(generation_storage.client if generation_storage else None)
     recovery_task = start_recovery_worker(generation_storage)
@@ -123,6 +126,12 @@ async def lifespan(app: FastAPI):
         else:
             yield
     finally:
+        if postage_task:
+            postage_task.cancel()
+            await asyncio.gather(postage_task, return_exceptions=True)
+        if alert_task:
+            alert_task.cancel()
+            await asyncio.gather(alert_task, return_exceptions=True)
         if postcard_task:
             postcard_task.cancel()
             await asyncio.gather(postcard_task, return_exceptions=True)

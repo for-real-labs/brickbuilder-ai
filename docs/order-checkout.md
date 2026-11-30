@@ -217,3 +217,17 @@ For `review` or a stale `submitting` status, reconcile the provider’s order hi
 backend logs before taking further action. If a purchase is confirmed, save its job ID and mark the card sent.
 Only after confirming no purchase occurred, reset the attempts to zero and status to pending on that order
 to retry. Recording a job ID adds the $4 allowance once. Include it when recording the final combined kit cost.
+
+### Owner failure alerts
+
+Production sends operational alerts to `jake@brickbuilder.ai` using the backend’s `RESEND_API_KEY`.
+Apply migration `20261130030000_owner_failure_alerts.sql` in the production database.
+Subscribe the existing signed Stripe webhook to `payment_intent.payment_failed`, `charge.failed`,
+`invoice.payment_failed`, and `checkout.session.async_payment_failed` alongside the successful-payment events.
+Verified App Store renewal failures also generate alerts.
+
+New generation failures, kit checkout errors, paid order processing errors and postcard failures feed the
+owner email queue. The sender retries outstanding alerts. Replayed provider events reuse the original incident ID.
+Postcard purchase and postage are tracked separately. The worker checks accepted jobs against MyPostcard’s
+reported status every six hours and emails Jake about missing, failed or unrecognized statuses.
+A supplier’s success status confirms the job exists. Physical delivery is visible only when the supplier reports it.
