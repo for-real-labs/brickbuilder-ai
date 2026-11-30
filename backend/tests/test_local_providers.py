@@ -108,6 +108,21 @@ def test_credentials_endpoint_never_returns_a_key_and_takes_effect_immediately(m
     assert client.delete("/local/providers/fal/credentials").json()["api_key_configured"] is False
 
 
+def test_openai_credential_status_reports_only_configuration(monkeypatch):
+    monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1000))
+    url = "/local/providers/openai/credentials"
+    assert client.get(url).json() == {"api_key_configured": False}
+    assert client.get(url, headers={"Origin": "https://example.com"}).status_code == 403
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-private-project-key")
+    response = client.get(url)
+    assert response.json() == {"api_key_configured": True}
+    assert response.headers["cache-control"] == "no-store"
+
+
 def test_local_status_response_is_not_browser_cached(monkeypatch):
     monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
     app = FastAPI()

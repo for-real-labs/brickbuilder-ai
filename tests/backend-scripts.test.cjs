@@ -77,21 +77,15 @@ test('startup requires the environment and propagates server failure', () => {
     assert.deepEqual(args, ['local_run.py']);
     assert.equal(options.cwd, path.resolve(__dirname, '../backend'));
     return { status: 2 };
-  }, () => true, () => {}), /failed \(2\)/);
+  }, () => true), /failed \(2\)/);
 });
 
 
-test('local startup ensures Nova is ready before launching the backend', () => {
-  const order = [];
-  const env = { NOVA_SERVICE_PORT: '8779' };
+test('local startup launches only the BrickBuilder backend', () => {
+  const calls = [];
   start((command, args) => {
-    order.push('server');
-    assert.deepEqual(args, ['local_run.py']);
+    calls.push({ command, args });
     return { status: 0 };
-  }, () => true, options => {
-    order.push('update');
-    assert.equal(options.env, env);
-    assert.equal(typeof options.run, 'function');
-  }, env);
-  assert.deepEqual(order, ['update', 'server']);
+  }, () => true);
+  assert.deepEqual(calls, [{ command: environmentPython(), args: ['local_run.py'] }]);
 });

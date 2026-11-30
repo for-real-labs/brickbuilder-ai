@@ -1,0 +1,43 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LocalOpenAiSetup } from '../src/components/LocalOpenAiSetup';
+import { LocalProvidersApiService } from '../src/services/localProvidersApi';
+
+vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
+afterEach(() => vi.restoreAllMocks());
+
+it('asks for an OpenAI key when missing and saves it through the local provider API', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: false });
+  const save = vi.spyOn(LocalProvidersApiService, 'saveApiKey').mockResolvedValue({
+    id: 'openai', label: 'OpenAI', api_key_configured: true, cli_available: false,
+    cli_connected: false, login: { status: 'disconnected' }, capabilities: [],
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toContain('backend/.env');
+    expect(container.textContent).not.toContain('Anthropic');
+    const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(input).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-test-project-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true })));
+    expect(save).toHaveBeenCalledWith('openai', 'sk-test-project-key');
+    expect(container.querySelector('input')).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('keeps setup hidden with an existing OpenAI key', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toBe('');
+  } finally { act(() => root.unmount()); }
+});

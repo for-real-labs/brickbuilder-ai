@@ -10,34 +10,22 @@
 
 [Add the BrickBuilder plugin to ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6abee10605488191a105dfe0a2f045d4) to build with BrickBuilder from your chats.
 
-## Choose your builder
+## Build with Pip
 
-| Mode | How it builds |
-| --- | --- |
-| **Basic bricks** | An OpenAI or Claude model designs shapes on a stud grid. BrickBuilder checks the design, shows the model a preview for revisions, and converts the result into bricks. |
-| **All parts** | The [Nova agent](https://github.com/jjohnson5253/ldraw-nova) works with a wider parts catalog. It can search parts, write building scripts, render and check its work, and continue the same build when you ask for an edit. |
-
-At [brickbuilder.ai](https://brickbuilder.ai), describe a build, optionally upload an image, choose **Basic bricks** or **All parts**, and press **Create**. For example: “Build a small red lighthouse with a blue door, about 20 studs tall.”
+At [brickbuilder.ai](https://brickbuilder.ai), describe a build, optionally upload an image, and press **Create**. Try “Build a small red lighthouse with a blue door, about 20 studs tall.” Pip can build from the full parts catalog or from your own parts inventory.
 
 ## Run locally
 
-Install **Node.js 18+**, **Python 3.10+**, and **Git**. For **All parts**, also install and start **Docker Desktop**; Nova runs in Docker.
-
-```bash
-cp backend/.env-example backend/.env
-cp frontend/.env-example frontend/.env
-```
-
-Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `backend/.env` for **Basic bricks**. For **All parts**, you can use a project API key or connect your OpenAI or Claude account through the local provider sign-in.
+Install **Node.js 18+**, **Python 3.10+**, **Git**, and **LeoCAD**. Put the official LDraw parts library in `~/ldraw`, or set `LDRAW_DIR` to the library folder.
 
 ```bash
 npm install
 npm start
 ```
 
-Open the local URL printed by the frontend server, choose a mode, and start building. If you only want **Basic bricks**, run both npm commands with `NOVA_SKIP_SETUP=true` to skip Docker and Nova.
+Open the local URL printed by the frontend server. The app uses local storage by default. If Pip needs an OpenAI project key, the app prompts you to save one locally in `backend/.env`. You can also set `OPENAI_API_KEY` in that file yourself and then restart the app. Describe a model and press **Create** to build with Pip on GPT-6.2 Sol.
 
-See the [LLM builder details](backend/README.md) and [Nova setup guide](docs/nova-agent-builder.md) for more options.
+See the [backend setup guide](backend/README.md) for local API details. For explicit Nova testing, see the [Nova setup guide](docs/nova-agent-builder.md).
 
 ## Build locally with Astrology
 
@@ -112,7 +100,7 @@ version of it, as a service, you must offer your users its source under AGPL-3.0
 brickbuilder.ai is built from the `main` branch of this repository. Commercial use is allowed. The MIT files stay
 MIT: you may reuse any of them on their own under MIT.
 
-The "All parts" agent (Nova) runs as its own service, built from two pinned forks whose source is public:
+The optional Nova agent runs as its own service, built from two pinned forks whose source is public:
 [jjohnson5253/ldraw-nova](https://github.com/jjohnson5253/ldraw-nova) (AGPL-3.0 code, CC BY-SA 4.0 material) and
 [jjohnson5253/ldraw-nova-docker](https://github.com/jjohnson5253/ldraw-nova-docker). The exact commits are in
 [`backend/setup_nova.cjs`](backend/setup_nova.cjs).

@@ -1,5 +1,6 @@
 """Opt-in localhost-only routes for project provider connections."""
 import asyncio
+import os
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -86,6 +87,12 @@ async def local_provider_login_code(provider: ProviderId, body: ProviderCodeRequ
         return await connections(provider).status(provider)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from None
+
+
+@router.get("/{provider}/credentials")
+async def local_provider_credentials_status(provider: ProviderId, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"api_key_configured": bool(os.getenv(PROVIDERS[provider].env_key, "").strip())}
 
 
 @router.post("/{provider}/credentials")

@@ -6,8 +6,8 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { scripts } = require('../package.json');
 
-test('install prepares backend, frontend and the Nova forks', () => {
-  assert.equal(scripts.postinstall, 'npm run install:backend && npm run install:frontend && npm run install:nova');
+test('default install prepares the backend and frontend', () => {
+  assert.equal(scripts.postinstall, 'npm run install:backend && npm run install:frontend');
   assert.equal(scripts['install:backend'], 'node scripts/backend.cjs install');
   assert.equal(scripts['install:frontend'], 'npm --prefix frontend install');
   assert.equal(scripts['install:nova'], 'node scripts/nova.cjs install');

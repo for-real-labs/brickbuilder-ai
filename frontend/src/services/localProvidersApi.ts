@@ -61,6 +61,10 @@ export class LocalProvidersApiService {
     return this.request(`/${provider}`, { signal });
   }
 
+  static getApiKeyStatus(provider: LocalProviderId, signal?: AbortSignal): Promise<{ api_key_configured: boolean }> {
+    return this.request(`/${provider}/credentials`, { signal });
+  }
+
   static login(provider: LocalProviderId): Promise<LocalProviderStatus> {
     return this.request(`/${provider}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   }
