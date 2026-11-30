@@ -954,7 +954,9 @@ describe('LandingPage', () => {
     expect(markup).not.toContain('Show me community models');
     const container = document.createElement('div');
     container.innerHTML = markup;
-    expect(container.querySelector('header nav a[href="/community"][aria-label="Community Models"]')).not.toBeNull();
+    expect(container.querySelector('header nav a[href="/community"][aria-label="Community Models"]')).toBeNull();
+    const github = container.querySelector('header nav [aria-label="View BrickBuilder on GitHub"]');
+    expect(github?.previousElementSibling?.querySelector('[aria-label="Tools"]')).not.toBeNull();
     expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
     const form = container.querySelector('form[aria-label="Create a brick model"]')!;
     const stats = container.querySelector('[aria-label="BrickBuilder generation statistics"]')!;
@@ -1138,7 +1140,31 @@ describe('LandingPage', () => {
   });
 });
 
-it('keeps tools in the dropdown and exposes Community Models in the header', async () => {
+it('shows local generation totals without simulated increases', async () => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 10 }) }));
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 340 });
+
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter><LandingPage /></MemoryRouter>));
+    const totals = () => [...container.querySelectorAll('.landing-stat > span:first-child')].map(node => node.textContent);
+    expect(totals()).toEqual(['12', '340']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(totals()).toEqual(['12', '340']);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+  }
+});
+
+it('orders the hosted header Community Models, Tools, then GitHub', async () => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 10 }) }));
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
@@ -1161,7 +1187,7 @@ it('keeps tools in the dropdown and exposes Community Models in the header', asy
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const links = Array.from(nav.querySelectorAll('a[href^="/"]'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/image-to-lego', '/glb-to-lego', '/obj-to-lego', '/community', '/community',
+      '/community', '/image-to-lego', '/glb-to-lego', '/obj-to-lego', '/community',
     ]);
     const capture = (await import('posthog-js')).default.capture;
     expect(capture).toHaveBeenCalledWith('landing_header_tools_opened', expect.objectContaining({ navigation_layout: 'tools_dropdown' }));
@@ -1169,7 +1195,11 @@ it('keeps tools in the dropdown and exposes Community Models in the header', asy
     expect(github.textContent).toBe('GitHub');
     expect(github.getAttribute('target')).toBe('_blank');
     const githubBadge = nav.querySelector('[aria-label="View BrickBuilder on GitHub"]');
-    expect(githubBadge?.previousElementSibling?.getAttribute('href')).toBe('/community');
+    const toolsWrapper = githubBadge?.previousElementSibling;
+    expect(toolsWrapper?.contains(trigger)).toBe(true);
+    expect(toolsWrapper?.previousElementSibling?.getAttribute('href')).toBe('/community');
+    expect(githubBadge?.getAttribute('href')).toBe('https://github.com/for-real-labs/brickbuilder-ai');
+    expect(githubBadge?.querySelector('.lucide-github')).not.toBeNull();
     expect(githubBadge?.querySelector('[aria-label="10 stars"]')?.textContent).toBe('10');
     expect(fetch).toHaveBeenCalledWith('https://api.github.com/repos/for-real-labs/brickbuilder-ai', expect.anything());
     act(() => github.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
