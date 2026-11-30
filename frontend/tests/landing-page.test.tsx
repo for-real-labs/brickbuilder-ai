@@ -90,6 +90,7 @@ beforeEach(() => {
   authSettings.user = null;
   authSettings.session = null; authSettings.loading = false;
   vi.spyOn(BuildBuddyApi, 'classify').mockResolvedValue({ intent: 'generate', confidence: 1 });
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -100,6 +101,33 @@ const connectedProvider = (id: LocalProviderStatus['id']): LocalProviderStatus =
 });
 
 describe('LandingPage', () => {
+  it('gives a fixed local Pip reply before classifying a prompt when the OpenAI key is missing', async () => {
+    vi.stubEnv('VITE_API_MODE', 'local');
+    const status = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: false });
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      const prompt = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'Build a red boat');
+        prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(status).toHaveBeenCalledWith('openai', undefined, false);
+      expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent)
+        .toContain('I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional');
+      expect(BuildBuddyApi.classify).not.toHaveBeenCalled();
+      expect(generate).not.toHaveBeenCalled();
+      expect(prompt.value).toBe('Build a red boat');
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
   it.each([true, false])('sends the local example search preference without an account: %s', async useExamples => {
     vi.stubEnv('VITE_API_MODE', 'local');
     const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'local-build', message: 'Started' });

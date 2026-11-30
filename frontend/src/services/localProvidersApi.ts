@@ -68,8 +68,8 @@ export class LocalProvidersApiService {
     return this.request(`/${provider}`, { signal });
   }
 
-  static getApiKeyStatus(provider: LocalProviderId, signal?: AbortSignal): Promise<{ api_key_configured: boolean; api_key_rejected?: boolean }> {
-    const query = provider === 'openai' ? '?validate=true' : '';
+  static getApiKeyStatus(provider: LocalProviderId, signal?: AbortSignal, validate = true): Promise<{ api_key_configured: boolean; api_key_rejected?: boolean }> {
+    const query = validate && provider === 'openai' ? '?validate=true' : '';
     return this.request(`/${provider}/credentials${query}`, { signal });
   }
 
