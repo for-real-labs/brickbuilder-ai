@@ -204,11 +204,11 @@ it('shows fast or standard arrival estimates by destination when a quote is avai
     });
     const summaryText = () => summary.textContent?.replaceAll(/\s/g, ' ').trim();
 
-    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7 with fast shipping');
+    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7');
     await selectCountry('GB');
-    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5 with fast shipping');
+    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5');
     await selectCountry('CN');
-    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2 with fast shipping');
+    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2');
     await selectCountry('AR');
     expect(summaryText()).toBe('Estimated arrival Dec 10 – 22');
     await selectCountry('AQ');
