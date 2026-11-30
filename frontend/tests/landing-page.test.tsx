@@ -946,6 +946,7 @@ describe('LandingPage', () => {
     expect(markup).not.toContain('Design from existing set');
     expect(markup).not.toContain('credit-nudge');
     expect(markup).toContain('landing-header-brand');
+    expect(markup).toContain('BRICK</span><span class="text-slate-900">BUILDER</span> <span class="text-[#ff4b4b]">AI</span>');
     expect(markup).toContain('Try something random');
     expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes');
     expect(markup).toContain('Upload an image');

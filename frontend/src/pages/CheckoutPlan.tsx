@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { META_MEASUREMENT_CHANGED, metaClick, saveMetaClick } from '../utils/metaClick';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -68,7 +69,7 @@ export default function CheckoutPlan() {
   return <div className="order-checkout plan-checkout">
     <SEO title="Plan checkout — BrickBuilder AI" description="Subscribe to create with BrickBuilder AI." url="https://brickbuilder.ai/checkout-plan" noIndex />
     <header className="checkout-header"><div className="checkout-header-inner">
-      <Link to="/" aria-label="BrickBuilder home" className="checkout-brand"><span><b>BRICK</b>BUILDER</span></Link>
+      <Link to="/" aria-label="BrickBuilder AI home" className="checkout-brand"><BrickBuilderWordmark /></Link>
       <span className="checkout-header-secure"><LockKeyhole size={16} />Secure checkout</span>
     </div></header>
     <main className="checkout-main">

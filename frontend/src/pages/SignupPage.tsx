@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { DeviceSignIn } from '../components/DeviceSignIn';
 import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
 import posthog from 'posthog-js';
@@ -94,11 +95,9 @@ function SignupPage() {
         {/* Header */}
         <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <Link to="/" className="flex items-center gap-3">
-            <img src="/logo.svg" alt="BrickBuilder" className="h-6 w-auto"
+            <img src="/logo.svg" alt="" className="h-6 w-auto"
                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-            <span className="text-lg font-extrabold tracking-tight">
-              <span className="text-[#ff4b4b]">BRICK</span><span className="text-slate-900">BUILDER</span>
-            </span>
+            <BrickBuilderWordmark className="text-lg font-extrabold tracking-tight" />
           </Link>
           <Link to="/login" state={{ from: redirectTo }} className="text-sm text-slate-700 hover:text-black">Log In</Link>
         </header>

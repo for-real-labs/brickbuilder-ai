@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { MfaSettings } from '../components/MfaSettings';
 import { PasskeySettings } from '../components/PasskeySettings';
 import { PasswordSettings } from '../components/PasswordSettings';
@@ -70,8 +71,7 @@ const Sidebar: React.FC<{active:TabKey; onChange:(t:TabKey)=>void; onLogout:()=>
       {/* Logo */}
       <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
         <Link to="/" className="text-2xl font-extrabold tracking-tight block">
-          <span className="text-[#f44336]">BRICK</span>
-          <span className="text-slate-900">BUILDER</span>
+          <BrickBuilderWordmark />
         </Link>
         <button
           onClick={onClose}

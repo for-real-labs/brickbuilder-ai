@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Box, LayoutDashboard } from 'lucide-react';
@@ -32,7 +33,7 @@ export default function ImageToModelPage({ output }: { output: ImageModelOutput 
       keywords={`image to ${output}, image to ${output} converter, photo to ${output}, AI 3D model generator, image to 3d model, GLB download, OBJ mesh`} />
     <div className="mx-auto flex min-h-screen w-full max-w-screen-xl flex-col px-4 pb-10 pt-6 sm:px-6 md:px-8 lg:px-10">
       <header className="flex items-center justify-between gap-4">
-        <Link to="/" onClick={() => trackLink('/')} className="flex items-center gap-2"><img src="/brickbuilder-logo.PNG" alt="BrickBuilder" className="h-8 w-auto object-contain" /><span className="hidden text-sm font-semibold sm:inline">BrickBuilder</span></Link>
+        <Link to="/" onClick={() => trackLink('/')} className="flex items-center gap-2"><img src="/brickbuilder-logo.PNG" alt="" className="h-8 w-auto object-contain" /><BrickBuilderWordmark className="text-xs font-extrabold tracking-tight sm:text-sm" /></Link>
         <nav aria-label="Account" className="flex items-center gap-2">
           <Link to="/dashboard" aria-label="Dashboard" title="Dashboard" onClick={() => trackLink('/dashboard')} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><LayoutDashboard className="h-5 w-5" /></Link>
           <ProfileMenu />

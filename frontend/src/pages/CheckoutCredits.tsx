@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
@@ -42,7 +43,7 @@ export default function CheckoutCredits() {
   const retry = () => { posthog.capture('credit_checkout_retry_clicked'); setAttempt(value => value + 1); };
   return <div className="order-checkout plan-checkout">
     <SEO title="Credit checkout — BrickBuilder AI" description="Add credits to your BrickBuilder account." url="https://brickbuilder.ai/checkout-credits" noIndex />
-    <header className="checkout-header"><div className="checkout-header-inner"><Link to="/" className="checkout-brand"><span><b>BRICK</b>BUILDER</span></Link><span className="checkout-header-secure"><LockKeyhole size={16} />Secure checkout</span></div></header>
+    <header className="checkout-header"><div className="checkout-header-inner"><Link to="/" className="checkout-brand"><BrickBuilderWordmark /></Link><span className="checkout-header-secure"><LockKeyhole size={16} />Secure checkout</span></div></header>
     <main className="checkout-main">
       <Link className="checkout-model-back" to="/billing" onClick={event => { if (busy) event.preventDefault(); else posthog.capture('credit_checkout_back_clicked'); }}><ArrowLeft size={16} />Back to billing</Link>
       <div className="checkout-intro"><h1>Checkout</h1></div>

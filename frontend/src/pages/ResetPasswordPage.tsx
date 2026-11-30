@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import React, { useEffect, useState } from 'react';
 import posthog from 'posthog-js';
 import { Link } from 'react-router-dom';
@@ -22,7 +23,7 @@ export default function ResetPasswordPage() {
     return () => { active = false; };
   }, []);
   return <main className="mx-auto w-full max-w-md px-5 py-12">
-    <Link to="/" className="text-lg font-bold" onClick={() => posthog.capture('auth_recovery_home_clicked')}>BrickBuilder</Link>
+    <Link to="/" className="text-lg font-bold" onClick={() => posthog.capture('auth_recovery_home_clicked')}><BrickBuilderWordmark /></Link>
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h1 className="text-2xl font-bold">{saved ? 'Password saved' : 'Choose a new password'}</h1>
       {loading ? <p role="status" className="mt-4">Checking your reset link…</p> : saved ? <>

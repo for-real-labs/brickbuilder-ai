@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { CheckCircle2, Package } from "lucide-react";
@@ -42,17 +43,14 @@ export default function Success() {
           <Link to="/" className="flex items-center gap-3">
             <img
               src="/logo.svg"
-              alt="BrickBuilder"
+              alt=""
               className="h-7 w-auto"
               onError={(e) => {
                 const el = e.currentTarget as HTMLImageElement;
                 el.style.display = "none";
               }}
             />
-            <span className="text-xl font-extrabold tracking-tight">
-              <span className="text-[#f44336]">BRICK</span>
-              <span className="text-slate-900">BUILDER</span>
-            </span>
+            <BrickBuilderWordmark className="text-xl font-extrabold tracking-tight" />
           </Link>
         </div>
       </header>

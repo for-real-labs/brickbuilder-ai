@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
 import { BasicInventorySummary } from '../components/BasicInventorySummary';
 import { useBilling } from '../contexts/BillingContext';
@@ -1563,17 +1564,14 @@ function LandingHeader({ onLoginClick, page, generationSettings, createNew, mode
       <div className="landing-header-brand"><a href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
         <img
           src="/logo.svg"
-          alt="BrickBuilder"
+          alt=""
           className="h-6 w-auto sm:h-7"
           onError={(e) => {
             const el = e.currentTarget as HTMLImageElement;
             el.style.display = "none";
           }}
         />
-        <span className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
-          <span className="text-[#ff4b4b]">BRICK</span>
-          <span className="text-slate-900">BUILDER</span>
-        </span>
+        <BrickBuilderWordmark className="text-lg font-extrabold tracking-tight sm:text-xl" />
       </a>
         {createNew}
       </div>

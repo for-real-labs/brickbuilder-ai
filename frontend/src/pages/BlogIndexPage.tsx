@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { SubstackSubscribe } from '../components/SubstackSubscribe';
 import React from "react";
 import { Link } from "react-router-dom";
@@ -40,12 +41,10 @@ export default function BlogIndexPage() {
           <Link to="/" className="flex items-center gap-2">
             <img
               src="/brickbuilder-logo.PNG"
-              alt="BrickBuilder"
+              alt=""
               className="h-8 w-auto object-contain"
             />
-            <span className="hidden text-sm font-semibold text-slate-800 sm:inline">
-              BrickBuilder
-            </span>
+            <BrickBuilderWordmark className="text-xs font-extrabold tracking-tight sm:text-sm" />
           </Link>
 
           <nav className="flex items-center gap-2">
