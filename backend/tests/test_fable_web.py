@@ -193,7 +193,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, expand_example_query=False):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -415,7 +415,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, expand_example_query=False):
         entered.set()
         try:
             while True:
@@ -531,6 +531,8 @@ def test_example_builds_are_off_unless_asked_for_and_only_for_the_v2_agents(tmp_
     assert request.use_examples is asked
     asyncio.run(fable._build("build", request, agent, FABLE_AGENTS[agent], None, None, "k", on_progress=AsyncMock()))
     assert seen[0].examples is given
+    assert seen[0].expand_example_query is (agent == PIP_AGENT)
+    assert seen[0].example_query == "A boat"
     with pytest.raises(ValidationError):
         nova.NovaToBricksRequest(prompt="A boat", building_agent=PIP_AGENT, use_examples="sometimes")
 
