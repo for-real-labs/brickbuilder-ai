@@ -1240,7 +1240,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               }} />
             </div>}
             {!ldrawLanding && <div className="landing-model-host relative z-20 w-full">
-              <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing} pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
+              <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing}
+                loadingModelLink={Boolean(requestedModelId && !landingModel.error && !landingModel.pending)} onRetryModelLink={landingModel.open}
+                pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
                 createNew={createNew} canRename={!historyId && Boolean(session?.access_token)} accessToken={session?.access_token}
                 onRenameRequest={!historyId && !session ? () => setShowLoginModal(true) : undefined} onNameSaved={landingModel.rename}
                 onConvertKit={() => void submitModelEdit(undefined,

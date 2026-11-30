@@ -160,6 +160,24 @@ it('starts docked for a generation URL before the model finishes loading', async
   expect(container.querySelector('.landing-page-intro')?.getAttribute('aria-hidden')).toBe('true');
 });
 
+it('shows the instructions shell before a linked model has loaded', async () => {
+  query.value = 'id=castle&exact=1&instructions=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockReturnValue(new Promise(() => {}));
+  await act(async () => root.render(<LandingPage />));
+  const panel = container.querySelector('[aria-label="Expanded instructions"]')!;
+  expect(panel.querySelector('.instructions-step-heading')?.textContent).toContain('Building Instructions');
+  expect(panel.querySelector('.instructions-navigation button:disabled')).not.toBeNull();
+  expect(panel.querySelector('.instructions-canvas [role="status"]')?.getAttribute('aria-label')).toBe('Loading building instructions');
+  expect(backToModel().disabled).toBe(false);
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(panel.querySelector('.instructions-canvas [role="alert"]')?.textContent).toContain('took too long');
+  act(() => panel.querySelector<HTMLButtonElement>('.instructions-retry')!.click());
+  expect(panel.querySelector('.instructions-canvas [role="status"]')).not.toBeNull();
+  query.set.mockImplementationOnce(update => { query.value = update(new URLSearchParams(query.value)).toString(); });
+  act(() => backToModel().click());
+  expect(container.querySelector('[aria-label="Expanded instructions"]')).toBeNull();
+});
+
 it('starts with a choice instead of showing background builds or model cards', async () => {
   sessionStorage.setItem('brickbuilder.landing-model:guest', 'saved-castle');
   activity.rows = [
@@ -964,7 +982,7 @@ it('falls back to LDR conversion and ignores a late model response after reset',
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'converted', message: 'Converted' });
   await act(async () => root.render(<Probe />));
   await act(async () => model.open('castle'));
-  expect(convert).toHaveBeenCalledWith('castle ldr', 'Castle', undefined);
+  expect(convert).toHaveBeenCalledWith('castle ldr', 'Castle', undefined, expect.any(AbortSignal));
   expect(model.model?.content).toBe('converted');
   await act(async () => model.open('castle'));
   expect(model.model?.content).toBe('converted');

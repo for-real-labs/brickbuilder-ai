@@ -77,10 +77,10 @@ export class NovaToBricksApiService {
       ? (data.examples as unknown[]).filter(isBuildingAgent).filter(agent => agents.includes(agent)) : [];
     return { agents, models, examples };
   }
-  static async instructions(generationId: string): Promise<string> {
+  static async instructions(generationId: string, signal?: AbortSignal): Promise<string> {
     const key = getInstructionKey(generationId);
     const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/nova-instructions.ldr`,
-      key ? { headers: { 'X-Instruction-Key': key } } : {});
+      { signal, ...(key && { headers: { 'X-Instruction-Key': key } }) });
     if (response.status === 409) {
       const error = await response.json().catch(() => ({}));
       if (['Repair disconnected parts before opening instructions.',

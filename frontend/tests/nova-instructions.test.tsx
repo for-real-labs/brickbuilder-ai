@@ -16,6 +16,7 @@ import { LDrawLoader } from 'three/examples/jsm/loaders/LDrawLoader.js';
 import { LDrawConditionalLineMaterial } from 'three/examples/jsm/materials/LDrawConditionalLineMaterial.js';
 import { buildInstructionThumbnailMpd } from '../src/components/InstructionPartImages';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
+import { createInstructionStepAppearance } from '../src/utils/instructionStepAppearance';
 import { createInstructionPartPicker, type InstructionPartHover } from '../src/utils/instructionPartPicking';
 
 const authState = vi.hoisted(() => ({ configured: false }));
@@ -51,6 +52,60 @@ const chimneyInstructions = `0 BrickBuilder construction export from LDraw Nova
 0 FILE parts/2420.dat
 0 Plate 2 x 2 Corner
 `;
+
+it('updates only changed step ranges and restores the original materials when switching colors or going back', () => {
+  const geometry = new BoxGeometry();
+  const red = new MeshBasicMaterial({ color: 0xff0000 });
+  const yellow = new MeshBasicMaterial({ color: 0xffff00 });
+  const grey = new MeshBasicMaterial({ color: 0x888888 });
+  const parts = [new Mesh(geometry, red), new Mesh(geometry, [red, yellow]), new Mesh(geometry, yellow)];
+  const appearance = createInstructionStepAppearance(parts, grey);
+
+  appearance.update(2, 1);
+  expect(parts.map(part => part.visible)).toEqual([true, true, false]);
+  expect(parts.map(part => part.material)).toEqual([grey, [red, yellow], yellow]);
+  const unchanged = vi.spyOn(parts[0], 'traverse');
+  appearance.update(3, 2);
+  expect(unchanged).not.toHaveBeenCalled();
+  expect(parts.map(part => part.material)).toEqual([grey, grey, yellow]);
+
+  appearance.update(3, 0);
+  expect(parts.map(part => part.material)).toEqual([red, [red, yellow], yellow]);
+  appearance.update(1, 0);
+  expect(parts.map(part => part.visible)).toEqual([true, false, false]);
+  appearance.update(3, 2);
+  appearance.dispose();
+  expect(parts.map(part => part.material)).toEqual([red, [red, yellow], yellow]);
+  geometry.dispose();
+  red.dispose();
+  yellow.dispose();
+});
+
+it('shows step controls and part details while the 3D conversion is still pending', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  let finishConversion!: (result: Awaited<ReturnType<typeof LdrToMpdApiService.convertLdrToMpd>>) => void;
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockReturnValue(new Promise(resolve => { finishConversion = resolve; }));
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={['/instructions?id=nova']}><InstructionsPage /></MemoryRouter>));
+    expect(container.querySelector('h1')?.textContent).toBe('Building Instructions');
+    expect(container.querySelector('.instructions-canvas [role="status"]')?.getAttribute('aria-label')).toBe('Loading building instructions');
+    expect(container.querySelector('.instructions-parts')?.textContent).toContain('Parts added in this step');
+    const next = [...container.querySelectorAll('button')].find(button => button.textContent === 'Next')!;
+    await act(async () => next.click());
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Instruction step"]')?.value).toBe('2');
+    await act(async () => finishConversion({ mpd_content: instructions, message: 'ok' }));
+    expect(container.querySelector('.instructions-canvas [role="status"]')).toBeNull();
+    expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 2');
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});
 
 it('keeps the chimney pair together and limits assembly metadata to its own step', () => {
   const model = LDrawParser.parseLDRContent(chimneyInstructions);
@@ -139,9 +194,7 @@ it('picks current-step pieces but keeps occlusion from earlier pieces', () => {
   const front = part('parts/3002.dat', '15', 2);
   const hidden = part('parts/3003.dat', '14', 4);
   hidden.visible = false;
-  const outline = part('parts/3004.dat', '10', 6);
-  outline.children[0].userData.instructionOutline = true;
-  const pick = createInstructionPartPicker([back, front, hidden, outline], 1);
+  const pick = createInstructionPartPicker([back, front, hidden], 1);
   expect(pick(camera, 0, 0)).toEqual({ filename: 'parts/3002.dat', colorCode: 15 });
   expect(pick(camera, 0.9, 0.9)).toBeUndefined();
   // The nearer copy is from a previous step, even though the same piece is also added now.
@@ -178,8 +231,8 @@ it('loads Nova construction steps into the existing viewer and supports Previous
   const root = createRoot(container);
   try {
     await act(async () => root.render(<MemoryRouter initialEntries={['/instructions?id=nova']}><InstructionsPage /></MemoryRouter>));
-    expect(get).toHaveBeenCalledWith('nova');
-    expect(pack).toHaveBeenCalledWith(instructions, 'cottage', undefined);
+    expect(get).toHaveBeenCalledWith('nova', expect.any(AbortSignal));
+    expect(pack).toHaveBeenCalledWith(instructions, 'cottage', undefined, expect.any(AbortSignal));
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 1');
     const colors = container.querySelector<HTMLButtonElement>('.instructions-canvas > .instructions-colors-toggle')!;
@@ -326,6 +379,33 @@ it('lets an embedded instruction load recover without leaving the dialogue', asy
   } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
 
+it('keeps the instructions visible and allows retrying a stalled request', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
+  const load = vi.spyOn(NovaToBricksApiService, 'instructions')
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(instructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
+  const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter><InstructionsViewer generationId="nova" embedded /></MemoryRouter>));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(load.mock.calls[0][1]?.aborted).toBe(true);
+    expect(container.querySelector('.instructions-canvas [role="alert"]')?.textContent).toContain('took too long');
+    expect(container.querySelector('.instructions-navigation')).not.toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('.instructions-retry')!.click());
+    expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 1');
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});
+
 it('ignores instruction results from a model that has been replaced', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => landingModel(id).generation);
   let resolveOld!: (value: string) => void;
@@ -337,7 +417,7 @@ it('ignores instruction results from a model that has been replaced', async () =
   const render = (id: string) => root.render(<MemoryRouter><InstructionsViewer generationId={id} embedded /></MemoryRouter>);
   try {
     await act(async () => render('old'));
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('Loading building instructions');
+    expect(container.querySelector('.instructions-canvas [role="status"]')?.getAttribute('aria-label')).toBe('Loading building instructions');
     await act(async () => render('new'));
     await act(async () => resolveOld(instructions));
     expect(convert).toHaveBeenCalledTimes(1);

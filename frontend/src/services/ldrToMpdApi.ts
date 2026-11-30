@@ -33,7 +33,7 @@ const getApiUrls = () => {
 const API_URLS = getApiUrls();
 
 export class LdrToMpdApiService {
-  static async convertLdrToMpd(ldrContent: string, modelName?: string, authToken?: string): Promise<LdrToMpdResponse> {
+  static async convertLdrToMpd(ldrContent: string, modelName?: string, authToken?: string, signal?: AbortSignal): Promise<LdrToMpdResponse> {
     //console.log(`Sending LDR to MPD conversion request to backend`);
     
     if (!ldrContent) {
@@ -57,6 +57,7 @@ export class LdrToMpdApiService {
       // Forward request to API
       const response = await apiFetch(API_URLS.ldrToMpd, {
         method: 'POST',
+        signal,
         headers,
         body: JSON.stringify({
           ldr_content: ldrContent,

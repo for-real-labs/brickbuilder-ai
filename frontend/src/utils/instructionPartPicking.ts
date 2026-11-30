@@ -23,7 +23,7 @@ export function createInstructionPartPicker(groups: THREE.Object3D[], firstCurre
     if (!group.visible || !group.name || !Number.isInteger(colorCode)) continue;
     const part = { filename: group.name, colorCode };
     group.traverseVisible(object => {
-      if (object instanceof THREE.Mesh && !object.userData.instructionOutline) {
+      if (object instanceof THREE.Mesh) {
         meshes.push(object);
         // Earlier pieces still occlude pieces added in this step.
         if (index >= firstCurrentPartIndex) parts.set(object, part);

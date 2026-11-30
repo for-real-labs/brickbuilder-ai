@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import * as THREE from 'three';
 import { LDrawParser, LDrawModel } from '../utils/ldrawParser';
+import { InstructionsLoading } from '../components/InstructionsLoading';
+import { ViewerLoading } from '../components/ViewerLoading';
 import { ThreeLDRViewer } from '../components/ThreeLDRViewer';
 import { instructionPartKey, useInstructionPartImages } from '../components/InstructionPartImages';
 import { supabase } from '../lib/supabase';
@@ -11,12 +13,11 @@ import { parseLDrawColors, getColorNameWithFallback, type LDrawColor } from '../
 import { LdrToMpdApiService } from '../services/ldrToMpdApi';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { NovaToBricksApiService, NovaInstructionPlanError } from '../services/novaToBricksApi';
-import { GetGenerationApiService } from '../services/getGenerationApi';
+import { GetGenerationApiService, type GetGenerationResponse } from '../services/getGenerationApi';
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
 import { InstructionsAccessGate } from '../components/PaidFeatureDialog';
-import { Loader2, Upload, Coins, Info, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
-import jsPDF from 'jspdf';
+import { Upload, Coins, Info, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import posthog from 'posthog-js';
 import { SEO } from '../components/SEO';
 import { SiteFooter } from '../components/SiteFooter';
@@ -159,79 +160,22 @@ const extractPartInfo = (mpdContent: string) => {
   return parts;
 };
 
-// Parsed MPD structure for efficient step extraction
-interface ParsedMpd {
-  lines: string[];           // All lines of the MPD
-  headerEndIndex: number;    // Index after header (where first part begins)
-  stepEndIndices: number[];  // Index after each "0 STEP" line (inclusive)
-  stepStartIndices: number[]; // Index where each step's parts begin
-  subfileStartIndex: number; // Where subfiles begin
-  headerJoined: string;      // Pre-joined header string
-  subfileJoined: string;     // Pre-joined subfile string (huge, so join once)
-}
-
-// Parse MPD once to extract step boundaries
-const parseMpdStructure = (mpdContent: string): ParsedMpd => {
+function getMpdPartDefinitions(mpdContent: string) {
   const lines = mpdContent.split('\n');
-  let subfileStartIndex = lines.length;
-  let headerEndIndex = 0;
   const headerLines: string[] = [];
-  const stepEndIndices: number[] = [];
-  const stepStartIndices: number[] = [];
   let headerComplete = false;
-  let currentStepStart = 0;
-  
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    
-    // Check for subfile start
-    if (line.startsWith('0 FILE') && i > 0) {
-      subfileStartIndex = i;
-      break;
-    }
-    
-    // Collect header
-    if (!headerComplete) {
-      if (line.startsWith('0 ') && !line.startsWith('0 STEP')) {
-        headerLines.push(lines[i]);
-      } else if (line.startsWith('1 ')) {
-        headerComplete = true;
-        headerEndIndex = i;
-        currentStepStart = i;
-      }
-    }
-    
-    // Track step boundaries
-    if (headerComplete && line === '0 STEP') {
-      stepStartIndices.push(currentStepStart);
-      stepEndIndices.push(i + 1); // Include the STEP line
-      currentStepStart = i + 1;
-    }
-  }
-  
-  return {
-    lines,
-    headerEndIndex,
-    stepEndIndices,
-    stepStartIndices,
-    subfileStartIndex,
-    headerJoined: headerLines.join('\n'),
-    subfileJoined: lines.slice(subfileStartIndex).join('\n')
-  };
-};
 
-// Get just one step's parts from MPD (for highlighting new parts) - fast
-const getSingleStepMpd = (parsed: ParsedMpd, stepIndex: number): string => {
-  if (stepIndex >= parsed.stepStartIndices.length) return '';
-  
-  const startIdx = parsed.stepStartIndices[stepIndex];
-  const endIdx = parsed.stepEndIndices[stepIndex];
-  const stepLines = parsed.lines.slice(startIdx, endIdx).filter(line => 
-    line.trim().startsWith('1 ') || line.trim() === '0 STEP'
-  );
-  
-  return parsed.headerJoined + '\n' + stepLines.join('\n') + '\n' + parsed.subfileJoined;
-};
+  for (const [index, rawLine] of lines.entries()) {
+    const line = rawLine.trim();
+    if (index > 0 && line.startsWith('0 FILE')) {
+      return { headerJoined: headerLines.join('\n'), subfileJoined: lines.slice(index).join('\n') };
+    }
+    if (line.startsWith('1 ')) headerComplete = true;
+    if (!headerComplete && line.startsWith('0 ') && !line.startsWith('0 STEP')) headerLines.push(rawLine);
+  }
+
+  return { headerJoined: headerLines.join('\n'), subfileJoined: '' };
+}
 
 export function InstructionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -275,6 +219,7 @@ function getInitialStepIndex(linkedStep: number | undefined, progressKey: string
 
 interface InstructionsViewerProps {
   generationId: string | null;
+  generation?: GetGenerationResponse;
   initialStep?: number;
   navigationState?: unknown;
   onStepChange?: (step: number) => void;
@@ -354,7 +299,7 @@ export function InstructionsViewer(props: InstructionsViewerProps) {
   </>;
 }
 
-function UnlockedInstructionsViewer({ generationId, initialStep, navigationState, onStepChange, backToModelButton, mobileBackButton, embedded = false, active = true }: InstructionsViewerProps) {
+function UnlockedInstructionsViewer({ generationId, generation, initialStep, navigationState, onStepChange, backToModelButton, mobileBackButton, embedded = false, active = true }: InstructionsViewerProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { ldrContent: navigationLdr, modelName: navigationModelName, mpdContent: navigationMpd } =
@@ -370,7 +315,6 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
   const partsListId = useId();
   const [partHover, setPartHover] = useState<InstructionPartHover | null>(null);
   const [stepInputValue, setStepInputValue] = useState('1'); // Separate state for input field
-  const [parsedMpd, setParsedMpd] = useState<ParsedMpd | null>(null);
   
   // PDF generation state
   const [pdfGenerating, setPdfGenerating] = useState(false);
@@ -421,9 +365,20 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
     }
   }, [active, currentStepIndex, model, loading, error, progressKey]);
 
+  const providedGenerationId = generation?.generation_id;
+  const generationEndpoint = generation?.endpoint;
+  const generationPrompt = generation?.prompt;
+  const generationLdr = generation?.ldr_content;
+
   // Get LDR content from navigation state, URL params, or localStorage
   useEffect(() => {
     let disposed = false;
+    const request = new AbortController();
+    const timeout = generationId ? window.setTimeout(() => {
+      request.abort();
+      setError('Loading building instructions took too long.');
+      setLoading(false);
+    }, 60_000) : undefined;
     setModel(null);
     setMpdContent(null);
     setCameraState(null);
@@ -439,14 +394,16 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
           setLoading(true);
           setError(null);
           
-          const generationData = await GetGenerationApiService.getGeneration(generationId);
-          if (disposed) return;
+          const generationData = providedGenerationId === generationId
+            ? { endpoint: generationEndpoint, prompt: generationPrompt, ldr_content: generationLdr }
+            : await GetGenerationApiService.getGeneration(generationId, request.signal);
+          if (disposed || request.signal.aborted) return;
           const { prompt } = generationData;
           const ldr_content = isAllPartsAgentEndpoint(generationData.endpoint)
-            ? await NovaToBricksApiService.instructions(generationId)
+            ? await NovaToBricksApiService.instructions(generationId, request.signal)
             : generationData.ldr_content;
           
-          if (disposed) return;
+          if (disposed || request.signal.aborted) return;
           if (!ldr_content) {
             throw new Error('No LDR content found in generation data');
           }
@@ -464,17 +421,18 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
           // Convert LDR to MPD
           try {
             const authToken = (await supabase.auth.getSession()).data.session?.access_token;
+            if (disposed || request.signal.aborted) return;
             const mpdData = await LdrToMpdApiService.convertLdrToMpd(
               ldr_content, 
               prompt || 'Generated Model', 
-              authToken
+              authToken,
+              request.signal
             );
-            if (disposed) return;
-            if (mpdData.mpd_content) {
-              setMpdContent(mpdData.mpd_content);
-            }
+            if (disposed || request.signal.aborted) return;
+            if (!mpdData.mpd_content) throw new Error('Missing converted instructions');
+            setMpdContent(mpdData.mpd_content);
           } catch (mpdError) {
-            if (disposed) return;
+            if (disposed || request.signal.aborted) return;
             throw new Error('Failed to prepare building instructions');
           }
           
@@ -482,9 +440,9 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
           return;
           
         } catch (err) {
-          if (disposed) return;
+          if (disposed || request.signal.aborted) return;
           console.error('Failed to fetch generation data:');
-          setError(err instanceof NovaInstructionPlanError ? err.message : 'Failed to load generation');
+          setError(err instanceof NovaInstructionPlanError ? err.message : 'Failed to load building instructions.');
           setLoading(false);
           return;
         }
@@ -540,9 +498,13 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
       }
     };
 
-    parseModel();
-    return () => { disposed = true; };
-  }, [generationId, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
+    void parseModel().finally(() => window.clearTimeout(timeout));
+    return () => {
+      disposed = true;
+      request.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [generationId, providedGenerationId, generationEndpoint, generationPrompt, generationLdr, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
 
   // Helper to export LDR for a single step
   function exportStepLdr(model: LDrawModel, stepIndex: number): string {
@@ -571,26 +533,13 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
   }
 
   // Parse MPD structure once when content loads (fast - just finds indices)
-  useEffect(() => {
-    if (!mpdContent) {
-      setParsedMpd(null);
-      return;
-    }
-    setParsedMpd(parseMpdStructure(mpdContent));
-  }, [mpdContent]);
-
-  // Compute single step MPD for parts panel (still needed for parts info display)
-  const currentLastStepMpd = useMemo(() => {
-    if (!parsedMpd) return null;
-    return getSingleStepMpd(parsedMpd, currentStepIndex);
-  }, [parsedMpd, currentStepIndex]);
-
+  const parsedMpd = useMemo(() => mpdContent ? getMpdPartDefinitions(mpdContent) : null, [mpdContent]);
   const currentStep = model?.steps[currentStepIndex];
   const stepParts = useMemo(() => currentStep ? LDrawParser.getPartsListForStep(currentStep) : [], [currentStep]);
   const allParts = useMemo(() => model ? LDrawParser.getPartsListForStep({ ...model.steps[0], parts: model.parts }) : [], [model]);
   const displayedParts = showPartsList ? allParts : stepParts;
   const colors = useMemo(() => parseLDrawColors(parsedMpd?.headerJoined ?? ''), [parsedMpd]);
-  const partImages = useInstructionPartImages(displayedParts, parsedMpd?.headerJoined ?? '', active ? parsedMpd?.subfileJoined ?? '' : '');
+  const partImages = useInstructionPartImages(displayedParts, parsedMpd?.headerJoined ?? '', parsedMpd?.subfileJoined ?? '', active);
   const hoveredPart = active && partHover?.stepIndex === currentStepIndex ? partHover : null;
   const hoveredRow = hoveredPart && stepParts.find(part => part.colorCode === hoveredPart.colorCode
     && normalizeInstructionPartFilename(part.filename) === normalizeInstructionPartFilename(hoveredPart.filename));
@@ -748,12 +697,12 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
   const generatePDF = async () => {
     if (!model) return;
 
-    const pdf = new jsPDF();
-    
     try {
       setPdfGenerating(true);
       setPdfProgress(0);
       setPdfProgressText('Starting PDF generation...');
+      const { default: jsPDF } = await import('jspdf');
+      const pdf = new jsPDF();
 
       // Calculate total steps for progress tracking
       const maxInstructionSteps = model.steps.length; // Generate all steps, not just first 5
@@ -1004,12 +953,12 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
   const generatePartsListPDF = async () => {
     if (!model) return;
 
-    const pdf = new jsPDF();
-    
     try {
       setPdfGenerating(true);
       setPdfProgress(0);
       setPdfProgressText('Starting parts list generation...');
+      const { default: jsPDF } = await import('jspdf');
+      const pdf = new jsPDF();
 
       // Calculate total steps for progress tracking
       const sortedPartsCount = Array.from(new Set(model.parts.map(part => `${part.colorCode}:${part.filename}`))).length;
@@ -1235,28 +1184,14 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
     }
   };
 
-  if (loading) {
-    if (embedded) return <div className="instructions-inline-message"><Loader2 size={24} className="animate-spin" /><p role="status">Loading building instructions…</p>{mobileBackButton ?? backToModelButton}</div>;
-    return (
-      <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
-        <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pb-16 pt-6">
-          <Header />
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center">
-              <Loader2 className="h-12 w-12 animate-spin text-[#f44336] mx-auto mb-4" />
-              <p className="text-slate-600">Loading building instructions...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const retryInstructions = () => {
+    posthog.capture('instructions_retry_clicked', { generation_id: generationId, source: embedded ? 'landing' : 'instructions' });
+    setLoadAttempt(attempt => attempt + 1);
+  };
 
   if (error) {
-    if (embedded) return <div className="instructions-inline-message" role="alert"><p>{error}</p><button type="button" className="instructions-retry" onClick={() => {
-      posthog.capture('instructions_retry_clicked', { generation_id: generationId, source: 'landing' });
-      setLoadAttempt(attempt => attempt + 1);
-    }}>Try again</button>{mobileBackButton ?? backToModelButton}</div>;
+    if (embedded) return <InstructionsLoading embedded mobileBackButton={mobileBackButton} backToModelButton={backToModelButton}
+      error={error} onRetry={retryInstructions} />;
     return (
       <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
         <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pb-16 pt-6">
@@ -1267,6 +1202,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                 <p className="text-red-800 font-medium">Error</p>
                 <p className="text-red-600 text-sm mt-1">{error}</p>
               </div>
+              {generationId && <button type="button" className="instructions-retry mr-2" onClick={retryInstructions}>Try again</button>}
               <button
                 onClick={() => navigate(-1)}
                 className="px-6 py-2 bg-[#f44336] text-white rounded-full hover:bg-[#ff6b6b] transition-all"
@@ -1281,7 +1217,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
   }
 
 
-  if (!model || model.steps.length === 0) {
+  if (!loading && !currentStep) {
     if (embedded) return <div className="instructions-inline-message"><p role="status">No building steps found in this model.</p>{mobileBackButton ?? backToModelButton}</div>;
     return (
       <div className="min-h-screen text-slate-900" style={{ backgroundColor: "#ffffff" }}>
@@ -1315,7 +1251,7 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
       {showPartsList ? 'Step parts' : 'Parts list'}
     </button>
   );
-  const hasStepParts = Boolean(currentLastStepMpd && active);
+  const hasStepParts = Boolean(currentStep && active);
   const stepPartsButton = hasStepParts && !showPartsList && (
     <button type="button" className="instructions-heading-button instructions-step-parts-toggle"
       aria-expanded={showStepParts} aria-controls={partsListId}
@@ -1329,26 +1265,27 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
     </button>
   );
 
-  const instructionsContent = (
+  const instructionsContent = !model || !currentStep ? (
+    <InstructionsLoading embedded={embedded} backToModelButton={backToModelButton} mobileBackButton={mobileBackButton} />
+  ) : (
     <>        {/* Instructions Content */}
         <div className={embedded ? "instructions-embedded-content" : "bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6"}>
             <div className="space-y-1">
 
             {/* Current Step Display */}
-            {model.steps[currentStepIndex] && (
               <div className={embedded ? "instructions-step" : "border border-slate-200 rounded-xl p-6"}>
               <div className="instructions-step-heading flex justify-between items-center mb-4">
                 {mobileBackButton}
                 <h4 className="text-right text-lg font-semibold text-[#f44336]">
-                  Step {model.steps[currentStepIndex].stepNumber}
-                  {mobileBackButton && ` * Parts added ${model.steps[currentStepIndex].parts.length}`}
+                  Step {currentStep.stepNumber}
+                  {mobileBackButton && ` * Parts added ${currentStep.parts.length}`}
                 </h4>
                 {!mobileBackButton && <div className="instructions-heading-actions">
                   {backToModelButton}
                   {partsListButton}
                 </div>}
                 {!mobileBackButton && <div className="text-sm text-slate-600">
-                  Add {model.steps[currentStepIndex].parts.length} {model.steps[currentStepIndex].parts.length === 1 ? 'part' : 'parts'}
+                  Add {currentStep.parts.length} {currentStep.parts.length === 1 ? 'part' : 'parts'}
                 </div>}
               </div>
 
@@ -1363,10 +1300,8 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                     onCameraChange={handleCameraChange}
                     preserveOrientation={true}
                     highlightNewParts={!showAllColors}
-                    newPartsContent={currentLastStepMpd || undefined}
                     currentStepIndex={currentStepIndex}
                     onInstructionPartHover={setPartHover}
-                    totalSteps={model.steps.length}
                     showBaseplate={true}
                     softenEdges={false}
                     showModelControls={false}
@@ -1398,7 +1333,8 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                     </button>
                   </>
                 ) : (
-                <div className="text-center text-slate-500">Loading model...</div>
+                  active && (loading ? <ViewerLoading label="Loading building instructions" /> :
+                    <div className="instructions-inline-message" role="status">3D preview unavailable</div>)
                 )}
               </div>
 
@@ -1407,11 +1343,11 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                 <div className="flex items-center justify-center space-x-2 sm:space-x-4">
                 <button
                   onClick={() => moveStep(-1)}
-                  disabled={currentStepIndex === 0 || !model}
+                  disabled={currentStepIndex === 0}
                   className="py-2 px-3 sm:px-6 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed touch-manipulation"
                   style={{
-                    backgroundColor: (currentStepIndex === 0 || !model) ? '#e2e8f0' : '#1e293b',
-                    color: (currentStepIndex === 0 || !model) ? '#94a3b8' : '#FFFFFF',
+                    backgroundColor: (currentStepIndex === 0) ? '#e2e8f0' : '#1e293b',
+                    color: (currentStepIndex === 0) ? '#94a3b8' : '#FFFFFF',
                   }}
                   title={embedded ? "Previous step (←)" : "Go to previous step"}
                 >
@@ -1470,11 +1406,11 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                 {!mobileBackButton && stepPartsButton}
                 <div id={partsListId} className="instructions-parts bg-slate-50 p-4 rounded-xl"
                   data-step-parts-collapsed={(!showPartsList && !showStepParts) || undefined}
-                  data-all-parts={showPartsList || undefined} data-build-together={(!showPartsList && model.steps[currentStepIndex].buildTogether) || undefined}>
+                  data-all-parts={showPartsList || undefined} data-build-together={(!showPartsList && currentStep.buildTogether) || undefined}>
                   <h5 className="font-medium mb-3 text-slate-900">
-                    {showPartsList ? `Parts list · ${model.parts.length} pieces` : model.steps[currentStepIndex].buildTogether ? 'Assemble first' : 'Parts added in this step:'}
+                    {showPartsList ? `Parts list · ${model.parts.length} pieces` : currentStep.buildTogether ? 'Assemble first' : 'Parts added in this step:'}
                   </h5>
-                  {!showPartsList && model.steps[currentStepIndex].buildTogether && (
+                  {!showPartsList && currentStep.buildTogether && (
                     <p className="instructions-assembly-note">Connect these pieces first, then attach them to the model.</p>
                   )}
                   <ul className="instructions-parts-list">
@@ -1498,11 +1434,12 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
                 </div>
               </>}
               </div>
-            )}
             </div>
         </div></>
   );
-  if (embedded) return <div className="instructions-embedded" aria-label="Building instructions">{instructionsContent}</div>;
+  if (embedded) return model && currentStep
+    ? <div className="instructions-embedded" aria-label="Building instructions">{instructionsContent}</div>
+    : instructionsContent;
 
   return (
     <>
@@ -1545,8 +1482,8 @@ function UnlockedInstructionsViewer({ generationId, initialStep, navigationState
           Building Instructions
         </h1>
         <p className="text-sm text-slate-500 mb-6">
-          {generationId && `id: ${generationId} • `}
-          {model.steps.length} steps • {model.parts.length} parts
+          {generationId && `id: ${generationId}`}
+          {model && `${generationId ? ' • ' : ''}${stepCount} steps • ${model.parts.length} parts`}
         </p>
 
         {/* Download and Action Buttons */}
