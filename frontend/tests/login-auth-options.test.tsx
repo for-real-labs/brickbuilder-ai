@@ -19,6 +19,7 @@ const billing = vi.hoisted(() => ({ plans: [{ key: 'free', credits: 300 }] }));
 vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => billing }));
 const loginLocation = vi.hoisted(() => ({ search: '', state: null as { from: string } | null }));
 const auth = {
+  isSupabaseConfigured: true,
   signIn: vi.fn(),
   signInWithGoogle: vi.fn(),
   signInWithOtp: vi.fn(),
@@ -100,9 +101,23 @@ function changeInput(input: HTMLInputElement, value: string) {
   });
 }
 
+it('keeps account login closed in the standalone local app', () => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  auth.isSupabaseConfigured = false;
+  const { container, unmount } = renderIntoBody(<LoginModal open onClose={vi.fn()} />);
+  try {
+    expect(container.innerHTML).toBe('');
+  } finally {
+    unmount();
+    auth.isSupabaseConfigured = true;
+    vi.unstubAllEnvs();
+  }
+});
+
 describe('login auth options', () => {
   beforeEach(() => {
     delete window.__BRICKBUILDER_NATIVE_APP__;
+    auth.isSupabaseConfigured = true;
     loginLocation.search = '';
     loginLocation.state = null;
     auth.signIn.mockReset();

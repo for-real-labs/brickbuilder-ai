@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState, useId, FormEvent } from "react";
 import posthog from "posthog-js";
 import { Mail, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { isLocalDevelopment } from '../services/localProvidersApi';
 import {
   AuthMethod,
   trackAuthMethodSelected,
@@ -28,7 +29,7 @@ interface LoginModalProps {
 }
 
 export default function LoginModal({
-  open,
+  open: requestedOpen,
   intent = "sign_in",
   onClose,
   onSuccess,
@@ -36,7 +37,8 @@ export default function LoginModal({
   onBeforeOAuthRedirect,
 }: LoginModalProps) {
   const nativeIos = getNativeMobileShellInfo()?.platform === 'ios';
-  const { signIn, signInWithGoogle, signInWithOtp, verifyOtp } = useAuth();
+  const { signIn, signInWithGoogle, signInWithOtp, verifyOtp, isSupabaseConfigured } = useAuth();
+  const open = requestedOpen && !(isSupabaseConfigured === false && isLocalDevelopment());
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [password, setPassword] = useState("");
