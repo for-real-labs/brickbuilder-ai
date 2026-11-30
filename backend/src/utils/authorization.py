@@ -39,22 +39,27 @@ async def get_owned_generation_or_403(generation_id: str, auth_info: dict) -> di
 def require_generation_access(row: dict, auth_info: dict, *, allow_community: bool = False) -> None:
     if allow_community and row.get("is_community") and row.get("status") == "completed":
         return
-    owner_type = "authenticated" if auth_info.get("authenticated") else "anonymous"
-    if (auth_info.get("user_id") and row.get("user_type") == owner_type
-            and row.get("user_id") == auth_info["user_id"]):
-        return
-    # Login and guest claiming can race. The original browser may still read
-    # its guest job until the claim completes, using the same guest proof.
-    if (row.get("user_type") == "anonymous" and auth_info.get("guest_user_id")
-            and row.get("user_id") == auth_info["guest_user_id"]):
+    if owns_generation(row, auth_info):
         return
     # Do not reveal whether another user's private generation exists.
     raise HTTPException(status_code=404, detail="Generation not found")
+
+
+def owns_generation(row: dict, auth_info: dict) -> bool:
+    owner_type = "authenticated" if auth_info.get("authenticated") else "anonymous"
+    if (auth_info.get("user_id") and row.get("user_type") == owner_type
+            and row.get("user_id") == auth_info["user_id"]):
+        return True
+    # Login and guest claiming can race; the original guest proof still works.
+    return bool(row.get("user_type") == "anonymous" and auth_info.get("guest_user_id")
+                and row.get("user_id") == auth_info["guest_user_id"])
 
 
 async def get_generation_or_404(generation_id: str, auth_info: dict) -> dict:
     row = await _get_generation_storage().get_generation(generation_id)
     if not row:
         raise HTTPException(status_code=404, detail="Generation not found")
-    require_generation_access(row, auth_info, allow_community=True)
+    # Editing completed geometry creates a new generation owned by the caller.
+    if row.get("status") != "completed":
+        require_generation_access(row, auth_info)
     return row

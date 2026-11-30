@@ -1,3 +1,4 @@
+import { BillingPaymentNotice } from '../src/components/BillingPaymentNotice';
 import React, { act, useEffect } from 'react';
 import { readFileSync } from 'node:fs';
 import { createRoot } from 'react-dom/client';
@@ -19,8 +20,14 @@ vi.mock('../src/components/PetCompanion', () => ({ PetAvatar: ({ id = 'pip' }) =
 vi.mock('../src/components/LoginModal', () => ({ default: ({ open }: { open: boolean }) => open ? <div role="dialog">Sign in to build</div> : null }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 vi.mock('../src/services/billingApi', async importOriginal => ({ ...await importOriginal<typeof import('../src/services/billingApi')>(),
-  billingApi: { creditCheckout: vi.fn(), appleCreditPrepare: vi.fn(), applePrepare: vi.fn(), appleSync: vi.fn(), plans: vi.fn(), account: vi.fn(), checkout: vi.fn(), portal: vi.fn(), sync: vi.fn() }, openStripe: vi.fn(),
+  billingApi: { failedPayment: vi.fn(), redeemPromo: vi.fn(), creditCheckout: vi.fn(), appleCreditPrepare: vi.fn(), applePrepare: vi.fn(), appleSync: vi.fn(), plans: vi.fn(), account: vi.fn(), checkout: vi.fn(), portal: vi.fn(), sync: vi.fn() }, openStripe: vi.fn(),
 }));
+
+const realtime = vi.hoisted(() => {
+  const channel = { on: vi.fn(), subscribe: vi.fn() };
+  return { channel: vi.fn(() => channel), removeChannel: vi.fn(), handlers: channel };
+});
+vi.mock('../src/lib/supabase', () => ({ isSupabaseConfigured: true, supabase: realtime }));
 
 function OpenPlansPopup() {
   const { openUpgrade } = useBilling();
@@ -32,7 +39,7 @@ let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let account: BillingAccount;
 function CheckoutLocation() { const location = useLocation(); return <output data-checkout-location>{location.pathname}{location.search}</output>; }
-const render = async (children: React.ReactNode) => act(async () => root.render(<HelmetProvider><MemoryRouter><BillingProvider>{children}<BillingOverlays /><CheckoutLocation /></BillingProvider></MemoryRouter></HelmetProvider>));
+const render = async (children: React.ReactNode, path = '/') => act(async () => root.render(<HelmetProvider><MemoryRouter initialEntries={[path]}><BillingProvider>{children}<BillingOverlays /><CheckoutLocation /></BillingProvider></MemoryRouter></HelmetProvider>));
 const click = async (text: string) => act(async () => {
   const button = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text));
   expect(button, text).toBeDefined(); button!.click();
@@ -47,6 +54,8 @@ const selectPlan = async (name: string) => act(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  realtime.handlers.on.mockReturnValue(realtime.handlers);
+  realtime.handlers.subscribe.mockReturnValue(realtime.handlers);
   delete window.__BRICKBUILDER_NATIVE_APP__;
   delete window.ReactNativeWebView;
   auth.user = { id: 'builder-1' };
@@ -104,6 +113,14 @@ it('refreshes an exhausted wallet without competing with the personal-key pet pr
   await act(async () => window.dispatchEvent(new Event('brickbuilder:credits-required')));
   expect(container.querySelector('dialog')).toBeNull();
   expect(posthog.capture).not.toHaveBeenCalledWith('billing_upgrade_opened', expect.objectContaining({ source: 'credits_exhausted' }));
+});
+
+it('advertises the brick discount as a Creator benefit in the plans banner', async () => {
+  auth.user = null;
+  await render(<CreditNudge />);
+  expect(container.textContent).not.toContain('Basic builds');
+  expect(container.textContent).toContain('All parts builds use 20 credits.');
+  expect(container.querySelector('.credit-nudge')?.textContent).toContain('The Creator plan saves 20% on LEGO® compatible bricks.');
 });
 
 it('does not show or report a nudge for a paid account with plenty of credits', async () => {
@@ -177,7 +194,7 @@ it('shows the monthly allowances and generation estimates on every plan', async 
   expect(cards.map(card => card.querySelector('.billing-price strong')?.textContent)).toEqual(['$2.99', '$19.99']);
   expect(cards.map(card => card.querySelector('.billing-set-estimate')?.textContent)).toEqual(['15 LEGO® generations per month', '100 LEGO® generations per month']);
   expect(cards.map(card => [...card.querySelectorAll('li')].map(item => item.textContent))).toEqual([
-    ['10% off all brick purchases'], ['20% off all brick purchases'],
+    [], ['20% off all brick purchases'],
   ]);
 });
 
@@ -199,7 +216,7 @@ it('shows monthly usage beneath the popup title without counting bonuses or Appl
   expect(heading.querySelector('progress')?.value).toBe(30);
 });
 
-it.each(['Pricing', 'Explore plans', 'Compare all plans & credit details'])('opens the shared credits popup from %s', async label => {
+it.each(['Pricing', 'Explore plans'])('opens the shared credits popup from %s', async label => {
   await render(<BillingPage />);
   expect(container.querySelector('dialog')).toBeNull();
   await click(label);
@@ -229,7 +246,7 @@ it.each([
   const section = container.querySelector('.billing-account-plan')!.closest('section')!;
   expect(section.querySelector('.billing-plan-allowance')?.textContent).toBe(`${credits.toLocaleString()} credits each month. ${generations} LEGO® generations per month.`);
   expect(section.textContent).not.toContain('No payment method needed');
-  expect(section.querySelector('.billing-plan-benefit')?.textContent).toContain(`${key === 'builder' ? 10 : 20}% off all brick purchases`);
+  expect(section.querySelector('.billing-plan-benefit')).toBeNull();
   await click(label);
   expect(container.querySelector('dialog')?.open).toBe(true);
   expect(posthog.capture).toHaveBeenCalledWith('billing_plan_action_clicked', { plan_key: key, action: label === 'Change plan' ? 'change' : 'upgrade' });
@@ -279,8 +296,45 @@ it('shows no active plan instead of a Free plan for an unsubscribed account', as
   await render(<BillingPage />);
   expect(container.querySelector('.billing-account-plan')?.textContent).toBe('No active plan');
   expect(container.querySelector('.billing-plan-allowance')?.textContent).toContain('Subscribe');
-  await click('Choose a plan');
+  await click('Explore plans');
   expect(container.querySelector('dialog')?.open).toBe(true);
+});
+
+it('pushes the verified subscription transaction to GTM even when confirmation arrives on retry', async () => {
+  const dataLayer: unknown[] = [];
+  vi.stubGlobal('dataLayer', dataLayer);
+  const active = { ...account, plan_key: 'builder' as const, has_subscription: true, subscription_status: 'active' };
+  vi.mocked(billingApi.sync)
+    .mockResolvedValueOnce({ ...active, subscription_checkout_confirmed: false })
+    .mockResolvedValueOnce({ ...active, subscription_checkout_confirmed: true, subscription_transaction_id: 'in_first' });
+  await render(<BillingPage />, '/billing?checkout=success&session_id=cs_test');
+  expect(dataLayer).toEqual([]);
+  expect(container.querySelector('[data-checkout-location]')?.textContent).toContain('session_id=cs_test');
+
+  await click('Check again');
+  expect(dataLayer).toEqual([{ event: 'subscription_confirmed', transaction_id: 'in_first' }]);
+  expect(container.querySelector('[data-checkout-location]')?.textContent).toBe('/billing');
+});
+
+it.each([
+  { purchase_confirmed: true },
+  { subscription_checkout_confirmed: true },
+])('keeps checkout confirmations without a verified initial invoice out of GTM (%j)', async confirmation => {
+  const dataLayer: unknown[] = [];
+  vi.stubGlobal('dataLayer', dataLayer);
+  vi.mocked(billingApi.sync).mockResolvedValueOnce({ ...account, ...confirmation });
+  await render(<BillingPage />, '/billing?checkout=success&session_id=cs_test');
+  expect(container.querySelector('.billing-confirmation')).not.toBeNull();
+  expect(dataLayer).toEqual([]);
+});
+
+it('pushes the verified transaction on the first billing sync and clears the checkout URL', async () => {
+  const dataLayer: unknown[] = [];
+  vi.stubGlobal('dataLayer', dataLayer);
+  vi.mocked(billingApi.sync).mockResolvedValueOnce({ ...account, subscription_checkout_confirmed: true, subscription_transaction_id: 'in_first' });
+  await render(<BillingPage />, '/billing?checkout=success&session_id=cs_test');
+  expect(dataLayer).toEqual([{ event: 'subscription_confirmed', transaction_id: 'in_first' }]);
+  expect(container.querySelector('[data-checkout-location]')?.textContent).toBe('/billing');
 });
 
 it('pauses new sales at capacity while keeping cancellation accessible', async () => {
@@ -310,7 +364,7 @@ it('does not imply that legacy bonuses can fund an All parts build', async () =>
   account = { ...account, plan_key: 'builder', has_subscription: true, paid_features: true, subscription_status: 'active',
     monthly_credits: 500, monthly_remaining: 10, bonus_remaining: 100, bonus_available: 5, credits_remaining: 15 };
   await render(<><GenerationCreditQuote allParts /><CreditNudge /></>);
-  expect(container.textContent).toContain('10 monthly credits available. Legacy bonuses are for Basic only.');
+  expect(container.textContent).toContain('10 monthly credits available. Legacy bonuses cannot be used for this build.');
   expect(container.querySelector('.credit-nudge--low')).not.toBeNull();
 });
 
@@ -431,20 +485,54 @@ it.each([0, 2, 12345])('lets the header balance fit %s credits without reserving
 });
 
 
-it.each(['builder', 'creator'] as const)('buys a custom dollar amount at the %s rate', async plan => {
+it.each(['builder', 'creator'] as const)('shows the same two fixed credit packs for %s', async plan => {
   account = { ...account, plan_key: plan, has_subscription: true, paid_features: true, subscription_status: 'active' };
-  vi.mocked(billingApi.creditCheckout).mockResolvedValue({url:'https://checkout.stripe.com/c/pay/pack'});
   await render(<OpenPlansPopup />);
-  const input = container.querySelector<HTMLInputElement>('#credit-packs input')!;
+  const select = container.querySelector<HTMLSelectElement>('#credit-packs select')!;
+  expect(Array.from(select.options).map(option => option.textContent)).toEqual([
+    '100 credits · $1.99',
+    '600 credits · $9.99 · 16% off',
+  ]);
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '10.00');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    select.value = '600';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  expect(container.querySelector('#credit-packs output')?.textContent).toBe(plan === 'builder' ? '753 credits' : '751 credits');
+  expect(container.querySelector('#credit-packs output')?.textContent).toBe('16% less per credit than the 100-credit pack');
   await click('Buy credits');
-  expect(billingApi.creditCheckout).toHaveBeenCalledWith(1000);
+  expect(container.querySelector('[data-checkout-location]')?.textContent).toBe('/checkout-credits?pack=600');
+  expect(billingApi.creditCheckout).not.toHaveBeenCalled();
   expect(billingApi.checkout).not.toHaveBeenCalled();
-  expect(openStripe).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/pack');
+  expect(openStripe).not.toHaveBeenCalled();
+});
+
+it.each([
+  { version: '1.0.6', packs: [{ credits: 100, displayPrice: '€1.99', price: 1.99 },
+    { credits: 600, displayPrice: '€7.99', price: 7.99 }], selected: '600', label: '600 credits · €7.99 · 33% off' },
+  { version: '1.0.5', packs: [{ credits: 800, displayPrice: '€10.99' }], selected: '800', label: '800 credits · €10.99' },
+])('uses available StoreKit packs and prices on iOS $version', async ({ version, packs, selected, label }) => {
+  window.__BRICKBUILDER_NATIVE_APP__ = { platform: 'ios', version, applePurchases: true };
+  account = { ...account, plan_key: 'builder', has_subscription: true, paid_features: true };
+  const sent: Record<string, string>[] = [];
+  window.ReactNativeWebView = { postMessage: raw => {
+    const message = JSON.parse(raw);
+    sent.push(message);
+    const result = message.action === 'products'
+      ? packs.map(pack => ({ ...pack, id: `ai.brickbuilder.app.credits.${pack.credits}` })) : [];
+    queueMicrotask(() => window.dispatchEvent(new CustomEvent('brickbuilder:apple-purchases', { detail: { id: message.id, result } })));
+  } };
+  const { INITIAL_PLANS } = await import('../src/services/billingApi');
+  vi.mocked(billingApi.plans).mockResolvedValue({ enabled: true, ready: true, apple_ready: true, plans: INITIAL_PLANS });
+  vi.mocked(billingApi.appleCreditPrepare).mockResolvedValue({ app_account_token: '00000000-0000-4000-8000-000000000001' });
+  await render(<OpenPlansPopup />);
+  const select = container.querySelector<HTMLSelectElement>('#credit-packs select')!;
+  expect(select.querySelector(`[value="${selected}"]`)?.textContent).toBe(label);
+  await act(async () => {
+    select.value = selected;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await click('Buy credits');
+  expect(sent).toContainEqual(expect.objectContaining({ action: 'buy', product: `ai.brickbuilder.app.credits.${selected}` }));
+  expect(billingApi.creditCheckout).not.toHaveBeenCalled();
 });
 
 it.each([true, false])('requires a paid monthly plan before buying credits (signed in: %s)', async signedIn => {
@@ -473,16 +561,17 @@ it('shows earned referral credits with their own history label', async () => {
   expect(row.textContent).not.toContain('Purchased credits');
 });
 
-it('highlights each tier discount without restoring instructions or exports', async () => {
+it('highlights the Creator discount without restoring instructions or exports', async () => {
   await render(<PlanGrid source="pricing_page" />);
-  for (const [name, percent] of [['Builder', 10], ['Creator', 20]]) {
+  for (const name of ['Builder', 'Creator']) {
     const plan = container.querySelector(`[aria-label="${name} plan"]`)!;
-    const benefit = plan.querySelector('li')!;
-    expect(plan.querySelectorAll('li')).toHaveLength(1);
-    expect(benefit.className).toBe('billing-feature-saving');
-    expect(benefit.querySelector('strong')?.textContent).toBe('all');
-    expect(benefit.textContent).toBe(`${percent}% off all brick purchases`);
-    expect(benefit.querySelector('[aria-label="Included"]')).not.toBeNull();
+    if (name === 'Creator') {
+      const benefit = plan.querySelector('.billing-feature-saving');
+      expect(benefit?.textContent).toBe('20% off all brick purchases');
+      expect(benefit?.querySelector('[aria-label="Included"]')).not.toBeNull();
+    } else {
+      expect(plan.querySelector('.billing-features')).toBeNull();
+    }
     expect(plan.textContent).not.toContain('Building instructions');
     expect(plan.lastElementChild?.classList.contains('billing-plan-button')).toBe(true);
   }
@@ -534,4 +623,111 @@ it('lets a subscriber select the same plan again after scheduling cancellation',
   expect(button?.disabled).toBe(false);
   await selectPlan('Builder');
   expect(container.querySelector('[data-checkout-location]')?.textContent).toBe('/checkout-plan?plan=builder');
+});
+
+
+async function enterPromo(code: string) {
+  await act(async () => {
+    const input = container.querySelector<HTMLInputElement>('#billing-promo-code')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, code);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => container.querySelector('.billing-promo-dialog form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+}
+
+it('redeems promos below cancel anytime and refreshes Builder access without tracking codes', async () => {
+  vi.mocked(billingApi.redeemPromo).mockResolvedValue({ type: 'builder', account: { ...account, plan_key: 'builder', has_subscription: true, paid_features: true, subscription_provider: 'external_tester', trial_expires_at: '2099-12-13T12:00:00Z', monthly_credits: 225, monthly_remaining: 225, credits_remaining: 225 } });
+  await render(<><OpenPlansPopup /><CreditBalance /><FeatureStatus /></>);
+  expect(container.querySelector('.billing-fine-print + .billing-promo > button')?.textContent).toBe('promo');
+  await click('promo');
+  expect(container.querySelector<HTMLDialogElement>('.billing-promo-dialog')?.open).toBe(true);
+  const calls = vi.mocked(billingApi.account).mock.calls.length;
+  await enterPromo('friday13');
+  expect(billingApi.redeemPromo).toHaveBeenCalledWith('friday13');
+  expect(vi.mocked(billingApi.account).mock.calls.length).toBe(calls);
+  expect(container.querySelector('.billing-promo-dialog [role="status"]')?.textContent).toBe("You've activated your free Builder plan trial account!");
+  expect(container.querySelector('#billing-promo-code')).toBeNull();
+  expect(container.querySelector('.promo-confetti')).not.toBeNull();
+  expect(container.querySelector('.credit-count')?.textContent).toBe('225');
+  expect(container.querySelector('[data-feature-status]')?.textContent).toBe('allowed');
+  expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain('friday13');
+});
+
+it('keeps invalid promos editable and supports closing with Escape', async () => {
+  vi.mocked(billingApi.redeemPromo).mockRejectedValue(new Error('That promo code is not valid.'));
+  await render(<OpenPlansPopup />);
+  await click('promo');
+  await enterPromo('wrong');
+  expect(container.querySelector('.billing-promo-dialog [role="alert"]')?.textContent).toContain('not valid');
+  expect(container.querySelector<HTMLInputElement>('#billing-promo-code')?.disabled).toBe(false);
+  await act(async () => container.querySelector('.billing-promo-dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })));
+  expect(container.querySelector('.billing-promo-dialog')).toBeNull();
+  expect(container.querySelector('dialog')).not.toBeNull();
+});
+
+it('requires sign in before entering a promo', async () => {
+  auth.user = null;
+  await render(<OpenPlansPopup />);
+  await click('promo');
+  expect(container.querySelector('#billing-promo-code')).toBeNull();
+  await click('Sign in');
+  expect(container.textContent).toContain('Sign in to build');
+  expect(billingApi.redeemPromo).not.toHaveBeenCalled();
+});
+
+
+function FeatureStatus() { const { featureAccess } = useBilling(); return <output data-feature-status>{featureAccess}</output>; }
+
+it('shows the trial end date and lets trial users continue with Builder', async () => {
+  account = { ...account, plan_key: 'builder', has_subscription: true, paid_features: true, subscription_provider: 'external_tester', trial_expires_at: '2099-12-13T12:00:00Z' };
+  await render(<BillingPage />);
+  expect(container.textContent).toContain('Your trial ends on Dec 13, 2099');
+  expect(container.textContent).not.toContain('Subscription canceled');
+  await click('Continue plan');
+  expect(container.querySelector('.billing-trial-notice')?.textContent).toContain('Your trial ends on Dec 13, 2099');
+  const button = container.querySelector<HTMLButtonElement>('[aria-label="Builder plan"] .billing-plan-button')!;
+  expect(button.disabled).toBe(false);
+  expect(button.textContent).toBe('Continue plan');
+  await act(async () => button.click());
+  expect(container.querySelector('[data-checkout-location]')?.textContent).toBe('/checkout-plan?plan=builder');
+});
+
+it('keeps billing focused on one Explore plans action without extra promo copy', async () => {
+  await render(<BillingPage />);
+  expect(container.querySelector('.billing-explore-plans')).toBeNull();
+  expect(container.querySelector('.billing-plan-actions button')?.textContent).toBe('Explore plans');
+  expect(container.querySelector('.billing-plan-actions svg')).toBeNull();
+  expect(container.textContent).not.toContain('Your saved LEGO® sets');
+  expect(container.textContent).not.toContain('Compare all plans & credit details');
+  expect(container.querySelector('.billing-plan-benefit')).toBeNull();
+});
+
+it('pushes a failed renewal into the open page and clears it after payment', async () => {
+  account = { ...account, subscription_provider: 'stripe', subscription_status: 'active' };
+  vi.mocked(billingApi.failedPayment).mockResolvedValue({ amount_due_cents: 1999, card_declined: true });
+  await render(<BillingPaymentNotice />);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(realtime.handlers.on).toHaveBeenCalledWith('postgres_changes', { schema: 'public', table: 'billing_status_updates', filter: 'user_id=eq.builder-1', event: 'INSERT' }, expect.any(Function));
+  const notify = realtime.handlers.on.mock.calls[0][2];
+  account = { ...account, subscription_status: 'past_due' };
+  await act(async () => notify());
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Your $19.99 subscription payment failed. Your card was declined.');
+  const link = container.querySelector<HTMLAnchorElement>('a')!;
+  expect(link.getAttribute('href')).toBe('/billing');
+  await act(async () => link.click());
+  expect(posthog.capture).toHaveBeenCalledWith('billing_payment_notice_clicked', { source: '/' });
+  account = { ...account, subscription_status: 'active' };
+  await act(async () => notify());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('shows the outstanding payment on return when Stripe details are unavailable, and hides it on sign-out', async () => {
+  account = { ...account, subscription_provider: 'stripe', subscription_status: 'unpaid' };
+  vi.mocked(billingApi.failedPayment).mockRejectedValue(new Error('Offline'));
+  await render(<BillingPaymentNotice />);
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Your subscription payment failed. Check your payment method in billing.');
+  auth.user = null;
+  await render(<BillingPaymentNotice />);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(realtime.removeChannel).toHaveBeenCalled();
 });

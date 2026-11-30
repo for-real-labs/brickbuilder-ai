@@ -639,7 +639,7 @@ it.each(['active build', 'suggestion', 'opened model'])('lets the pet speak the 
   expect(container.querySelector('.pet-avatar--building')).toBeNull();
 });
 
-const concurrencyLimitMessage = 'You can only have one generation running at a time. Wait for it to finish or cancel it before starting another.';
+const concurrencyLimitMessage = 'You can have up to 3 generations running at a time. Wait for one to finish or cancel one before starting another.';
 
 it.each([
   'AI builds are paused after 5 failed or canceled attempts within 24 hours. Please wait until October 24, 2026 at 10:00 AM CDT to generate again. Your credits have not been charged for this request. Upgrading does not remove this pause.',
@@ -652,7 +652,7 @@ it.each([
   expect(container.querySelector('.pet-chat-actions')).toBeNull();
 });
 
-it.each([true, false])('shows the one-generation limit in pet speech (currentOnly=%s)', async currentOnly => {
+it.each([true, false])('shows the three-generation limit in pet speech (currentOnly=%s)', async currentOnly => {
   await act(async () => root.render(<PetProvider><BuildBuddyDialogue currentOnly={currentOnly} state="idle"
     turns={[{ id: 1, text: 'Another castle', error: concurrencyLimitMessage }]} generations={[]} /></PetProvider>));
   expect(container.querySelector('[role="status"]')?.textContent).toBe(concurrencyLimitMessage);
@@ -669,10 +669,12 @@ it('lets the pet explain the concurrency limit while one build is active', async
 it.each([true, false].flatMap(currentOnly => [
   'You have used your 3 free guest generations. Sign in to keep building.',
   'Not enough lifetime guest credits for this build. Your free allowance is 75 credits: 3 All parts builds or 37 Basic builds, or a mix. Sign in for 75 free monthly credits.',
+  'You have used your free Basic guest trial. Sign in for your remaining monthly credits, usable for Basic or All parts builds.',
 ].map(message => ({ currentOnly, message }))))('shows sign-in guidance after the guest trial ($currentOnly, $message)', async ({ currentOnly, message }) => {
   await act(async () => root.render(<PetProvider><BuildBuddyDialogue currentOnly={currentOnly} state="idle"
     turns={[{ id: 1, text: 'Another castle', error: message }]} generations={[]} /></PetProvider>));
-  expect(container.querySelector('[role="status"]')?.textContent).toBe(message);
+  const expected = message.includes('Basic') ? 'Not enough guest credits for this build. Sign in for 75 free monthly credits.' : message;
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(expected);
   const link = container.querySelector<HTMLAnchorElement>('a[href="/login"]');
   expect(link?.textContent).toBe('Sign in to keep building');
   const event = new MouseEvent('click', { bubbles: true, cancelable: true });

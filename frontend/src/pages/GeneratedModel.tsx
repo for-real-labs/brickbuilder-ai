@@ -12,7 +12,7 @@ import React, { useState } from "react";
 import { SEO } from "../components/SEO";
 import { SiteFooter } from "../components/SiteFooter";
 import { ProfileMenu } from "../components/ProfileMenu";
-import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ThreeLDRViewer } from "../components/ThreeLDRViewer";
 import type { ExportCaptureApi } from "../components/ThreeLDRViewer";
 import { VoxelViewer } from "../components/VoxelViewer";
@@ -38,9 +38,11 @@ import { GetPriceApiService, GetPriceResponse } from "../services/getPriceApi";
 import { ResizeScaler } from "../components/ResizeScaler";
 import { ResizeModelApiService } from "../services/resizeModelApi";
 import { LlmToBricksApiService } from "../services/llmToBricksApi";
-import { isAgentGeneration } from "../utils/agentGeneration";
-import { NovaToBricksApiService } from "../services/novaToBricksApi";
-import { VoxelPromptEditor, type EditReferenceImage } from "../components/VoxelPromptEditor";
+import { isAgentGeneration, isAllPartsAgentEndpoint } from "../utils/agentGeneration";
+import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService } from "../services/novaToBricksApi";
+import { allPartsAgentEndpoint, inProcessAgent } from "../utils/buildingAgents";
+import { buildPhotoOptions, type ReferencePhoto } from "../utils/referencePhotos";
+import { VoxelPromptEditor } from "../components/VoxelPromptEditor";
 import { GetGenerationApiService, GetGenerationResponse } from "../services/getGenerationApi";
 import { GetGenerationsByImageApiService, GenerationIteration } from "../services/getGenerationsByImageApi";
 import { LdrToMpdApiService } from "../services/ldrToMpdApi";
@@ -369,11 +371,13 @@ export default function GeneratedModel() {
   };
   const isLDrawUpload = pendingGeneration?.endpoint === 'uploadLdraw';
   const orderable = pendingGeneration?.orderable !== false && !isLDrawUpload;
-  const isNovaModel = isLDrawUpload || pendingGeneration?.endpoint === 'novaToBricks' ||
-    (isModelEditing && stateData?.editSourceEndpoint === 'novaToBricks');
+  const isNovaModel = isLDrawUpload || isAllPartsAgentEndpoint(pendingGeneration?.endpoint) ||
+    (isModelEditing && isAllPartsAgentEndpoint(stateData?.editSourceEndpoint));
   const hasNovaGeometry = isNovaModel && pendingGeneration?.status === 'completed'
     && pendingGeneration.generation_id === currentGenerationId;
-  const hasNovaSource = hasNovaGeometry && !isLDrawUpload;
+  // The original agent handles owned edits. The API imports public geometry for forks.
+  const builtBy = inProcessAgent(pendingGeneration?.building_agent);
+  const hasNovaSource = hasNovaGeometry && !isLDrawUpload && !builtBy;
 
   React.useEffect(() => { setNovaSourceError(''); }, [currentGenerationId]);
   
@@ -1016,13 +1020,16 @@ export default function GeneratedModel() {
 
       if (newMpdContent) {
         previewUploadedForRef.current.delete(response.generation_id);
-        setNeedsPreviewUpload(true);
-        if (options.captureVoxelPreview) {
+        const needsPreview = !completedGeneration.preview_image_url;
+        setNeedsPreviewUpload(needsPreview);
+        if (needsPreview && options.captureVoxelPreview) {
           activeSavePreviewUploadRef.current = waitForPreviewUpload(response.generation_id).finally(() => {
             activeSavePreviewUploadRef.current = null;
           });
           const voxelPreview = voxelCapturePreviewRef.current?.() ?? null;
           setPreviewPngDataUrl(voxelPreview);
+        } else {
+          setPreviewPngDataUrl(null);
         }
         setMpdContent(newMpdContent);
         localStorage.setItem('MPD_CONTENT', newMpdContent);
@@ -1640,7 +1647,7 @@ export default function GeneratedModel() {
     }
   }, [mpdContent, accessToken, currentGenerationId, modelName]);
 
-  const handlePromptEditModel = React.useCallback(async (image?: EditReferenceImage) => {
+  const handlePromptEditModel = React.useCallback(async (referencePhotos: ReferencePhoto[]) => {
     if (isModelEditing || isResizing || isSavePolling) return;
     if (!editPrompt.trim()) {
       console.error('No prompt provided for editing');
@@ -1654,7 +1661,7 @@ export default function GeneratedModel() {
     }
 
     posthog.capture('generated_model_ai_edit_submitted', {
-      generation_id: currentGenerationId, prompt_length: editPrompt.trim().length, has_image: Boolean(image),
+      generation_id: currentGenerationId, prompt_length: editPrompt.trim().length, has_image: Boolean(referencePhotos.length),
     });
 
     setIsPromptEditing(true);
@@ -1663,19 +1670,22 @@ export default function GeneratedModel() {
 
     try {
       // Start the async edit operation
-      const response = hasNovaGeometry
-        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, image)
+      const response = builtBy
+        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
+          { ...DEFAULT_NOVA_OPTIONS, buildingAgent: builtBy })
+        : hasNovaGeometry
+        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
           prompt: editPrompt.trim(),
-          ...image,
+          ...buildPhotoOptions(referencePhotos),
         }, accessToken || undefined);
 
       const newGenerationId = response.generation_id;
       localStorage.setItem('lastGenerationId', newGenerationId);
       if (!currentUser) recordAnonymousGeneration(newGenerationId);
       refreshNotifications();
-      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: isNovaModel ? 'novaToBricks' : 'llmToBricks' } });
+      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: isNovaModel ? allPartsAgentEndpoint(builtBy) : 'llmToBricks' } });
       setEditPrompt('');
       return true;
     } catch (error) {
@@ -1686,7 +1696,7 @@ export default function GeneratedModel() {
     } finally {
       setIsPromptEditing(false);
     }
-  }, [editPrompt, accessToken, currentGenerationId, currentUser, hasNovaGeometry, isNovaModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
+  }, [editPrompt, accessToken, currentGenerationId, currentUser, hasNovaGeometry, builtBy, isNovaModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
 
   // Guard an action (e.g. in-app navigation) behind the unsaved-changes modal.
   // If the voxel editor has unsaved changes, prompt the user; otherwise run immediately.
@@ -2180,7 +2190,7 @@ export default function GeneratedModel() {
                               <div className="min-w-0 flex-1">
                                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                                   <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                                    Version {edit.version}
+                                    {edit.is_fork_source ? 'Original model' : `Version ${edit.version}`}
                                   </span>
                                   {isCurrentGeneration && (
                                     <span className="rounded-full bg-[#f44336] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
@@ -2204,13 +2214,14 @@ export default function GeneratedModel() {
                               </div>
 
                               {isCompleted && !isCurrentGeneration ? (
-                                <a
-                                  href={`${getGeneratedModelPath(edit.id)}&exact=1`}
+                                <Link
+                                  to={getGeneratedModelPath(edit.id, true)}
+                                  state={edit.is_fork_source ? { forkHistoryId: currentGenerationId } : undefined}
                                   className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-[#f44336]/60 hover:text-[#f44336]"
                                 >
                                   <Eye size={13} />
                                   View
-                                </a>
+                                </Link>
                               ) : isCompleted ? (
                                 <button
                                   type="button"

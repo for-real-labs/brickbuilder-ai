@@ -147,7 +147,8 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.textContent).not.toContain('Stripe');
   expect(container.textContent).not.toMatch(/regular kit/i);
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('240 pieces');
-  expect(container.querySelector('.checkout-summary-benefits')?.textContent).toContain('Estimated delivery: 8–12 business days');
+  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toMatch(/Estimated arrival [A-Z][a-z]{2}/);
+  expect(container.querySelector('.checkout-summary-benefits svg[aria-hidden="true"]')).not.toBeNull();
   const preview = container.querySelector('[data-testid="model-preview"]')!;
   expect(preview.getAttribute('data-controls')).toBe('false');
   expect(preview.closest('#checkout-price-breakdown')).toBeNull();
@@ -157,16 +158,75 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.querySelector('[data-testid="model-preview"]')).toBe(preview);
 });
 
+it('requires a state or province only for destinations that require it', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+  await renderOrder();
+  const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+  const region = container.querySelector<HTMLInputElement>('input[name="region"]')!;
+  const chooseCountry = (code: string) => act(async () => {
+    country.value = code;
+    country.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(country.value).toBe('US');
+  for (const code of ['US', 'CA', 'AU', 'JP']) {
+    await chooseCountry(code);
+    expect(region.required, code).toBe(true);
+    expect(region.validity.valueMissing).toBe(true);
+    expect(region.closest('label')?.textContent).toBe('State/Province');
+  }
+  act(() => Object.entries({ ...details, region: '   ' }).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  expect(container.querySelector('.checkout-error')?.textContent).toBe('Enter your state or province.');
+  expect(document.activeElement).toBe(region);
+
+  await chooseCountry('GB');
+  expect(region.required).toBe(false);
+  expect(region.closest('label')?.textContent).toBe('State/Province (optional)');
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shippingAddress: getShippingContact({ ...details, region: '' }, 'GB'),
+  }), 'auth-token');
+});
+
+it('shows fast or standard arrival estimates by destination when a quote is available', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-19T22:00:00Z'));
+  try {
+    await renderOrder();
+    const summary = container.querySelector('.checkout-summary-benefits')!;
+    const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+    const selectCountry = (value: string) => act(async () => {
+      country.value = value;
+      country.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const summaryText = () => summary.textContent?.replaceAll(/\s/g, ' ').trim();
+
+    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7 with fast shipping');
+    await selectCountry('GB');
+    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5 with fast shipping');
+    await selectCountry('CN');
+    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2 with fast shipping');
+    await selectCountry('AR');
+    expect(summaryText()).toBe('Estimated arrival Dec 10 – 22');
+    await selectCountry('AQ');
+    expect(summaryText()).toBe('Delivery estimate unavailable for this destination');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('retains country and optional apartment details when editing after payment', async () => {
   vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs_test', client_secret: 'secret' });
   await renderOrder();
   act(() => Object.entries({ ...details, line2: 'Suite 2' }).forEach(([name, value]) => fill(name, value)));
-  const country = container.querySelector('select')!;
+  const country = container.querySelector('select[name="country"]')!;
   await act(async () => { country.value = 'CA'; country.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container.textContent).toContain('State/Province');
   await submitContact();
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
-  expect(container.querySelector('select')!.value).toBe('CA');
+  expect(container.querySelector('select[name="country"]')!.value).toBe('CA');
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.value).toBe('Suite 2');
   expect(posthog.capture).toHaveBeenCalledWith('order_shipping_country_changed', expect.objectContaining({ generation_id: 'g', country: 'CA' }));
 });
@@ -180,7 +240,7 @@ it('shows a useful empty checkout when no model is selected', async () => {
 it('recovers a quote when a model is restored without pricing', async () => {
   const fetchPrice = vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   await renderOrder({ generation_id: 'g' });
-  expect(fetchPrice).toHaveBeenCalledWith('g', 'auth-token', 'US');
+  expect(fetchPrice).toHaveBeenCalledWith('g', 'auth-token', 'US', 1);
   expect(container.textContent).toContain('$50.00');
 });
 
@@ -206,9 +266,16 @@ it('progresses contact → payment, sends auth, retains details when editing, an
   expect(container.querySelector('#checkout-step-2')!.hasAttribute('hidden')).toBe(false);
   const storage = localStorage.getItem('orderState')!;
   expect(storage).not.toContain(details.email); expect(storage).not.toContain(details.line1); expect(storage).not.toContain('secret');
+  const terms = container.querySelector<HTMLInputElement>('.checkout-consent input')!;
+  act(() => terms.click());
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
   expect(container.querySelector<HTMLInputElement>('[name="email"]')!.value).toBe(details.email);
-  expect(mocks.destroy).toHaveBeenCalled();
+  expect(mocks.destroy).not.toHaveBeenCalled();
+  await submitContact();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(mocks.mount).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.checkout-consent input')).toBe(terms);
+  expect(terms.checked).toBe(true);
   expect(posthog.capture).toHaveBeenCalledWith('order_step_changed', expect.objectContaining({ step: 'Contact & delivery', direction: 'back' }));
 });
 
@@ -404,7 +471,7 @@ it('matches Brickwith address order and optional fields without collecting a pho
     'email', 'firstName', 'lastName', 'country', 'line1', 'line2', 'region', 'city', 'postalCode', 'shipInstructionsPostcard',
   ]);
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.required).toBe(false);
-  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(true);
   expect(container.querySelector('input[type="tel"], input[name="phone"]')).toBeNull();
   expect(form.textContent).not.toMatch(/phone/i);
 });
@@ -425,19 +492,31 @@ it('tracks address field interactions without contact values', async () => {
 });
 
 
-it('sends the postcard choice to payment and retains it when editing contact details', async () => {
-  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+it('labels the postcard price and updates the summary and payment when the selection changes', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValueOnce({ session_id: 'with-postcard', client_secret: 'secret' })
+    .mockResolvedValueOnce({ session_id: 'without-postcard', client_secret: 'secret' });
   await renderOrder();
   const postcard = container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!;
+  const summary = container.querySelector('[aria-label="Order summary"]')!;
+  const summaryTotal = summary.querySelector('.checkout-total dd')!;
+  expect(postcard.labels?.[0].textContent).toContain('+ $3.99');
   expect(postcard.checked).toBe(false);
+  expect(summaryTotal.textContent).toBe('USD$50.00');
   act(() => { postcard.click(); Object.entries(details).forEach(([name, value]) => fill(name, value)); });
+  expect(summary.textContent).toContain('Instructions postcard$3.99');
+  expect(summaryTotal.textContent).toBe('USD$53.99');
   await submitContact();
-  expect(create).toHaveBeenCalledWith(expect.objectContaining({ shipInstructionsPostcard: true, petId: 'clik' }), 'auth-token');
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ shipInstructionsPostcard: true, priceCents: 5399, petId: 'clik' }), 'auth-token');
+  expect(container.querySelector('#checkout-step-2 button[type="submit"]')?.textContent).toBe('Pay $53.99');
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
   expect(container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!.checked).toBe(true);
   act(() => container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!.click());
+  expect(summary.textContent).not.toContain('Instructions postcard');
+  expect(summaryTotal.textContent).toBe('USD$50.00');
   await submitContact();
-  expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ shipInstructionsPostcard: false }), 'auth-token');
+  expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ shipInstructionsPostcard: false, priceCents: 5000 }), 'auth-token');
+  expect(container.querySelector('#checkout-step-2 button[type="submit"]')?.textContent).toBe('Pay $50.00');
 });
 
 
@@ -452,11 +531,44 @@ it('uses the restored generation’s name and render in the postcard rather than
 });
 
 
+it('requires the recipient customs ID only for Argentina and links to the official lookup', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs-argentina', client_secret: 'secret', shipping_address_provided: true, argentina_tax_id_saved: true,
+  });
+  await renderOrder();
+  const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
+  const changeCountry = (country: string) => act(async () => {
+    select.value = country;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(container.querySelector('[name="argentinaTaxId"]')).toBeNull();
+  await changeCountry('AR');
+  const input = container.querySelector<HTMLInputElement>('[name="argentinaTaxId"]')!;
+  expect(input.required).toBe(true);
+  expect(input.classList.contains('ph-no-capture')).toBe(true);
+  const info = container.querySelector<HTMLButtonElement>('[aria-controls="checkout-tax-id-help"]')!;
+  await act(async () => info.click());
+  expect(info.getAttribute('aria-expanded')).toBe('true');
+  expect(container.querySelector('#checkout-tax-id-help a')?.getAttribute('href')).toBe('https://www.argentina.gob.ar/descarga-constancia-cuil');
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  act(() => fill('argentinaTaxId', '20-12345678-6'));
+  expect(input.checkValidity()).toBe(true);
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shippingAddress: getShippingContact(details, 'AR'), argentinaTaxId: '20123456786',
+  }), 'auth-token');
+  expect(localStorage.getItem('orderState')).not.toContain('12345678');
+  expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain('12345678');
+});
+
 it('offers every verified Brickwith country and sends the selected address to checkout', async () => {
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret', shipping_address_provided: true });
   await renderOrder();
   const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
-  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent }))).toEqual(shippingCountries);
+  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent })))
+    .toEqual(shippingCountries.map(({ code, name }) => ({ code, name })));
   expect(select.options).toHaveLength(249);
   await act(async () => { select.value = 'CX'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
@@ -557,7 +669,7 @@ it('refreshes country shipping and ignores an older request that finishes later'
   await act(async () => { country.value = 'GB'; country.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container.querySelector<HTMLButtonElement>('#checkout-step-1 button[type="submit"]')?.disabled).toBe(true);
   await act(async () => { country.value = 'PL'; country.dispatchEvent(new Event('change', { bubbles: true })); });
-  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('g', 'auth-token', 'PL');
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('g', 'auth-token', 'PL', 1);
   await act(async () => finishOlder({ ...quote, order_pricing: orderPricing(4900, 480, 0, 'GB') }));
   expect(container.querySelector('.checkout-total')?.textContent).toContain('$55.00');
   expect(country.value).toBe('PL');
@@ -580,4 +692,102 @@ it.each([['builder', 299, '2.99'], ['creator', 1999, '19.99']] as const)('confir
   expect(mocks.confirm).toHaveBeenLastCalledWith({ redirect: 'if_required', expressCheckoutConfirmEvent: walletEvent });
   expect(container.textContent).toContain('Your card was declined.');
   expect(posthog.capture).toHaveBeenCalledWith('plan_checkout_clicked', expect.objectContaining({ plan_key: plan, total_cents: cents }));
+});
+
+it('requotes quantities, retains delivery, and sends the selected number to payment', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+  await renderOrder();
+  act(() => Object.entries({ ...details, firstName: 'Jake' }).forEach(([name, value]) => fill(name, value)));
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, total_parts: 720, order_pricing: orderPricing(14000) } as never);
+  await act(async () => {
+    const select = container.querySelector('[aria-label="Model quantity"]') as HTMLSelectElement;
+    select.value = '3';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('g', 'auth-token', 'US', 3);
+  expect(container.querySelector<HTMLInputElement>('[name="firstName"]')?.value).toBe('Jake');
+  expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('720 pieces');
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$140.00');
+  expect(JSON.parse(localStorage.getItem('orderState')!).quantity).toBe(3);
+  expect(posthog.capture).toHaveBeenCalledWith('order_quantity_changed', { generation_id: 'g', quantity: 3 });
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ quantity: 3, priceCents: 14000 }), 'auth-token');
+  expect(container.querySelector<HTMLSelectElement>('[aria-label="Model quantity"]')?.disabled).toBe(true);
+});
+
+it('restores the selected quantity when reloading a model link', async () => {
+  localStorage.setItem('orderState', JSON.stringify({ generation_id: 'saved-model', quantity: 4 }));
+  await act(async () => root.render(<MemoryRouter initialEntries={['/order?id=saved-model']}><OrderKit /></MemoryRouter>));
+  expect(container.querySelector<HTMLSelectElement>('[aria-label="Model quantity"]')?.value).toBe('4');
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('saved-model', 'auth-token', 'US', 4);
+});
+
+it('confirms one-time credits inline without subscription, shipping or product promos', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
+  mocks.confirm.mockResolvedValue({ type: 'success' });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_credit', client_secret: 'secret' }} publishableKey="pk_test_example"
+    creditPurchase email="buyer@example.test" totalCents={1000} onBack={vi.fn()} onRetry={vi.fn()} />));
+  expect(container.textContent).toContain('Pay $10.00');
+  expect(container.querySelector('#order-promo')).toBeNull();
+  expect(container.querySelector('.checkout-back')).toBeNull();
+  expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ buttonType: { applePay: 'buy', googlePay: 'pay' } }));
+  await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(mocks.confirm).toHaveBeenCalledWith({ email: 'buyer@example.test', redirect: 'if_required' });
+  expect(assign).toHaveBeenCalledWith('/billing?checkout=success&session_id=cs_credit');
+});
+
+
+it('replaces the payment session only when delivery changes and explains the reset', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValueOnce({ session_id: 'old', client_secret: 'old-secret' })
+    .mockResolvedValueOnce({ session_id: 'new', client_secret: 'new-secret' });
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
+  act(() => fill('line1', '456 New Street'));
+  await submitContact();
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.lastCall![0].shippingAddress?.address.line1).toBe('456 New Street');
+  expect(mocks.destroy).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain('Your order or delivery details changed');
+});
+
+it.each(['order', 'plan', 'credit'])('records sanitized %s confirmation exceptions with session context', async (kind) => {
+  mocks.confirm.mockRejectedValueOnce(new Error('Network request failed for test@example.com cs_live_private_secret_123'));
+  const customer = kind === 'plan' ? { subscriptionPlan: 'builder' as const, email: details.email }
+    : kind === 'credit' ? { creditPurchase: true as const, email: details.email } : { details, country: 'US' };
+  await act(async () => root.render(<CheckoutPayment {...customer} session={{ session_id: 'cs_session', client_secret: 'cs_live_private_secret_123' }} publishableKey="pk_test_example" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(posthog.capture).toHaveBeenCalledWith(`${kind}_checkout_error`, expect.objectContaining({
+    stage: 'confirm', error_type: 'Error', error_message: 'Network request failed for [redacted] [redacted]',
+    checkout_session_id: 'cs_session', payment_complete: false,
+  }));
+});
+
+it('records Stripe validation errors even when Stripe provides no code', async () => {
+  mocks.confirm.mockResolvedValue({ type: 'error', error: { type: 'validation_error', message: 'Your card number is incomplete.' } });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(posthog.capture).toHaveBeenCalledWith('order_checkout_error', expect.objectContaining({
+    stage: 'confirm', error_message: 'Your card number is incomplete.', error_type: 'validation_error', checkout_session_id: 'cs',
+  }));
+});
+
+
+it('retries a broken payment session even when delivery is unchanged', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValueOnce({ session_id: 'old', client_secret: 'old-secret' })
+    .mockResolvedValueOnce({ session_id: 'retry', client_secret: 'retry-secret' });
+  mocks.loadStripe.mockRejectedValueOnce(new Error('Offline'));
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  await click('Try again');
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(container.textContent).toContain('Payment has been restarted');
 });

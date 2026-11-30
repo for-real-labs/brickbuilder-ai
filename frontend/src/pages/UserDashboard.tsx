@@ -1,3 +1,5 @@
+import { MfaSettings } from '../components/MfaSettings';
+import { PasskeySettings } from '../components/PasskeySettings';
 import { PasswordSettings } from '../components/PasswordSettings';
 import { ManagePlanLink } from '../components/ManagePlanLink';
 import { DeleteAccount } from '../components/DeleteAccount';
@@ -5,6 +7,7 @@ import { AiBillingSettings } from '../components/AiBillingSettings';
 import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from '../components/PaidFeatureDialog';
 import { GenerationDuration } from '../components/GenerationDuration';
+import { ModelVersionConfirmation, type ModelVersionAction } from '../components/ModelVersionConfirmation';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { GenerationElapsedTime } from '../components/GenerationElapsedTime';
 import { ProfileMenu } from "../components/ProfileMenu";
@@ -15,18 +18,22 @@ import {
   Package, Box, User as UserIcon, ChevronRight,
   Clock, Calendar, Coins, ExternalLink,
   Sparkles, TrendingUp, LogOut, Eye, Menu, X, ChevronDown, ChevronUp, History,
-  Settings as SettingsIcon, Loader2, Pencil, Users
+  Settings as SettingsIcon, Loader2, Pencil, RotateCcw, Trash2, Users
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { GetUserGenerationsApiService, GenerationWithOrder, OrderInfo } from "../services/getUserGenerationsApi";
 import { GetGenerationsByImageApiService, GenerationIteration } from "../services/getGenerationsByImageApi";
 import { SEO } from "../components/SEO";
 import { SiteFooter } from "../components/SiteFooter";
+import { startPolling } from '../utils/polling';
 import { isGenerationActive } from "../hooks/useGenerationActivity";
 import { getGeneratedModelPath } from "../utils/generationRoutes";
 import posthog from "posthog-js";
 
-type TabKey = "dashboard" | "generations" | "orders" | "settings";
+import { usePhotoScannerAccess } from "../hooks/usePhotoScannerAccess";
+import { DashboardPartsLists } from "../components/PartsListEditor";
+
+type TabKey = "dashboard" | "generations" | "orders" | "parts-lists" | "settings";
 
 // Mirrors the backend /updateUsername validation: 3-30 chars,
 // letters, numbers, underscores, hyphens, or periods.
@@ -38,6 +45,7 @@ const Sidebar: React.FC<{active:TabKey; onChange:(t:TabKey)=>void; onLogout:()=>
     { key: "dashboard", label: "Overview", icon: TrendingUp },
     { key: "generations", label: "My Generations", icon: Sparkles },
     { key: "orders",    label: "My Orders",      icon: Package },
+    { key: "parts-lists", label: "Your parts lists", icon: Box },
     { key: "settings",  label: "Settings",       icon: SettingsIcon },
   ];
 
@@ -143,25 +151,22 @@ const StatsCard: React.FC<{icon:any; label:string; value:string|number; onClick?
   </div>
 );
 
-// Simple card that just displays an image
-export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generationId: string, exact: boolean) => void; authToken?: string}> = ({g, onView, authToken}) => {
+const versionActionClass = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50';
+
+export const GenerationCard: React.FC<{
+  g: GenerationWithOrder;
+  onView: (generationId: string, exact: boolean) => void;
+  authToken?: string;
+  onModelsChanged?: () => void;
+}> = ({ g, onView, authToken, onModelsChanged }) => {
   const navigate = useNavigate();
   const [showEdits, setShowEdits] = useState(false);
   const [edits, setEdits] = useState<GenerationIteration[]>([]);
   const [loadingEdits, setLoadingEdits] = useState(false);
   const [editsError, setEditsError] = useState<string | null>(null);
-  
-  // Truncate prompt for display
-  const displayPrompt = g.prompt.length > 60 ? g.prompt.slice(0, 60) + "..." : g.prompt;
-  
-  // Debug: log what image fields are available
-  console.log('Generation image fields:', { 
-    id: g.id, 
-    external_image_url: g.external_image_url, 
-    image_url: g.image_url, 
-    thumbnail_url: g.thumbnail_url,
-    preview_image_url: g.preview_image_url,
-  });
+  const [versionAction, setVersionAction] = useState<ModelVersionAction | null>(null);
+
+  const modelName = g.name?.trim() || "Untitled Model";
   
   const isProcessing = isGenerationActive(g.status);
   const completedGenerationId = isProcessing ? g.previous_completed_generation_id : null;
@@ -176,13 +181,14 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
   };
 
   // Source image (the user-provided/original image), matches community page logic
-  const sourceImage = g.external_image_url || g.image_url || g.thumbnail_url || g.processed_image_url;
+  const sourceImage = g.external_image_url || g.image_url || g.thumbnail_url || g.processed_image_url || g.original_image_url;
   // Main image is the rendered preview when available, falling back to the source
   const mainImage = previewImage || sourceImage;
   const showOverlay = Boolean(previewImage && sourceImage);
   
   const handleViewEdits = async () => {
-    if (!showEdits && edits.length === 0 && g.id) {
+    setShowEdits(!showEdits);
+    if (!showEdits && g.id) {
       setLoadingEdits(true);
       setEditsError(null);
       
@@ -192,9 +198,7 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
           g.id
         );
         // Sort by saved version rather than image or timestamp
-        const sortedEdits = response.generations.sort((a, b) => {
-          return b.version - a.version;
-        });
+        const sortedEdits = [...response.generations].sort((a, b) => b.version - a.version);
         setEdits(sortedEdits);
       } catch (error) {
         console.error('Error fetching edits:', error);
@@ -203,9 +207,10 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
         setLoadingEdits(false);
       }
     }
-    setShowEdits(!showEdits);
   };
-  
+
+  const newestCompleted = edits.find(edit => !edit.is_fork_source && edit.status === 'completed');
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow transition-shadow">
       <div className="p-3 sm:p-4 flex gap-3 sm:gap-4">
@@ -219,7 +224,7 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
           {mainImage ? (
             <img
               src={mainImage}
-              alt={g.prompt}
+              alt={modelName}
               className="absolute inset-0 w-full h-full object-contain"
               draggable={false}
             />
@@ -246,7 +251,7 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
         <div className="flex-1 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-sm sm:text-base text-slate-900 leading-tight line-clamp-2">{displayPrompt}</h3>
+              <h3 className="font-semibold text-sm sm:text-base text-slate-900 leading-tight break-words line-clamp-2">{modelName}</h3>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-600 mt-1">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5"/>
@@ -280,28 +285,25 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
               </div>
             ) : null}
             {canView && (
-              <>
-                <button 
-                  onClick={handleView}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50 cursor-pointer"
-                >
-                  <Eye className="w-4 h-4"/> View Model
-                </button>
-                <button 
-                  onClick={handleViewEdits}
-                  disabled={!g.id}
-                  className={`inline-flex items-center gap-2 rounded-lg border px-3 h-9 text-xs ${
-                    g.id
-                      ? 'border-slate-300 bg-white hover:bg-slate-50 cursor-pointer' 
-                      : 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
-                  }`}
-                  title={!g.id ? 'No edit history available' : 'View edit history'}
-                >
-                  <History className="w-4 h-4"/> 
-                  View Edits
-                  {g.id && (showEdits ? <ChevronUp className="w-3 h-3"/> : <ChevronDown className="w-3 h-3"/>)}
-                </button>
-              </>
+              <button type="button" onClick={handleView}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs hover:bg-slate-50">
+                <Eye className="h-4 w-4" /> View Model
+              </button>
+            )}
+            {(canView || onModelsChanged) && (
+              <button type="button" onClick={handleViewEdits} disabled={!g.id || loadingEdits || Boolean(versionAction)}
+                aria-expanded={showEdits} title={!g.id ? 'No edit history available' : 'View edit history'}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs hover:bg-slate-50 disabled:opacity-50">
+                <History className="h-4 w-4" /> View Edits
+                {g.id && (showEdits ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+              </button>
+            )}
+            {onModelsChanged && g.id && !isProcessing && (
+              <button type="button" aria-haspopup="dialog" disabled={Boolean(versionAction)}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-700 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                onClick={() => setVersionAction({ id: g.id, kind: 'delete-model' })}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete model
+              </button>
             )}
           </div>
         </div>
@@ -332,11 +334,11 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
                       isCurrentGeneration ? 'border-[#f44336] bg-red-50' : 'border-slate-200'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-[10px] font-medium text-slate-500">
-                            VERSION {edit.version}
+                            {edit.is_fork_source ? 'Original model' : `VERSION ${edit.version}`}
                           </span>
                           {isCurrentGeneration && (
                             <span className="text-[10px] font-medium text-[#f44336] bg-red-100 px-2 py-0.5 rounded">
@@ -344,7 +346,9 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-900 font-mono mb-1.5">{edit.id}</p>
+                        <p className="mb-1.5 break-words text-xs font-medium text-slate-900">
+                          {edit.name?.trim() || modelName}
+                        </p>
                         {edit.status === 'completed' && <GenerationDuration seconds={edit.generation_duration_seconds} />}
                         <div className="flex items-center gap-2 text-[10px] text-slate-500">
                           <span className="flex items-center gap-1">
@@ -357,22 +361,33 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
                           </span>
                         </div>
                       </div>
-                      {edit.status === 'completed' ? (
-                        <button 
-                          onClick={() => navigate(getGeneratedModelPath(edit.id, true))}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] hover:bg-slate-50 cursor-pointer flex-shrink-0"
-                        >
-                          <Eye className="w-3.5 h-3.5"/> View Model
-                        </button>
-                      ) : (
-                        <span className={`inline-flex items-center px-2 py-1 rounded text-[10px] font-medium flex-shrink-0 ${
-                          edit.status === 'failed'
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-yellow-100 text-yellow-700'
-                        }`}>
-                          {edit.status}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {edit.status === 'completed' ? (
+                          <button type="button" onClick={() => navigate(getGeneratedModelPath(edit.id, true), edit.is_fork_source ? { state: { forkHistoryId: g.id } } : undefined)}
+                            className={versionActionClass}>
+                            <Eye className="h-3.5 w-3.5" /> View Model
+                          </button>
+                        ) : (
+                          <span className={`shrink-0 rounded px-2 py-1 text-[10px] font-medium ${
+                            edit.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                          }`}>
+                            {edit.status}
+                          </span>
+                        )}
+                        {onModelsChanged && !edit.is_fork_source && edit.status === 'completed' && newestCompleted && edit.version < newestCompleted.version && (
+                          <button type="button" className={versionActionClass} disabled={Boolean(versionAction) || isProcessing}
+                            aria-haspopup="dialog" onClick={() => setVersionAction({ id: edit.id, kind: 'restore', version: edit.version })}>
+                            <RotateCcw size={14} aria-hidden="true" /> Restore this version
+                          </button>
+                        )}
+                        {onModelsChanged && !edit.is_fork_source && ['completed', 'failed', 'cancelled'].includes(edit.status) && (
+                          <button type="button" aria-haspopup="dialog" aria-label={`Delete version ${edit.version}`}
+                            className={`${versionActionClass} hover:bg-red-50 hover:text-red-700`} disabled={Boolean(versionAction)}
+                            onClick={() => setVersionAction({ id: edit.id, version: edit.version, kind: 'delete-version' })}>
+                            <Trash2 size={14} aria-hidden="true" /> Delete version
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -381,6 +396,11 @@ export const GenerationCard: React.FC<{g: GenerationWithOrder; onView: (generati
           )}
         </div>
       )}
+      {onModelsChanged && <ModelVersionConfirmation action={versionAction} token={authToken} source="dashboard"
+        onClose={() => setVersionAction(null)} onComplete={action => {
+          if (action.kind === 'delete-version') setEdits(current => current.filter(edit => edit.id !== action.id));
+          onModelsChanged();
+        }} />}
     </div>
   );
 };
@@ -392,11 +412,9 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
   const order = g.order;
   if (!order) return null;
   
-  // Use order fields directly, fall back to generation fields
-  const displayPrompt = (order.prompt || g.prompt || 'Untitled Model').length > 50 
-    ? (order.prompt || g.prompt || 'Untitled Model').slice(0, 50) + "..." 
-    : (order.prompt || g.prompt || 'Untitled Model');
-  const previewImage = order.image_url || g.external_image_url || g.image_url || g.thumbnail_url;
+  const modelName = order.name?.trim() || g.name?.trim() || "Untitled Model";
+  const previewImage = order.preview_image_url || g.preview_image_url || order.image_url
+    || g.processed_image_url || g.external_image_url || g.original_image_url || g.image_url || g.thumbnail_url;
   const amountPaid = order.amount_paid ? `$${parseFloat(order.amount_paid).toFixed(2)}` : 'N/A';
   
   return (
@@ -406,7 +424,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
           {previewImage ? (
             <img
               src={previewImage}
-              alt={displayPrompt}
+              alt={modelName}
               className="absolute inset-0 w-full h-full object-contain"
               draggable={false}
             />
@@ -420,7 +438,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
         <div className="flex-1 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="font-semibold text-sm sm:text-base text-slate-900 leading-tight line-clamp-2">{displayPrompt}</h3>
+              <h3 className="font-semibold text-sm sm:text-base text-slate-900 leading-tight break-words line-clamp-2">{modelName}</h3>
               <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-600 mt-1">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5"/>
@@ -540,6 +558,8 @@ const SettingsPanel: React.FC = () => {
       <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 sm:mb-4">Settings</h1>
       <AiBillingSettings />
       <PasswordSettings />
+      <PasskeySettings />
+      <MfaSettings />
       <DeleteAccount />
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 max-w-2xl">
@@ -641,10 +661,11 @@ const UserDashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
   const isValidTab = (t: string | null): t is TabKey =>
-    t === "dashboard" || t === "generations" || t === "orders" || t === "settings";
+    t === "dashboard" || t === "generations" || t === "orders" || t === "parts-lists" || t === "settings";
   const [tab, setTab] = useState<TabKey>(isValidTab(tabParam) ? tabParam : "dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, userProfile, loading, signOut, session, isSupabaseConfigured } = useAuth();
+  const scannerAccess = usePhotoScannerAccess(tab === "parts-lists" ? user : null);
   const navigate = useNavigate();
   const [generations, setGenerations] = useState<GenerationWithOrder[]>([]);
   const [allOrders, setAllOrders] = useState<OrderInfo[]>([]);
@@ -653,6 +674,7 @@ const UserDashboard: React.FC = () => {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [modelsRevision, setModelsRevision] = useState(0);
   const PAGE_LIMIT = 50;
 
   // Keep the active tab in sync with the URL (?tab=...), e.g. when navigating
@@ -663,62 +685,63 @@ const UserDashboard: React.FC = () => {
 
   const handleTabChange = (t: TabKey) => {
     setTab(t);
+    if (t === "parts-lists") posthog.capture("dashboard_parts_lists_opened");
     setSearchParams(t === "dashboard" ? {} : { tab: t });
   };
 
   // Fetch generations for the logged-in user using the API
-  const fetchGenerations = async (currentOffset: number, append: boolean = false) => {
+  const fetchGenerations = async (signal: AbortSignal, silent = false) => {
     // When Supabase is configured, require auth token
     // When Supabase is not configured, allow anonymous access
     if (isSupabaseConfigured && !session?.access_token) return;
     
-    if (append) {
-      setLoadingMore(true);
-    } else {
+    if (!silent) {
       setLoadingGenerations(true);
     }
     
     try {
-      const response = await GetUserGenerationsApiService.getUserGenerations(
-        session?.access_token, // Will be undefined when Supabase is not configured
-        PAGE_LIMIT,
-        currentOffset
+      const response = await GetUserGenerationsApiService.getDashboardGenerations(
+        session?.access_token,
+        silent ? offset + PAGE_LIMIT : PAGE_LIMIT,
+        0,
+        signal,
       );
+      if (signal?.aborted) return;
       
       // Sort generations by created_at in descending order (most recent first)
       const sortedGenerations = (response.generations || []).sort((a, b) => {
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        return Number(isGenerationActive(b.status)) - Number(isGenerationActive(a.status))
+          || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
       
-      if (append) {
-        setGenerations(prev => [...prev, ...sortedGenerations]);
-      } else {
-        setGenerations(sortedGenerations);
-      }
-      setAllOrders(prev => append ? [...prev, ...(response.all_orders || [])] : (response.all_orders || []));
+      setGenerations(sortedGenerations);
+      setAllOrders(response.all_orders || []);
       setTotalUserGenerations(response.total_user_generations ?? 0);
       setHasMore(response.has_more);
     } catch (err) {
       console.error('Error fetching generations:', err);
     } finally {
-      setLoadingGenerations(false);
-      setLoadingMore(false);
+      if (!signal.aborted) {
+        setLoadingGenerations(false);
+        setLoadingMore(false);
+      }
     }
   };
 
   useEffect(() => {
-    // Fetch generations when:
-    // - Supabase is configured and we have a session, OR
-    // - Supabase is not configured (anonymous mode)
-    if (!isSupabaseConfigured || session) {
-      fetchGenerations(0);
-    }
-  }, [session, isSupabaseConfigured]);
+    if (isSupabaseConfigured && !session?.access_token) return;
+    let initial = modelsRevision === 0;
+    const polling = startPolling(async signal => {
+      await fetchGenerations(signal, !initial || offset > 0);
+      initial = false;
+    }, { intervalMs: 10_000 });
+    return polling.stop;
+  }, [session?.access_token, isSupabaseConfigured, offset, modelsRevision]);
 
   const handleLoadMore = () => {
     const newOffset = offset + PAGE_LIMIT;
+    setLoadingMore(true);
     setOffset(newOffset);
-    fetchGenerations(newOffset, true);
   };
 
   // Map all_orders to generations with order info
@@ -896,7 +919,8 @@ const UserDashboard: React.FC = () => {
                     <>
                       <div className="grid gap-3">
                         {generations.map(g => (
-                          <GenerationCard key={g.id} g={g} onView={handleViewGeneration} authToken={session?.access_token} />
+                          <GenerationCard key={g.id} g={g} onView={handleViewGeneration} authToken={session?.access_token}
+                            onModelsChanged={() => setModelsRevision(revision => revision + 1)} />
                         ))}
                       </div>
                       {hasMore && (
@@ -922,6 +946,8 @@ const UserDashboard: React.FC = () => {
                 </div>
               )}
 
+              {tab==="parts-lists" && <DashboardPartsLists key={user?.id} owner={user?.id} allowPhoto={scannerAccess === "allowed"} />}
+
               {tab==="orders" && (
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 sm:mb-4">My Orders</h1>
@@ -936,7 +962,7 @@ const UserDashboard: React.FC = () => {
                   ) : (
                     <div className="grid gap-3">
                       {orders.map(g => (
-                        <OrderCard key={g.id} g={g} onView={() => handleViewGeneration(g.id)} />
+                        <OrderCard key={g.order?.id ?? g.id} g={g} onView={() => handleViewGeneration(g.id, true)} />
                       ))}
                     </div>
                   )}

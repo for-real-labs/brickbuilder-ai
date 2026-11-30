@@ -1,3 +1,5 @@
+import { useAuth } from '../contexts/AuthContext';
+import { usePhotoScannerAccess } from '../hooks/usePhotoScannerAccess';
 import { StudioEditButton } from "./StudioEditButton";
 import React, { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Box, ChevronDown, Download, Upload, Github, Image, LifeBuoy, MessageSquare, Settings, Users, Wrench } from 'lucide-react';
@@ -10,6 +12,7 @@ import { FeedbackWidget } from './FeedbackWidget';
 import { SupportDialog } from './SupportDialog';
 import type { LandingModel } from '../hooks/useLandingModel';
 import { downloadModel, type ModelExportFormat } from '../utils/modelExport';
+import type { ObjectExportFormat } from '../utils/objectExport';
 import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from './PaidFeatureDialog';
 
@@ -33,11 +36,15 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
   page: string; generationSettings?: GenerationSettingsAction; model?: LandingModel | null; busy?: boolean;
 }>(function LandingToolsMenu({ page, generationSettings, model, busy = false }, ref) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const scannerAccess = usePhotoScannerAccess(user);
   const { openPicker } = usePet();
   const { featureAccess, requireFeature } = useBilling();
   const focusChoices = useRef(false);
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState<'export' | 'import' | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportInProgress = useRef(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const rowClass = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f44336] disabled:cursor-not-allowed disabled:opacity-40';
   const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null);
@@ -71,9 +78,31 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
     if (!model) throw new Error('Open or create a model first, then ask me to download it.');
     if (busy) throw new Error('Your model is still updating. Try the download when it finishes.');
     posthog.capture('landing_model_export_clicked', { ...attribution(), generation_id: model.generation.generation_id, format, source });
-    downloadModel(model.content, model.generation.name || model.generation.prompt || 'model', format);
+    const sourceLDraw = model.generation.ldr_content;
+    const content = (format === 'ldraw' || format === 'io') && sourceLDraw?.trim()
+      ? sourceLDraw : model.content;
+    downloadModel(content, model.generation.name || model.generation.prompt || 'model', format);
     setOpen(false);
     return true;
+  };
+
+  const exportObject = async (format: ObjectExportFormat) => {
+    if (!model || busy || exportInProgress.current) return;
+    exportInProgress.current = true;
+    setExporting(true);
+    setExportError(null);
+    posthog.capture('landing_model_export_clicked', { ...attribution(), generation_id: model.generation.generation_id, format, source: 'tools_dropdown' });
+    try {
+      const { downloadObject } = await import('../utils/objectExport');
+      await downloadObject(model.content, model.generation.name || model.generation.prompt || 'model', format);
+      setOpen(false);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Unable to download this model. Please try again.');
+      posthog.capture('landing_model_export_failed', { ...attribution(), generation_id: model.generation.generation_id, format });
+    } finally {
+      exportInProgress.current = false;
+      setExporting(false);
+    }
   };
 
   useImperativeHandle(ref, () => ({ runTool(action, expectedGenerationId) {
@@ -161,6 +190,7 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
     </button>
     {open && <div id={panelId} style={{ left: panelLeft }} className="absolute top-full z-[60] mt-2 max-h-[calc(var(--landing-viewport-height,100dvh)-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
       <ul aria-label="Tools" className="m-0 list-none p-0">
+        {scannerAccess === 'allowed' && <li><Link to="/photo-scanner" className={rowClass} onClick={() => { posthog.capture('landing_header_tools_item_clicked', { ...attribution(), tool: 'Photo Scanner' }); setOpen(false); }}><Image aria-hidden="true" className="h-4 w-4" />Photo Scanner</Link></li>}
         {(['import', 'export'] as const).map(action => <li key={action}>
           <button type="button" className={rowClass} aria-expanded={submenu === action} aria-controls={`${panelId}-${action}`}
             onClick={() => {
@@ -183,6 +213,10 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
                   }
                 }}>{label}{format === 'io' && featureAccess !== 'allowed' && <PaidFeatureLock />}</button>
               </li>)}
+              {([['obj', 'Download OBJ'], ['glb', 'Download GLB'], ['stl', 'Download STL'], ['stl-parts', 'Download separate STL parts (ZIP)']] as const).map(([format, label]) => <li key={format} className={format === 'obj' ? 'mt-1 border-t border-slate-200 pt-1' : ''}>
+                <button type="button" className={rowClass} disabled={!model || busy || exporting} onClick={() => void exportObject(format)}>{label}</button>
+              </li>)}
+              {exporting && <li role="status" className="px-3 py-2 text-xs text-slate-500">Preparing 3D download…</li>}
               {(!model || busy) && <li className="px-3 py-2 text-xs text-slate-500">{busy ? 'Downloads will be ready when your model finishes.' : 'Open or generate a model to download it.'}</li>}
               {exportError && <li role="alert" className="px-3 py-2 text-xs text-red-600">{exportError}</li>}
             </> : (['ldraw', 'io'] as const).map(format => <li key={format}>

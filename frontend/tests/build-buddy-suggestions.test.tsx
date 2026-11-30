@@ -10,7 +10,7 @@ import { GIFT_PROMPT_SUGGESTION, IMAGE_PROMPT_SUGGESTION, PROMPT_EXAMPLES } from
 import { buddyPromptSuggestion } from '../src/utils/buddyPromptSuggestion';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ state: null }), useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ session: null, loading: false }) }));
 vi.mock('../src/hooks/useGenerationActivity', async () => ({
   ...await vi.importActual('../src/hooks/useGenerationActivity'),
@@ -66,6 +66,19 @@ it.each([
   expect(container.querySelectorAll('.pet-chat-message:not(.pet-chat-message--user)')).toHaveLength(1);
   expect(input().value).toBe('');
   expect(Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).some(button => button.textContent === 'Go back')).toBe(true);
+});
+
+it('submits the excavator brief and cab answer to Nova together', async () => {
+  vi.mocked(BuildBuddyApi.classify)
+    .mockResolvedValueOnce({ intent: 'clarify', confidence: 1 })
+    .mockResolvedValueOnce({ intent: 'continue_build', confidence: 1 });
+  vi.mocked(BuildBuddyApi.reply).mockResolvedValueOnce('Which side should the cab be on?');
+  await act(async () => root.render(<LandingPage />));
+  type('A yellow tracked excavator'); await submit();
+  type('Left'); await submit();
+  expect(NovaToBricksApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    prompt: 'A yellow tracked excavator\n\nWhich side should the cab be on?\n\nLeft',
+  }), undefined);
 });
 
 it('returns a casual chat to the welcome dialogue without starting a build', async () => {

@@ -6,7 +6,7 @@ import CheckoutPlan from '../src/pages/CheckoutPlan';
 import { INITIAL_PLANS } from '../src/services/billingApi';
 
 const mocks = vi.hoisted(() => ({
-  user: null as null | { id: string; email: string }, loading: false, account: null as null | { has_subscription: boolean; cancel_at_period_end?: boolean },
+  user: null as null | { id: string; email: string }, loading: false, account: null as null | { has_subscription: boolean; trial_expires_at?: string; cancel_at_period_end?: boolean },
   checkout: vi.fn(), signIn: vi.fn(), google: vi.fn(), payment: vi.fn(),
 }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, loading: mocks.loading, signIn: mocks.signIn, signInWithGoogle: mocks.google }) }));
@@ -31,11 +31,11 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
 
-it.each([['builder', 10], ['creator', 20]] as const)('shows the %s discount on all brick purchases', async (plan, percent) => {
+it.each([['builder', false], ['creator', true]] as const)('advertises the brick discount for %s only when eligible', async (plan, eligible) => {
   await render(`/checkout-plan?plan=${plan}`);
-  const benefit = container.querySelector('.plan-checkout-benefits li:last-child')!;
-  expect(benefit.textContent).toBe(`${percent}% off all brick purchases`);
-  expect(benefit.querySelector('strong')?.textContent).toBe('all');
+  const benefits = container.querySelector('.plan-checkout-benefits')!;
+  expect(benefits.textContent?.includes('brick purchases')).toBe(eligible);
+  if (eligible) expect(benefits.textContent).toContain('20% off all brick purchases');
 });
 
 it('keeps guest profile creation inline with the selected plan and requests no shipping or name', async () => {
@@ -128,4 +128,13 @@ it('uses the backend redirect when rejoining a plan scheduled to cancel', async 
   expect(mocks.checkout).toHaveBeenCalledWith('builder');
   expect(assign).toHaveBeenCalledWith('https://brickbuilder.ai/billing');
   expect(mocks.payment).not.toHaveBeenCalled();
+});
+
+
+it('allows a trial subscriber to continue using embedded plan checkout', async () => {
+  mocks.user = { id: 'user-1', email: 'builder@example.test' };
+  mocks.account = { has_subscription: true, trial_expires_at: '2099-12-13T12:00:00Z' };
+  await render('/checkout-plan?plan=builder');
+  expect(mocks.checkout).toHaveBeenCalledWith('builder');
+  expect(mocks.payment).toHaveBeenCalled();
 });

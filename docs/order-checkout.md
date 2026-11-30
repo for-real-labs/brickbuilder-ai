@@ -8,7 +8,45 @@ only the price breakdown collapsible. Checkout previews hide ruler/explode contr
 It offers all 249 countries and regions listed in Brickwith’s checkout, verified
 on October 9, 2026, with the standard shipping calculation. Kits are charged at full price without a launch discount.
 The frontend/backend country snapshots are checked for parity by tests.
-Model data survives a reload; contact details and payment client secrets stay in memory.
+
+The truck row shows an estimated arrival window based on the selected
+destination. `frontend/src/data/brickwithTransitDays.json` contains the
+English transit ranges from Brickwith's checkout quote service. On November 27,
+2026, all 249 destinations were rechecked using one 616-piece, 509.740 g kit.
+Brickwith returned the same ranges as the November 19 snapshot, with a method
+for 152 destinations and Fast for 18. The remaining 97 show that an estimate is
+unavailable. The sample's Utah ZIP returned 7–10 days for Fast and 8–15 for
+Standard. Postal codes, parcel weights, and carrier availability can affect quotes.
+
+The estimate uses Fast where available and labels it in the checkout summary.
+Standard supplies the estimate for destinations without Fast. The shipping
+charge still uses the standard pricing calculation. The arrival window combines
+1–5 warehouse business days for typical processing, the published busy-period
+extensions, and the quoted transit range. In 16 matched order confirmations,
+dispatch notices, and delivery notices, warehouse processing took 1–2 weekdays
+and median carrier transit was about 8 calendar days. Brickwith allows up to 12
+business days for normal fulfillment of 1–99 copies. Its checkout does not
+specify a unit beyond days for carrier transit, so the estimate assumes calendar
+days based on the shipment history.
+
+The warehouse date uses China Standard Time and skips weekends and published
+China holidays through 2027. The supplier's Nov 27–Dec 9 and Dec 25–Jan 6 order
+windows add 7–10 business days. Its Jan 27–Feb 27 window adds 10–20 business
+days. Refresh the quotes and holiday schedule when Brickwith changes its guidance.
+
+Sources: [Brickwith shipping policy](https://www.brickwith.com/en/about/help/article/shipping-and-delivery),
+[Brickwith busy periods](https://www.brickwith.com/en/about/help/article/busy-periods-and-holidays-processing-updates),
+and [China's 2027 public holidays](https://english.www.gov.cn/policies/latestreleases/202611/06/content_WS6aed74dcc6d00ca5f9a0e22e.html).
+
+The order summary offers quantities from 1–99. Changing quantity refreshes the server quote using the combined parts and weight, including stock checks and one shipping estimate. Quantity is locked during payment; return to Contact & delivery to edit it. Multi-kit orders save a combined fulfillment CSV and record the model quantity in order shipping information.
+Model data and quantity survive a reload; contact details and payment client secrets stay in memory.
+
+Argentina orders require the recipient’s 11-digit CUIT or CUIL. Checkout links
+to the official CUIL lookup. For fulfillment, read
+`order_customs_ids.argentina_tax_id` for the paid order by joining
+`orders.stripe_session_id` to `order_customs_ids.stripe_session_id` with
+authorized database access. The ID stays out of Stripe and customer-facing
+order data. Abandoned checkout IDs are removed after seven days.
 
 ## Stripe configuration
 
@@ -77,8 +115,8 @@ The choice is sent as the boolean `shipInstructionsPostcard` in checkout creatio
 Stripe metadata carries it through payment to the webhook, which saves
 `instructions_postcard` and, when selected, `instructions_url` in the order’s
 `shipping_info`. The owner notification includes whether to pack the card.
-Older clients and existing Stripe sessions default to no postcard. Selecting it
-does not change the kit’s price. Selection and preview analytics omit names,
+Requests without a selection default to no postcard. Selecting it
+adds a $3.99 USD line item once per order. Selection and preview analytics omit names,
 contact details, and model images.
 
 Postcard checks: `npm --prefix frontend test` and
@@ -102,18 +140,16 @@ physical-order flow. Test-mode coupons must be configured separately.
 
 ## Paid plan savings and pricing
 
-A verified active paid entitlement (Stripe or Apple) receives 10% off physical
-LEGO® set bricks on Builder, or 20% on Creator and existing Master Builder subscriptions. Credit packs,
-guests, Free accounts and developer access do not qualify. Cancellation at period
+A verified active Creator subscription (Stripe or Apple) receives 20% off physical
+LEGO® set bricks. Builder, legacy Master Builder, credit packs, guests, Free accounts
+and developer access do not qualify. Cancellation at period
 end keeps eligibility until the paid period ends; the existing paid-feature grace
 policy applies. An entitlement lookup failure blocks a fresh quote rather than
 silently charging a member full price.
 
-`utils/order_pricing.py` owns the pricing policy. The regular price remains based
-on the largest (20%) member benefit and a 20% gross margin on catalog cost:
-`cost / 0.8 / 0.8`, rounding each stage upward to whole cents. Builder pays 90%
-of that regular brick price; Creator and existing Master pay 80%. Round the
-discounted charge half up to cents. The discount rate comes from the verified
+`utils/order_pricing.py` owns the pricing policy. The regular price uses a 20% gross margin on catalog cost (`cost / 0.8`), rounded
+up to whole cents. Creator pays 80% of the regular brick price, rounded half up
+to cents. The discount rate comes from the verified
 account’s active plan, including Apple subscriptions, never browser-supplied
 plan claims. Supplier coupons are not assumed. Payment fees, postcard
 costs and extra promotional discounts are outside this brick margin target.

@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from src.requests import createCheckoutSession as checkout
-from src.requests.getPrice import GetPriceResponse
+from src.requests.getPrice import GetPriceResponse, PartPriceDetail
 from src.utils.order_pricing import price_order
 
 
@@ -19,9 +19,11 @@ def setup(monkeypatch):
     row = {'status': 'completed', 'user_type': 'authenticated', 'user_id': 'owner',
            'name': 'Test Frog', 'parts_list_csv_url': 'https://example.com/parts.csv'}
     storage = AsyncMock(return_value=row)
-    monkeypatch.setattr(checkout, 'generation_storage', SimpleNamespace(get_generation=storage))
+    monkeypatch.setattr(checkout, 'generation_storage', SimpleNamespace(get_generation=storage, client=Mock(),
+        store_order_parts_snapshot=AsyncMock(return_value='https://example.com/snapshot.csv')))
     quote = GetPriceResponse(generation_id='g', total_price=50, total_parts=240,
-                            total_weight=0.1, unique_part_types=3, message='quote', order_pricing=price_order(50, .1))
+                            total_weight=0.1, unique_part_types=1, parts_breakdown=[PartPriceDetail(part_id='3001.dat', color_id=4,
+                                sku='red', quantity=240, unit_price=.2, total_price=48)], message='quote', order_pricing=price_order(50, .1))
     monkeypatch.setattr(checkout, 'get_price', AsyncMock(return_value=quote))
     create = Mock(return_value=SimpleNamespace(id='cs', url=None, client_secret='client-secret'))
     monkeypatch.setattr(checkout.stripe.checkout.Session, 'create', create)
@@ -46,7 +48,7 @@ def test_custom_checkout_uses_server_price_and_preserves_fulfillment(setup):
     assert params['payment_method_types'] == ['card']
     assert params['return_url'] == 'https://example.com/success?session_id={CHECKOUT_SESSION_ID}'
     assert 'success_url' not in params and 'cancel_url' not in params
-    assert params['metadata'].items() >= {'generationId': 'g', 'partsListCsvUrl': 'https://example.com/parts.csv', 'brickowlCartId': 'cart', 'shipInstructionsPostcard': 'false'}.items()
+    assert params['metadata'].items() >= {'generationId': 'g', 'partsListCsvUrl': 'https://example.com/snapshot.csv', 'brickowlCartId': 'cart', 'shipInstructionsPostcard': 'false'}.items()
     assert params['shipping_address_collection'] == {'allowed_countries': ['US']}
     assert result.client_secret == 'client-secret' and result.price_data.total_price == 50
 
@@ -72,13 +74,19 @@ def test_physical_orders_allow_stripe_validated_promotion_codes(setup, mode):
     assert create.call_args.kwargs['line_items'][0]['price_data']['unit_amount'] == 6250
 
 
-def test_private_checkout_cannot_be_started_by_other_user(setup):
+@pytest.mark.parametrize('identity', [
+    {}, {'authenticated': False, 'user_id': 'guest'},
+    {'authenticated': True, 'user_id': 'other'},
+])
+def test_unlisted_completed_model_can_be_ordered_by_any_visitor(setup, identity):
     storage, create, _ = setup
-    storage.return_value['user_id'] = 'other'
-    with pytest.raises(HTTPException) as error:
-        run(uiMode='custom')
-    assert error.value.status_code == 404
-    create.assert_not_called()
+    storage.return_value['is_community'] = False
+    result = asyncio.run(checkout.create_checkout_session(
+        checkout.CreateCheckoutSessionRequest(generationId='g', uiMode='elements'), identity))
+    assert result.session_id == 'cs'
+    create.assert_called_once()
+    assert checkout.get_price.call_args.args[1] == identity
+    assert storage.return_value['user_id'] == 'owner'
 
 
 def test_unfinished_model_cannot_be_ordered(setup):
@@ -90,7 +98,7 @@ def test_unfinished_model_cannot_be_ordered(setup):
     create.assert_not_called()
 
 
-@pytest.mark.parametrize('kwargs', [{'quantity': 2}, {'priceCents': 0}, {'uiMode': 'invalid'}, {'customerEmail': 'bad'}])
+@pytest.mark.parametrize('kwargs', [{'quantity': 0}, {'quantity': 100}, {'quantity': 1.5}, {'quantity': True}, {'priceCents': 0}, {'uiMode': 'invalid'}, {'customerEmail': 'bad'}])
 def test_validates_checkout_request(kwargs):
     with pytest.raises(ValidationError):
         checkout.CreateCheckoutSessionRequest(**kwargs)
@@ -103,7 +111,7 @@ def test_checkout_refuses_catalog_only_quote():
         checkout.checkout_price_cents(quote)
 
 
-@pytest.mark.parametrize('percent,parts,discount', [(10,11250,1250),(20,10000,2500)])
+@pytest.mark.parametrize('percent,parts,discount', [(0, 12500, 0), (20, 10000, 2500)])
 def test_member_price_is_baked_into_line_item_so_promos_stack(setup,percent,parts,discount):
     checkout.get_price.return_value.order_pricing = price_order(100, 1, 'GB', member_discount_percent=percent)
     _, create, _ = setup
@@ -150,11 +158,19 @@ def test_previous_checkout_clients_survive_the_deployment(setup, mode):
 
 
 @pytest.mark.parametrize('selected', [True, False])
-def test_checkout_records_postcard_choice_for_fulfillment(setup, selected):
-    _, create, _ = setup
-    run(uiMode='elements', shipInstructionsPostcard=selected)
-    assert create.call_args.kwargs['metadata']['shipInstructionsPostcard'] == str(selected).lower()
-    assert create.call_args.kwargs['line_items'][0]['price_data']['unit_amount'] == 6250
+def test_checkout_charges_for_postcard_only_when_selected(setup, selected):
+    _, create, track = setup
+    result = run(uiMode='elements', shipInstructionsPostcard=selected, priceCents=1)
+    params = create.call_args.kwargs
+    assert params['metadata']['shipInstructionsPostcard'] == str(selected).lower()
+    kit, *add_ons = params['line_items']
+    assert kit['price_data']['unit_amount'] == 6250
+    assert add_ons == ([{'price_data': {'currency': 'usd',
+                                       'product_data': {'name': 'Instructions postcard'},
+                                       'unit_amount': 399}, 'quantity': 1}] if selected else [])
+    shipping_cents = params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']
+    assert shipping_cents == result.price_data.order_pricing.shipping_cents
+    assert track.call_args.kwargs['request_data']['priceCents'] == 6250 + shipping_cents + (399 if selected else 0)
 
 
 @pytest.mark.parametrize('value', ['true', 1, None, {'selected': True}])
@@ -169,21 +185,63 @@ SHIPPING_CONTACT = {'name': ' Test Builder ', 'address': {'line1': ' 123 Main ',
 @pytest.mark.parametrize('country', sorted(checkout.SHIPPING_COUNTRY_CODES))
 def test_every_brickwith_destination_can_be_provided_to_checkout(setup, country):
     _, create, track = setup
-    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': country.lower()}}
-    result = run(uiMode='elements', shippingAddress=contact)
+    region = 'Test Region' if country in checkout.SHIPPING_COUNTRIES_REQUIRING_REGION else ''
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': country.lower(), 'state': region}}
+    result = run(uiMode='elements', shippingAddress=contact, argentinaTaxId='20123456786' if country == 'AR' else None)
     params = create.call_args.kwargs
     assert 'shipping_address_collection' not in params
     shipping = params['payment_intent_data']['shipping']
     assert shipping['address']['country'] == country
     assert shipping['name'] == 'Test Builder'
     assert shipping['address']['line1'] == '123 Main'
-    assert shipping['address']['state'] == ''
+    assert shipping['address']['state'] == region
     assert 'phone' not in shipping
     assert params['phone_number_collection'] == {'enabled': False}
     assert params['metadata']['shippingAddressProvided'] == 'true'
     assert result.shipping_address_provided is True
     assert '123 Main' not in str(track.call_args)
     assert 'Test Builder' not in str(params['metadata'])
+
+
+@pytest.mark.parametrize('value', [None, '2012345678', '2012345678x', 20123456786])
+def test_argentina_requires_a_valid_customs_id_before_creating_payment(setup, value):
+    _, create, _ = setup
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AR'}}
+    with pytest.raises(HTTPException, match='11-digit') as error:
+        run(uiMode='elements', shippingAddress=contact, argentinaTaxId=value)
+    assert error.value.status_code == 400
+    create.assert_not_called()
+
+
+def test_argentina_customs_id_is_saved_privately_before_payment_is_returned(setup):
+    _, create, track = setup
+    table = checkout.generation_storage.client.table
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AR'}}
+    result = run(uiMode='elements', shippingAddress=contact, argentinaTaxId='20-12345678-6')
+    table.assert_called_once_with('order_customs_ids')
+    table.return_value.insert.assert_called_once_with(
+        {'stripe_session_id': 'cs', 'argentina_tax_id': '20123456786'},
+    )
+    table.return_value.insert.return_value.execute.assert_called_once()
+    assert result.argentina_tax_id_saved
+    assert '12345678' not in str(create.call_args)
+    assert '12345678' not in str(track.call_args)
+    assert '12345678' not in result.model_dump_json()
+
+
+def test_argentina_payment_cannot_continue_if_customs_id_storage_fails(setup):
+    client = checkout.generation_storage.client
+    client.table.return_value.insert.return_value.execute.side_effect = RuntimeError('Unavailable')
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AR'}}
+    with pytest.raises(HTTPException) as error:
+        run(uiMode='elements', shippingAddress=contact, argentinaTaxId='20123456786')
+    assert error.value.status_code == 500
+
+
+def test_other_destinations_do_not_store_a_customs_id(setup):
+    result = run(uiMode='elements', shippingAddress=SHIPPING_CONTACT, argentinaTaxId='20123456786')
+    checkout.generation_storage.client.table.assert_not_called()
+    assert not result.argentina_tax_id_saved
 
 
 def test_legacy_selector_only_contains_supported_stripe_codes(setup):
@@ -199,6 +257,23 @@ def test_frontend_and_backend_share_the_verified_brickwith_country_snapshot():
     frontend_rows = json.loads((Path(__file__).resolve().parents[2] / 'frontend/src/data/shippingCountries.json').read_text())
     assert frontend_rows == checkout.SHIPPING_COUNTRIES
     assert len(checkout.SHIPPING_COUNTRY_CODES) == 249
+
+
+@pytest.mark.parametrize('country', ['US', 'ca', 'AU', 'JP', 'BR'])
+@pytest.mark.parametrize('state', [{}, {'state': None}, {'state': ''}, {'state': '  '}])
+def test_checkout_rejects_missing_required_shipping_region_before_creating_payment(setup, country, state):
+    _, create, _ = setup
+    address = {key: value for key, value in SHIPPING_CONTACT['address'].items() if key != 'state'}
+    contact = {**SHIPPING_CONTACT, 'address': {**address, 'country': country, **state}}
+    with pytest.raises(ValidationError, match='Enter a state or province'):
+        run(uiMode='elements', shippingAddress=contact)
+    create.assert_not_called()
+
+
+@pytest.mark.parametrize('country', ['GB', 'DE'])
+def test_shipping_region_can_be_omitted_when_not_used(country):
+    address = {key: value for key, value in SHIPPING_CONTACT['address'].items() if key != 'state'}
+    assert checkout.ShippingAddress(**{**address, 'country': country}).state is None
 
 
 @pytest.mark.parametrize('change', [
@@ -230,7 +305,7 @@ def test_exact_imported_kit_pins_the_validated_bom(setup):
     snapshot = AsyncMock(return_value='https://example.com/verified.csv')
     checkout.generation_storage.store_order_parts_snapshot = snapshot
     run()
-    assert snapshot.call_args.args[2].splitlines() == ['LdrawId,LDrawColorId,Qty', '3001.dat,4,2']
+    assert snapshot.call_args.args[2].splitlines() == ['Part,Color,ProductId,ElementId,Quantity,LdrawId,LDrawColorId,Qty', ',,red,,2,3001.dat,4,2']
     assert create.call_args.kwargs['metadata']['partsListCsvUrl'] == 'https://example.com/verified.csv'
 
 
@@ -251,3 +326,41 @@ def test_checkout_requotes_for_the_submitted_destination(setup):
     request, identity = checkout.get_price.call_args.args
     assert request.shipping_country == 'PL'
     assert identity['user_id'] == 'owner'
+
+@pytest.mark.parametrize('selected', [True, False])
+def test_multiple_kits_pin_combined_parts_and_charge_combined_quote(setup, selected):
+    from src.requests.getPrice import PartPriceDetail
+    _, create, _ = setup
+    quote = checkout.get_price.return_value
+    quote.parts_breakdown = [PartPriceDetail(part_id='3001.dat', color_id=4,
+        quantity=6, sku='red', unit_price=.1, total_price=.6)]
+    quote.order_pricing = price_order(.6, .0132)
+    snapshot = AsyncMock(return_value='https://example.com/combined.csv')
+    checkout.generation_storage.store_order_parts_snapshot = snapshot
+    run(quantity=3, priceCents=1, shipInstructionsPostcard=selected)
+    assert checkout.get_price.call_args.args[0].quantity == 3
+    assert snapshot.call_args.args[2].splitlines() == ['Part,Color,ProductId,ElementId,Quantity,LdrawId,LDrawColorId,Qty', ',,red,,6,3001.dat,4,6']
+    params = create.call_args.kwargs
+    assert params['metadata']['quantity'] == '3'
+    assert params['metadata']['partsListCsvUrl'] == 'https://example.com/combined.csv'
+    assert params['line_items'][0]['price_data']['unit_amount'] == quote.order_pricing.parts_cents
+    assert params['line_items'][0]['quantity'] == 1
+    assert sum(item['price_data']['unit_amount'] * item['quantity'] for item in params['line_items']) == (
+        quote.order_pricing.parts_cents + (399 if selected else 0))
+    assert params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount'] == quote.order_pricing.shipping_cents
+
+
+def test_checkout_failure_logs_stripe_request_and_reason_without_payment_data(setup, caplog):
+    _, create, _ = setup
+    error = RuntimeError('Private card or customer details must not reach logs')
+    error.code = 'parameter_invalid_empty'
+    error.param = 'line_items'
+    error.request_id = 'req_support123'
+    create.side_effect = error
+    with pytest.raises(HTTPException) as failure:
+        run()
+    assert failure.value.status_code == 500
+    assert 'parameter_invalid_empty' in caplog.text
+    assert 'req_support123' in caplog.text
+    assert 'generation=g' in caplog.text
+    assert 'Private card' not in caplog.text

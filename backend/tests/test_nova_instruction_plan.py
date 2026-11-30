@@ -344,3 +344,39 @@ def test_validation_errors_cannot_be_published_as_warnings(tmp_path, code):
 
 def test_coverage_warnings_do_not_claim_or_require_full_material_proof(tmp_path):
     flatten.require_valid_geometry([{'code': 'coverage.collision_review', 'severity': 'warning'}], tmp_path / 'instructions.ldr')
+
+def test_repair_summary_distinguishes_connected_subassemblies_from_loose_parts():
+    parts = placements(5)
+    for index, part in enumerate(parts):
+        part.part_code = str(index)
+        part.path[-1].model.name = 'crawler.ldr'
+        part.position.x = part.position.z = 0
+    report = flatten.connection_groups(parts, edges((0, 3), (1, 2)))
+    assert report['group_count'] == 3
+    assert [(g['size'], g['occurrence']) for g in report['groups']] == [(2, 0), (2, 1), (1, 4)]
+    assert report['groups'][-1]['section'] == 'crawler.ldr'
+
+def test_axle_receivers_remain_insertable_between_retaining_bushes():
+    parts = placements(4)
+    contacts = [dict(instances=[0, index], status='confirmed', kinds=['axle', 'axle_hole'],
+                     shaft_station=station) for index, station in [(1, -50), (2, 50), (3, 30)]]
+    assert flatten.connected_instruction_order(parts, contacts) == [0, 1, 3, 2]
+    with pytest.raises(flatten.DisconnectedInstructions):
+        flatten.verify_instruction_order([0, 1, 2, 3], contacts, parts)
+
+
+@pytest.mark.parametrize("axis", [(0, -1, 0), (1, 0, 0), (0, 0, -1), (0, 1, 0), (0.6, 0, 0.8)])
+def test_side_mounted_cover_and_face_tile_are_insertable(monkeypatch, axis):
+    import sys
+    from fable_agent import stud_order
+    monkeypatch.setitem(sys.modules, 'stud_order', stud_order)
+    # Two independently mounted arcs, two seam plates and a tile spanning both seams.
+    parts = placements(6)
+    contacts = edges((0, 1), (0, 4)) + [
+        dict(c, axes=[axis, axis]) for c in stud_edges((1, 2), (4, 2), (1, 5), (4, 5), (2, 3), (5, 3))]
+    original = flatten.connected_instruction_order(parts, contacts, {0})
+    order, groups, mounts = flatten.stud_mount_steps(parts, contacts, original, {0})
+    steps = dict(zip(order, flatten.instruction_steps([parts[i] for i in order], groups, mounts)))
+    assert groups == {}
+    assert max(steps[1], steps[4]) < min(steps[2], steps[5])
+    assert max(steps[2], steps[5]) < steps[3]

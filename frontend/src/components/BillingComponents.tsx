@@ -1,7 +1,8 @@
+import { PromoCode } from './PromoCode';
 import { CompatibleBricks } from './CompatibleBricks';
 import { GenerationExamples } from './GenerationExamples';
 import { GENERATION_SUBSCRIPTION_SOURCE } from '../utils/generationSubscription';
-import { PLAN_GENERATIONS, PLAN_DISCOUNTS } from '../utils/planDisplay';
+import { PLAN_GENERATIONS, CREATOR_BRICK_DISCOUNT_PERCENT } from '../utils/planDisplay';
 import { CreditPacks } from './CreditPurchase';
 export { CreditPacks } from './CreditPurchase';
 import { isAppleApp, hasApplePurchases, appleProduct } from '../services/applePurchases';
@@ -36,10 +37,11 @@ export function PlanGrid({ source, paidOnly = false }: { source: string; paidOnl
   const { user } = useAuth();
   const { plans, account, busy, enabled, checkoutAvailable, subscribe, closeUpgrade, appleProducts, restore, retryAccess } = useBilling();
   const apple = isAppleApp();
-  const tester = account?.subscription_provider === 'external_tester';
+  const trial = Boolean(account?.trial_expires_at);
+  const tester = account?.subscription_provider === 'external_tester' && !trial;
   return <><div className={`billing-plan-grid${paidOnly ? ' billing-plan-grid--paid' : ''}`}>
     {plans.filter(plan => plan.key !== 'free').map(plan => {
-      const current = Boolean(user && !(account?.subscription_provider === 'stripe' && account.cancel_at_period_end) && (account?.subscription_provider === 'apple' ? account.apple_plan : account?.plan_key) === plan.key);
+      const current = Boolean(user && !trial && !(account?.subscription_provider === 'stripe' && account.cancel_at_period_end) && (account?.subscription_provider === 'apple' ? account.apple_plan : account?.plan_key) === plan.key);
       const applePrice = appleProducts?.find(p => p.id === appleProduct(plan.key))?.displayPrice;
       const petId = plan.key === 'creator' ? 'nib' : 'pip';
       return <article key={plan.key} className={`billing-plan${plan.key === 'creator' ? ' billing-plan--recommended' : ''}`} aria-label={`${plan.name} plan`}>
@@ -48,11 +50,11 @@ export function PlanGrid({ source, paidOnly = false }: { source: string; paidOnl
         <p className="billing-price"><strong>{apple && plan.monthly_cents ? applePrice ?? '—' : `$${plan.monthly_cents / 100}`}</strong><span>/ month</span></p>
         <div className="billing-credit-allocation"><Coins size={17} aria-hidden="true" /><strong>{plan.credits.toLocaleString()}</strong> credits / month</div>
         <p className="billing-set-estimate">{PLAN_GENERATIONS[plan.key]} LEGO® generations per month</p>
-        <ul className="billing-features">
-          <li className="billing-feature-saving"><Check aria-label="Included" /><span>{PLAN_DISCOUNTS[plan.key]}% off <strong>all</strong> brick purchases</span></li>
-        </ul>
+        {plan.key === 'creator' && <ul className="billing-features">
+          <li className="billing-feature-saving"><Check aria-label="Included" /><span>{CREATOR_BRICK_DISCOUNT_PERCENT}% off <strong>all</strong> brick purchases</span></li>
+        </ul>}
         <button className={`billing-plan-button${plan.key === 'creator' ? ' billing-plan-button--primary' : ''}`} disabled={current || tester || busy || !enabled || !checkoutAvailable || (apple && !applePrice)}
-          onClick={() => void subscribe(plan.key, source)}>{current ? 'Current plan' : tester ? 'Unavailable with tester access' : !enabled ? 'Coming soon' : apple && (!hasApplePurchases() || !applePrice) ? 'Unavailable' : !checkoutAvailable ? 'Unavailable' : busy ? 'Opening…' : 'Select Plan'}</button>
+          onClick={() => void subscribe(plan.key, source)}>{current ? 'Current plan' : tester ? 'Unavailable with tester access' : !enabled ? 'Coming soon' : apple && (!hasApplePurchases() || !applePrice) ? 'Unavailable' : !checkoutAvailable ? 'Unavailable' : busy ? 'Opening…' : trial && plan.key === 'builder' ? 'Continue plan' : 'Select Plan'}</button>
         {current && <Link to="/billing" className="billing-current-link" onClick={() => { posthog.capture('billing_usage_clicked', { source }); closeUpgrade(); }}>View usage & billing <ArrowUpRight size={14} /></Link>}
       </article>;
     })}
@@ -83,7 +85,7 @@ export function CreditNudge() {
   return <div className={`credit-nudge${low ? ' credit-nudge--low' : ''}`}>
     {low && <PetAvatar still />}
     <p>{low ? <><strong>{pet.name}: {account?.credits_remaining === 0 ? 'Ready for our next build?' : `${account?.credits_remaining} credits left.`}</strong> {highest ? 'Buy additional credits to keep building.' : <>Choose a plan to keep creating{account && account.subscription_provider !== 'apple' && new Date(account.period_end).getTime() > Date.now() ? `, or wait for your reset on ${billingDate(account.period_end)}` : ''}.</>}</>
-      : <><strong>More ideas? More bricks.</strong> {isAppleApp() ? 'Monthly subscriptions available through Apple.' : 'Monthly plans from $2.99.'} Basic builds use 2 credits; All parts uses 20. Paid plans also save 10–20% on <CompatibleBricks source="plan_benefit" />.</>}</p>
+      : <><strong>More ideas? More bricks.</strong> {isAppleApp() ? 'Monthly subscriptions available through Apple.' : 'Monthly plans from $2.99.'} All parts builds use 20 credits. The Creator plan saves {CREATOR_BRICK_DISCOUNT_PERCENT}% on <CompatibleBricks source="plan_benefit" />.</>}</p>
     <button type="button" onClick={() => { if (low && highest) { posthog.capture('billing_usage_clicked', { source }); navigate('/billing#credit-packs'); } else openUpgrade(source); }}>{low ? highest ? 'Buy credits' : 'Get more credits' : user ? 'Explore plans' : 'See plans'}<ArrowUpRight size={15} aria-hidden="true" /></button>
     <button type="button" className="credit-nudge-dismiss" aria-label="Dismiss plans banner" onClick={() => { setDismissed(true); posthog.capture('billing_nudge_dismissed', { source, plan_key: account?.plan_key ?? 'guest' }); }}><X size={18} aria-hidden="true" /></button>
   </div>;
@@ -112,7 +114,7 @@ export function BillingOverlays() {
     return () => { document.body.style.overflow = previous; };
   }, [upgradeSource]);
   return <>
-    {upgradeSource && <dialog ref={dialog} className="billing-dialog" aria-labelledby="billing-upgrade-title"
+    {upgradeSource && <dialog ref={dialog} className="billing-dialog billing-plans-dialog" aria-labelledby="billing-upgrade-title"
       onCancel={e => { e.preventDefault(); closeUpgrade(); }} onClose={closeUpgrade}>
       <button className="billing-close" type="button" aria-label="Close plans" onClick={closeUpgrade}><X size={20} /></button>
       <h1 id="billing-upgrade-title" className={subscriptionPrompt ? 'pr-10 text-xl font-bold text-slate-900' : 'sr-only'}>{subscriptionPrompt ? 'Subscribe to generate models' : 'Plans & credits'}</h1>
@@ -120,9 +122,11 @@ export function BillingOverlays() {
       {account && account.plan_key !== 'free' && <div className="billing-dialog-heading"><PetAvatar /><div><MonthlyCreditUsage account={account} /></div></div>}
       {error && (enabled || account) && <p role="alert" className="billing-error">{error}</p>}
       {!enabled && <p role="status" className="billing-launch-notice">Subscription checkout is temporarily unavailable. Please try again shortly.</p>}
+      {account?.trial_expires_at && <p className="billing-trial-notice">Your trial ends on {billingDate(account.trial_expires_at)}.</p>}
       <PlanGrid source={upgradeSource} paidOnly />
       {subscriptionPrompt ? <GenerationExamples onView={closeUpgrade} /> : <CreditPacks source={upgradeSource} />}
       <p className="billing-fine-print">Cancel anytime</p>
+      <PromoCode source={upgradeSource} />
     </dialog>}
     <LoginModal open={loginOpen} onClose={closeLogin} onSuccess={() => { closeLogin(); if (loginSource.current === GENERATION_SUBSCRIPTION_SOURCE) openUpgrade(GENERATION_SUBSCRIPTION_SOURCE); }} redirectTo="/pricing" />
     <PaidFeatureDialog />
@@ -145,8 +149,8 @@ export function GenerationCreditQuote({ allParts, personalSupported = true }: { 
   if (personal && personalSupported && account?.paid_features) return <p className="billing-generation-quote" role="status">Your AI account · No BrickBuilder credits used</p>;
   if (!enabled) return null;
   return <p className="billing-generation-quote" role="status">
-    {allParts ? '20 credits · All parts / AI mesh conversion' : '2 credits · Basic build or edit'}
-    {allParts && account?.paid_features && ` · ${account.monthly_remaining} monthly credits available. Legacy bonuses are for Basic only.`}
+    {allParts ? '20 credits · All parts / AI mesh conversion' : '2 credits · Build or edit'}
+    {allParts && account?.paid_features && ` · ${account.monthly_remaining} monthly credits available. Legacy bonuses cannot be used for this build.`}
     {(!user || account?.paid_features === false) && ' · Subscription required'}
   </p>;
 }

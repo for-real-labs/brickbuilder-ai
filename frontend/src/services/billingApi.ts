@@ -1,3 +1,6 @@
+import { metaClick } from '../utils/metaClick';
+import { googleClick } from '../utils/googleClick';
+import type { CreditPackKey } from '../utils/creditPurchase';
 import { isAppleApp } from './applePurchases';
 import { authenticatedApiFetch } from './apiFetch';
 import { readApiError } from './apiError';
@@ -5,9 +8,14 @@ import { readApiError } from './apiError';
 export type PlanKey = 'free' | 'builder' | 'creator' | 'master';
 export type PaidFeature = 'ldraw' | 'io' | 'instructions';
 export type FeatureAccess = 'loading' | 'unavailable' | 'locked' | 'allowed';
+export interface FailedPayment { amount_due_cents: number; card_declined: boolean }
 export interface CreditPlan { key: PlanKey; name: string; monthly_cents: number; credits: number }
 export interface BillingAccount {
+  payment_status_version?: number | null;
+  trial_expires_at?: string | null;
   purchase_confirmed?: boolean;
+  subscription_checkout_confirmed?: boolean;
+  subscription_transaction_id?: string;
   subscription_provider?: 'apple' | 'stripe' | 'external_tester' | null; apple_remaining?: number; apple_plan?: PlanKey; apple_expires_at?: string;
   plan_key: PlanKey; credits_remaining: number; monthly_credits: number; monthly_remaining: number;
   bonus_remaining: number; bonus_available?: number; available?: boolean; checkout_available?: boolean; period_start: string; period_end: string; subscription_status: string;
@@ -33,14 +41,16 @@ async function request<T>(path: string, body?: object): Promise<T> {
   return response.json();
 }
 export const billingApi = {
+  redeemPromo: (code: string) => request<{ type: 'builder'; account: BillingAccount }>('promo', { code }),
   plans: () => request<{ plans: CreditPlan[]; apple_ready?: boolean; enabled: boolean; ready?: boolean; available?: boolean; checkout_available?: boolean }>('plans'),
+  failedPayment: () => request<FailedPayment | null>('failed-payment'),
   account: () => request<BillingAccount>('account'),
-  creditCheckout: (amount_cents: number) => isAppleApp() ? Promise.reject(new Error('Use Apple purchases in the iOS app.')) : request<{ url: string }>('credits/checkout', { amount_cents }),
+  creditCheckout: (pack_key: CreditPackKey) => isAppleApp() ? Promise.reject(new Error('Use Apple purchases in the iOS app.')) : request<{ session_id: string; client_secret: string }>('credits/checkout', { pack_key, ui_mode: 'elements' }),
   appleCreditPrepare: () => request<{ app_account_token: string }>('apple/credits/prepare', {}),
   applePrepare: () => request<{ app_account_token: string }>('apple/prepare', {}),
   appleSync: (transaction_id: string) => request<BillingAccount>('apple/sync', { transaction_id }),
   checkout: (plan_key: PlanKey) => isAppleApp() ? Promise.reject(new Error('Use Apple subscriptions in the iOS app.')) : request<{ url: string }>('checkout', { plan_key }),
-  planCheckout: (plan_key: PlanKey) => isAppleApp() ? Promise.reject(new Error('Use Apple subscriptions in the iOS app.')) : request<{ session_id: string; client_secret: string } | { url: string }>('checkout', { plan_key, ui_mode: 'elements' }),
+  planCheckout: (plan_key: PlanKey) => isAppleApp() ? Promise.reject(new Error('Use Apple subscriptions in the iOS app.')) : request<{ session_id: string; client_secret: string } | { url: string }>('checkout', { plan_key, ui_mode: 'elements', gclid: googleClick(), meta_click: metaClick() }),
   portal: (action: 'manage' | 'cancel') => request<{ url: string }>('portal', { action }),
   sync: (session_id?: string) => request<BillingAccount>('sync', { session_id }),
 };

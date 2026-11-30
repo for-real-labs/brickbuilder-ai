@@ -8,7 +8,7 @@ from uuid import UUID
 import stripe
 from fastapi import HTTPException
 
-from . import auth
+from . import auth, meta_subscription
 from .database import execute_query
 
 PLANS = (
@@ -138,6 +138,7 @@ def public_wallet(row):
     tester = bool(row.get("external_tester"))
     return {
         "bonus_available": bonus_available,
+        "trial_expires_at": row.get("external_tester_expires_at") if tester else None,
         "plan_key": effective_plan(row), "monthly_credits": row["monthly_credits"],
         "monthly_remaining": remaining, "bonus_remaining": row["bonus_remaining"],
         "credits_remaining": remaining + bonus_available + max(0, row.get("apple_remaining", 0)),
@@ -145,6 +146,7 @@ def public_wallet(row):
         "subscription_provider": "external_tester" if tester else "apple" if apple_active(row) else "stripe" if row.get("stripe_subscription_id") else None,
         "apple_plan": row.get("apple_plan"), "apple_expires_at": row.get("apple_expires_at"),
         "period_start": row["period_start"], "period_end": row["period_end"],
+        "payment_status_version": row.get("sync_version") if row["subscription_status"] in ("past_due", "unpaid") else None,
         "subscription_status": "none" if tester else row["subscription_status"],
         "cancel_at_period_end": not tester and row["cancel_at_period_end"],
         "has_subscription": tester or apple_active(row) or row["subscription_status"] not in ("none", "canceled", "incomplete_expired"),
@@ -223,7 +225,8 @@ def checkout_response(session, ui_mode):
     return {"url": session.url}
 
 
-async def checkout(identity, plan_key, ui_mode="hosted"):
+async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_attribution=None):
+    meta_attribution = meta_attribution or {}
     user_id = account_id(identity)
     await require_enabled()
     if not (await capacity())["checkout_available"]:
@@ -235,7 +238,7 @@ async def checkout(identity, plan_key, ui_mode="hosted"):
         raise HTTPException(409, "Your checkout is already opening. Please try again in a moment.")
     try:
         row = await wallet(user_id)
-        if row.get("external_tester"):
+        if row.get("external_tester") and not row.get("external_tester_expires_at"):
             raise HTTPException(409, "Builder is already included with your tester access.")
         if apple_active(row):
             raise HTTPException(409, "Manage your Apple subscription in App Store subscription settings.")
@@ -279,11 +282,16 @@ async def checkout(identity, plan_key, ui_mode="hosted"):
         opened = await asyncio.to_thread(stripe.checkout.Session.list, customer=customer, status="open", limit=100, **version, api_key=stripe_key())
         for old in opened.data:
             if old.get("mode") == "subscription" and old.get("metadata", {}).get("integration") == BILLING_TAG:
-                if old["metadata"].get("plan_key") == plan_key and old.get("ui_mode", "hosted") == ui_mode:
+                if (old["metadata"].get("plan_key") == plan_key and old.get("ui_mode", "hosted") == ui_mode
+                        and old["metadata"].get("gclid") == gclid
+                        and old["metadata"].get(meta_subscription.FBC) == meta_attribution.get(meta_subscription.FBC)):
                     return checkout_response(old, ui_mode)
                 await asyncio.to_thread(stripe.checkout.Session.expire, old.id, api_key=stripe_key())
         price = await price_for(plan_key)
         metadata = {"brickbuilder_user_id": user_id, "integration": BILLING_TAG, "plan_key": plan_key}
+        if gclid:
+            metadata["gclid"] = gclid
+        metadata.update(meta_attribution)
         redirects = ({"return_url": site_url()+"/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}"}
             if ui_mode == "elements" else {
                 "success_url": site_url()+"/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}",
@@ -308,6 +316,31 @@ def object_id(value):
 def invoice_subscription(invoice):
     return object_id(invoice.get("subscription") or
         (invoice.get("parent") or {}).get("subscription_details", {}).get("subscription"))
+
+
+async def failed_payment(identity):
+    """Only expose display details of the caller's outstanding subscription invoice."""
+    row = await wallet(account_id(identity))
+    customer = row.get("stripe_customer_id")
+    subscription = row.get("stripe_subscription_id")
+    if not customer or not subscription or row["subscription_status"] not in ("past_due", "unpaid"):
+        return None
+    sub = await asyncio.to_thread(stripe.Subscription.retrieve, subscription, api_key=stripe_key())
+    if sub["customer"] != customer or sub.get("livemode") is not live_mode() or not sub.get("latest_invoice"):
+        return None
+    invoice = await asyncio.to_thread(stripe.Invoice.retrieve, object_id(sub["latest_invoice"]),
+        expand=["payments.data.payment.payment_intent"], api_key=stripe_key())
+    if (invoice.get("customer") != customer or invoice_subscription(invoice) != subscription
+            or invoice.get("livemode") is not live_mode() or invoice.get("status") != "open"
+            or not invoice.get("attempted") or invoice.get("currency") != "usd"):
+        return None
+    for payment in (invoice.get("payments") or {}).get("data", []):
+        if payment.get("is_default") and payment.get("status") == "open":
+            intent = (payment.get("payment") or {}).get("payment_intent")
+            if isinstance(intent, dict):
+                error = intent.get("last_payment_error") or {}
+                return {"amount_due_cents": invoice["amount_remaining"], "card_declined": error.get("code") == "card_declined"}
+    return {"amount_due_cents": invoice["amount_remaining"], "card_declined": False}
 
 
 def invoice_price(line):
@@ -356,6 +389,7 @@ async def sync_subscription(subscription_id):
         p_version=version, p_plan=plan["key"], p_start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
         p_end=datetime.fromtimestamp(end, timezone.utc).isoformat(), p_invoice=invoice.id if paid else None,
         p_allowance=plan["credits"] if paid else None)
+    return {"invoice": invoice, "plan": plan, "subscription_metadata": metadata} if paid and sub.status == "active" else None
 
 
 async def sync_checkout(identity, session_id=None):
@@ -370,8 +404,18 @@ async def sync_checkout(identity, session_id=None):
             paid = bool(session.get('payment_intent')) and await credit_packs.reconcile(object_id(session['payment_intent']), user_id)
             return {**await account(identity), "purchase_confirmed": paid}
         subscription_id = object_id(session.get("subscription"))
-        if subscription_id:
-            await sync_subscription(subscription_id)
+        receipt = await sync_subscription(subscription_id) if subscription_id else None
+        if session.get("mode") == "subscription":
+            confirmed = bool(receipt and session.get("status") == "complete"
+                             and session.get("payment_status") in ("paid", "no_payment_required"))
+            result = {**await account(identity), "subscription_checkout_confirmed": confirmed}
+            if confirmed and session.get("payment_status") == "paid":
+                invoice = receipt["invoice"]
+                if (invoice.id == object_id(session.get("invoice"))
+                        and invoice.get("billing_reason") == "subscription_create"
+                        and (invoice.get("amount_paid") or 0) > 0):
+                    result["subscription_transaction_id"] = invoice.id
+            return result
     else:
         row = await wallet(user_id)
         if not row.get("external_tester") and row.get("stripe_subscription_id"):
@@ -397,11 +441,33 @@ async def handle_billing_event(event):
     if event.type.startswith("invoice."):
         subscription_id = invoice_subscription(obj)
         if subscription_id:
-            await sync_subscription(subscription_id)
+            receipt = await sync_subscription(subscription_id)
+            if isinstance(receipt, dict) and event.type == "invoice.paid" and receipt["invoice"]["id"] == obj.id:
+                from .purchase_email import send_plan_confirmation
+                await send_plan_confirmation(receipt)
+                if live_mode():
+                    await meta_subscription.send(receipt, api_key=stripe_key(),
+                        delivery=lambda: client().table("meta_subscription_delivery"))
         return True
     if event.type in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and obj.get("mode") == "subscription":
         subscription_id = object_id(obj.get("subscription"))
         if subscription_id:
-            await sync_subscription(subscription_id)
+            receipt = await sync_subscription(subscription_id)
+            if isinstance(receipt, dict):
+                from .purchase_email import send_plan_confirmation
+                await send_plan_confirmation(receipt)
         return True
     return False
+
+
+async def redeem_promo(identity, code):
+    user_id = account_id(identity)
+    result = await rpc("redeem_promocode", p_user_id=user_id,
+                       p_live=live_mode(), p_code=code.strip().lower())
+    if result == "verification_required":
+        raise HTTPException(403, "Verify your email before redeeming a promo code.")
+    if result == "trial_expired":
+        raise HTTPException(400, "Your Builder trial has ended. Explore plans to keep building.")
+    if result != "builder":
+        raise HTTPException(400, "That promo code is not valid.")
+    return {"type": result, "account": await account(identity)}

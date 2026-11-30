@@ -1,26 +1,32 @@
 import os
 import logging
+import re
 import asyncio
 import json
+import re
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, ValidationInfo, field_validator
 from fastapi import HTTPException
 import stripe
 
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
-from ..utils.authorization import require_generation_access
-from ..utils.imported_kit import fulfillment_csv
+from ..utils.database import execute_query
+from ..utils.supplier_catalog import brickwith_csv
 from .getPrice import GetPriceRequest, GetPriceResponse, get_price
 
 logger = logging.getLogger(__name__)
+INSTRUCTIONS_POSTCARD_CENTS = 399
 
 # Verified against Brickwith's checkout dropdown on 2026-10-09.
 SHIPPING_COUNTRIES = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'shipping_countries.json').read_text())
 SHIPPING_COUNTRY_CODES = {row['code'] for row in SHIPPING_COUNTRIES}
+# Required administrative areas from Google libaddressinput, CC BY 4.0.
+# https://github.com/google/libaddressinput/blob/81eb9628382b07d371d8ea0b11badf7de3857fd5/cpp/src/region_metadata_constants.cc
+SHIPPING_COUNTRIES_REQUIRING_REGION = {row['code'] for row in SHIPPING_COUNTRIES if row.get('requiresRegion')}
 # Stripe's address selector enum omits these ISO regions. New on-page orders
 # supply their address via payment_intent_data.shipping instead of that selector.
 STRIPE_SELECTOR_UNSUPPORTED = {'AS', 'CC', 'CU', 'CX', 'FM', 'HM', 'IR', 'KP', 'MH', 'MP', 'NF', 'PW', 'SY', 'UM', 'VI'}
@@ -32,9 +38,9 @@ class ShippingAddress(BaseModel):
     line1: str = Field(min_length=1, max_length=200)
     line2: Optional[str] = Field(default=None, max_length=200)
     city: str = Field(min_length=1, max_length=200)
-    state: Optional[str] = Field(default=None, max_length=200)
     postal_code: str = Field(min_length=1, max_length=200)
     country: str = Field(min_length=2, max_length=2)
+    state: Optional[str] = Field(default=None, max_length=200, validate_default=True)
 
     @field_validator('country')
     @classmethod
@@ -42,6 +48,14 @@ class ShippingAddress(BaseModel):
         value = value.upper()
         if value not in SHIPPING_COUNTRY_CODES:
             raise ValueError('Unsupported shipping country')
+        return value
+
+
+    @field_validator('state')
+    @classmethod
+    def require_state_for_destination(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get('country') in SHIPPING_COUNTRIES_REQUIRING_REGION and not value:
+            raise ValueError('Enter a state or province for this shipping country')
         return value
 
 
@@ -55,7 +69,7 @@ class CreateCheckoutSessionRequest(BaseModel):
     name: Optional[str] = Field(default="BrickBuilder Model Kit", max_length=250)
     # Retained for older clients. The charged price is calculated on the server.
     priceCents: Optional[int] = Field(default=None, gt=0)
-    quantity: int = Field(default=1, ge=1, le=1)
+    quantity: int = Field(default=1, ge=1, le=99, strict=True)
     generationId: Optional[str] = Field(default=None, max_length=100)
     brickowlCartId: Optional[str] = Field(default=None, max_length=100)
     uiMode: Literal["hosted", "custom", "embedded", "elements"] = "hosted"
@@ -63,6 +77,8 @@ class CreateCheckoutSessionRequest(BaseModel):
     shipInstructionsPostcard: StrictBool = False
     petId: Optional[Literal["pip", "nib", "clik"]] = None
     shippingAddress: Optional[ShippingContact] = None
+    # Validate in the handler so a 422 response cannot echo the submitted ID.
+    argentinaTaxId: Any = Field(default=None, repr=False, exclude=True)
 
 
 class CreateCheckoutSessionResponse(BaseModel):
@@ -71,6 +87,7 @@ class CreateCheckoutSessionResponse(BaseModel):
     client_secret: Optional[str] = None
     price_data: Optional[GetPriceResponse] = None
     shipping_address_provided: bool = False
+    argentina_tax_id_saved: bool = False
 
 
 def checkout_price_cents(quote: GetPriceResponse) -> int:
@@ -78,6 +95,15 @@ def checkout_price_cents(quote: GetPriceResponse) -> int:
     if quote.order_pricing is None or quote.order_pricing.total_cents <= 0:
         raise HTTPException(400, "Kit pricing is unavailable")
     return quote.order_pricing.total_cents
+
+
+def argentina_customs_id(request: CreateCheckoutSessionRequest, country: str) -> str | None:
+    if country != 'AR':
+        return None
+    value = request.argentinaTaxId
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{11}|[0-9]{2}-[0-9]{8}-[0-9]', value):
+        raise HTTPException(400, "Enter the recipient's 11-digit CUIT or CUIL.")
+    return value.replace('-', '')
 
 
 async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_info: dict):
@@ -90,35 +116,34 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             raise HTTPException(status_code=500, detail="Payment configuration is unavailable")
         if not request.generationId:
             raise HTTPException(status_code=400, detail="Generation ID is required")
+        country = request.shippingAddress.address.country if request.shippingAddress else "US"
+        customs_id = argentina_customs_id(request, country)
         generation = await generation_storage.get_generation(request.generationId)
         if not generation:
             raise HTTPException(status_code=404, detail="Generation not found")
-        require_generation_access(generation, auth_info, allow_community=True)
+        # Any visitor may buy a completed model; publishing remains owner-only.
         imported = generation.get("endpoint") == "uploadLdraw"
         if generation.get("status") != "completed":
             raise HTTPException(status_code=400, detail="Only completed models can be ordered")
         parts_list_csv_url = generation.get("parts_list_csv_url")
         if not parts_list_csv_url and not imported:
             raise HTTPException(status_code=400, detail="Kit parts list is unavailable")
-        quote = await get_price(GetPriceRequest(generation_id=request.generationId,
-            shipping_country=request.shippingAddress.address.country if request.shippingAddress else "US"), auth_info)
+        quote = await get_price(GetPriceRequest(generation_id=request.generationId, quantity=request.quantity,
+            shipping_country=country), auth_info)
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
-        amount = checkout_price_cents(quote)
-        if imported:
-            # Pin the exact BOM that was priced, rather than using any existing
-            # artifact attached to the original import.
-            inventory = {(item.part_id.removesuffix('.dat'), item.color_id): item.quantity
-                         for item in quote.parts_breakdown}
-            if not inventory:
-                raise HTTPException(409, "Kit parts list is unavailable.")
-            csv = fulfillment_csv(inventory)
-            checksum = sha256(csv.encode()).hexdigest()
-            parts_list_csv_url = await generation_storage.store_order_parts_snapshot(request.generationId, checksum, csv)
+        postcard_cents = INSTRUCTIONS_POSTCARD_CENTS if request.shipInstructionsPostcard else 0
+        amount = checkout_price_cents(quote) + postcard_cents
+        if not quote.parts_breakdown:
+            raise HTTPException(409, "Kit parts list is unavailable.")
+        csv = brickwith_csv((item.part_id, item.color_id, item.sku, item.quantity) for item in quote.parts_breakdown)
+        checksum = sha256(csv.encode()).hexdigest()
+        parts_list_csv_url = await generation_storage.store_order_parts_snapshot(request.generationId, checksum, csv)
         pricing = quote.order_pricing
         track_api_call(endpoint="/create-checkout-session", user_id=user_email,
                        request_data={"generationId": request.generationId, "uiMode": request.uiMode, "priceCents": amount})
         metadata = {"generationId": request.generationId, "partsListCsvUrl": parts_list_csv_url,
+                    "quantity": str(request.quantity),
                     "shipInstructionsPostcard": str(request.shipInstructionsPostcard).lower()}
         if request.petId:
             metadata["petId"] = request.petId
@@ -132,7 +157,8 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         params = {
             "line_items": [{"price_data": {
                 "currency": "usd",
-                "product_data": {"name": generation.get('name') or 'Custom brick model'},
+                "product_data": {"name": (generation.get('name') or 'Custom brick model') +
+                    (f" (×{request.quantity} kits)" if request.quantity > 1 else "")},
                 "unit_amount": pricing.parts_cents,
             }, "quantity": 1}],
             "shipping_options": [{"shipping_rate_data": {
@@ -145,6 +171,12 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             "metadata": metadata,
             "phone_number_collection": {"enabled": False},
         }
+        if postcard_cents:
+            params["line_items"].append({"price_data": {
+                "currency": "usd",
+                "product_data": {"name": "Instructions postcard"},
+                "unit_amount": postcard_cents,
+            }, "quantity": 1})
         shipping_address_provided = request.shippingAddress is not None
         if shipping_address_provided:
             params.pop('shipping_address_collection')
@@ -165,15 +197,28 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             if request.customerEmail:
                 params["customer_email"] = str(request.customerEmail)
         session = await asyncio.to_thread(stripe.checkout.Session.create, **params, api_key=stripe_key)
+        if customs_id:
+            await execute_query(generation_storage.client.table('order_customs_ids').insert({
+                'stripe_session_id': session.id,
+                'argentina_tax_id': customs_id,
+            }))
         return CreateCheckoutSessionResponse(
             session_id=session.id, checkout_url=session.url,
             client_secret=session.client_secret if request.uiMode != "hosted" else None,
             price_data=quote, shipping_address_provided=shipping_address_provided,
+            argentina_tax_id_saved=customs_id is not None,
         )
     except HTTPException:
         raise
     except Exception as error:
-        logger.error("Failed to create checkout session (%s)", type(error).__name__)
+        # Stripe exceptions may carry customer/payment data; log only diagnostic identifiers.
+        def diagnostic_token(field):
+            value = getattr(error, field, None)
+            return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,99}", value) else None
+
+        logger.error("Checkout creation failed: generation=%s type=%s code=%s param=%s stripe_request=%s",
+                     request.generationId, type(error).__name__, diagnostic_token('code'),
+                     diagnostic_token('param'), diagnostic_token('request_id'))
         track_error(error_type=type(error).__name__, error_message="Failed to create checkout session",
                     endpoint="/create-checkout-session", user_id=user_email)
         raise HTTPException(status_code=500, detail="Failed to create checkout session") from error

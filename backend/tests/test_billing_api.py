@@ -93,6 +93,39 @@ def test_foreign_checkout_cannot_be_synced(monkeypatch,identity):
     sync.assert_not_called()
 
 
+@pytest.mark.parametrize('change, confirmed, converted', [
+    (None, True, True), ('open_session', False, False), ('unpaid_session', False, False),
+    ('unpaid_invoice', False, False), ('free_invoice', True, False),
+    ('renewal', True, False), ('different_invoice', True, False),
+])
+def test_checkout_conversion_requires_the_first_paid_subscription_invoice(
+        monkeypatch, identity, subscription, change, confirmed, converted):
+    session = obj({
+        'client_reference_id': identity['user_id'], 'metadata': {'integration': billing.BILLING_TAG},
+        'livemode': False, 'mode': 'subscription', 'subscription': subscription.id,
+        'status': 'complete', 'payment_status': 'paid', 'invoice': subscription.latest_invoice.id,
+    })
+    invoice = subscription.latest_invoice
+    invoice.billing_reason = 'subscription_create'
+    invoice.amount_paid = 299
+    if change == 'open_session': session.status = 'open'
+    if change == 'unpaid_session': session.payment_status = 'unpaid'
+    if change == 'unpaid_invoice': invoice.status = 'open'
+    if change == 'free_invoice': invoice.amount_paid = 0
+    if change == 'renewal': invoice.billing_reason = 'subscription_cycle'
+    if change == 'different_invoice': session.invoice = 'in_other'
+
+    monkeypatch.setattr(billing.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
+    monkeypatch.setattr(billing.stripe.Subscription, 'retrieve', Mock(return_value=subscription))
+    monkeypatch.setattr(billing, 'wallet', AsyncMock(return_value={'stripe_customer_id': subscription.customer}))
+    monkeypatch.setattr(billing, 'rpc', AsyncMock())
+    monkeypatch.setattr(billing, 'account', AsyncMock(return_value={'has_subscription': True}))
+
+    result = asyncio.run(billing.sync_checkout(identity, 'cs_test'))
+    assert result['subscription_checkout_confirmed'] is confirmed
+    assert result.get('subscription_transaction_id') == (invoice.id if converted else None)
+
+
 def test_duplicate_checkout_requests_are_rejected_before_stripe(monkeypatch,identity):
     monkeypatch.setattr(billing,'require_enabled',AsyncMock())
     monkeypatch.setattr(billing,'capacity',AsyncMock(return_value={'checkout_available':True}))
@@ -397,6 +430,8 @@ def test_external_tester_gets_builder_without_creating_a_stripe_customer(monkeyp
     public = billing.public_wallet(row)
     assert (public['plan_key'], public['subscription_provider']) == ('builder', 'external_tester')
     assert public['has_subscription']
+    assert public['trial_expires_at'] is None
+    assert billing.public_wallet({**row, 'external_tester_expires_at': '2099-01-01T00:00:00Z'})['trial_expires_at'] == '2099-01-01T00:00:00Z'
 
     monkeypatch.setattr(billing, 'require_enabled', AsyncMock())
     monkeypatch.setattr(billing, 'capacity', AsyncMock(return_value={'checkout_available': True}))
@@ -458,3 +493,64 @@ def test_expired_cancelled_subscription_starts_normal_checkout(plan_checkout, mo
     asyncio.run(billing.checkout(identity, 'builder', 'elements'))
     assert plan_checkout.call_args.kwargs['subscription_data'] == {'metadata': {
         'brickbuilder_user_id': identity['user_id'], 'integration': billing.BILLING_TAG, 'plan_key': 'builder'}}
+
+
+def test_promo_uses_authenticated_owner_and_server_mode(monkeypatch, identity):
+    monkeypatch.setattr(billing, 'account', AsyncMock(return_value={'plan_key': 'builder'}))
+    redeem = AsyncMock(return_value='builder')
+    monkeypatch.setattr(billing, 'rpc', redeem)
+    assert asyncio.run(billing.redeem_promo(identity, ' FRIDAY13 ')) == {'type': 'builder', 'account': {'plan_key': 'builder'}}
+    redeem.assert_awaited_once_with('redeem_promocode', p_user_id=identity['user_id'], p_live=False, p_code='friday13')
+    redeem.reset_mock()
+    with pytest.raises(HTTPException):
+        asyncio.run(billing.redeem_promo({}, 'friday13'))
+    redeem.assert_not_awaited()
+
+
+@pytest.mark.parametrize('result,status', [('verification_required',403), ('invalid_code',400), ('trial_expired',400)])
+def test_promo_errors(monkeypatch, identity, result, status):
+    monkeypatch.setattr(billing, 'rpc', AsyncMock(return_value=result))
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(billing.redeem_promo(identity, 'code'))
+    assert error.value.status_code == status
+
+
+def test_promo_request_rejects_owner_override_and_oversized_codes():
+    from src.requests.billing import PromoRequest
+    for value in ({'code':''}, {'code':'a'*101}, {'code':'friday13','user_id':'someone-else'}):
+        with pytest.raises(ValidationError):
+            PromoRequest(**value)
+
+
+def test_trial_can_continue_in_paid_checkout(plan_checkout, monkeypatch, identity):
+    monkeypatch.setattr(billing, 'wallet', AsyncMock(return_value={
+        'stripe_customer_id': 'cus_owner', 'external_tester': True,
+        'external_tester_expires_at': '2099-01-01T00:00:00Z'}))
+    assert asyncio.run(billing.checkout(identity, 'builder', 'elements'))['client_secret'] == 'cs_secret'
+    assert plan_checkout.call_args.kwargs['mode'] == 'subscription'
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("declined", {"amount_due_cents": 1999, "card_declined": True}),
+    ("other_error", {"amount_due_cents": 1999, "card_declined": False}),
+    ("active", None), ("other_customer", None), ("other_invoice", None), ("paid", None),
+])
+def test_failed_payment_only_exposes_owners_open_invoice(monkeypatch, identity, subscription, case, expected):
+    row = {"subscription_status": "active" if case == "active" else "past_due",
+           "stripe_customer_id": "cus_test", "stripe_subscription_id": "sub_test"}
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value=row))
+    invoice = subscription.latest_invoice
+    invoice.update({"amount_remaining": 1999, "attempted": True, "currency": "usd", "customer": "cus_test",
+                    "status": "paid" if case == "paid" else "open",
+                    "payments": {"data": [{"is_default": True, "status": "open", "payment": {"payment_intent": {
+                        "last_payment_error": {"code": "processing_error" if case == "other_error" else "card_declined"}}}}]}})
+    if case == "other_customer":
+        subscription.customer = "cus_other"
+    if case == "other_invoice":
+        invoice.parent.subscription_details.subscription = "sub_other"
+    retrieve = Mock(return_value=subscription)
+    monkeypatch.setattr(billing.stripe.Subscription, "retrieve", retrieve)
+    monkeypatch.setattr(billing.stripe.Invoice, "retrieve", Mock(return_value=invoice))
+    assert asyncio.run(billing.failed_payment(identity)) == expected
+    if case == "active":
+        retrieve.assert_not_called()

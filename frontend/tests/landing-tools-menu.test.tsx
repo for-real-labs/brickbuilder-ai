@@ -1,9 +1,12 @@
+const scannerAuth = vi.hoisted(() => ({ user: null as null | { id: string; email: string } }));
+vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => scannerAuth }));
 vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => ({ featureAccess: 'allowed', getFeatureAccess: () => 'allowed', requireFeature: () => true, enabled: false, openUpgrade: vi.fn(), retryAccess: vi.fn() }) }));
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
+import { PhotoScannerApi } from '../src/services/photoScannerApi';
 import { LandingToolsMenu, type LandingToolsHandle } from '../src/components/LandingToolsMenu';
 import * as exports from '../src/utils/modelExport';
 import type { LandingModel } from '../src/hooks/useLandingModel';
@@ -47,6 +50,14 @@ it.each([['ldraw', 'Download LDraw'], ['io', 'Download IO'], ['csv', 'Download p
   expect(download).toHaveBeenCalledWith(model.content, 'Castle', format);
   expect(posthog.capture).toHaveBeenCalledWith('landing_model_export_clicked', expect.objectContaining({ generation_id: 'castle', format }));
   expect(host.querySelector('ul[aria-label="Tools"]')).toBeNull();
+});
+
+it.each([['ldraw', 'Download LDraw'], ['io', 'Download IO']] as const)('exports %s from the original model when available', (format, label) => {
+  const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
+  const source = '0 Original LDraw model';
+  mount({ ...model, generation: { ...model.generation, ldr_content: source } });
+  act(() => button('Tools').click()); act(() => button('Export').click()); act(() => button(label).click());
+  expect(download).toHaveBeenCalledWith(source, 'Castle', format);
 });
 
 it('disables downloads without a finished model and shows recoverable export errors', () => {
@@ -119,3 +130,36 @@ it('opens the selected model in Studio from Tools and disables it during generat
   mount(null);
   expect(button('Edit in BrickBuilder Studio')).toBeUndefined();
 });
+
+vi.mock('../src/utils/objectExport', () => ({ downloadObject: vi.fn() }));
+it.each([['obj', 'Download OBJ'], ['glb', 'Download GLB'], ['stl', 'Download STL'], ['stl-parts', 'Download separate STL parts (ZIP)']] as const)('exports %s in the 3D objects section', async (format, label) => {
+  const { downloadObject } = await import('../src/utils/objectExport');
+  mount(); act(() => button('Tools').click()); act(() => button('Export').click());
+  expect(host.textContent).not.toContain('3D objects');
+  expect(button('Download OBJ').closest('li')?.className).toContain('border-t');
+  await act(async () => button(label).click());
+  expect(downloadObject).toHaveBeenCalledWith(model.content, 'Castle', format);
+  expect(posthog.capture).toHaveBeenCalledWith('landing_model_export_clicked', expect.objectContaining({ format }));
+});
+
+it('shows asynchronous 3D export errors and allows retrying', async () => {
+  const { downloadObject } = await import('../src/utils/objectExport');
+  vi.mocked(downloadObject).mockRejectedValueOnce(new Error('Missing geometry'));
+  mount(); act(() => button('Tools').click()); act(() => button('Export').click());
+  await act(async () => button('Download STL').click());
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Missing geometry');
+  expect(button('Download STL').disabled).toBe(false);
+});
+
+ it('shows Photo Scanner only after the server approves the account', async () => {
+  const check = vi.spyOn(PhotoScannerApi, 'access').mockResolvedValue({ allowed: false });
+  scannerAuth.user = { id: 'other', email: 'someone@example.com' };
+  await act(async () => { mount(); }); act(() => button('Tools').click());
+  expect(host.querySelector('a[href="/photo-scanner"]')).toBeNull();
+  check.mockResolvedValue({ allowed: true });
+  scannerAuth.user = { id: 'approved', email: 'approved@example.com' };
+  await act(async () => { mount(); });
+  expect(host.querySelector('a[href="/photo-scanner"]')?.textContent).toBe('Photo Scanner');
+  expect(host.querySelector('ul[aria-label="Tools"] > li')?.textContent).toBe('Photo Scanner');
+  scannerAuth.user = null;
+ });

@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.authorization import require_generation_access
+from ..utils.building_agents import in_process_agent
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
 
@@ -21,8 +22,10 @@ class GetGenerationResponse(BaseModel):
     version: int = 1
     previous_completed_generation_id: Optional[str] = None
     endpoint: Optional[str] = None
+    building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
     mode: GenerationMode = 'basic_bricks'
+    max_parts: Optional[int] = None
     input_type: Optional[str] = None
     generation_id: str
     status: str  # "started", "queued", "processing", "ldr_processing", "completed", "failed"
@@ -44,7 +47,7 @@ class GetGenerationResponse(BaseModel):
     error_message: Optional[str] = None  # Only when failed
 
 
-async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetGenerationResponse:
+async def get_generation(request: GetGenerationRequest, auth_info: dict, *, instruction_access: bool = False) -> GetGenerationResponse:
     """
     Get generation status and data by generation ID.
     
@@ -69,14 +72,15 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetG
     try:
 
         # Get the generation record
-        generation = await generation_storage.get_generation(request.generation_id)
+        generation = await (generation_storage.get_generation(request.generation_id, include_deleted=True)
+                            if instruction_access else generation_storage.get_generation(request.generation_id))
         if not generation:
             raise HTTPException(status_code=404, detail=f"Generation {request.generation_id} not found")
 
         # Sharing a finished model must not grant access to its owner's live
-        # output, generation history, or editing/claiming permissions. Keep this
+        # output, generation history, or permissions to modify the original. Keep this
         # exception on the model-read endpoint instead of the shared auth helper.
-        if generation.get("status") != "completed" or generation.get("endpoint") == "uploadLdraw":
+        if generation.get("status") != "completed":
             require_generation_access(generation, auth_info)
 
         # Extract fields
@@ -104,10 +108,12 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetG
 
         # Build response based on status
         response = GetGenerationResponse(
+            max_parts=generation.get("max_parts"),
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
+            building_agent=in_process_agent(generation.get("model_used_3d")),
             orderable=generation.get("endpoint") != "uploadLdraw",
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
             input_type=generation.get("input_type"),

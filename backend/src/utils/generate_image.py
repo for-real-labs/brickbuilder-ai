@@ -259,7 +259,12 @@ async def generate_image_from_text(prompt: str, model: str, status_callback: Opt
     return original_image_url, processed_image_url, enhanced_prompt
 
 
-def generate_image_from_image(image_input: str, is_base64: bool = False, edit_prompt: str = None, model_option: str = "a", prompt_option: str = "a", status_callback: Optional[Callable[[str], None]] = None) -> tuple[str, str, str]:
+def generate_image_from_image(
+    image_input: str, is_base64: bool = False, edit_prompt: str = None,
+    model_option: str = "a", prompt_option: str = "a",
+    status_callback: Optional[Callable[[str], None]] = None, *,
+    additional_image_urls: tuple[str, ...] = (),
+) -> tuple[str, str, str]:
     """
     Generate an edited image from an existing image using the fal.ai nano banana edit endpoint.
     Resizes the image to 700px height while maintaining aspect ratio and applies low-poly 3D videogame style.
@@ -355,13 +360,16 @@ def generate_image_from_image(image_input: str, is_base64: bool = False, edit_pr
         else:
             prompt = f"Detect the main subject in this image. {prompt_enhancement_base}"
         
+        if additional_image_urls:
+            prompt = f"Use all of the reference photos together as different views of the same subject. {prompt}"
+
         logger.info(f"Submitting image to nano banana edit API with prompt: {prompt}")
         
         result = get_fal_client().subscribe(
             "fal-ai/nano-banana/edit",
             arguments={
                 "prompt": prompt,
-                "image_urls": [resized_image_url]
+                "image_urls": [resized_image_url, *additional_image_urls]
             },
             with_logs=True,
             on_queue_update=on_queue_update,
@@ -618,6 +626,7 @@ async def generate_image_from_image_streaming(
     model_option: str = "a",
     prompt_option: str = "a",
     edit_prompt: Optional[str] = None,
+    additional_image_urls: tuple[str, ...] = (),
 ) -> Tuple[str, str, str]:
     """
     Streaming version of generate_image_from_image that sends SSE events
@@ -657,8 +666,7 @@ async def generate_image_from_image_streaming(
             loop,
         )
 
-    resized_original_url, edited_image_url, prompt_enhancement = await loop.run_in_executor(
-        None,
+    resized_original_url, edited_image_url, prompt_enhancement = await asyncio.to_thread(
         generate_image_from_image,
         image_url,
         is_base64,
@@ -666,6 +674,7 @@ async def generate_image_from_image_streaming(
         model_option,
         prompt_option,
         status_callback,
+        additional_image_urls=additional_image_urls,
     )
 
     await queue.put(

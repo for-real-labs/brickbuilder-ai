@@ -7,12 +7,17 @@ import stripe
 from fastapi import HTTPException
 from . import billing
 
-PACKS = {
+LEGACY_PACKS = {
     'builder': {'key': 'builder', 'credits': 800, 'cents': 1080},
     'creator': {'key': 'creator', 'credits': 1500, 'cents': 2280},
 }
+PACKS = {
+    '100': {'key': '100', 'credits': 100, 'cents': 199},
+    '600': {'key': '600', 'credits': 600, 'cents': 999},
+}
+PURCHASE_PACKS = {**LEGACY_PACKS, **PACKS}
 TAG = 'brickbuilder_credit_pack_v1'
-APPLE_PRODUCTS = {f'ai.brickbuilder.app.credits.{p["credits"]}': p for p in PACKS.values()}
+APPLE_PRODUCTS = {f'ai.brickbuilder.app.credits.{p["credits"]}': p for p in PURCHASE_PACKS.values()}
 
 
 MIN_CENTS = 50
@@ -35,28 +40,32 @@ async def require_subscriber(owner):
     return row
 
 
-async def checkout(identity, amount_cents):
+async def checkout(identity, pack_key, ui_mode="hosted"):
     owner = billing.account_id(identity)
     await billing.require_enabled()
-    row = await require_subscriber(owner)
-    plan = billing.effective_plan(row)
-    rate_key = 'builder' if plan == 'builder' else 'creator'
-    pack = quote(amount_cents, rate_key)
+    await require_subscriber(owner)
+    pack = PACKS.get(pack_key)
+    if not pack:
+        raise HTTPException(400, 'Choose a credit pack.')
     if not (await billing.capacity())['checkout_available']:
         raise HTTPException(503, 'Credit purchases are temporarily unavailable.')
-    metadata = {'integration': TAG, 'brickbuilder_user_id': owner, 'pack_key': 'custom',
-                'amount_cents': str(amount_cents), 'rate_key': rate_key, 'pricing_version': 'monthly_v4'}
+    metadata = {'integration': TAG, 'brickbuilder_user_id': owner, 'pack_key': pack_key}
+    elements = ui_mode == 'elements'
+    redirects = ({'return_url': billing.site_url()+'/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}'}
+        if elements else {'success_url': billing.site_url()+'/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}',
+                          'cancel_url': billing.site_url()+'/billing'})
     session = await asyncio.to_thread(stripe.checkout.Session.create,
-        mode='payment', client_reference_id=owner, payment_method_types=['card'],
+        mode='payment', ui_mode=ui_mode, client_reference_id=owner,
+        **({'allowed_payment_method_types': ['card'], 'stripe_version': '2026-09-30.endive'} if elements else {'payment_method_types': ['card']}),
+        **({'customer_email': identity['user_email']} if identity.get('user_email') else {}),
         line_items=[{'price_data': {'currency': 'usd', 'unit_amount': pack['cents'],
             'product_data': {'name': f'BrickBuilder {pack["credits"]} credits'}}, 'quantity': 1}],
         metadata=metadata, payment_intent_data={'metadata': metadata},
-        success_url=billing.site_url()+'/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}',
-        cancel_url=billing.site_url()+'/billing', api_key=billing.stripe_key())
-    return {'url': session.url}
+        **redirects, expires_at=int(time.time())+1800, api_key=billing.stripe_key())
+    return billing.checkout_response(session, ui_mode)
 
 
-async def reconcile(payment_id, owner=None):
+async def reconcile(payment_id, owner=None, *, confirmation_email=None):
     version = time.time_ns() // 1000000
     payment = await asyncio.to_thread(stripe.PaymentIntent.retrieve, payment_id,
         expand=['latest_charge'], api_key=billing.stripe_key())
@@ -66,7 +75,7 @@ async def reconcile(payment_id, owner=None):
     user = str(UUID(meta['brickbuilder_user_id']))
     if owner and user != owner:
         raise HTTPException(403, 'This purchase belongs to another account.')
-    pack = PACKS.get(meta.get('pack_key'))
+    pack = PURCHASE_PACKS.get(meta.get('pack_key'))
     if meta.get('pack_key') == 'custom':
         if meta.get('pricing_version') != 'monthly_v4':
             raise ValueError('Invalid credit pricing version')
@@ -86,6 +95,11 @@ async def reconcile(payment_id, owner=None):
     await billing.rpc('billing_apply_credit_pack', p_user_id=user, p_live=billing.live_mode(),
         p_transaction='stripe:'+payment.id, p_pack=meta['pack_key'], p_version=version,
         p_granted=remaining)
+    if confirmation_email is not None and not refunded and not disputed:
+        from .purchase_email import send_confirmation
+        await send_confirmation(stripe.PaymentIntent, payment, confirmation_email,
+            api_key=billing.stripe_key(), kind='credits', label=f"{pack['credits']:,} credits",
+            credits=pack['credits'], amount_cents=payment['amount'])
     return True
 
 
@@ -94,8 +108,15 @@ async def event(event):
     if event.type.startswith('checkout.session.') and (obj.get('metadata') or {}).get('integration') == TAG:
         if event.get('livemode') is not billing.live_mode():
             raise ValueError('Credit payment mode mismatch')
-        if obj.get('payment_intent'):
-            await reconcile(billing.object_id(obj['payment_intent']))
+        if event.type in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
+            session = await asyncio.to_thread(stripe.checkout.Session.retrieve, obj.id, api_key=billing.stripe_key())
+            if (session.get('livemode') is not billing.live_mode() or
+                    (session.get('metadata') or {}).get('integration') != TAG):
+                raise ValueError('Credit checkout identity or mode mismatch')
+            if session.get('payment_intent'):
+                email = (session.get('customer_details') or {}).get('email') or session.get('customer_email') or ''
+                await reconcile(billing.object_id(session['payment_intent']),
+                    session.get('client_reference_id'), confirmation_email=email)
         return True
     if event.type in ('charge.refunded', 'charge.dispute.created', 'charge.dispute.closed'):
         payment = billing.object_id(obj.get('payment_intent'))
