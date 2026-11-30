@@ -90,7 +90,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
           } catch (error) { if (signal.aborted) throw error; }
         }
         if (!content && generation.ldr_content) {
-          const converted = await LdrToMpdApiService.convertLdrToMpd(generation.ldr_content, generation.name || generation.prompt || 'My model', authToken);
+          const converted = await LdrToMpdApiService.convertLdrToMpd(generation.ldr_content, generation.name || generation.prompt || 'My model', authToken, signal);
           content = converted.mpd_content;
         }
         if (signal.aborted || revision.current !== currentRevision) return;

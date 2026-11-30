@@ -5,7 +5,7 @@ import { attachGenerationDrag } from '../utils/generationDrag';
 import { getBrickCollisionGroups } from '../utils/brickPhysics';
 import { createGenerationDropLoop, GENERATION_DROP_POOL_SIZE } from '../utils/generationDrops';
 import { observeElementSize } from '../utils/observeElementSize';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -19,6 +19,8 @@ import { disposeLDrawScene, instantiateLDraw, planLDrawInstances } from '../util
 import { createBaseplateStuds } from '../utils/baseplateStuds';
 import { buildDioramaStage, createDioramaLighting, fitDioramaCamera, getDioramaViewDistance, getDioramaViewBounds, updateDioramaFog, prepareDioramaBricks, DIORAMA_BACKGROUND } from '../utils/dioramaPresentation';
 import { createDioramaEffects } from '../utils/dioramaEffects';
+import { ViewerLoading } from './ViewerLoading';
+import { createInstructionStepAppearance } from '../utils/instructionStepAppearance';
 import { createInstructionPartPicker, type InstructionPartHover } from '../utils/instructionPartPicking';
 
 // Build a simple stylized room with a table, sized to fit the model.
@@ -467,124 +469,6 @@ const captureScreenshots = (
   controls.update();
   
   callback({ angle1, angle2 });
-};
-
-// Function to add outline effect to new parts
-const addOutlineToNewParts = async (mainModel: THREE.Group, newPartsContent: string, scene: THREE.Scene) => {
-  try {
-    const loader = new LDrawLoader();
-    loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-    loader.smoothNormals = false;
-
-    // Create blob URL for new parts content
-    const blob = new Blob([newPartsContent], { type: 'text/plain' });
-    const objectUrl = URL.createObjectURL(blob);
-
-    // Load the new parts model to identify which parts to highlight
-    loader.load(
-      objectUrl,
-      (newPartsModel: THREE.Group) => {
-        // Create outline material - bright blue for high visibility
-        const outlineMaterial = new THREE.MeshBasicMaterial({
-          color: 0x0080ff, // Bright blue outline for maximum visibility
-          side: THREE.BackSide,
-          transparent: false,
-        });
-
-        // Collect all meshes from the new parts model with their world positions
-        const newPartsMeshes: Array<{mesh: THREE.Mesh, worldPosition: THREE.Vector3}> = [];
-        
-        newPartsModel.rotation.x = Math.PI; // Match main model rotation
-        newPartsModel.updateMatrixWorld(true);
-        
-        newPartsModel.traverse((obj) => {
-          if (obj.type === 'Mesh') {
-            const mesh = obj as THREE.Mesh;
-            const worldPosition = new THREE.Vector3();
-            mesh.getWorldPosition(worldPosition);
-            newPartsMeshes.push({ mesh, worldPosition });
-          }
-        });
-
-        // Find matching meshes in main model and add outlines
-        mainModel.traverse((obj) => {
-          if (obj.type === 'Mesh') {
-            const mainMesh = obj as THREE.Mesh;
-            const mainWorldPosition = new THREE.Vector3();
-            mainMesh.getWorldPosition(mainWorldPosition);
-            
-            // Check if this mesh corresponds to a new part (by comparing positions)
-            const matchingNewPart = newPartsMeshes.find(newPart => 
-              newPart.worldPosition.distanceTo(mainWorldPosition) < 5 // Small tolerance for position matching
-            );
-            
-            if (matchingNewPart) {
-              // Create outline for this mesh
-              try {
-                const outlineGeometry = mainMesh.geometry.clone();
-                const outlineMesh = new THREE.Mesh(outlineGeometry, outlineMaterial);
-                outlineMesh.userData.instructionOutline = true;
-                
-                // Copy all transforms from original mesh
-                outlineMesh.position.copy(mainMesh.position);
-                outlineMesh.rotation.copy(mainMesh.rotation);
-                outlineMesh.scale.copy(mainMesh.scale);
-                outlineMesh.quaternion.copy(mainMesh.quaternion);
-                outlineMesh.matrix.copy(mainMesh.matrix);
-                outlineMesh.matrixWorld.copy(mainMesh.matrixWorld);
-                
-                // Scale larger for more prominent outline effect
-                outlineMesh.scale.multiplyScalar(1.08);
-                
-                // Add outline to the same parent
-                if (mainMesh.parent) {
-                  mainMesh.parent.add(outlineMesh);
-                }
-              } catch (error) {
-                console.warn('Failed to create outline for mesh:', error);
-              }
-            } else {
-              // This is not a new part, so reduce its opacity and make it grey
-              if (mainMesh.material) {
-                // Clone and modify materials to avoid affecting other meshes
-                if (Array.isArray(mainMesh.material)) {
-                  mainMesh.material = mainMesh.material.map((mat: THREE.Material) => {
-                    const clonedMat = mat.clone();
-                    clonedMat.transparent = true;
-                    clonedMat.opacity = 0.7;
-                    if ('color' in clonedMat) {
-                      (clonedMat as any).color.setHex(0x888888); // Grey color
-                    }
-                    clonedMat.needsUpdate = true;
-                    return clonedMat;
-                  });
-                } else {
-                  const clonedMat = mainMesh.material.clone();
-                  clonedMat.transparent = true;
-                  clonedMat.opacity = 0.7;
-                  if ('color' in clonedMat) {
-                    (clonedMat as any).color.setHex(0x888888); // Grey color
-                  }
-                  clonedMat.needsUpdate = true;
-                  mainMesh.material = clonedMat;
-                }
-              }
-            }
-          }
-        });
-
-        // Clean up
-        URL.revokeObjectURL(objectUrl);
-      },
-      undefined,
-      (error) => {
-        console.error('Failed to load new parts for outlining:', error);
-        URL.revokeObjectURL(objectUrl);
-      }
-    );
-  } catch (error) {
-    console.error('Error adding outlines to new parts:', error);
-  }
 };
 
 export interface CameraState {
@@ -1490,7 +1374,6 @@ interface ThreeLDRViewerProps {
   onCameraChange?: (cameraState: CameraState) => void;
   preserveOrientation?: boolean;
   highlightNewParts?: boolean;
-  newPartsContent?: string;
   onScreenshotsReady?: (screenshots: { angle1: string; angle2: string }) => void;
   // Called once after the model finishes loading with a PNG data URL of just
   // the model on a pure white background (no table/floor/walls/baseplate).
@@ -1503,7 +1386,6 @@ interface ThreeLDRViewerProps {
   softenEdges?: boolean;     // Whether to soften brick edge lines (default true)
   // Step-aware props for instant step navigation
   currentStepIndex?: number;  // 0-indexed, show parts up to and including this step
-  totalSteps?: number;        // Total number of steps in model
   onInstructionPartHover?: (part: InstructionPartHover | null) => void;
   showBaseplate?: boolean;    // Whether to show baseplate with studs
   topLeftOverlay?: React.ReactNode;
@@ -1552,14 +1434,12 @@ export function ThreeLDRViewer({
   onCameraChange,
   preserveOrientation = false,
   highlightNewParts = false,
-  newPartsContent,
   onScreenshotsReady,
   onPreviewCaptured,
   onModelLoaded,
   onExportCaptureReady,
   softenEdges = true,
   currentStepIndex,
-  totalSteps,
   onInstructionPartHover,
   showBaseplate = false,
   animateModelBuild = false,
@@ -1578,10 +1458,7 @@ export function ThreeLDRViewer({
   // Store mesh references for step-based visibility
   const meshesRef = useRef<THREE.Object3D[]>([]);
   const stepBoundariesRef = useRef<number[]>([]);
-  // Store original materials for each part group (to restore when it becomes current step)
-  const originalMaterialsRef = useRef<Map<THREE.Object3D, Map<THREE.Mesh, THREE.Material | THREE.Material[]>>>(new Map());
-  // Grey transparent material for previous steps
-  const greyMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const stepAppearance = useRef<ReturnType<typeof createInstructionStepAppearance> | null>(null);
   // Track when meshes are ready to trigger material effect
   const [meshesReady, setMeshesReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -1812,22 +1689,15 @@ export function ThreeLDRViewer({
                 stepBoundariesRef.current = parseStepBoundaries(modelContent);
                 meshesRef.current = partGroups;
                 
-                // Apply initial visibility based on current step
-                const visibleCount = stepBoundariesRef.current[currentStepIndex] ?? partGroups.length;
-                partGroups.forEach((part, idx) => {
-                  part.visible = idx < visibleCount;
-                });
-                
-                // Trigger material effect
+                stepAppearance.current = createInstructionStepAppearance(partGroups, new THREE.MeshStandardMaterial({
+                  color: 0x888888,
+                  transparent: true,
+                  opacity: 0.7,
+                }));
                 setMeshesReady(true);
               }
 
               prepareDioramaBricks(model, softenEdges);
-
-              // Add outline effect to new parts if highlighting is enabled
-              if (highlightNewParts && newPartsContent) {
-                addOutlineToNewParts(model, newPartsContent, scene);
-              }
 
               // Calculate bounding box and adjust camera to fit model optimally
               const bbox = new THREE.Box3().setFromObject(model);
@@ -2186,6 +2056,8 @@ export function ThreeLDRViewer({
       }
       stopExplodePhysicsAtCurrentPose(explodePhysicsRef.current);
       explodePhysicsRef.current = null;
+      stepAppearance.current?.dispose();
+      stepAppearance.current = null;
       if (sceneRef.current.renderer) {
         if (sceneRef.current.scene) {
           disposeLDrawScene(sceneRef.current.scene);
@@ -2211,83 +2083,20 @@ export function ThreeLDRViewer({
     rulerGrid.visible = showRulerGrid && visibleCount > 0;
   }, [showRulerGrid, currentStepIndex, meshesReady, loading]);
 
-  // Update part visibility and materials when step changes (instant - no re-parsing)
-  useEffect(() => {
-    if (currentStepIndex === undefined || meshesRef.current.length === 0 || !meshesReady) return;
-    
-    const stepBoundaries = stepBoundariesRef.current;
-    const visibleCount = stepBoundaries[currentStepIndex] ?? meshesRef.current.length;
-    const prevStepEnd = currentStepIndex > 0 ? (stepBoundaries[currentStepIndex - 1] ?? 0) : 0;
-    
-    // Create grey material if not exists
-    if (!greyMaterialRef.current) {
-      greyMaterialRef.current = new THREE.MeshStandardMaterial({
-        color: 0x888888,
-        transparent: true,
-        opacity: 0.7
-      });
-    }
-    const greyMaterial = greyMaterialRef.current;
-    
-    // Toggle room + baseplate visibility together
-    const { scene } = sceneRef.current;
-    if (scene) {
-      const displayRoom = scene.getObjectByName('display-room');
-      const baseplate = scene.getObjectByName('baseplate');
-      const rulerGrid = scene.getObjectByName('ruler-grid');
-      // Show room only when at least one part is visible (model is being displayed)
-      const anyPartVisible = visibleCount > 0;
-      if (displayRoom) displayRoom.visible = anyPartVisible;
-      if (baseplate) baseplate.visible = anyPartVisible;
-      if (rulerGrid) rulerGrid.visible = showRulerGrid && anyPartVisible;
-    }
+  useLayoutEffect(() => {
+    if (currentStepIndex === undefined || !meshesReady) return;
+    const partCount = meshesRef.current.length;
+    const boundaries = stepBoundariesRef.current;
+    const visibleCount = Math.min(partCount, boundaries[currentStepIndex] ?? partCount);
+    const previousCount = Math.min(visibleCount, boundaries[currentStepIndex - 1] ?? 0);
+    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0);
 
-    meshesRef.current.forEach((part, idx) => {
-      // Hide parts beyond current step
-      if (idx >= visibleCount) {
-        part.visible = false;
-        return;
-      }
-      
-      part.visible = true;
-      
-      // Check if this part is in the current step (not a previous step)
-      const isCurrentStep = idx >= prevStepEnd && idx < visibleCount;
-      
-      // Apply materials
-      part.traverse((child) => {
-        if (child.type === 'Mesh') {
-          const mesh = child as THREE.Mesh;
-          
-          // Store original material if not stored
-          if (!originalMaterialsRef.current.has(part)) {
-            originalMaterialsRef.current.set(part, new Map());
-          }
-          const partMaterials = originalMaterialsRef.current.get(part)!;
-          if (!partMaterials.has(mesh)) {
-            partMaterials.set(mesh, mesh.material);
-          }
-          
-          // If highlightNewParts is disabled, always show original colors
-          if (!highlightNewParts) {
-            const original = partMaterials.get(mesh);
-            if (original) {
-              mesh.material = original;
-            }
-          } else if (isCurrentStep) {
-            // Restore original material for current step
-            const original = partMaterials.get(mesh);
-            if (original) {
-              mesh.material = original;
-            }
-          } else {
-            // Apply grey transparent material for previous steps
-            mesh.material = greyMaterial;
-          }
-        }
-      });
-    });
-  }, [currentStepIndex, meshesReady, highlightNewParts, showRulerGrid]);
+    const { scene } = sceneRef.current;
+    const displayRoom = scene?.getObjectByName('display-room');
+    const baseplate = scene?.getObjectByName('baseplate');
+    if (displayRoom) displayRoom.visible = visibleCount > 0;
+    if (baseplate) baseplate.visible = visibleCount > 0;
+  }, [currentStepIndex, meshesReady, highlightNewParts]);
 
   useEffect(() => {
     const { camera, renderer } = sceneRef.current;
@@ -2296,7 +2105,7 @@ export function ThreeLDRViewer({
     const boundaries = stepBoundariesRef.current;
     const visibleCount = boundaries[currentStepIndex] ?? meshesRef.current.length;
     const firstCurrentPartIndex = currentStepIndex > 0 ? boundaries[currentStepIndex - 1] ?? visibleCount : 0;
-    const pick = createInstructionPartPicker(meshesRef.current.slice(0, visibleCount), firstCurrentPartIndex);
+    let pick: ReturnType<typeof createInstructionPartPicker> | undefined;
     let frame = 0;
     let hovered = false;
     const clearHover = () => {
@@ -2315,6 +2124,7 @@ export function ThreeLDRViewer({
         if (!bounds.width || !bounds.height) return;
         const x = event.clientX - bounds.left;
         const y = event.clientY - bounds.top;
+        pick ??= createInstructionPartPicker(meshesRef.current.slice(0, visibleCount), firstCurrentPartIndex);
         const part = pick(camera, x / bounds.width * 2 - 1, 1 - y / bounds.height * 2);
         if (part) {
           hovered = true;
@@ -2348,13 +2158,7 @@ export function ThreeLDRViewer({
         </div>
       ) : (
         <>
-          {loading && (
-            <div className="absolute inset-0 bg-white bg-opacity-90 flex items-center justify-center z-10">
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-8 h-8 border-[3px] border-gray-300 border-t-black rounded-full animate-spin"></div>
-              </div>
-            </div>
-          )}
+          {loading && <ViewerLoading />}
           <div 
             ref={containerRef} 
             className="w-full h-full bg-gray-100 rounded-lg overflow-hidden"

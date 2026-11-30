@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { HelmetProvider } from 'react-helmet-async';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { BillingProvider, useBilling } from '../src/contexts/BillingContext';
@@ -37,7 +38,7 @@ let root: ReturnType<typeof createRoot>;
 let account: BillingAccount;
 const model = { content: 'model', generation: { generation_id: 'castle', endpoint: 'novaToBricks', name: 'Castle' } } as LandingModel;
 const toolRef = React.createRef<LandingToolsHandle>();
-const render = (children: React.ReactNode, path = '/') => act(async () => root.render(<MemoryRouter initialEntries={[path]}><BillingProvider>{children}<BillingOverlays /></BillingProvider></MemoryRouter>));
+const render = (children: React.ReactNode, path = '/') => act(async () => root.render(<MemoryRouter initialEntries={[path]}><HelmetProvider><BillingProvider>{children}<BillingOverlays /></BillingProvider></HelmetProvider></MemoryRouter>));
 const button = (text: string) => [...host.querySelectorAll('button')].find(node => node.textContent?.startsWith(text))!;
 const click = (text: string) => act(async () => { expect(button(text), text).toBeDefined(); button(text).click(); });
 const tools = () => <LandingToolsMenu ref={toolRef} page="/" model={model} />;
@@ -101,7 +102,7 @@ it.each(['builder','creator','master'] as const)('allows %s exports even with no
 });
 
 it.each([false, true])('opens free embedded instructions (deep link: %s)', async deepLink => {
-  const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
+  const read = vi.spyOn(NovaToBricksApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
   await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
@@ -109,14 +110,14 @@ it.each([false, true])('opens free embedded instructions (deep link: %s)', async
   }
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
   expect(host.querySelector('.landing-instructions-view')).not.toBeNull();
-  expect(read).toHaveBeenCalledWith('castle');
+  expect(read).toHaveBeenCalledWith('castle', expect.any(AbortSignal));
 });
 
 it('loads a direct instruction URL for a signed-out visitor', async () => {
   auth.user = null;
   const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
   await render(<InstructionsPage />, '/instructions?id=castle');
-  expect(read).toHaveBeenCalledWith('castle');
+  expect(read).toHaveBeenCalledWith('castle', expect.any(AbortSignal));
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
 });
 
@@ -187,7 +188,7 @@ it('keeps instructions available across models, accounts, and logout', async () 
 
 it.each([false, true])('opens purchased instructions from the model workspace without an upgrade (deep link: %s)', async deepLink => {
   account.ordered_instruction_models = ['castle'];
-  const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
+  const read = vi.spyOn(NovaToBricksApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
   await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
@@ -195,14 +196,14 @@ it.each([false, true])('opens purchased instructions from the model workspace wi
   }
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
   expect(host.querySelector('.landing-instructions-view')).not.toBeNull();
-  expect(read).toHaveBeenCalledWith('castle');
+  expect(read).toHaveBeenCalledWith('castle', expect.any(AbortSignal));
 });
 
 it('loads purchased instructions through a direct URL', async () => {
   account.ordered_instruction_models = ['castle'];
   const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
   await render(<InstructionsPage />, '/instructions?id=castle');
-  expect(read).toHaveBeenCalledExactlyOnceWith('castle');
+  expect(read).toHaveBeenCalledExactlyOnceWith('castle', expect.any(AbortSignal));
   expect(host.querySelector('[aria-label="Building instructions locked"]')).toBeNull();
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
 });

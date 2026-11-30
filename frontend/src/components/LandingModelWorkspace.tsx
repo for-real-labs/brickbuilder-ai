@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
 import posthog from 'posthog-js';
@@ -14,10 +14,10 @@ import { LdrawGenerationAnimation } from './LdrawGenerationAnimation';
 import { useGenerationNotifications } from '../contexts/GenerationNotificationsContext';
 import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from './PaidFeatureDialog';
+import { InstructionsLoading } from './InstructionsLoading';
+import { InstructionsViewer } from '../pages/InstructionsPage';
+import { ThreeLDRViewer } from './ThreeLDRViewer';
 import './LandingModelWorkspace.css';
-
-const InstructionsViewer = lazy(() => import('../pages/InstructionsPage').then(module => ({ default: module.InstructionsViewer })));
-const ThreeLDRViewer = lazy(() => import('./ThreeLDRViewer').then(module => ({ default: module.ThreeLDRViewer })));
 
 const MOBILE_VIEWPORT = '(max-width: 767px)';
 
@@ -39,9 +39,11 @@ export function modelEditSuggestion(model: LandingModel): string {
   return example || `Change the colors of the ${name}`;
 }
 
-export function LandingModelWorkspace({ model, busy, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, historyId, onNoVersion, onConvertKit, createNew, children }: {
+export function LandingModelWorkspace({ model, busy, loadingModelLink = false, onRetryModelLink, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, historyId, onNoVersion, onConvertKit, createNew, children }: {
   model: LandingModel | null;
   busy: boolean;
+  loadingModelLink?: boolean;
+  onRetryModelLink?: (generationId: string) => void;
   pendingEdit?: boolean;
   building?: boolean;
   composerFocused?: boolean;
@@ -66,7 +68,7 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
   const linkedStep = searchParams.get('step');
   const { markViewed } = useGenerationNotifications();
   const { getFeatureAccess, requireFeature } = useBilling();
-  const featureAccess = getFeatureAccess('instructions', generation?.generation_id);
+  const featureAccess = getFeatureAccess('instructions', generationId ?? requestedInstructionsId);
   const promptedInstructions = useRef<string | null>(null);
   const [readyId, setReadyId] = useState<string | null>(null);
   const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
@@ -84,8 +86,19 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
   const focusMobileBack = useCallback((button: HTMLButtonElement | null) => button?.focus({ preventScroll: true }), []);
   const collapseRef = useRef<(source: ViewerCollapseSource) => void>(() => {});
   const showingInstructions = !editFocused && featureAccess === 'allowed' && !pendingEdit && generationId === requestedInstructionsId;
-  const mobileInstructions = mobile && showingInstructions;
-  const expanded = !editFocused && (viewerExpanded || mobileInstructions);
+  const loadingInstructions = !model && loadingModelLink && Boolean(requestedInstructionsId) && featureAccess === 'allowed';
+  const [linkAttempt, setLinkAttempt] = useState(0);
+  const [linkTimedOut, setLinkTimedOut] = useState(false);
+  useEffect(() => {
+    setLinkTimedOut(false);
+    if (!loadingInstructions) return;
+    const timeout = window.setTimeout(() => setLinkTimedOut(true), 30_000);
+    return () => window.clearTimeout(timeout);
+  }, [loadingInstructions, requestedInstructionsId, linkAttempt]);
+
+  const mobileInstructions = mobile && (showingInstructions || loadingInstructions);
+  const expanded = !editFocused && (viewerExpanded || mobileInstructions || loadingInstructions
+    || (showingInstructions && instructionsId !== generationId));
   const expandLabel = showingInstructions ? (expanded ? 'Exit expanded instructions' : 'Expand instructions') : 'Expand 3D viewer';
   useEffect(() => {
     setInstructionsId(id => id === generationId ? id : null);
@@ -100,14 +113,14 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
     });
   }, [showingInstructions, generationId, instructionsId]);
   const setInstructionUrl = useCallback((step: number | null | undefined) => {
-    if (!generationId) return;
+    if (!generationId && !(step === null && requestedInstructionsId)) return;
     if (typeof step === 'number' && requestedInstructionsId === generationId && linkedStep === String(step)) return;
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       if (step === null) {
         next.delete('instructions');
         next.delete('step');
-      } else {
+      } else if (generationId) {
         next.set('id', generationId);
         next.set('instructions', '1');
         if (step === undefined) next.delete('step');
@@ -145,10 +158,10 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
   }, [expanded, generationId, mobile, mobileInstructions]);
   const collapse = (source: ViewerCollapseSource) => {
     posthog.capture('landing_model_view_collapsed', {
-      generation_id: generation?.generation_id, view: showingInstructions ? 'instructions' : 'model', source,
+      generation_id: generationId ?? requestedInstructionsId, view: showingInstructions || loadingInstructions ? 'instructions' : 'model', source,
     });
     setExpanded(false);
-    if (mobileInstructions || (showingInstructions && source === 'back_button' && window.matchMedia('(min-width: 900px)').matches)) {
+    if (loadingInstructions || mobileInstructions || (showingInstructions && source === 'back_button' && window.matchMedia('(min-width: 900px)').matches)) {
       setInstructionUrl(null);
     }
   };
@@ -190,14 +203,29 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
     onClick={() => collapse('back_button')}>
     <ChevronLeft size={18} aria-hidden="true" />Back
   </button> : undefined;
-  const backToModelButton = showingInstructions && !mobile && <button type="button" className="instructions-heading-button" disabled={busy}
+  const backToModelButton = (showingInstructions || loadingInstructions) && !mobile && <button type="button" className="instructions-heading-button" disabled={busy && !loadingInstructions}
     aria-controls={stageId} onClick={() => {
-      posthog.capture('landing_model_3d_view_clicked', { generation_id: generationId, source: 'instructions_header' });
+      posthog.capture('landing_model_3d_view_clicked', { generation_id: generationId ?? requestedInstructionsId, source: 'instructions_header' });
       setInstructionUrl(null);
       (expanded ? backButton : expandButton).current?.focus();
     }}>Back to model</button>;
+  const retryModelLink = () => {
+    if (!requestedInstructionsId) return;
+    posthog.capture('instructions_retry_clicked', { generation_id: requestedInstructionsId, source: 'landing', phase: 'model_link' });
+    setLinkAttempt(attempt => attempt + 1);
+    onRetryModelLink?.(requestedInstructionsId);
+  };
   return <>
-    {!model && building && <section className="landing-generation-workspace" aria-label="Build progress workspace">
+    {loadingInstructions && <dialog open className="landing-model-panel" data-expanded="true" data-view="instructions"
+      aria-label="Expanded instructions" onCancel={event => { event.preventDefault(); collapse('escape'); }}>
+      <section className="landing-model-workspace" data-view="instructions" aria-label="Your model workspace">
+        <div id={stageId} className="landing-model-stage" data-view="instructions" aria-label="Instructions viewer">
+          <InstructionsLoading embedded backToModelButton={backToModelButton} mobileBackButton={mobileBackButton}
+            error={linkTimedOut ? 'Loading the model took too long.' : undefined} onRetry={retryModelLink} />
+        </div>
+      </section>
+    </dialog>}
+    {!model && building && !loadingInstructions && <section className="landing-generation-workspace" aria-label="Build progress workspace">
       <LdrawGenerationAnimation />
     </section>}
     {model && generation && <div className={`landing-model-layout${orderable ? ' landing-model-layout--orderable' : ''}`}>
@@ -215,19 +243,19 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
       </div>}
       <section className="landing-model-workspace" data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label="Your model workspace">
         <div ref={stage} id={stageId} className="landing-model-stage" data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label={pendingEdit ? 'Building your edited model' : showingInstructions ? 'Instructions viewer' : '3D model viewer'}>
-          {pendingEdit ? <LdrawGenerationAnimation /> :
-          <Suspense fallback={<div className="instructions-inline-message"><p role="status">Loading viewer…</p>{mobileBackButton ?? backToModelButton}</div>}>
+          {pendingEdit ? <LdrawGenerationAnimation /> : <>
             {!showingInstructions && <ThreeLDRViewer key={generation.generation_id} modelContent={model.content}
               onModelLoaded={() => setReadyId(generation.generation_id)}
               onPreviewCaptured={png => { preview.current = { id: generation.generation_id, png }; }}
               modelName={generation.name || generation.prompt || 'My model'} generationId={generation.generation_id}
               animateModelBuild={instructionsId !== generation.generation_id} showModelControls={false} showRuler={!editFocused && showRuler} />}
-            {featureAccess === 'allowed' && instructionsId === generation.generation_id && <div className="landing-instructions-view" hidden={!showingInstructions}>
-              <InstructionsViewer key={generation.generation_id} generationId={generation.generation_id}
-                initialStep={linkedStep === null ? undefined : Number(linkedStep)} onStepChange={onInstructionStepChange} embedded active={showingInstructions}
-                backToModelButton={backToModelButton} mobileBackButton={mobileBackButton} />
-            </div>}
-          </Suspense>}
+            {featureAccess === 'allowed' && (showingInstructions || instructionsId === generation.generation_id) &&
+              <div className="landing-instructions-view" hidden={!showingInstructions}>
+                <InstructionsViewer key={generation.generation_id} generationId={generation.generation_id} generation={generation}
+                  initialStep={linkedStep === null ? undefined : Number(linkedStep)} onStepChange={onInstructionStepChange} embedded active={showingInstructions}
+                  backToModelButton={backToModelButton} mobileBackButton={mobileBackButton} />
+              </div>}
+          </>}
         </div>
         {!transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
