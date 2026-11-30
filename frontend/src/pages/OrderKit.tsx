@@ -94,7 +94,7 @@ function OrderCheckout() {
   const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
   const estimatedArrival = getEstimatedArrival(country);
   const deliveryEstimateLabel = estimatedArrival
-    ? `Estimated arrival ${estimatedArrival.dates}${estimatedArrival.fast ? ' with fast shipping' : ''}`
+    ? `Estimated arrival ${estimatedArrival.dates}`
     : 'Delivery estimate unavailable for this destination';
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
