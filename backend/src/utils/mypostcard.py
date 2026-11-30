@@ -23,18 +23,19 @@ from .instruction_links import instruction_key_hash, instruction_link
 
 logger = logging.getLogger(__name__)
 API = 'https://www.mypostcard.com/api/v1/'
+# MyPostcard assigned these campaigns to BrickBuilder's B2B Print API account.
+PREPAID_CAMPAIGN = '382'
+SANDBOX_CAMPAIGN = '377'
 MESSAGE = ("Your bricks will arrive shortly if they haven't already. Please allow 8-12 business days. "
            "Contact support@brickbuilder.ai with any questions! Happy Building!")
 
 
 def postcard_enabled():
-    enabled = (os.getenv('RAILWAY_ENVIRONMENT_NAME') == 'production'
-            and os.getenv('API_MODE') == 'production'
-            and os.getenv('MYPOSTCARD_ENABLED') == 'true')
+    enabled = owner_alerts.production() and os.getenv('MYPOSTCARD_ENABLED') == 'true'
     if enabled and (len(os.getenv('MYPOSTCARD_LINK_SECRET', '')) < 32 or not all(
-        os.getenv('MYPOSTCARD_' + name) for name in ('API_KEY', 'USERNAME', 'PASSWORD', 'CAMPAIGN_ID')
+        os.getenv('MYPOSTCARD_' + name) for name in ('API_KEY', 'USERNAME', 'PASSWORD')
     )):
-        logger.error('MyPostcard configuration incomplete; new orders require manual postcards')
+        logger.error('MyPostcard configuration incomplete; prepaid fulfillment needs review')
         return False
     return enabled
 
@@ -102,7 +103,8 @@ async def export_photo(generation_id, key):
 async def place_order(http, token, photo, destination):
     response = await http.post(API + 'place_order', data={
         'api_key': os.environ['MYPOSTCARD_API_KEY'], 'auth_token': token,
-        'campaign_id': os.environ['MYPOSTCARD_CAMPAIGN_ID'], 'product_code': 'J9GCU',
+        'campaign_id': PREPAID_CAMPAIGN if owner_alerts.production() else SANDBOX_CAMPAIGN,
+        'product_code': 'J9GCU',
         'image_type': 'png', 'lang': 'en', 'email': 'jake@brickbuilder.ai', 'notification': '1',
         'job_data': json.dumps({'job_details': {'text': MESSAGE, 'textColor': 'black',
                                                 'framecolor': 'clearframe'}, 'recipients': [destination]}),

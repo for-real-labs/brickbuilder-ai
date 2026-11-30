@@ -200,10 +200,10 @@ quoted shipping for later reconciliation.
 ### Automatic instruction postcards
 
 After applying migration `20261130020000_mypostcard_orders.sql`, set the Railway production backend secrets
-`MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`, `MYPOSTCARD_CAMPAIGN_ID`
+`MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`
 and `MYPOSTCARD_LINK_SECRET` (a stable random secret of at least 32 bytes).
 Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option. The webhook verifies the selection and a positive post-discount amount on the Stripe postcard line item.
-Use the production campaign from the Print API activation email. Keep the link secret stable across deployments.
+Live submissions use campaign 382 on BrickBuilder’s prepaid B2B account. The initial top-up covered 100 standard A6 postcards. MyPostcard accounts for the credit when it processes the API order. Sandbox submissions use campaign 377. If the supplier rejects a purchase, reconcile it against the B2B account before retrying. Retail checkout uses a separate balance. Keep the link secret stable across deployments.
 Existing orders stay on their original fulfillment workflow.
 
 The worker opens the paid order’s preview in headless Chromium, downloads its normal front export and decodes

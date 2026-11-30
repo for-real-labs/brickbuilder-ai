@@ -323,7 +323,7 @@ async def handle_checkout_session_completed(session):
             if (shipping_info['instructions_postcard'] and full_session.get('livemode')
                     and os.getenv('MYPOSTCARD_ENABLED') == 'true' and not queue_postcard):
                 await owner_alerts.report('Postcard could not be queued',
-                    f'Order {order_id} includes a paid postcard. Check MyPostcard configuration and fulfill it manually.',
+                    f'Order {order_id} includes a paid postcard. Restore B2B API access and reconcile this postcard against prepaid campaign 382 before sending.',
                     f'postcard-config/{order_id}')
 
             # Send order confirmation email

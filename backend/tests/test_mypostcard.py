@@ -29,8 +29,14 @@ def test_artwork_keeps_complete_front_and_checks_printed_link(tmp_path):
 
 
 @pytest.mark.parametrize('status,job_id', [(201, 123), (200, '123')])
-def test_print_api_request(monkeypatch, status, job_id):
-    monkeypatch.setenv('MYPOSTCARD_CAMPAIGN_ID', 'test')
+@pytest.mark.parametrize('environment,mode,campaign', [
+    ('production', 'production', '382'), ('staging', 'production', '377'), ('production', 'local', '377'),
+])
+def test_print_api_request(monkeypatch, status, job_id, environment, mode, campaign):
+    monkeypatch.setenv('RAILWAY_ENVIRONMENT_NAME', environment)
+    monkeypatch.setenv('API_MODE', mode)
+    # A stale campaign setting must never redirect a binding purchase.
+    monkeypatch.setenv('MYPOSTCARD_CAMPAIGN_ID', 'unrelated')
     monkeypatch.setenv('MYPOSTCARD_API_KEY', 'key')
     destination = cards.recipient({'name': 'Builder', 'address': {'country': 'US', 'line1': 'Example',
                                   'line2': 'Apt 2', 'city': 'Chicago', 'state': 'IL', 'postal_code': '60601'}})
@@ -43,6 +49,8 @@ def test_print_api_request(monkeypatch, status, job_id):
     assert job['recipients'] == [{'recipientName': 'Builder', 'countryiso': 'US', 'country': 'United States',
                                  'addressLine1': 'Example', 'addressLine2': 'Apt 2', 'city': 'Chicago',
                                  'state': 'IL', 'zip': '60601'}]
+    assert http.post.call_args.args == ('https://www.mypostcard.com/api/v1/place_order',)
+    assert fields['data']['campaign_id'] == campaign
     assert fields['data']['product_code'] == 'J9GCU'
     assert fields['files']['photo'][1] == b'photo'
 

@@ -244,7 +244,7 @@ def test_queue_only_requested_live_postcards(monkeypatch, live, selected, enviro
     monkeypatch.setenv('API_MODE', 'production')
     monkeypatch.setenv('RAILWAY_ENVIRONMENT_NAME', environment)
     monkeypatch.setenv('MYPOSTCARD_ENABLED', 'true')
-    for key in ('LINK_SECRET', 'USERNAME', 'PASSWORD', 'API_KEY', 'CAMPAIGN_ID'):
+    for key in ('LINK_SECRET', 'USERNAME', 'PASSWORD', 'API_KEY'):
         monkeypatch.setenv('MYPOSTCARD_' + key, 'x' * 32)
     session = stripe.StripeObject.construct_from({
         'id': 'cs_order', 'livemode': live, 'payment_status': 'paid', 'payment_intent': 'pi',
