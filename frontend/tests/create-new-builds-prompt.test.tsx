@@ -19,6 +19,7 @@ const render = () => <CreateNewBuildsPrompt
 const button = (label: string) => [...container.querySelectorAll('button')].find(element => element.textContent === label)!;
 
 beforeEach(() => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-19T18:01:00Z'));
@@ -36,7 +37,19 @@ afterEach(() => {
   container.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
+});
+
+it('shows local build progress and cancellation without contacting the email service', async () => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  await act(async () => root.render(render()));
+  expect(container.textContent).toContain('Building for 1m 0s');
+  expect(container.textContent).not.toMatch(/email|notification/i);
+  expect(GenerationEmailApi.status).not.toHaveBeenCalled();
+  expect(GenerationEmailApi.subscribe).not.toHaveBeenCalled();
+  await act(async () => button('Cancel').click());
+  expect(cancelled).toHaveBeenCalledWith('working');
 });
 
 it('shows elapsed time, saves a guest email, and cancels the build', async () => {

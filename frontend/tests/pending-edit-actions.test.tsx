@@ -13,6 +13,7 @@ vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   container = document.createElement('div');
   document.body.append(container);
@@ -27,10 +28,21 @@ afterEach(() => {
   container.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
 const button = (label: string) => Array.from(container.querySelectorAll('button')).find(element => element.textContent === label)!;
+
+it.each([true, false])('shows local build progress without a notification promise, edit: %s', async isEdit => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  await act(async () => root.render(<PendingEditActions generationId="local-build" isEdit={isEdit}
+    onCancelled={vi.fn()} onStartNew={vi.fn()} />));
+  expect(container.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+  expect(container.textContent).not.toMatch(/email|notification/i);
+  expect(button('Cancel')).toBeDefined();
+  expect(button('Start new')).toBeDefined();
+});
 
 it.each([true, false])('keeps the page open without promising email while awaiting a build ID, edit: %s', async isEdit => {
   await act(async () => root.render(<PendingEditActions generationId={null} isEdit={isEdit} onCancelled={vi.fn()} onStartNew={vi.fn()} />));

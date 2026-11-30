@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 import { startPolling } from '../utils/polling';
 import { getGuestSession } from '../utils/guestSession';
 import { GenerationNotificationsApi, NotificationFeed, NotificationApiError } from '../services/generationNotificationsApi';
+import { isLocalDevelopment } from '../services/localProvidersApi';
 
 const empty: NotificationFeed = { notifications: [], active: [], unread_count: 0 };
 const Context = createContext({ ...empty, error: null as string | null, browserPermission: 'unsupported',
@@ -17,12 +18,13 @@ const readIds = (key: string): Set<string> => {
 
 export function GenerationNotificationsProvider({ children }: { children: React.ReactNode }) {
   const { user, session, loading } = useAuth();
+  const local = isLocalDevelopment();
   const owner = user?.id || `guest:${getGuestSession()}`;
   const navigate = useNavigate();
   const [state, setState] = useState({ owner, feed: empty, error: null as string | null });
   const [revision, setRevision] = useState(0);
   const baseline = useRef({ owner, initialized: false });
-  const [permission, setPermission] = useState(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+  const [permission, setPermission] = useState(local || typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
   const viewed = useRef(new Set<string>());
   const pendingViews = useRef(new Set<string>());
   const viewedOwner = useRef(owner);
@@ -49,7 +51,7 @@ export function GenerationNotificationsProvider({ children }: { children: React.
           if (!initialized && !known.has(model.id)) delivered.add(model.id);
           if (initialized && !model.seen && !delivered.has(model.id)) {
             delivered.add(model.id);
-            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') try {
+            if (!local && typeof Notification !== 'undefined' && Notification.permission === 'granted') try {
               const notification = new Notification(model.is_edit ? 'Your model edit is ready' : 'Your model is ready', {
                 body: 'Open BrickBuilder to view your completed model.', tag: `brickbuilder:${model.id}`, icon: '/logo.svg',
               });
@@ -77,14 +79,14 @@ export function GenerationNotificationsProvider({ children }: { children: React.
     const polling = startPolling(poll, {
       intervalMs: 5_000,
       // Keep opted-in completion notifications working for background builds.
-      allowBackground: () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
+      allowBackground: () => !local && typeof Notification !== 'undefined' && Notification.permission === 'granted',
     });
     const onStorage = (event: StorageEvent) => {
       if (event.key === deliveredKey || event.key === knownKey) polling.refresh();
     };
     window.addEventListener('storage', onStorage);
     return () => { polling.stop(); window.removeEventListener('storage', onStorage); };
-  }, [owner, session?.access_token, loading, revision, navigate, refresh]);
+  }, [owner, session?.access_token, loading, revision, navigate, refresh, local]);
   const markViewed = useCallback(async (id: string) => {
     if (viewed.current.has(id) || pendingViews.current.has(id)) return;
     pendingViews.current.add(id);
@@ -106,7 +108,7 @@ export function GenerationNotificationsProvider({ children }: { children: React.
     }
   }, [owner]);
   const enableBrowserNotifications = async () => {
-    if (typeof Notification !== 'undefined') {
+    if (!local && typeof Notification !== 'undefined') {
       try { setPermission(await Notification.requestPermission()); refresh(); } catch { setPermission('unsupported'); }
     }
   };

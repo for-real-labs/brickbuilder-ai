@@ -49,6 +49,7 @@ it('restores the server start timestamp and persists it across leaving and retur
 });
 
 beforeEach(() => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   vi.mocked(GenerationEmailApi.status).mockResolvedValue({ subscribed: false, email: null });
   vi.useFakeTimers();
   open.mockReset();
@@ -70,6 +71,7 @@ afterEach(() => {
   container.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 it('loads all pages of active generations and forwards auth and cancellation', async () => {

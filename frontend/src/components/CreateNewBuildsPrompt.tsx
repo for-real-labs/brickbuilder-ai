@@ -4,6 +4,7 @@ import posthog from 'posthog-js';
 import { useAuth } from '../contexts/AuthContext';
 import type { GenerationActivity } from '../hooks/useGenerationActivity';
 import { GenerationEmailApi } from '../services/generationEmailApi';
+import { isLocalDevelopment } from '../services/localProvidersApi';
 import type { GenerationWithOrder } from '../services/getUserGenerationsApi';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { CancelGenerationButton } from './CancelGenerationButton';
@@ -12,6 +13,7 @@ import { PetChatMessage } from './PetCompanion';
 
 function ProcessingBuildRow({ row, onCancelled }: { row: GenerationActivity; onCancelled: (id: string) => void }) {
   const { session } = useAuth();
+  const local = isLocalDevelopment();
   const [email, setEmail] = useState('');
   const [recipient, setRecipient] = useState<string | null>(null);
   const [subscribed, setSubscribed] = useState(false);
@@ -21,6 +23,7 @@ function ProcessingBuildRow({ row, onCancelled }: { row: GenerationActivity; onC
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (local) return;
     const controller = new AbortController();
     void GenerationEmailApi.status(row.id, controller.signal).then(result => {
       if (controller.signal.aborted) return;
@@ -28,7 +31,7 @@ function ProcessingBuildRow({ row, onCancelled }: { row: GenerationActivity; onC
       setRecipient(result.email);
     }).catch(() => {}).finally(() => { if (!controller.signal.aborted) setStatusChecked(true); });
     return () => controller.abort();
-  }, [row.id]);
+  }, [row.id, local]);
 
   const subscribe = async () => {
     if (saving || subscribed) return;
@@ -53,7 +56,7 @@ function ProcessingBuildRow({ row, onCancelled }: { row: GenerationActivity; onC
     <div className="pet-processing-build-heading"><Loader2 size={18} className="animate-spin" aria-hidden="true" />
       <span>{row.name || row.prompt || 'Your build'}<small>Processing</small></span></div>
     <GenerationElapsedTime startedAt={row.createdAt} />
-    {subscribed ? <p className="pet-processing-build-email" role="status">{recipient
+    {!local && (subscribed ? <p className="pet-processing-build-email" role="status">{recipient
       ? `Email will be sent to ${recipient} when ready.` : 'Email will be sent when ready.'}</p> : <>
       {emailOpen && <form className="pet-chat-email" onSubmit={event => { event.preventDefault(); void subscribe(); }}>
         <label className="sr-only" htmlFor={`build-email-${row.id}`}>Email address</label>
@@ -62,9 +65,9 @@ function ProcessingBuildRow({ row, onCancelled }: { row: GenerationActivity; onC
         <button type="submit" className="pet-chat-action" disabled={saving}>{saving ? 'Saving…' : 'Save email'}</button>
       </form>}
       {error && <p role="alert" className="pet-processing-build-error">{error}</p>}
-    </>}
+    </>)}
     <div className="pet-chat-actions pet-processing-build-actions">
-      {!subscribed && statusChecked && <button type="button" className="pet-chat-action" disabled={saving} onClick={() => {
+      {!local && !subscribed && statusChecked && <button type="button" className="pet-chat-action" disabled={saving} onClick={() => {
         posthog.capture('generation_email_notification_clicked', { generation_id: row.id, source: 'landing_builds_dialogue', is_authenticated: Boolean(session) });
         if (session) void subscribe(); else setEmailOpen(true);
       }}>Email when ready</button>}
