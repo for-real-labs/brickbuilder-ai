@@ -171,6 +171,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
 
   const confirmPayment = async (walletEvent?: StripeExpressCheckoutElementConfirmEvent) => {
     if (!ready || operationRef.current || !accepted) return;
+    const applePay = walletEvent?.expressPaymentType === 'apple_pay';
     operationRef.current = true;
     let keepCheckoutLocked = false;
     setLoading(true); onBusyChange?.(true); setError(null);
@@ -180,14 +181,15 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
       const result = await actionsRef.current.confirm({
         ...(!subscriptionPlan ? { email: creditPurchase ? email : details!.email.trim() } : {}),
         ...(!digital && !session.shipping_address_provided ? { shippingAddress: getShippingContact(details!, country!) } : {}),
-        redirect: 'if_required',
+        // Let Stripe handle wallet completion and navigation to the session's return URL.
+        redirect: applePay ? 'always' : 'if_required',
         ...(walletEvent ? { expressCheckoutConfirmEvent: walletEvent } : {}),
       });
       if (result.type === 'error') { setError(result.error.message); track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(result.error) }); }
       else {
         track('order_payment_submitted', { generation_id: generationId });
-        if (walletEvent?.expressPaymentType === 'apple_pay') {
-          // Keep the originating page and Stripe wallet iframe alive for Apple's cross-device handoff.
+        if (applePay) {
+          // If Stripe returns without navigating, keep the checkout locked and offer a fallback.
           const status = result.session.status;
           keepCheckoutLocked = true;
           setApplePayResult(status.type === 'complete' && status.paymentStatus !== 'unpaid' ? 'confirmed' : 'submitted');
@@ -243,9 +245,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     {applePayResult && <div className="space-y-3">
       <div role="status">
         <p className="font-semibold">{applePayResult === 'confirmed' ? 'Apple Pay payment confirmed' : 'Apple Pay payment submitted'}</p>
-        <p className="checkout-section-note">{applePayResult === 'confirmed'
-          ? 'If the Apple Pay window is still open, you can close it and continue here.'
-          : 'Your payment is still being confirmed. Please wait for confirmation before trying again.'}</p>
+        {applePayResult === 'submitted' && <p className="checkout-section-note">Your payment is still being confirmed. Please wait for confirmation before trying again.</p>}
       </div>
       {applePayResult === 'confirmed' && <a className="checkout-primary" href={confirmationUrl}
         onClick={() => track('order_apple_pay_confirmation_clicked', { generation_id: generationId })}>{digital ? 'View billing' : 'Continue to order confirmation'}</a>}

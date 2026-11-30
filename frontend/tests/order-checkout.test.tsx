@@ -467,7 +467,7 @@ it('confirms a wallet with the same checkout session, shipping and terms gate', 
 it.each([
   { status: { type: 'complete', paymentStatus: 'paid' }, label: 'Apple Pay payment confirmed', confirmed: true },
   { status: { type: 'complete', paymentStatus: 'unpaid' }, label: 'Apple Pay payment submitted', confirmed: false },
-])('keeps the Apple Pay iframe mounted and checkout locked after Stripe reports $label', async ({ status, label, confirmed }) => {
+])('lets Stripe redirect Apple Pay and keeps the checkout locked if it returns with $label', async ({ status, label, confirmed }) => {
   const onBusyChange = vi.fn();
   let finish!: (result: unknown) => void;
   mocks.confirm.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -483,9 +483,10 @@ it.each([
   const walletEvent = { expressPaymentType: 'apple_pay' };
   const locationBeforePayment = window.location.href;
   await act(async () => mocks.walletEvents.confirm(walletEvent));
-  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'if_required', expressCheckoutConfirmEvent: walletEvent }));
+  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'always', expressCheckoutConfirmEvent: walletEvent }));
   expect(container.textContent).toContain('Processing…');
   expect(container.textContent).not.toContain(label);
+  expect(container.querySelector('a.checkout-primary')).toBeNull();
 
   await act(async () => finish({ type: 'success', session: { status } }));
 
