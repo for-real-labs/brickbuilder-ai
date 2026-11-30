@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 from ..utils import auth
 from ..utils.database import execute_query
@@ -17,7 +18,11 @@ COPY_COLUMNS = set(SNAPSHOT_COLUMNS) - {"reference_images", "original_image_url"
                                        "processed_image_url", "input_image_name", "has_parts_inventory"}
 
 
-async def save_generation(source_id: str, identity: dict) -> RestoreGenerationResponse:
+class ProfileSaveStatus(BaseModel):
+    saved: bool
+
+
+async def _profile_save_target(source_id: str, identity: dict) -> tuple[dict, str, dict]:
     if not identity.get("authenticated") or identity.get("is_anonymous") or identity.get("is_developer"):
         raise HTTPException(401, "Sign in to save this model to your profile.")
     try:
@@ -31,18 +36,34 @@ async def save_generation(source_id: str, identity: dict) -> RestoreGenerationRe
     if not source or source.get("status") != "completed" or not (source.get("ldr_url") or source.get("mpd_url")):
         raise HTTPException(404, "Completed model not found.")
     if source.get("user_type") == "authenticated" and source.get("user_id") == owner:
-        return RestoreGenerationResponse(generation_id=source_id)
+        return source, source_id, {}
 
     artifact_id = source.get("saved_from_id") or source.get("restored_from_id") or source_id
     saved_id = str(uuid5(NAMESPACE_URL, f"brickbuilder:profile-save:{owner}:{artifact_id}"))
-    existing = await generation_storage.get_generation(saved_id, include_deleted=True)
     fields = {"user_id": owner, "user_type": "authenticated", "saved_from_id": artifact_id}
+    return source, saved_id, fields
+
+
+async def get_profile_save_status(source_id: str, identity: dict) -> ProfileSaveStatus:
+    _, saved_id, fields = await _profile_save_target(source_id, identity)
+    if not fields:
+        return ProfileSaveStatus(saved=True)
+
+    existing = await generation_storage.get_generation(saved_id)
+    return ProfileSaveStatus(saved=bool(existing and all(existing.get(key) == value for key, value in fields.items())))
+
+
+async def save_generation(source_id: str, identity: dict) -> RestoreGenerationResponse:
+    source, saved_id, fields = await _profile_save_target(source_id, identity)
+    if not fields:
+        return RestoreGenerationResponse(generation_id=saved_id)
+    existing = await generation_storage.get_generation(saved_id, include_deleted=True)
     if existing:
         if any(existing.get(key) != value for key, value in fields.items()):
             raise HTTPException(409, "Could not save this model. Please try again.")
         if existing.get("deleted_at"):
             await execute_query(generation_storage.client.table("generations").update({"deleted_at": None})
-                                .eq("id", saved_id).eq("user_id", owner))
+                                .eq("id", saved_id).eq("user_id", fields["user_id"]))
         return RestoreGenerationResponse(generation_id=saved_id)
 
     now = datetime.now(timezone.utc).isoformat()

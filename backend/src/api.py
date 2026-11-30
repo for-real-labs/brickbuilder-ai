@@ -75,7 +75,7 @@ from .requests.generationNotifications import list_generation_notifications, mar
 from .requests.cancelGeneration import cancel_generation
 from .requests.deleteGeneration import DeleteGenerationRequest, DeleteGenerationResponse, delete_generation
 from .requests.restoreGeneration import RestoreGenerationRequest, RestoreGenerationResponse, restore_generation
-from .requests.saveGeneration import save_generation
+from .requests.saveGeneration import ProfileSaveStatus, get_profile_save_status, save_generation
 
 # Import utilities
 from .utils.pack_ldraw_model import LDrawPacker
@@ -882,6 +882,13 @@ async def restore_generation_endpoint(
     generation_id: UUID, request: RestoreGenerationRequest, auth_info: dict = Depends(get_optional_identity),
 ) -> RestoreGenerationResponse:
     return await restore_generation(str(generation_id), request, auth_info)
+
+
+@app.get("/generation/{generation_id}/save", response_model=ProfileSaveStatus)
+async def profile_save_status_endpoint(generation_id: UUID, response: Response,
+                                       auth_info: dict = Depends(get_optional_identity)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return await get_profile_save_status(str(generation_id), auth_info)
 
 
 @app.post("/generation/{generation_id}/save", response_model=RestoreGenerationResponse)

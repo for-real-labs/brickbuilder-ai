@@ -13,32 +13,71 @@ export function SaveModelButton({ generationId }: { generationId: string }) {
   const account = session?.user.id;
   const token = session?.access_token;
   const signInIntent = `brickbuilder.save-model:${generationId}`;
-  const currentAccount = useRef(account);
-  currentAccount.current = account;
+  const saveUrl = `${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/save`;
+  const target = JSON.stringify([account, generationId, location.key]);
+  const currentTarget = useRef(target);
+  currentTarget.current = target;
   const [loginOpen, setLoginOpen] = useState(false);
   const [requestedSignIn, setRequestedSignIn] = useState(false);
-  const [savedBy, setSavedBy] = useState<string>();
+  const [status, setStatus] = useState<{ target: string; saved: boolean }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const saving = useRef(false);
-  const saved = Boolean(account && savedBy === account);
+  const saving = useRef<string>();
+  const statusRequest = useRef<AbortController>();
+  const saved = Boolean(account && status?.target === target && status.saved);
+  const checking = Boolean(account && token && status?.target !== target);
 
-  async function save(owner: string, accessToken: string) {
-    if (saving.current || savedBy === owner) return;
-    saving.current = true;
+  useEffect(() => {
+    if (!account || !token) return;
+    async function checkStatus() {
+      if (saving.current === target) return;
+      statusRequest.current?.abort();
+      const request = new AbortController();
+      statusRequest.current = request;
+      let hasCopy: boolean | undefined;
+      try {
+        const response = await apiFetch(saveUrl, {
+          method: 'GET', cache: 'no-store', signal: request.signal,
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error('Could not check model save status.');
+        hasCopy = (await response.json()).saved === true;
+      } catch {
+        // A failed lookup can be retried by focusing the page or saving the model.
+      }
+      if (!request.signal.aborted && currentTarget.current === target) {
+        setStatus(previous => hasCopy === undefined && previous?.target === target
+          ? previous : { target, saved: hasCopy ?? false });
+      }
+    }
+    void checkStatus();
+    window.addEventListener('focus', checkStatus);
+    return () => {
+      statusRequest.current?.abort();
+      window.removeEventListener('focus', checkStatus);
+    };
+  }, [account, token, saveUrl, target]);
+
+  async function save(accessToken: string) {
+    if (saving.current) return;
+    saving.current = target;
+    statusRequest.current?.abort();
     setBusy(true);
     setError('');
     try {
-      const response = await apiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/save`, {
+      const response = await apiFetch(saveUrl, {
         method: 'POST', headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!response.ok) throw new Error('Could not save this model. Please try again.');
-      if (currentAccount.current === owner) setSavedBy(owner);
+      if (currentTarget.current === target) setStatus({ target, saved: true });
       posthog.capture('model_saved_to_profile', { generation_id: generationId });
     } catch {
-      if (currentAccount.current === owner) setError('Could not save this model. Please try again.');
+      if (currentTarget.current === target) {
+        setStatus(previous => previous?.target === target ? previous : { target, saved: false });
+        setError('Could not save this model. Please try again.');
+      }
     } finally {
-      saving.current = false;
+      saving.current = undefined;
       setBusy(false);
     }
   }
@@ -53,16 +92,16 @@ export function SaveModelButton({ generationId }: { generationId: string }) {
     if (!requestedSignIn && !afterRedirect) return;
     setRequestedSignIn(false);
     setLoginOpen(false);
-    void save(account, token);
+    void save(token);
   }, [account, token, requestedSignIn, signInIntent]);
 
   const label = saved ? 'Saved to profile' : busy ? 'Saving…' : 'Save to profile';
   return <div className="absolute bottom-3 left-3 z-20">
-    <button type="button" aria-label={label} aria-pressed={saved} title={label} disabled={busy || saved}
+    <button type="button" aria-label={label} aria-pressed={saved} title={label} disabled={busy || saved || checking}
       className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 text-sm font-semibold text-[#d73535] shadow-sm hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default"
       onClick={() => {
         posthog.capture('model_save_to_profile_clicked', { generation_id: generationId, signed_in: Boolean(account) });
-        if (account && token) void save(account, token);
+        if (account && token) void save(token);
         else {
           setRequestedSignIn(true);
           setLoginOpen(true);
