@@ -497,6 +497,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
 /* ----------------------------- Settings ----------------------------- */
 const SettingsPanel: React.FC = () => {
   const { user, userProfile, updateUsername, isSupabaseConfigured } = useAuth();
+  const local = isLocalDevelopment();
 
   const fallbackUsername = user?.email?.split('@')[0] || 'builder';
   const currentUsername = userProfile?.username?.trim() || fallbackUsername;
@@ -558,13 +559,13 @@ const SettingsPanel: React.FC = () => {
   return (
     <div>
       <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 sm:mb-4">Settings</h1>
-      {isLocalDevelopment() ? <LocalPipKeySettings /> : isSupabaseConfigured && <AiBillingSettings />}
+      {local ? <LocalPipKeySettings /> : isSupabaseConfigured && <AiBillingSettings />}
       <PasswordSettings />
       <PasskeySettings />
       <MfaSettings />
       {isSupabaseConfigured && <DeleteAccount />}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 max-w-2xl">
+      {!local && <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 max-w-2xl">
         <h2 className="text-lg font-semibold text-slate-900 mb-1">Profile</h2>
         <p className="text-sm text-slate-500 mb-5">
           Your username is shown publicly on community posts.
@@ -652,7 +653,7 @@ const SettingsPanel: React.FC = () => {
             <p className="mt-2 text-sm text-green-600">{successMessage}</p>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

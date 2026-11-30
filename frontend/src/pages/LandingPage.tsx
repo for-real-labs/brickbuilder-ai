@@ -1430,26 +1430,26 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         </select>
                       </>
                     )}
-                    {offersExamples && (
-                      <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
-                        <input id="landing-agent-examples" type="checkbox" checked={useExamples}
-                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
-                          className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
-                          onChange={event => {
-                            const on = event.target.checked;
-                            setExamplesChoice(examplesOwner ? { account: examplesOwner, on } : undefined);
-                            posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
-                          }} />
-                        <span className="min-w-0">
-                          <span className="block">Show example builds first</span>
-                          <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
-                            {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
-                            before it starts, to see how such a model is built. Adds a little AI cost.
-                          </span>
-                        </span>
-                      </label>
-                    )}
                   </div>
+                )}
+                {(localDevelopment || canSelectAgent) && offersExamples && (
+                  <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                    <input id="landing-agent-examples" type="checkbox" checked={useExamples}
+                      disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
+                      onChange={event => {
+                        const on = event.target.checked;
+                        setExamplesChoice(examplesOwner ? { account: examplesOwner, on } : undefined);
+                        posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
+                      }} />
+                    <span className="min-w-0">
+                      <span className="block">Show example builds first</span>
+                      <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
+                        {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
+                        before it starts, to see how such a model is built. Adds a little AI cost.
+                      </span>
+                    </span>
+                  </label>
                 )}
                 {settingsOpen && (localDevelopment ? <LocalPipKeySettings /> : <AiBillingSettings key={session?.user.id || 'guest'} />)}
                 {localDevelopment && displayedMethod === 'nova' && buildingAgent === 'nova' && (
