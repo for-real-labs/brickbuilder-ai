@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { SubstackSubscribe } from '../components/SubstackSubscribe';
 import React from 'react';
 import { CopyableArticle } from '../components/CopyableArticle';
@@ -23,7 +24,7 @@ export default function SubstackPostPage() {
         publisher: { '@type': 'Organization', name: 'BrickBuilder AI' },
       }} />
       <div className="mx-auto max-w-screen-xl px-4 pb-10 pt-6 sm:px-6 md:px-8 lg:px-10">
-        <header><Link to="/" className="inline-flex items-center gap-2 font-semibold"><img src="/brickbuilder-logo.PNG" alt="BrickBuilder" className="h-8 w-auto" />BrickBuilder</Link></header>
+        <header><Link to="/" className="inline-flex items-center gap-2 font-semibold"><img src="/brickbuilder-logo.PNG" alt="" className="h-8 w-auto" /><BrickBuilderWordmark className="font-extrabold tracking-tight" /></Link></header>
         <main className="mx-auto max-w-3xl py-10 sm:py-14">
           <Link to="/blog" onClick={() => posthog.capture('blog_navigation_clicked', { destination: 'index' })} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-[#f44336]"><ArrowLeft className="h-4 w-4" />Blog</Link>
           <article>

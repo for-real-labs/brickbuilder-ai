@@ -2,7 +2,7 @@
 
 ## Running locally
 
-Install Python 3.10+ and Node.js 18+, then create `.env` and populate it.
+Install Python 3.10+ and Node.js 18+.
 From the repository root:
 
 ```bash
@@ -12,12 +12,10 @@ npm run start:backend
 
 The installer creates `backend/.venv` with Python's built-in `venv` and installs
 `requirements.txt` with pip. Set `PYTHON` to your Python executable path if needed.
-`npm install` also installs the two pinned Nova forks and builds their Docker
-runtime. Git and running Docker Desktop are required. `npm start` starts Nova
-and waits for readiness before launching the backend and frontend. All parts
-generation/editing requires that Nova runtime to remain running; Basic bricks
-can use `NOVA_SKIP_SETUP=true`. uv is not required on the host. See the
-[Nova setup guide](../docs/nova-agent-builder.md).
+Pip is the default local building agent. The installer downloads the official LDraw
+parts library to `~/ldraw` if needed. Set `LDRAW_DIR` to use another library folder.
+The local app can save an OpenAI project key in `backend/.env`, or you can set `OPENAI_API_KEY` there before startup. For explicit Nova testing,
+see the [Nova setup guide](../docs/nova-agent-builder.md).
 The uv lockfile remains available for the existing Docker and CI workflows.
 Keep `requirements.txt` in sync with `pyproject.toml` when changing dependencies.
 The direct Python examples below use `.venv/bin/python`; on Windows use

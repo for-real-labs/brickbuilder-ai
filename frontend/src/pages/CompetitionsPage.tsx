@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { Link } from "react-router-dom";
 import { ChevronLeft, Trophy, Gift, Mail, Eye } from "lucide-react";
@@ -16,10 +17,7 @@ export default function CompetitionsPage() {
         <div className="flex-1 w-full max-w-3xl mx-auto px-6 py-8">
           <Link to="/" className="inline-flex items-center gap-2 group mb-8">
             <ChevronLeft className="h-5 w-5 text-slate-500 group-hover:text-[#f44336] group-hover:-translate-x-0.5 transition-all" />
-            <span className="text-xl font-extrabold tracking-tight">
-              <span className="text-[#ff4b4b]">BRICK</span>
-              <span className="text-slate-900">BUILDER</span>
-            </span>
+            <BrickBuilderWordmark className="text-xl font-extrabold tracking-tight" />
           </Link>
 
           <div className="flex items-center gap-3 mb-6">

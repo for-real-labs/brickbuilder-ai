@@ -7,7 +7,6 @@
 .checkout-header { border-bottom: 1px solid #e6e8ec; background: #fff; }
 .checkout-header-inner { max-width: 1280px; margin: auto; min-height: 64px; padding: 12px 40px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .checkout-brand { color: #202124; text-decoration: none; font-size: 21px; font-weight: 800; letter-spacing: -.8px; }
-.checkout-brand b { color: #f44336; }
 .checkout-header-secure { display: flex; align-items: center; gap: 8px; color: #686c73; font-size: 12px; }
 .checkout-main { max-width: 1280px; margin: auto; padding: 14px 40px 8px; }
 .checkout-model-back { display: inline-flex; align-items: center; gap: 7px; color: #636971; background: none; border: 0; font-size: 12px !important; padding: 4px 0; }

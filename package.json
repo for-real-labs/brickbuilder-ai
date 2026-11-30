@@ -2,7 +2,7 @@
   "name": "brickbuilderai",
   "private": true,
   "scripts": {
-    "postinstall": "npm run install:backend && npm run install:frontend && npm run install:nova",
+    "postinstall": "npm run install:backend && npm run install:frontend",
     "install:backend": "node scripts/backend.cjs install",
     "install:frontend": "npm --prefix frontend install",
     "start": "concurrently --kill-others --success first --names backend,frontend \"npm run start:backend\" \"npm run start:frontend\"",

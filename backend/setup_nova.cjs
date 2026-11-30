@@ -103,10 +103,6 @@ function prepare(run = spawnSync) {
 }
 
 function externalRuntime(env) {
-  if (env.NOVA_SKIP_SETUP === 'true') {
-    console.log('Local Nova setup skipped; All parts needs a running Nova service.');
-    return true;
-  }
   if (env.NOVA_SERVICE_URL || env.NOVA_SERVICE_TOKEN) {
     if (!env.NOVA_SERVICE_URL || !env.NOVA_SERVICE_TOKEN) throw new Error('Set both NOVA_SERVICE_URL and NOVA_SERVICE_TOKEN for an external runtime.');
     console.log('Using the configured external Nova runtime.');
@@ -117,7 +113,7 @@ function externalRuntime(env) {
 
 function requireDocker(run) {
   const result = run('docker', ['info'], { encoding: 'utf8', stdio: 'pipe' });
-  if (result.error || result.status !== 0) throw new Error('Nova requires Git and Docker Desktop running. Start Docker Desktop, then run npm install again. For Basic bricks only, set NOVA_SKIP_SETUP=true.');
+  if (result.error || result.status !== 0) throw new Error('Nova requires Git and a running Docker engine. Start Docker, then run npm run setup:nova.');
 }
 
 function install(run = spawnSync, env = process.env) {
@@ -125,7 +121,7 @@ function install(run = spawnSync, env = process.env) {
   requireDocker(run);
   const { toolkit, web, dockerfile } = prepare(run);
   execute('docker', ['build', '--platform', 'linux/amd64', '--build-context', `nova=${toolkit}`, '-f', dockerfile, '-t', IMAGE, web], runtime, run);
-  console.log('Nova fork repositories and Docker dependencies installed. npm start will start the runtime.');
+  console.log('Nova fork repositories and Docker dependencies installed. Run npm run start:nova to start the runtime.');
 }
 
 function containerName(installation = runtime) {
@@ -160,7 +156,7 @@ function waitReady(connection, run = spawnSync, env = process.env) {
 
 function startService(run = spawnSync, env = process.env, installation = runtime) {
   if (externalRuntime(env)) {
-    if (env.NOVA_SKIP_SETUP !== 'true') waitReady({ url: env.NOVA_SERVICE_URL, token: env.NOVA_SERVICE_TOKEN }, run, env);
+    waitReady({ url: env.NOVA_SERVICE_URL, token: env.NOVA_SERVICE_TOKEN }, run, env);
     return;
   }
   requireDocker(run);
@@ -168,7 +164,7 @@ function startService(run = spawnSync, env = process.env, installation = runtime
   if (image.error || image.status !== 0) {
     install(run, env);
     image = run('docker', ['image', 'inspect', IMAGE, '--format', '{{.Id}}'], { encoding: 'utf8', stdio: 'pipe' });
-    if (image.error || image.status !== 0) throw new Error('Nova image is unavailable. Run npm install again.');
+    if (image.error || image.status !== 0) throw new Error('Nova image is unavailable. Run npm run setup:nova again.');
   }
   const port = Number(env.NOVA_SERVICE_PORT || '8778');
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a valid NOVA_SERVICE_PORT');

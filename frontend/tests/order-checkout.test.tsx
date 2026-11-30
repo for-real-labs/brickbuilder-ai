@@ -92,8 +92,9 @@ it('uses a text-only brand link in the checkout header', async () => {
   expect(container.querySelector('.checkout-pricing-note')).toBeNull();
   expect(container.textContent).not.toContain('Shipping estimated for');
   expect(container.querySelector('[aria-label="About LEGO® compatible bricks"]')).not.toBeNull();
-  const brand = container.querySelector('a[aria-label="BrickBuilder home"]')!;
-  expect(brand.textContent).toBe('BRICKBUILDER');
+  const brand = container.querySelector('a[aria-label="BrickBuilder AI home"]')!;
+  expect(brand.textContent).toBe('BRICKBUILDER AI');
+  expect(brand.querySelector('span:last-child')?.textContent).toContain('AI');
   expect(brand.querySelector('svg, img')).toBeNull();
   expect(brand.getAttribute('href')).toBe('/?id=g&exact=1');
 });

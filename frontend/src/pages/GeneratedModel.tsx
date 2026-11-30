@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { GenerationTitle } from '../components/GenerationTitle';
 import { GenerationDuration } from '../components/GenerationDuration';
 import { GenerationElapsedTime } from '../components/GenerationElapsedTime';
@@ -151,14 +152,11 @@ function Header({ onGuardedNavigate }: HeaderProps) {
       <a href="/" className="flex items-center gap-3">
         <img
           src="/logo.svg"
-          alt="BrickBuilder"
+          alt=""
           className="h-7 w-auto"
           onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
         />
-        <span className="text-xl font-extrabold tracking-tight">
-          <span className="text-[#ff4b4b]">BRICK</span>
-          <span className="text-slate-900">BUILDER</span>
-        </span>
+        <BrickBuilderWordmark className="text-xl font-extrabold tracking-tight" />
       </a>
 
       {/* Login / Sign Up OR Account Menu */}

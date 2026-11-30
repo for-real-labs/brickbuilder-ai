@@ -1,7 +1,9 @@
 """Opt-in localhost-only routes for project provider connections."""
 import asyncio
+import os
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -88,10 +90,38 @@ async def local_provider_login_code(provider: ProviderId, body: ProviderCodeRequ
         raise HTTPException(status_code=400, detail=str(error)) from None
 
 
-@router.post("/{provider}/credentials")
-async def local_provider_credentials(provider: ProviderId, body: ProviderCredentialRequest):
+async def _openai_rejects_key(key: str) -> bool:
+    """Check for an invalid credential without a generation or a model permission requirement."""
     try:
-        attach_api_key(provider, body.api_key.get_secret_value())
+        async with httpx.AsyncClient(timeout=5) as client:
+            response = await client.get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {key}"})
+        # Restricted keys may lack permission to list models. Only reject a definitive invalid-key response.
+        if response.status_code != 401:
+            return False
+        payload = response.json()
+        error = payload.get("error") if isinstance(payload, dict) else None
+        return isinstance(error, dict) and error.get("code") == "invalid_api_key"
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+@router.get("/{provider}/credentials")
+async def local_provider_credentials_status(provider: ProviderId, response: Response, validate: bool = False):
+    response.headers["Cache-Control"] = "no-store"
+    key = os.getenv(PROVIDERS[provider].env_key, "").strip()
+    status = {"api_key_configured": bool(key)}
+    if validate and provider == "openai":
+        status["api_key_rejected"] = bool(key) and await _openai_rejects_key(key)
+    return status
+
+
+@router.post("/{provider}/credentials")
+async def local_provider_credentials(provider: ProviderId, body: ProviderCredentialRequest, validate: bool = False):
+    key = body.api_key.get_secret_value().strip()
+    if validate and provider == "openai" and await _openai_rejects_key(key):
+        raise HTTPException(status_code=422, detail={"code": "invalid_openai_key"})
+    try:
+        attach_api_key(provider, key)
         return await connections(provider).status(provider)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from None

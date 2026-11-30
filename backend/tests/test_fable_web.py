@@ -33,7 +33,7 @@ def configured(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "openai-test")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-test")
     monkeypatch.setenv("FABLE_AGENT_CACHE", str(tmp_path / "cache"))
-    monkeypatch.setattr(fable, "_ready", lambda: True)
+    monkeypatch.setattr(fable, "_ready", lambda _: True)
     monkeypatch.setattr(fable, "handle_auth_and_tracking", Mock())
     monkeypatch.setattr(nova, "generation_storage", object())
 
@@ -144,6 +144,7 @@ def test_the_website_runs_scripts_only_under_a_separate_account(monkeypatch, tmp
     from fable_agent.runner import Account, SandboxError
 
     (tmp_path / "LDConfig.ldr").write_text("0 colours\n")
+    (tmp_path / "parts").mkdir()
     monkeypatch.setattr(fable, "_ready", ORIGINAL_READY)
     monkeypatch.setattr(fable, "find_leocad", lambda: "/usr/bin/leocad")
     monkeypatch.setattr(fable, "default_library_dir", lambda: tmp_path)
@@ -172,6 +173,7 @@ def test_the_website_runs_scripts_only_under_a_separate_account(monkeypatch, tmp
     assert fable._ready() is True
     monkeypatch.setattr(fable, "find_leocad", lambda: None)
     assert fable._ready() is False
+    assert fable._ready(software_rendering=True) is True
 
 
 def test_a_rush_of_builds_is_refused_instead_of_queued_without_limit(monkeypatch):
@@ -211,7 +213,7 @@ def test_fable_is_unavailable_without_its_key_or_its_tools(monkeypatch, missing)
     if missing == "key":
         monkeypatch.delenv("OPENAI_API_KEY")
     else:
-        monkeypatch.setattr(fable, "_ready", lambda: False)
+        monkeypatch.setattr(fable, "_ready", lambda _: False)
     with pytest.raises(HTTPException) as unavailable:
         asyncio.run(fable.fable_to_bricks(nova.NovaToBricksRequest(building_agent=AGENT, prompt="A boat"),
                                           ACCOUNT))
@@ -579,7 +581,6 @@ def test_a_saved_design_remembers_its_model(monkeypatch):
 def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monkeypatch):
     world = World(tmp_path / "world")
     monkeypatch.setenv("LDRAW_DIR", str(world.library.root))
-    monkeypatch.setattr(fable_app, "LeoCadRenderer", lambda *_: FakeRenderer())
     one = "place('3005', 4, 0, 0, 0)"
     client = FakeClient([
         reply(tool_use("look_up", "c1", parts=["3005"], search="brick", notes="Check the stock")),
@@ -604,6 +605,8 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
     from src.utils.parts_catalog import flat_model_inventory
     ldraw = storage.store_model_file.await_args.args[1]
     assert flat_model_inventory(ldraw) == {("3005", 4): 1}
+    preview = storage.store_preview_image.await_args.args[1]
+    assert preview.startswith(b"\x89PNG\r\n\x1a\n")
     assert any(call.kwargs["path"].endswith(fable.INSTRUCTIONS_FILE) for call in publish.await_args_list)
 
 

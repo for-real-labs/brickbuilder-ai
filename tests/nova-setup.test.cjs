@@ -89,9 +89,8 @@ test('a clean installed checkout can update to a new pin without deleting sessio
   assert.ok(calls.some(args => args[0] === 'remote' && args[1] === 'set-url' && args[3] === SOURCES[0].url));
 });
 
-test('Docker is required unless explicitly using Basic bricks or an external runtime', () => {
-  assert.throws(() => install(() => ({ status: 1 }), {}), /Docker Desktop/);
-  install(() => assert.fail('Basic bricks must not install Docker'), { NOVA_SKIP_SETUP: 'true' });
+test('explicit Nova installation requires Docker or a configured external runtime', () => {
+  assert.throws(() => install(() => ({ status: 1 }), {}), /running Docker engine/);
   install(() => assert.fail('external runtime must not build locally'), { NOVA_SERVICE_URL: 'http://nova:8000', NOVA_SERVICE_TOKEN: 'private' });
   assert.throws(() => install(() => assert.fail('must not spawn'), { NOVA_SERVICE_URL: 'http://nova:8000' }), /both/);
 });
@@ -140,7 +139,7 @@ test('new runtimes use localhost and named volumes and wait for authenticated re
   } finally {rmSync(directory,{recursive:true,force:true});}
 });
 
-test('unready Nova prevents API startup instead of silently allowing failed All parts builds', () => {
+test('explicit Nova startup fails when the runtime is unready', () => {
   assert.throws(()=>waitReady({url:'http://nova:8000',token:'private'},()=>({status:1})),/startup failed/);
 });
 

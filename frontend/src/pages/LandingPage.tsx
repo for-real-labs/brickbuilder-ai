@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
 import { BasicInventorySummary } from '../components/BasicInventorySummary';
 import { useBilling } from '../contexts/BillingContext';
@@ -51,6 +52,7 @@ import { ProfileMenu } from "../components/ProfileMenu";
 import { GenerationActivityList } from "../components/GenerationActivityList";
 import { useGenerationActivity, isGenerationActive } from "../hooks/useGenerationActivity";
 import { LocalProviderSettings } from "../components/LocalProviderSettings";
+import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { NovaProviderLoginModal, type NovaLoginProvider } from '../components/NovaProviderLoginModal';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService, type NovaBuilderOptions as NovaOptions } from "../services/novaToBricksApi";
@@ -255,9 +257,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [llmModel, setLlmModel] = useState<string>(DEFAULT_LLM_MODEL);
   const [novaOptions, setNovaOptions] = useState<NovaOptions>(DEFAULT_NOVA_OPTIONS);
   const localDevelopment = isLocalDevelopment();
+  const showLocalNovaSettings = localDevelopment && buildingAgent === 'nova';
   const generationSettings: GenerationSettingsAction = {
     open: settingsOpen,
-    controls: localDevelopment ? 'landing-generation-settings landing-local-provider-settings' : 'landing-generation-settings',
+    controls: showLocalNovaSettings ? 'landing-generation-settings landing-local-provider-settings' : 'landing-generation-settings',
     onOpen: trigger => { settingsReturnFocus.current = trigger; toggleSettings(true); },
   };
 
@@ -1199,6 +1202,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </div>}
           <div className={ldrawLanding ? 'w-full' : 'landing-page-content'}>
           <div className={`landing-page-content-inner mx-auto flex w-full flex-col items-center gap-6 ${landingModel.model ? 'max-w-6xl' : 'max-w-3xl'}`}>
+            {localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT && <LocalOpenAiSetup />}
             {ldrawLanding && <div className="w-full landing-fade-in landing-delay-3">
               <PetPromptGreeting mode="upload" state={petState} showPetSwitch={false} />
               <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding?.uploadTitle}</h2>
@@ -1494,7 +1498,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </form> : null}
             {welcomeScreen && hasBuildsToday && <button type="button" className="landing-recent-builds pet-chat-action" onClick={showBuilds}>Recent builds</button>}
               {landingModel.error && <p role="alert" className="mt-3 text-left text-sm text-red-600">{landingModel.error}</p>}
-              {!ldrawLanding && localDevelopment && !loading && !pendingEdit && !pendingGeneration && <div id="landing-local-provider-settings" hidden={!settingsOpen} onKeyDown={handleSettingsKeyDown} className="w-full">
+              {!ldrawLanding && showLocalNovaSettings && !loading && !pendingEdit && !pendingGeneration && <div id="landing-local-provider-settings" hidden={!settingsOpen} onKeyDown={handleSettingsKeyDown} className="w-full">
                 <LocalProviderSettings />
               </div>}
 
@@ -1560,17 +1564,14 @@ function LandingHeader({ onLoginClick, page, generationSettings, createNew, mode
       <div className="landing-header-brand"><a href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
         <img
           src="/logo.svg"
-          alt="BrickBuilder"
+          alt=""
           className="h-6 w-auto sm:h-7"
           onError={(e) => {
             const el = e.currentTarget as HTMLImageElement;
             el.style.display = "none";
           }}
         />
-        <span className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
-          <span className="text-[#ff4b4b]">BRICK</span>
-          <span className="text-slate-900">BUILDER</span>
-        </span>
+        <BrickBuilderWordmark className="text-lg font-extrabold tracking-tight sm:text-xl" />
       </a>
         {createNew}
       </div>

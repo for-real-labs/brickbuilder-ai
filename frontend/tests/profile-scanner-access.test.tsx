@@ -15,8 +15,16 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => { auth.user = null; auth.isSupabaseConfigured = true; host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 function mount(navigate = vi.fn()) { act(() => root.render(<MemoryRouter><ProfileMenu showCredits={false} onNavigate={navigate} /></MemoryRouter>)); act(() => host.querySelector('button')!.click()); return navigate; }
-it('labels local navigation as unsigned local workspace', () => {
- auth.isSupabaseConfigured = false; mount(); expect(host.querySelector('[aria-label="Local workspace"]')).not.toBeNull(); expect(host.textContent).toContain('not signed in'); expect(host.querySelector('a')?.href).toBe('https://brickbuilder.ai/login'); expect(host.textContent).not.toContain('Photo Scanner');
+it('shows local workspace navigation without hosted account actions', () => {
+ auth.isSupabaseConfigured = false;
+ const navigate = mount();
+ expect(host.querySelector('[aria-label="Local workspace"]')).not.toBeNull();
+ expect(host.textContent).toContain('Your models are saved on this computer.');
+ expect(host.querySelector('a[href*="brickbuilder.ai/login"]')).toBeNull();
+ expect(host.textContent).not.toContain('Manage Plan');
+ expect(host.textContent).not.toContain('Photo Scanner');
+ act(() => [...host.querySelectorAll('button')].find(button => button.textContent === 'My Generations')!.click());
+ expect(navigate).toHaveBeenCalledWith('/dashboard?tab=generations');
 });
 it('shows the signed-in email and a scanner shortcut after approval', async () => {
  const email = 'approved@example.com';

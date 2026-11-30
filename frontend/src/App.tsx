@@ -10,6 +10,8 @@ import ModelToVoxelPage from './pages/ModelToVoxelPage';
 import { VOXEL_CONVERTERS } from './voxelConverters';
 import { AiConsentDialog } from "./components/AiConsentDialog";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { isSupabaseConfigured } from './lib/supabase';
+import { isLocalDevelopment } from './services/localProvidersApi';
 
 import { GenerationNotificationsProvider } from "./contexts/GenerationNotificationsContext";
 
@@ -56,6 +58,7 @@ function ExternalRedirect({ to }: { to: string }) {
 }
 
 function MainApp() {
+  const localWorkspace = !isSupabaseConfigured && isLocalDevelopment();
   return (
     <>
       <MobileAppBanner />
@@ -77,9 +80,9 @@ function MainApp() {
           <Route path="/image-to-lego" element={<LandingPage imageLandingPath="image-to-lego" />} />
           <Route path="/photo-to-lego" element={<LandingPage imageLandingPath="photo-to-lego" />} />
           <Route path="/landing" element={<Navigate to="/" replace />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/reset-password" element={localWorkspace ? <Navigate to="/" replace /> : <ResetPasswordPage />} />
+          <Route path="/login" element={localWorkspace ? <Navigate to="/" replace /> : <LoginPage />} />
+          <Route path="/signup" element={localWorkspace ? <Navigate to="/" replace /> : <SignupPage />} />
           <Route path="/oauth/consent" element={<OAuthConsentPage />} />
 
           {/* App pages */}

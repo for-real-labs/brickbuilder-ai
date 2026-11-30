@@ -69,6 +69,7 @@ class Options:
     max_seconds: float | None = None  # stop starting model calls after this long; the best result is kept
     examples: bool = False  # show the example builds closest to the request first (v2 methods)
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
+    software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
 
     def resolved(self, method: str) -> Options:
@@ -106,11 +107,17 @@ class Workbench:
         assembly = (AssemblyReview(library, shapes, ConnectorReview(ConnectorLibrary(library.root, cache)),
                                    vehicle=settings.get("vehicle"))
                     if settings.get("assembly_rules") else None)
+        if renderer is None:
+            if settings.get("software_rendering"):
+                from .software_render import SoftwareRenderer
+                renderer = SoftwareRenderer(library)
+            else:
+                renderer = LeoCadRenderer(library.root)
         return cls(library, shapes, PartFinder(library, palette),
                    ModelChecker(library, shapes, palette, max_parts=int(settings.get("max_parts", 1500)),
                                 assembly=assembly),
                    runner or SubprocessScriptRunner(kit_settings),
-                   renderer or LeoCadRenderer(library.root), palette)
+                   renderer, palette)
 
     def toolbox(self, session: Session) -> Toolbox:
         # Whether builds are repaired is fixed when the session starts, so a model is always
@@ -175,6 +182,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "method": options.method, "repair": options.method in ASSISTED,
                 "assembly_rules": options.method in ASSISTED,
                 "examples": options.examples and options.method in ASSISTED,
+                "software_rendering": options.software_rendering,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
     if options.inventory_csv is not None:

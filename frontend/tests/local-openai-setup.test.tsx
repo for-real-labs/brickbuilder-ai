@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LocalOpenAiSetup } from '../src/components/LocalOpenAiSetup';
+import { InvalidLocalOpenAiKeyError, LocalProvidersApiService } from '../src/services/localProvidersApi';
+
+vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
+afterEach(() => vi.restoreAllMocks());
+
+it('asks for an OpenAI key when missing and saves it through the local provider API', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: false });
+  const save = vi.spyOn(LocalProvidersApiService, 'saveApiKey').mockResolvedValue({
+    id: 'openai', label: 'OpenAI', api_key_configured: true, cli_available: false,
+    cli_connected: false, login: { status: 'disconnected' }, capabilities: [],
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toContain('Pip (the brick building agent) needs an OpenAI project key.');
+    expect(container.textContent).toContain('backend/.env');
+    expect(container.textContent).not.toContain('Anthropic');
+    const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(input).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-test-project-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true })));
+    expect(save).toHaveBeenCalledWith('openai', 'sk-test-project-key', true);
+    expect(container.querySelector('input')).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('offers to replace a saved key rejected by OpenAI and keeps the form open on rejection', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus')
+    .mockResolvedValue({ api_key_configured: true, api_key_rejected: true });
+  vi.spyOn(LocalProvidersApiService, 'saveApiKey').mockRejectedValue(new InvalidLocalOpenAiKeyError());
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    const error = () => container.querySelector('[role="alert"]')?.textContent;
+    expect(error()).toContain('OpenAI rejected this API key');
+    const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-bad-project-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true })));
+    expect(error()).toContain('OpenAI rejected this API key');
+    expect(container.querySelector('input')).not.toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('keeps setup hidden with an existing OpenAI key', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toBe('');
+  } finally { act(() => root.unmount()); }
+});
+
+it('waits for a cold local backend before checking whether a key is required', async () => {
+  vi.useFakeTimers();
+  const status = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValue({ api_key_configured: false });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toBe('');
+    await act(async () => vi.advanceTimersByTimeAsync(2_000));
+    expect(status).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Add your OpenAI API key');
+  } finally {
+    act(() => root.unmount());
+    vi.useRealTimers();
+  }
+});

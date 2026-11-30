@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Blocks } from 'lucide-react';
@@ -77,7 +78,7 @@ export default function OAuthConsentPage() {
     <main className="min-h-screen bg-slate-50 px-4 py-12 sm:py-20">
       <div className="mx-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <Link to="/" onClick={() => posthog.capture('mcp_consent_home_clicked')} className="mb-8 inline-flex items-center gap-2 text-lg font-extrabold tracking-tight">
-          <Blocks className="text-[#ff4b4b]" aria-hidden="true" /> BRICKBUILDER
+          <Blocks className="text-[#ff4b4b]" aria-hidden="true" /> <BrickBuilderWordmark />
         </Link>
         <ShieldCheck className="mb-4 h-9 w-9 text-slate-700" aria-hidden="true" />
         <h1 className="text-2xl font-bold text-slate-900">Connect your AI app</h1>

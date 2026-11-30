@@ -1,3 +1,4 @@
+import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { CompatibleBricks } from '../components/CompatibleBricks';
 import { ImportedStudioOrder } from "../components/ImportedStudioOrder";
 import React from "react";
@@ -300,7 +301,7 @@ function OrderCheckout() {
   return <div className="order-checkout">
     <SEO title={`Order Kit — ${name}`} description="Review and order your custom brick kit." url="https://brickbuilder.ai/order" noIndex />
     <header className="checkout-header"><div className="checkout-header-inner">
-      <Link to={getOrderReturnModelPath(state.generation_id, lastGenerationId)} aria-label="BrickBuilder home" className="checkout-brand"><span><b>BRICK</b>BUILDER</span></Link>
+      <Link to={getOrderReturnModelPath(state.generation_id, lastGenerationId)} aria-label="BrickBuilder AI home" className="checkout-brand"><BrickBuilderWordmark /></Link>
       <span className="checkout-header-secure"><LockKeyhole size={16} />Secure checkout</span>
     </div></header>
     <main className="checkout-main">

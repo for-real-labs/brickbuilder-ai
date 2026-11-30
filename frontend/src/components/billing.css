@@ -7,7 +7,6 @@
 .billing-header { max-width:1260px; margin:auto; padding:28px 32px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .billing-brand { display:inline-flex; align-items:center; gap:10px; color:#202838; font-size:19px; font-weight:850; letter-spacing:-.6px; }
 .billing-brand img { width:31px; height:31px; }
-.billing-brand b { color:#ef493e; }
 .billing-header nav { display:flex; gap:24px; }
 .billing-header nav a, .billing-header nav button { color:#59616d; display:inline-flex; gap:6px; align-items:center; font-size:13px; font-weight:650; }
 .billing-header nav a:hover, .billing-header nav button:hover, .billing-text-link:hover { color:#d8352b; }

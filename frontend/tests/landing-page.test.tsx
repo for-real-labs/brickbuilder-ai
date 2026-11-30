@@ -946,6 +946,7 @@ describe('LandingPage', () => {
     expect(markup).not.toContain('Design from existing set');
     expect(markup).not.toContain('credit-nudge');
     expect(markup).toContain('landing-header-brand');
+    expect(markup).toContain('BRICK</span><span class="text-slate-900">BUILDER</span> <span class="text-[#ff4b4b]">AI</span>');
     expect(markup).toContain('Try something random');
     expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes');
     expect(markup).toContain('Upload an image');
@@ -1044,14 +1045,11 @@ describe('LandingPage', () => {
       act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
       const billing = panel.querySelector('[aria-label="AI billing settings"]')!;
       expect(panel.querySelector('[aria-label="Mode"]')!.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      const connections = container.querySelector('[aria-label="Local provider connections"]')!;
-      expect(connections.closest('form')).toBeNull();
-      expect(connections.closest('[hidden]')).toBeNull();
+      expect(container.querySelector('[aria-label="Local provider connections"]')).toBeNull();
       expect(panel.querySelector('#landing-render-model')).toBeNull();
       act(() => panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
       expect(panel.hidden).toBe(true);
       expect(document.activeElement).toBe(tools);
-      expect(connections.closest('[hidden]')).not.toBeNull();
       expect(generate).not.toHaveBeenCalled();
       openSettings();
       expect(panel.querySelector('#landing-render-model')).toBeNull();
@@ -1059,7 +1057,7 @@ describe('LandingPage', () => {
       act(() => panel.querySelector<HTMLButtonElement>('[aria-label="Dismiss generation settings"]')!.click());
       const input = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
       act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red castle'); input.dispatchEvent(new Event('input', { bubbles: true })); });
-      await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+      await act(async () => input.form!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_LLM_MODEL, prompt: 'A red castle' }), undefined);
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generation_settings_toggled', { expanded: false });
     } finally { act(() => root.unmount()); container.remove(); }
@@ -1106,7 +1104,7 @@ describe('LandingPage', () => {
       expect(panel.hidden).toBe(true);
       expect(input.value).toBe('A blue castle');
       expect(document.activeElement).toBe(input);
-      expect(container.querySelector('[aria-label="Local provider connections"]')?.closest('[hidden]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Local provider connections"]')).toBeNull();
       openSettings();
       act(() => close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
       expect(panel.hidden).toBe(true);

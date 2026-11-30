@@ -86,7 +86,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
         ref={trigger}
         type="button"
         aria-label={localWorkspace ? "Local workspace" : "Profile"}
-        title={localWorkspace ? "Local workspace — not signed in" : "Profile"}
+        title={localWorkspace ? "Local workspace" : "Profile"}
         aria-expanded={dropdownOpen}
         aria-controls={panelId}
         aria-describedby={feed.unread_count > 0 ? unreadId : undefined}
@@ -133,9 +133,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
 
               {localWorkspace && <div className="border-b border-slate-100 px-4 py-3 text-xs text-slate-600">
                 <p className="font-semibold text-slate-900">Local workspace</p>
-                <p className="mt-1">You are not signed in to an account.</p>
-                <a href="https://brickbuilder.ai/login" className="mt-2 inline-block text-red-600 underline"
-                  onClick={() => posthog.capture('profile_local_sign_in_clicked')}>Sign in on BrickBuilder.ai</a>
+                <p className="mt-1">Your models are saved on this computer.</p>
               </div>}
               {scannerAccess === 'allowed' && <button type="button"
                 onClick={() => { posthog.capture('profile_navigation_clicked', { destination: '/photo-scanner' }); go('/photo-scanner'); }}
@@ -186,10 +184,10 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
                 Settings
               </button>
 
-              <button onClick={() => { posthog.capture('billing_navigation_clicked', { source: 'profile_menu' }); go('/billing'); }}
+              {!localWorkspace && <button onClick={() => { posthog.capture('billing_navigation_clicked', { source: 'profile_menu' }); go('/billing'); }}
                 className="w-full min-h-11 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer bg-transparent border-none">
                 <CreditCard aria-hidden="true" className="h-4 w-4" />Manage Plan
-              </button>
+              </button>}
               <ChangeRequestMenuItem onSelect={() => setDropdownOpen(false)} />
 
               {/* Logout - only show when Supabase is configured */}

@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
+from src.requests import localProviders as provider_routes
 from src.requests.localProviders import ProviderCredentialRequest, router
 from src.utils import local_provider_connections as module
 
@@ -106,6 +107,47 @@ def test_credentials_endpoint_never_returns_a_key_and_takes_effect_immediately(m
     assert "secret-test" not in repr(ProviderCredentialRequest(api_key="id-test:secret-test"))
     assert os.environ["FAL_KEY"] == "id-test:secret-test"
     assert client.delete("/local/providers/fal/credentials").json()["api_key_configured"] is False
+
+
+def test_openai_credential_status_reports_only_configuration(monkeypatch):
+    monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1000))
+    url = "/local/providers/openai/credentials"
+    assert client.get(url).json() == {"api_key_configured": False}
+    assert client.get(url, headers={"Origin": "https://example.com"}).status_code == 403
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-private-project-key")
+    response = client.get(url)
+    assert response.json() == {"api_key_configured": True}
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_local_openai_setup_reports_and_does_not_save_a_rejected_key(monkeypatch):
+    monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-old-project-key")
+
+    async def rejects(key):
+        return key != "sk-valid-project-key"
+
+    monkeypatch.setattr(provider_routes, "_openai_rejects_key", rejects)
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1000))
+    url = "/local/providers/openai/credentials?validate=true"
+
+    assert client.get(url).json() == {"api_key_configured": True, "api_key_rejected": True}
+    rejected = client.post(url, json={"api_key": "sk-invalid-project-key"})
+    assert rejected.status_code == 422
+    assert rejected.json() == {"detail": {"code": "invalid_openai_key"}}
+    assert os.getenv("OPENAI_API_KEY") == "sk-old-project-key"
+    assert not module.PROJECT_ENV_PATH.exists()
+
+    saved = client.post(url, json={"api_key": "sk-valid-project-key"})
+    assert saved.status_code == 200
+    assert os.getenv("OPENAI_API_KEY") == "sk-valid-project-key"
+    assert client.get(url).json() == {"api_key_configured": True, "api_key_rejected": False}
 
 
 def test_local_status_response_is_not_browser_cached(monkeypatch):
