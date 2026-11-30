@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from dotenv import load_dotenv
 
-from .utils.auth import get_optional_identity
+from .utils.auth import check_anonymous_short_window_limit, get_anonymous_user_id, get_optional_identity
 from .utils.authorization import require_generation_access
 
 from .requests.imageToBricks import image_to_bricks, image_to_bricks_stream, ImageToBricksRequest, ImageToBricksResponse
@@ -29,7 +29,7 @@ from .requests.meshToVoxels import mesh_to_voxels
 from .requests.textToBricks import text_to_bricks, text_to_bricks_stream, TextToBricksRequest
 from .requests.ldrToBrickOwl import ldr_to_brickowl, LdrToBrickOwlRequest, LdrToBrickOwlResponse
 from .requests.estimatePrice import estimate_price, EstimatePriceRequest, EstimatePriceResponse
-from .requests.getPrice import get_price, GetPriceRequest, GetPriceResponse
+from .requests.getPrice import get_price, GetPriceRequest, GetPriceResponse, LocalOrderQuoteRequest, local_order_quote
 from .requests.partToMpd import part_to_mpd, PartToMpdRequest, PartToMpdResponse
 from .requests.ldrToMpd import ldr_to_mpd, LdrToMpdRequest, LdrToMpdResponse
 from .requests.resizeModel import resize_model, ResizeModelRequest, ResizeModelResponse
@@ -40,7 +40,7 @@ from .requests.novaInstructions import get_nova_instructions
 from .requests.generationEmail import NotificationEmailRequest, save_notification_email, notification_status
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
-from .requests.uploadLdraw import upload_ldraw, UploadLdrawResponse
+from .requests.uploadLdraw import transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
 from .requests.astrologyToBricks import astrology_allowed
 from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT
@@ -75,6 +75,7 @@ from .requests.generationNotifications import list_generation_notifications, mar
 from .requests.cancelGeneration import cancel_generation
 from .requests.deleteGeneration import DeleteGenerationRequest, DeleteGenerationResponse, delete_generation
 from .requests.restoreGeneration import RestoreGenerationRequest, RestoreGenerationResponse, restore_generation
+from .requests.saveGeneration import save_generation
 
 # Import utilities
 from .utils.pack_ldraw_model import LDrawPacker
@@ -166,6 +167,20 @@ async def generation_notification_email(generation_id: UUID, request: Notificati
 @app.post('/uploadLdraw', response_model=UploadLdrawResponse)
 async def upload_ldraw_endpoint(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth), entry_page: str | None = Form(None, max_length=128)):
     return await upload_ldraw(file, auth_info, entry_page)
+
+
+@app.post('/local-order/quote', response_model=GetPriceResponse)
+async def local_order_quote_endpoint(request: LocalOrderQuoteRequest, http_request: Request):
+    check_anonymous_short_window_limit(f"local-order-quote:{get_anonymous_user_id(http_request)}")
+    return await local_order_quote(request)
+
+
+@app.post('/local-order/model', response_model=UploadLdrawResponse)
+async def local_order_model_endpoint(request: Request, file: UploadFile = File(...),
+                                     source_id: UUID = Form(...), name: str = Form('', max_length=120)):
+    ip_hash = get_anonymous_user_id(request)
+    check_anonymous_short_window_limit(f"local-order-model:{ip_hash}")
+    return await transfer_local_model(file, source_id, name, ip_hash)
 
 
 @app.get("/generation-settings/building-agents")
@@ -867,6 +882,11 @@ async def restore_generation_endpoint(
     generation_id: UUID, request: RestoreGenerationRequest, auth_info: dict = Depends(get_optional_identity),
 ) -> RestoreGenerationResponse:
     return await restore_generation(str(generation_id), request, auth_info)
+
+
+@app.post("/generation/{generation_id}/save", response_model=RestoreGenerationResponse)
+async def save_generation_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
+    return await save_generation(str(generation_id), auth_info)
 
 
 @app.post("/generation/{generation_id}/delete", response_model=DeleteGenerationResponse)

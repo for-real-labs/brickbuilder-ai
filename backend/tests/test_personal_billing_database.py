@@ -59,3 +59,21 @@ def test_pip_personal_admission_accepts_jev_and_reserves_no_platform_credit(db):
     assert db.execute('SELECT count(*) n FROM billing_ai_reservations').fetchone()['n'] == 0
     with pytest.raises(psycopg.errors.RaiseException, match='Invalid personal billing'):
         insert(db, uid, 'pipModelCall', user_type='anonymous')
+
+
+def test_saved_model_preserves_endpoint_without_charging_credits_or_daily_usage(db):
+    migrate(db)
+    db.execute('alter table generations add column generation_id uuid')
+    db.execute((MIGRATION.parent / '20261130010000_save_model_to_profile.sql').read_text())
+    author, owner_id = owner(db), owner(db)
+    source_id = generate(db, author, 'uploadLdraw')
+    db.execute("update generations set status='completed' where id=%s", (source_id,))
+    db.execute('update billing_accounts set monthly_remaining=0, bonus_remaining=0')
+    saved_id = str(uuid4())
+    sql = """insert into generations (id, generation_id, user_id, user_type, endpoint, status, saved_from_id)
+      values (%s,%s,%s,'authenticated','pipModelCall','completed',%s)"""
+    db.execute(sql, (saved_id, saved_id, owner_id, source_id))
+    assert wallet(db, owner_id)['monthly_remaining'] == 0
+    assert db.execute('select count(*) n from billing_ai_reservations').fetchone()['n'] == 0
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_SAVED_SOURCE_FORBIDDEN'):
+        db.execute('update generations set saved_from_id=null where id=%s', (saved_id,))

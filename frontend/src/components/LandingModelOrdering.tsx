@@ -9,8 +9,9 @@ import { ModelOrderCard } from './ModelOrderCard';
 import { KitConversionDialog } from './KitConversionDialog';
 import { getOrderPricing } from '../utils/orderCheckout';
 
-export function LandingModelOrdering({ model, busy, showMobileBar, onDismiss, onHeightChange, onConvert }: {
+export function LandingModelOrdering({ model, busy, showMobileBar, onDismiss, onHeightChange, onConvert, onHostedOrder }: {
   model: LandingModel; busy: boolean; showMobileBar: boolean; onDismiss: () => void; onHeightChange?: (height: number) => void; onConvert?: () => void;
+  onHostedOrder?: () => void;
 }) {
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -39,6 +40,10 @@ export function LandingModelOrdering({ model, busy, showMobileBar, onDismiss, on
     }
     if (!getOrderPricing(quote)) return;
     posthog.capture('landing_model_order_clicked', { generation_id: id, source });
+    if (onHostedOrder) {
+      onHostedOrder();
+      return;
+    }
     const image = model.generation.preview_image_url || model.generation.processed_image_url || model.generation.external_image_url;
     navigate('/order', { state: {
       generation_id: id, name: model.generation.name || model.generation.prompt || 'Your model',

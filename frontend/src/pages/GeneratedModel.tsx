@@ -4,6 +4,8 @@ import { GenerationDuration } from '../components/GenerationDuration';
 import { GenerationElapsedTime } from '../components/GenerationElapsedTime';
 import { CancelGenerationButton } from '../components/CancelGenerationButton';
 import { GetNotifiedButton } from '../components/GetNotifiedButton';
+import { SaveModelButton } from '../components/SaveModelButton';
+import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
 import { LlmPreviewLoader } from '../components/LlmPreviewLoader';
 import { LlmGenerationOutput } from '../components/LlmGenerationOutput';
 import { GenerationNotificationsApi } from "../services/generationNotificationsApi";
@@ -225,6 +227,7 @@ export default function GeneratedModel() {
   const modelLoadAbortRef = React.useRef<AbortController | null>(null);
   const [generationError, setGenerationError] = React.useState<string | null>(null);
   const [currentGenerationId, setCurrentGenerationId] = React.useState<string | null>(null);
+  const localTransfer = useLocalModelTransfer(currentGenerationId);
   const [screenshots, setScreenshots] = React.useState<{ angle1: string; angle2: string } | null>(null);
   const [priceData, setPriceData] = React.useState<GetPriceResponse | null>(null);
   const [priceLoading, setPriceLoading] = React.useState(false);
@@ -1712,7 +1715,12 @@ export default function GeneratedModel() {
   };
 
   const navigateToOrder = () => {
-    if (isModelEditing || !orderable) return;
+    if (isModelEditing || !orderable || localTransfer.pending) return;
+    if (localTransfer.local) {
+      guardUnsavedChanges(() => void localTransfer.openHostedModel('order', modelName,
+        pendingGeneration?.generation_id === currentGenerationId ? pendingGeneration.ldr_content : undefined));
+      return;
+    }
     guardUnsavedChanges(() => navigate("/order", {
       state: {
         name: modelName,
@@ -2301,6 +2309,8 @@ export default function GeneratedModel() {
               <div className="w-full h-full bg-slate-50"></div>
             )}
           </div>
+          {!localTransfer.local && currentGenerationId && mpdContent && !isModelEditing && !isSavePolling && !isDemoModel &&
+            <SaveModelButton key={currentGenerationId} generationId={currentGenerationId} />}
         </div>
         {novaSourceError && <p role="alert" className="mt-2 break-words px-2 text-center text-xs text-red-600">{novaSourceError}</p>}
         <figcaption className="mt-1 text-xs text-slate-500 text-center">
@@ -2348,7 +2358,7 @@ export default function GeneratedModel() {
           </section> : <ModelOrderCard key={currentGenerationId}
             quote={priceData}
             loading={priceLoading || isSavePolling}
-            updating={isModelEditing || isResizing}
+            updating={isModelEditing || isResizing || Boolean(localTransfer.pending)}
             error={priceError}
             onMobileDismiss={() => posthog.capture('generated_model_order_banner_dismissed', { generation_id: currentGenerationId })}
             onOrder={source => {
@@ -2367,6 +2377,7 @@ export default function GeneratedModel() {
               setShowPriceResize(prev => !prev);
             } : undefined}
           />}
+          {localTransfer.error && <p role="alert" className="mt-2 text-sm text-red-700">{localTransfer.error}</p>}
           {!isNovaModel && showPriceResize && priceData && !priceLoading && !isSavePolling && !isDemoModel && (
             <section className="model-refine-card" aria-label="Adjust kit size">
               <ResizeScaler
