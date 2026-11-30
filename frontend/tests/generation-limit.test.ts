@@ -54,3 +54,11 @@ it('localizes the retry pause without dropping refund or upgrade guidance', asyn
   expect(localized.headers.has('Content-Length')).toBe(false);
   expect(buildFailureMessage(new Error(detail))).toBe(detail);
 });
+
+it.each([
+  'Choose valid reference images within the supported size.',
+  'This model has no saved geometry to edit.',
+])('shows the actionable build error %s', async detail => {
+  const { buildFailureMessage } = await import('../src/utils/buildProgress');
+  expect(buildFailureMessage(new Error(detail))).toBe(detail);
+});

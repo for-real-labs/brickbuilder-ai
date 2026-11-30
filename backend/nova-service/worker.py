@@ -38,7 +38,7 @@ VERSIONS['generation_cost_limit_usd'] = 20
 VERSIONS['generation_usage_version'] = 1
 VERSIONS['parts_catalog_version'] = CATALOG_VERSION
 VERSIONS['max_parts_version'] = 1
-VERSIONS['instruction_plan_version'] = 4
+VERSIONS['instruction_plan_version'] = 5
 install_instruction_policy(tools, settings)
 VERSIONS['instruction_publication_version'] = PUBLICATION_VERSION
 

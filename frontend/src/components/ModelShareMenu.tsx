@@ -3,7 +3,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Coins, Facebook, Instagram, Link, Share2 } from 'lucide-react';
 import posthog from 'posthog-js';
 import { copyShareLink, selectShareLink } from '../utils/copyShareLink';
-import { getGeneratedModelPath } from '../utils/generationRoutes';
+import { getGeneratedModelPath, MODEL_SHARE_CARD_VERSION } from '../utils/generationRoutes';
 
 interface Props { generationId: string; modelName: string; placement?: 'above' | 'below' }
 
@@ -17,9 +17,8 @@ export function ModelShareMenu({ generationId, modelName, placement = 'below' }:
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const signedIn = Boolean(user && !user.is_anonymous);
-  const shareUrl = new URL(getGeneratedModelPath(generationId, true), window.location.origin);
-  shareUrl.pathname = '/generated-model';
-  shareUrl.searchParams.set('card', '3');
+  const shareUrl = new URL(getGeneratedModelPath(generationId), window.location.origin);
+  shareUrl.searchParams.set('card', MODEL_SHARE_CARD_VERSION);
   if (signedIn && user) shareUrl.searchParams.set('ref', user.id);
   const url = shareUrl.href;
   const text = `Check out ${modelName} on BrickBuilder!`;
@@ -35,10 +34,14 @@ export function ModelShareMenu({ generationId, modelName, placement = 'below' }:
     const dismiss = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
-    // Safari can blur a button to the document body before dispatching a tap.
-    // Dismiss only when focus actually enters another control, or on an outside tap.
     const dismissOnFocus = (event: FocusEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
+      const menu = container.current;
+      const target = event.target;
+      // WebKit can focus the surrounding model dialog before dispatching a tap
+      // on a share action. Outside taps are already handled by pointerdown.
+      if (menu && target instanceof Node && !menu.contains(target) && !target.contains(menu)) {
+        setOpen(false);
+      }
     };
     document.addEventListener('pointerdown', dismiss);
     document.addEventListener('focusin', dismissOnFocus);

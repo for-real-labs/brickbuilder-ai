@@ -359,11 +359,36 @@ def instruction_assemblies(order, contacts, occurrences):
     return assemblies
 
 
-def instruction_steps(occurrences, assemblies=None):
+def stud_mount_steps(occurrences, contacts, baseline, foundation):
+    from stud_order import BlockedStudPlacement, StudMounts
+
+    studs = []
+    for contact in contacts:
+        kinds = contact.get('kinds', ())
+        if set(kinds) == {'stud', 'stud_receptacle'}:
+            male = kinds.index('stud')
+            studs.append((contact['instances'][male], contact['instances'][1 - male], contact['axes'][male]))
+    above, below = stud_neighbors(occurrences, contacts)
+    stacks = shaft_stacks(contacts)
+    try:
+        mounts = StudMounts(len(occurrences), studs)
+        order, groups = mounts.arrange(baseline, connection_neighbors(len(baseline), contacts), foundation,
+                                      MAX_PARTS_PER_STEP, lambda i, p: trapped_parts(i, p, above, below)
+                                      | trapped_on_shaft(i, p, stacks),
+                                      lambda plan: instruction_assemblies(plan, contacts, occurrences))
+    except BlockedStudPlacement as exc:
+        raise DisconnectedInstructions(str(exc)) from exc
+    positions = {part: pos for pos, part in enumerate(order)}
+    mounts_by_position = [{positions[j] for j in mounts.motion[i]} for i in order]
+    return order, groups, mounts_by_position
+
+
+def instruction_steps(occurrences, assemblies=None, mounts=()):
     """Keep small assemblies intact; otherwise retain authored boundaries and heights."""
     assemblies = assemblies or {}
     previous, previous_height, number, result, count = None, None, 0, [], 0
     assembly_end = -1
+    step_start = 0
     for index, occurrence in enumerate(occurrences):
         path = occurrence.path
         depth = max((i for i, item in enumerate(path) if len(item.model.steps) > 1), default=0)
@@ -371,9 +396,11 @@ def instruction_steps(occurrences, assemblies=None):
         height = float(occurrence.position.y)
         height_changed = previous_height is not None and not math.isclose(
             height, previous_height, rel_tol=0, abs_tol=1e-6)
+        joins_this_step = mounts and any(step_start <= other < index for other in mounts[index])
         if (index in assemblies or index == assembly_end or
-                (index >= assembly_end and (key != previous or count == MAX_PARTS_PER_STEP or height_changed))):
+                (index >= assembly_end and (joins_this_step or key != previous or count == MAX_PARTS_PER_STEP or height_changed))):
             number += 1
+            step_start = index
             count = 0
         if index in assemblies:
             assembly_end = index + assemblies[index]
@@ -384,13 +411,13 @@ def instruction_steps(occurrences, assemblies=None):
     return result
 
 
-def serialize_placements(original, occurrences, *, instructions=False, assemblies=None):
+def serialize_placements(original, occurrences, *, instructions=False, assemblies=None, mounts=()):
     from ldraw_tools.document import section_table, is_part
 
     lines = ['0 BrickBuilder construction export from LDraw Nova' if instructions else
              '0 BrickBuilder display export from LDraw Nova', '0 Name: model.ldr']
     assemblies = assemblies or {}
-    steps = instruction_steps(occurrences, assemblies) if instructions else [1] * len(occurrences)
+    steps = instruction_steps(occurrences, assemblies, mounts) if instructions else [1] * len(occurrences)
     previous = None
     for index, (occurrence, step) in enumerate(zip(occurrences, steps)):
         if instructions and previous is not None and step != previous:
@@ -452,7 +479,7 @@ def main():
         original = document.parse_source(source)
     physical, physical_parts = document.physical_context(original, parts)
     occurrences = physical_occurrences(physical)
-    assemblies = {}
+    assemblies, mounts = {}, ()
     if instructions:
         from ldraw_tools.geometry import analyze_geometry, profiles
         from material_collision import review_material
@@ -479,7 +506,7 @@ def main():
             foundation = baseplate_foundation(occurrences, geometry, physical_parts)
             order = connected_instruction_order(occurrences, contacts, foundation)
             verify_instruction_order(order, contacts, occurrences, foundation)
-            assemblies = instruction_assemblies(order, contacts, occurrences)
+            order, assemblies, mounts = stud_mount_steps(occurrences, contacts, order, foundation)
         except DisconnectedInstructions as exc:
             # Private repair evidence for the publication tool. Public API
             # failures still use the fixed message in the .error sidecar.
@@ -494,7 +521,7 @@ def main():
             raise
         occurrences = [occurrences[index] for index in order]
     output.write_text(serialize_placements(original, occurrences, instructions=instructions,
-                                          assemblies=assemblies), encoding='utf-8')
+                                          assemblies=assemblies, mounts=mounts), encoding='utf-8')
 
 
 if __name__ == '__main__':

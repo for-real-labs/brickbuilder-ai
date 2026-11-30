@@ -1,0 +1,358 @@
+"""Read-only access to an LDraw parts library: files, colors and flattened geometry."""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+PART_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
+MAX_REFERENCE_DEPTH = 24
+MAX_PART_TRIANGLES = 400_000
+
+
+class LDrawError(ValueError):
+    """The library is missing, or a part cannot be read from it."""
+
+
+@dataclass(frozen=True)
+class Color:
+    code: int
+    name: str
+    hex: str
+    transparent: bool
+
+
+@dataclass(frozen=True)
+class PartGeometry:
+    """Triangles of the part body and the frames of its studs, in part-local LDU."""
+
+    triangles: np.ndarray  # (n, 3, 3) float64, studs excluded
+    studs: np.ndarray  # (m, 6) float64: base position then outward direction
+
+
+@dataclass(frozen=True)
+class Port:
+    """A Technic connector of a part: where it is and the line it lies on, in part-local LDU."""
+
+    kind: str  # pin, pin_hole, axle or axle_hole
+    position: tuple[float, float, float]
+    axis: tuple[float, float, float]
+    length: float = 0.0  # how far the library stretched the connector along its axis: an axle's length
+
+
+@dataclass(frozen=True)
+class Cylinder:
+    """A round surface of a part, in part-local LDU: a peg seen from outside, or a hole from inside."""
+
+    inside: bool  # the wall of a hole or clip (drawn inside out in the library), not of a peg
+    base: tuple[float, float, float]
+    axis: tuple[float, float, float]  # unit vector from the base along the surface
+    length: float
+    radius: float
+
+
+# The library's cylinder primitives, such as 4-4cyli.dat (whole) and 1-4cylo.dat (a quarter).
+CYLINDER = re.compile(r"(\d+)-(\d+)cyl[ioc]2?\.dat")
+
+# Library primitives that are one whole connector. The pieces an axle's profile is drawn from
+# (axlehol2, axlehol8, axleend ...) are left out: axles themselves are drawn with them, so their
+# names do not say which side they are.
+PORT_KINDS = (
+    ("pin", re.compile(r"(connect|confric|wpin)\d*")),
+    ("pin_hole", re.compile(r"(peghole|wpinhole|connhole)\d*")),
+    ("axle", re.compile(r"axle")),
+    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|bush0?")),
+)
+
+
+def normalize_part_id(value: str) -> str:
+    text = str(value).strip().lower().replace("\\", "/")
+    if text.startswith("parts/"):
+        text = text[6:]
+    if text.endswith(".dat"):
+        text = text[:-4]
+    if not PART_ID.fullmatch(text):
+        raise LDrawError(f"Invalid LDraw part identifier: {str(value)[:40]!r}")
+    return text
+
+
+def default_library_dir() -> Path:
+    for name in ("LDRAW_DIR", "LDRAWDIR"):
+        if os.environ.get(name):
+            return Path(os.environ[name]).expanduser()
+    return Path.home() / "ldraw"
+
+
+class LDrawLibrary:
+    """Resolves and parses library files. Never writes to the library."""
+
+    def __init__(self, root: Path | str | None = None):
+        self.root = Path(root).expanduser() if root else default_library_dir()
+        if not (self.root / "parts").is_dir():
+            raise LDrawError(f"No LDraw library found at {self.root} (set LDRAW_DIR)")
+        self._parsed: dict[str, tuple[list, list]] = {}
+        self._flat: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        self._descriptions: dict[str, str] = {}
+        self._stud_primitive: dict[str, bool] = {}
+        self._surfaces: dict[str, np.ndarray] = {}
+        self._ports: dict[str, tuple[Port, ...]] = {}
+        self._cylinders: dict[str, tuple[Cylinder, ...]] = {}
+        self._colors: dict[int, Color] | None = None
+
+    # ----- files ---------------------------------------------------------
+
+    def _resolve(self, reference: str) -> Path | None:
+        name = reference.strip().lower().replace("\\", "/")
+        if not name or name.startswith("/") or ".." in name.split("/"):
+            return None
+        for folder in ("parts", "p"):
+            path = self.root / folder / name
+            if path.is_file():
+                return path
+        return None
+
+    def has_part(self, part_id: str) -> bool:
+        return (self.root / "parts" / f"{part_id}.dat").is_file()
+
+    def part_ids(self) -> list[str]:
+        return sorted(p.stem.lower() for p in (self.root / "parts").glob("*.dat"))
+
+    def description(self, part_id: str) -> str:
+        if part_id not in self._descriptions:
+            path = self.root / "parts" / f"{part_id}.dat"
+            text = ""
+            if path.is_file():
+                with path.open(encoding="utf-8", errors="replace") as handle:
+                    first = handle.readline().strip()
+                if first.startswith("0"):
+                    text = " ".join(first[1:].split())
+            moved = re.fullmatch(r"~Moved to (\S+)", text)
+            if moved and moved.group(1).lower() != part_id:
+                self._descriptions[part_id] = ""  # guards against a reference cycle
+                text = self.description(moved.group(1).lower()) or text
+            self._descriptions[part_id] = text
+        return self._descriptions[part_id]
+
+    def colors(self) -> dict[int, Color]:
+        if self._colors is None:
+            colors: dict[int, Color] = {}
+            config = self.root / "LDConfig.ldr"
+            if config.is_file():
+                for line in config.read_text(encoding="utf-8", errors="replace").splitlines():
+                    tokens = line.split()
+                    if tokens[:2] != ["0", "!COLOUR"] or "CODE" not in tokens or "VALUE" not in tokens:
+                        continue
+                    try:
+                        code = int(tokens[tokens.index("CODE") + 1])
+                        value = tokens[tokens.index("VALUE") + 1]
+                    except (ValueError, IndexError):
+                        continue
+                    colors[code] = Color(code, tokens[2], value.upper(), "ALPHA" in tokens)
+            self._colors = colors
+        return self._colors
+
+    # ----- geometry ------------------------------------------------------
+
+    def _parse(self, path: Path) -> tuple[list, list]:
+        key = str(path)
+        if key in self._parsed:
+            return self._parsed[key]
+        references: list[tuple[np.ndarray, np.ndarray, str, bool]] = []
+        triangles: list[list[float]] = []
+        inverted = False  # "0 BFC INVERTNEXT": the next reference is drawn inside out, as a hole is
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                tokens = line.split()
+                if not tokens:
+                    continue
+                kind = tokens[0]
+                if kind == "0":
+                    inverted = inverted or (tokens[1:2] == ["BFC"] and "INVERTNEXT" in tokens[2:])
+                    continue
+                turned, inverted = inverted, False
+                try:
+                    if kind == "1" and len(tokens) >= 15:
+                        v = [float(t) for t in tokens[2:14]]
+                        matrix = np.array([v[3:6], v[6:9], v[9:12]])
+                        references.append((matrix, np.array(v[0:3]), " ".join(tokens[14:]), turned))
+                    elif kind == "3" and len(tokens) >= 11:
+                        triangles.append([float(t) for t in tokens[2:11]])
+                    elif kind == "4" and len(tokens) >= 14:
+                        v = [float(t) for t in tokens[2:14]]
+                        triangles.append(v[0:9])
+                        triangles.append(v[0:3] + v[6:12])
+                except ValueError:
+                    continue
+        self._parsed[key] = (references, triangles)
+        return self._parsed[key]
+
+    def _is_stud(self, path: Path) -> bool:
+        """Top studs are connectors; underside tubes belong to the body."""
+        key = str(path)
+        if key not in self._stud_primitive:
+            answer = False
+            if path.name.startswith("stud") and path.parent.name in {"p", "8", "48"}:
+                with path.open(encoding="utf-8", errors="replace") as handle:
+                    text = handle.readline()[1:].strip().lower()
+                answer = text.startswith("stud") and not any(
+                    word in text for word in ("tube", "underside", "placeholder", "duplo", "scala", "quatro")
+                )
+            self._stud_primitive[key] = answer
+        return self._stud_primitive[key]
+
+    def _flatten(self, path: Path, depth: int) -> tuple[np.ndarray, np.ndarray]:
+        key = str(path)
+        if key in self._flat:
+            return self._flat[key]
+        if depth > MAX_REFERENCE_DEPTH:
+            raise LDrawError("LDraw reference nesting is too deep")
+        references, own = self._parse(path)
+        parts = [np.array(own, dtype=np.float64).reshape(-1, 3, 3)]
+        studs = [np.zeros((0, 6))]
+        for matrix, offset, name, _ in references:
+            child = self._resolve(name)
+            if child is None:
+                continue
+            if self._is_stud(child):
+                direction = matrix @ np.array([0.0, -1.0, 0.0])
+                length = np.linalg.norm(direction)
+                if length > 1e-9:
+                    studs.append(np.concatenate([offset, direction / length])[None, :])
+                continue
+            child_triangles, child_studs = self._flatten(child, depth + 1)
+            if len(child_triangles):
+                parts.append(child_triangles @ matrix.T + offset)
+            if len(child_studs):
+                positions = child_studs[:, :3] @ matrix.T + offset
+                directions = child_studs[:, 3:] @ matrix.T
+                norms = np.linalg.norm(directions, axis=1, keepdims=True)
+                studs.append(np.hstack([positions, directions / np.where(norms > 1e-9, norms, 1)]))
+        triangles = np.concatenate(parts)
+        if len(triangles) > MAX_PART_TRIANGLES:
+            raise LDrawError("Part geometry is too large to analyze")
+        self._flat[key] = (triangles, np.concatenate(studs))
+        return self._flat[key]
+
+    def _part_file(self, part_id: str) -> Path:
+        path = self.root / "parts" / f"{part_id}.dat"
+        if not path.is_file():
+            raise LDrawError(f"Part {part_id} is not in the LDraw library")
+        return path
+
+    def _whole(self, path: Path, depth: int) -> np.ndarray:
+        key = str(path)
+        if key not in self._surfaces:
+            if depth > MAX_REFERENCE_DEPTH:
+                raise LDrawError("LDraw reference nesting is too deep")
+            references, own = self._parse(path)
+            parts = [np.array(own, dtype=np.float64).reshape(-1, 3, 3)]
+            for matrix, offset, name, _ in references:
+                child = self._resolve(name)
+                if child is not None:
+                    parts.append(self._whole(child, depth + 1) @ matrix.T + offset)
+            triangles = np.concatenate(parts)
+            if len(triangles) > MAX_PART_TRIANGLES:
+                raise LDrawError("Part geometry is too large to analyze")
+            self._surfaces[key] = triangles
+        return self._surfaces[key]
+
+    def surface(self, part_id: str) -> np.ndarray:
+        """Every triangle of the part, studs included, as (n, 3, 3) in part-local LDU."""
+        return self._whole(self._part_file(part_id), 0)
+
+    def _connectors(self, path: Path, depth: int) -> tuple[Port, ...]:
+        key = str(path)
+        if key not in self._ports:
+            if depth > MAX_REFERENCE_DEPTH:
+                raise LDrawError("LDraw reference nesting is too deep")
+            found: list[Port] = []
+            tips, barrels = [], []
+            for matrix, offset, name, _ in self._parse(path)[0]:
+                stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".dat")
+                if stem == "axleend2":
+                    tips.append(offset)
+                elif stem == "axlehol8":
+                    barrels.append((offset, matrix[:, 1]))
+                kind = next((kind for kind, pattern in PORT_KINDS if pattern.fullmatch(stem)), None)
+                if kind:
+                    axis = matrix @ np.array([0.0, 1.0, 0.0])
+                    length = float(np.linalg.norm(axis))
+                    if length > 1e-9:
+                        found.append(Port(kind, tuple(float(v) for v in offset), tuple(float(v) for v in axis / length),
+                                          length))
+                    continue
+                child = self._resolve(name)
+                if child is not None:
+                    for port in self._connectors(child, depth + 1):
+                        axis = matrix @ (np.array(port.axis) * port.length)
+                        length = float(np.linalg.norm(axis))
+                        if length > 1e-9:
+                            found.append(Port(port.kind, tuple(float(v) for v in matrix @ np.array(port.position) + offset),
+                                              tuple(float(v) for v in axis / length), length))
+            # A bevelled straight axle has a cross-profile barrel with a tip 2.5 LDU
+            # beyond each end. The same barrel primitive alone can also describe a socket.
+            if len(tips) == 2 and len(barrels) == 1:
+                start, span = barrels[0]
+                length = float(np.linalg.norm(span))
+                if length > 0:
+                    axis = span / length
+                    tip = start - axis * 2.5
+                    end = start + span + axis * 2.5
+                    if any(np.linalg.norm(tip - a) < 0.01 and np.linalg.norm(end - b) < 0.01
+                           for a, b in (tips, reversed(tips))):
+                        found.append(Port("axle", tuple(tip), tuple(axis), length + 5))
+            self._ports[key] = tuple(found)
+        return self._ports[key]
+
+    def _round_surfaces(self, path: Path, depth: int) -> tuple[Cylinder, ...]:
+        key = str(path)
+        if key not in self._cylinders:
+            if depth > MAX_REFERENCE_DEPTH:
+                raise LDrawError("LDraw reference nesting is too deep")
+            found: list[Cylinder] = []
+            for matrix, offset, name, inverted in self._parse(path)[0]:
+                stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1]
+                arc = CYLINDER.fullmatch(stem)
+                if arc:
+                    axis, across, along = (matrix @ unit for unit in np.eye(3)[[1, 0, 2]])
+                    length, radius = float(np.linalg.norm(axis)), float(np.linalg.norm(across))
+                    # A true cylinder: round, upright on its axis, and at least a quarter of the way round.
+                    if (length > 1e-6 and radius > 1e-6 and abs(radius - np.linalg.norm(along)) < 0.05
+                            and abs(axis @ across) < 1e-3 * length * radius
+                            and int(arc.group(1)) * 4 >= int(arc.group(2))):
+                        found.append(Cylinder(inverted, tuple(float(v) for v in offset),
+                                              tuple(float(v) for v in axis / length), length, radius))
+                    continue
+                child = self._resolve(name)
+                if child is None:
+                    continue
+                for surface in self._round_surfaces(child, depth + 1):
+                    axis = matrix @ (np.array(surface.axis) * surface.length)
+                    length = float(np.linalg.norm(axis))
+                    side = np.cross(surface.axis, (1.0, 0.0, 0.0) if abs(surface.axis[0]) < 0.9 else (0.0, 1.0, 0.0))
+                    radius = float(np.linalg.norm(matrix @ (side / np.linalg.norm(side) * surface.radius)))
+                    if length > 1e-6:
+                        found.append(Cylinder(surface.inside != inverted,
+                                              tuple(float(v) for v in matrix @ np.array(surface.base) + offset),
+                                              tuple(float(v) for v in axis / length), length, radius))
+            self._cylinders[key] = tuple(found)
+        return self._cylinders[key]
+
+    def cylinders(self, part_id: str) -> tuple[Cylinder, ...]:
+        """The part's round surfaces: pegs (studs, pins, bars) and the holes and clips that take them."""
+        return self._round_surfaces(self._part_file(part_id), 0)
+
+    def ports(self, part_id: str) -> tuple[Port, ...]:
+        """The part's Technic pins, axles and the holes that take them."""
+        return self._connectors(self._part_file(part_id), 0)
+
+    def geometry(self, part_id: str) -> PartGeometry:
+        path = self._part_file(part_id)
+        triangles, studs = self._flatten(path, 0)
+        if not len(triangles):
+            raise LDrawError(f"Part {part_id} has no geometry")
+        return PartGeometry(triangles, studs)

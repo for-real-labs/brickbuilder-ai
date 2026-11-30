@@ -45,13 +45,13 @@ vi.mock('../src/hooks/useBuildBuddyChat', () => ({ useBuildBuddyChat: () => ({ t
   requestReply: vi.fn(), updateTurn: buddy.updateTurn, resetConversation: vi.fn() }) }));
 vi.mock('../src/services/getGenerationStatsApi', () => ({ GetGenerationStatsApiService: { getGenerationStats: async () => ({ generation_count: 1, brick_count: 100 }) } }));
 vi.mock('../src/services/getCommunityGenerationsApi', () => ({ GetCommunityGenerationsApiService: { getCommunityGenerations: async () => ({ generations: [] }) } }));
-vi.mock('../src/pages/InstructionsPage', () => ({ InstructionsViewer: ({ backToModelButton }: { backToModelButton: React.ReactNode }) => <div>Building instructions{backToModelButton}<div className="instructions-canvas"><canvas /></div><div className="instructions-parts">Parts list</div></div> }));
+vi.mock('../src/pages/InstructionsPage', () => ({ InstructionsViewer: ({ backToModelButton, mobileBackButton }: { backToModelButton: React.ReactNode; mobileBackButton?: React.ReactNode }) => <div>Building instructions{mobileBackButton ?? backToModelButton}<div className="instructions-canvas"><canvas /></div><div className="instructions-parts">Parts list</div></div> }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ modelContent, modelName, modelPath, onModelLoaded, showRuler, showModelControls }: { showRuler?: boolean; showModelControls?: boolean; modelContent?: string; modelName?: string; modelPath?: string; onModelLoaded?: () => void }) => {
   if (modelPath) return <div data-testid="generation-3d-animation" data-scene={modelPath} />;
   viewer.loaded = onModelLoaded;
   return <div data-testid="viewer" data-model-name={modelName} data-ruler={String(showRuler)} data-controls={String(showModelControls)}>{modelContent}</div>;
 } }));
-vi.mock('../src/components/FallingBricks', () => ({ default: () => null }));
+vi.mock('../src/components/FallingBricks', () => ({ default: () => <canvas data-testid="falling-bricks" /> }));
 vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
 vi.mock('../src/components/LoginModal', () => ({ default: () => null }));
 vi.mock('../src/components/SiteFooter', () => ({ SiteFooter: () => null }));
@@ -253,6 +253,43 @@ it('shows the headline and stats on plain landing visits and hides them on model
   await act(async () => root.render(<LandingPage />));
   expect(container.querySelector('[data-testid="viewer"]')).toBeNull();
   expect(container.querySelector('.landing-page-intro')?.getAttribute('aria-hidden')).toBe('false');
+});
+
+it.each([true, false])('focuses the model editor and restores ruler visibility to %s on exit', async (rulerOn) => {
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
+  await act(async () => root.render(<LandingPage />));
+  const page = container.querySelector('.landing-page')!;
+  const model = container.querySelector('[data-testid="viewer"]')!;
+  const background = container.querySelector('[data-testid="falling-bricks"]')!;
+  const rulerToggle = () => container.querySelector<HTMLButtonElement>('.landing-ruler-toggle')!;
+  if (!rulerOn) act(() => rulerToggle().click());
+
+  act(() => input().focus());
+  type('Add a drawbridge');
+  expect(page.hasAttribute('data-model-edit-focused')).toBe(true);
+  expect(model.getAttribute('data-ruler')).toBe('false');
+  expect(container.querySelector('.landing-model-toolbar, .landing-model-bottom-toolbar, .landing-model-share-overlay, .landing-model-title-row')).toBeNull();
+  expect(container.querySelector('[data-testid="viewer"]')).toBe(model);
+  expect(container.querySelector('[data-testid="falling-bricks"]')).toBe(background);
+
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Apply edit"]')!.focus());
+  expect(page.hasAttribute('data-model-edit-focused')).toBe(true);
+  act(() => model.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+  expect(page.hasAttribute('data-model-edit-focused')).toBe(false);
+  expect(model.getAttribute('data-ruler')).toBe(String(rulerOn));
+  expect(rulerToggle().getAttribute('aria-pressed')).toBe(String(rulerOn));
+  expect(input().value).toBe('Add a drawbridge');
+
+  act(() => input().focus());
+  act(() => page.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+  expect(page.hasAttribute('data-model-edit-focused')).toBe(false);
+  expect(model.getAttribute('data-ruler')).toBe(String(rulerOn));
+
+  act(() => input().focus());
+  act(() => input().blur());
+  expect(page.hasAttribute('data-model-edit-focused')).toBe(false);
+  expect(model.getAttribute('data-ruler')).toBe(String(rulerOn));
 });
 
 it('shows the model name at the top of the viewer while retaining it for model actions', async () => {
@@ -569,7 +606,7 @@ it('submits a focused model edit on the first touch before the order banner retu
     send.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
   });
   expect(touch.defaultPrevented).toBe(true);
-  expect(edit).toHaveBeenCalledExactlyOnceWith('castle', 'Add a drawbridge', undefined, undefined, { model: 'claude-opus-5-5', authMode: 'api_key' });
+  expect(edit).toHaveBeenCalledExactlyOnceWith('castle', 'Add a drawbridge', undefined, undefined, { model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'pip-agent' });
   expect(container.querySelector('[aria-label="Building your edited model"]')).not.toBeNull();
 });
 
@@ -785,7 +822,7 @@ it.each(['novaToBricks', 'llmToBricks', 'uploadLdraw'])('edits %s with animation
     expect(llm).toHaveBeenCalledExactlyOnceWith({ sourceGenerationId: 'castle', prompt: 'Add a drawbridge', model: 'claude-opus-5-5' }, undefined);
     expect(nova).not.toHaveBeenCalled();
   } else {
-    expect(nova).toHaveBeenCalledExactlyOnceWith('castle', 'Add a drawbridge', undefined, undefined, { model: 'claude-opus-5-5', authMode: 'api_key' });
+    expect(nova).toHaveBeenCalledExactlyOnceWith('castle', 'Add a drawbridge', undefined, undefined, { model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'pip-agent' });
     expect(llm).not.toHaveBeenCalled();
   }
   expect(container.querySelector('[data-testid="viewer"]')).toBeNull();
@@ -1065,6 +1102,57 @@ it('does not open instructions without an explicit model ID', async () => {
   expect(container.querySelector('.landing-model-panel')).toBeNull();
 });
 
+it('opens mobile instructions expanded and returns to the model with the dialogue below the viewer', async () => {
+  vi.stubGlobal('matchMedia', (queryText: string) => ({
+    matches: queryText === '(max-width: 767px)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
+  await act(async () => root.render(<LandingPage />));
+
+  const header = container.querySelector('.landing-header--model')!;
+  const panel = container.querySelector<HTMLDialogElement>('.landing-model-panel')!;
+  const createNew = panel.querySelector<HTMLButtonElement>('.landing-model-create-new button')!;
+  const title = panel.querySelector('.landing-model-heading')!;
+  const conversation = container.querySelector('.landing-model-conversation')!;
+  const instructions = () => panel.querySelector<HTMLButtonElement>('.landing-instructions-toggle')!;
+  expect(header.querySelector('.landing-header-github')).not.toBeNull();
+  expect(createNew.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(instructions().compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await act(async () => instructions().click());
+  expect(panel.dataset.expanded).toBe('true');
+  expect(panel.dataset.view).toBe('instructions');
+  expect(panel.querySelector<HTMLButtonElement>('.landing-view-expand')?.hidden).toBe(true);
+  expect(document.body.style.overflow).toBe('hidden');
+
+  expect(panel.querySelector('.landing-expanded-footer')).toBeNull();
+  const back = panel.querySelector<HTMLButtonElement>('.landing-instructions-view .instructions-mobile-back')!;
+  expect(back.textContent?.trim()).toBe('Back');
+  expect(back.querySelector('.lucide-chevron-left')).not.toBeNull();
+  expect(document.activeElement).toBe(back);
+  await act(async () => back.click());
+  expect(posthog.capture).toHaveBeenCalledWith('landing_model_view_collapsed', {
+    generation_id: 'castle', view: 'instructions', source: 'back_button',
+  });
+  expect(panel.dataset.expanded).toBe('false');
+  expect(panel.dataset.view).toBe('model');
+  expect(query.value).toBe('id=castle&exact=1');
+  expect(document.activeElement).toBe(instructions());
+
+  query.value = 'id=castle&exact=1&instructions=1&step=4';
+  await act(async () => root.render(<LandingPage />));
+  expect(panel.dataset.expanded).toBe('true');
+  expect(panel.dataset.view).toBe('instructions');
+  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(panel.dataset.view).toBe('model');
+  expect(query.value).toBe('id=castle&exact=1');
+
+  await act(async () => panel.querySelector<HTMLButtonElement>('.landing-model-create-new button')!.click());
+  expect(container.querySelector('.landing-model-panel')).toBeNull();
+  expect(container.querySelector('.landing-header--model')).toBeNull();
+});
+
 it('places the instructions button below the viewer and updates the URL without adding history', async () => {
   query.value = 'id=castle&exact=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
@@ -1088,7 +1176,7 @@ it('places the instructions button below the viewer and updates the URL without 
   expect(frame.contains(backToModel())).toBe(true);
   expect(document.getElementById(backToModel().getAttribute('aria-controls')!)).not.toBeNull();
   expect(container.querySelector('.landing-model-conversation')).toBe(conversation);
-  expect(query.value).toBe('id=castle&exact=1&instructions=1&step=1');
+  expect(query.value).toBe('id=castle&exact=1&instructions=1');
   expect(query.set).toHaveBeenLastCalledWith(expect.any(Function), { replace: true });
   expect(navigate).not.toHaveBeenCalled();
   expect(posthog.capture).toHaveBeenCalledWith('landing_model_instructions_clicked', { generation_id: 'castle', source: 'viewer_footer' });
@@ -1268,8 +1356,7 @@ it('keeps the instructions sidebar and Go Back behavior at a zoomed desktop widt
   expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
 });
 
-it('toggles expanded instructions from the top-right control without changing the linked step', async () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+it('toggles expanded desktop instructions from the top-right control without changing the linked step', async () => {
   query.value = 'id=castle&instructions=1&step=4';
   await act(async () => root.render(<LandingModelWorkspace model={{ generation: generation('castle'), content: 'model' }} busy={false}>{null}</LandingModelWorkspace>));
   const dialog = container.querySelector<HTMLDialogElement>('.landing-model-panel')!;
@@ -1361,7 +1448,7 @@ it.each(['novaToBricks', 'llmToBricks'])('sends an attached edit image to %s wit
   type('Match these colors');
   await submit();
   const image = { imageBase64: 'cGl4ZWxz', imageMediaType: 'image/png' };
-  if (endpoint === 'novaToBricks') expect(nova).toHaveBeenCalledWith('castle', 'Match these colors', undefined, image, { model: 'claude-opus-5-5', authMode: 'api_key' });
+  if (endpoint === 'novaToBricks') expect(nova).toHaveBeenCalledWith('castle', 'Match these colors', undefined, image, { model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'pip-agent' });
   else expect(llm).toHaveBeenCalledWith({ sourceGenerationId: 'castle', prompt: 'Match these colors', model: 'claude-opus-5-5', ...image }, undefined);
 });
 
@@ -1382,6 +1469,27 @@ it('shows the normal footer on the landing page without adding it to the model w
   query.value = '';
   await act(async () => root.render(<LandingPage />));
   expect(container.querySelector('.landing-page--browse footer')).not.toBeNull();
+});
+
+it('starts with the ruler off on mobile and restores it after editing if enabled', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: media === '(max-width: 767px)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
+  await act(async () => root.render(<LandingPage />));
+  const viewer = container.querySelector('[data-testid="viewer"]')!;
+  const rulerToggle = () => container.querySelector<HTMLButtonElement>('.landing-ruler-toggle')!;
+  expect(rulerToggle().getAttribute('aria-label')).toBe('Show ruler');
+  expect(viewer.getAttribute('data-ruler')).toBe('false');
+
+  act(() => rulerToggle().click());
+  expect(viewer.getAttribute('data-ruler')).toBe('true');
+  act(() => input().focus());
+  expect(viewer.getAttribute('data-ruler')).toBe('false');
+  act(() => input().blur());
+  expect(rulerToggle().getAttribute('aria-label')).toBe('Hide ruler');
+  expect(viewer.getAttribute('data-ruler')).toBe('true');
 });
 
 it('toggles measurements beside expand and preserves the choice across viewer modes', async () => {
@@ -1504,13 +1612,16 @@ it.each(['llmToBricks', 'novaToBricks'])('restores and locks the saved mode and 
   });
   await act(async () => root.render(<LandingPage />));
   await vi.waitFor(() => expect(container.querySelector<HTMLInputElement>('#generation-max-parts')?.value).toBe('37'));
-  const basic = container.querySelector<HTMLButtonElement>('button[value="llm"]')!;
   const all = container.querySelector<HTMLButtonElement>('button[value="nova"]')!;
-  expect(basic.disabled).toBe(true);
+  expect(container.querySelector('button[value="llm"]')).toBeNull();
   expect(all.disabled).toBe(true);
-  expect(basic.getAttribute('aria-pressed')).toBe(String(endpoint === 'llmToBricks'));
   expect(all.getAttribute('aria-pressed')).toBe(String(endpoint === 'novaToBricks'));
   expect(container.querySelector<HTMLInputElement>('#generation-max-parts')!.disabled).toBe(true);
+
+  act(() => container.querySelector<HTMLButtonElement>('.landing-create-new')!.click());
+  await act(async () => root.render(<LandingPage />));
+  expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.querySelector('button[value="llm"]')).toBeNull();
 });
 
 it('lets fork owners view the original and return to their edits without managing the original', async () => {

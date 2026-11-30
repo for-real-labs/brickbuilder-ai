@@ -20,11 +20,9 @@ afterEach(() => { act(() => root.unmount()); container.remove(); });
 const open = () => act(() => container.querySelector('button')!.click());
 const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent?.includes(label))!;
 
-it('shares the exact displayed revision through the refreshed card URL', async () => {
+it('copies the exact model with a fresh preview cache key', async () => {
   open();
-  const expected = new URL('/generated-model?id=revision%20%26%202&exact=1', window.location.origin);
-  expected.searchParams.set('card', '3');
-  const url = expected.href;
+  const url = `${window.location.origin}/?id=revision+%26+2&card=4`;
   const facebook = container.querySelector<HTMLAnchorElement>('a[href*="facebook"]')!;
   const twitter = container.querySelector<HTMLAnchorElement>('a[href*="twitter"]')!;
   expect(new URL(facebook.href).searchParams.get('u')).toBe(url);
@@ -80,7 +78,7 @@ it('leaves the social anchors available to the browser and resets the menu when 
   act(() => root.render(<ModelShareMenu generationId="next" modelName="Next" />));
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   open();
-  expect(container.querySelector('input')!.value).toContain('id=next&exact=1');
+  expect(container.querySelector('input')!.value).toBe(`${window.location.origin}/?id=next&card=4`);
 });
 
 it.each(['Copy link', 'Instagram'])('keeps %s actionable after Safari blurs without a focus target', async label => {
@@ -101,6 +99,42 @@ it('closes when keyboard focus moves to an outside control', () => {
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   outside.remove();
 });
+
+it.each(['Copy link', 'Instagram', 'Facebook', 'X (Twitter)'])(
+  'keeps %s mounted when WebKit focuses the surrounding model dialog before click',
+  async label => {
+    const panel = document.createElement('dialog');
+    panel.open = true;
+    panel.tabIndex = -1;
+    document.body.appendChild(panel);
+    panel.appendChild(container);
+    try {
+      open();
+      const popup = container.querySelector('[role="dialog"]')!;
+      const action = [...popup.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a')]
+        .find(item => item.textContent?.includes(label))!;
+      act(() => {
+        action.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        panel.focus();
+      });
+      expect(document.activeElement).toBe(panel);
+      expect(action.isConnected).toBe(true);
+
+      if (action instanceof HTMLAnchorElement) {
+        expect(action.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(true);
+        expect(posthog.capture).toHaveBeenCalledWith('generated_model_share_clicked', {
+          generation_id: 'revision & 2', destination: label === 'Facebook' ? 'facebook' : 'twitter',
+        });
+      } else {
+        await act(async () => action.click());
+        expect(writeText).toHaveBeenCalledWith(container.querySelector('input')!.value);
+      }
+    } finally {
+      document.body.appendChild(container);
+      panel.remove();
+    }
+  },
+);
 
 it.each(['Copy link', 'Instagram'])('writes the exact link with the selected-input fallback for %s', async label => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
@@ -129,6 +163,29 @@ it.each(['Copy link', 'Instagram'])('writes the exact link with the selected-inp
   }
 });
 
+it('uses the native copy action when the browser omits clipboardData', async () => {
+  writeText.mockRejectedValue(new Error('Permission denied'));
+  const legacyCopy = vi.fn(() => {
+    const input = container.querySelector('input')!;
+    expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe(
+      `${window.location.origin}/?id=revision+%26+2&card=4`,
+    );
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    return true;
+  });
+  Object.defineProperty(document, 'execCommand', { configurable: true, value: legacyCopy });
+  try {
+    open();
+    await act(async () => button('Copy link').click());
+    expect(legacyCopy).toHaveBeenCalledWith('copy');
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Link copied!');
+  } finally {
+    Reflect.deleteProperty(document, 'execCommand');
+  }
+});
+
 it('offers manual copying when the command reports success without a copy event', async () => {
   writeText.mockRejectedValue(new Error('Permission denied'));
   Object.defineProperty(document, 'execCommand', { configurable: true, value: vi.fn(() => true) });
@@ -147,7 +204,7 @@ it('adds the signed-in sender ID to copied and social links', async () => {
   act(() => root.render(<ModelShareMenu generationId="model" modelName="Model" />));
   open();
   const url = container.querySelector('input')!.value;
-  expect(new URL(url).searchParams.get('ref')).toBe(auth.user.id);
+  expect(url).toBe(`${window.location.origin}/?id=model&card=4&ref=${auth.user.id}`);
   const [facebook, twitter] = container.querySelectorAll<HTMLAnchorElement>('a');
   expect(new URL(facebook.href).searchParams.get('u')).toBe(url);
   expect(new URL(twitter.href).searchParams.get('url')).toBe(url);

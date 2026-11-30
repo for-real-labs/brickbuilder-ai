@@ -4,8 +4,10 @@ import { APPLE_SIGN_IN_EVENT, deviceAuthOptions, signInWithApple, signInWithPass
 
 const auth = vi.hoisted(() => ({ signInWithIdToken: vi.fn(), signInWithPasskey: vi.fn(), getSession: vi.fn(), signOut: vi.fn() }));
 const fetchApi = vi.hoisted(() => vi.fn());
+const referralMetadata = vi.hoisted(() => vi.fn());
 vi.mock('../src/lib/supabase', () => ({ isSupabaseConfigured: true, supabase: { auth } }));
 vi.mock('../src/services/apiFetch', () => ({ apiFetch: fetchApi }));
+vi.mock('../src/services/referrals', () => ({ referralSignupMetadata: referralMetadata }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -54,4 +56,22 @@ it('uses the Supabase passkey ceremony and returns only when a session exists', 
   await expect(signInWithPasskey(signal)).rejects.toThrow('Passkey sign-in could not finish');
   await expect(signInWithPasskey(signal)).resolves.toBe(true);
   expect(auth.signInWithPasskey).toHaveBeenCalledWith({ options: { signal } });
+});
+
+
+it('resolves any referral before Apple can create the new Supabase account', async () => {
+  window.ReactNativeWebView = { postMessage: raw => {
+    const { id } = JSON.parse(raw);
+    window.dispatchEvent(new CustomEvent(APPLE_SIGN_IN_EVENT, { detail: { id, token: 'token', code: 'code' } }));
+  } };
+  let resolveReferral!: (value: { referral_visit: string }) => void;
+  referralMetadata.mockReturnValue(new Promise(resolve => { resolveReferral = resolve; }));
+  auth.signInWithIdToken.mockResolvedValue({ data: { session: { access_token: 'session' } }, error: null });
+  fetchApi.mockResolvedValue({ ok: true });
+
+  const result = signInWithApple(new AbortController().signal);
+  await vi.waitFor(() => expect(referralMetadata).toHaveBeenCalledOnce());
+  expect(auth.signInWithIdToken).not.toHaveBeenCalled();
+  resolveReferral({ referral_visit: 'receipt' });
+  await expect(result).resolves.toBe(true);
 });

@@ -399,6 +399,7 @@ async def _pipeline_worker(
     image_prompt: Optional[str] = None,
     edit_image: bool = False,
     stream_3d: bool = True,
+    additional_image_urls: tuple[str, ...] = (),
 ) -> None:
     """
     Background task that runs the full streaming pipeline.
@@ -462,6 +463,7 @@ async def _pipeline_worker(
                     image_url=image_url,
                     queue=queue,
                     edit_prompt=image_prompt,
+                    additional_image_urls=additional_image_urls,
                     model_option=model_option or "a",
                     prompt_option=prompt_option or "a",
                 )
@@ -834,6 +836,7 @@ async def run_streaming_pipeline(
     image_prompt: Optional[str] = None,
     edit_image: bool = False,
     stream_3d: bool = True,
+    additional_image_urls: tuple[str, ...] = (),
 ) -> AsyncGenerator[str, None]:
     """
     Top-level async generator for StreamingResponse.
@@ -871,6 +874,7 @@ async def run_streaming_pipeline(
             model_option=model_option,
             prompt_option=prompt_option,
             image_prompt=image_prompt,
+            additional_image_urls=additional_image_urls,
             edit_image=edit_image,
             stream_3d=stream_3d,
         )

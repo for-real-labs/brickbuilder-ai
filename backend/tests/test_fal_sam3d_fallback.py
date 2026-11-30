@@ -47,3 +47,49 @@ def test_fal_sam3d_mesh_route_stores_standard_brick_artifacts(monkeypatch, tmp_p
     assert {call.kwargs["file_type"] for call in storage.store_model_file.await_args_list} == {"glb", "ldr", "mpd"}
     storage.store_parts_list_csv.assert_awaited_once()
     storage.update_status.assert_awaited_with("gen", "completed")
+
+
+def test_mesh_preprocessor_receives_the_prompt_and_all_reference_views(monkeypatch):
+    from src.utils import generate_image
+
+    references = (
+        "https://example.com/side.jpg", "https://example.com/back.jpg", "https://example.com/top.jpg",
+    )
+    edit = AsyncMock(return_value=("original", "edited", "prompt"))
+    mesh = AsyncMock()
+    monkeypatch.setattr(pipeline, "RUNPOD_ENABLED", False)
+    monkeypatch.setattr(pipeline, "_run_trellis_3d_branch", mesh)
+    monkeypatch.setattr(pipeline, "generation_storage", AsyncMock())
+    monkeypatch.setattr(pipeline, "remove_background_from_url", lambda url, _: url)
+    monkeypatch.setattr(generate_image, "generate_image_from_image_streaming", edit)
+    asyncio.run(pipeline._pipeline_worker(asyncio.Queue(), "https://example.com/front.jpg", "gen", 20,
+                                         {}, {}, 0, None, None, None, image_prompt="Red roof",
+                                         edit_image=True, additional_image_urls=references))
+    assert edit.await_args.kwargs["edit_prompt"] == "Red roof"
+    assert edit.await_args.kwargs["image_url"] == "https://example.com/front.jpg"
+    assert edit.await_args.kwargs["additional_image_urls"] == references
+    assert mesh.await_args.kwargs["image_url"] == "edited"
+
+
+def test_mesh_image_editor_submits_every_reference_to_fal(monkeypatch):
+    import base64
+    import io
+    from unittest.mock import Mock
+
+    from PIL import Image
+    from src.utils import generate_image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 12), "red").save(buffer, "PNG")
+    primary = base64.b64encode(buffer.getvalue()).decode()
+    additional = ("https://example.com/back.jpg", "https://example.com/side.jpg", "https://example.com/top.jpg")
+    client = Mock()
+    client.upload.return_value = "https://example.com/front-resized.jpg"
+    client.subscribe.return_value = {"images": [{"url": "https://example.com/edited.jpg"}]}
+    monkeypatch.setattr(generate_image, "get_fal_client", lambda: client)
+    _, _, prompt = generate_image.generate_image_from_image(
+        primary, True, "Add a red door", additional_image_urls=additional,
+    )
+    arguments = client.subscribe.call_args.kwargs["arguments"]
+    assert arguments["image_urls"] == [client.upload.return_value, *additional]
+    assert "Add a red door" in prompt

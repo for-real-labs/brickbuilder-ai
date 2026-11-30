@@ -4,11 +4,13 @@ from __future__ import annotations
 import asyncio
 from fastapi import HTTPException
 from fastapi.responses import Response
+from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
+from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
-from ..utils.nova_service import NovaService, read_export, INSTRUCTIONS_FILE, NovaInstructionPlanError
+from ..utils.nova_service import NovaService, read_export, INSTRUCTIONS_FILE, NOVA_INSTRUCTIONS_FILE, NovaInstructionPlanError
 
 
-_instruction_exports: dict[str, asyncio.Task[bytes]] = {}
+_instruction_exports: dict[tuple[str, str], asyncio.Task[bytes]] = {}
 _instruction_load_slots = asyncio.Semaphore(2)
 
 
@@ -17,26 +19,29 @@ async def get_nova_instructions(generation_id: str, *, instruction_access: bool 
         raise HTTPException(503, 'Generation storage is unavailable')
     row = await (generation_storage.get_generation(generation_id, include_deleted=True)
                  if instruction_access else generation_storage.get_generation(generation_id))
-    if not row or row.get('status') != 'completed' or row.get('endpoint') != 'novaToBricks':
+    if not row or row.get('status') != 'completed' or row.get('endpoint') not in ALL_PARTS_AGENT_ENDPOINTS:
         raise HTTPException(404, 'Nova instructions are unavailable')
     if row.get('nova_build_mode') == 'preview':
         raise HTTPException(409, 'Instructions are unavailable for this earlier unchecked preview. Create a new build.')
     artifact_id = row.get('restored_from_id') or generation_id
-    task = _instruction_exports.get(artifact_id)
+    local_agent = row.get('endpoint') == PIP_ENDPOINT or in_process_agent(row.get('model_used_3d'))
+    filename = INSTRUCTIONS_FILE if local_agent else NOVA_INSTRUCTIONS_FILE
+    key = (artifact_id, filename)
+    task = _instruction_exports.get(key)
     if task is None:
-        task = asyncio.create_task(_load_instructions(artifact_id))
-        _instruction_exports[artifact_id] = task
-        task.add_done_callback(lambda completed: _instruction_exports.pop(artifact_id, None))
+        task = asyncio.create_task(_load_instructions(artifact_id, filename))
+        _instruction_exports[key] = task
+        task.add_done_callback(lambda completed: _instruction_exports.pop(key, None))
     # A visitor leaving must not cancel the shared export for other visitors.
     data = await asyncio.shield(task)
     return Response(data, media_type='text/plain', headers={'Cache-Control': 'private, no-store',
                     'Content-Disposition': 'attachment; filename="nova-instructions.ldr"'})
 
 
-async def _load_instructions(generation_id: str) -> bytes:
+async def _load_instructions(generation_id: str, filename: str) -> bytes:
     bucket = generation_storage.client.storage.from_('generation-output')
     try:
-        data = await asyncio.to_thread(bucket.download, f'{generation_id}/{INSTRUCTIONS_FILE}')
+        data = await asyncio.to_thread(bucket.download, f'{generation_id}/{filename}')
     except Exception:
         try:
             async with _instruction_load_slots:
@@ -45,7 +50,7 @@ async def _load_instructions(generation_id: str) -> bytes:
                 async with NovaService() as runtime:
                     content = await runtime.instructions(original.mpd)
                 data = content.encode('utf-8')
-                await asyncio.to_thread(bucket.upload, path=f'{generation_id}/{INSTRUCTIONS_FILE}', file=data,
+                await asyncio.to_thread(bucket.upload, path=f'{generation_id}/{filename}', file=data,
                                        file_options={'content-type': 'text/plain', 'upsert': 'true'})
         except NovaInstructionPlanError as exc:
             raise HTTPException(409, str(exc)) from None

@@ -1,5 +1,4 @@
 import asyncio
-import base64
 import json
 import logging
 import math
@@ -12,13 +11,14 @@ from typing import Literal, Any, Awaitable, Callable, Dict, List, Optional
 
 import httpx
 from fastapi import Depends, HTTPException
-from pydantic import AliasChoices, BaseModel, Field, PrivateAttr, field_validator, model_validator
+from pydantic import AliasChoices, Field, PrivateAttr, field_validator, model_validator
 
+from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.parts_limit import enforce_parts_limit
 from ..utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit, PARTS_BUDGET_GUIDANCE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.basic_parts_inventory import basic_inventory, validate_inventory_model
-from ..utils.storage_upload import upload_artifact
+from ..utils.saved_parts_inventory import save_inventory
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
 from ..utils.auth import deduct_credits, get_user_with_optional_auth, handle_auth_and_tracking
 from ..utils.brick_design import (
@@ -34,6 +34,7 @@ from ..utils.brick_design import (
 from ..utils.build_design_guidance import BUILD_DESIGN_GUIDANCE
 from ..utils.generation_tasks import start_generation_task
 from ..utils.generation_storage import generation_storage
+from ..utils.reference_photos import ReferencePhotoRequest
 from ..utils.authorization import require_generation_access
 from ..utils.conversions.glb2brick import glb2brick
 from ..utils.llm_output import run_with_output
@@ -98,14 +99,12 @@ DESIGN_MAX_ATTEMPTS = max(1, int(os.getenv("LLM_TO_BRICKS_DESIGN_MAX_ATTEMPTS", 
 DESIGN_REVIEW_ROUNDS = max(0, int(os.getenv("LLM_TO_BRICKS_DESIGN_REVIEW_ROUNDS", "1")))
 DIRECT_FIX_ROUNDS = max(0, int(os.getenv("LLM_TO_BRICKS_DIRECT_FIX_ROUNDS", "1")))
 
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_LDR_BYTES = 750_000
 MAX_LDR_PARTS = 5_000
-SUPPORTED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 PART_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+\.dat$", re.IGNORECASE)
 
 
-class LlmToBricksRequest(BaseModel):
+class LlmToBricksRequest(ReferencePhotoRequest):
     billing_source: Literal["personal", "brickbuilder"] | None = None
     _provider_api_key: Optional[str] = PrivateAttr(default=None)
     entry_page: Optional[str] = Field(default=None, max_length=128)
@@ -116,8 +115,6 @@ class LlmToBricksRequest(BaseModel):
     _source_ldr: Optional[str] = PrivateAttr(default=None)
     parts_inventory: PartsInventory | None = None
     prompt: Optional[str] = None
-    image_base64: Optional[str] = None
-    image_media_type: str = "image/png"
     max_parts: int | None = Field(default=None, strict=True, ge=1, le=100_000)
     detail_level: float = 40.0
     model: str = DEFAULT_MODEL
@@ -145,36 +142,6 @@ class LlmToBricksRequest(BaseModel):
             raise ValueError("Prompt must be 2000 characters or less")
         return value or None
 
-    @field_validator("image_media_type")
-    @classmethod
-    def validate_image_media_type(cls, value: str) -> str:
-        normalized = value.strip().lower()
-        if normalized == "image/jpg":
-            normalized = "image/jpeg"
-        if normalized not in SUPPORTED_IMAGE_TYPES:
-            raise ValueError("image_media_type must be JPEG, PNG, GIF, or WebP")
-        return normalized
-
-    @field_validator("image_base64")
-    @classmethod
-    def validate_image_base64(cls, value: Optional[str]) -> Optional[str]:
-        if value is None:
-            return None
-        value = value.strip()
-        if value.startswith("data:"):
-            _, separator, value = value.partition(",")
-            if not separator:
-                raise ValueError("Invalid image data URL")
-        try:
-            decoded = base64.b64decode(value, validate=True)
-        except Exception as exc:
-            raise ValueError("Invalid base64 image data") from exc
-        if not decoded:
-            raise ValueError("Image cannot be empty")
-        if len(decoded) > MAX_IMAGE_BYTES:
-            raise ValueError("Image must be 10 MB or smaller")
-        return value
-
     @field_validator("detail_level")
     @classmethod
     def validate_detail_level(cls, value: float) -> float:
@@ -184,7 +151,7 @@ class LlmToBricksRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_prompt_or_image(self) -> "LlmToBricksRequest":
-        if not self.prompt and not self.image_base64:
+        if not self.prompt and not self.image_inputs:
             raise ValueError("Provide a text prompt, an image, or both")
         self.max_parts = tighter_parts_limit(self.max_parts, prompt_parts_limit(self.prompt))
         return self
@@ -215,6 +182,7 @@ def _user_input(request: LlmToBricksRequest) -> UserInput:
             + request._source_voxels if request._source_voxels else ""),
         image_base64=request.image_base64,
         image_media_type=request.image_media_type,
+        reference_photos=request.reference_images,
     )
 
 
@@ -472,7 +440,7 @@ def _direct_system_prompt(request: LlmToBricksRequest) -> str:
 
 
 def _reference_image_guidance(request: LlmToBricksRequest) -> str:
-    if not request.image_base64 or request.generation_id or request._source_voxels:
+    if not request.image_inputs or request.generation_id or request._source_voxels:
         return ""
     return ("\n\nREFERENCE IMAGE DESIGN\n"
             "Use the image to identify the main subject and its distinctive silhouette, colors, "
@@ -696,7 +664,7 @@ async def _load_edit_source(request: LlmToBricksRequest, auth_info: dict) -> Non
     generation = await generation_storage.get_generation(request.generation_id)
     if not generation:
         raise HTTPException(status_code=404, detail="Generation not found")
-    if generation.get('endpoint') == 'novaToBricks':
+    if generation.get('endpoint') in ALL_PARTS_AGENT_ENDPOINTS:
         raise HTTPException(409, 'This model uses All parts mode. Keep that mode when editing it.')
     if generation.get('max_parts') is not None:
         request.max_parts = tighter_parts_limit(request.max_parts, generation['max_parts'])
@@ -866,10 +834,8 @@ async def process_llm_to_bricks_task(
             )
             mpd_content = Path(mpd_path).read_text(encoding="utf-8")
 
-        if request.image_base64:
-            image_data_url = (
-                f"data:{request.image_media_type};base64,{request.image_base64}"
-            )
+        if request.image_inputs:
+            image_data_url = request.image_inputs[0].data_url
             await generation_storage.store_images(
                 generation_id=generation_id,
                 original_image_url=image_data_url,
@@ -941,21 +907,6 @@ async def process_llm_to_bricks_task(
             heartbeat_task.cancel()
 
 
-async def _save_parts_inventory(generation_id: str, request: LlmToBricksRequest) -> None:
-    if request.parts_inventory is None:
-        return
-    try:
-        bucket = generation_storage.client.storage.from_('generation-output')
-        await upload_artifact(bucket, path=f'{generation_id}/parts-inventory.json',
-            file=request.parts_inventory.model_dump_json().encode(), content_type='application/json')
-        await asyncio.to_thread(lambda: generation_storage.client.table('generations').update({
-            'has_parts_inventory': True
-        }).eq('id', generation_id).execute())
-    except Exception:
-        await generation_storage.update_status(generation_id, 'failed', 'Could not save the parts inventory. Please try again.')
-        raise HTTPException(503, 'Could not save the parts inventory. Please try again.') from None
-
-
 async def llm_to_bricks(
     request: LlmToBricksRequest,
     auth_info: dict = Depends(get_user_with_optional_auth),
@@ -966,7 +917,7 @@ async def llm_to_bricks(
         auth_info=auth_info,
         endpoint="/llmToBricks",
         track_properties={
-            "has_image": bool(request.image_base64),
+            "has_image": bool(request.image_inputs),
             "has_prompt": bool(request.prompt),
             "model": request.model,
             "provider": SUPPORTED_MODELS[request.model].provider,
@@ -995,11 +946,11 @@ async def llm_to_bricks(
             endpoint="llmToBricks",
             max_parts=request.max_parts,
             entry_page=request.entry_page,
-            input_type="image" if request.image_base64 else "text",
+            input_type="image" if request.image_inputs else "text",
             model_3d=request.model,
             edit_generation_id=request.generation_id,
         )
-        await _save_parts_inventory(generation_id, request)
+        await save_inventory(generation_storage, generation_id, request.parts_inventory)
         task = start_generation_task(generation_id,
             run_with_output(generation_id, process_llm_to_bricks_task, request, user_info, auth_info)
         )
@@ -1032,7 +983,7 @@ async def llm_to_bricks_stream(
         auth_info=auth_info,
         endpoint="/llmToBricks",
         track_properties={
-            "has_image": bool(request.image_base64),
+            "has_image": bool(request.image_inputs),
             "has_prompt": bool(request.prompt),
             "model": request.model,
             "provider": SUPPORTED_MODELS[request.model].provider,
@@ -1060,12 +1011,12 @@ async def llm_to_bricks_stream(
         endpoint="llmToBricks",
         max_parts=request.max_parts,
         entry_page=request.entry_page,
-        input_type="image" if request.image_base64 else "text",
+        input_type="image" if request.image_inputs else "text",
         model_3d=request.model,
         edit_generation_id=request.generation_id,
     )
 
-    await _save_parts_inventory(generation_id, request)
+    await save_inventory(generation_storage, generation_id, request.parts_inventory)
 
     async def event_stream():
         yield f'data: {json.dumps({"type": "started", "generation_id": generation_id})}\n\n'

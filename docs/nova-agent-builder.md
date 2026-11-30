@@ -150,7 +150,7 @@ stays visible during the edit; progress, cancellation and “This can take up to
 
 The private `generation-output` bucket retains:
 
-- `nova-instructions-reviewed-v5.ldr`: connected physical placements with at most five pieces per step, including marked underside assemblies.
+- `nova-instructions-reviewed-v6.ldr`: connected physical placements with at most five pieces per step, including marked underside assemblies.
 - `nova-session.json`: tenant/session identity, published model identity, model
   connection settings and exact upstream source revisions; no credentials.
 - `nova-source.zip`: the original MPD, flat export, preview, original Nova BOM,
@@ -322,7 +322,11 @@ determine ground contact. All such foundation pieces precede upper pieces, even
 when they only connect to each other later through a bridge. Wheels lower the
 geometry plane below the chassis, so elevated chassis receivers do not become
 baseplate supports. The original model must still be connected without the
-virtual baseplate. Axle-cover insertion checks and underside grouping remain.
+virtual baseplate. Stud connections also carry a world-space mounting direction.
+Side-mounted plates that span multiple backing pieces wait for those pieces. Loose
+backing can be assembled with its cover off the model in a marked step. Face
+tiles wait for the plates they span. The exporter separates interdependent
+studded placements into different steps unless it marks them for preassembly.
 
 Disconnected models, blocked placement sequences, or incomplete evidence return
 repair feedback;
@@ -342,9 +346,9 @@ connector query evidence only; part geometry and transforms are preserved.
 Long or uncapped pin holes retain their original interpretation.
 
 Deploy the rebuilt Nova runtime with the API. Instruction export requires
-`instruction_plan_version: 4`, and generation requires
+`instruction_plan_version: 5`, and generation requires
 `instruction_publication_version: 3`. The
-`nova-instructions-reviewed-v5.ldr` cache is regenerated from the saved source
+`nova-instructions-reviewed-v6.ldr` cache is regenerated from the saved source
 on first request.
 
 Opus 5.5 builds using an API key automatically request Anthropic fast mode.

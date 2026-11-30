@@ -41,7 +41,9 @@ from .requests.generationEmail import NotificationEmailRequest, save_notificatio
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.uploadLdraw import upload_ldraw, UploadLdrawResponse
-from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest
+from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
+from .requests.astrologyToBricks import astrology_allowed
+from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
 from .requests.supportEmail import router as support_email_router
@@ -164,6 +166,24 @@ async def generation_notification_email(generation_id: UUID, request: Notificati
 @app.post('/uploadLdraw', response_model=UploadLdrawResponse)
 async def upload_ldraw_endpoint(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth), entry_page: str | None = Form(None, max_length=128)):
     return await upload_ldraw(file, auth_info, entry_page)
+
+
+@app.get("/generation-settings/building-agents")
+async def building_agents(response: Response, auth_info: dict = Depends(get_optional_identity)):
+    response.headers["Cache-Control"] = "private, no-store"
+    # One allowlist covers choosing an agent or a model. Everyone else builds with the Pip agent on its
+    # default model, and may still turn example builds on or off.
+    if not astrology_allowed(auth_info):
+        return {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
+    # Agents that offer a choice of model list it; the first model is the default.
+    models = {agent: [FABLE_AGENTS[agent].model, *(m for m in FABLE_AGENTS[agent].models if m != FABLE_AGENTS[agent].model)]
+              for agent in OFFERED_AGENTS if agent in FABLE_AGENTS and FABLE_AGENTS[agent].models}
+    return {"agents": ["nova", *OFFERED_AGENTS], "models": models, "examples": list(EXAMPLE_AGENTS)}
+
+
+@app.post("/pipModelCall", response_model=ImageToBricksResponse)
+async def pip_model_call_endpoint(request: PipModelCallRequest, auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await nova_to_bricks(request, auth_info)
 
 
 @app.post("/novaToBricks", response_model=ImageToBricksResponse)
