@@ -12,7 +12,7 @@ import { GenerationElapsedTime } from './GenerationElapsedTime';
 import { isAgentGeneration, isAllPartsAgentEndpoint } from '../utils/agentGeneration';
 import { ResumeNovaButton } from './ResumeNovaButton';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
-import { GetNotifiedButton } from './GetNotifiedButton';
+import { BUILD_DURATION_NOTICE, GetNotifiedButton } from './GetNotifiedButton';
 
 export function GenerationActivityList({ generations, error, onOpen, onDismiss, onCancelled, onResumed, notificationPromptId, onNotificationPromptShown, buddyDialogue = false }: {
   generations: GenerationActivity[];
@@ -96,9 +96,9 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 {active && agentGeneration && !buddyDialogue && <LlmGenerationOutput generationId={generation.id} active />}
                 {generation.status === 'completed' && <GenerationDuration seconds={generation.durationSeconds} />}
                 {active && <GenerationElapsedTime startedAt={generation.createdAt} />}
-                {active && <p className="mt-2 text-xs text-slate-500">This may take up to 30 minutes to generate.</p>}
+                {active && <p className="mt-2 text-xs text-slate-500">{BUILD_DURATION_NOTICE}</p>}
                 {active && (!buddyDialogue || !agentGeneration) && <GetNotifiedButton generationId={generation.id}
-                  promptOnStart={notificationPromptId === generation.id} onPromptShown={onNotificationPromptShown} />}
+                  promptOnStart={notificationPromptId === generation.id} onPromptShown={onNotificationPromptShown} showLocalDuration={false} />}
                 {active && <div className="relative z-20 w-fit"><CancelGenerationButton generationId={generation.id} onCancelled={() => onCancelled?.(generation.id)} /></div>}
                 {(failed || cancelled) && generation.endpoint === 'novaToBricks' && !inProcessAgent(generation.buildingAgent) && onResumed &&
                   <div className="relative z-20 w-fit"><ResumeNovaButton generationId={generation.id} onResumed={id => onResumed(generation.id, id)} /></div>}

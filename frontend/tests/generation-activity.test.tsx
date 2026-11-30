@@ -66,6 +66,15 @@ it('shows the saved notification recipient inside the landing generation card co
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(open).not.toHaveBeenCalled();
 });
+
+it('shows the duration estimate once and lets local users close the window', async () => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  await act(async () => root.render(<GenerationActivityList generations={[job('local-build')]} error={null} onOpen={open} />));
+  const text = container.querySelector('article')!.textContent!;
+  expect(text.match(/This may take up to 30 minutes to generate\./g)).toHaveLength(1);
+  expect(text).toContain('You can safely close this window.');
+  expect(text).not.toMatch(/email/i);
+});
 afterEach(() => {
   act(() => root.unmount());
   container.remove();

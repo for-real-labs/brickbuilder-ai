@@ -31,7 +31,7 @@ it('shows a local progress notice without promising email or recording an email 
   vi.stubEnv('VITE_API_MODE', 'local');
   vi.mocked(posthog.capture).mockClear();
   await act(async () => root.render(<GetNotifiedButton generationId="local-build" />));
-  expect(container.querySelector('[role="status"]')?.textContent).toBe('Keep BrickBuilder running while your build finishes.');
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('This may take up to 30 minutes to generate. You can safely close this window.');
   expect(posthog.capture).not.toHaveBeenCalled();
 });
 
