@@ -3,10 +3,13 @@
 import importlib.util
 import json
 import subprocess
+from unittest.mock import Mock
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 import pytest
+from PIL import Image
 from fable_agent import app, examples
 from fable_agent.app import Options, Workbench, start_build
 from fable_agent.examples import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load, prompt_section
@@ -14,6 +17,7 @@ from fable_agent.examples.importer import REUSABLE, Limits, SetImporter, flatten
 from fable_agent.examples.retrieval import (CANDIDATES, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, PER_SET,
                                             ExampleFinder, Retrieval)
 from fable_agent.ldraw import default_library_dir
+from fable_agent.provider import ProviderError
 from fable_agent.session import Session
 from fable_agent.stock import StockedParts
 
@@ -178,6 +182,31 @@ def test_when_jev_fails_the_keyword_search_stands_in_and_the_result_says_so(tmp_
                                                                "60000-1/fire-engine", "7001-1/model"}
 
 
+@pytest.mark.parametrize("status,engine", [(200, "jev"), (401, "keywords")])
+def test_jev_key_reranks_through_the_api_without_the_cli(tmp_path, monkeypatch, status, engine):
+    def post(url, *, headers, json, timeout):
+        assert url == "https://api.typesafe.ai/v1/systemone"
+        assert headers["Authorization"] == "Bearer personal-jev"
+        assert json["state"] == "fire station"
+        answers = {index: {"noul": 0.9 if "siren" in question["instructions"][1] else 0.1}
+                   for index, question in json["questions"].items()}
+        return httpx.Response(status, request=httpx.Request("POST", url),
+                              json={"answers": answers, "usage": {"input_tokens": 1000}})
+
+    mocked = Mock(side_effect=post)
+    monkeypatch.setattr(httpx, "post", mocked)
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    found = ExampleFinder(tmp_path, library=library(tmp_path), api_key="personal-jev").find("fire station")
+    assert found.engine == engine
+    assert mocked.call_count == 1
+    if status == 200:
+        assert found.examples[0].entry.id == "60000-1/station-roof"
+        assert found.input_tokens == 1000
+    else:
+        assert found.input_tokens == 0
+        assert "personal-jev" not in found.note
+
+
 def test_without_a_key_jev_is_not_called_and_a_request_nothing_matches_gets_no_examples(tmp_path):
     jev = FakeJev(["60000-1/model"])
     finder = ExampleFinder(tmp_path, library=library(tmp_path), api_key="", runner=jev)
@@ -276,6 +305,46 @@ def test_a_build_runs_without_examples_when_none_is_found_or_none_was_asked_for(
         _, client, session, _ = build(tmp_path / f"{method}-{use_examples}", method, use_examples, monkeypatch, Never)
         assert session.meta["settings"]["examples"] is False and "example_search" not in session.meta["settings"]
         assert "# Example builds" not in client.requests[0]["system"]
+
+
+@pytest.mark.parametrize("prompt,description", [
+    ("", "Small fire station with a garage"),
+    ("Make it red", "Small fire station with a garage"),
+    ("Build a station", None),
+])
+def test_reference_photos_supply_example_search_terms_and_builds_survive_caption_failure(tmp_path, monkeypatch,
+                                                                                       prompt, description):
+    monkeypatch.setattr(app, "ExampleFinder", StubFinder)
+    pictures = [tmp_path / f"reference-{index}.png" for index in range(2)]
+    for picture in pictures:
+        Image.new("RGB", (12, 12), (220, 20, 20)).save(picture)
+
+    class Client(FakeClient):
+        def send(self, system, tools, messages, **kwargs):
+            if not tools and description is None:
+                raise ProviderError("Timed out")
+            return super().send(system, tools, messages, **kwargs)
+
+    completed = [reply(tool_use("build", "c1", code=CABIN, notes="Walls.")),
+                 reply(tool_use("finish", "c2", title="Station", summary="A station."))]
+    if description is not None:
+        completed.insert(0, reply({"type": "text", "text": description}))
+    client = Client(completed)
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    events = []
+    result = start_build(prompt or "Build from the reference image", tmp_path / "run",
+                         Options(method="lean-v2", examples=True, example_query=prompt, image_example_query=True),
+                         references=pictures, client=client, workbench=bench, on_event=lambda kind, data: events.append((kind, data)))
+    assert result.status == "published"
+    assert StubFinder.asked == f"{prompt} {description or ''}".strip()
+    assert "# Example builds" in client.requests[-1]["system"]
+    caption_calls = [data for kind, data in events if kind == "example_query"]
+    assert len(caption_calls) == int(description is not None)
+    if description is not None:
+        image_blocks = [block for block in client.requests[0]["messages"][0]["content"] if block["type"] == "image"]
+        assert len(image_blocks) == 2 and all(block["source"]["type"] == "base64" for block in image_blocks)
+        assert caption_calls[0]["usage"]["purpose"] == "image example query"
 
 
 # ----- importing official sets ----------------------------------------------

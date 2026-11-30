@@ -52,6 +52,7 @@ import { ProfileMenu } from "../components/ProfileMenu";
 import { GenerationActivityList } from "../components/GenerationActivityList";
 import { useGenerationActivity, isGenerationActive } from "../hooks/useGenerationActivity";
 import { LocalProviderSettings } from "../components/LocalProviderSettings";
+import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { NovaProviderLoginModal, type NovaLoginProvider } from '../components/NovaProviderLoginModal';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
@@ -165,6 +166,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const imageLanding = imageLandingPath ? IMAGE_LANDING_PAGES[imageLandingPath] : null;
   const landingViewportRef = useLandingViewport(!ldrawLanding);
   const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
+  const localDevelopment = isLocalDevelopment();
   // Both are tied to the account they were loaded or chosen for, so signing in as someone else
   // never carries over another account's agents or selection.
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
@@ -184,9 +186,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const agentModel: AgentModel | undefined = modelChoice?.account === accountId && modelChoice?.agent === buildingAgent
     && agentModels.includes(modelChoice.model) ? modelChoice.model : agentModels[0];
   // An agent that can read example builds first (the Pip agent). On unless this account turned it off.
-  const offersExamples = Boolean(accountId && agentChoices?.account === accountId
+  const examplesOwner = localDevelopment ? 'local' : accountId;
+  const offersExamples = (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT) || Boolean(accountId && agentChoices?.account === accountId
     && agentChoices.examples.includes(buildingAgent));
-  const useExamples = offersExamples && (examplesChoice?.account === accountId ? examplesChoice.on : true);
+  const useExamples = offersExamples && (examplesChoice && examplesChoice.account === examplesOwner ? examplesChoice.on : true);
   useEffect(() => {
     if (!accessToken || !accountId) return;
     const controller = new AbortController();
@@ -227,6 +230,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [notificationPromptId, setNotificationPromptId] = useState<string | null>(null);
   const [orderBarHeight, setOrderBarHeight] = useState(0);
   const [inputValidationMessage, setInputValidationMessage] = useState<string | null>(null);
+  const checkingLocalPipKey = useRef(false);
   const toolsRef = useRef<LandingToolsHandle>(null);
   const promptInputRef = useRef<HTMLInputElement>(null);
   const settingsReturnFocus = useRef<HTMLButtonElement | null>(null);
@@ -256,7 +260,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const maxParts = maxPartsInput === '' ? undefined : Number(maxPartsInput);
   const [llmModel, setLlmModel] = useState<string>(DEFAULT_LLM_MODEL);
   const [novaOptions, setNovaOptions] = useState<NovaOptions>(DEFAULT_NOVA_OPTIONS);
-  const localDevelopment = isLocalDevelopment();
   const showLocalNovaSettings = localDevelopment && buildingAgent === 'nova';
   const generationSettings: GenerationSettingsAction = {
     open: settingsOpen,
@@ -614,6 +617,24 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
+  const blockWithoutLocalPipKey = async (text: string, photo: File | null) => {
+    if (checkingLocalPipKey.current) return true;
+    checkingLocalPipKey.current = true;
+    try {
+      const status = await LocalProvidersApiService.getApiKeyStatus('openai', undefined, false);
+      if (status.api_key_configured !== false) return false;
+      setHasEnteredChat(true);
+      const id = buddyChat.startTurn(text, photo);
+      buddyChat.updateTurn(id, { reply: 'I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional and helps me find better examples. You can add both in Settings.' });
+      posthog.capture('landing_local_generation_openai_key_required');
+      return true;
+    } catch {
+      return false;
+    } finally {
+      checkingLocalPipKey.current = false;
+    }
+  };
+
   const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
     const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
@@ -634,6 +655,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
 
+    if (localDevelopment && existingTurnId === undefined && generationMethod === 'nova' && buildingAgent === DEFAULT_BUILDING_AGENT &&
+        await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedImage ?? null)) return;
     setInputValidationMessage(null);
 
     if (partsInventory && generationMethod === 'llm' && !basicInventory.result?.inventory) {
@@ -828,6 +851,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedPhotos = photos) => {
     const model = landingModel.model;
     if (!model || modelBusy || preparingImage || editSubmittingRef.current || !requestedPrompt.trim()) return;
+    const editAgent = inProcessAgent(model.generation.building_agent) ?? buildingAgent;
+    if (localDevelopment && editAgent === DEFAULT_BUILDING_AGENT && existingTurnId === undefined &&
+        await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedPhotos[0] ?? null)) return;
     if (requireGenerationSignup(requestedPrompt, requestedPhotos, true)) return;
     editSubmittingRef.current = true;
     setCreateNewStage(null);
@@ -841,8 +867,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
       const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || model.generation.endpoint === 'uploadLdraw';
-      const builtBy = inProcessAgent(model.generation.building_agent);
-      const editAgent = builtBy ?? buildingAgent;
       const response = nova
         ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
@@ -1010,6 +1034,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       else submitGeneration(text, photos);
       return;
     }
+    const agent = inProcessAgent(landingModel.model?.generation.building_agent) ?? buildingAgent;
+    if (localDevelopment && agent === DEFAULT_BUILDING_AGENT && await blockWithoutLocalPipKey(text, null)) return;
     const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);
@@ -1428,28 +1454,28 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         </select>
                       </>
                     )}
-                    {offersExamples && (
-                      <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
-                        <input id="landing-agent-examples" type="checkbox" checked={useExamples}
-                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
-                          className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
-                          onChange={event => {
-                            const on = event.target.checked;
-                            setExamplesChoice(accountId ? { account: accountId, on } : undefined);
-                            posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
-                          }} />
-                        <span className="min-w-0">
-                          <span className="block">Show example builds first</span>
-                          <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
-                            {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
-                            before it starts, to see how such a model is built. Adds a little AI cost.
-                          </span>
-                        </span>
-                      </label>
-                    )}
                   </div>
                 )}
-                {settingsOpen && (displayedMethod !== 'nova' || buildingAgent === 'nova') && <AiBillingSettings key={session?.user.id || 'guest'} />}
+                {(localDevelopment || canSelectAgent) && offersExamples && (
+                  <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                    <input id="landing-agent-examples" type="checkbox" checked={useExamples}
+                      disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
+                      onChange={event => {
+                        const on = event.target.checked;
+                        setExamplesChoice(examplesOwner ? { account: examplesOwner, on } : undefined);
+                        posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
+                      }} />
+                    <span className="min-w-0">
+                      <span className="block">Show example builds first</span>
+                      <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
+                        {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
+                        before it starts, to see how such a model is built. Adds a little AI cost.
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {settingsOpen && (localDevelopment ? <LocalPipKeySettings /> : <AiBillingSettings key={session?.user.id || 'guest'} />)}
                 {localDevelopment && displayedMethod === 'nova' && buildingAgent === 'nova' && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-left text-sm text-slate-600">
                     <label htmlFor="nova-connection">Provider connection</label>

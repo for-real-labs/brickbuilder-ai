@@ -39,7 +39,10 @@ vi.mock('../src/hooks/useGenerationActivity', async () => ({
   ...await vi.importActual('../src/hooks/useGenerationActivity'),
   useGenerationActivity: () => ({ generations: activity.rows, trackGeneration: activity.track, dismissGeneration: vi.fn() }),
 }));
-vi.mock('../src/services/localProvidersApi', () => ({ isLocalDevelopment: () => true, LocalProvidersApiService: { getProviderStatus: async () => ({ cli_connected: true }) } }));
+vi.mock('../src/services/localProvidersApi', () => ({ isLocalDevelopment: () => true, LocalProvidersApiService: {
+  getProviderStatus: async () => ({ cli_connected: true }),
+  getApiKeyStatus: async () => ({ api_key_configured: true }),
+} }));
 vi.mock('../src/hooks/useBuildBuddyChat', () => ({ useBuildBuddyChat: () => ({ turns: [], startTurn: () => 1,
   routing: false, routeMessage: async () => ({ id: 1, intent: 'generate', confidence: 1 }),
   requestReply: vi.fn(), updateTurn: buddy.updateTurn, resetConversation: vi.fn() }) }));
@@ -570,7 +573,7 @@ it.each(['llmToBricks', 'novaToBricks', 'textTo3d'])('shows only falling 3D bric
   expect(conversation.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(container.querySelector('[aria-label="Build dialogue"]')?.textContent?.match(/Building for/g)).toHaveLength(1);
   expect(actions.textContent).toContain('Building for');
-  expect(actions.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+  expect(actions.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
   expect(container.querySelector('button[type="submit"][aria-label="Create"]')).toBeNull();
   await act(async () => Array.from(actions.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Cancel')!.click());
   expect(cancel).toHaveBeenCalledExactlyOnceWith('building');
@@ -829,7 +832,7 @@ it.each(['novaToBricks', 'llmToBricks', 'uploadLdraw'])('edits %s with animation
   expect(container.querySelector('[aria-label="Building your edited model"] [data-testid="generation-3d-animation"]')).not.toBeNull();
   expect(container.querySelector('#landing-build-prompt')).toBeNull();
   const editActions = container.querySelector('[aria-label="Generation in progress actions"]')!;
-  expect(editActions.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+  expect(editActions.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
   expect(container.querySelector('[aria-label="Build dialogue"]')?.textContent?.match(/Building for/g)).toHaveLength(1);
   expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('Cancel');
   expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('Start new');

@@ -1,12 +1,14 @@
 """Only JWT account owners can write keys; responses contain status, never keys."""
 from typing import Literal
+import re
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, SecretStr
 from ..utils.auth import get_optional_identity
 from ..utils import provider_keys
+from .localProviders import PrivateProviderRoute
 
-router = APIRouter(prefix="/provider-keys", tags=["AI billing"])
-Provider = Literal["openai", "anthropic"]
+router = APIRouter(prefix="/provider-keys", tags=["AI billing"], route_class=PrivateProviderRoute)
+Provider = Literal["openai", "jev", "anthropic"]
 
 class KeyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,10 +39,10 @@ async def preferences(request: PreferencesRequest, response: Response, identity:
 @router.put("/{provider}")
 async def save(provider: Provider, request: KeyRequest, response: Response, identity: dict = Depends(get_optional_identity)):
     key = request.api_key.get_secret_value().strip()
-    if key.startswith("sk-ant-oat"):
-        raise HTTPException(400, "Use an Anthropic API key, not a Claude subscription token.")
-    if not 16 <= len(key) <= 4096 or not key.startswith("sk-") or any(c.isspace() for c in key):
+    if not re.fullmatch(r"[A-Za-z0-9._:/+=-]{8,4096}", key):
         raise HTTPException(400, "Enter a valid provider API key.")
+    if provider == "openai" and (not key.startswith("sk-") or key.startswith("sk-ant-")):
+        raise HTTPException(400, "Enter a valid OpenAI API key.")
     return await run(provider_keys.save(identity, provider, key), response)
 
 @router.delete("/{provider}")

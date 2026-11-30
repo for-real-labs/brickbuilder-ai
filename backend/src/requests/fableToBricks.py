@@ -42,6 +42,7 @@ from ..utils.prompt_parts_limit import tighter_parts_limit
 from ..utils.reference_photos import prepare_reference_photos
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.storage_upload import upload_artifact
+from ..utils.provider_keys import pip_keys
 from .astrologyToBricks import astrology_allowed
 from .imageToBricks import ImageToBricksResponse
 
@@ -159,7 +160,7 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
 
 def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
-         inventory: PartsInventory | None = None) -> Built:
+         inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -183,6 +184,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
+                          jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
                              script=script)
@@ -206,7 +208,7 @@ def _change_request(prompt: str, design: Design | None) -> str:
     return f"{prompt}\n\nWhat was asked for before, for context:\n{earlier}"
 
 
-async def _build(generation_id, request, agent_id, variant, design, references, key, _on_thinking=None, *,
+async def _build(generation_id, request, agent_id, variant, design, references, key, jev_key=None, _on_thinking=None, *,
                  on_progress):
     async def heartbeat():
         while True:
@@ -234,6 +236,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             calls.append(data["usage"])
             if ledger is not None:
                 ledger.replace_source(f"fable-{generation_id}", calls)
+        elif kind == "example_query" and ledger is not None:
+            ledger.replace_source(f"fable-example-query-{generation_id}", [data["usage"]])
         elif kind == "tool_call":
             text = PROGRESS.get(data.get("name"))
             if text and shown[-1:] != [text]:
@@ -245,7 +249,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
         return _run(_change_request(guided_build_prompt(prompt), design), variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
-                    request.prompt or "", request.parts_inventory)
+                    request.prompt or "", request.parts_inventory, jev_key=jev_key,
+                    image_example_query=agent_id in PIP_AGENTS)
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."
@@ -317,6 +322,8 @@ async def fable_to_bricks(request, auth_info, source=None):
     source_agent = source.get("model_used_3d") if source else None
     use_saved_design = source_agent in FABLE_AGENTS and owned
     agent_id = source_agent if use_saved_design else request.building_agent
+    if source and agent_id in PIP_AGENTS:
+        request.use_examples = False
     # An owned revision uses its saved model choice. A fork uses the public Pip default.
     if not fable_allowed(auth_info) and not open_to_everyone(agent_id, None if source else request.agent_model):
         raise HTTPException(403, "Fable is unavailable for this account.")
@@ -324,8 +331,9 @@ async def fable_to_bricks(request, auth_info, source=None):
     if variant is None:
         raise HTTPException(422, "Unknown building agent.")
     auth.require_generation_account(auth_info)
-    if request.auth_mode != "api_key" or request.billing_source == "personal":
-        raise HTTPException(422, "Fable uses BrickBuilder credits and its configured AI connections.")
+    personal = request.billing_source == "personal"
+    if request.auth_mode != "api_key" or (personal and agent_id not in PIP_AGENTS):
+        raise HTTPException(422, "Personal API keys are available for Pip builds.")
     if request.parts_inventory is not None and agent_id != PIP_AGENT:
         raise HTTPException(422, "Choose Pip to build from a parts inventory with this method.")
     if generation_storage is None or not _ready(variant.software_rendering):
@@ -350,8 +358,13 @@ async def fable_to_bricks(request, auth_info, source=None):
         if not use_saved_design:
             raise HTTPException(422, "This building agent does not offer that model.") from None
         # The saved model is no longer offered: change it with the agent's default model.
-    key = os.getenv(variant.key_env)
+    if personal and variant.key_env != "OPENAI_API_KEY":
+        raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
+    key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)
     if not key:
+        if auth.LOCAL_DB_ENABLED and agent_id in PIP_AGENTS and variant.key_env == "OPENAI_API_KEY":
+            raise HTTPException(400, "I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional "
+                                "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Fable is temporarily unavailable.")
     request.max_parts = (tighter_parts_limit(request.max_parts, source.get("max_parts") if source else None)
                          or DEFAULT_PARTS)
@@ -370,9 +383,9 @@ async def fable_to_bricks(request, auth_info, source=None):
         detail_level=request.detail_level, endpoint=endpoint, model_3d=agent_id,
         max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
         input_format=(source or {}).get("input_format"),
-        entry_page=request.entry_page, edit_generation_id=request.generation_id)
+        entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal)
     await save_inventory(generation_storage, job_id, request.parts_inventory)
     start_generation_task(job_id, run_with_output(job_id, _build, request, agent_id, variant, design, references,
-                                                  key, native_progress=True))
+                                                  key, jev_key, native_progress=True))
     return ImageToBricksResponse(generation_id=job_id, message="Fable generation started.")
 

@@ -48,3 +48,14 @@ def test_personal_builds_still_enforce_concurrency(db):
     uid = owner(db)
     insert(db,uid)
     with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'): insert(db,uid)
+
+
+def test_pip_personal_admission_accepts_jev_and_reserves_no_platform_credit(db):
+    migrate(db)
+    db.execute((MIGRATION.parent / '20261130000000_pip_personal_provider_keys.sql').read_text())
+    uid = owner(db)
+    db.execute("INSERT INTO user_provider_keys VALUES (%s, 'jev', 'ciphertext')", (uid,))
+    insert(db, uid, 'pipModelCall')
+    assert db.execute('SELECT count(*) n FROM billing_ai_reservations').fetchone()['n'] == 0
+    with pytest.raises(psycopg.errors.RaiseException, match='Invalid personal billing'):
+        insert(db, uid, 'pipModelCall', user_type='anonymous')

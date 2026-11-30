@@ -165,7 +165,7 @@ class GenerationStorage:
                 from .generation_email import notification_origin
                 generation_data['notification_origin'] = notification_origin()
             if personal_billing:
-                if user_type != 'authenticated' or endpoint not in {'novaToBricks', 'llmToBricks'}:
+                if user_type != 'authenticated' or endpoint not in {'novaToBricks', 'llmToBricks', 'pipModelCall'}:
                     raise ValueError('Invalid personal billing generation')
                 generation_data['personal_billing'] = True
             if user_type == 'anonymous':

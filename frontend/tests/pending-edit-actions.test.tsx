@@ -38,7 +38,7 @@ it.each([true, false])('shows local build progress without a notification promis
   vi.stubEnv('VITE_API_MODE', 'local');
   await act(async () => root.render(<PendingEditActions generationId="local-build" isEdit={isEdit}
     onCancelled={vi.fn()} onStartNew={vi.fn()} />));
-  expect(container.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+  expect(container.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
   expect(container.textContent).not.toMatch(/email|notification/i);
   expect(button('Cancel')).toBeDefined();
   expect(button('Start new')).toBeDefined();
@@ -47,7 +47,7 @@ it.each([true, false])('shows local build progress without a notification promis
 it.each([true, false])('keeps the page open without promising email while awaiting a build ID, edit: %s', async isEdit => {
   await act(async () => root.render(<PendingEditActions generationId={null} isEdit={isEdit} onCancelled={vi.fn()} onStartNew={vi.fn()} />));
   expect(container.textContent).toContain('Keep this page open until your build starts.');
-  expect(container.textContent).not.toContain('You can safely leave');
+  expect(container.textContent).not.toMatch(/You can safely (?:leave|close)/);
   expect(container.textContent).not.toContain('You will receive an email');
   expect(container.textContent).not.toContain('Building for');
   expect(button('Email me')).toBeUndefined();

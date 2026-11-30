@@ -40,6 +40,7 @@ PROVIDERS = {
                           frozenset({"claude.com", "claude.ai", "platform.claude.com", "console.anthropic.com"})),
     "fal": Provider("fal.ai", "fal", "FAL_KEY", "uv tool install fal",
                     frozenset({"fal.ai", "auth.fal.ai"})),
+    "jev": Provider("Jev", "", "TYPESAFE_API_KEY", "", frozenset()),
 }
 PROJECT_ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 _env_lock = threading.Lock()
@@ -230,6 +231,10 @@ class LocalProviderConnections:
 
     async def status(self, provider: str) -> dict:
         config = provider_config(provider)
+        if provider == "jev":
+            return {"id": provider, "label": config.label, "api_key_configured": bool(os.getenv(config.env_key)),
+                    "cli_available": False, "cli_connected": False, "login": {"status": "disconnected"},
+                    "capabilities": ["api_key"]}
         available = bool(shutil.which(config.executable))
         session = self.sessions.get(provider)
         pending = session and session.status in {"starting", "pending"}
@@ -248,6 +253,8 @@ class LocalProviderConnections:
 
     async def start(self, provider: str, *, restart: bool = False, connection: str = "google") -> dict:
         config = provider_config(provider)
+        if provider == "jev":
+            raise ValueError("Jev uses an API key")
         if not shutil.which(config.executable):
             raise ValueError(f"Install the provider CLI: {config.install_hint}")
         async with self.locks.setdefault(provider, asyncio.Lock()):

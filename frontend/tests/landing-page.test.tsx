@@ -90,6 +90,7 @@ beforeEach(() => {
   authSettings.user = null;
   authSettings.session = null; authSettings.loading = false;
   vi.spyOn(BuildBuddyApi, 'classify').mockResolvedValue({ intent: 'generate', confidence: 1 });
+  vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -100,6 +101,61 @@ const connectedProvider = (id: LocalProviderStatus['id']): LocalProviderStatus =
 });
 
 describe('LandingPage', () => {
+  it('gives a fixed local Pip reply before classifying a prompt when the OpenAI key is missing', async () => {
+    vi.stubEnv('VITE_API_MODE', 'local');
+    const status = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: false });
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      const prompt = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'Build a red boat');
+        prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(status).toHaveBeenCalledWith('openai', undefined, false);
+      expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent)
+        .toContain('I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional');
+      expect(BuildBuddyApi.classify).not.toHaveBeenCalled();
+      expect(generate).not.toHaveBeenCalled();
+      expect(prompt.value).toBe('Build a red boat');
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
+  it.each([true, false])('sends the local example search preference without an account: %s', async useExamples => {
+    vi.stubEnv('VITE_API_MODE', 'local');
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'local-build', message: 'Started' });
+    vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      await act(async () => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
+      const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
+      expect(examples.checked).toBe(true);
+      if (!useExamples) act(() => examples.click());
+      expect(examples.checked).toBe(useExamples);
+      const prompt = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A red boat');
+        prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({ buildingAgent: 'pip-agent', useExamples }), undefined);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
   it('builds with the Pip agent on its default model, examples on, for an account that cannot choose', async () => {
     vi.stubEnv('VITE_API_MODE', 'production');
     const outsider = { id: 'outsider' };
@@ -411,7 +467,7 @@ describe('LandingPage', () => {
       expect(container.querySelector('[alt="Uploaded preview"]')).toBeTruthy();
       expect(container.querySelector('[aria-label="Describe your model"]')).toBe(prompt);
       expect(prompt.disabled).toBe(true);
-      expect(container.textContent).not.toContain('You can safely leave');
+      expect(container.textContent).not.toMatch(/You can safely (?:leave|close)/);
       await act(async () => {
         prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       });
@@ -621,7 +677,7 @@ describe('LandingPage', () => {
       await act(async () => generate().click());
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('#landing-build-prompt')).toBeNull();
-      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
       act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Start new')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       const nextInput = container.querySelector('input[aria-label="Describe your model"]') as HTMLInputElement;
@@ -1043,7 +1099,7 @@ describe('LandingPage', () => {
       expect(panel.hidden).toBe(false);
       expect(panel.querySelector('[aria-label="AI billing settings"]')).toBeNull();
       act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-      const billing = panel.querySelector('[aria-label="AI billing settings"]')!;
+      const billing = panel.querySelector('[aria-label="Local Pip API keys"]')!;
       expect(panel.querySelector('[aria-label="Mode"]')!.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(container.querySelector('[aria-label="Local provider connections"]')).toBeNull();
       expect(panel.querySelector('#landing-render-model')).toBeNull();
@@ -1484,14 +1540,14 @@ it.each(['image', 'text'] as const)('keeps the %s form visible until the server 
     expect(container.querySelector('.landing-page-intro--hidden')).toBeNull();
     expect(container.textContent).toContain(kind === 'image' ? 'Uploading image and starting your build…' : 'Starting your build…');
     expect(container.textContent).toContain('Keep this page open until your build starts.');
-    expect(container.textContent).not.toContain('You can safely leave');
+    expect(container.textContent).not.toMatch(/You can safely (?:leave|close)/);
     expect(container.querySelector('[aria-label="Build progress workspace"]')).toBeNull();
     if (kind === 'image') expect(container.querySelector('img[alt="Uploaded preview"]')).not.toBeNull();
     else expect(input.value).toBe('A dog');
     await act(async () => accept({ generation_id: 'accepted-dog', message: 'Started' }));
     expect(container.querySelector('form[aria-label="Create a brick model"]')).toBeNull();
     expect(container.querySelector('[aria-label="Build progress workspace"]')).not.toBeNull();
-    expect(container.textContent).toContain('Keep BrickBuilder running while your build finishes.');
+    expect(container.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
     expect(container.textContent).not.toContain('Keep this page open');
   } finally { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
 });
