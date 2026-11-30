@@ -699,19 +699,43 @@ it('puts the hosted-view action next to instructions and uses the same model for
   expect(navigate).not.toHaveBeenCalledWith('/order', expect.anything());
 });
 
-it('saves a hosted model with the active account and shows a filled heart', async () => {
+it('keeps the hosted model saved after reopening and allows saving again after deletion', async () => {
   auth.session = { access_token: 'account-token', user: { id: 'owner' } };
-  const fetch = vi.fn().mockResolvedValue({ ok: true });
+  let hasCopy = false;
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') hasCopy = true;
+    return { ok: true, json: async () => ({ saved: hasCopy }) };
+  });
   vi.stubGlobal('fetch', fetch);
+  const saveButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Save to profile"]')!;
+  const expectSaved = () => {
+    const button = container.querySelector<HTMLButtonElement>('button[aria-label="Saved to profile"]')!;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+  };
   await act(async () => root.render(<SaveModelButton generationId="castle" />));
-  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Save to profile"]')!;
-  expect(button.querySelector('span')?.className).toContain('hidden md:inline');
-  await act(async () => button.click());
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/generation/castle/save'), expect.objectContaining({
+    method: 'GET', cache: 'no-store', headers: expect.objectContaining({ authorization: 'Bearer account-token' }),
+  }));
+  expect(saveButton().querySelector('span')?.className).toContain('hidden md:inline');
+  await act(async () => saveButton().click());
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/generation/castle/save'), expect.objectContaining({
     method: 'POST', headers: expect.objectContaining({ authorization: 'Bearer account-token' }),
   }));
-  expect(button.getAttribute('aria-pressed')).toBe('true');
-  expect(button.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+  expectSaved();
+
+  await act(async () => root.render(null));
+  await act(async () => root.render(<SaveModelButton generationId="castle" />));
+  expectSaved();
+
+  hasCopy = false;
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(saveButton().disabled).toBe(false);
+  expect(saveButton().querySelector('svg')?.getAttribute('fill')).toBe('none');
+  await act(async () => saveButton().click());
+  expectSaved();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2);
 });
 
 it('shows the model beside a desktop order pane and keeps the mobile banner for phones', async () => {

@@ -314,24 +314,41 @@ def test_save_to_profile_copies_completed_model_once_without_source_account_data
            'ordered': True, 'is_community': True, 'ai_usage': {'calls': []}}
     captured = {}
 
-    async def get_generation(id, **kwargs):
-        return row if id == source_id else (captured or None)
+    async def get_generation(id, *, include_deleted=False):
+        if id == source_id:
+            return row
+        if id == captured.get('id') and (include_deleted or not captured.get('deleted_at')):
+            return captured
+        return None
 
     table = Mock()
     table.insert.side_effect = lambda values: captured.update(values)
+    table.update.side_effect = lambda values: (captured.update(values) or table)
     storage = SimpleNamespace(client=SimpleNamespace(table=lambda name: table), get_generation=get_generation)
     monkeypatch.setattr(save, 'generation_storage', storage)
     monkeypatch.setattr(save, 'execute_query', AsyncMock())
     monkeypatch.setattr(save.auth, 'LOCAL_DB_ENABLED', False)
     identity = {'authenticated': True, 'user_id': owner}
+    assert not asyncio.run(save.get_profile_save_status(source_id, identity)).saved
     result = asyncio.run(save.save_generation(source_id, identity))
+    assert asyncio.run(save.get_profile_save_status(source_id, identity)).saved
+    assert not asyncio.run(save.get_profile_save_status(
+        source_id, {'authenticated': True, 'user_id': str(uuid4())})).saved
     assert asyncio.run(save.save_generation(source_id, identity)).generation_id == result.generation_id
     table.insert.assert_called_once()
-    assert captured['id'] == captured['generation_id'] == result.generation_id
+    assert captured['id'] == captured['generation_id'] == result.generation_id != source_id
     assert captured['saved_from_id'] == source_id and captured['user_id'] == owner
     assert captured['endpoint'] == 'pipModelCall' and captured['parts_list_csv_url'] == 'parts'
     assert captured['status'] == 'completed' and captured['is_community'] is False
     assert {'ai_usage', 'original_image_url', 'ordered', 'has_parts_inventory'}.isdisjoint(captured)
+    captured['deleted_at'] = '2026-11-29T00:00:00Z'
+    assert not asyncio.run(save.get_profile_save_status(source_id, identity)).saved
+    assert asyncio.run(save.save_generation(source_id, identity)).generation_id == result.generation_id
+    table.update.assert_called_once_with({'deleted_at': None})
+    table.eq.assert_called_once_with('id', result.generation_id)
+    table.eq.return_value.eq.assert_called_once_with('user_id', owner)
+    assert asyncio.run(save.get_profile_save_status(source_id, identity)).saved
+    assert row['user_id'] == 'another-owner' and 'deleted_at' not in row
     with pytest.raises(HTTPException) as error:
-        asyncio.run(save.save_generation(source_id, {'is_anonymous': True}))
+        asyncio.run(save.get_profile_save_status(source_id, {'is_anonymous': True}))
     assert error.value.status_code == 401
