@@ -11,7 +11,8 @@ import { GenerationNotificationsApi } from '../src/services/generationNotificati
 import UserDashboard from '../src/pages/UserDashboard';
 import { GetUserGenerationsApiService } from '../src/services/getUserGenerationsApi';
 
-let auth = { user: { id: 'owner' }, session: { access_token: 'token' }, loading: false };
+let auth: { user: { id: string }; session: { access_token: string }; loading: boolean; isSupabaseConfigured?: boolean } =
+  { user: { id: 'owner' }, session: { access_token: 'token' }, loading: false };
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
@@ -343,6 +344,21 @@ it.each([['Dashboard', '/dashboard'], ['My Generations', '/dashboard?tab=generat
   expect(navigate).toHaveBeenCalledWith(destination);
   expect(accountButton().getAttribute('aria-expanded')).toBe('false');
   expect(posthog.capture).toHaveBeenCalledWith('profile_navigation_clicked', { destination });
+});
+
+it('hides hosted AI billing and account deletion in local dashboard settings', async () => {
+  auth.isSupabaseConfigured = false;
+  vi.spyOn(GenerationNotificationsApi, 'list').mockResolvedValue({ notifications: [], active: [], unread_count: 0 });
+  vi.spyOn(GetUserGenerationsApiService, 'getUserGenerations').mockResolvedValue({
+    generations: [], total_count: 0, total_user_generations: 0, all_orders: [], has_more: false,
+  });
+  await act(async () => root.render(<MemoryRouter initialEntries={['/dashboard?tab=settings']}>
+    <GenerationNotificationsProvider><UserDashboard /></GenerationNotificationsProvider>
+  </MemoryRouter>));
+  expect(container.querySelector('h1')?.textContent).toBe('Settings');
+  expect(container.querySelector('[aria-label="AI billing settings"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Delete account"]')).toBeNull();
+  expect(container.textContent).toContain('Profile');
 });
 
 it('returns from My Generations to the dashboard overview through the profile menu', async () => {
