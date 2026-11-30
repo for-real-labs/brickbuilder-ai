@@ -464,6 +464,41 @@ it('confirms a wallet with the same checkout session, shipping and terms gate', 
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('Please retry.');
 });
 
+it.each([
+  { status: { type: 'complete', paymentStatus: 'paid' }, label: 'Apple Pay payment confirmed', confirmed: true },
+  { status: { type: 'complete', paymentStatus: 'unpaid' }, label: 'Apple Pay payment submitted', confirmed: false },
+])('keeps the Apple Pay iframe mounted and checkout locked after Stripe reports $label', async ({ status, label, confirmed }) => {
+  const onBusyChange = vi.fn();
+  let finish!: (result: unknown) => void;
+  mocks.confirm.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  mocks.walletMount.mockImplementation((target: HTMLElement) => {
+    target.replaceChildren(document.createElement('iframe'));
+    mocks.walletEvents.ready?.({ availablePaymentMethods: { applePay: true } });
+  });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_apple', client_secret: 'secret' }} publishableKey="pk_test_example"
+    details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} onBusyChange={onBusyChange} />));
+  await click('Apple Pay');
+  await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  const walletFrame = container.querySelector('iframe');
+  const walletEvent = { expressPaymentType: 'apple_pay' };
+  const locationBeforePayment = window.location.href;
+  await act(async () => mocks.walletEvents.confirm(walletEvent));
+  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'if_required', expressCheckoutConfirmEvent: walletEvent }));
+  expect(container.textContent).toContain('Processing…');
+  expect(container.textContent).not.toContain(label);
+
+  await act(async () => finish({ type: 'success', session: { status } }));
+
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(label);
+  expect(container.querySelector('iframe')).toBe(walletFrame);
+  expect(walletFrame?.isConnected).toBe(true);
+  expect(window.location.href).toBe(locationBeforePayment);
+  expect(container.querySelector('a.checkout-primary')?.getAttribute('href')).toBe(confirmed ? '/success?session_id=cs_apple' : undefined);
+  expect(onBusyChange.mock.calls).toEqual([[true]]);
+  await act(async () => mocks.walletEvents.confirm(walletEvent));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+});
+
 
 it('matches Brickwith address order and optional fields without collecting a phone number', async () => {
   await renderOrder();
