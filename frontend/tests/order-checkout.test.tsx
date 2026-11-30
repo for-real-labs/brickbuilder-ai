@@ -441,10 +441,13 @@ it('keeps card checkout usable when wallet initialization throws', async () => {
   expect(posthog.capture).toHaveBeenCalledWith('order_checkout_error', expect.objectContaining({ stage: 'wallet_load' }));
 });
 
-it('confirms a wallet with the same checkout session, shipping and terms gate', async () => {
+it.each([
+  { method: 'Google Pay', expressPaymentType: 'google_pay', redirect: 'if_required' },
+  { method: 'Apple Pay', expressPaymentType: 'apple_pay', redirect: 'always' },
+])('confirms $method with the same checkout session, shipping and terms gate', async ({ method, expressPaymentType, redirect }) => {
   mocks.confirm.mockResolvedValue({ type: 'error', error: { message: 'Please retry.', code: 'paymentFailed' } });
   await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="CA" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
-  await click('Google Pay');
+  await click(method);
   const walletMount = container.querySelector<HTMLElement>('.checkout-wallet-payment > div')!;
   expect(walletMount.inert).toBe(true);
   expect(walletMount.classList.contains('is-inactive')).toBe(false);
@@ -452,22 +455,20 @@ it('confirms a wallet with the same checkout session, shipping and terms gate', 
   const resolve = vi.fn();
   act(() => mocks.walletEvents.click?.({ resolve }));
   expect(resolve).not.toHaveBeenCalled();
-  await act(async () => mocks.walletEvents.confirm?.({ expressPaymentType: 'google_pay' }));
+  const walletEvent = { expressPaymentType };
+  await act(async () => mocks.walletEvents.confirm?.(walletEvent));
   expect(mocks.confirm).not.toHaveBeenCalled();
   act(() => container.querySelector<HTMLInputElement>('.checkout-consent input[type="checkbox"]')!.click());
   expect(walletMount.inert).toBe(false);
   expect(walletMount.classList.contains('checkout-wallet-disabled')).toBe(false);
   act(() => mocks.walletEvents.click?.({ resolve })); expect(resolve).toHaveBeenCalledOnce();
-  const walletEvent = { expressPaymentType: 'google_pay' };
   await act(async () => mocks.walletEvents.confirm?.(walletEvent));
-  expect(mocks.confirm).toHaveBeenCalledWith({ email: details.email, shippingAddress: getShippingContact(details, 'CA'), redirect: 'if_required', expressCheckoutConfirmEvent: walletEvent });
+  expect(mocks.confirm).toHaveBeenCalledWith({ email: details.email, shippingAddress: getShippingContact(details, 'CA'), redirect, expressCheckoutConfirmEvent: walletEvent });
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('Please retry.');
+  expect(walletMount.inert).toBe(false);
 });
 
-it.each([
-  { status: { type: 'complete', paymentStatus: 'paid' }, label: 'Apple Pay payment confirmed', confirmed: true },
-  { status: { type: 'complete', paymentStatus: 'unpaid' }, label: 'Apple Pay payment submitted', confirmed: false },
-])('lets Stripe redirect Apple Pay and keeps the checkout locked if it returns with $label', async ({ status, label, confirmed }) => {
+it.each(['paid', 'unpaid'])('leaves Apple Pay navigation to Stripe while checkout stays locked (%s)', async paymentStatus => {
   const onBusyChange = vi.fn();
   let finish!: (result: unknown) => void;
   mocks.confirm.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -485,16 +486,14 @@ it.each([
   await act(async () => mocks.walletEvents.confirm(walletEvent));
   expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'always', expressCheckoutConfirmEvent: walletEvent }));
   expect(container.textContent).toContain('Processing…');
-  expect(container.textContent).not.toContain(label);
-  expect(container.querySelector('a.checkout-primary')).toBeNull();
 
-  await act(async () => finish({ type: 'success', session: { status } }));
+  await act(async () => finish({ type: 'success', session: { status: { type: 'complete', paymentStatus } } }));
 
-  expect(container.querySelector('[role="status"]')?.textContent).toContain(label);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain('Processing…');
   expect(container.querySelector('iframe')).toBe(walletFrame);
   expect(walletFrame?.isConnected).toBe(true);
   expect(window.location.href).toBe(locationBeforePayment);
-  expect(container.querySelector('a.checkout-primary')?.getAttribute('href')).toBe(confirmed ? '/success?session_id=cs_apple' : undefined);
+  expect(container.querySelector('a.checkout-primary')).toBeNull();
   expect(onBusyChange.mock.calls).toEqual([[true]]);
   await act(async () => mocks.walletEvents.confirm(walletEvent));
   expect(mocks.confirm).toHaveBeenCalledOnce();
