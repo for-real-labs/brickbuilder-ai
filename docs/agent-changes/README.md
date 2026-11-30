@@ -8,6 +8,8 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-11-29 | Pip agent | [Choose parts for defining features before building](2026-11-29-pip-agent-feature-part-selection.md) |
+| 2026-11-29 | Pip agent | [Make display stands and plinths opt-in](2026-11-29-pip-agent-opt-in-display-stands.md) |
 | 2026-11-29 | Pip agent | [Render build reviews directly from LDraw geometry](2026-11-29-pip-agent-cpu-rendering.md) |
 | 2026-11-29 | Pip agent | [Multiple reference photos](2026-11-29-pip-agent-reference-photos.md) |
 | 2026-11-29 | Fable | [Multiple reference photos](2026-11-29-fable-reference-photos.md) |
