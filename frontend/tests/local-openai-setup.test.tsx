@@ -41,3 +41,22 @@ it('keeps setup hidden with an existing OpenAI key', async () => {
     expect(container.textContent).toBe('');
   } finally { act(() => root.unmount()); }
 });
+
+it('waits for a cold local backend before checking whether a key is required', async () => {
+  vi.useFakeTimers();
+  const status = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus')
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValue({ api_key_configured: false });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LocalOpenAiSetup />));
+    expect(container.textContent).toBe('');
+    await act(async () => vi.advanceTimersByTimeAsync(2_000));
+    expect(status).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Add your OpenAI API key');
+  } finally {
+    act(() => root.unmount());
+    vi.useRealTimers();
+  }
+});

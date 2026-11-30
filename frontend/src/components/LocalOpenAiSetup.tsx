@@ -11,15 +11,14 @@ export function LocalOpenAiSetup() {
   useEffect(() => {
     const controller = new AbortController();
     let timer: number | undefined;
-    const deadline = Date.now() + 90_000;
 
     async function checkStatus() {
       try {
         const status = await LocalProvidersApiService.getApiKeyStatus('openai', controller.signal);
         if (!controller.signal.aborted) setNeedsKey(status.api_key_configured === false);
-      } catch {
-        // Vite can be ready before Python has finished loading the backend.
-        if (!controller.signal.aborted && Date.now() < deadline) {
+      } catch (error) {
+        // A cold Python startup can take longer than Vite. Retry network failures until it is reachable.
+        if (!controller.signal.aborted && error instanceof TypeError) {
           timer = window.setTimeout(() => void checkStatus(), 2_000);
         }
       }
