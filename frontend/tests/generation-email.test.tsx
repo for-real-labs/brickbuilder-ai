@@ -19,12 +19,21 @@ const enterEmail = (email = 'guest@example.com') => act(() => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 beforeEach(() => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   auth.session = null;
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
   vi.spyOn(GenerationEmailApi, 'status').mockResolvedValue({ subscribed: false, email: null });
   vi.spyOn(GenerationEmailApi, 'subscribe').mockResolvedValue({ subscribed: true, email: 'guest@example.com' });
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllEnvs(); });
+
+it('shows a local progress notice without promising email or recording an email impression', async () => {
+  vi.stubEnv('VITE_API_MODE', 'local');
+  vi.mocked(posthog.capture).mockClear();
+  await act(async () => root.render(<GetNotifiedButton generationId="local-build" />));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('Keep BrickBuilder running while your build finishes.');
+  expect(posthog.capture).not.toHaveBeenCalled();
+});
 
 it('announces automatic completion mail without asking or making a browser subscription', async () => {
   const shown = vi.fn();

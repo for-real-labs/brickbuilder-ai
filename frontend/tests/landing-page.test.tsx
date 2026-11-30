@@ -621,7 +621,7 @@ describe('LandingPage', () => {
       await act(async () => generate().click());
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('#landing-build-prompt')).toBeNull();
-      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain("You will receive an email when it's ready.");
+      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('Keep BrickBuilder running while your build finishes.');
       act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Start new')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       const nextInput = container.querySelector('input[aria-label="Describe your model"]') as HTMLInputElement;
@@ -1491,7 +1491,7 @@ it.each(['image', 'text'] as const)('keeps the %s form visible until the server 
     await act(async () => accept({ generation_id: 'accepted-dog', message: 'Started' }));
     expect(container.querySelector('form[aria-label="Create a brick model"]')).toBeNull();
     expect(container.querySelector('[aria-label="Build progress workspace"]')).not.toBeNull();
-    expect(container.textContent).toContain('You can safely leave this window');
+    expect(container.textContent).toContain('Keep BrickBuilder running while your build finishes.');
     expect(container.textContent).not.toContain('Keep this page open');
   } finally { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
 });

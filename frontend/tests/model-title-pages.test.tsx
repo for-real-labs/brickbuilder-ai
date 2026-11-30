@@ -41,6 +41,7 @@ vi.mock('../src/lib/supabase', () => ({supabase: {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubEnv('VITE_API_MODE', 'railway');
   mocks.owner = 'owner';
   mocks.user = {id: 'owner'};
   mocks.session = null;
@@ -55,7 +56,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: true, json: async () => ({stargazers_count: 0})}));
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it('does not show a notification bell in the guest model header', async () => {
   mocks.user = null;

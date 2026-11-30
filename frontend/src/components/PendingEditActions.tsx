@@ -1,5 +1,6 @@
 import React from 'react';
 import posthog from 'posthog-js';
+import { isLocalDevelopment } from '../services/localProvidersApi';
 import { CancelGenerationButton } from './CancelGenerationButton';
 import { GenerationElapsedTime } from './GenerationElapsedTime';
 
@@ -16,7 +17,9 @@ export function PendingEditActions({ generationId, startedAt, onCancelled, onSta
     {generationId && <GenerationElapsedTime startedAt={startedAt} />}
     <p className="mb-3 text-sm leading-6 text-slate-700">
       {generationId
-        ? "You will receive an email when it's ready. You can safely leave this window"
+        ? (isLocalDevelopment()
+          ? 'Keep BrickBuilder running while your build finishes.'
+          : "You will receive an email when it's ready. You can safely leave this window")
         : 'Starting your build… Keep this page open until your build starts.'}
     </p>
     <div className="grid grid-cols-2 gap-2">
