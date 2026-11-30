@@ -64,9 +64,10 @@ def test_heartbeat_updates_only_live_job_and_prevents_recovery(storage):
     assert read(storage, job)['status'] == 'processing'
 
 
-def test_recovery_restores_completed_artifacts_and_original_duration(storage):
+@pytest.mark.parametrize("endpoint,agent", [("novaToBricks", None), ("pipModelCall", "pip-agent")])
+def test_recovery_restores_completed_artifacts_and_original_duration(storage, endpoint, agent):
     job = save(storage, {'status': 'completed'}, ldr_url='model', parts_list_csv_url='parts',
-               generation_duration_seconds=425.2)
+               generation_duration_seconds=425.2, endpoint=endpoint, model_used_3d=agent)
     assert asyncio.run(recover_stale_generations(storage)) == 1
     row = read(storage, job)
     assert row['status'] == 'completed'
@@ -136,3 +137,24 @@ def test_crash_recovery_restores_runtime_usage_without_losing_other_calls(storag
     assert row['tokens_used'] == 145
     assert len(row['ai_usage']['calls']) == 2
     service.read_usage.assert_awaited_once_with('chat', job)
+
+
+def test_recovery_preserves_live_worker_despite_stale_database_heartbeat(storage, monkeypatch):
+    from src.utils import generation_tasks
+
+    job = save(storage, {"status": "processing"})
+
+    async def run():
+        task = asyncio.create_task(asyncio.Event().wait())
+        monkeypatch.setitem(generation_tasks._tasks, job, task)
+        try:
+            assert await recover_stale_generations(storage) == 0
+            assert read(storage, job)["status"] == "processing"
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        # Once the worker has actually stopped, normal recovery still applies.
+        assert await recover_stale_generations(storage) == 1
+        assert read(storage, job)["status"] == "failed"
+
+    asyncio.run(run())

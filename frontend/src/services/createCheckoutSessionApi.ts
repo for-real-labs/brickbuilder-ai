@@ -14,6 +14,7 @@ export interface CreateCheckoutSessionRequest {
   shipInstructionsPostcard?: boolean;
   petId?: PetId;
   shippingAddress?: ReturnType<typeof getShippingContact>;
+  argentinaTaxId?: string;
 }
 
 export interface CreateCheckoutSessionResponse {
@@ -22,6 +23,7 @@ export interface CreateCheckoutSessionResponse {
   client_secret?: string | null;
   price_data?: OrderQuote;
   shipping_address_provided?: boolean;
+  argentina_tax_id_saved?: boolean;
 }
 
 // API Configuration
@@ -84,7 +86,7 @@ export class CreateCheckoutSessionApiService {
           // If it's not JSON, use the raw text
           errorMessage = errorText || `${response.status} ${response.statusText}`;
         }
-        throw new Error(errorMessage);
+        throw Object.assign(new Error(errorMessage), { status: response.status });
       }
 
       // Get the JSON response from API

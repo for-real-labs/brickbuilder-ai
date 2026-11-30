@@ -1,3 +1,8 @@
+import PhotoScannerPage from './pages/PhotoScannerPage';
+import { MaintenanceNavigation } from './components/MaintenanceNavigation';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import { AccountDeleted } from './components/DeleteAccount';
+import { StudioTransferGate } from "./components/StudioTransferGate";
 import { AiBillingPrompt } from './components/AiBillingPrompt';
 import ImageToModelPage from './pages/ImageToModelPage';
 import { IMAGE_MODEL_PAGES } from './imageModelPages';
@@ -9,10 +14,12 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { GenerationNotificationsProvider } from "./contexts/GenerationNotificationsContext";
 
 import LandingPage from "./pages/LandingPage";
+import VideoPage from "./pages/VideoPage";
 import { GeneratedModelRedirect } from "./components/GeneratedModelRedirect";
 import OrderKit from "./pages/OrderKit";
+import CheckoutCredits from "./pages/CheckoutCredits";
+import CheckoutPlan from "./pages/CheckoutPlan";
 import Success from "./pages/Success";
-import { InstructionsPage } from "./pages/InstructionsPage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import OAuthConsentPage from "./pages/OAuthConsentPage";
@@ -32,8 +39,9 @@ import PetPreviewPage from './pages/PetPreviewPage';
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { ChangeRequestProvider } from "./components/ChangeRequestLauncher";
 import { BillingProvider } from './contexts/BillingContext';
+import { BillingPaymentNotice } from './components/BillingPaymentNotice';
 import { BillingOverlays } from './components/BillingComponents';
-import PricingPage from './pages/PricingPage';
+import { PlanPopupRedirect } from './components/PlanPopupRedirect';
 import BillingPage from './pages/BillingPage';
 import { PetProvider } from "./contexts/PetContext";
 import { PetCompanion } from "./components/PetCompanion";
@@ -47,18 +55,20 @@ function ExternalRedirect({ to }: { to: string }) {
   return null;
 }
 
-export default function App() {
+function MainApp() {
   return (
-    <BrowserRouter>
+    <>
       <MobileAppBanner />
       <PetProvider>
       <BillingProvider>
+      <BillingPaymentNotice />
       <AiConsentDialog />
       <AiBillingPrompt />
       <GenerationNotificationsProvider>
       <ChangeRequestProvider>
         {/* <ProtectedRoute> */}
         {/* <AnnouncementBanner /> */}
+        <StudioTransferGate>
         <Routes>
           {/* Public */}
           {IMAGE_MODEL_PAGES.map(({ path, output }) => <Route key={path} path={path} element={<ImageToModelPage key={path} output={output} />} />)}
@@ -67,12 +77,14 @@ export default function App() {
           <Route path="/image-to-lego" element={<LandingPage imageLandingPath="image-to-lego" />} />
           <Route path="/photo-to-lego" element={<LandingPage imageLandingPath="photo-to-lego" />} />
           <Route path="/landing" element={<Navigate to="/" replace />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/oauth/consent" element={<OAuthConsentPage />} />
 
           {/* App pages */}
-          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/photo-scanner" element={<PhotoScannerPage />} />
+          <Route path="/pricing" element={<PlanPopupRedirect />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/dashboard" element={<UserDashboard />} /> {/* NEW */}
           <Route path="/generated-model" element={<GeneratedModelRedirect />} />
@@ -81,8 +93,10 @@ export default function App() {
           {VOXEL_CONVERTERS.map(({ path, input, output }) => <Route key={path} path={path} element={<ModelToVoxelPage key={path} input={input} output={output} />} />)}
           <Route path="/obj-to-glb" element={<ModelFormatConverterPage inputFormat="obj" />} />
           <Route path="/glb-to-obj" element={<ModelFormatConverterPage inputFormat="glb" />} />
-          <Route path="/instructions" element={<InstructionsPage />} />
+          <Route path="/instructions" element={<GeneratedModelRedirect instructions />} />
           <Route path="/order" element={<OrderKit />} />
+          <Route path="/checkout-credits" element={<CheckoutCredits />} />
+          <Route path="/checkout-plan" element={<CheckoutPlan />} />
           <Route path="/success" element={<Success />} />
           <Route path="/community" element={<CommunityPage />} />
           <Route path="/competitions" element={<CompetitionsPage />} />
@@ -90,6 +104,7 @@ export default function App() {
           <Route path="/blog/using-ai-to-design-lego-in-2026" element={<UsingAiToDesignLego2026Page />} />
           <Route path="/blog/best-ai-lego-design-tools-2026" element={<BestAiLegoDesignTools2026Page />} />
           <Route path="/blog/:slug" element={<SubstackPostPage />} />
+          <Route path="/account-deleted" element={<AccountDeleted />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsOfServicePage />} />
           <Route path="/pet-preview" element={<PetPreviewPage />} />
@@ -105,6 +120,7 @@ export default function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </StudioTransferGate>
         {/* </ProtectedRoute> */}
       </ChangeRequestProvider>
       </GenerationNotificationsProvider>
@@ -112,6 +128,19 @@ export default function App() {
       <BillingOverlays />
       </BillingProvider>
       </PetProvider>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <MaintenanceNavigation>
+        <Routes>
+          <Route path="/video" element={<VideoPage />} />
+          <Route path="*" element={<MainApp />} />
+        </Routes>
+      </MaintenanceNavigation>
     </BrowserRouter>
   );
 }

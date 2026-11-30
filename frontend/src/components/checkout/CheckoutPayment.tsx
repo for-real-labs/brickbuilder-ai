@@ -1,8 +1,9 @@
 import React from 'react';
 import { loadStripe } from '@stripe/stripe-js/pure';
-import type { Appearance, StripeCheckoutLoadActionsResult, StripePaymentElement, StripeCheckoutExpressCheckoutElement, StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
+import type { Appearance, StripeCheckoutLoadActionsResult, StripePaymentElement, StripeCheckoutExpressCheckoutElement, StripeExpressCheckoutElement, StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import posthog from 'posthog-js';
+import { paymentDiagnostics } from '../../utils/paymentDiagnostics';
 import type { CreateCheckoutSessionResponse } from '../../services/createCheckoutSessionApi';
 import { type DeliveryDetails, getShippingContact, formatOrderPrice } from '../../utils/orderCheckout';
 
@@ -23,17 +24,37 @@ const checkoutAppearance: Appearance = {
   },
 };
 
-export function CheckoutPayment({ session, publishableKey, details, country, totalCents, generationId, onBack, onRetry, onBusyChange }: {
+type PaymentCustomer = { creditPurchase?: false; subscriptionPlan: 'builder' | 'creator'; email: string; details?: never; country?: never }
+  | { creditPurchase: true; subscriptionPlan?: undefined; email: string; details?: never; country?: never }
+  | { creditPurchase?: false; subscriptionPlan?: undefined; email?: never; details: DeliveryDetails; country: string };
+
+export function CheckoutPayment({ session, publishableKey, details, country, totalCents, generationId, subscriptionPlan, creditPurchase, email, onBack, onRetry, onBusyChange, onTotalChange }: PaymentCustomer & {
   session: CreateCheckoutSessionResponse; publishableKey: string;
-  details: DeliveryDetails; country: string; totalCents: number;
+  totalCents: number;
   generationId?: string; onBack: () => void; onRetry: () => void;
   onBusyChange?: (busy: boolean) => void;
+  onTotalChange?: (total: number) => void;
 }) {
+  const digital = Boolean(subscriptionPlan || creditPurchase);
+  const track = (event: string, properties: Record<string, unknown> = {}) => posthog.capture(
+    subscriptionPlan ? event.replace(/^order_/, 'plan_') : creditPurchase ? event.replace(/^order_/, 'credit_') : event,
+    { ...properties, ...(subscriptionPlan ? { plan_key: subscriptionPlan } : {}) },
+  );
+  const paymentCompleteRef = React.useRef(false);
+  const privateValuesRef = React.useRef<string[]>([]);
+  privateValuesRef.current = [...Object.values(details || {}), email || '', session.client_secret || ''];
+  const diagnose = (cause: unknown) => ({
+    ...paymentDiagnostics(cause, privateValuesRef.current),
+    checkout_session_id: session.session_id,
+    payment_complete: paymentCompleteRef.current,
+  });
   const mountRef = React.useRef<HTMLDivElement>(null);
   const walletMountRef = React.useRef<HTMLDivElement>(null);
   const walletRef = React.useRef<StripeCheckoutExpressCheckoutElement | null>(null);
   const [selectedMethod, setSelectedMethod] = React.useState<'card' | 'applePay' | 'googlePay'>('card');
   const [wallets, setWallets] = React.useState({ applePay: false, googlePay: false });
+  const [walletStatus, setWalletStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+  const renderWalletRef = React.useRef<((method: 'card' | 'applePay' | 'googlePay') => void) | null>(null);
   const acceptedRef = React.useRef(false);
   const confirmRef = React.useRef<(event: StripeExpressCheckoutElementConfirmEvent) => Promise<void>>(async () => {});
   const actionsRef = React.useRef<CheckoutActions | null>(null);
@@ -42,19 +63,29 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
   const [accepted, setAccepted] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [promoCode, setPromoCode] = React.useState('');
+  const [appliedCode, setAppliedCode] = React.useState('');
+  const [promoBusy, setPromoBusy] = React.useState(false);
+  const [promoError, setPromoError] = React.useState<string | null>(null);
+  const [paymentTotal, setPaymentTotal] = React.useState(totalCents);
+  const operationRef = React.useRef(false);
   const [loadFailed, setLoadFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    if (walletMountRef.current) walletMountRef.current.inert = !accepted || loading || promoBusy;
+  }, [accepted, loading, promoBusy]);
 
   React.useEffect(() => {
     let disposed = false;
     let element: StripePaymentElement | undefined;
     let timeout: ReturnType<typeof setTimeout>;
-    const fail = () => {
+    const fail = (cause: unknown) => {
       if (disposed) return;
       setLoadFailed(true);
       setError('Payment could not load. Please try again.');
-      posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'payment_load' });
+      track('order_checkout_error', { generation_id: generationId, stage: 'payment_load', ...diagnose(cause) });
     };
-    timeout = setTimeout(fail, 20000);
+    timeout = setTimeout(() => fail(new Error('Payment form loading timed out')), 20000);
     void (async () => {
       try {
         if (!session.client_secret || !publishableKey) throw new Error('Payment configuration unavailable');
@@ -64,125 +95,180 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
         const checkout = stripe.initCheckoutElementsSdk({ clientSecret: session.client_secret, elementsOptions: { appearance: checkoutAppearance } });
         const result = await checkout.loadActions();
         if (disposed) return;
-        if (result.type === 'error') throw new Error(result.error.message);
+        if (result.type === 'error') throw result.error;
         actionsRef.current = result.actions;
         element = checkout.createPaymentElement({
           layout: 'tabs',
+          ...(digital ? { fields: { billingDetails: { address: 'if_required' as const } } } : {}),
           paymentMethodOrder: ['card'],
           wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
         });
         element.on('ready', () => {
           if (disposed) return;
           clearTimeout(timeout); setReady(true); setError(null); setLoadFailed(false);
-          posthog.capture('order_payment_loaded', { generation_id: generationId });
+          track('order_payment_loaded', { generation_id: generationId });
         });
-        element.on('loaderror', fail);
+        element.on('loaderror', event => fail(event?.error));
         element.on('change', event => {
+          if (!disposed) paymentCompleteRef.current = event.complete;
           if (!disposed && methodRef.current !== event.value.type) {
             methodRef.current = event.value.type;
-            posthog.capture('order_payment_method_selected', { generation_id: generationId, payment_method: event.value.type });
+            track('order_payment_method_selected', { generation_id: generationId, payment_method: event.value.type });
           }
         });
         if (mountRef.current) element.mount(mountRef.current);
-        const wallet = checkout.createExpressCheckoutElement({
-          buttonHeight: 52, buttonTheme: { applePay: 'black', googlePay: 'black' }, buttonType: { applePay: 'pay', googlePay: 'pay' },
-          layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
-          paymentMethodOrder: ['apple_pay', 'google_pay'],
-          paymentMethods: { applePay: 'always', googlePay: 'always', paypal: 'never', link: 'never', amazonPay: 'never', klarna: 'never' },
-        });
-        walletRef.current = wallet;
-        let checkedAvailability = false;
-        wallet.on('ready', event => {
-          if (disposed || checkedAvailability) return;
-          checkedAvailability = true;
-          setWallets({ applePay: !!event.availablePaymentMethods?.applePay, googlePay: !!event.availablePaymentMethods?.googlePay });
-        });
-        wallet.on('click', event => {
-          if (acceptedRef.current) event.resolve();
-          else setError('Please agree to the Terms of Service before paying.');
-        });
-        wallet.on('confirm', event => { void confirmRef.current(event); });
-        wallet.on('loaderror', () => {
-          if (!disposed) setWallets({ applePay: false, googlePay: false });
-        });
-        if (walletMountRef.current) wallet.mount(walletMountRef.current);
-      } catch { clearTimeout(timeout); fail(); }
+        renderWalletRef.current = method => {
+          walletRef.current?.destroy();
+          walletRef.current = null;
+          try {
+            const wallet = checkout.createExpressCheckoutElement({
+              buttonHeight: 52, buttonTheme: { applePay: 'black', googlePay: 'black' }, buttonType: { applePay: subscriptionPlan ? 'subscribe' : 'buy', googlePay: subscriptionPlan ? 'subscribe' : 'pay' },
+              layout: { maxColumns: 1, maxRows: 0, overflow: 'never' },
+              paymentMethodOrder: ['apple_pay', 'google_pay'],
+              paymentMethods: { applePay: method !== 'googlePay' ? 'always' : 'never', googlePay: method !== 'applePay' ? 'always' : 'never', paypal: 'never', link: 'never', amazonPay: 'never', klarna: 'never' },
+            }) as StripeExpressCheckoutElement;
+            walletRef.current = wallet;
+            const updateWallets = (available: { applePay: boolean; googlePay: boolean }) => {
+              if (disposed || walletRef.current !== wallet) return;
+              setWalletStatus('ready');
+              // Filtered button visibility during a selection is not device eligibility.
+              if (method === 'card') setWallets(available);
+            };
+            let availabilityReported = false;
+            wallet.on('ready', event => {
+              if (availabilityReported) return;
+              updateWallets({ applePay: !!event.availablePaymentMethods?.applePay, googlePay: !!event.availablePaymentMethods?.googlePay });
+            });
+            wallet.on('availablepaymentmethodschange', event => {
+              availabilityReported = true;
+              updateWallets({ applePay: !!event.paymentMethods?.applePay?.available, googlePay: !!event.paymentMethods?.googlePay?.available });
+            });
+            wallet.on('click', event => {
+              if (disposed || walletRef.current !== wallet) return;
+              if (acceptedRef.current) event.resolve();
+              else setError('Please agree to the Terms of Service before paying.');
+            });
+            wallet.on('confirm', event => { if (!disposed && walletRef.current === wallet) void confirmRef.current(event); });
+            wallet.on('loaderror', event => {
+              if (!disposed) track('order_checkout_error', { generation_id: generationId, stage: 'wallet_load', ...diagnose(event?.error) });
+              if (!disposed && walletRef.current === wallet) { setWalletStatus('error'); setWallets({ applePay: false, googlePay: false }); }
+            });
+            if (walletMountRef.current) wallet.mount(walletMountRef.current);
+          } catch (cause) {
+            if (!disposed) {
+              setWalletStatus('error');
+              track('order_checkout_error', { generation_id: generationId, stage: 'wallet_load', ...diagnose(cause) });
+            }
+          }
+        };
+        renderWalletRef.current('card');
+      } catch (cause) { clearTimeout(timeout); fail(cause); }
     })();
-    return () => { disposed = true; clearTimeout(timeout); element?.destroy(); walletRef.current?.destroy(); walletRef.current = null; actionsRef.current = null; };
-  }, [session.client_secret, publishableKey, generationId]);
+    return () => { disposed = true; clearTimeout(timeout); element?.destroy(); walletRef.current?.destroy(); walletRef.current = null; renderWalletRef.current = null; actionsRef.current = null; };
+  }, [session.client_secret, publishableKey, generationId, subscriptionPlan, creditPurchase]);
 
   const confirmPayment = async (walletEvent?: StripeExpressCheckoutElementConfirmEvent) => {
-    if (!ready || loading || !accepted) return;
+    if (!ready || operationRef.current || !accepted) return;
+    operationRef.current = true;
     setLoading(true); onBusyChange?.(true); setError(null);
-    posthog.capture('order_checkout_clicked', { generation_id: generationId, total_cents: totalCents, currency: 'USD', checkout_mode: 'elements' });
+    track('order_checkout_clicked', { generation_id: generationId, total_cents: paymentTotal, currency: 'USD', checkout_mode: 'elements' });
     try {
       if (!actionsRef.current) throw new Error('Payment unavailable');
       const result = await actionsRef.current.confirm({
-        email: details.email.trim(),
-        ...(!session.shipping_address_provided ? { shippingAddress: getShippingContact(details, country) } : {}),
+        ...(!subscriptionPlan ? { email: creditPurchase ? email : details!.email.trim() } : {}),
+        ...(!digital && !session.shipping_address_provided ? { shippingAddress: getShippingContact(details!, country!) } : {}),
         redirect: 'if_required',
         ...(walletEvent ? { expressCheckoutConfirmEvent: walletEvent } : {}),
       });
-      if (result.type === 'error') { setError(result.error.message); posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'confirm', error_code: result.error.code }); }
+      if (result.type === 'error') { setError(result.error.message); track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(result.error) }); }
       else {
-        posthog.capture('order_payment_submitted', { generation_id: generationId });
-        window.location.assign(`/success?session_id=${encodeURIComponent(session.session_id)}`);
+        track('order_payment_submitted', { generation_id: generationId });
+        window.location.assign(`${digital ? '/billing?checkout=success&' : '/success?'}session_id=${encodeURIComponent(session.session_id)}`);
       }
-    } catch {
+    } catch (cause) {
       setError('Payment could not be completed. Please try again.');
-      posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'confirm' });
-    } finally { setLoading(false); onBusyChange?.(false); }
+      track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(cause) });
+    } finally { operationRef.current = false; setLoading(false); onBusyChange?.(false); }
   };
 
-  acceptedRef.current = accepted;
+  const updatePromo = async (remove = false) => {
+    if (!ready || operationRef.current || !actionsRef.current || (!remove && !promoCode.trim())) return;
+    operationRef.current = true;
+    setPromoBusy(true); onBusyChange?.(true); setPromoError(null);
+    try {
+      const result = remove ? await actionsRef.current.removePromotionCode() : await actionsRef.current.applyPromotionCode(promoCode.trim());
+      if (result.type === 'error') {
+        setPromoError(result.error.message);
+        track('order_promo_failed', { generation_id: generationId, ...diagnose(result.error) });
+      } else {
+        const total = result.session.total.total.minorUnitsAmount;
+        setPaymentTotal(total); onTotalChange?.(total);
+        setAppliedCode(remove ? '' : promoCode.trim());
+        if (remove) setPromoCode('');
+        posthog.capture(remove ? 'order_promo_removed' : 'order_promo_applied', { generation_id: generationId, total_cents: total });
+      }
+    } catch (cause) {
+      setPromoError('Could not update the promo code. Please try again.');
+      track('order_promo_failed', { generation_id: generationId, ...diagnose(cause) });
+    } finally { operationRef.current = false; setPromoBusy(false); onBusyChange?.(false); }
+  };
+
+  acceptedRef.current = accepted && !promoBusy;
   confirmRef.current = confirmPayment;
   const chooseMethod = (method: 'card' | 'applePay' | 'googlePay') => {
     setSelectedMethod(method); setError(null);
-    if (method !== 'card') walletRef.current?.update({ paymentMethods: {
-      applePay: method === 'applePay' ? 'always' : 'never', googlePay: method === 'googlePay' ? 'always' : 'never',
-      paypal: 'never', link: 'never', amazonPay: 'never', klarna: 'never',
-    } });
-    posthog.capture('order_payment_method_selected', { generation_id: generationId, payment_method: method });
+    renderWalletRef.current?.(method);
+    track('order_payment_method_selected', { generation_id: generationId, payment_method: method });
   };
+  const walletNote = walletStatus === 'loading' ? 'Checking wallet availability…'
+    : walletStatus === 'error' ? 'Wallet payment could not load. Refresh the page or pay by card.'
+      : window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Not supported by this browser or wallet setup.';
   return <form onSubmit={event => { event.preventDefault(); if (selectedMethod === 'card') void confirmPayment(); }}>
     {!ready && !loadFailed && <div role="status" className="checkout-payment-loading"><span className="checkout-spinner" />Loading secure payment…</div>}
+    {!digital && <div className="checkout-promo">
+      <label className="checkout-field" htmlFor="order-promo"><span>Promo code</span>
+        <input id="order-promo" value={promoCode} autoComplete="off" maxLength={100} disabled={!ready || loading || promoBusy || !!appliedCode}
+          onChange={event => setPromoCode(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void updatePromo(); } }} />
+      </label>
+      <button type="button" className="checkout-promo-button" disabled={!ready || loading || promoBusy || (!appliedCode && !promoCode.trim())} onClick={() => void updatePromo(!!appliedCode)}>
+        {promoBusy ? 'Updating…' : appliedCode ? 'Remove' : 'Apply'}
+      </button>
+      {appliedCode && <p role="status">{appliedCode} applied. Total: {formatOrderPrice(paymentTotal)}</p>}
+      {promoError && <p role="alert" className="checkout-error">{promoError}</p>}
+    </div>}
     <div className="checkout-payment-methods" role="radiogroup" aria-label="Payment method">
       <section className={`checkout-payment-option ${selectedMethod === 'card' ? 'is-selected' : ''}`}>
-        <button type="button" role="radio" aria-checked={selectedMethod === 'card'} disabled={loading} onClick={() => chooseMethod('card')}><span className="checkout-method-radio" />Card payment<span aria-hidden="true" className="checkout-method-mark">VISA · Mastercard</span></button>
+        <button type="button" role="radio" aria-checked={selectedMethod === 'card'} disabled={loading || promoBusy} onClick={() => chooseMethod('card')}><span className="checkout-method-radio" />Card payment<span aria-hidden="true" className="checkout-method-mark">VISA · Mastercard</span></button>
         <div hidden={selectedMethod !== 'card'} ref={mountRef} className="checkout-payment-element" aria-label="Secure payment details" />
       </section>
       <section className={`checkout-payment-option ${selectedMethod === 'applePay' ? 'is-selected' : ''}`}>
-        <button type="button" role="radio" aria-checked={selectedMethod === 'applePay'} aria-describedby={!wallets.applePay ? 'apple-pay-unavailable' : undefined} disabled={loading || !wallets.applePay} onClick={() => chooseMethod('applePay')}><span className="checkout-method-radio" />Apple Pay<span aria-hidden="true" className="checkout-method-mark">Apple Pay</span></button>
-        {!wallets.applePay && <p id="apple-pay-unavailable" className="checkout-method-note">{window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Unavailable in this browser or device.'}</p>}
-      </section>
-      <section className="checkout-payment-option">
-        <button type="button" role="radio" aria-checked={false} disabled aria-describedby="paypal-unavailable"><span className="checkout-method-radio" />PayPal<span aria-hidden="true" className="checkout-method-mark">PayPal</span></button>
-        <p id="paypal-unavailable" className="checkout-method-note">PayPal is not available yet.</p>
+        <button type="button" role="radio" aria-checked={selectedMethod === 'applePay'} aria-describedby={!wallets.applePay ? 'apple-pay-unavailable' : undefined} disabled={loading || promoBusy || !wallets.applePay} onClick={() => chooseMethod('applePay')}><span className="checkout-method-radio" />Apple Pay<span aria-hidden="true" className="checkout-method-mark">Apple Pay</span></button>
+        {!wallets.applePay && <p id="apple-pay-unavailable" className="checkout-method-note">{walletNote}</p>}
       </section>
       <section className={`checkout-payment-option ${selectedMethod === 'googlePay' ? 'is-selected' : ''}`}>
-        <button type="button" role="radio" aria-checked={selectedMethod === 'googlePay'} aria-describedby={!wallets.googlePay ? 'google-pay-unavailable' : undefined} disabled={loading || !wallets.googlePay} onClick={() => chooseMethod('googlePay')}><span className="checkout-method-radio" />Google Pay<span aria-hidden="true" className="checkout-method-mark">Google Pay</span></button>
-        {!wallets.googlePay && <p id="google-pay-unavailable" className="checkout-method-note">{window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Unavailable in this browser or device.'}</p>}
+        <button type="button" role="radio" aria-checked={selectedMethod === 'googlePay'} aria-describedby={!wallets.googlePay ? 'google-pay-unavailable' : undefined} disabled={loading || promoBusy || !wallets.googlePay} onClick={() => chooseMethod('googlePay')}><span className="checkout-method-radio" />Google Pay<span aria-hidden="true" className="checkout-method-mark">Google Pay</span></button>
+        {!wallets.googlePay && <p id="google-pay-unavailable" className="checkout-method-note">{walletNote}</p>}
       </section>
     </div>
     {error && <div role="alert" className="checkout-error">{error}{loadFailed && <button type="button" onClick={() => {
-      posthog.capture('order_payment_retry_clicked', { generation_id: generationId }); onRetry();
+      track('order_payment_retry_clicked', { generation_id: generationId }); onRetry();
     }}>Try again</button>}</div>}
     <label className="checkout-consent">
-      <input type="checkbox" required checked={accepted} disabled={loading} onChange={event => {
+      <input type="checkbox" required checked={accepted} disabled={loading || promoBusy} onChange={event => {
         setAccepted(event.target.checked);
-        posthog.capture('order_terms_changed', { generation_id: generationId, accepted: event.target.checked });
+        track('order_terms_changed', { generation_id: generationId, accepted: event.target.checked });
       }} />
-      <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" onClick={() => posthog.capture('order_terms_opened', { generation_id: generationId })}>Terms of Service</a>.</span>
+      <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" onClick={() => track('order_terms_opened', { generation_id: generationId })}>Terms of Service</a>.</span>
     </label>
     <div className="checkout-actions">
-      <button type="button" className="checkout-back" aria-label="Back to contact and delivery" disabled={loading} onClick={onBack}><ArrowLeft size={22} /></button>
-      <button hidden={selectedMethod !== 'card'} type="submit" className="checkout-primary" disabled={!ready || !accepted || loading || loadFailed}>
-        {loading ? 'Processing…' : `Pay ${formatOrderPrice(totalCents)}`}
+      {!digital && <button type="button" className="checkout-back" aria-label="Back to contact and delivery" disabled={loading || promoBusy} onClick={onBack}><ArrowLeft size={22} /></button>}
+      <button hidden={selectedMethod !== 'card'} type="submit" className="checkout-primary" disabled={!ready || !accepted || loading || promoBusy || loadFailed}>
+        {loading ? 'Processing…' : subscriptionPlan ? `Subscribe · ${formatOrderPrice(paymentTotal)} / month` : `Pay ${formatOrderPrice(paymentTotal)}`}
       </button>
     </div>
     <div className={`checkout-wallet-payment ${selectedMethod === 'card' ? 'is-inactive' : ''}`} aria-hidden={selectedMethod === 'card'}>
       {!accepted && <p className="checkout-method-note">Agree to the Terms of Service to continue with your wallet.</p>}
-      <div className={!accepted || loading ? 'is-inactive' : undefined} aria-hidden={!accepted || loading} ref={walletMountRef} />
+      <div className={!accepted || loading || promoBusy ? 'checkout-wallet-disabled' : undefined} aria-hidden={!accepted || loading || promoBusy} ref={walletMountRef} />
       {loading && <p role="status">Processing…</p>}
     </div>
     <p className="checkout-secure-note"><LockKeyhole size={14} />Secure, encrypted payment</p>

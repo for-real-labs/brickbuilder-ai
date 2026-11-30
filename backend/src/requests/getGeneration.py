@@ -1,12 +1,12 @@
 import logging
 from typing import Dict, Optional
-from datetime import datetime, timedelta
 
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
 from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.authorization import require_generation_access
+from ..utils.building_agents import in_process_agent
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
 
@@ -22,8 +22,10 @@ class GetGenerationResponse(BaseModel):
     version: int = 1
     previous_completed_generation_id: Optional[str] = None
     endpoint: Optional[str] = None
+    building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
     mode: GenerationMode = 'basic_bricks'
+    max_parts: Optional[int] = None
     input_type: Optional[str] = None
     generation_id: str
     status: str  # "started", "queued", "processing", "ldr_processing", "completed", "failed"
@@ -45,7 +47,7 @@ class GetGenerationResponse(BaseModel):
     error_message: Optional[str] = None  # Only when failed
 
 
-async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetGenerationResponse:
+async def get_generation(request: GetGenerationRequest, auth_info: dict, *, instruction_access: bool = False) -> GetGenerationResponse:
     """
     Get generation status and data by generation ID.
     
@@ -70,14 +72,15 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetG
     try:
 
         # Get the generation record
-        generation = await generation_storage.get_generation(request.generation_id)
+        generation = await (generation_storage.get_generation(request.generation_id, include_deleted=True)
+                            if instruction_access else generation_storage.get_generation(request.generation_id))
         if not generation:
             raise HTTPException(status_code=404, detail=f"Generation {request.generation_id} not found")
 
         # Sharing a finished model must not grant access to its owner's live
-        # output, generation history, or editing/claiming permissions. Keep this
+        # output, generation history, or permissions to modify the original. Keep this
         # exception on the model-read endpoint instead of the shared auth helper.
-        if generation.get("status") != "completed" or generation.get("endpoint") == "uploadLdraw":
+        if generation.get("status") != "completed":
             require_generation_access(generation, auth_info)
 
         # Extract fields
@@ -95,35 +98,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetG
         ldr_url = generation.get("ldr_url")
         mpd_url = generation.get("mpd_url")
         
-        # Check for stuck generations (no heartbeat for 30+ seconds)
-        if status in ["processing", "queued", "started", "ldr_processing"]:
-            updated_at_str = generation.get("updated_at")
-            if updated_at_str:
-                try:
-                    # Parse timestamp (handle Z and +00:00 formats)
-                    updated_at_clean = updated_at_str.replace('Z', '+00:00')
-                    updated_at = datetime.fromisoformat(updated_at_clean)
-                    
-                    # Make timezone-aware current time
-                    if updated_at.tzinfo:
-                        now = datetime.now(updated_at.tzinfo)
-                    else:
-                        now = datetime.utcnow()
-                    
-                    # If no update for 30 seconds, mark as failed (server likely crashed)
-                    time_since_update = now - updated_at
-                    if time_since_update > timedelta(seconds=30):
-                        await generation_storage.update_status(
-                            request.generation_id, 
-                            "failed", 
-                            "Generation interrupted - server may have restarted"
-                        )
-                        status = "failed"
-                        error_message = "Generation timed out (no heartbeat detected)"
-                        logger.warning(f"Marked stuck generation {request.generation_id} as failed (no heartbeat for {time_since_update})")
-                        
-                except Exception as e:
-                    logger.warning(f"Failed to check timeout for {request.generation_id}: {e}")
+        # Polling is read-only. A delayed database heartbeat is not evidence
+        # that the generation worker died; durable recovery owns that decision.
 
         previous_id = None
         if generation.get("version", 1) > 1 and status != "completed":
@@ -132,10 +108,12 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict) -> GetG
 
         # Build response based on status
         response = GetGenerationResponse(
+            max_parts=generation.get("max_parts"),
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
+            building_agent=in_process_agent(generation.get("model_used_3d")),
             orderable=generation.get("endpoint") != "uploadLdraw",
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
             input_type=generation.get("input_type"),

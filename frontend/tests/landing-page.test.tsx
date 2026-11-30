@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react-dom/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('posthog-js', () => ({
   default: {
@@ -18,20 +18,23 @@ vi.mock('react-router-dom', async () => {
 
   return {
     ...actual,
-    useNavigate: () => vi.fn(),
+    useNavigate: () => processingNavigate,
+    useLocation: () => ({ state: null }),
     useSearchParams: () => [new URLSearchParams(), vi.fn()],
   };
 });
 
+const processingNavigate = vi.hoisted(() => vi.fn());
+
 const billingSettings = vi.hoisted(() => ({ enabled: false, account: null, loading: false, getFeatureAccess: () => 'allowed', openUpgrade: vi.fn() }));
 vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => billingSettings }));
 
-const authSettings = vi.hoisted(() => ({ isSupabaseConfigured: false, user: null as { id: string } | null }));
+const authSettings = vi.hoisted(() => ({ user: null as { id: string } | null, isSupabaseConfigured: false, loading: false, session: null as { access_token: string; user: { id: string } } | null }));
 
 vi.mock('../src/contexts/AuthContext', () => ({
   useAuth: () => ({
-    session: null,
-    loading: false,
+    session: authSettings.session,
+    loading: authSettings.loading,
     user: authSettings.user,
     isSupabaseConfigured: authSettings.isSupabaseConfigured,
   }),
@@ -46,7 +49,9 @@ vi.mock('../src/components/FallingBricks', () => ({
 }));
 
 vi.mock('../src/components/LoginModal', () => ({
-  default: () => null,
+  default: ({ open, intent, onClose, onBeforeOAuthRedirect }: any) => open ? <div role="dialog" data-intent={intent}>
+    <button onClick={onClose}>Dismiss signup</button><button onClick={onBeforeOAuthRedirect}>Save signup draft</button>
+  </div> : null,
 }));
 
 vi.mock('../src/components/StreamingMeshViewer', () => ({
@@ -78,12 +83,16 @@ import { GenerationEmailApi } from '../src/services/generationEmailApi';
 import { PetProvider } from '../src/contexts/PetContext';
 import { PetCompanion } from '../src/components/PetCompanion';
 import { BuildBuddyApi } from '../src/services/buildBuddyApi';
+import { PartsInventoryApi } from '../src/services/partsInventoryApi';
 
 beforeEach(() => {
   billingSettings.enabled = false;
   authSettings.user = null;
+  authSettings.session = null; authSettings.loading = false;
   vi.spyOn(BuildBuddyApi, 'classify').mockResolvedValue({ intent: 'generate', confidence: 1 });
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 const connectedProvider = (id: LocalProviderStatus['id']): LocalProviderStatus => ({
   id, label: id, api_key_configured: false, cli_available: true, cli_connected: true,
@@ -91,6 +100,168 @@ const connectedProvider = (id: LocalProviderStatus['id']): LocalProviderStatus =
 });
 
 describe('LandingPage', () => {
+  it('builds with the Pip agent on its default model, examples on, for an account that cannot choose', async () => {
+    vi.stubEnv('VITE_API_MODE', 'production');
+    const outsider = { id: 'outsider' };
+    authSettings.session = { user: outsider, access_token: 'outsider-token' };
+    authSettings.user = outsider;
+    vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
+      expect(container.querySelector('#landing-building-agent')).toBeNull(); // no agent or model to choose
+      expect(container.querySelector('#landing-agent-model')).toBeNull();
+      const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+        buildingAgent: 'pip-agent', agentModel: undefined, useExamples: true, prompt: 'A red boat',
+      }), 'outsider-token');
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each(['astrology', 'fable-gpt-6.1-sol'] as const)('shows the agent selector to the approved account and submits %s', async agent => {
+    const approved = { id: 'approved' };
+    authSettings.session = { user: approved, access_token: 'approved-token' };
+    authSettings.user = approved;
+    const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockImplementation(
+      async token => token === 'approved-token' ? { agents: ['pip-agent', 'nova', 'astrology', 'fable-gpt-6.1-sol'], models: {}, examples: [] } : { agents: ['pip-agent'], models: {}, examples: [] });
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'astrology-build', message: 'Started' });
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const page = (key: string) => <LandingPage key={key} />;
+    try {
+      await act(async () => root.render(page('approved')));
+      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
+      const selector = container.querySelector<HTMLSelectElement>('#landing-generation-settings select')!;
+      expect(selector.labels?.[0].textContent).toContain('Building agent');
+      expect(Array.from(selector.options).map(option => option.text)).toEqual(['Pip agent', 'Nova', 'Astrology', 'Fable · GPT-6.1 Sol']);
+      expect(selector.value).toBe('pip-agent');
+      act(() => {
+        selector.value = agent;
+        selector.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+        buildingAgent: agent, authMode: 'api_key', prompt: 'A red boat',
+      }), 'approved-token');
+      authSettings.user = { id: 'other' };
+      authSettings.session = { user: authSettings.user, access_token: 'other-token' };
+      await act(async () => root.render(page('other')));
+      expect(container.textContent).not.toContain('Building agent');
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      access.mockRestore();
+      generate.mockRestore();
+    }
+  });
+
+  it('lets an approved account pick the Pip agent and its model', async () => {
+    const approved = { id: 'approved' };
+    authSettings.session = { user: approved, access_token: 'approved-token' };
+    authSettings.user = approved;
+    const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({
+      agents: ['nova', 'pip-agent', 'fable-gpt-6.1-sol'],
+      models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
+      examples: ['pip-agent'],
+    });
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    try {
+      await act(async () => root.render(<LandingPage />));
+      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
+      expect(container.querySelector<HTMLSelectElement>('#landing-building-agent')!.value).toBe('pip-agent');
+      const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
+      expect(models.labels?.[0].textContent).toBe('Pip agent model');
+      expect(Array.from(models.options).map(option => option.text)).toEqual(
+        ['GPT-6.2 Sol', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
+      expect(models.value).toBe('gpt-6.2-sol');
+      choose(models, 'claude-opus-5-5');
+      // An agent without a model choice hides the selector; coming back keeps the model picked.
+      const agents = container.querySelector<HTMLSelectElement>('#landing-building-agent')!;
+      choose(agents, 'fable-gpt-6.1-sol');
+      expect(container.querySelector('#landing-agent-model')).toBeNull();
+      expect(container.querySelector('#landing-agent-examples')).toBeNull(); // only agents that offer examples
+      choose(agents, 'pip-agent');
+      expect(container.querySelector<HTMLSelectElement>('#landing-agent-model')!.value).toBe('claude-opus-5-5');
+      // Example builds are on until the account turns them off.
+      const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
+      expect(examples.checked).toBe(true);
+      expect(examples.labels?.[0].textContent).toContain('Show example builds first');
+      act(() => examples.click());
+      expect(container.querySelector<HTMLInputElement>('#landing-agent-examples')!.checked).toBe(false);
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_agent_examples_toggled', { building_agent: 'pip-agent', enabled: false });
+      act(() => container.querySelector<HTMLInputElement>('#landing-agent-examples')!.click());
+      expect(container.querySelector<HTMLInputElement>('#landing-agent-examples')!.checked).toBe(true);
+      const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({
+        buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-5', useExamples: true, prompt: 'A red boat',
+      }), 'approved-token');
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      access.mockRestore();
+      generate.mockRestore();
+    }
+  });
+
+  it.each([undefined, 'ios', 'android'] as const)('uses compatibility copy only for the native iOS shell (%s)', platform => {
+    // The same iPhone Safari UA must keep website copy without the native marker.
+    const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
+    );
+    if (platform) window.__BRICKBUILDER_NATIVE_APP__ = { platform, version: '0.2.0' };
+    else delete window.__BRICKBUILDER_NATIVE_APP__;
+    try {
+      const container = document.createElement('div');
+      container.innerHTML = renderToStaticMarkup(<LandingPage />);
+      expect(container.querySelector('h1')?.textContent).toBe(platform === 'ios'
+        ? 'The Easiest Way to Make LEGO-compatible Models'
+        : 'The Easiest Way to Make LEGO®');
+      expect(container.querySelector('.landing-hero-description')?.textContent).toContain(platform === 'ios'
+        ? 'ready-to-build LEGO-compatible models'
+        : 'ready-to-build LEGO® models');
+    } finally {
+      delete window.__BRICKBUILDER_NATIVE_APP__;
+      userAgent.mockRestore();
+    }
+  });
+
   it('keeps build buddy switching in Tools and out of generation settings without submitting', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 0 }) } as Response);
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
@@ -119,12 +290,12 @@ describe('LandingPage', () => {
       expect(switchPet.closest('li')?.previousElementSibling?.getAttribute('role')).toBe('separator');
       act(() => { switchPet.focus(); switchPet.click(); });
       expect(tools.getAttribute('aria-expanded')).toBe('false');
-      expect(container.querySelector('dialog')?.open).toBe(true);
+      expect(container.querySelector('dialog[open]')?.open).toBe(true);
       act(() => container.querySelector<HTMLButtonElement>('[aria-label="Choose Clik"]')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       expect(container.querySelector('.landing-hero-pet [data-pet="clik"]')).not.toBeNull();
       expect(panel.querySelector('[aria-label^="Change Build Buddy"]')).toBeNull();
-      expect(container.querySelector('dialog')).toBeNull();
+      expect(container.querySelector('dialog[open]')).toBeNull();
       act(() => tools.click());
       expect(container.querySelector('ul[aria-label="Tools"] [aria-label="Change Build Buddy, currently Clik"]')).not.toBeNull();
       expect(generate).not.toHaveBeenCalled();
@@ -138,7 +309,7 @@ describe('LandingPage', () => {
     { saved: undefined, expected: 'nova' },
     { saved: 'unknown', expected: 'nova' },
     { saved: 'nova', expected: 'nova' },
-    { saved: 'llm', expected: 'llm' },
+    { saved: 'llm', expected: 'nova' },
     { saved: '3d', expected: 'nova' },
   ])('restores saved mode $saved as $expected after login', async ({ saved, expected }) => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
@@ -152,7 +323,7 @@ describe('LandingPage', () => {
       const mode = container.querySelector('#landing-builder-mode')!;
       expect(mode.querySelector(`button[value="${expected === '3d' ? 'llm' : expected}"]`)?.getAttribute('aria-pressed')).toBe('true');
       expect(container.querySelector('#all-parts-warning')).toBeNull();
-      expect((container.querySelector('#landing-render-model') as HTMLSelectElement).value).toBe(expected === '3d' ? 'sam3d' : DEFAULT_LLM_MODEL);
+      expect(container.querySelector('#landing-render-model')).toBeNull();
       expect((container.querySelector('[aria-label="Describe your model"]') as HTMLInputElement).value).toBe('A red castle');
       expect(sessionStorage.getItem('pendingLandingState')).toBeNull();
     } finally {
@@ -183,7 +354,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
 
-    const generate = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
     sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'Blue car', generationMethod: 'llm', llmModel: savedModel }));
     const container = document.createElement('div');
     document.body.append(container);
@@ -191,12 +362,7 @@ describe('LandingPage', () => {
     try {
       await act(async () => root.render(<LandingPage />));
       const model = container.querySelector('#landing-render-model') as HTMLSelectElement;
-      expect(Array.from(model.options).map(option => ({ value: option.value, label: option.label }))).toEqual([
-        { value: DEFAULT_LLM_MODEL, label: 'Claude Opus 5.5' },
-        { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
-        { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-      ]);
-      expect(model.value).toBe(DEFAULT_LLM_MODEL);
+      expect(model).toBeNull();
       const create = container.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Create"], button[type="submit"][aria-label="Generate"]')!;
       await act(async () => create.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_LLM_MODEL }), undefined);
@@ -220,7 +386,7 @@ describe('LandingPage', () => {
       accept = resolve;
       reject = fail;
     });
-    const start = vi.spyOn(LlmToBricksApiService, 'generate')
+    const start = vi.spyOn(NovaToBricksApiService, 'generate')
       .mockImplementationOnce(() => pending)
       .mockResolvedValue({ generation_id: 'next', message: 'Started' });
     const container = document.createElement('div');
@@ -228,7 +394,6 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(<LandingPage />));
-      act(() => container.querySelector<HTMLButtonElement>('#landing-builder-mode button[value="llm"]')!.click());
       const prompt = container.querySelector('[aria-label="Describe your model"]') as HTMLInputElement;
       const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
       await act(async () => {
@@ -244,7 +409,9 @@ describe('LandingPage', () => {
       });
       expect(start).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Anime girl', imageBase64: expect.any(String) }), undefined);
       expect(container.querySelector('[alt="Uploaded preview"]')).toBeTruthy();
-      expect(container.querySelector('[aria-label="Describe your model"]')).toBeNull();
+      expect(container.querySelector('[aria-label="Describe your model"]')).toBe(prompt);
+      expect(prompt.disabled).toBe(true);
+      expect(container.textContent).not.toContain('You can safely leave');
       await act(async () => {
         prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       });
@@ -269,7 +436,9 @@ describe('LandingPage', () => {
           nextPrompt.dispatchEvent(new Event('input', { bubbles: true }));
         });
         await act(async () => nextPrompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-        expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Anime girl', imageBase64: undefined }), undefined);
+        expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Anime girl' }), undefined);
+        expect(start.mock.lastCall?.[0].imageBase64).toBeUndefined();
+        expect(start.mock.lastCall?.[0].referencePhotos).toBeUndefined();
       } else {
         expect(document.querySelector('[role="dialog"]')).toBeNull();
         expect(container.querySelector('[alt="Uploaded preview"]')).toBeTruthy();
@@ -357,42 +526,75 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(<LandingPage imageLandingPath={path} />));
-      act(() => window.dispatchEvent(new Event('scroll')));
-      expect(Boolean(container.textContent?.includes('The Easiest Way to Make LEGO'))).toBe(path !== 'use-ai-to-edit-ldraw');
+      expect(Boolean(container.textContent?.includes('The Easiest Way to Make LEGO®'))).toBe(path !== 'use-ai-to-edit-ldraw');
       expect(Boolean(container.querySelector('[aria-label="BrickBuilder generation statistics"]'))).toBe(path !== 'use-ai-to-edit-ldraw');
       if (path !== 'use-ai-to-edit-ldraw') {
         expect(container.querySelector('[aria-label="Build dialogue"]')).not.toBeNull();
         expect(container.querySelector('button[type="submit"][aria-label="Create"], button[type="submit"][aria-label="Generate"]')).not.toBeNull();
-        const help = container.querySelector('.landing-page-help')!;
-        expect(help.getAttribute('aria-hidden')).toBe('true');
-        const socialLinks = Array.from(help.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Social links"] a'));
+        const help = container.querySelector('footer.landing-page-help')!;
+        const stats = container.querySelector('.landing-page-stats')!;
+        expect(stats.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const links = [...help.querySelectorAll<HTMLAnchorElement>('a')];
+        expect(links.every(link => link.tabIndex === 0)).toBe(true);
+        expect(links[0].getAttribute('href')).toBe('mailto:support@brickbuilder.ai');
+        expect(links.at(-1)?.getAttribute('href')).toBe('/blog');
+        const socialLinks = [...help.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Social links"] a')];
         expect(socialLinks.map(link => link.getAttribute('aria-label'))).toEqual(['GitHub', 'Instagram', 'YouTube', 'TikTok']);
-        expect(socialLinks.every(link => link.tabIndex === -1)).toBe(true);
+        expect(socialLinks.every(link => link.target === '_blank' && link.rel === 'noopener noreferrer')).toBe(true);
         const dialogue = container.querySelector('[aria-label="Build dialogue"]')!;
-        act(() => dialogue.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 80 })));
-        expect(help.getAttribute('aria-hidden')).toBe('false');
-        expect(container.querySelector('.landing-page-stats')?.getAttribute('aria-hidden')).toBe('true');
-        expect(help.querySelector('a')?.getAttribute('href')).toBe('mailto:support@brickbuilder.ai');
-        expect(help.querySelector('a')?.tabIndex).toBe(0);
-        expect(socialLinks.every(link => link.tabIndex === 0 && link.target === '_blank' && link.rel === 'noopener noreferrer')).toBe(true);
-        act(() => dialogue.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -80 })));
-        expect(container.querySelector('.landing-page-stats')?.getAttribute('aria-hidden')).toBe('false');
-        expect(help.getAttribute('aria-hidden')).toBe('true');
-        expect(help.querySelector('a')?.tabIndex).toBe-1;
-        expect(socialLinks.every(link => link.tabIndex === -1)).toBe(true);
-        expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO');
+        const gesture = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 80 });
+        act(() => dialogue.dispatchEvent(gesture));
+        expect(gesture.defaultPrevented).toBe(false);
+        expect(stats.getAttribute('aria-hidden')).toBe('false');
+        expect(help.hasAttribute('aria-hidden')).toBe(false);
+        expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO®');
         expect(container.querySelector('[aria-label="Build dialogue"]')).toBe(dialogue);
       }
       expect(container.querySelector('[aria-label="Community models"]')).toBeNull();
       expect(container.querySelector('#how-it-works')).toBeNull();
       expect(container.textContent).not.toContain('Build It In Real Life');
       expect(container.querySelector('img[src*="brickworld26"]')).toBeNull();
-      expect(container.querySelector('footer')).toBeNull();
+      expect(Boolean(container.querySelector('footer'))).toBe(path !== 'use-ai-to-edit-ldraw');
       expect(community).not.toHaveBeenCalled();
     } finally { act(() => root.unmount()); }
   });
 
+  it.each([true, false])('attributes a random suggestion only after the generation API accepts it (success=%s)', async success => {
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
+    vi.spyOn(BuildBuddyApi, 'randomIdea').mockResolvedValue('A tiny lighthouse');
+    let resolveStart!: (value: { generation_id: string; message: string }) => void;
+    let rejectStart!: (reason: Error) => void;
+    const start = vi.spyOn(NovaToBricksApiService, 'generate').mockImplementation(() => new Promise((resolve, reject) => {
+      resolveStart = resolve; rejectStart = reject;
+    }));
+    const capture = (await import('posthog-js')).default.capture;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      await act(async () => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
+      expect(capture).toHaveBeenCalledWith('landing_random_build_requested', { source: 'initial' });
+      expect(container.textContent).toContain('A tiny lighthouse');
+      await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'A tiny lighthouse' }), undefined);
+      expect(capture).not.toHaveBeenCalledWith('landing_random_build_started', expect.anything());
+      await act(async () => {
+        if (success) resolveStart({ generation_id: 'random-one', message: 'Started' });
+        else rejectStart(new Error('Generation unavailable'));
+      });
+      if (success) {
+        expect(capture).toHaveBeenCalledWith('landing_random_build_started', { generation_id: 'random-one', generation_method: 'nova' });
+        expect(capture).toHaveBeenCalledWith('generation_started', expect.objectContaining({ generation_id: 'random-one', generation_source: 'random_suggestion' }));
+      } else {
+        expect(capture).not.toHaveBeenCalledWith('landing_random_build_started', expect.anything());
+      }
+    } finally { act(() => root.unmount()); container.remove(); }
+  });
+
   it('starts LLM jobs in the background and allows another submission while they run', async () => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
     const start = vi.spyOn(LlmToBricksApiService, 'generate')
@@ -419,7 +621,7 @@ describe('LandingPage', () => {
       await act(async () => generate().click());
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('#landing-build-prompt')).toBeNull();
-      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('Email me');
+      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain("You will receive an email when it's ready.");
       act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Start new')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       const nextInput = container.querySelector('input[aria-label="Describe your model"]') as HTMLInputElement;
@@ -432,6 +634,8 @@ describe('LandingPage', () => {
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('[aria-label="Your generations"]')).toBeNull();
       expect(start).toHaveBeenCalledTimes(2);
+      expect((await import('posthog-js')).default.capture).not.toHaveBeenCalledWith('landing_random_build_started', expect.anything());
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('generation_started', expect.objectContaining({ generation_id: 'two', generation_source: 'composer' }));
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', {
         generation_method: 'llm', model: DEFAULT_LLM_MODEL, has_prompt: true,
         has_image: false, size: 'big', is_authenticated: false, page: '/', input_type: 'text',
@@ -441,8 +645,13 @@ describe('LandingPage', () => {
       expect(JSON.parse(localStorage.getItem(`pending_generations:v2:guest:${getGuestSession()}`)!).map((row: { id: string }) => row.id)).toEqual(['two', 'one']);
       await act(async () => Array.from(container.querySelectorAll('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Cancel')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
       expect(cancel).toHaveBeenCalledWith('two');
+      expect(container.querySelector('.landing-page--welcome')).not.toBeNull();
+      expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBeNull();
+      expect(container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')?.value).toBe('');
+      expect(container.querySelector('.landing-random-idea')).not.toBeNull();
+      expect(container.querySelector('footer')).not.toBeNull();
       expect(container.querySelector('[aria-label="Build progress workspace"]')).toBeNull();
-      expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent).not.toContain('Red castle');
     } finally {
       act(() => root.unmount());
       container.remove();
@@ -450,6 +659,7 @@ describe('LandingPage', () => {
   });
 
   it.each(['image-to-lego', 'photo-to-lego'] as const)('uses the shared upload and generation flow on /%s', async path => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
@@ -494,7 +704,8 @@ describe('LandingPage', () => {
     } finally { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
   });
 
-  it('defaults to All parts, routes through Nova, and keeps the model when switching to Basic bricks', async () => {
+  it('defaults to All parts, routes through Pip, and keeps the model when switching to Basic bricks', async () => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
@@ -510,11 +721,21 @@ describe('LandingPage', () => {
       await act(async () => root.render(<LandingPage />));
       const mode = container.querySelector('#landing-builder-mode') as HTMLDivElement;
       const model = container.querySelector('#landing-render-model') as HTMLSelectElement;
+      const maximum = container.querySelector<HTMLInputElement>('#generation-max-parts')!;
+      expect(maximum.value).toBe('');
+      expect(maximum.placeholder).toBe('1,000 by default');
+      expect(mode.querySelector('button[value="llm"] .credit-balance')?.textContent).toBe('2credits');
+      expect(mode.querySelector('button[value="nova"] .credit-balance')?.textContent).toBe('20credits');
+      expect(mode.querySelectorAll('.credit-balance svg')).toHaveLength(2);
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(maximum, '50');
+        maximum.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+
       expect(mode.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
       expect(mode.querySelector('button[value="llm"]')?.getAttribute('aria-pressed')).toBe('false');
-      expect(Array.from(mode.querySelectorAll('button')).map(button => button.textContent)).toEqual(['Basic bricks', 'All parts']);
-      expect(mode.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(model.value).toBe(DEFAULT_LLM_MODEL);
+      expect(Array.from(mode.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Basic bricks', 'All parts']);
+      expect(model).toBeNull();
       expect(container.querySelector('#all-parts-warning')).toBeNull();
       expect(mode.hasAttribute('aria-describedby')).toBe(false);
       const input = container.querySelector('input[aria-label="Describe your model"]') as HTMLInputElement;
@@ -523,19 +744,19 @@ describe('LandingPage', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => findButton('Generate').click());
-      expect(nova).toHaveBeenCalledWith(expect.objectContaining({ ...DEFAULT_NOVA_OPTIONS, authMode: 'native', model: DEFAULT_LLM_MODEL, prompt: 'Spaceport with launch tower, rover, and research lab' }), undefined);
-      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', expect.objectContaining({ generation_method: 'nova' }));
+      expect(nova).toHaveBeenCalledWith(expect.objectContaining({ ...DEFAULT_NOVA_OPTIONS, buildingAgent: 'pip-agent', authMode: 'api_key', model: DEFAULT_LLM_MODEL, maxParts: 50, prompt: 'Spaceport with launch tower, rover, and research lab' }), undefined);
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', expect.objectContaining({ generation_method: 'nova', model: 'gpt-6.2-sol' }));
       expect(llm).not.toHaveBeenCalled();
       expect(poll).not.toHaveBeenCalled();
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('#landing-build-prompt')).toBeNull();
-      expect(JSON.parse(localStorage.getItem(`pending_generations:v2:guest:${getGuestSession()}`)!)[0]).toMatchObject({ id: 'full-set', endpoint: 'novaToBricks' });
+      expect(JSON.parse(localStorage.getItem(`pending_generations:v2:guest:${getGuestSession()}`)!)[0]).toMatchObject({ id: 'full-set', endpoint: 'pipModelCall' });
       vi.mocked(llm).mockResolvedValue({ generation_id: 'basic-bricks', message: 'Started' });
       act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Start new')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       const nextMode = container.querySelector('#landing-builder-mode') as HTMLDivElement;
       act(() => nextMode.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-      expect(model.value).toBe(DEFAULT_LLM_MODEL);
+      expect(model).toBeNull();
       expect(nextMode.querySelector('button[value="llm"]')?.getAttribute('aria-pressed')).toBe('true');
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generation_method_selected', { generation_method: 'llm' });
       expect(container.querySelector('#all-parts-warning')).toBeNull();
@@ -545,13 +766,14 @@ describe('LandingPage', () => {
         nextInput.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => findButton('Generate').click());
-      expect(llm).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Red rover', model: DEFAULT_LLM_MODEL }), undefined);
+      expect(llm).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Red rover', model: DEFAULT_LLM_MODEL, maxParts: 50 }), undefined);
       expect(nova).toHaveBeenCalledTimes(1);
 
     } finally { act(() => root.unmount()); container.remove(); }
   });
 
   it.each(['llm', 'nova'])('sends the uploaded reference to the %s workflow from the shared bar', async modeValue => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(GenerationEmailApi, 'status').mockResolvedValue({ subscribed: false, email: null });
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
@@ -595,7 +817,7 @@ describe('LandingPage', () => {
       expect(selected).toHaveBeenCalledWith(expect.objectContaining({
         model: DEFAULT_LLM_MODEL, prompt: undefined, imageBase64: btoa('reference'), imageMediaType: 'image/png',
       }), undefined);
-      if (modeValue === 'nova') expect(nova).toHaveBeenCalledWith(expect.objectContaining({authMode:'native'}),undefined);
+      if (modeValue === 'nova') expect(nova).toHaveBeenCalledWith(expect.objectContaining({buildingAgent:'pip-agent',authMode:'api_key'}),undefined);
       expect(other).not.toHaveBeenCalled();
       expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent || '').not.toContain('email');
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
@@ -607,10 +829,16 @@ describe('LandingPage', () => {
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({generation_count:12,brick_count:400});
 
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => ({...connectedProvider(id),cli_connected:false,api_key_configured:true,login:{status:'disconnected'}}));
+    authSettings.user = { id: 'approved' };
+    authSettings.session = { user: authSettings.user, access_token: 'approved-token' };
+    vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent', 'nova'], models: {}, examples: [] });
     const nova=vi.spyOn(NovaToBricksApiService,'generate').mockResolvedValue({generation_id:'selected-key',message:'Started'});
     const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);
     try {
       await act(async()=>root.render(<LandingPage />));
+      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
+      const selector = container.querySelector<HTMLSelectElement>('#landing-building-agent')!;
+      act(() => { selector.value = 'nova'; selector.dispatchEvent(new Event('change', { bubbles: true })); });
       const input=container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
       await act(async()=>{
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'A red lighthouse');
@@ -624,13 +852,13 @@ describe('LandingPage', () => {
       expect(container.querySelector('[role="dialog"]')).toBeNull();
       expect(input.value).toBe('A red lighthouse');
       await act(async()=>container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-      expect(nova).toHaveBeenCalledWith(expect.objectContaining({prompt:'A red lighthouse',model:'claude-opus-5-5',authMode:'api_key'}),undefined);
+      expect(nova).toHaveBeenCalledWith(expect.objectContaining({buildingAgent:'nova',prompt:'A red lighthouse',model:'claude-opus-5-5',authMode:'api_key'}),'approved-token');
     } finally {act(()=>root.unmount());container.remove();}
   });
 
   it('keeps the welcome spacing, shows stats, and fades the headline first', () => {
     const css = readFileSync('src/pages/LandingPage.css', 'utf8');
-    expect(css).toContain('.landing-page.landing-page--welcome .landing-page-stats { position: relative; bottom: auto; translate: none; flex: 1 0 80px; }');
+    expect(css).toMatch(/\.landing-page--browse \.landing-page-stats\s*\{\s*position: static;/);
     expect(css).not.toContain('@media (max-height: 950px)');
     expect(css).toContain('min-height: 124px; padding: 24px 48px 16px');
     const container = document.createElement('div');
@@ -638,7 +866,7 @@ describe('LandingPage', () => {
     expect(container.querySelector('h1')?.className).toContain('landing-delay-2');
     expect(container.querySelector('.landing-hero-description')?.className).toContain('landing-delay-5');
     expect(container.querySelector('.landing-page-stats')?.getAttribute('aria-hidden')).toBe('false');
-    expect(container.querySelector('.landing-page-help')?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('footer.landing-page-help')?.hasAttribute('aria-hidden')).toBe(false);
   });
 
   it('centers the welcome and thinking pets against their bubbles', () => {
@@ -658,14 +886,68 @@ describe('LandingPage', () => {
     expect(container.querySelector('.pet-dialogue')).toBeNull();
   });
 
+  it.each([false, true])('centers the headline between equal gutters while reserving the enlarged pet bounds (native iOS: %s)', nativeIos => {
+    if (nativeIos) window.__BRICKBUILDER_NATIVE_APP__ = { platform: 'ios', version: '0.2.0' };
+    const style = document.createElement('style');
+    style.textContent = readFileSync('src/components/PetCompanion.css', 'utf8') + readFileSync('src/pages/LandingPage.css', 'utf8');
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(<LandingPage />);
+    document.head.append(style);
+    document.body.append(container);
+    try {
+      const heading = getComputedStyle(container.querySelector('.landing-hero-heading')!);
+      const title = getComputedStyle(container.querySelector('.landing-hero-title')!);
+      const pet = getComputedStyle(container.querySelector('.landing-hero-pet')!);
+      const image = getComputedStyle(container.querySelector('.landing-hero-pet img')!);
+      expect(heading.display).toBe('grid');
+      expect(heading.gridTemplateColumns).toBe('var(--hero-pet-space) minmax(0, 1fr) var(--hero-pet-space)');
+      expect(heading.getPropertyValue('--hero-pet-space')).toBe('calc(var(--hero-pet-size) * 1.6 + 12px)');
+      expect(title.gridColumn).toBe('2');
+      expect(title.width).toBe('100%');
+      expect(heading.width).toBe('100%');
+      expect(pet.position).toBe('relative');
+      expect(pet.width).toBe('var(--hero-pet-size)');
+      expect(pet.height).toBe(pet.width);
+      // The margin must account for the media extending beyond both sides.
+      const scale = Number(image.scale);
+      const marginFactor = Number(pet.margin.match(/\*\s*([\d.]+)/)?.[1]);
+      expect(marginFactor * 2 + 1).toBeGreaterThanOrEqual(scale);
+      container.querySelector('.landing-hero-pet .pet-avatar')!.classList.add('pet-avatar--listening-motion');
+      expect(getComputedStyle(container.querySelector('.landing-hero-pet img')!).transformOrigin).toBe('center');
+    } finally {
+      delete window.__BRICKBUILDER_NATIVE_APP__;
+      style.remove();
+      container.remove();
+    }
+  });
+
+  it('tracks opening community models from the generation stats', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      const link = container.querySelector<HTMLAnchorElement>('.landing-community-link')!;
+      link.addEventListener('click', event => event.preventDefault());
+      act(() => link.click());
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith(
+        'landing_view_community_clicked', { surface: 'generation_stats' });
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
   it('shows the upload-first hero, quiet welcome, and statistics', () => {
     const markup = renderToStaticMarkup(<LandingPage />);
 
     expect(markup).toContain('The Easiest Way to ');
+    expect(markup).toContain('Design from existing parts');
+    expect(markup).not.toContain('Design from existing set');
     expect(markup).not.toContain('credit-nudge');
     expect(markup).toContain('landing-header-brand');
     expect(markup).toContain('Try something random');
-    expect(markup).toContain('BrickBuilder is a free AI LEGO generator that turns text or images into ready-to-build LEGO models in under 30 minutes');
+    expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes');
     expect(markup).toContain('Upload an image');
     expect(markup).toContain('Describe your idea');
     expect(markup).not.toContain('Show builds');
@@ -676,10 +958,14 @@ describe('LandingPage', () => {
     const form = container.querySelector('form[aria-label="Create a brick model"]')!;
     const stats = container.querySelector('[aria-label="BrickBuilder generation statistics"]')!;
     expect(stats).not.toBeNull();
+    const trademark = container.querySelector('.landing-trademark')!;
+    expect(trademark.textContent).toContain('LEGO® is a trademark of the LEGO Group');
+    expect(trademark.parentElement?.lastElementChild).toBe(trademark);
+    expect(stats.querySelector('a[href="/community"]')?.textContent).toBe('View community models');
     expect(stats.previousElementSibling?.tagName).toBe('MAIN');
     expect(stats.querySelector('.tabular-nums')?.className).toContain('text-[14px]');
     expect(stats.querySelector('.tabular-nums')?.className).toContain('sm:text-[16.8px]');
-    expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO');
+    expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO®');
     expect(form.closest('[aria-label="Build dialogue"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBeNull();
     expect(container.textContent).not.toContain('brick building buddy');
@@ -701,10 +987,8 @@ describe('LandingPage', () => {
       const model = form.querySelector('#landing-render-model') as HTMLSelectElement;
       const mode = form.querySelector('#landing-builder-mode') as HTMLDivElement;
       const upload = form.querySelector('[aria-label="Upload image"]')!;
-      expect(model.value).toBe(DEFAULT_LLM_MODEL);
+      expect(model).toBeNull();
       expect(mode.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
-      expect(model.parentElement!.parentElement).toBe(mode.parentElement);
-      expect(mode.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(mode.querySelector('select')).toBeNull();
       expect(upload.closest('#landing-generation-settings')).toBeNull();
       expect(upload.parentElement).toBe(input.parentElement);
@@ -712,13 +996,11 @@ describe('LandingPage', () => {
       expect(upload.textContent?.trim()).toBe('Upload an image');
       expect(input.getAttribute('placeholder')).toBe('Describe your idea');
       expect(upload.getAttribute('type')).toBe('button');
-      expect(model.closest('#landing-generation-settings')?.hasAttribute('hidden')).toBe(true);
-      expect(input.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(form.querySelector('[aria-label="Generation settings"]')).toBeNull();
+      expect(form.querySelector('[aria-label="Generation settings"]')).not.toBeNull();
       expect(container.querySelector<HTMLDivElement>('#landing-generation-settings')?.hidden).toBe(true);
       expect(container.querySelector('[aria-label="Upload glb"]')).toBeNull();
       expect(container.querySelector('[aria-label="Builder mode"]')).toBeNull();
-      expect(Array.from(model.options).map(option => option.value)).toEqual(['claude-opus-5-5', 'claude-haiku-5-5', 'gpt-6-astra']);
+      expect(model).toBeNull();
     };
     verify();
     window.__BRICKBUILDER_NATIVE_APP__ = Object.freeze({ platform: 'ios', version: '0.1.0' });
@@ -726,6 +1008,7 @@ describe('LandingPage', () => {
   });
 
   it('opens settings without submitting, preserves selections when closed, and dismisses with Escape', async () => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 0 }) } as Response);
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
@@ -742,32 +1025,39 @@ describe('LandingPage', () => {
         act(() => container.querySelector<HTMLButtonElement>('ul[aria-label="Tools"] [aria-label="Generation settings"]')!.click());
       };
       expect(panel.hidden).toBe(true);
-      expect(container.querySelector('form [aria-label="Generation settings"]')).toBeNull();
+      const gear = container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!;
+      expect(gear).not.toBeNull();
+      act(() => gear.click());
+      expect(panel.hidden).toBe(false);
+      expect(gear.getAttribute('aria-expanded')).toBe('true');
+      act(() => panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+      expect(panel.hidden).toBe(true);
+      expect(document.activeElement).toBe(gear);
+      expect(generate).not.toHaveBeenCalled();
       expect(container.querySelector('[aria-label="Upload image"]')?.closest('[hidden]')).toBeNull();
       openSettings();
       expect(panel.hidden).toBe(false);
+      expect(panel.querySelector('[aria-label="AI billing settings"]')).toBeNull();
+      act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
       const billing = panel.querySelector('[aria-label="AI billing settings"]')!;
       expect(panel.querySelector('[aria-label="Mode"]')!.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(panel.querySelector('#landing-render-model')!.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const connections = container.querySelector('[aria-label="Local provider connections"]')!;
       expect(connections.closest('form')).toBeNull();
       expect(connections.closest('[hidden]')).toBeNull();
-      act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-      const model = panel.querySelector<HTMLSelectElement>('#landing-render-model')!;
-      act(() => { model.value = 'gpt-6-astra'; model.dispatchEvent(new Event('change', { bubbles: true })); });
-      act(() => model.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+      expect(panel.querySelector('#landing-render-model')).toBeNull();
+      act(() => panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
       expect(panel.hidden).toBe(true);
       expect(document.activeElement).toBe(tools);
       expect(connections.closest('[hidden]')).not.toBeNull();
       expect(generate).not.toHaveBeenCalled();
       openSettings();
-      expect(model.value).toBe('gpt-6-astra');
+      expect(panel.querySelector('#landing-render-model')).toBeNull();
       expect(panel.querySelector('button[value="llm"]')?.getAttribute('aria-pressed')).toBe('true');
       act(() => panel.querySelector<HTMLButtonElement>('[aria-label="Dismiss generation settings"]')!.click());
       const input = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
       act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red castle'); input.dispatchEvent(new Event('input', { bubbles: true })); });
       await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-      expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-6-astra', prompt: 'A red castle' }), undefined);
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_LLM_MODEL, prompt: 'A red castle' }), undefined);
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generation_settings_toggled', { expanded: false });
     } finally { act(() => root.unmount()); container.remove(); }
   });
@@ -781,7 +1071,7 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(<MemoryRouter><LandingPage /></MemoryRouter>));
-      expect(container.querySelector('form [aria-label="Generation settings"]')).toBeNull();
+      expect(container.querySelector('form [aria-label="Generation settings"]')).not.toBeNull();
       const tools = container.querySelector<HTMLButtonElement>('[aria-label="Tools"]')!;
       const panel = container.querySelector<HTMLDivElement>('#landing-generation-settings')!;
       const openSettings = () => {
@@ -797,14 +1087,13 @@ describe('LandingPage', () => {
       openSettings();
       const close = panel.querySelector<HTMLButtonElement>('[aria-label="Dismiss generation settings"]')!;
       expect(document.activeElement).toBe(close);
-      act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-      const model = panel.querySelector<HTMLSelectElement>('#landing-render-model')!;
-      act(() => { model.value = 'gpt-6-astra'; model.dispatchEvent(new Event('change', { bubbles: true })); });
+      expect(panel.querySelector('button[value="llm"]')).toBeNull();
+      expect(panel.querySelector('#landing-render-model')).toBeNull();
       act(() => close.click());
       expect(panel.hidden).toBe(true);
       expect(document.activeElement).toBe(tools);
       openSettings();
-      expect(model.value).toBe('gpt-6-astra');
+      expect(panel.querySelector('#landing-render-model')).toBeNull();
       const input = container.querySelector<HTMLInputElement>('#landing-build-prompt')!;
       act(() => {
         input.focus();
@@ -881,8 +1170,10 @@ it('groups the header links in Tools and tracks selections for comparison', asyn
     const github = nav.querySelector<HTMLAnchorElement>('ul a[href="https://github.com/for-real-labs/brickbuilder-ai"]')!;
     expect(github.textContent).toBe('GitHub');
     expect(github.getAttribute('target')).toBe('_blank');
-    expect(container.querySelector('[aria-label="View BrickBuilder on GitHub"]')).toBeNull();
-    expect(fetch).not.toHaveBeenCalledWith('https://api.github.com/repos/for-real-labs/brickbuilder-ai', expect.anything());
+    const githubBadge = nav.querySelector('[aria-label="View BrickBuilder on GitHub"]');
+    expect(githubBadge?.previousElementSibling?.contains(trigger)).toBe(true);
+    expect(githubBadge?.querySelector('[aria-label="10 stars"]')?.textContent).toBe('10');
+    expect(fetch).toHaveBeenCalledWith('https://api.github.com/repos/for-real-labs/brickbuilder-ai', expect.anything());
     act(() => github.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
     expect(capture).toHaveBeenCalledWith('landing_header_github_clicked', {
       page: '/', navigation_layout: 'tools_dropdown', destination: github.href, tool: 'GitHub',
@@ -956,7 +1247,7 @@ it.each(['claude-haiku-5-5', 'gpt-6-astra'])('selects %s for either generation m
 });
 
 
-it('starts the free trial in All parts without a credit caption and allows Basic selection', async () => {
+it('locks new free-trial builds to All parts', async () => {
   billingSettings.enabled = true;
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
@@ -967,9 +1258,8 @@ it('starts the free trial in All parts without a credit caption and allows Basic
     expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelector('.billing-generation-quote')).toBeNull();
     expect([...container.querySelectorAll('header button')].some(button => button.textContent === 'Plans')).toBe(false);
-    act(() => container.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-    expect(container.querySelector('button[value="llm"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(container.querySelector('.billing-generation-quote')).toBeNull();
+    expect(container.querySelector('button[value="llm"]')).toBeNull();
+    expect(container.textContent).not.toContain('Basic bricks');
   } finally { act(() => root.unmount()); }
 });
 
@@ -1005,4 +1295,284 @@ it('positions the stats independently of document flow with room below their cen
     stats.classList.add('landing-page-stats--hidden');
     expect(getComputedStyle(stats).display).toBe('none');
   } finally { stats.remove(); style.remove(); }
+});
+
+
+it('returns from a parts upload to the existing composer and submits its exact inventory to Pip', async () => {
+  vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+  const inventory = { name: 'owned.csv', source: 'upload' as const, parts: [{ part_id: '3001', color_id: 4, quantity: 2 }] };
+  vi.spyOn(PartsInventoryApi, 'basicCompatibility').mockResolvedValue({ inventory, available_count: 2, unavailable_count: 0, unavailable: [] });
+  vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
+  const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    act(() => container.querySelectorAll<HTMLButtonElement>('.existing-parts-tabs button')[1].click());
+    expect(container.textContent).toContain('Design LEGO from your existing sets');
+    const picker = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
+    Object.defineProperty(picker, 'files', { value: [new File(['parts'], 'owned.csv')] });
+    await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(container.querySelector('h1')?.textContent).toContain('Using owned.csv to design a new LEGO');
+    expect(container.querySelector('button[value="llm"]')).toBeNull();
+    expect(PartsInventoryApi.basicCompatibility).not.toHaveBeenCalled();
+    const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A tiny car');
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[type=submit]')!.click(); await vi.waitFor(() => expect(nova).toHaveBeenCalled()); });
+    expect(nova).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'A tiny car', partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
+  } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it('preserves a saved Basic inventory and opens its draft in All parts', async () => {
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  const inventory = { name: 'My set', source: 'set', parts: [{ part_id: '3001', color_id: 4, quantity: 2 }] };
+  sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'Car', generationMethod: 'llm', partsInventory: inventory }));
+  const container = document.createElement('div'); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    expect(container.querySelector('h1')?.textContent).toContain('Using My set to design a new LEGO');
+    expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+  } finally { act(() => root.unmount()); sessionStorage.removeItem('pendingLandingState'); }
+});
+
+describe('generation signup gate', () => {
+  it.each(['llm', 'nova'])('blocks guest %s creation, preserves the request, and resumes with the account token', async method => {
+    vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
+    authSettings.isSupabaseConfigured = true;
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+    vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
+    const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'A red dragon', generationMethod: method }));
+    const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+      expect(llm).not.toHaveBeenCalled(); expect(nova).not.toHaveBeenCalled();
+      expect(container.querySelector('[role=dialog]')?.getAttribute('data-intent')).toBe('claim_credits');
+      const button = (label: string) => Array.from(container.querySelectorAll('button')).find(b => b.textContent === label)!;
+      await act(async () => button('Save signup draft').click());
+      expect(JSON.parse(sessionStorage.getItem('pendingLandingState')!)).toMatchObject({ prompt: 'A red dragon', resumeGeneration: true });
+      act(() => button('Dismiss signup').click());
+      expect(sessionStorage.getItem('pendingLandingState')).toBeNull();
+      expect(container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')?.value).toBe('A red dragon');
+      await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+      authSettings.session = { access_token: 'new-account-token', user: { id: 'new-builder' } };
+      await act(async () => root.render(<LandingPage />));
+      await vi.waitFor(() => expect(method === 'llm' ? llm : nova).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'A red dragon' }), 'new-account-token'));
+      expect(container.querySelector('[role=dialog]')).toBeNull();
+    } finally { act(() => root.unmount()); container.remove(); authSettings.isSupabaseConfigured = false; authSettings.session = null; sessionStorage.clear(); }
+  });
+
+  it('restores an older Basic image draft and waits for the user to start the All parts build', async () => {
+    authSettings.isSupabaseConfigured = true; authSettings.loading = true;
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:signup-image') });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+    vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+    const basic = vi.spyOn(LlmToBricksApiService, 'generate');
+    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'Blue robot', generationMethod: 'llm', llmModel: 'gpt-6-astra', resumeGeneration: true,
+      image: { name: 'robot.png', type: 'image/png', base64: btoa('robot-image') } }));
+    const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+    try {
+      await act(async () => root.render(<LandingPage />));
+      expect(generate).not.toHaveBeenCalled();
+      authSettings.loading = false; authSettings.session = { access_token: 'redirect-token', user: { id: 'returning-builder' } };
+      await act(async () => root.render(<LandingPage />));
+      expect(generate).not.toHaveBeenCalled();
+      expect(basic).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('Select Generate to build with All parts for 20 credits');
+      await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+      await act(async () => { await vi.waitFor(() => expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'Blue robot', model: 'gpt-6-astra', imageBase64: btoa('robot-image') }), 'redirect-token')); });
+      expect(sessionStorage.getItem('pendingLandingState')).toBeNull();
+    } finally { act(() => root.unmount()); container.remove(); authSettings.isSupabaseConfigured = false; authSettings.session = null; authSettings.loading = false; sessionStorage.clear(); }
+  });
+});
+
+it.each([0, 1])('shows the dashboard shortcut only with processing generations (%s)', async count => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 0 }) } as Response);
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue(count ? [{ id: 'processing-link', prompt: 'Castle', status: 'processing', endpoint: 'textToBricks' }] as never : []);
+  vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter><PetProvider><LandingPage /></PetProvider></MemoryRouter>));
+    const link = [...container.querySelectorAll('button')].find(el => el.textContent === 'View generations in process');
+    if (!count) expect(link).toBeUndefined();
+    else {
+      expect(container.querySelector('[aria-label="Generate"]')!.compareDocumentPosition(link!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await act(async () => link!.click());
+      expect(processingNavigate).toHaveBeenCalledWith('/dashboard?tab=generations');
+      const { default: posthog } = await import('posthog-js');
+      expect(posthog.capture).toHaveBeenCalledWith('landing_processing_generations_clicked', { processing_count: 1 });
+    }
+  } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it.each(['image', 'text'] as const)('keeps the %s form visible until the server accepts the build', async kind => {
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+  let accept!: (value: { generation_id: string; message: string }) => void;
+  const start = vi.spyOn(NovaToBricksApiService, 'generate').mockImplementation(() => new Promise(resolve => { accept = resolve; }));
+  vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
+  const BrowserURL = URL;
+  class PreviewURL extends BrowserURL {}
+  Object.defineProperties(PreviewURL, { createObjectURL: { value: vi.fn(() => 'blob:dog') }, revokeObjectURL: { value: vi.fn() } });
+  vi.stubGlobal('URL', PreviewURL);
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    const input = container.querySelector<HTMLInputElement>('#landing-build-prompt')!;
+    if (kind === 'image') {
+      const picker = container.querySelector<HTMLInputElement>('input[type=file]')!;
+      await act(async () => {
+        Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['dog'], 'dog.png', { type: 'image/png' })] });
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    } else {
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A dog');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    const form = container.querySelector('form[aria-label="Create a brick model"]');
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    });
+    expect(container.querySelector('form[aria-label="Create a brick model"]')).toBe(form);
+    expect(container.querySelector('#landing-build-prompt')).toBe(input);
+    expect(input.disabled).toBe(true);
+    expect(container.querySelector('button[type=submit]')?.textContent).toBe('Preparing…');
+    expect(container.querySelector('.landing-page-intro--hidden')).toBeNull();
+    expect(container.textContent).toContain(kind === 'image' ? 'Uploading image and starting your build…' : 'Starting your build…');
+    expect(container.textContent).toContain('Keep this page open until your build starts.');
+    expect(container.textContent).not.toContain('You can safely leave');
+    expect(container.querySelector('[aria-label="Build progress workspace"]')).toBeNull();
+    if (kind === 'image') expect(container.querySelector('img[alt="Uploaded preview"]')).not.toBeNull();
+    else expect(input.value).toBe('A dog');
+    await act(async () => accept({ generation_id: 'accepted-dog', message: 'Started' }));
+    expect(container.querySelector('form[aria-label="Create a brick model"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Build progress workspace"]')).not.toBeNull();
+    expect(container.textContent).toContain('You can safely leave this window');
+    expect(container.textContent).not.toContain('Keep this page open');
+  } finally { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
+});
+
+it.each([2, 0])('uses only %s compatible pieces in Basic bricks mode and retains the full All parts inventory', async available => {
+  vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
+  vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  const inventory = { name: 'Mixed set', source: 'set' as const, parts: [
+    ...(available ? [{ part_id: '3001', color_id: 4, quantity: available }] : []),
+    { part_id: '3020', color_id: 4, quantity: 5 },
+  ] };
+  const compatible = available ? { ...inventory, parts: inventory.parts.slice(0, 1) } : null;
+  vi.spyOn(PartsInventoryApi, 'basicCompatibility').mockResolvedValue({
+    inventory: compatible, available_count: available, unavailable_count: 5, unavailable: [inventory.parts.at(-1)!],
+  });
+  vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
+  const basic = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    act(() => container.querySelectorAll<HTMLButtonElement>('.existing-parts-tabs button')[1].click());
+    const picker = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
+    Object.defineProperty(picker, 'files', { value: [new File(['parts'], 'mixed.csv')] });
+    await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+    await act(async () => container.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
+    expect(container.textContent).toContain(available + ' pieces available in Basic bricks mode · 5 outside its palette.');
+    expect(container.textContent).toContain('5 × 3020, LDraw color 4');
+    const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A tiny car');
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+    if (available) {
+      await vi.waitFor(() => expect(basic).toHaveBeenCalled());
+      expect(basic).toHaveBeenCalledWith(expect.objectContaining({ partsInventory: compatible }), undefined);
+    } else {
+      expect(basic).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('No pieces match the Basic bricks palette');
+    }
+    expect(nova).not.toHaveBeenCalled();
+    await act(async () => container.querySelector<HTMLButtonElement>('button[value="nova"]')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+    await vi.waitFor(() => expect(nova).toHaveBeenCalled());
+    expect(nova).toHaveBeenCalledWith(expect.objectContaining({ partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
+  } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with a detailed prompt on %s', async path => {
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
+  const classify = vi.mocked(BuildBuddyApi.classify);
+  classify.mockClear();
+  classify.mockResolvedValue({ intent: 'clarify', confidence: 1 });
+  const start = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test request'));
+  let nextUrl = 0;
+  vi.unstubAllGlobals();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const BrowserURL = URL;
+  class TestURL extends BrowserURL {}
+  Object.defineProperties(TestURL, {
+    createObjectURL: { value: () => `blob:photo-${++nextUrl}` },
+    revokeObjectURL: { value: vi.fn() },
+  });
+  vi.stubGlobal('URL', TestURL);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage imageLandingPath={path} />));
+    const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
+    const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const upload = container.querySelector<HTMLButtonElement>(path
+      ? '[aria-label="Image upload"] button'
+      : 'button[aria-label="Upload image"]')!;
+    const select = (names: string[]) => act(async () => {
+      Object.defineProperty(picker, 'files', { configurable: true, value: names.map(name => new File([name], name, { type: 'image/png' })) });
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await select(['front.png']);
+    expect(upload.disabled).toBe(false);
+    await select(['back.png', 'left.png', 'right.png', 'ignored.png']);
+    expect(container.querySelectorAll('[alt="Uploaded preview"]')).toHaveLength(4);
+    expect(upload.disabled).toBe(true);
+    expect(picker.disabled).toBe(true);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Remove image left.png"]')!.click());
+    expect(upload.disabled).toBe(false);
+    expect(container.querySelectorAll('[alt="Uploaded preview"]')).toHaveLength(3);
+    await select(['top.png']);
+    const text = 'Build the facade from the front photo, put the red door at the back, and make the roof flat.';
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, text);
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    });
+    expect(classify).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: text,
+      referencePhotos: ['front.png', 'back.png', 'right.png', 'top.png'].map(name => ({
+        imageBase64: btoa(name), imageMediaType: 'image/png',
+      })),
+    }), undefined);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
 });

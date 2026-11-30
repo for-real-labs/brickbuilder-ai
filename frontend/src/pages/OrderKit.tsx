@@ -1,7 +1,10 @@
+import { CompatibleBricks } from '../components/CompatibleBricks';
+import { ImportedStudioOrder } from "../components/ImportedStudioOrder";
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, LockKeyhole, Package, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Info, LockKeyhole, Package, Truck } from "lucide-react";
 import posthog from "posthog-js";
+import { paymentDiagnostics } from "../utils/paymentDiagnostics";
 import { CreateCheckoutSessionApiService, type CreateCheckoutSessionResponse } from "../services/createCheckoutSessionApi";
 import { GetPriceApiService } from "../services/getPriceApi";
 import { ThreeLDRViewer } from "../components/ThreeLDRViewer";
@@ -17,11 +20,13 @@ import { usePet } from "../contexts/PetContext";
 import { useAuth } from "../contexts/AuthContext";
 import { getOrderReturnModelPath } from "../utils/generationRoutes";
 import { getOrderPricing, formatOrderPrice, getShippingContact, type DeliveryDetails, type OrderQuote } from "../utils/orderCheckout";
+import { getEstimatedArrival } from "../utils/orderDelivery";
 import shippingCountries from "../data/shippingCountries.json";
 import "./OrderKit.css";
 
 type LocationState = {
   name?: string;
+  quantity?: number;
   parts_list?: { quantity: number }[];
   screenshots?: { angle1: string; angle2?: string };
   generation_id?: string;
@@ -41,18 +46,31 @@ function restoreOrderState(navigationState: LocationState | null): LocationState
 
 const emptyDelivery: DeliveryDetails = { email: '', firstName: '', lastName: '', line1: '', line2: '', city: '', region: '', postalCode: '' };
 const stepNames = ['Contact & delivery', 'Payment'];
+const argentinaTaxIdPattern = '[0-9]{11}|[0-9]{2}-[0-9]{8}-[0-9]';
+const argentinaTaxIdFormat = new RegExp(`^(?:${argentinaTaxIdPattern})$`);
 
 export default function OrderKit() {
+  const location = useLocation();
+  const id = new URLSearchParams(location.search).get('imported');
+  if (id && /^[a-f0-9-]{36}$/i.test(id)) return <ImportedStudioOrder id={id} />;
+  return <OrderCheckout />;
+}
+function OrderCheckout() {
   const { user, session: authSession } = useAuth();
   const { pet } = usePet();
   const location = useLocation();
   const navigate = useNavigate();
   const state = React.useMemo(() => {
     const linkedId = new URLSearchParams(location.search).get('id');
-    return linkedId ? { generation_id: linkedId } : restoreOrderState(location.state as LocationState | null);
+    if (linkedId) {
+      const saved = restoreOrderState(null);
+      return { generation_id: linkedId, quantity: saved.generation_id === linkedId ? saved.quantity : undefined };
+    }
+    return restoreOrderState(location.state as LocationState | null);
   }, [location.state, location.search]);
   const lastGenerationId = localStorage.getItem('lastGenerationId');
   const generationId = state.generation_id || lastGenerationId || undefined;
+  const [quantity, setQuantity] = React.useState(Number.isInteger(state.quantity) && state.quantity! >= 1 && state.quantity! <= 99 ? state.quantity! : 1);
   const [resolvedName, setResolvedName] = React.useState<string | null>(null);
   const [orderNameOverride, setOrderNameOverride] = React.useState<string | null>(state.orderNameOverride || null);
   const [owner, setOwner] = React.useState<{ generationId: string; userId: string | null } | null>(null);
@@ -69,8 +87,18 @@ export default function OrderKit() {
   const pricing = getOrderPricing(quote);
   const [step, setStep] = React.useState(0);
   const [country, setCountry] = React.useState<string>('US');
+  const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
+  const estimatedArrival = getEstimatedArrival(country);
+  const deliveryEstimateLabel = estimatedArrival
+    ? `Estimated arrival ${estimatedArrival.dates}${estimatedArrival.fast ? ' with fast shipping' : ''}`
+    : 'Delivery estimate unavailable for this destination';
+  const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
+  const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState<DeliveryDetails>(emptyDelivery);
   const [session, setSession] = React.useState<CreateCheckoutSessionResponse | null>(null);
+  const sessionInputRef = React.useRef<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = React.useState<string | null>(null);
+  const [discountedTotal, setDiscountedTotal] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [summaryExpanded, setSummaryExpanded] = React.useState(false);
@@ -82,8 +110,8 @@ export default function OrderKit() {
 
   React.useEffect(() => {
     // Only cache model/order data. Contact details and payment secrets stay in memory.
-    try { localStorage.setItem('orderState', JSON.stringify({ ...state, name, orderNameOverride: orderNameOverride || undefined, priceData: quote || undefined, generation_id: generationId })); } catch { /* Checkout still works without storage. */ }
-  }, [state, quote, generationId, name, orderNameOverride]);
+    try { localStorage.setItem('orderState', JSON.stringify({ ...state, name, quantity, orderNameOverride: orderNameOverride || undefined, priceData: quote || undefined, generation_id: generationId })); } catch { /* Checkout still works without storage. */ }
+  }, [state, quote, generationId, name, orderNameOverride, quantity]);
 
   React.useEffect(() => {
     if (!generationId || !user?.id) { setOwner(null); return; }
@@ -98,14 +126,14 @@ export default function OrderKit() {
   }, [generationId, user?.id]);
 
   React.useEffect(() => {
-    if (getOrderPricing(state.priceData)) { setQuote(state.priceData!); return; }
     if (!generationId) return;
     let disposed = false;
+    setQuote(null); setSession(null); setDiscountedTotal(null); setStep(0);
     setQuoteLoading(true); setQuoteError(false);
     void (async () => {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
-        const data = await GetPriceApiService.getPrice(generationId, token);
+        const data = await GetPriceApiService.getPrice(generationId, token, country, quantity);
         if (!getOrderPricing(data)) throw new Error('No valid quote');
         if (!disposed) setQuote(data);
       } catch {
@@ -113,7 +141,7 @@ export default function OrderKit() {
       } finally { if (!disposed) setQuoteLoading(false); }
     })();
     return () => { disposed = true; };
-  }, [generationId, state.priceData, quoteAttempt]);
+  }, [generationId, country, authSession?.access_token, quoteAttempt, quantity]);
 
   React.useEffect(() => {
     if (step > 0) {
@@ -198,31 +226,57 @@ export default function OrderKit() {
 
   const goToStep = (next: number) => {
     if (loading) return;
-    setError(null); setSession(null); setStep(next);
+    setError(null); setStep(next);
     posthog.capture('order_step_changed', { generation_id: generationId, step: stepNames[next], direction: next > step ? 'forward' : 'back' });
   };
 
-  const startPayment = async (event?: React.FormEvent) => {
+  const startPayment = async (event?: React.FormEvent, forceNew = false) => {
     event?.preventDefault();
     if (loading || !pricing || !generationId) return;
+    if (country === 'AR' && !argentinaTaxIdFormat.test(argentinaTaxId)) {
+      setError('Enter the recipient’s 11-digit CUIT or CUIL.');
+      document.getElementById('checkout-argentina-tax-id')?.focus();
+      return;
+    }
+    const shippingAddress = getShippingContact(delivery, country);
+    if (regionRequired && !shippingAddress.address.state) {
+      setError('Enter your state or province.');
+      stepFocusRef.current?.querySelector<HTMLInputElement>('input[name="region"]')?.focus();
+      return;
+    }
     setLoading(true); setError(null);
     posthog.capture('order_delivery_completed', { generation_id: generationId, country });
     try {
       if (!publishableKey) throw new Error('Payment configuration unavailable');
-      const token = (await supabase.auth.getSession()).data.session?.access_token;
-      const data = await CreateCheckoutSessionApiService.createCheckoutSession({
-        name, priceCents: pricing.totalCents, quantity: 1,
+      const identity = (await supabase.auth.getSession()).data.session;
+      const token = identity?.access_token;
+      const request = {
+        name, priceCents: pricing.totalCents, quantity,
         generationId, brickowlCartId: state.cart_id || localStorage.getItem('current_cart_id') || undefined,
-        uiMode: 'elements', shipInstructionsPostcard, petId: pet.id,
-        shippingAddress: getShippingContact(delivery, country),
-      }, token);
+        uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
+        shippingAddress,
+        ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
+      };
+      // Keep both the session and its mounted Stripe fields when merely reviewing delivery.
+      // This fingerprint stays in memory and is never logged or persisted.
+      const input = JSON.stringify({ request: { ...request, priceCents: undefined }, email: delivery.email.trim(), account: identity?.user?.id || null });
+      if (!forceNew && session && sessionInputRef.current === input) {
+        setStep(1);
+        posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward', session_reused: true });
+        return;
+      }
+      const data = await CreateCheckoutSessionApiService.createCheckoutSession(request, token);
       if (!data.client_secret) throw new Error('Embedded payment unavailable');
+      if (country === 'AR' && !data.argentina_tax_id_saved) throw new Error('Customs information could not be saved');
       if (data.price_data) setQuote(data.price_data);
-      setSession(data); setStep(1);
+      setPaymentNotice(session ? (forceNew ? 'Payment has been restarted. Please enter your payment details again.' : 'Your order or delivery details changed, so please enter your payment details again.') : null);
+      sessionInputRef.current = input;
+      setSession(data); setDiscountedTotal(null); setStep(1);
       posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward' });
-    } catch {
+    } catch (cause) {
       setError('We couldn’t start payment. Your details are still here — please try again.');
-      posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'session' });
+      posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'session',
+        ...paymentDiagnostics(cause, [...Object.values(delivery), argentinaTaxId, argentinaTaxId.replaceAll('-', '')]) });
     } finally { setLoading(false); }
   };
 
@@ -268,20 +322,32 @@ export default function OrderKit() {
                 else setOrderNameOverride(savedName);
               }} />
             <div className="checkout-preview">{modelLoading ? <div role="status" className="checkout-preview-message"><span className="checkout-spinner" />Loading your model…</div> : mpdContent ? <ThreeLDRViewer modelContent={mpdContent} modelName={name} showModelControls={false} onPreviewCaptured={setModelImage} /> : state.screenshots?.angle1 ? <img src={state.screenshots.angle1} alt={name} /> : <div className="checkout-preview-message"><Package size={40} /><span>Your custom brick kit</span></div>}</div>
-            <div className="checkout-summary-model">{partsCount ? <p>{partsCount.toLocaleString()} pieces</p> : null}<span className="checkout-quantity">Qty 1</span></div>
+            <div className="checkout-summary-model">{partsCount ? <p>{partsCount.toLocaleString()} pieces</p> : null}<label className="checkout-quantity">Qty
+              <select aria-label="Model quantity" value={quantity} disabled={loading || step > 0} onChange={event => {
+                const next = Number(event.target.value);
+                setQuote(null); setSession(null); setDiscountedTotal(null); setQuantity(next);
+                posthog.capture('order_quantity_changed', { generation_id: generationId, quantity: next });
+              }}>{Array.from({ length: 99 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select>
+            </label></div>
             <button type="button" className="checkout-summary-toggle" aria-expanded={summaryExpanded} aria-controls="checkout-price-breakdown" onClick={() => {
               setSummaryExpanded(value => !value); posthog.capture('order_summary_toggled', { generation_id: generationId, expanded: !summaryExpanded });
-            }}><span>Order summary<ChevronDown size={16} /></span><strong>{pricing ? formatOrderPrice(pricing.totalCents) : '—'}</strong></button>
+            }}><span>Order summary<ChevronDown size={16} /></span><strong>{pricing ? <>{pricing.memberDiscountCents > 0 && <del>{formatOrderPrice(pricing.fullTotalCents)}</del>}{formatOrderPrice(discountedTotal ?? pricing.totalCents)}</> : '—'}</strong></button>
             <div id="checkout-price-breakdown" className={`checkout-price-breakdown ${summaryExpanded ? 'is-expanded' : ''}`}>
             {pricing ? <>
               <dl className="checkout-price-list">
-                <div><dt>Parts subtotal</dt><dd>{formatOrderPrice(pricing.partSubtotalCents)}</dd></div>
+                <div><dt><CompatibleBricks source="order_summary" /></dt><dd>{formatOrderPrice(pricing.fullPartSubtotalCents)}</dd></div>
+                {pricing.memberDiscountCents > 0 && <div className="checkout-member-discount"><dt>{pricing.memberDiscountPercent}% subscriber discount</dt><dd>−{formatOrderPrice(pricing.memberDiscountCents)}</dd></div>}
                 <div><dt>Standard shipping</dt><dd>{formatOrderPrice(pricing.shippingCents)}</dd></div>
-                <div className="checkout-total"><dt>Total</dt><dd><span>USD</span>{formatOrderPrice(pricing.totalCents)}</dd></div>
+                {discountedTotal !== null && discountedTotal < pricing.totalCents && <div><dt>Promo discount</dt><dd>−{formatOrderPrice(pricing.totalCents - discountedTotal)}</dd></div>}
+                <div className="checkout-total"><dt>Total</dt><dd><span>USD</span>{pricing.memberDiscountCents > 0 && <del>{formatOrderPrice(pricing.fullTotalCents)}</del>}{formatOrderPrice(discountedTotal ?? pricing.totalCents)}</dd></div>
               </dl>
             </> : <p className="checkout-section-note">{quoteLoading ? 'Calculating your kit price…' : 'Kit price unavailable'}</p>}
             </div>
-            <div className="checkout-summary-benefits"><p><Truck size={16} />Estimated delivery: 8–12 business days</p></div>
+            <div className="checkout-summary-benefits">
+              <p aria-live="polite"><Truck size={16} aria-hidden="true" />
+                {deliveryEstimateLabel}
+              </p>
+            </div>
           </div>
         </aside>
         <div className="checkout-flow" ref={stepFocusRef} tabIndex={-1}>
@@ -295,11 +361,38 @@ export default function OrderKit() {
                 {field('lastName', 'Last Name', 'shipping family-name')}
                 <label className="checkout-field checkout-field-full"><span>Country/Region</span><select name="country" value={country} autoComplete="shipping country" required disabled={loading} onChange={event => {
                   setCountry(event.target.value);
+                  setArgentinaTaxId('');
+                  setTaxIdHelpOpen(false);
+                  setError(null);
                   posthog.capture('order_shipping_country_changed', { generation_id: generationId, country: event.target.value });
                 }}>{shippingCountries.map(destination => <option key={destination.code} value={destination.code}>{destination.name}</option>)}</select></label>
+                {country === 'AR' && <div className="checkout-field checkout-field-full">
+                  <div className="checkout-field-label">
+                    <label htmlFor="checkout-argentina-tax-id">Recipient’s CUIT or CUIL</label>
+                    <button type="button" className="checkout-field-info" aria-label="About the CUIT or CUIL requirement"
+                      aria-expanded={taxIdHelpOpen} aria-controls="checkout-tax-id-help" onClick={() => {
+                        setTaxIdHelpOpen(!taxIdHelpOpen);
+                        posthog.capture('order_customs_id_help_toggled', { expanded: !taxIdHelpOpen, country });
+                      }}><Info size={17} aria-hidden="true" /></button>
+                  </div>
+                  <div id="checkout-tax-id-help" className="checkout-field-help" hidden={!taxIdHelpOpen}>
+                    Argentine customs requires the recipient’s 11-digit CUIT or CUIL to clear the shipment.
+                    {' '}<a href="https://www.argentina.gob.ar/descarga-constancia-cuil" target="_blank" rel="noopener noreferrer"
+                      onClick={() => posthog.capture('order_customs_id_lookup_clicked', { country })}>Look up your CUIL</a>.
+                  </div>
+                  <input id="checkout-argentina-tax-id" name="argentinaTaxId" className="ph-no-capture"
+                    type="text" inputMode="numeric" autoComplete="off" spellCheck={false} required
+                    pattern={argentinaTaxIdPattern} title="Enter 11 digits, with or without hyphens." maxLength={13}
+                    aria-describedby={taxIdHelpOpen ? 'checkout-tax-id-help' : undefined}
+                    disabled={loading} value={argentinaTaxId}
+                    onChange={event => setArgentinaTaxId(event.target.value.trim())}
+                    onBlur={() => posthog.capture('order_delivery_field_completed', {
+                      generation_id: generationId, field: 'argentinaTaxId', filled: Boolean(argentinaTaxId),
+                    })} />
+                </div>}
                 {field('line1', 'Address line 1', 'shipping address-line1')}
                 {field('line2', 'Address line 2', 'shipping address-line2', true)}
-                {field('region', 'State/Province', 'shipping address-level1', true)}
+                {field('region', 'State/Province', 'shipping address-level1', !regionRequired)}
                 {field('city', 'City', 'shipping address-level2')}
                 {field('postalCode', 'Postal Code', 'shipping postal-code')}
               </div>
@@ -309,7 +402,8 @@ export default function OrderKit() {
             </form>
           </CheckoutStep>
           <CheckoutStep title="Payment" number={2} active={step === 1} complete={false} disabled={loading} onEdit={() => {}}>
-            {session && pricing && <CheckoutPayment key={session.session_id} session={session} publishableKey={publishableKey} details={delivery} country={country} totalCents={pricing.totalCents} generationId={generationId} onBack={() => goToStep(0)} onRetry={() => { goToStep(0); void startPayment(); }} onBusyChange={setLoading} />}
+            {paymentNotice && <p role="status">{paymentNotice}</p>}
+            {session && pricing && <CheckoutPayment key={session.session_id} session={session} publishableKey={publishableKey} details={delivery} country={country} totalCents={pricing.totalCents} generationId={generationId} onBack={() => goToStep(0)} onRetry={() => { goToStep(0); void startPayment(undefined, true); }} onBusyChange={setLoading} onTotalChange={setDiscountedTotal} />}
           </CheckoutStep>
         </div>
       </div>}

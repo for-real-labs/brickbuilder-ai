@@ -46,3 +46,34 @@ def test_catalog_unavailability_never_reverts_to_estimated_ten_cent_prices(monke
         asyncio.run(estimatePrice.estimate_price(estimatePrice.EstimatePriceRequest(
             ldr_content=PLACEMENT, user_email='test@example.com'), {}))
     assert error.value.status_code == 503
+
+
+def test_saved_bom_quote_includes_verified_member_pricing_for_destination(monkeypatch):
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value={
+        'endpoint': 'novaToBricks', 'parts_list_csv_url': 'https://example.com/parts.csv'})))
+    monkeypatch.setattr(getPrice, 'fetch_csv_content', AsyncMock(return_value='LdrawId,LDrawColorId,Qty\n3001.dat,4,1\n'))
+    eligible = AsyncMock(return_value=20)
+    monkeypatch.setattr(getPrice, 'get_member_discount_percent', eligible)
+    identity = {'authenticated': True, 'user_id': 'verified-owner'}
+    result = asyncio.run(getPrice.get_price(getPrice.GetPriceRequest(generation_id='g', shipping_country='gb'), identity))
+    eligible.assert_awaited_once_with(identity)
+    assert result.order_pricing.shipping_country == 'GB'
+    assert result.order_pricing.member_discount_percent == 20
+    assert result.order_pricing.parts_cents == round(result.total_price * 100)
+
+
+@pytest.mark.parametrize('quantity', [1, 3, 99])
+def test_quantity_scales_parts_cost_and_weight_before_shipping(monkeypatch, quantity):
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value={
+        'endpoint': 'novaToBricks', 'parts_list_csv_url': 'https://example.com/parts.csv'})))
+    monkeypatch.setattr(getPrice, 'fetch_csv_content', AsyncMock(return_value='LdrawId,LDrawColorId,Qty\n3001.dat,36,2\n'))
+    monkeypatch.setattr(getPrice, 'get_member_discount_percent', AsyncMock(return_value=20))
+    single = asyncio.run(getPrice.get_price(getPrice.GetPriceRequest(generation_id='g'), {}))
+    result = asyncio.run(getPrice.get_price(getPrice.GetPriceRequest(generation_id='g', quantity=quantity), {}))
+    assert result.total_parts == 2 * quantity
+    assert result.parts_breakdown[0].quantity == 2 * quantity
+    assert result.total_price == pytest.approx(single.total_price * quantity)
+    assert result.total_weight == pytest.approx(single.total_weight * quantity)
+    assert result.order_pricing == getPrice.price_order(result.total_price, result.total_weight, member_discount_percent=20)

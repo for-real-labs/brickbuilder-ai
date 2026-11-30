@@ -210,7 +210,7 @@ def test_runtime_rejects_missing_token_and_invalid_tenant_before_spawn(tmp_path)
         assert client.get('/integration/runtime').status_code == 401
         assert client.get('/api/chats', headers={'Authorization': 'Bearer runtime-secret', 'X-Nova-Tenant': '../../other'}).status_code == 400
         response = client.get('/integration/runtime', headers={'Authorization': 'Bearer runtime-secret', 'X-Nova-Tenant': 'a' * 64})
-        assert response.json() == {'toolkit': 'a' * 40, 'web': 'b' * 40, 'generation_cost_limit_usd': 20, 'generation_usage_version': 1, 'parts_catalog_version': 1, 'instruction_plan_version': 3, 'instruction_publication_version': 1}
+        assert response.json() == {'toolkit': 'a' * 40, 'web': 'b' * 40, 'generation_cost_limit_usd': 20, 'generation_usage_version': 1, 'parts_catalog_version': 1, 'max_parts_version': 1, 'instruction_plan_version': 5, 'instruction_publication_version': 3}
     assert not module._workers
 
 
@@ -249,7 +249,7 @@ def worker(tmp_path, monkeypatch):
     for name in ['llm_config', 'litellm', 'claude_agent']:
         monkeypatch.setitem(sys.modules, name, SimpleNamespace())
     monkeypatch.setitem(sys.modules, 'brickbuilder_integration.cost_limits', SimpleNamespace(install_cost_limits=lambda *args: None, current_usage_id=__import__('contextvars').ContextVar('test_usage_id', default=None)))
-    monkeypatch.setitem(sys.modules, 'brickbuilder_integration.instruction_policy', SimpleNamespace(install_instruction_policy=lambda *args: None, PUBLICATION_VERSION=1))
+    monkeypatch.setitem(sys.modules, 'brickbuilder_integration.instruction_policy', SimpleNamespace(install_instruction_policy=lambda *args: None, PUBLICATION_VERSION=3))
     monkeypatch.setitem(sys.modules, 'settings', SimpleNamespace())
     monkeypatch.setitem(sys.modules, 'tools', SimpleNamespace())
     monkeypatch.setitem(sys.modules, 'parts_policy', SimpleNamespace(policy=None, CATALOG_VERSION=1))
@@ -292,7 +292,7 @@ def test_worker_exports_precede_upstream_frontend_fallback(tmp_path, monkeypatch
     module.export_sources = lambda chat, model: b'zip'
     with TestClient(upstream) as client:
         headers = {'Authorization': 'Bearer worker-secret'}
-        assert client.get('/integration/runtime', headers=headers).json() == {'toolkit': 'revision', 'generation_cost_limit_usd': 20, 'generation_usage_version': 1, 'parts_catalog_version': 1, 'instruction_plan_version': 3, 'instruction_publication_version': 1}
+        assert client.get('/integration/runtime', headers=headers).json() == {'toolkit': 'revision', 'generation_cost_limit_usd': 20, 'generation_usage_version': 1, 'parts_catalog_version': 1, 'max_parts_version': 1, 'instruction_plan_version': 5, 'instruction_publication_version': 3}
         result = client.get('/integration/chats/chat/export/model', headers=headers)
         assert result.content == b'zip' and result.headers['content-type'] == 'application/zip'
         assert client.get('/integration/chats/chat/export/model').status_code == 401
@@ -302,14 +302,14 @@ def test_worker_configures_native_palette_before_a_turn_and_rejects_invalid_requ
     from types import SimpleNamespace
     from src.utils.parts_catalog import PartsCatalog
     module = worker(tmp_path, monkeypatch)
-    module.get_store = lambda: SimpleNamespace(get_chat=lambda chat: {'id': chat} if chat != 'missing' else None)
+    module.get_store = lambda: SimpleNamespace(get_chat=lambda chat: {'id': chat} if chat != 'missing' else None, work_dir=lambda chat: tmp_path)
     module.agent.is_running = lambda chat: chat == 'busy'
-    module.parts_policy = SimpleNamespace(configure=lambda store, chat, content: PartsCatalog.from_csv(content))
+    module.parts_policy = SimpleNamespace(configure=lambda store, chat, content: PartsCatalog.from_csv(content), set_limit=lambda chat, maximum: None)
     with TestClient(module.app) as client:
         headers = {'Authorization': 'Bearer worker-secret'}
         palette = {'csv': 'part_id,color_id\n3001,4\n'}
         result = client.put('/integration/chats/chat/parts-catalog', json=palette, headers=headers)
-        assert result.json() == {'parts_catalog_version': 1, 'allowed_combinations': 1}
+        assert result.json() == {'parts_catalog_version': 1, 'allowed_combinations': 1, 'max_parts': None}
         assert client.put('/integration/chats/chat/parts-catalog', json=palette).status_code == 401
         assert client.put('/integration/chats/busy/parts-catalog', json=palette, headers=headers).status_code == 409
         assert client.put('/integration/chats/missing/parts-catalog', json=palette, headers=headers).status_code == 404
@@ -421,3 +421,23 @@ def test_instruction_runtime_bounds_concurrent_geometry_exports(tmp_path):
             assert all(result.status_code == 200 for result in results)
     asyncio.run(run())
     assert maximum == 2
+
+
+def test_worker_draft_download_requires_finished_chat_and_rejects_symlinks(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    module = worker(tmp_path, monkeypatch)
+    module.get_store = lambda: SimpleNamespace(get_chat=lambda chat: {'id': chat}, work_dir=lambda chat: tmp_path)
+    module.agent.is_running = lambda chat: False
+    draft = tmp_path / '.brickbuilder-draft.zip'
+    draft.write_bytes(b'draft archive')
+    headers = {'Authorization': 'Bearer worker-secret'}
+    with TestClient(module.app) as client:
+        path = '/integration/chats/chat/draft'
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers=headers).content == b'draft archive'
+        module.agent.is_running = lambda chat: True
+        assert client.get(path, headers=headers).status_code == 409
+        module.agent.is_running = lambda chat: False
+        draft.unlink()
+        draft.symlink_to(tmp_path / 'versions.json')
+        assert client.get(path, headers=headers).status_code == 404

@@ -13,17 +13,25 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException
 from fastapi.responses import Response
-from pydantic import PrivateAttr
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 
 from .imageToBricks import ImageToBricksResponse
+from .astrologyToBricks import AGENT, astrology_allowed, astrology_to_bricks
+from .fableToBricks import fable_allowed, fable_to_bricks
 from .llmToBricks import LlmToBricksRequest, SUPPORTED_MODELS
+from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
 from ..utils.auth import deduct_credits, get_user_with_optional_auth, handle_auth_and_tracking
-from ..utils.authorization import require_generation_access
+from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
-from ..utils.nova_service import NovaService, INSTRUCTIONS_FILE
+from ..utils.build_design_guidance import guided_build_prompt
+from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, RETIRED_AGENTS, in_process_agent, open_to_everyone
+from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_FILE
+from ..utils.saved_parts_inventory import load_inventory, save_inventory
+from ..utils.parts_inventory import PartsInventory
+from ..utils.prompt_parts_limit import tighter_parts_limit
 from ..utils.storage_upload import upload_artifact
 from ..utils.pack_ldraw_model import LDrawPacker
 from ..utils.posthog_client import track_error, track_image_conversion
@@ -50,7 +58,39 @@ def _generation_timeout() -> float | None:
 
 
 class NovaToBricksRequest(LlmToBricksRequest):
+    building_agent: str = PIP_AGENT
+    # The model for an agent that offers a choice (the Pip agent). None uses the agent's default.
+    agent_model: str | None = Field(default=None, max_length=64)
+    # Show the agent the example builds closest to the request first (Generation settings; the Pip agent).
+    # The website sends it on unless the customer turned it off.
+    use_examples: bool = False
     auth_mode: Literal["api_key", "native"] = "api_key"
+    parts_inventory: PartsInventory | None = None
+
+    @field_validator('building_agent')
+    @classmethod
+    def known_agent(cls, value):
+        if value != "nova" and not in_process_agent(value):
+            raise ValueError("Unknown building agent")
+        return value
+
+    @model_validator(mode="after")
+    def offered_agent_and_model(self):
+        # A retired agent's earlier builds can still be changed, but it starts no new ones.
+        if self.building_agent in RETIRED_AGENTS and not self.generation_id:
+            raise ValueError("This building agent has been replaced; choose another")
+        if self.agent_model is not None:
+            variant = FABLE_AGENTS.get(self.building_agent)
+            if variant is None or (self.agent_model != variant.model and self.agent_model not in variant.models):
+                raise ValueError("This building agent does not offer that model")
+        return self
+
+    @field_validator('parts_inventory')
+    @classmethod
+    def compatible_inventory(cls, value):
+        # Override the Basic bricks validator inherited from LlmToBricksRequest.
+        return value
+
     _nova_session: dict | None = PrivateAttr(default=None)
     _nova_source_ldr: str | None = PrivateAttr(default=None)
     _nova_uploaded_source: bool = PrivateAttr(default=False)
@@ -58,21 +98,53 @@ class NovaToBricksRequest(LlmToBricksRequest):
     _nova_input_format: Optional[str] = PrivateAttr(default=None)
 
 
-async def _prepare_edit(request: NovaToBricksRequest, auth_info: dict) -> None:
-    source = await generation_storage.get_generation(request.generation_id)
+class PipModelCallRequest(NovaToBricksRequest):
+    model: str = FABLE_AGENTS[PIP_AGENT].model
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, value: str) -> str:
+        return FABLE_AGENTS[PIP_AGENT].using(value.strip()).model
+
+    @model_validator(mode="after")
+    def resolve_model_choice(self):
+        if "model" in self.model_fields_set:
+            if self.agent_model is not None and self.agent_model != self.model:
+                raise ValueError("Choose one model for Pip")
+            self.agent_model = self.model
+        return self
+
+    @field_validator("building_agent")
+    @classmethod
+    def pip_agent_only(cls, value):
+        if value not in PIP_AGENTS:
+            raise ValueError("Choose a Pip agent for this endpoint")
+        return value
+
+
+async def _prepare_edit(request: NovaToBricksRequest, auth_info: dict, source=None) -> None:
+    if source is None:
+        source = await generation_storage.get_generation(request.generation_id)
     if not source:
         raise HTTPException(404, 'Generation not found')
+    if source.get('max_parts') is not None:
+        request.max_parts = tighter_parts_limit(request.max_parts, source['max_parts'])
     try:
         require_generation_access(source, auth_info)
         owned = True
     except HTTPException:
-        if source.get('endpoint') == 'uploadLdraw':
-            raise
         owned = False
+    if source.get('endpoint') == 'llmToBricks':
+        raise HTTPException(409, 'This model uses Basic bricks mode. Keep that mode when editing it.')
+    if owned and source.get('has_parts_inventory'):
+        request.parts_inventory = await load_inventory(
+            generation_storage, source.get('restored_from_id') or request.generation_id)
     request._nova_input_type = source.get('input_type') or infer_input_type(source.get('endpoint'))
     request._nova_input_format = source.get('input_format')
-    request._nova_uploaded_source = owned and source.get('endpoint') in {'uploadLdraw', 'glbToBricks', 'objToBricks'}
-    if owned and not request._nova_uploaded_source:
+    request._nova_uploaded_source = source.get('endpoint') in {'uploadLdraw', 'glbToBricks', 'objToBricks'}
+    # Restored geometry starts a fresh chat. The original chat may have since
+    # advanced past the restored snapshot.
+    if owned and not request._nova_uploaded_source and not source.get('restored_from_id'):
         try:
             request._nova_session = await _owned_session(request.generation_id, auth_info)
         except HTTPException as exc:
@@ -83,6 +155,11 @@ async def _prepare_edit(request: NovaToBricksRequest, auth_info: dict) -> None:
             # geometry into a fresh chat. Anthropic thinking signatures belong to
             # the account that created them and cannot follow a credential switch.
             previous = request._nova_session
+            if source.get('max_parts') is None and previous.get('max_parts') is not None:
+                request.max_parts = tighter_parts_limit(request.max_parts, previous['max_parts'])
+            # Owned edits/resumes keep their original inventory, including provider switches.
+            if previous.get('parts_inventory'):
+                request.parts_inventory = PartsInventory.model_validate(previous['parts_inventory'])
             account_changed = (previous['model'].startswith('claude-')
                                and previous['auth_mode'] == 'api_key'
                                and previous.get('provider_key_id') != _anthropic_key_id(request._provider_api_key))
@@ -140,7 +217,7 @@ async def _owned_session(generation_id: str, auth_info: dict) -> dict:
     try:
         bucket = generation_storage.client.storage.from_("generation-output")
         data = await asyncio.to_thread(bucket.download, f"{generation_id}/nova-session.json")
-        if len(data) > 16000:
+        if len(data) > 2 * 1024 * 1024:
             raise ValueError("Oversized session metadata")
         session = json.loads(data)
         NovaService.session_id(session['chat_id'])
@@ -148,6 +225,8 @@ async def _owned_session(generation_id: str, auth_info: dict) -> dict:
             raise ValueError('Invalid tenant metadata')
         if session['model'] not in SUPPORTED_MODELS or session['auth_mode'] not in {'api_key', 'native'}:
             raise ValueError("Invalid session metadata")
+        if session.get('parts_inventory'):
+            PartsInventory.model_validate(session['parts_inventory'])
         return session
     except Exception:
         raise HTTPException(status_code=409, detail="This generation predates the Nova runtime integration or its session is unavailable") from None
@@ -170,10 +249,16 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
         provider = SUPPORTED_MODELS[request.model].provider
         async with _nova_service(request, auth_info) as nova:
             try:
-                result = await asyncio.wait_for(nova.run(request, provider,
+                build_request = request.model_copy(update={"prompt": guided_build_prompt(request.prompt)})
+                result = await asyncio.wait_for(nova.run(build_request, provider,
                     lambda session: _save_session(generation_id, session), on_thinking, request._nova_session,
                     on_progress=on_progress),
                     timeout=_generation_timeout())
+            except NovaDraftError as exc:
+                bucket = generation_storage.client.storage.from_('generation-output')
+                await upload_artifact(bucket, path=f'{generation_id}/nova-draft.zip',
+                                      file=exc.archive, content_type='application/zip')
+                raise
             except asyncio.TimeoutError:
                 raise ValueError("Nova reached the build time limit. Its session is retained for continuation.") from None
         if on_thinking:
@@ -186,8 +271,8 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
             packer = LDrawPacker(ldraw_path=os.getenv("LDRAW_DIR"))
             packed_path = await asyncio.to_thread(packer.pack_ldraw_model, str(model_path))
             packed_mpd = Path(packed_path).read_text(encoding="utf-8")
-        if request.image_base64:
-            image = f"data:{request.image_media_type};base64,{request.image_base64}"
+        if request.image_inputs:
+            image = request.image_inputs[0].data_url
             await generation_storage.store_images(generation_id=generation_id, original_image_url=image, processed_image_url=image)
         await generation_storage.store_model_file(generation_id, result.ldr, "ldr", raise_on_error=True)
         # Staging's shared schema stores ldr_url, without an mpd_url column.
@@ -203,7 +288,7 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
         await upload_artifact(bucket, path=f"{generation_id}/nova-source.zip", file=result.archive,
                               content_type="application/zip")
         if result.instructions:
-            await upload_artifact(bucket, path=f"{generation_id}/{INSTRUCTIONS_FILE}",
+            await upload_artifact(bucket, path=f"{generation_id}/{NOVA_INSTRUCTIONS_FILE}",
                                   file=result.instructions.encode('utf-8'), content_type="text/plain")
         await deduct_credits(user_info=user_info, auth_info=auth_info, credits_to_deduct=1,
                              operation_description=f"Nova generation ({request.model})")
@@ -230,9 +315,33 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
 async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends(get_user_with_optional_auth), http_request=None) -> ImageToBricksResponse:
     if generation_storage is None:
         raise HTTPException(status_code=503, detail="Generation storage is unavailable")
+    source = await generation_storage.get_generation(request.generation_id) if request.generation_id else None
+    if request.generation_id and not source:
+        raise HTTPException(404, "Generation not found")
+    if source and source.get("status") != "completed":
+        require_generation_access(source, auth_info)
+    source_agent = in_process_agent(source.get("model_used_3d")) if source else None
+    forks_public_agent = source is not None and source_agent is not None and not owns_generation(source, auth_info)
+    if forks_public_agent:
+        request.building_agent = PIP_AGENT
+        request.agent_model = None
+    if request.building_agent == "nova" and not astrology_allowed(auth_info):
+        raise HTTPException(403, "Nova is unavailable for this account.")
+    if request.building_agent == AGENT and not astrology_allowed(auth_info):
+        raise HTTPException(403, "Astrology is unavailable for this account.")
+    if (request.building_agent in FABLE_AGENTS and not fable_allowed(auth_info)
+            and not open_to_everyone(request.building_agent, request.agent_model)):
+        raise HTTPException(403, "Fable is unavailable for this account.")
+    agent = request.building_agent if forks_public_agent else source_agent or request.building_agent
+    if isinstance(request, PipModelCallRequest) and agent not in PIP_AGENTS:
+        raise HTTPException(409, "Edit this model with its original building agent.")
+    if agent == AGENT:
+        return await astrology_to_bricks(request, auth_info, source)
+    if agent in FABLE_AGENTS:
+        return await fable_to_bricks(request, auth_info, source)
     await resolve_provider_key(request, auth_info, SUPPORTED_MODELS[request.model].provider)
     if request.generation_id:
-        await _prepare_edit(request, auth_info)
+        await _prepare_edit(request, auth_info, source)
         await resolve_provider_key(request, auth_info, SUPPORTED_MODELS[request.model].provider)
     if request.auth_mode == 'native':
         from ..utils.local_provider_connections import require_local_development
@@ -241,7 +350,7 @@ async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends
         require_local_development(http_request)
     provider = SUPPORTED_MODELS[request.model].provider
     user_info = handle_auth_and_tracking(auth_info=auth_info, endpoint="/novaToBricks", required_credits=1,
-        track_properties={"has_image": bool(request.image_base64), "model": request.model, "provider": provider,
+        track_properties={"has_image": bool(request.image_inputs), "model": request.model, "provider": provider,
                           "auth_mode": request.auth_mode, "is_edit": bool(request.generation_id)})
     try:
         async with _nova_service(request, auth_info) as nova:
@@ -256,11 +365,12 @@ async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends
         user_id=auth_info.get("user_id", user_info["user_email"]),
         user_type="anonymous" if user_info["is_anonymous"] else "authenticated",
         prompt=request.prompt or "Image reference", detail_level=request.detail_level,
-        endpoint="novaToBricks", model_3d=request.model,
-        input_type=request._nova_input_type or ("image" if request.image_base64 else "text"),
+        endpoint="novaToBricks", model_3d=request.model, max_parts=request.max_parts,
+        input_type=request._nova_input_type or ("image" if request.image_inputs else "text"),
         input_format=request._nova_input_format, entry_page=request.entry_page,
-        edit_generation_id=request.generation_id if request._nova_session or request._nova_uploaded_source else None,
+        edit_generation_id=request.generation_id,
     )
+    await save_inventory(generation_storage, generation_id, request.parts_inventory)
     task = start_generation_task(generation_id, run_with_output(generation_id, process_nova_to_bricks_task, request, user_info, auth_info, native_progress=True))
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
@@ -274,12 +384,17 @@ async def get_nova_source(generation_id: str, auth_info: dict = Depends(get_user
     if not generation:
         raise HTTPException(status_code=404, detail="Generation not found")
     require_generation_access(generation, auth_info)
-    if generation.get("endpoint") != "novaToBricks" or generation.get("status") != "completed":
+    draft = generation.get("status") == "failed"
+    # An agent that runs inside the API keeps no Nova source, but its rejected draft is stored the same way.
+    if (generation.get("endpoint") not in ALL_PARTS_AGENT_ENDPOINTS or generation.get("status") not in {"completed", "failed"}
+            or (in_process_agent(generation.get("model_used_3d")) and not draft)):
         raise HTTPException(status_code=404, detail="Nova source is not available for this generation")
+    filename = "nova-draft.zip" if draft else "nova-source.zip"
     try:
         bucket = generation_storage.client.storage.from_("generation-output")
-        data = await asyncio.to_thread(bucket.download, f"{generation_id}/nova-source.zip")
+        artifact_id = generation.get('restored_from_id') or generation_id
+        data = await asyncio.to_thread(bucket.download, f"{artifact_id}/{filename}")
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Nova source archive not found") from exc
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="nova-set-source.zip"',
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="nova-draft.zip"' if draft else 'attachment; filename="nova-set-source.zip"',
                                                                 "Cache-Control": "private, no-store"})

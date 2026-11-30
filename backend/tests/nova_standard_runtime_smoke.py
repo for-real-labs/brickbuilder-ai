@@ -34,7 +34,9 @@ async def offline(*args, **kwargs):
 model_discovery._fetch_json = offline
 calls = []
 responses = [
+    ('check_assembly', {'path': 'output/disconnected.mpd'}),
     ('run_toolkit', {'arguments': ['build', 'output/plan.json', '--output', 'output/model.mpd', '--report', 'output/build.json']}),
+    ('check_assembly', {'path': 'output/model.mpd'}),
     ('publish_model', {'path': 'output/model.mpd'}),
     ('view_image', {}),
     (None, 'Visual review complete. Done.'),
@@ -61,7 +63,7 @@ async def run():
         runtime = (await client.get('/integration/runtime')).json()
         assert runtime == worker.runtime()
         assert 'preview_build_version' not in runtime and 'build_review_version' not in runtime
-        assert runtime['instruction_plan_version'] == 3 and runtime['instruction_publication_version'] == 1
+        assert runtime['instruction_plan_version'] == 5 and runtime['instruction_publication_version'] == 3
         assert runtime['generation_cost_limit_usd'] == 20 and runtime['parts_catalog_version'] == 1
     store = get_store()
     entry = llm_config.create({'litellm_params': {'model': 'openai/gpt-5.5', 'api_key': 'smoke-fake-key'},
@@ -72,6 +74,9 @@ async def run():
         [{'id': 'base', 'purpose': 'Foundation', 'ref': '3001.dat', 'colour': 4, 'at': [0, 0, 0]}],
         [{'id': 'top', 'purpose': 'Upper brick', 'ref': '3001.dat', 'colour': 4, 'on': 'base'}],
     ]}]}
+    (work / 'disconnected.mpd').write_text('0 FILE model.ldr\n0 Repair regression\n'
+        '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'
+        '1 4 400 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n')
     (work / 'plan.json').write_text(json.dumps(plan))
     parts_policy.policy.configure(store, chat['id'], 'part_id,color_id,max_quantity\n3001,4,2\n')
     generation = uuid.uuid4()
@@ -84,8 +89,11 @@ async def run():
     await agent._runs[chat['id']].task
     messages = store.messages(chat['id'])
     assert not any(m.get('_error') for m in messages), messages
-    assert messages[-1]['content'] == 'Visual review complete. Done.' and len(calls) == 4
+    assert messages[-1]['content'] == 'Visual review complete. Done.' and len(calls) == len(responses)
     assert 'PREVIEW WORKFLOW OVERRIDE' not in calls[0]['messages'][0]['content']
+    failed, repaired = [json.loads(m['content']) for m in messages if m.get('name') == 'check_assembly']
+    assert failed['passed'] is False and failed['group_count'] == 2
+    assert repaired['passed'] is True
     publication = json.loads(next(m['content'] for m in messages if m.get('name') == 'publish_model'))
     assert publication['checks_passed'] and publication['validation'] and publication['preview'] and publication['bom']
     assert json.loads((work / 'build.json').read_text())['geometry']['complete']
@@ -135,10 +143,62 @@ async def run():
         assert '0 !BRICKBUILDER BUILD_TOGETHER' in assembly_steps[1]
         assert bridge.strip() in assembly_steps[1] and foot.strip() in assembly_steps[1]
         assert sum(line.startswith('1 ') for line in response.text.splitlines()) == 3
+        # Two separate bottom plates must be seated on a baseplate before the
+        # bridge connects them, rather than inserted underneath it afterward.
+        left = placement(-20, -8, 0, '3024.dat')
+        right = placement(20, -8, 0, '3024.dat')
+        bridge = placement(0, -16, 0, '3623.dat')
+        response = await client.post('/integration/instructions',
+            content=('0 FILE main.ldr\n' + left + bridge + right).encode())
+        assert response.status_code == 200, response.text
+        assert response.text.index(right.strip()) < response.text.index(bridge.strip())
+        assert 'BUILD_TOGETHER' not in response.text
+        # A tile spans two sideways plates. Each underlying bracket also seats vertically.
+        brackets = [placement(x, -24, 0, '87087.dat') for x in (-10, 10)]
+        plates = [f'1 4 {x} -14 -18 1 0 0 0 0 -1 0 1 0 3024.dat\n' for x in (-10, 10)]
+        tile = '1 4 0 -14 -26 1 0 0 0 0 -1 0 1 0 3069b.dat\n'
+        source = ('0 FILE main.ldr\n' + placement(0, 0, 0, '3023.dat')
+                  + brackets[0] + plates[0] + tile + plates[1] + brackets[1])
+        response = await client.post('/integration/instructions', content=source.encode())
+        assert response.status_code == 200, response.text
+        steps = {line: step for step, chunk in enumerate(response.text.split('0 STEP')) for line in chunk.splitlines()}
+        for bracket, plate in zip(brackets, plates):
+            assert steps[bracket.strip()] < steps[plate.strip()] < steps[tile.strip()]
         disconnected = '0 FILE main.ldr\n' + placement(0, 0, 0, '3001.dat') + placement(400, 0, 0, '3001.dat')
         response = await client.post('/integration/instructions', content=disconnected.encode())
         assert response.status_code == 422 and 'Repair disconnected' in response.text
-    assert len(worker.generation_usage(chat['id'], generation)['calls']) == 4
+    # Check the publication gate with the actual parts library.
+    from brickbuilder_integration.instruction_policy import review_instructions, TOOLKIT_ROOT
+    import settings
+    header = '0 FILE main.ldr\n0 Collision regression\n0 Name: main.ldr\n0 Author: Runtime test\n0 !LDRAW_ORG Model\n'
+    regressions = [
+        '1 85 -30 -96 30 0 0 1 0 1 0 -1 0 0 27925.dat\n'
+        '1 85 -10 -96 30 0 0 1 0 1 0 -1 0 0 27925.dat\n',
+        '1 323 -40 -120 50 1 0 0 0 1 0 0 0 1 22885.dat\n'
+        '1 322 -30 -88 20 1 0 0 0 1 0 0 0 1 3021.dat\n',
+        '1 0 -60 -416 40 0 0 1 0 1 0 -1 0 0 4079.dat\n'
+        '1 0 -40 -416 80 -1 0 0 0 1 0 0 0 -1 4079.dat\n',
+        '1 226 -50 -526 -96 1 0 0 0 0 -1 0 1 0 3960.dat\n'
+        '1 78 0 -512 -100 1 0 0 0 1 0 0 0 1 4740.dat\n',
+        placement(0, 0, 0, '4079.dat') + placement(0, -30, 27, '3062b.dat'),
+    ]
+    for placements in regressions:
+        feedback = await asyncio.to_thread(review_instructions, (header + placements).encode(), TOOLKIT_ROOT, settings.LDRAW_DIR)
+        assert feedback['passed'] is False, feedback
+        assert any(d['code'] == 'assembly.material_overlap' for d in feedback['diagnostics']), feedback
+    row = (header + placement(0, 0, 0, '3020.dat') + placement(-20, -8, 0, '4079.dat')
+           + placement(20, -8, 0, '4079.dat'))
+    feedback = await asyncio.to_thread(review_instructions, row.encode(), TOOLKIT_ROOT, settings.LDRAW_DIR)
+    assert feedback['passed'] is True, feedback
+    shaft = '1 0 0 0 0 1 0 0 0 1 0 0 0 1 44294.dat\n'
+    def sprocket(y):
+        return f'1 0 0 {y} 0 0 0 1 0 1 0 -1 0 0 57519.dat\n'
+    bearing = '1 14 30 -10 0 0 0 1 0 1 0 -1 0 0 3703.dat\n'
+    for offset, expected in [(0, True), (12, False)]:
+        source = (header + shaft + sprocket(offset) + bearing).encode()
+        feedback = await asyncio.to_thread(review_instructions, source, TOOLKIT_ROOT, settings.LDRAW_DIR)
+        assert feedback['passed'] is expected, feedback
+    assert len(worker.generation_usage(chat['id'], generation)['calls']) == len(responses)
     # Historical preview metadata survives the rollback, but cannot be
     # exported through the restored complete-generation contract.
     legacy = {**model, 'id': 'legacy-preview', 'validation_status': 'preview'}

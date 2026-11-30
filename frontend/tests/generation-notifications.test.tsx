@@ -329,3 +329,56 @@ it('makes plan management discoverable in the profile menu and honors guarded na
   expect(accountButton().getAttribute('aria-expanded')).toBe('false');
   expect(posthog.capture).toHaveBeenCalledWith('billing_navigation_clicked', { source: 'profile_menu' });
 });
+
+
+it.each([['Dashboard', '/dashboard'], ['My Generations', '/dashboard?tab=generations']])('opens %s through guarded account navigation', async (label, destination) => {
+  vi.spyOn(GenerationNotificationsApi, 'list').mockResolvedValue({ notifications: [], active: [], unread_count: 0 });
+  const navigate = vi.fn();
+  await renderProfile(navigate);
+  expect(accountButton().querySelector('span')?.className).not.toContain('hidden');
+  act(() => accountButton().click());
+  const action = [...container.querySelectorAll('button')].find(button => button.textContent === label)!;
+  expect(action.className).toContain('min-h-11');
+  act(() => action.click());
+  expect(navigate).toHaveBeenCalledWith(destination);
+  expect(accountButton().getAttribute('aria-expanded')).toBe('false');
+  expect(posthog.capture).toHaveBeenCalledWith('profile_navigation_clicked', { destination });
+});
+
+it('returns from My Generations to the dashboard overview through the profile menu', async () => {
+  vi.spyOn(GenerationNotificationsApi, 'list').mockResolvedValue({ notifications: [], active: [], unread_count: 0 });
+  vi.spyOn(GetUserGenerationsApiService, 'getUserGenerations').mockResolvedValue({
+    generations: [], total_count: 0, total_user_generations: 0, all_orders: [], has_more: false,
+  });
+  await act(async () => root.render(<MemoryRouter initialEntries={['/dashboard?tab=generations']}>
+    <GenerationNotificationsProvider><UserDashboard /></GenerationNotificationsProvider>
+  </MemoryRouter>));
+  expect(container.querySelector('h1')?.textContent).toBe('My Generations');
+  act(() => accountButton().click());
+  const dashboard = [...container.querySelectorAll('header button')].find(button => button.textContent === 'Dashboard')!;
+  await act(async () => dashboard.click());
+  expect(container.querySelector('h1')?.textContent).toContain('Welcome back');
+  act(() => accountButton().click());
+  const generations = [...container.querySelectorAll('header button')].find(button => button.textContent === 'My Generations')!;
+  await act(async () => generations.click());
+  expect(container.querySelector('h1')?.textContent).toBe('My Generations');
+});
+
+it('includes active revisions outside dashboard history and refreshes them to completed', async () => {
+  const job = { id: 'active-revision', generation_id: 'model', version: 2, user_id: 'owner', user_type: 'authenticated', prompt: 'Add a drawbridge', name: 'Brick Castle', status: 'processing', endpoint: 'textToBricks', detail_level: 1, created_at: '2026-11-12T12:00:00Z' };
+  const page = { generations: [], total_count: 0, total_user_generations: 1, all_orders: [], has_more: false };
+  vi.spyOn(GenerationNotificationsApi, 'list').mockResolvedValue({ notifications: [], active: [], unread_count: 0 });
+  const history = vi.spyOn(GetUserGenerationsApiService, 'getUserGenerations').mockResolvedValue(page);
+  const processing = vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([job]);
+  await act(async () => root.render(<MemoryRouter initialEntries={['/dashboard?tab=generations']}>
+    <GenerationNotificationsProvider><UserDashboard /></GenerationNotificationsProvider>
+  </MemoryRouter>));
+  expect(container.querySelector('h3')?.textContent).toBe('Brick Castle');
+  expect(processing).toHaveBeenCalledWith('token', expect.any(AbortSignal));
+  processing.mockResolvedValue([]);
+  history.mockResolvedValue({ ...page, generations: [{ ...job, status: 'completed' }] } as never);
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  expect(container.querySelector('h3')?.textContent).toBe('Brick Castle');
+  expect(container.textContent).not.toContain('Loading generations...');
+  expect(history).toHaveBeenCalledTimes(2);
+});

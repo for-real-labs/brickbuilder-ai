@@ -81,8 +81,10 @@ unset or `0` disables that limit. Progress labels come directly from Nova,
 without additional Claude or OpenAI summarization calls. Failed or cancelled
 Nova cards offer **Resume build**, preserving the original conversation,
 workspace and provider settings instead of starting over.
-Describe scale and part preferences in the prompt. There are no separate
-BrickBuilder planning prompts, tool schemas, render loop or acceptance rules.
+Describe scale and part preferences in the prompt. BrickBuilder adds shared design guidance to the build request: create a 3D LEGO
+model, including for uploaded references, unless the user explicitly requests a
+mosaic or another flat format. Existing-model edits preserve the established format.
+There are no separate BrickBuilder planning prompts, tool schemas, render loop or acceptance rules.
 
 Set `TYPESAFE_API_KEY` in the ignored backend environment to configure Jev in
 Nova's protected settings. Nova chooses its own search workflow and fallback.
@@ -148,7 +150,7 @@ stays visible during the edit; progress, cancellation and “This can take up to
 
 The private `generation-output` bucket retains:
 
-- `nova-instructions-reviewed-v4.ldr`: connected physical placements with at most five pieces per step, including marked underside assemblies.
+- `nova-instructions-reviewed-v6.ldr`: connected physical placements with at most five pieces per step, including marked underside assemblies.
 - `nova-session.json`: tenant/session identity, published model identity, model
   connection settings and exact upstream source revisions; no credentials.
 - `nova-source.zip`: the original MPD, flat export, preview, original Nova BOM,
@@ -313,6 +315,19 @@ mounts before the plates above them while allowing accessible underside
 attachments and retaining every placement. The exported sequence is checked
 again independently of the planner queue.
 
+Before growing the model, upright stud receivers on the complete model's lowest
+geometry plane are seated on the displayed baseplate. Receivers must share a
+20-LDU stud grid; their transformed socket positions, rather than part origins,
+determine ground contact. All such foundation pieces precede upper pieces, even
+when they only connect to each other later through a bridge. Wheels lower the
+geometry plane below the chassis, so elevated chassis receivers do not become
+baseplate supports. The original model must still be connected without the
+virtual baseplate. Stud connections also carry a world-space mounting direction.
+Side-mounted plates that span multiple backing pieces wait for those pieces. Loose
+backing can be assembled with its cover off the model in a marked step. Face
+tiles wait for the plates they span. The exporter separates interdependent
+studded placements into different steps unless it marks them for preassembly.
+
 Disconnected models, blocked placement sequences, or incomplete evidence return
 repair feedback;
 no piece is force-placed or deleted. Connector evidence does not prove balance
@@ -331,9 +346,9 @@ connector query evidence only; part geometry and transforms are preserved.
 Long or uncapped pin holes retain their original interpretation.
 
 Deploy the rebuilt Nova runtime with the API. Instruction export requires
-`instruction_plan_version: 3`, and generation requires
-`instruction_publication_version: 1`; older instruction caches are not reused. The
-`nova-instructions-reviewed-v4.ldr` cache is regenerated from the saved source
+`instruction_plan_version: 5`, and generation requires
+`instruction_publication_version: 3`. The
+`nova-instructions-reviewed-v6.ldr` cache is regenerated from the saved source
 on first request.
 
 Opus 5.5 builds using an API key automatically request Anthropic fast mode.
@@ -343,3 +358,24 @@ and each API usage record includes the speed used. If Anthropic rejects a fast
 request for capacity (429 or 529) before streaming starts, Nova tries once at
 standard speed. Other models and native Claude login sessions keep their existing
 settings. See [Anthropic fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode).
+
+## Physical collision publication checks
+
+Publication policy v3 independently validates the captured MPD with the immutable
+Nova toolkit. Validation errors block publication and return repair evidence to
+the agent. The API requires policy v3 for new builds and edits.
+
+The material review checks the curved tile 27925, hollow side studs on 11211 and
+22885, and the skins and walls of curated rectangular parts. It also checks the
+pan and flared back of minifig seat 4079, the cap of round tile 98138, and the
+faceted rims of dishes 3960 and 4740. For the seat and dish volumes it tests
+nearby parts' LDraw faces even when the neighbor has no material profile.
+Inscribed volumes and a contact tolerance preserve the space inside sockets,
+hollow studs and dishes. The agent receives both part IDs and world positions
+for each reported intersection and must repair the model before publication.
+
+Regression cases cover the Peacock Car's seat tiles and backrest studs, and
+the Bearded Griffin's six chair-to-chair, six chair-to-trim and two dish-rim
+intersections. Review includes inherited geometry during color-only edits.
+Coverage depends on the modeled features. Existing saved revisions keep their
+published instructions.

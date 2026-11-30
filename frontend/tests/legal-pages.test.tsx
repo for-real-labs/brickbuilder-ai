@@ -19,15 +19,20 @@ describe('directory legal pages', () => {
     expect(privacy).not.toContain('<div id="root"></div>');
   });
 
-  it('publishes the free allowance, recurring billing, cancellation, and age policy consistently', () => {
+  it('publishes the subscription requirement, recurring billing, cancellation, and age policy consistently', () => {
     const terms = renderLegalDocument(shell, 'terms');
+    expect(terms).not.toContain('Basic builds');
+    expect(terms).toContain('AI edits to models created at the 2-credit rate');
     expect(terms).toContain('Operator: Jake Johnson');
     expect(terms).toContain('at least 13 years old');
-    expect(terms).toContain('Free plan includes 300 credits');
+    expect(terms).toContain('An active subscription is required');
+    const text = new DOMParser().parseFromString(terms, 'text/html').body.textContent;
+    expect(text).toContain('Only active Creator subscriptions through Stripe or Apple include 20% off the regular price of LEGO® compatible bricks');
+    expect(text).toContain('discounted price of LEGO® compatible bricks');
     expect(terms).toContain('renew automatically each month until canceled');
     expect(terms).toContain('My billing → Cancel subscription');
-    expect(terms).toContain('Free and web subscription monthly credits reset without rollover');
-    expect(terms).toContain('Credits purchased through Apple subscriptions roll over and never expire');
+    expect(terms).toContain('Web subscription monthly credits reset without rollover');
+    expect(terms).toContain('One-time credit packs and credits purchased through Apple subscriptions roll over and never expire');
     expect(terms).toContain('Manage Apple subscription');
     expect(terms).toContain('revoke the connection');
     expect(terms).toContain('href="mailto:support@brickbuilder.ai"');

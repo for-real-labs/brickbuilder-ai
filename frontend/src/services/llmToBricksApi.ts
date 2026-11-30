@@ -1,3 +1,5 @@
+import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
+import type { PartsInventory } from './partsInventoryApi';
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
 export type LlmProvider = 'anthropic' | 'openai';
 
@@ -31,11 +33,14 @@ export function getLlmModelOption(id: string): LlmModelOption | undefined {
 }
 
 export interface LlmToBricksRequest {
+  partsInventory?: PartsInventory;
   sourceGenerationId?: string;
   prompt?: string;
   imageBase64?: string;
   imageMediaType?: string;
+  referencePhotos?: ReferencePhoto[];
   detailLevel?: number;
+  maxParts?: number;
   model?: string;
 }
 
@@ -107,7 +112,7 @@ export class LlmToBricksApiService {
 
   private static buildRequestBody(request: LlmToBricksRequest) {
     const prompt = request.prompt?.trim();
-    if (!prompt && !request.imageBase64) {
+    if (!prompt && !request.imageBase64 && !request.referencePhotos?.length) {
       throw new Error('A prompt or image is required');
     }
     const model = request.model ?? DEFAULT_LLM_MODEL;
@@ -115,12 +120,16 @@ export class LlmToBricksApiService {
       throw new Error(`Unsupported model: ${model}`);
     }
 
+    validateMaxParts(request.maxParts);
     return {
       generation_id: request.sourceGenerationId,
+      parts_inventory: request.partsInventory,
       prompt: prompt || undefined,
       image_base64: request.imageBase64,
       image_media_type: request.imageMediaType || 'image/png',
+      reference_images: referencePhotoPayload(request.referencePhotos),
       detail_level: request.detailLevel ?? 40,
+      max_parts: request.maxParts,
       model,
     };
   }
@@ -223,5 +232,11 @@ export class LlmToBricksApiService {
       throw new Error('LLM brick-design stream ended without a result');
     }
     return result;
+  }
+}
+
+export function validateMaxParts(value: number | undefined): void {
+  if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 100000)) {
+    throw new Error('Maximum parts must be a whole number from 1 to 100,000, or left blank.');
   }
 }

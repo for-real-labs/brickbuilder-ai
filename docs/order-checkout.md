@@ -8,7 +8,45 @@ only the price breakdown collapsible. Checkout previews hide ruler/explode contr
 It offers all 249 countries and regions listed in Brickwith’s checkout, verified
 on October 9, 2026, with the standard shipping calculation. Kits are charged at full price without a launch discount.
 The frontend/backend country snapshots are checked for parity by tests.
-Model data survives a reload; contact details and payment client secrets stay in memory.
+
+The truck row shows an estimated arrival window based on the selected
+destination. `frontend/src/data/brickwithTransitDays.json` contains the
+English transit ranges from Brickwith's checkout quote service. On November 27,
+2026, all 249 destinations were rechecked using one 616-piece, 509.740 g kit.
+Brickwith returned the same ranges as the November 19 snapshot, with a method
+for 152 destinations and Fast for 18. The remaining 97 show that an estimate is
+unavailable. The sample's Utah ZIP returned 7–10 days for Fast and 8–15 for
+Standard. Postal codes, parcel weights, and carrier availability can affect quotes.
+
+The estimate uses Fast where available and labels it in the checkout summary.
+Standard supplies the estimate for destinations without Fast. The shipping
+charge still uses the standard pricing calculation. The arrival window combines
+1–5 warehouse business days for typical processing, the published busy-period
+extensions, and the quoted transit range. In 16 matched order confirmations,
+dispatch notices, and delivery notices, warehouse processing took 1–2 weekdays
+and median carrier transit was about 8 calendar days. Brickwith allows up to 12
+business days for normal fulfillment of 1–99 copies. Its checkout does not
+specify a unit beyond days for carrier transit, so the estimate assumes calendar
+days based on the shipment history.
+
+The warehouse date uses China Standard Time and skips weekends and published
+China holidays through 2027. The supplier's Nov 27–Dec 9 and Dec 25–Jan 6 order
+windows add 7–10 business days. Its Jan 27–Feb 27 window adds 10–20 business
+days. Refresh the quotes and holiday schedule when Brickwith changes its guidance.
+
+Sources: [Brickwith shipping policy](https://www.brickwith.com/en/about/help/article/shipping-and-delivery),
+[Brickwith busy periods](https://www.brickwith.com/en/about/help/article/busy-periods-and-holidays-processing-updates),
+and [China's 2027 public holidays](https://english.www.gov.cn/policies/latestreleases/202611/06/content_WS6aed74dcc6d00ca5f9a0e22e.html).
+
+The order summary offers quantities from 1–99. Changing quantity refreshes the server quote using the combined parts and weight, including stock checks and one shipping estimate. Quantity is locked during payment; return to Contact & delivery to edit it. Multi-kit orders save a combined fulfillment CSV and record the model quantity in order shipping information.
+Model data and quantity survive a reload; contact details and payment client secrets stay in memory.
+
+Argentina orders require the recipient’s 11-digit CUIT or CUIL. Checkout links
+to the official CUIL lookup. For fulfillment, read
+`order_customs_ids.argentina_tax_id` for the paid order by joining
+`orders.stripe_session_id` to `order_customs_ids.stripe_session_id` with
+authorized database access. The ID stays out of Stripe and customer-facing
+order data. Abandoned checkout IDs are removed after seven days.
 
 ## Stripe configuration
 
@@ -29,8 +67,7 @@ require HTTPS and the appropriate domain registration. The UI does not offer
 unconfigured cryptocurrency, newsletter, or referral services.
 
 Checkout computes the charged price from the stored model's parts list on the
-server; it does not trust the amount supplied by the browser. The returned quote
-updates the displayed total before payment. The address is validated on the backend and supplied through
+server; it does not trust the amount supplied by the browser. The returned quote includes `order_pricing` in integer cents and updates the displayed total before payment. Catalog `total_price` remains the supplier cost, not a retail total. The address is validated on the backend and supplied through
 `payment_intent_data.shipping`; the webhook reads that address from the expanded
 PaymentIntent. This supports Brickwith entries omitted from Stripe’s address
 selector without putting addresses in session metadata or analytics. Older
@@ -49,11 +86,11 @@ server pricing, authorization, and rejection of a hosted checkout response.
 
 ## Wallet choices
 
-Payment methods appear as Card, Apple Pay, PayPal, Google Pay. The 2025 North American PaymentInsights survey reports PayPal at 58%, Google Pay at 42%, and Apple Pay at 38% (PaymentsJournal: https://www.paymentsjournal.com/top-5-digital-wallet-brands/amp/).
+Payment methods appear as Card, Apple Pay, and Google Pay. Plan checkouts retain the top Back to plans navigation but omit the bottom back button next to Subscribe.
 
-Apple Pay and Google Pay use a Checkout Express Checkout Element and the existing session confirmation and fulfillment path. Card wallets are suppressed in the Payment Element to avoid duplication. HTTPS, registered payment domains, and supported browsers/devices are required. Unavailable wallets remain disabled with an explanation; card payment remains usable on local HTTP.
+Apple Pay and Google Pay use a Checkout Express Checkout Element and the existing session confirmation and fulfillment path. Card wallets are suppressed in the Payment Element to avoid duplication. HTTPS, registered payment domains, and supported browsers/devices are required. Wallet availability follows Stripe readiness and availability-change events. Apple Pay uses the supported buy or subscribe button type (pay is not a valid Apple Pay type). The Express Checkout layout uses unlimited rows with no overflow menu, as Stripe disallows a positive maxRows with overflow set to never. Unavailable wallets remain disabled with an explanation; wallet loading failures are reported separately and do not block card payment. Card payment remains usable on local HTTP.
 
-PayPal is explicitly disabled pending a separate PayPal integration: the current Stripe account is US based, while native Stripe PayPal processing supports European merchant accounts only (https://docs.stripe.com/payments/paypal). Do not enable the option without a real processing and fulfillment integration. Custom Checkout sessions restrict payment_method_types to card, which also covers Apple Pay and Google Pay, preventing unrelated installment methods from appearing.
+PayPal is omitted pending a separate PayPal integration: the current Stripe account is US based, while native Stripe PayPal processing supports European merchant accounts only (https://docs.stripe.com/payments/paypal). Do not enable the option without a real processing and fulfillment integration. Custom Checkout sessions restrict payment_method_types to card, which also covers Apple Pay and Google Pay, preventing unrelated installment methods from appearing.
 
 Stripe.js v10 uses initCheckoutElementsSdk with ui_mode elements. Backend pins 2026-09-30.endive and uses allowed_payment_method_types for this mode and retains hosted, embedded, and custom compatibility for older clients.
 
@@ -85,3 +122,77 @@ contact details, and model images.
 Postcard checks: `npm --prefix frontend test` and
 `cd backend && uv run pytest tests/test_checkout_session.py tests/test_stripe_webhook.py`.
 The frontend tests decode the rendered QR using an independent QR reader.
+
+## Promotion codes
+
+Physical-order sessions enable Stripe promotion codes. The payment step applies and
+removes codes through Stripe, displays Stripe's returned total in both the payment
+button and order summary, and blocks payment while the discount is changing.
+Subscription and credit-pack checkout are unchanged. Member savings are already included in the kit line item. Shipping is a separate
+Stripe shipping rate, so percentage promo discounts apply to model bricks only.
+
+Live Stripe has the reusable `LINKEDIN` code backed by coupon
+`brickbuilder_linkedin_20`: 20% off, forever, without expiration, a first-order
+restriction, or a redemption limit. The coupon is not product-restricted in Stripe
+because kit products are generated per order; code entry is enabled only in the
+physical-order flow. Test-mode coupons must be configured separately.
+
+
+## Paid plan savings and pricing
+
+A verified active Creator subscription (Stripe or Apple) receives 20% off physical
+LEGO® set bricks. Builder, legacy Master Builder, credit packs, guests, Free accounts
+and developer access do not qualify. Cancellation at period
+end keeps eligibility until the paid period ends; the existing paid-feature grace
+policy applies. An entitlement lookup failure blocks a fresh quote rather than
+silently charging a member full price.
+
+`utils/order_pricing.py` owns the pricing policy. The regular price uses a 20% gross margin on catalog cost (`cost / 0.8`), rounded
+up to whole cents. Creator pays 80% of the regular brick price, rounded half up
+to cents. The discount rate comes from the verified
+account’s active plan, including Apple subscriptions, never browser-supplied
+plan claims. Supplier coupons are not assumed. Payment fees, postcard
+costs and extra promotional discounts are outside this brick margin target.
+
+Shipping is separate, has no added margin, and is excluded from the member discount.
+US standard shipping uses direct Brickwith checkout quotes to the saved Chicago
+destination, tested October 29, 2026. Prices interpolate between these measured
+parts weights, rounding half up to cents:
+
+| Parts weight | Standard shipping |
+| --- | --- |
+| 16 g | $4.08 |
+| 160 g | $6.41 |
+| 220 g | $7.21 |
+| 550 g | $13.44 |
+| 1.1 kg | $22.68 |
+| 2.2 kg | $41.57 |
+| 4.4 kg | $81.29 |
+
+The two light samples used 100/1,000 medium-nougat 3673 pins (0.16 g each).
+The remaining samples used 100/250/500/1,000/2,000 dark-tan 3001 bricks (2.2 g each).
+Use exact catalog weights; the checkout rounds its displayed kg weight. Below
+16 g, charge the smallest observed quote, $4.08. Above 4.4 kg, extrapolate the last
+segment (about $18.05 per additional kg). These are estimates from one US
+destination, not live carrier quotes; other ZIP codes and larger parcels may vary.
+
+Other countries retain the previous two-month receipt calibration, matched by
+supplier order ID with shared purchases counted once and cancelled purchases
+excluded. Australia, Germany, Spain, the UK, Lithuania and Poland each have one
+matched shipment; these use a $4 base plus a weight rate. Unmeasured countries
+use the pooled receipt fit. US cart measurements do not establish international
+rates. Recalibrate as more direct quotes become available, without committing
+private addresses or order details.
+
+The browser refreshes quotes when entering checkout, changing country or changing
+identity. Cached catalog-only prices cannot be used as retail quotes. The server
+rechecks the subscription and destination when creating payment. Legacy hosted
+sessions without a supplied address are limited to the quoted US destination.
+Modern on-page checkout still supports every listed destination.
+
+Stripe receives the member price as the product's `unit_amount`, with a separate
+fixed shipping rate. `allow_promotion_codes` remains enabled: a valid promo applies
+on top of the member price without replacing member savings. The original regular
+price and automatic savings remain visible when a promo is applied or removed.
+Stripe session metadata records the regular brick price, membership savings and
+quoted shipping for later reconciliation.

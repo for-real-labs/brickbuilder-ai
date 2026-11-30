@@ -8,15 +8,18 @@ import httpx
 import pytest
 from unittest.mock import AsyncMock
 
-from src.utils.nova_service import NovaService, read_export
+from src.utils.nova_service import NovaService, NovaDraftError, read_export
+from src.utils.generation_budget import BUDGET_ERROR, PROVIDER_BILLING_ERROR
+from src.utils.prompt_parts_limit import PARTS_BUDGET_GUIDANCE
+from src.utils.reference_photos import ReferencePhoto
 
 
-VERSIONS = {'toolkit': 'a' * 40, 'web': 'b' * 40, 'generation_cost_limit_usd': 20, 'parts_catalog_version': 1, 'instruction_plan_version': 3, 'instruction_publication_version': 1}
+VERSIONS = {'toolkit': 'a' * 40, 'web': 'b' * 40, 'generation_cost_limit_usd': 20, 'parts_catalog_version': 1, 'instruction_plan_version': 5, 'instruction_publication_version': 3}
 
 
 @pytest.mark.parametrize('versions,error', [({}, 'cost limit'),
     ({**VERSIONS, 'generation_cost_limit_usd': 10}, 'cost limit'),
-    ({'parts_catalog_version': 1, 'instruction_plan_version': 3}, 'cost limit'),
+    ({'parts_catalog_version': 1, 'instruction_plan_version': 5}, 'cost limit'),
     ({'generation_cost_limit_usd': 20}, 'parts catalog')])
 def test_older_nova_runtime_is_rejected_before_provider_calls(versions, error):
     async def run():
@@ -27,14 +30,15 @@ def test_older_nova_runtime_is_rejected_before_provider_calls(versions, error):
     asyncio.run(run())
 
 
-def test_budget_stream_error_is_visible_and_stops_the_turn():
-    from src.utils.generation_budget import BUDGET_ERROR
+@pytest.mark.parametrize('message', [BUDGET_ERROR, PROVIDER_BILLING_ERROR])
+def test_known_stream_error_is_visible_and_stops_the_turn(message):
     async def run():
-        data = 'event: turn_error\ndata: ' + json.dumps({'message': BUDGET_ERROR}) + '\n\n'
+        data = 'event: turn_error\ndata: ' + json.dumps({'message': message}) + '\n\n'
         async with NovaService(httpx.AsyncClient(base_url='http://nova', transport=httpx.MockTransport(
                 lambda req: httpx.Response(200, text=data)))) as service:
-            with pytest.raises(ValueError, match=r'\$20'):
+            with pytest.raises(ValueError) as caught:
                 await service.wait_for_turn('chat', None)
+            assert str(caught.value) == message
     asyncio.run(run())
 
 
@@ -43,7 +47,7 @@ def test_final_import_blocks_a_runtime_publication_that_bypassed_the_parts_gate(
         async with NovaService(httpx.AsyncClient(base_url='http://nova')) as service:
             service.ready = AsyncMock(return_value=VERSIONS)
             service.configure_model = AsyncMock(return_value='config')
-            service.request = AsyncMock(return_value={'parts_catalog_version': 1, 'instruction_plan_version': 3})
+            service.request = AsyncMock(return_value={'parts_catalog_version': 1, 'instruction_plan_version': 5})
             service.chat = AsyncMock(side_effect=[{'chat': {'running': False}, 'models': {}},
                 {'chat': {'running': False}, 'models': {'new': {'id': 'new', 'created_at': 1}}}])
             service.wait_for_turn = AsyncMock()
@@ -51,10 +55,15 @@ def test_final_import_blocks_a_runtime_publication_that_bypassed_the_parts_gate(
             invalid = archive({'model.mpd': 'original MPD',
                                'model.ldr': '1 999999 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat'})
             service.export = AsyncMock(return_value=read_export(invalid, {}))
-            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='build', image_base64=None)
+            photos = [ReferencePhoto(image_base64=encoded) for encoded in
+                      ('ZnJvbnQ=', 'YmFjaw==', 'bGVmdA==', 'cmlnaHQ=')]
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='Use a red roof', image_inputs=photos)
             with pytest.raises(ValueError, match='Parts unavailable'):
                 await service.run(request, 'openai', AsyncMock(), previous={'chat_id': 'chat'})
             assert service.request.call_args_list[0].args[:2] == ('PUT', 'integration/chats/chat/parts-catalog')
+            turn = service.request.call_args_list[1].kwargs['json']
+            assert turn['images'] == [photo.data_url for photo in photos]
+            assert turn['text'].endswith('Use a red roof')
             service.cancel.assert_awaited_once_with('chat')
     asyncio.run(run())
 
@@ -103,7 +112,7 @@ def test_runtime_flow_uses_upstream_agent_and_imports_only_new_publications(monk
             assert req.method == 'PUT' and 'unit_price' not in body['csv']
             assert 'weight_kg' not in body['csv'] and 'supplier_color' not in body['csv']
             assert 'GDS-' not in body['csv']
-            return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 3})
+            return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 5})
         if req.url.path == '/integration/runtime':
             return httpx.Response(200, json=VERSIONS)
         if req.url.path == '/integration/instructions':
@@ -118,7 +127,7 @@ def test_runtime_flow_uses_upstream_agent_and_imports_only_new_publications(monk
             chat_reads += 1
             return httpx.Response(200, json=before if chat_reads == 1 else after)
         if req.url.path.endswith('/messages'):
-            assert body == {'text': 'make the roof red', 'images': [], 'llm_model_id': 'model-config', 'options': {'mode': 'agent', 'permissions': 'full'}}
+            assert body == {'text': PARTS_BUDGET_GUIDANCE + '\n\nmake the roof red', 'images': [], 'llm_model_id': 'model-config', 'options': {'mode': 'agent', 'permissions': 'full'}}
             return httpx.Response(202, json={'started': True})
         if req.url.path.endswith('/stream'):
             return httpx.Response(200, text='event: progress\ndata: {"summary":"Rendering"}\n\nevent: text\ndata: {"delta":"Nova reply"}\n\nevent: done\ndata: {}\n\n')
@@ -133,7 +142,7 @@ def test_runtime_flow_uses_upstream_agent_and_imports_only_new_publications(monk
             output.append(value)
         async with NovaService(httpx.AsyncClient(base_url='http://nova', transport=httpx.MockTransport(transport))) as service:
             request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='make the roof red',
-                                      image_base64=None, build_mode=legacy_mode)
+                                      image_inputs=[], build_mode=legacy_mode)
             result = await service.run(request, 'openai', save, emit,
                 previous={'chat_id': 'chat', 'build_mode': legacy_mode, 'options': {'build_mode': legacy_mode}})
         assert result.session['versions'] == VERSIONS
@@ -216,7 +225,7 @@ def test_cancellation_stops_the_upstream_turn_but_conflicts_do_not(monkeypatch):
             if req.url.path == '/api/llm-models' and req.method == 'GET': return httpx.Response(200, json={'models': []})
             if req.url.path == '/api/llm-models': return httpx.Response(200, json={'id': 'llm'})
             if req.url.path == '/api/chats': return httpx.Response(200, json={'id': 'chat'})
-            if req.url.path.endswith('/parts-catalog'): return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 3})
+            if req.url.path.endswith('/parts-catalog'): return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 5})
             if req.url.path.endswith('/messages'): return httpx.Response(409 if conflict else 202, json={})
             if req.url.path.endswith('/cancel'): return httpx.Response(200, json={'cancelled': True})
             pytest.fail(str(req.url))
@@ -226,7 +235,7 @@ def test_cancellation_stops_the_upstream_turn_but_conflicts_do_not(monkeypatch):
                 await asyncio.Event().wait()
             service.wait_for_turn = wait
             async def save(value): pass
-            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='castle', image_base64=None)
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='castle', image_inputs=[])
             task = asyncio.create_task(service.run(request, 'openai', save))
             if conflict:
                 with pytest.raises(ValueError, match='already working'): await task
@@ -289,7 +298,7 @@ def test_foreign_model_import_is_saved_before_edit_and_requires_new_publication(
         if req.url.path.endswith('/parts-catalog'):
             assert req.url.path == '/integration/chats/copy-chat/parts-catalog'
             assert sessions == []
-            return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 3})
+            return httpx.Response(200, json={'parts_catalog_version': 1, 'instruction_plan_version': 5})
         if req.url.path == '/api/chats/missing-chat':
             return httpx.Response(404, json={'detail': 'Chat not found'})
         if req.url.path == '/integration/import':
@@ -302,7 +311,7 @@ def test_foreign_model_import_is_saved_before_edit_and_requires_new_publication(
             return httpx.Response(200, json={'chat': {'running': False}, 'models': models})
         if req.url.path.endswith('/messages'):
             assert sessions[0]['model_id'] == 'seed'
-            assert json.loads(req.content)['text'] == 'add a door'
+            assert json.loads(req.content)['text'] == PARTS_BUDGET_GUIDANCE + '\n\nadd a door'
             return httpx.Response(202, json={})
         if req.url.path.endswith('/stream'): return httpx.Response(200, text='event: done\ndata: {}\n\n')
         if req.url.path == '/integration/chats/copy-chat/export/edited':
@@ -311,7 +320,7 @@ def test_foreign_model_import_is_saved_before_edit_and_requires_new_publication(
     async def run():
         async def save(session): sessions.append(dict(session))
         request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='add a door',
-            image_base64=None, _nova_source_ldr=geometry)
+            image_inputs=[], _nova_source_ldr=geometry)
         async with NovaService(httpx.AsyncClient(base_url='http://nova', transport=httpx.MockTransport(transport))) as service:
             result = await service.run(request, 'openai', save,
                 previous={'chat_id': 'missing-chat'} if missing_workspace else None)
@@ -361,7 +370,7 @@ def test_nova_usage_is_read_for_only_this_generation_including_failed_edits(monk
     service.instructions = AsyncMock(return_value='verified instructions')
     async def respond(method, path, **kwargs):
         if path.endswith('/parts-catalog'):
-            return {'parts_catalog_version': 1, 'instruction_plan_version': 3}
+            return {'parts_catalog_version': 1, 'instruction_plan_version': 5}
         if path.endswith('/messages'):
             assert kwargs['headers'] == {'X-BrickBuilder-Generation-Id': id}
             return {}
@@ -372,7 +381,7 @@ def test_nova_usage_is_read_for_only_this_generation_including_failed_edits(monk
     async def run():
         context = current_generation_usage.set(ledger)
         try:
-            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='make fins blue', image_base64=None)
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='make fins blue', image_inputs=[])
             if failure:
                 with pytest.raises(ValueError, match='without publishing'):
                     await service.run(request, 'openai', AsyncMock(), previous={'chat_id': 'chat'})
@@ -387,14 +396,14 @@ def test_nova_usage_is_read_for_only_this_generation_including_failed_edits(monk
     assert ledger.values()['estimated_cost_usd'] == '0.002'
 
 
-@pytest.mark.parametrize('version', [None, 0, 1, 2])
+@pytest.mark.parametrize('version', [None, 0, 1, 2, 3, 4])
 def test_instructions_require_the_connected_exporter(version):
     async def run():
         info = {**VERSIONS, 'instruction_plan_version': version}
         service = NovaService(httpx.AsyncClient(base_url='http://nova', transport=httpx.MockTransport(
             lambda request: httpx.Response(200, json=info))))
         async with service:
-            with pytest.raises(ValueError, match='five-piece connected instructions with underside assemblies'):
+            with pytest.raises(ValueError, match='direction-aware stud placement instructions'):
                 await service.instructions('model')
     asyncio.run(run())
 
@@ -410,10 +419,11 @@ def test_instruction_failure_returns_repair_feedback_without_runtime_source():
     asyncio.run(run())
 
 
-def test_old_runtime_cannot_start_a_build_without_publication_instruction_checks():
+@pytest.mark.parametrize('version', [None, 1, 2])
+def test_old_runtime_cannot_start_a_build_without_publication_instruction_checks(version):
     async def run():
         async with NovaService(httpx.AsyncClient(base_url='http://nova')) as service:
-            service.ready = AsyncMock(return_value={k: v for k, v in VERSIONS.items() if k != 'instruction_publication_version'})
+            service.ready = AsyncMock(return_value={**VERSIONS, 'instruction_publication_version': version})
             service.configure_model = AsyncMock()
             with pytest.raises(ValueError, match='instruction checks before publication'):
                 await service.run(SimpleNamespace(), 'openai', AsyncMock())
@@ -434,9 +444,13 @@ def test_final_import_rejects_disconnected_geometry_even_if_publication_was_bypa
             service.cancel = AsyncMock()
             service.export = AsyncMock(return_value=read_export(archive(), {}))
             service.instructions = AsyncMock(side_effect=NovaInstructionPlanError('Repair disconnected or blocked parts'))
-            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='build', image_base64=None)
-            with pytest.raises(NovaInstructionPlanError):
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='build', image_inputs=[])
+            with pytest.raises(NovaDraftError) as error:
                 await service.run(request, 'openai', AsyncMock(), previous={'chat_id': 'chat'})
+            with zipfile.ZipFile(io.BytesIO(error.value.archive)) as draft:
+                assert draft.read('model.mpd') == b'original hierarchical MPD'
+                assert json.loads(draft.read('verification.json'))['passed'] is False
+                assert 'parts.csv' in draft.namelist()
             service.instructions.assert_awaited_once_with('original hierarchical MPD')
             service.cancel.assert_awaited_once_with('chat')
     asyncio.run(run())
@@ -468,4 +482,84 @@ def test_live_usage_polling_is_idempotent_and_retains_checkpoint_on_outage(monke
             await asyncio.gather(poller, return_exceptions=True)
             assert len(ledger.calls) == 1
             assert ledger.values()['tokens_used'] == 15
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('count,valid', [(2, True), (3, False)])
+def test_uploaded_inventory_is_enforced_at_runtime_and_independent_import_gate(count, valid):
+    from src.utils.parts_inventory import PartsInventory
+    from src.utils.nova_service import NovaResult
+    inventory = PartsInventory.model_validate({'name': 'my bricks.csv', 'parts': [{'part_id': '3001', 'color_id': 4, 'quantity': 2}]})
+    async def run():
+        async with NovaService(httpx.AsyncClient(base_url='http://nova')) as service:
+            service.generation_ready = AsyncMock(return_value=VERSIONS)
+            service.configure_model = AsyncMock(return_value='config')
+            service.request = AsyncMock(return_value={'parts_catalog_version': 1})
+            service.chat = AsyncMock(side_effect=[{'chat': {'running': False}, 'models': {}},
+                {'chat': {'running': False}, 'models': {'new': {'id': 'new', 'created_at': 1}}}])
+            service.wait_for_turn = AsyncMock()
+            service.cancel = AsyncMock()
+            model = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n' * count
+            service.export = AsyncMock(return_value=NovaResult(model, model, None, b'archive', {}))
+            service.instructions = AsyncMock(return_value='instructions')
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='build', image_inputs=[], parts_inventory=inventory)
+            save = AsyncMock()
+            if valid:
+                await service.run(request, 'openai', save, previous={'chat_id': 'chat'})
+                service.instructions.assert_awaited_once()
+            else:
+                with pytest.raises(ValueError, match='requested 3, available 2'):
+                    await service.run(request, 'openai', save, previous={'chat_id': 'chat'})
+                service.instructions.assert_not_awaited()
+            palette = service.request.call_args_list[0].kwargs['json']['csv']
+            assert palette == 'part_id,color_id,sku,max_quantity\n3001,4,inventory-1,2\n'
+            assert save.call_args.args[0]['parts_inventory'] == inventory.model_dump()
+    asyncio.run(run())
+
+
+def test_total_limit_is_sent_and_rechecked_before_instruction_export():
+    from src.utils.parts_catalog import PartsCatalog
+    from unittest.mock import patch
+    async def run():
+        async with NovaService(httpx.AsyncClient(base_url='http://nova')) as service:
+            service.generation_ready = AsyncMock(return_value={**VERSIONS, 'max_parts_version': 1})
+            service.configure_model = AsyncMock(return_value='config')
+            service.request = AsyncMock(return_value={'parts_catalog_version': 1, 'max_parts': 1})
+            service.chat = AsyncMock(side_effect=[{'chat': {'running': False}, 'models': {}},
+                {'chat': {'running': False}, 'models': {'new': {'id': 'new', 'created_at': 1}}}])
+            service.wait_for_turn = AsyncMock()
+            service.cancel = AsyncMock()
+            service.instructions = AsyncMock()
+            part = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat'
+            service.export = AsyncMock(return_value=read_export(archive({'model.mpd': 'model', 'model.ldr': part + '\n' + part}), {}))
+            from src.requests.novaToBricks import NovaToBricksRequest
+            request = NovaToBricksRequest(model='gpt-5.5', prompt='Build with 1 piece')
+            with patch.object(PartsCatalog, 'validate'):
+                with pytest.raises(ValueError, match='2 physical parts; maximum is 1'):
+                    await service.run(request, 'openai', AsyncMock(), previous={'chat_id': 'chat'})
+            assert service.request.call_args_list[0].kwargs['json']['max_parts'] == 1
+            message = next(call for call in service.request.call_args_list if call.args[1].endswith('/messages'))
+            assert 'at most 1 physical parts' in message.kwargs['json']['text']
+            service.instructions.assert_not_awaited()
+    asyncio.run(run())
+
+
+def test_rejected_publication_recovers_draft_without_running_instruction_export():
+    async def run():
+        async with NovaService(httpx.AsyncClient(base_url='http://nova')) as service:
+            service.generation_ready = AsyncMock(return_value=VERSIONS)
+            service.configure_model = AsyncMock(return_value='config')
+            service.request = AsyncMock(return_value={'parts_catalog_version': 1})
+            service.chat = AsyncMock(return_value={'chat': {'running': False}, 'models': {}})
+            service.wait_for_turn = AsyncMock()
+            service.cancel = AsyncMock()
+            draft = read_export(archive(), {})
+            service._export_path = AsyncMock(return_value=draft)
+            service.instructions = AsyncMock()
+            request = SimpleNamespace(model='gpt-5.5', auth_mode='api_key', prompt='caddy', image_inputs=[])
+            with pytest.raises(NovaDraftError) as error:
+                await service.run(request, 'openai', AsyncMock(), previous={'chat_id': 'chat'})
+            assert error.value.archive == draft.archive
+            assert service._export_path.await_args.args[0] == 'integration/chats/chat/draft'
+            service.instructions.assert_not_awaited()
     asyncio.run(run())

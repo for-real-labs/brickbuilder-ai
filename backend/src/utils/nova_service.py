@@ -19,7 +19,8 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 import httpx
-from .generation_budget import current_generation_usage
+from .generation_budget import BUDGET_ERROR, PROVIDER_BILLING_ERROR, current_generation_usage
+from .prompt_parts_limit import PARTS_BUDGET_GUIDANCE
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +30,24 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
 
 
-INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v4.ldr'
+INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v5.ldr'  # in-process agents store their own export
+NOVA_INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v6.ldr'
 
 
 class NovaInstructionPlanError(ValueError):
     """A model needs connected placements before instructions can be exported."""
+
+    def __init__(self, message, report=None):
+        super().__init__(message)
+        self.report = report or {"error": message}
+
+
+class NovaDraftError(ValueError):
+    """A rejected revision remains downloadable without publishing it."""
+
+    def __init__(self, message: str, archive: bytes):
+        super().__init__(message)
+        self.archive = archive
 
 
 class NovaSessionUnavailableError(ValueError):
@@ -153,8 +167,10 @@ class NovaService:
 
     async def generation_ready(self) -> dict:
         info = await self.ready()
-        if info.get('instruction_publication_version') != 1:
+        if info.get('instruction_publication_version') != 3:
             raise ValueError('Rebuild Nova with instruction checks before publication before starting All parts builds.')
+        if info.get('instruction_plan_version') != 5:
+            raise ValueError('Rebuild the Nova runtime with direction-aware stud placement instructions.')
         return info
 
     @staticmethod
@@ -203,6 +219,9 @@ class NovaService:
 
     async def export(self, chat_id: str, model_id: str, session: dict) -> NovaResult:
         path = f'integration/chats/{self.session_id(chat_id)}/export/{self.session_id(model_id)}'
+        return await self._export_path(path, session)
+
+    async def _export_path(self, path: str, session: dict) -> NovaResult:
         data = bytearray()
         try:
             async with self.client.stream('GET', path, timeout=180) as response:
@@ -219,13 +238,16 @@ class NovaService:
 
     async def instructions(self, mpd: str) -> str:
         versions = await self.ready()
-        if versions.get('instruction_plan_version') != 3:
-            raise ValueError('Rebuild the Nova runtime with five-piece connected instructions with underside assemblies.')
+        if versions.get('instruction_plan_version') != 5:
+            raise ValueError('Rebuild the Nova runtime with direction-aware stud placement instructions.')
         try:
             response = await self.client.post('integration/instructions', content=mpd.encode('utf-8'),
                 headers={'Content-Type': 'text/plain'}, timeout=1830)
             if response.status_code == 422:
-                raise NovaInstructionPlanError('Repair disconnected or blocked parts before opening instructions.')
+                body = response.json() if len(response.content) <= 128 * 1024 else {}
+                report = body.get('report')
+                raise NovaInstructionPlanError('Repair disconnected or blocked parts before opening instructions.',
+                                               report if isinstance(report, dict) else None)
             response.raise_for_status()
             if not response.headers.get('content-type', '').startswith('text/plain') or not response.text.strip():
                 raise ValueError('Nova instruction adapter is unavailable. Rebuild the private runtime.')
@@ -260,23 +282,39 @@ class NovaService:
                 chat_id, before = self.session_id(created['id']), {'models': {}}
         from .supplier_catalog import catalog_path
         from .parts_catalog import PartsCatalog
-        catalog_csv = catalog_path().read_text(encoding='utf-8')
-        catalog = PartsCatalog.from_csv(catalog_csv)
+        maximum = getattr(request, 'max_parts', None)
+        if maximum is not None and versions.get('max_parts_version') != 1:
+            raise ValueError('Nova must be updated before using a maximum parts limit.')
+        inventory = getattr(request, 'parts_inventory', None)
+        if inventory is not None:
+            catalog = inventory.catalog()
+            catalog_csv = catalog.to_palette_csv()
+        else:
+            catalog_csv = catalog_path().read_text(encoding='utf-8')
+            catalog = PartsCatalog.from_csv(catalog_csv)
         palette_csv = catalog.to_palette_csv()
         configured = await self.request('PUT', f'integration/chats/{chat_id}/parts-catalog',
-                                        json={'csv': palette_csv})
+                                        json={'csv': palette_csv, 'max_parts': maximum})
         if configured.get('parts_catalog_version') != 1:
             raise ValueError('Nova did not confirm the parts catalog restrictions')
-        session = {'provider_key_id': hashlib.sha256(self.api_key.encode()).hexdigest() if self.api_key else None, 'personal_billing': bool(self.api_key), 'chat_id': chat_id, 'tenant': self.tenant, 'versions': versions, 'model': request.model,
+        if configured.get('max_parts') != maximum:
+            raise ValueError('Nova did not confirm the maximum parts limit')
+        session = {'max_parts': maximum, 'provider_key_id': hashlib.sha256(self.api_key.encode()).hexdigest() if self.api_key else None, 'personal_billing': bool(self.api_key), 'chat_id': chat_id, 'tenant': self.tenant, 'versions': versions, 'model': request.model,
                    'auth_mode': request.auth_mode, 'options': {'mode': 'agent', 'permissions': 'full'}}
         if not previous and source:
             session['model_id'] = self.session_id(created['model_id'])
         session['parts_catalog'] = {'sha256': hashlib.sha256(catalog_csv.encode()).hexdigest(),
                                    'palette_sha256': hashlib.sha256(palette_csv.encode()).hexdigest(),
                                    'allowed_combinations': len(catalog.parts)}
+        if inventory is not None:
+            session['parts_inventory'] = inventory.model_dump()
         await save_session(session)
-        text = request.prompt or 'Create a model from the reference image.'
-        images = ([f'data:{request.image_media_type};base64,{request.image_base64}'] if request.image_base64 else [])
+        text = PARTS_BUDGET_GUIDANCE + '\n\n' + (request.prompt or 'Create a model from the reference image.')
+        if maximum is not None:
+            text = f"Use at most {maximum} physical parts in the complete finished model. Simplify the design to fit this mandatory limit.\n\n" + text
+        if inventory is not None:
+            text = ('Build only from the configured finite inventory. Match exact part IDs and colors, never exceed any max_quantity, and do not add a baseplate or other pieces outside that inventory. You may leave pieces unused. Adapt the requested design to the available pieces.\n\n' + text)
+        images = [photo.data_url for photo in request.image_inputs]
         started = False
         usage_poller = None
         usage = current_generation_usage.get()
@@ -290,13 +328,19 @@ class NovaService:
                 usage_poller = asyncio.create_task(self.poll_usage(chat_id, usage))
             await self.wait_for_turn(chat_id, on_output, on_progress)
             after = await self.chat(chat_id)
-            from .generation_budget import BUDGET_ERROR
             previous_message_id = max((item.get('id', 0) for item in before.get('messages', [])), default=0)
-            if any(message.get('_error') and message.get('id', 0) > previous_message_id
-                   and message.get('content') == BUDGET_ERROR for message in after.get('messages', [])):
-                raise ValueError(BUDGET_ERROR)
+            for message in after.get('messages', []):
+                if (message.get('_error') and message.get('id', 0) > previous_message_id
+                        and message.get('content') in (BUDGET_ERROR, PROVIDER_BILLING_ERROR)):
+                    raise ValueError(message['content'])
             published = [row for key, row in after['models'].items() if key not in before['models']]
             if not published:
+                try:
+                    draft = await self._export_path(f'integration/chats/{chat_id}/draft', session)
+                except ValueError:
+                    pass
+                else:
+                    raise NovaDraftError('Instruction verification failed. Download the unverified draft and its failed checks.', draft.archive)
                 raise ValueError('Nova finished this turn without publishing a model. The session and source files have been retained.')
             if any(m.get('_error') and m.get('id', 0) > max((item.get('id', 0) for item in before.get('messages', [])), default=0) for m in after.get('messages', [])):
                 raise ValueError('Nova reported an error after publication. Its session is retained for continuation.')
@@ -309,9 +353,21 @@ class NovaService:
             # even if the agent or runtime bypassed its publication tool.
             reject_custom_parts(result.mpd)
             catalog.validate(flat_model_inventory(result.ldr))
+            from .parts_limit import enforce_parts_limit
+            enforce_parts_limit(result.ldr, maximum)
             # Recheck the imported revision even if the publication tool was
             # bypassed. Nothing is stored or charged until instructions pass.
-            instructions = await self.instructions(result.mpd)
+            try:
+                instructions = await self.instructions(result.mpd)
+            except NovaInstructionPlanError as exc:
+                from .brickowl_utils import generate_parts_list_csv
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr('model.mpd', result.mpd)
+                    archive.writestr('model.ldr', result.ldr)
+                    archive.writestr('parts.csv', generate_parts_list_csv(result.ldr.split('\n0 FILE ', 1)[0]))
+                    archive.writestr('verification.json', json.dumps(dict(exc.report, passed=False)))
+                raise NovaDraftError('Instruction verification failed. Download the unverified draft and its failed checks.', buffer.getvalue()) from exc
             return replace(result, instructions=instructions)
         except BaseException:
             # Includes timeout and user cancellation. Never cancel someone else's turn
@@ -373,9 +429,8 @@ class NovaService:
                             payload = json.loads('\n'.join(data))
                             data = []
                             if event == 'turn_error':
-                                from .generation_budget import BUDGET_ERROR
-                                if payload.get('message') == BUDGET_ERROR:
-                                    raise ValueError(BUDGET_ERROR)
+                                if payload.get('message') in (BUDGET_ERROR, PROVIDER_BILLING_ERROR):
+                                    raise ValueError(payload['message'])
                                 raise ValueError('Nova could not complete this turn. Check the runtime provider connection; the session is retained.')
                             if event == 'approval':
                                 raise ValueError('Nova requires an approval. Use automatic agent permissions for BrickBuilder generations.')

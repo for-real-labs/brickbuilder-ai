@@ -27,7 +27,6 @@ vi.mock('../src/components/PetCompanion', () => ({ PetAvatar: () => <span data-p
 vi.mock('../src/components/ProfileMenu', () => ({ ProfileMenu: () => null }));
 vi.mock('../src/components/LandingModelOrdering', () => ({ LandingModelOrdering: () => null }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: () => <div data-model-preview /> }));
-vi.mock('../src/components/MpdImageRenderer', () => ({ MpdImageRenderer: () => null }));
 vi.mock('../src/components/LoginModal', () => ({ default: ({ open }: { open: boolean }) => open ? <div>Sign in to build</div> : null }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 vi.mock('../src/services/billingApi', async original => ({ ...await original<typeof import('../src/services/billingApi')>(),
@@ -65,13 +64,14 @@ it.each([['io','Download IO']] as const)('locks %s exports, opens the shared not
   expect(button(label).querySelector('.paid-feature-lock')).not.toBeNull();
   await click(label);
   expect(download).not.toHaveBeenCalled();
-  expect(host.querySelector('.billing-feature-dialog')?.textContent).toContain('not available on the Free plan');
+  expect(host.querySelector('.billing-feature-dialog')?.textContent).toContain('requires a subscription');
+  expect(host.querySelector('.billing-feature-dialog')?.textContent).toContain('The Creator plan also saves 20% on LEGO® compatible bricks.');
   expect(document.body.style.overflow).toBe('hidden');
   expect(posthog.capture).toHaveBeenCalledWith('billing_feature_blocked', { feature, source: 'tools_dropdown', access: 'locked' });
   await click('Upgrade plan');
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
-  expect(host.querySelectorAll('.billing-plan')).toHaveLength(2);
-  expect(host.textContent).toContain('Choose Builder'); expect(host.textContent).toContain('Choose Creator');
+  expect(host.querySelectorAll('.billing-plan:not(.billing-credit-pack)')).toHaveLength(2);
+  expect([...host.querySelectorAll('.billing-plan-button')].map(button => button.textContent)).toEqual(['Select Plan', 'Select Plan']);
   expect(host.textContent).not.toContain('Master Builder');
 });
 
@@ -102,7 +102,7 @@ it.each(['builder','creator','master'] as const)('allows %s exports even with no
 
 it.each([false, true])('opens free embedded instructions (deep link: %s)', async deepLink => {
   const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
-  await render(<LandingModelWorkspace model={model} busy={false} requestedInstructionsId={deepLink ? 'castle' : null}>Chat</LandingModelWorkspace>);
+  await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
     await click('Show instructions');
@@ -141,7 +141,7 @@ it('does not unlock while billing loads or fails and supports retry without sugg
   expect(host.textContent).toContain('Checking your access'); expect(button('Upgrade plan')).toBeUndefined();
   await act(async () => resolvePlans({ plans: INITIAL_PLANS, enabled: false, ready: false }));
   expect(host.textContent).toContain('Couldn’t check your access'); expect(button('Upgrade plan')).toBeUndefined();
-  await click('Try again'); expect(host.textContent).toContain('not available on the Free plan');
+  await click('Try again'); expect(host.textContent).toContain('requires a subscription');
   expect(download).not.toHaveBeenCalled();
 });
 
@@ -160,7 +160,7 @@ it('preserves an existing Master subscription label and cancellation without off
   await render(<BillingPage />);
   expect(host.querySelector('.billing-account-plan')?.textContent).toContain('Master Builder$39 / month');
   expect(button('Cancel subscription')).toBeDefined();
-  await click('Explore plans'); expect(button('Choose Master Builder')).toBeUndefined();
+  await click('Change plan'); expect(host.querySelector('[aria-label="Master Builder plan"]')).toBeNull();
 });
 
 it.each(['free', 'builder'] as const)('allows purchased model instructions on %s after the credit or subscription period expires', async plan => {
@@ -188,7 +188,7 @@ it('keeps instructions available across models, accounts, and logout', async () 
 it.each([false, true])('opens purchased instructions from the model workspace without an upgrade (deep link: %s)', async deepLink => {
   account.ordered_instruction_models = ['castle'];
   const read = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(() => new Promise(() => {}));
-  await render(<LandingModelWorkspace model={model} busy={false} requestedInstructionsId={deepLink ? 'castle' : null}>Chat</LandingModelWorkspace>);
+  await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
     await click('Show instructions');

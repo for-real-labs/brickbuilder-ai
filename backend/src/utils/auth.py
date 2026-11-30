@@ -6,7 +6,8 @@ import asyncio
 import jwt
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, Header, Depends, Request
-from supabase import create_client, Client
+from supabase import Client
+from .database import create_database_client, execute_query
 import logging
 import hashlib
 import time
@@ -50,7 +51,7 @@ LOCAL_DB_ENABLED = False
 
 if SUPABASE_ENABLED:
     try:
-        supabase_client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+        supabase_client = create_database_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
         # Supabase client initialized
     except Exception as e:
         logger.error(f"CRITICAL: Failed to initialize Supabase client: {e}")
@@ -113,12 +114,30 @@ def extract_user_from_token(token: str) -> Dict[str, Any]:
             "user_id": decoded_token.get("sub"),
             "email": decoded_token.get("email"),
             "role": decoded_token.get("role", "authenticated"),
-            "exp": decoded_token.get("exp")
+            "exp": decoded_token.get("exp"),
+            "aal": decoded_token.get("aal")
         }
     except jwt.ExpiredSignatureError:
         raise AuthError("Token has expired", 401)
     except (jwt.PyJWTError, ValueError, TypeError) as e:
         raise AuthError("Invalid authentication token", 401) from e
+
+async def require_account_mfa(user_info: Dict[str, Any]) -> None:
+    if (user_info.get("aal") == "aal2"
+            or os.getenv("AUTH_MFA_ENFORCEMENT_ENABLED") != "true"):
+        return
+    try:
+        result = await execute_query(supabase_client.rpc(
+            "account_requires_mfa", {"p_user_id": user_info["user_id"]}
+        ))
+        if not isinstance(result.data, bool):
+            raise ValueError("Unexpected MFA status")
+    except Exception:
+        logger.exception("Account MFA status could not be checked")
+        raise HTTPException(503, "Could not verify your sign-in. Try again.") from None
+    if result.data:
+        raise HTTPException(403, "Verify your sign-in with your authenticator app.")
+
 
 async def verify_authentication(
     authorization: Optional[str] = Header(None),
@@ -159,6 +178,7 @@ async def verify_authentication(
     
     try:
         user_info = await asyncio.to_thread(extract_user_from_token, token)
+        await require_account_mfa(user_info)
         logger.info(f"Request authenticated for user: {user_info['email']}")
         
         return {
@@ -226,6 +246,11 @@ async def verify_and_deduct_credits(user_email: str, credits_needed: int = 1) ->
             status_code=500,
             detail=f"Credit system error: {str(e)}"
         )
+
+def subscription_required() -> HTTPException:
+    return HTTPException(402, detail={"code": "BB_SUBSCRIPTION_REQUIRED",
+                                     "message": "Subscribe to generate models with BrickBuilder AI."})
+
 
 async def get_authenticated_user(
     auth_info: Dict[str, Any] = Depends(verify_authentication)
@@ -320,6 +345,7 @@ async def get_optional_identity(
         try:
             if supabase_client:
                 user_info = await asyncio.to_thread(extract_user_from_token, token)
+                await require_account_mfa(user_info)
                 logger.info(f"Request authenticated for user: {user_info['email']}")
                 
                 return {
@@ -370,6 +396,14 @@ async def get_user_with_optional_auth(
     """
     return auth_info
 
+
+def require_generation_account(auth_info: dict) -> None:
+    # Hosted generation requires a subscription. Guest identities remain valid for
+    # reading existing builds and free tools; offline local checkouts keep working.
+    if not LOCAL_DB_ENABLED and (not auth_info.get("authenticated") or auth_info.get("is_anonymous")):
+        raise subscription_required()
+
+
 def handle_auth_and_tracking(
     auth_info: dict,
     endpoint: str,
@@ -391,6 +425,9 @@ def handle_auth_and_tracking(
     Raises:
         HTTPException: If user has insufficient credits
     """
+    if required_credits > 0:
+        require_generation_account(auth_info)
+
     from .posthog_client import track_api_call
     
     # Extract user info for tracking
@@ -409,16 +446,15 @@ def handle_auth_and_tracking(
     # Merge endpoint-specific properties with common properties
     full_track_properties = {**common_track_properties, **track_properties}
     
-    # Add rate limit info for anonymous users
-    if is_anonymous and "rate_limit" in auth_info:
-        rate_limit = auth_info["rate_limit"]
+    # Anonymous requests carry short-window limits; lifetime credit admission
+    # is handled by the database and is not part of this request's telemetry.
+    short_window = auth_info.get("rate_limit", {}).get("short_window")
+    if is_anonymous and short_window:
         full_track_properties.update({
-            "anonymous_calls_made": rate_limit["calls_made"],
-            "anonymous_calls_remaining": rate_limit["remaining"],
-            "anonymous_lifetime_limit": rate_limit["limit"],
-            "anonymous_first_call": rate_limit.get("first_call", "unknown")
+            "anonymous_window_calls_remaining": short_window.get("remaining"),
+            "anonymous_window_call_limit": short_window.get("limit"),
         })
-    
+
     # Track API call
     track_api_call(
         endpoint=endpoint,

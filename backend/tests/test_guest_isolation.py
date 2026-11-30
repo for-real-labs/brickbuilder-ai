@@ -53,11 +53,13 @@ def test_rate_limits_share_ip_but_never_change_ownership_or_charge_reads(monkeyp
 
 
 def test_guest_list_only_queries_own_identity(monkeypatch):
-    storage = SimpleNamespace(count_user_generations=AsyncMock(return_value=0), get_user_generations=AsyncMock(return_value=[]))
+    storage = SimpleNamespace(count_user_generations=AsyncMock(return_value=0), get_user_generations=AsyncMock(return_value=[]),
+                              get_user_orders=AsyncMock(return_value=[]))
     monkeypatch.setattr(getUserGenerations, 'generation_storage', storage)
     for secret in ['a' * 64, 'b' * 64]:
         asyncio.run(getUserGenerations.get_user_generations(getUserGenerations.GetUserGenerationsRequest(processing=True), identity(secret)))
         assert storage.get_user_generations.await_args.kwargs['user_id'] == identity(secret)['user_id']
+        assert storage.get_user_orders.await_args.kwargs == {'user_id': identity(secret)['user_id'], 'user_type': 'anonymous'}
     with pytest.raises(HTTPException):
         asyncio.run(getUserGenerations.get_user_generations(getUserGenerations.GetUserGenerationsRequest(), identity(None)))
 
@@ -151,8 +153,9 @@ def test_completed_model_links_are_public_but_reasoning_and_ownership_stay_priva
                 assert response.json()['ldr_content'] == ldr.decode()
                 assert 'user_id' not in response.json()
             assert client.get(f'/generation/{job_id}/output').status_code == 404
+            assert asyncio.run(authorization.get_generation_or_404(job_id, caller)) == row
             with pytest.raises(HTTPException) as denied:
-                asyncio.run(authorization.get_generation_or_404(job_id, caller))
+                authorization.require_generation_access(row, caller)
             assert denied.value.status_code == 404
         finally:
             api.app.dependency_overrides.clear()

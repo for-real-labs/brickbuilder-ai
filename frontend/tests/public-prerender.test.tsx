@@ -16,6 +16,16 @@ const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const sitemap = new JSDOM(readFileSync('public/sitemap.xml', 'utf8'), { contentType: 'text/xml' }).window.document;
 
 describe('public page indexing', () => {
+  it.each(['app shell', ...publicPagePaths])('loads Google Tag Manager once in the head for %s', (path) => {
+    const html = path === 'app shell' ? shell : renderPublicDocument(shell, path);
+    const { document } = new JSDOM(html).window;
+    const tags = document.querySelectorAll('script[src="https://www.googletagmanager.com/gtm.js?id=GTM-PMZ82LRQ"]');
+    expect(tags).toHaveLength(1);
+    expect(tags[0].parentElement).toBe(document.head);
+    expect(tags[0].hasAttribute('async')).toBe(true);
+    expect(tags[0].nextElementSibling?.textContent).toContain("gtag('js', new Date());");
+  });
+
   it.each(publicPagePaths)('serves unique content and one self canonical before JavaScript at %s', (path) => {
     const document = new JSDOM(renderPublicDocument(shell, path)).window.document;
     const url = `https://brickbuilder.ai${path}`;
@@ -34,7 +44,7 @@ describe('public page indexing', () => {
     expect(document.querySelector('#root')?.textContent?.length).toBeGreaterThan(100);
     expect(document.querySelector('script[src="/src/main.tsx"]')).not.toBeNull();
     if (landingPaths.includes(path)) {
-      expect(document.querySelector('footer')).toBeNull();
+      expect(Boolean(document.querySelector('footer nav[aria-label="Social links"]'))).toBe(path !== '/use-ai-to-edit-ldraw');
       expect(document.querySelector('#how-it-works')).toBeNull();
       expect(document.querySelector('[aria-label="Community models"]')).toBeNull();
     } else {
@@ -47,11 +57,19 @@ describe('public page indexing', () => {
     expect(JSON.stringify(schema)).not.toContain('aggregateRating');
   });
 
-  it('keeps homepage share previews free of experimental and demo disclaimers', () => {
-    const document = new JSDOM(renderPublicDocument(shell, '/')).window.document;
-    const description = 'Turn your photos and ideas into 3D brick models with BrickBuilder AI. Explore your creation, preview every detail, and get building instructions to bring it to life.';
+  it.each(['static shell', 'prerender'])('keeps homepage SEO consistent in the %s', source => {
+    const document = new JSDOM(source === 'static shell' ? shell : renderPublicDocument(shell, '/')).window.document;
+    const title = 'AI LEGO® Model Maker | BrickBuilder AI';
+    expect(document.title).toBe(title);
+    for (const selector of ['meta[name="title"]', 'meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+      expect(document.querySelector(selector)?.getAttribute('content')).toBe(title);
+    }
+    const description = 'Create LEGO® models from text or photos with AI. Preview models in 3D and download building instructions. Subscribe to generate your own models.';
     for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
       expect(document.querySelector(selector)?.getAttribute('content')).toBe(description);
+    }
+    for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      expect(JSON.parse(script.textContent!).description).toBe(description);
     }
     expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe('https://brickbuilder.ai/share-card.png');
     expect(document.querySelector('meta[property="og:image:width"]')?.getAttribute('content')).toBe('1200');

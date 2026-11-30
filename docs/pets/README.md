@@ -149,3 +149,41 @@ HEVC is independently decoded with AVAssetReader, with alpha metadata and all
 remain transparent through repeated loops, plus the app preview at desktop and
 375 × 812 mobile widths. Chromium app checks cover each pet/activity and confirm
 that the ordered sources select the WebM version.
+
+## Halloween Pip (October 30, 2026)
+
+Pip now wears a purple witch hat and holds a straw broom in all three activities.
+Idle/listening breathes and blinks; building makes small sweeping gestures;
+celebrating bounces and cheers with the free mitten. Nib and Clik retain their
+existing artwork and loops. The homepage's falling decorations are pumpkins,
+skulls, crescent moons, ghosts, bats and bones.
+
+`halloween-pip.json` records the six provider requests, actual prompts and
+reference URLs, identical endpoint-image hashes, encoding and decoded metrics.
+The browser playground uploaded the same reference file separately for each
+endpoint; all six CDN copies were downloaded and verified to have the same hash.
+All three clips pass the existing loop/alpha thresholds in both final formats
+without endpoint corrections. `frontend/public/pets/halloween-v1/` contains the
+versioned poster and six videos. `petPosterPath` and `petVideoPath` route only Pip
+to these assets. The original v2 loops remain available as historical assets.
+
+The reusable `create-edit-brickbuilder-pet` skill is saved in `.agents/skills/`
+and installed in the user's personal Codex skills. It includes the original
+matching-endpoint technique, browser format requirements, quality thresholds,
+request resumption, and a tested AVFoundation alpha decoder.
+
+## Christmas Pip (November 1, 2026)
+
+Pip wears a red Santa hat with white fur trim and a pom-pom in the poster and
+idle/listening, building and celebrating animations. Nib and Clik keep their
+regular artwork and v2 loops. Versioned media lives in
+`frontend/public/pets/christmas-v1/`; `christmas-pip.json` records the exact image
+and motion prompts, six provider requests, identical endpoint-image hashes,
+encoding, and decoded loop/alpha measurements.
+
+The landing page opts into a Christmas background: 70% regular studded bricks
+and 30% Christmas emoji decorations, matching the earlier Halloween decoration
+style. Trees, presents, snowflakes, Santa faces, bells and snowmen use native color
+emoji. Counts use the nearest whole-item split, and recycling preserves each
+slot's kind. Other pages retain regular bricks. The existing centered headline
+and mobile pet bounds are preserved.

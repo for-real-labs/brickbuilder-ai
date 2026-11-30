@@ -3,6 +3,7 @@ import hashlib
 import re
 import secrets
 from urllib.parse import urlencode
+from uuid import UUID
 from fastapi import HTTPException
 
 from . import auth
@@ -18,14 +19,21 @@ def instruction_key_hash(key):
 
 
 def instruction_link(generation_id, key, *, postcard=False):
-    page = 'order' if postcard else 'instructions'
-    return f'https://brickbuilder.ai/{page}?' + urlencode({'id': generation_id}) + '#access=' + key
+    page = 'order' if postcard else ''
+    query = {'id': generation_id}
+    if not postcard:
+        query.update(exact='1', instructions='1')
+    return f'https://brickbuilder.ai/{page}?' + urlencode(query) + '#access=' + key
 
 
 async def has_instruction_key(generation_id, key):
     if not key or not re.fullmatch(r'[A-Za-z0-9_-]{43}', key):
         return False
     if not auth.supabase_client:
+        return False
+    try:
+        UUID(generation_id)
+    except ValueError:
         return False
     result = await execute_query(auth.supabase_client.table('orders').select('id')
                                  .eq('generation_id', generation_id)

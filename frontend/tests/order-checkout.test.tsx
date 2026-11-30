@@ -1,3 +1,4 @@
+import { orderPricing } from './fixtures/orderPricing';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import shippingCountries from '../src/data/shippingCountries.json';
 
-const mocks = vi.hoisted(() => ({ confirm: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
+const mocks = vi.hoisted(() => ({ applyPromotionCode: vi.fn(), removePromotionCode: vi.fn(), confirm: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletDestroy: vi.fn(), walletCreate: vi.fn(), walletMount: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
 vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: mocks.loadStripe }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ showModelControls }: { showModelControls?: boolean }) => <div data-testid="model-preview" data-controls={String(showModelControls)}>Model preview</div> }));
 vi.mock('../src/services/ldrToMpdApi', () => ({ LdrToMpdApiService: { convertLdrToMpd: async () => ({ mpd_content: '0 Frog' }) } }));
@@ -22,24 +23,32 @@ vi.mock('../src/contexts/PetContext', () => ({ usePet: () => ({ pet: { id: 'clik
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, session: null }) }));
 vi.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'auth-token' } } }) } } }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
-const quote = { total_price: 50, total_weight: 0.1, total_parts: 240 };
+const quote = { total_price: 50, order_pricing: orderPricing(5000), total_weight: 0.1, total_parts: 240 };
 const details = { email: 'test@example.com', firstName: 'Test', lastName: 'Builder', line1: '123 Test Street', line2: '', city: 'Chicago', region: 'IL', postalCode: '60601' };
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_example');
+  mocks.applyPromotionCode.mockReset(); mocks.removePromotionCode.mockReset();
   mocks.confirm.mockReset(); mocks.destroy.mockReset(); mocks.mount.mockReset();
-  mocks.paymentEvents = {}; mocks.walletEvents = {}; mocks.walletUpdate.mockReset();
+  mocks.paymentEvents = {}; mocks.walletEvents = {}; mocks.walletUpdate.mockReset(); mocks.walletDestroy.mockReset();
   mocks.mount.mockImplementation(() => mocks.paymentEvents.ready?.());
-  mocks.loadActions.mockResolvedValue({ type: 'success', actions: { confirm: mocks.confirm } });
+  mocks.loadActions.mockResolvedValue({ type: 'success', actions: { confirm: mocks.confirm, applyPromotionCode: mocks.applyPromotionCode, removePromotionCode: mocks.removePromotionCode } });
   mocks.initCheckoutElementsSdk.mockReset();
+  mocks.walletCreate.mockReset(); mocks.walletMount.mockReset();
+  mocks.walletMount.mockImplementation(() => mocks.walletEvents.ready?.({ availablePaymentMethods: { applePay: true, googlePay: true } }));
+  mocks.walletCreate.mockImplementation((options) => {
+    if (!['buy', 'subscribe'].includes(options.buttonType.applePay)) throw new Error('Unsupported Apple Pay button type');
+    if (options.layout?.overflow === 'never' && options.layout?.maxRows > 0) throw new Error('Stripe does not allow maxRows with overflow never');
+    return {
+      on: (event: string, callback: (event?: unknown) => void) => { mocks.walletEvents[event] = callback; },
+      mount: mocks.walletMount, update: mocks.walletUpdate, destroy: mocks.walletDestroy,
+    };
+  });
   mocks.initCheckoutElementsSdk.mockImplementation(() => ({ loadActions: mocks.loadActions, createPaymentElement: () => ({
     on: (event: string, callback: (event?: unknown) => void) => { mocks.paymentEvents[event] = callback; }, mount: mocks.mount, destroy: mocks.destroy,
-  }), createExpressCheckoutElement: () => ({
-    on: (event: string, callback: (event?: unknown) => void) => { mocks.walletEvents[event] = callback; },
-    mount: () => mocks.walletEvents.ready?.({ availablePaymentMethods: { applePay: true, googlePay: true } }),
-    update: mocks.walletUpdate, destroy: vi.fn(),
-  }) }));
+  }), createExpressCheckoutElement: mocks.walletCreate }));
   mocks.loadStripe.mockResolvedValue({ initCheckoutElementsSdk: mocks.initCheckoutElementsSdk });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
@@ -69,19 +78,20 @@ const submitContact = () => act(async () => container.querySelector('#checkout-s
 it('handles absent, invalid, and valid pricing without displaying a fake total', () => {
   expect(getOrderPricing(null)).toBeNull();
   expect(getOrderPricing({ total_price: NaN, total_weight: 0 })).toBeNull();
-  expect(getOrderPricing({ total_price: 20, total_weight: -1 })).toBeNull();
+  expect(getOrderPricing({ total_price: 20, order_pricing: orderPricing(2000), total_weight: -1 })).toBeNull();
   expect(getOrderPricing(quote)).toMatchObject({ partSubtotalCents: 4420, shippingCents: 580, totalCents: 5000 });
 });
 
-it.each([
-  [50, 0.1, 5000], [0.01, 0, 400], [10.01, 0, 1001],
-  [100, 0.123, 10000], [44.77, 0.5263, 4477],
-])('matches full-price server rounding for $%s at %s kg', (price, weight, expected) => {
-  expect(getOrderPricing({ total_price: price, total_weight: weight })?.totalCents).toBe(expected);
+it('rejects cached catalog-only quotes and inconsistent server totals', () => {
+  expect(getOrderPricing({ total_price: 50, total_weight: .1 })).toBeNull();
+  expect(getOrderPricing({ ...quote, order_pricing: { ...orderPricing(), total_cents: 1 } })).toBeNull();
 });
 
 it('uses a text-only brand link in the checkout header', async () => {
   await renderOrder();
+  expect(container.querySelector('.checkout-pricing-note')).toBeNull();
+  expect(container.textContent).not.toContain('Shipping estimated for');
+  expect(container.querySelector('[aria-label="About LEGO® compatible bricks"]')).not.toBeNull();
   const brand = container.querySelector('a[aria-label="BrickBuilder home"]')!;
   expect(brand.textContent).toBe('BRICKBUILDER');
   expect(brand.querySelector('svg, img')).toBeNull();
@@ -137,7 +147,8 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.textContent).not.toContain('Stripe');
   expect(container.textContent).not.toMatch(/regular kit/i);
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('240 pieces');
-  expect(container.querySelector('.checkout-summary-benefits')?.textContent).toContain('Estimated delivery: 8–12 business days');
+  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toMatch(/Estimated arrival [A-Z][a-z]{2}/);
+  expect(container.querySelector('.checkout-summary-benefits svg[aria-hidden="true"]')).not.toBeNull();
   const preview = container.querySelector('[data-testid="model-preview"]')!;
   expect(preview.getAttribute('data-controls')).toBe('false');
   expect(preview.closest('#checkout-price-breakdown')).toBeNull();
@@ -147,16 +158,75 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.querySelector('[data-testid="model-preview"]')).toBe(preview);
 });
 
+it('requires a state or province only for destinations that require it', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+  await renderOrder();
+  const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+  const region = container.querySelector<HTMLInputElement>('input[name="region"]')!;
+  const chooseCountry = (code: string) => act(async () => {
+    country.value = code;
+    country.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(country.value).toBe('US');
+  for (const code of ['US', 'CA', 'AU', 'JP']) {
+    await chooseCountry(code);
+    expect(region.required, code).toBe(true);
+    expect(region.validity.valueMissing).toBe(true);
+    expect(region.closest('label')?.textContent).toBe('State/Province');
+  }
+  act(() => Object.entries({ ...details, region: '   ' }).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  expect(container.querySelector('.checkout-error')?.textContent).toBe('Enter your state or province.');
+  expect(document.activeElement).toBe(region);
+
+  await chooseCountry('GB');
+  expect(region.required).toBe(false);
+  expect(region.closest('label')?.textContent).toBe('State/Province (optional)');
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shippingAddress: getShippingContact({ ...details, region: '' }, 'GB'),
+  }), 'auth-token');
+});
+
+it('shows fast or standard arrival estimates by destination when a quote is available', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-19T22:00:00Z'));
+  try {
+    await renderOrder();
+    const summary = container.querySelector('.checkout-summary-benefits')!;
+    const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+    const selectCountry = (value: string) => act(async () => {
+      country.value = value;
+      country.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const summaryText = () => summary.textContent?.replaceAll(/\s/g, ' ').trim();
+
+    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7 with fast shipping');
+    await selectCountry('GB');
+    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5 with fast shipping');
+    await selectCountry('CN');
+    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2 with fast shipping');
+    await selectCountry('AR');
+    expect(summaryText()).toBe('Estimated arrival Dec 10 – 22');
+    await selectCountry('AQ');
+    expect(summaryText()).toBe('Delivery estimate unavailable for this destination');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('retains country and optional apartment details when editing after payment', async () => {
   vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs_test', client_secret: 'secret' });
   await renderOrder();
   act(() => Object.entries({ ...details, line2: 'Suite 2' }).forEach(([name, value]) => fill(name, value)));
-  const country = container.querySelector('select')!;
+  const country = container.querySelector('select[name="country"]')!;
   await act(async () => { country.value = 'CA'; country.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container.textContent).toContain('State/Province');
   await submitContact();
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
-  expect(container.querySelector('select')!.value).toBe('CA');
+  expect(container.querySelector('select[name="country"]')!.value).toBe('CA');
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.value).toBe('Suite 2');
   expect(posthog.capture).toHaveBeenCalledWith('order_shipping_country_changed', expect.objectContaining({ generation_id: 'g', country: 'CA' }));
 });
@@ -170,7 +240,7 @@ it('shows a useful empty checkout when no model is selected', async () => {
 it('recovers a quote when a model is restored without pricing', async () => {
   const fetchPrice = vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   await renderOrder({ generation_id: 'g' });
-  expect(fetchPrice).toHaveBeenCalledWith('g', 'auth-token');
+  expect(fetchPrice).toHaveBeenCalledWith('g', 'auth-token', 'US', 1);
   expect(container.textContent).toContain('$50.00');
 });
 
@@ -196,9 +266,16 @@ it('progresses contact → payment, sends auth, retains details when editing, an
   expect(container.querySelector('#checkout-step-2')!.hasAttribute('hidden')).toBe(false);
   const storage = localStorage.getItem('orderState')!;
   expect(storage).not.toContain(details.email); expect(storage).not.toContain(details.line1); expect(storage).not.toContain('secret');
+  const terms = container.querySelector<HTMLInputElement>('.checkout-consent input')!;
+  act(() => terms.click());
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
   expect(container.querySelector<HTMLInputElement>('[name="email"]')!.value).toBe(details.email);
-  expect(mocks.destroy).toHaveBeenCalled();
+  expect(mocks.destroy).not.toHaveBeenCalled();
+  await submitContact();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(mocks.mount).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.checkout-consent input')).toBe(terms);
+  expect(terms.checked).toBe(true);
   expect(posthog.capture).toHaveBeenCalledWith('order_step_changed', expect.objectContaining({ step: 'Contact & delivery', direction: 'back' }));
 });
 
@@ -231,6 +308,7 @@ it('provides recovery when Stripe fails to initialize', async () => {
 });
 
 it('keeps contact details and fails on the page when payment configuration is missing', async () => {
+  vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', checkout_url: 'https://checkout.stripe.com/c/pay/cs' });
   await renderOrder();
@@ -288,7 +366,7 @@ it('restores the selected model and price when returning from hosted checkout', 
 });
 
 it('updates the displayed total from the authoritative checkout quote', async () => {
-  vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs_test', client_secret: 'secret', price_data: { ...quote, total_price: 60 } });
+  vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs_test', client_secret: 'secret', price_data: { ...quote, total_price: 60, order_pricing: orderPricing(6000) } });
   await renderOrder();
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
   await submitContact();
@@ -297,17 +375,19 @@ it('updates the displayed total from the authoritative checkout quote', async ()
 });
 
 
-it('orders card, Apple Pay, PayPal, Google Pay and marks unconfigured PayPal unavailable', async () => {
+it('offers working wallet choices with a valid Stripe layout and omits unconfigured PayPal', async () => {
   await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
   const options = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-  ['Card payment', 'Apple Pay', 'PayPal', 'Google Pay'].forEach((name, index) => expect(options[index].textContent).toContain(name));
+  ['Card payment', 'Apple Pay', 'Google Pay'].forEach((name, index) => expect(options[index].textContent).toContain(name));
   expect(container.querySelector('.checkout-wallet-payment')!.hasAttribute('hidden')).toBe(false);
   expect(container.querySelector('.checkout-wallet-payment > div')!.hasAttribute('hidden')).toBe(false);
-  expect(options[2].disabled).toBe(true);
-  expect(container.textContent).toContain('PayPal is not available yet.');
+  expect(options[1].disabled).toBe(false); expect(options[2].disabled).toBe(false);
+  expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ buttonType: { applePay: 'buy', googlePay: 'pay' } }));
+  expect(container.textContent).not.toContain('PayPal');
+  expect(container.querySelector('[aria-label="Back to contact and delivery"]')).not.toBeNull();
   await click('Apple Pay');
   expect(options[1].getAttribute('aria-checked')).toBe('true');
-  expect(mocks.walletUpdate).toHaveBeenCalledWith(expect.objectContaining({ paymentMethods: expect.objectContaining({ applePay: 'always', googlePay: 'never' }) }));
+  expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ paymentMethods: expect.objectContaining({ applePay: 'always', googlePay: 'never' }) }));
   expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.hidden).toBe(true);
   expect(container.querySelector('.checkout-payment-element')!.hasAttribute('hidden')).toBe(true);
 });
@@ -316,21 +396,66 @@ it('keeps unavailable wallets disabled without blocking card payment', async () 
   await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
   act(() => mocks.walletEvents.loaderror?.());
   const options = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-  expect(options[1].disabled).toBe(true); expect(options[3].disabled).toBe(true);
+  expect(options[1].disabled).toBe(true); expect(options[2].disabled).toBe(true);
   act(() => container.querySelector<HTMLInputElement>('.checkout-consent input[type="checkbox"]')!.click());
   expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+  expect(container.textContent).toContain('Wallet payment could not load.');
+});
+
+it('updates delayed wallet availability and preserves the other wallet when switching methods', async () => {
+  mocks.walletMount.mockImplementation(() => {});
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  expect(container.textContent).toContain('Checking wallet availability…');
+  act(() => mocks.walletEvents.ready?.({}));
+  act(() => mocks.walletEvents.availablepaymentmethodschange?.({ paymentMethods: { applePay: { available: true }, googlePay: { available: true } } }));
+  const options = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  expect(options[1].disabled).toBe(false); expect(options[2].disabled).toBe(false);
+  // A late legacy ready event must not overwrite the current eligibility result.
+  act(() => mocks.walletEvents.ready?.({}));
+  expect(options[1].disabled).toBe(false);
+  const oldAvailability = mocks.walletEvents.availablepaymentmethodschange;
+  await click('Apple Pay');
+  expect(mocks.walletDestroy).toHaveBeenCalledOnce();
+  act(() => oldAvailability?.({ paymentMethods: undefined }));
+  expect(options[1].disabled).toBe(false); expect(options[2].disabled).toBe(false);
+  act(() => mocks.walletEvents.availablepaymentmethodschange?.({ paymentMethods: { applePay: { available: true }, googlePay: { available: false } } }));
+  expect(options[2].disabled).toBe(false);
+  await click('Google Pay');
+  act(() => mocks.walletEvents.availablepaymentmethodschange?.({ paymentMethods: undefined }));
+  expect(options[1].disabled).toBe(false); expect(options[2].disabled).toBe(false);
+  act(() => mocks.walletEvents.availablepaymentmethodschange?.({ paymentMethods: { applePay: { available: false }, googlePay: { available: true } } }));
+  expect(options[1].disabled).toBe(false);
+  await click('Card payment');
+  expect(mocks.walletCreate).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethods: expect.objectContaining({ applePay: 'always', googlePay: 'always' }) }));
+  act(() => mocks.walletEvents.availablepaymentmethodschange?.({ paymentMethods: undefined }));
+  expect(options[1].disabled).toBe(true); expect(options[2].disabled).toBe(true);
+});
+
+it('keeps card checkout usable when wallet initialization throws', async () => {
+  mocks.walletCreate.mockImplementation(() => { throw new Error('Wallet initialization failed'); });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  expect(container.textContent).toContain('Wallet payment could not load.');
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input[type="checkbox"]')!.click());
+  expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+  expect(posthog.capture).toHaveBeenCalledWith('order_checkout_error', expect.objectContaining({ stage: 'wallet_load' }));
 });
 
 it('confirms a wallet with the same checkout session, shipping and terms gate', async () => {
   mocks.confirm.mockResolvedValue({ type: 'error', error: { message: 'Please retry.', code: 'paymentFailed' } });
   await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="CA" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
   await click('Google Pay');
+  const walletMount = container.querySelector<HTMLElement>('.checkout-wallet-payment > div')!;
+  expect(walletMount.inert).toBe(true);
+  expect(walletMount.classList.contains('is-inactive')).toBe(false);
+  expect(walletMount.classList.contains('checkout-wallet-disabled')).toBe(true);
   const resolve = vi.fn();
   act(() => mocks.walletEvents.click?.({ resolve }));
   expect(resolve).not.toHaveBeenCalled();
   await act(async () => mocks.walletEvents.confirm?.({ expressPaymentType: 'google_pay' }));
   expect(mocks.confirm).not.toHaveBeenCalled();
   act(() => container.querySelector<HTMLInputElement>('.checkout-consent input[type="checkbox"]')!.click());
+  expect(walletMount.inert).toBe(false);
+  expect(walletMount.classList.contains('checkout-wallet-disabled')).toBe(false);
   act(() => mocks.walletEvents.click?.({ resolve })); expect(resolve).toHaveBeenCalledOnce();
   const walletEvent = { expressPaymentType: 'google_pay' };
   await act(async () => mocks.walletEvents.confirm?.(walletEvent));
@@ -346,7 +471,7 @@ it('matches Brickwith address order and optional fields without collecting a pho
     'email', 'firstName', 'lastName', 'country', 'line1', 'line2', 'region', 'city', 'postalCode', 'shipInstructionsPostcard',
   ]);
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.required).toBe(false);
-  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(true);
   expect(container.querySelector('input[type="tel"], input[name="phone"]')).toBeNull();
   expect(form.textContent).not.toMatch(/phone/i);
 });
@@ -394,11 +519,44 @@ it('uses the restored generation’s name and render in the postcard rather than
 });
 
 
+it('requires the recipient customs ID only for Argentina and links to the official lookup', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs-argentina', client_secret: 'secret', shipping_address_provided: true, argentina_tax_id_saved: true,
+  });
+  await renderOrder();
+  const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
+  const changeCountry = (country: string) => act(async () => {
+    select.value = country;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(container.querySelector('[name="argentinaTaxId"]')).toBeNull();
+  await changeCountry('AR');
+  const input = container.querySelector<HTMLInputElement>('[name="argentinaTaxId"]')!;
+  expect(input.required).toBe(true);
+  expect(input.classList.contains('ph-no-capture')).toBe(true);
+  const info = container.querySelector<HTMLButtonElement>('[aria-controls="checkout-tax-id-help"]')!;
+  await act(async () => info.click());
+  expect(info.getAttribute('aria-expanded')).toBe('true');
+  expect(container.querySelector('#checkout-tax-id-help a')?.getAttribute('href')).toBe('https://www.argentina.gob.ar/descarga-constancia-cuil');
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  act(() => fill('argentinaTaxId', '20-12345678-6'));
+  expect(input.checkValidity()).toBe(true);
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    shippingAddress: getShippingContact(details, 'AR'), argentinaTaxId: '20123456786',
+  }), 'auth-token');
+  expect(localStorage.getItem('orderState')).not.toContain('12345678');
+  expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain('12345678');
+});
+
 it('offers every verified Brickwith country and sends the selected address to checkout', async () => {
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret', shipping_address_provided: true });
   await renderOrder();
   const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
-  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent }))).toEqual(shippingCountries);
+  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent })))
+    .toEqual(shippingCountries.map(({ code, name }) => ({ code, name })));
   expect(select.options).toHaveLength(249);
   await act(async () => { select.value = 'CX'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
@@ -407,4 +565,217 @@ it('offers every verified Brickwith country and sends the selected address to ch
   act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
   await act(async () => container.querySelector('#checkout-step-2 form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(mocks.confirm).toHaveBeenCalledWith({ email: details.email, redirect: 'if_required' });
+});
+
+const renderPromoCheckout = async () => {
+  const onTotalChange = vi.fn();
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} onTotalChange={onTotalChange} />));
+  act(() => {
+    const input = container.querySelector('#order-promo')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, ' LINKEDIN ');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  return onTotalChange;
+};
+it('applies and removes a Stripe-validated promo and updates the displayed total', async () => {
+  mocks.applyPromotionCode.mockResolvedValue({ type: 'success', session: { total: { total: { minorUnitsAmount: 2000 } } } });
+  mocks.removePromotionCode.mockResolvedValue({ type: 'success', session: { total: { total: { minorUnitsAmount: 2500 } } } });
+  const onTotalChange = await renderPromoCheckout();
+  await click('Apply');
+  expect(mocks.applyPromotionCode).toHaveBeenCalledWith('LINKEDIN');
+  expect(container.textContent).toContain('Pay $20.00');
+  expect(onTotalChange).toHaveBeenLastCalledWith(2000);
+  expect(posthog.capture).toHaveBeenCalledWith('order_promo_applied', expect.objectContaining({ total_cents: 2000 }));
+  await click('Remove');
+  expect(mocks.removePromotionCode).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain('Pay $25.00');
+  expect(onTotalChange).toHaveBeenLastCalledWith(2500);
+});
+it.each(['invalid', 'network'])('preserves the total and allows retry after a %s promo error', async failure => {
+  if (failure === 'network') mocks.applyPromotionCode.mockRejectedValue(new Error('offline'));
+  else mocks.applyPromotionCode.mockResolvedValue({ type: 'error', error: { message: 'Invalid promotion code.' } });
+  await renderPromoCheckout();
+  await click('Apply');
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(container.textContent).toContain('Pay $25.00');
+  expect((container.querySelector('#order-promo') as HTMLInputElement).disabled).toBe(false);
+});
+it('blocks card and wallet confirmation while a promotion is changing', async () => {
+  let finish: (value: unknown) => void = () => {};
+  mocks.applyPromotionCode.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  await renderPromoCheckout();
+  act(() => (container.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
+  await click('Apply');
+  await act(async () => {
+    container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await mocks.walletEvents.confirm?.({ expressPaymentType: 'google_pay' });
+  });
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  await act(async () => finish({ type: 'success', session: { total: { total: { minorUnitsAmount: 2000 } } } }));
+});
+
+it.each([10,20])('keeps the server-quoted %s percent savings when a promo is applied and removed', async percent => {
+  const memberQuote = { ...quote, order_pricing: orderPricing(4600, 600, 1000, 'US', percent) };
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue(memberQuote as never);
+  vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs_member', client_secret: 'secret', price_data: memberQuote,
+  });
+  mocks.applyPromotionCode.mockResolvedValue({ type: 'success', session: { total: { total: { minorUnitsAmount: 3800 } } } });
+  mocks.removePromotionCode.mockResolvedValue({ type: 'success', session: { total: { total: { minorUnitsAmount: 4600 } } } });
+  await renderOrder();
+  expect(container.querySelector('.checkout-total del')?.textContent).toBe('$56.00');
+  expect(container.querySelector('.checkout-member-badge')).toBeNull();
+  expect(container.querySelector('.checkout-member-discount dt')?.textContent).toBe(`${percent}% subscriber discount`);
+  expect(container.querySelector('.checkout-member-discount dd')?.textContent).toBe('−$10.00');
+  expect(container.querySelector('.checkout-member-discount')?.previousElementSibling?.textContent).toContain('LEGO® compatible bricks');
+  expect(container.querySelector('#checkout-price-breakdown .checkout-member-badge')).toBeNull();
+  expect(container.querySelector('.checkout-member-discount')?.textContent).toContain('−$10.00');
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  act(() => {
+    const input = container.querySelector('#order-promo')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'LINKEDIN');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click('Apply');
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$38.00');
+  expect(container.textContent).toContain('Promo discount−$8.00');
+  expect(container.querySelector('.checkout-member-discount')?.textContent).toContain('−$10.00');
+  await click('Remove');
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$46.00');
+  expect(container.querySelector('.checkout-total del')?.textContent).toBe('$56.00');
+  expect(container.querySelector('.checkout-member-discount')?.textContent).toContain('−$10.00');
+});
+
+it('refreshes country shipping and ignores an older request that finishes later', async () => {
+  let finishOlder: (value: unknown) => void = () => {};
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValueOnce(quote as never)
+    .mockImplementationOnce(() => new Promise(resolve => { finishOlder = resolve; }) as never)
+    .mockResolvedValueOnce({ ...quote, order_pricing: orderPricing(5500, 1080, 0, 'PL') } as never);
+  await renderOrder();
+  const country = container.querySelector('select[name="country"]') as HTMLSelectElement;
+  await act(async () => { country.value = 'GB'; country.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(container.querySelector<HTMLButtonElement>('#checkout-step-1 button[type="submit"]')?.disabled).toBe(true);
+  await act(async () => { country.value = 'PL'; country.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('g', 'auth-token', 'PL', 1);
+  await act(async () => finishOlder({ ...quote, order_pricing: orderPricing(4900, 480, 0, 'GB') }));
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$55.00');
+  expect(country.value).toBe('PL');
+});
+
+it.each([['builder', 299, '2.99'], ['creator', 1999, '19.99']] as const)('confirms %s using the session customer email, without shipping or a promo form', async (plan, cents, price) => {
+  mocks.confirm.mockResolvedValue({ type: 'error', error: { message: 'Your card was declined.', code: 'paymentFailed' } });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_plan', client_secret: 'secret' }} publishableKey="pk_test_example"
+    subscriptionPlan={plan} email="builder@example.test" totalCents={cents} onBack={vi.fn()} onRetry={vi.fn()} />));
+  expect(container.textContent).toContain(`Subscribe · $${price} / month`);
+  expect(container.textContent).not.toContain('Renews monthly until canceled');
+  expect(container.querySelector('#order-promo')).toBeNull();
+  expect(container.querySelector('.checkout-back')).toBeNull();
+  expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ buttonType: { applePay: 'subscribe', googlePay: 'subscribe' } }));
+  await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(mocks.confirm).toHaveBeenCalledWith({ redirect: 'if_required' });
+  const walletEvent = { paymentFailed: vi.fn() };
+  await act(async () => mocks.walletEvents.confirm(walletEvent));
+  expect(mocks.confirm).toHaveBeenLastCalledWith({ redirect: 'if_required', expressCheckoutConfirmEvent: walletEvent });
+  expect(container.textContent).toContain('Your card was declined.');
+  expect(posthog.capture).toHaveBeenCalledWith('plan_checkout_clicked', expect.objectContaining({ plan_key: plan, total_cents: cents }));
+});
+
+it('requotes quantities, retains delivery, and sends the selected number to payment', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret' });
+  await renderOrder();
+  act(() => Object.entries({ ...details, firstName: 'Jake' }).forEach(([name, value]) => fill(name, value)));
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, total_parts: 720, order_pricing: orderPricing(14000) } as never);
+  await act(async () => {
+    const select = container.querySelector('[aria-label="Model quantity"]') as HTMLSelectElement;
+    select.value = '3';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('g', 'auth-token', 'US', 3);
+  expect(container.querySelector<HTMLInputElement>('[name="firstName"]')?.value).toBe('Jake');
+  expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('720 pieces');
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$140.00');
+  expect(JSON.parse(localStorage.getItem('orderState')!).quantity).toBe(3);
+  expect(posthog.capture).toHaveBeenCalledWith('order_quantity_changed', { generation_id: 'g', quantity: 3 });
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ quantity: 3, priceCents: 14000 }), 'auth-token');
+  expect(container.querySelector<HTMLSelectElement>('[aria-label="Model quantity"]')?.disabled).toBe(true);
+});
+
+it('restores the selected quantity when reloading a model link', async () => {
+  localStorage.setItem('orderState', JSON.stringify({ generation_id: 'saved-model', quantity: 4 }));
+  await act(async () => root.render(<MemoryRouter initialEntries={['/order?id=saved-model']}><OrderKit /></MemoryRouter>));
+  expect(container.querySelector<HTMLSelectElement>('[aria-label="Model quantity"]')?.value).toBe('4');
+  expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('saved-model', 'auth-token', 'US', 4);
+});
+
+it('confirms one-time credits inline without subscription, shipping or product promos', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
+  mocks.confirm.mockResolvedValue({ type: 'success' });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_credit', client_secret: 'secret' }} publishableKey="pk_test_example"
+    creditPurchase email="buyer@example.test" totalCents={1000} onBack={vi.fn()} onRetry={vi.fn()} />));
+  expect(container.textContent).toContain('Pay $10.00');
+  expect(container.querySelector('#order-promo')).toBeNull();
+  expect(container.querySelector('.checkout-back')).toBeNull();
+  expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ buttonType: { applePay: 'buy', googlePay: 'pay' } }));
+  await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(mocks.confirm).toHaveBeenCalledWith({ email: 'buyer@example.test', redirect: 'if_required' });
+  expect(assign).toHaveBeenCalledWith('/billing?checkout=success&session_id=cs_credit');
+});
+
+
+it('replaces the payment session only when delivery changes and explains the reset', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValueOnce({ session_id: 'old', client_secret: 'old-secret' })
+    .mockResolvedValueOnce({ session_id: 'new', client_secret: 'new-secret' });
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
+  act(() => fill('line1', '456 New Street'));
+  await submitContact();
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.lastCall![0].shippingAddress?.address.line1).toBe('456 New Street');
+  expect(mocks.destroy).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain('Your order or delivery details changed');
+});
+
+it.each(['order', 'plan', 'credit'])('records sanitized %s confirmation exceptions with session context', async (kind) => {
+  mocks.confirm.mockRejectedValueOnce(new Error('Network request failed for test@example.com cs_live_private_secret_123'));
+  const customer = kind === 'plan' ? { subscriptionPlan: 'builder' as const, email: details.email }
+    : kind === 'credit' ? { creditPurchase: true as const, email: details.email } : { details, country: 'US' };
+  await act(async () => root.render(<CheckoutPayment {...customer} session={{ session_id: 'cs_session', client_secret: 'cs_live_private_secret_123' }} publishableKey="pk_test_example" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(posthog.capture).toHaveBeenCalledWith(`${kind}_checkout_error`, expect.objectContaining({
+    stage: 'confirm', error_type: 'Error', error_message: 'Network request failed for [redacted] [redacted]',
+    checkout_session_id: 'cs_session', payment_complete: false,
+  }));
+});
+
+it('records Stripe validation errors even when Stripe provides no code', async () => {
+  mocks.confirm.mockResolvedValue({ type: 'error', error: { type: 'validation_error', message: 'Your card number is incomplete.' } });
+  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs', client_secret: 'secret' }} publishableKey="pk_test_example" details={details} country="US" totalCents={2500} onBack={vi.fn()} onRetry={vi.fn()} />));
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(posthog.capture).toHaveBeenCalledWith('order_checkout_error', expect.objectContaining({
+    stage: 'confirm', error_message: 'Your card number is incomplete.', error_type: 'validation_error', checkout_session_id: 'cs',
+  }));
+});
+
+
+it('retries a broken payment session even when delivery is unchanged', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockResolvedValueOnce({ session_id: 'old', client_secret: 'old-secret' })
+    .mockResolvedValueOnce({ session_id: 'retry', client_secret: 'retry-secret' });
+  mocks.loadStripe.mockRejectedValueOnce(new Error('Offline'));
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  await click('Try again');
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(container.textContent).toContain('Payment has been restarted');
 });

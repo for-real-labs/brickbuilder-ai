@@ -10,13 +10,13 @@ import { GIFT_PROMPT_SUGGESTION, IMAGE_PROMPT_SUGGESTION, PROMPT_EXAMPLES } from
 import { buddyPromptSuggestion } from '../src/utils/buddyPromptSuggestion';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ state: null }), useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ session: null, loading: false }) }));
 vi.mock('../src/hooks/useGenerationActivity', async () => ({
   ...await vi.importActual('../src/hooks/useGenerationActivity'),
   useGenerationActivity: () => ({ generations: [], trackGeneration: vi.fn(), dismissGeneration: vi.fn() }),
 }));
-vi.mock('../src/services/localProvidersApi', () => ({ isLocalDevelopment: () => false }));
+vi.mock('../src/services/localProvidersApi', () => ({ isLocalDevelopment: () => true, LocalProvidersApiService: { getProviderStatus: async () => ({ cli_connected: true }) } }));
 vi.mock('../src/services/getGenerationStatsApi', () => ({ GetGenerationStatsApiService: { getGenerationStats: async () => ({ generation_count: 0, brick_count: 0 }) } }));
 vi.mock('../src/services/getCommunityGenerationsApi', () => ({ GetCommunityGenerationsApiService: { getCommunityGenerations: async () => ({ generations: [] }) } }));
 vi.mock('../src/components/FallingBricks', () => ({ default: () => null }));
@@ -66,6 +66,19 @@ it.each([
   expect(container.querySelectorAll('.pet-chat-message:not(.pet-chat-message--user)')).toHaveLength(1);
   expect(input().value).toBe('');
   expect(Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).some(button => button.textContent === 'Go back')).toBe(true);
+});
+
+it('submits the excavator brief and cab answer to Nova together', async () => {
+  vi.mocked(BuildBuddyApi.classify)
+    .mockResolvedValueOnce({ intent: 'clarify', confidence: 1 })
+    .mockResolvedValueOnce({ intent: 'continue_build', confidence: 1 });
+  vi.mocked(BuildBuddyApi.reply).mockResolvedValueOnce('Which side should the cab be on?');
+  await act(async () => root.render(<LandingPage />));
+  type('A yellow tracked excavator'); await submit();
+  type('Left'); await submit();
+  expect(NovaToBricksApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    prompt: 'A yellow tracked excavator\n\nWhich side should the cab be on?\n\nLeft',
+  }), undefined);
 });
 
 it('returns a casual chat to the welcome dialogue without starting a build', async () => {
@@ -128,7 +141,7 @@ it('docks the dialogue after user input while hiding the restored headline and s
   const dialogue = container.querySelector('.landing-model-conversation')!;
   expect(page.classList.contains('landing-page--conversation-started')).toBe(false);
   expect(container.querySelector('.landing-page-intro')?.getAttribute('aria-hidden')).toBe('false');
-  expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO');
+  expect(container.querySelector('h1')?.textContent).toBe('The Easiest Way to Make LEGO®');
   act(() => input().focus());
   await submit();
   expect(page.classList.contains('landing-page--conversation-started')).toBe(false);

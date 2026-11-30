@@ -1,4 +1,6 @@
 import { authenticatedApiFetch } from './apiFetch';
+import { getInstructionKey } from '../utils/instructionLinks';
+import type { InProcessAgent } from '../utils/buildingAgents';
 // API Configuration
 const API_MODE = import.meta.env.VITE_API_MODE || 'local';
 const LOCAL_API_URL = import.meta.env.VITE_LOCAL_API_URL || 'http://127.0.0.1:8002';
@@ -28,7 +30,9 @@ export interface GetGenerationResponse {
   model_generation_id?: string;
   version?: number;
   endpoint?: string;
+  building_agent?: InProcessAgent | null;
   orderable?: boolean;
+  max_parts?: number | null;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
   generation_id: string;
@@ -63,6 +67,10 @@ export interface CompletedGeneration {
   problematic_xyzrgb_url: string | null;
 }
 
+export class GenerationNotFoundError extends Error {
+  constructor() { super('This model is unavailable.'); }
+}
+
 export class GetGenerationApiService {
   static async cancelGeneration(generationId: string): Promise<void> {
     let response: Response;
@@ -83,17 +91,20 @@ export class GetGenerationApiService {
    */
   static async getGeneration(generationId: string, signal?: AbortSignal): Promise<GetGenerationResponse> {
     const url = `${API_BASE_URL}/generation/${generationId}`;
+    const instructionKey = getInstructionKey(generationId);
 
     try {
       const response = await authenticatedApiFetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          ...(instructionKey ? { 'X-Instruction-Key': instructionKey } : {}),
         },
         signal,
       });
 
       if (!response.ok) {
+        if (response.status === 404) throw new GenerationNotFoundError();
         const errorText = await response.text();
         throw new Error(`API request failed: ${response.status} ${response.statusText}. ${errorText}`);
       }
@@ -120,13 +131,13 @@ export class GetGenerationApiService {
    * @param generationId - The generation ID to poll
    * @param onStatusUpdate - Optional callback for status updates (for showing preview images)
    * @param pollInterval - Time between polls in ms (default: 2500ms)
-   * @param maxAttempts - Maximum number of poll attempts (default: 120 = 5 minutes at 2.5s intervals)
+   * @param maxAttempts - Maximum number of poll attempts (default: unlimited; only server status determines failure)
    */
   static async pollUntilComplete(
     generationId: string,
     onStatusUpdate?: (response: GetGenerationResponse) => void,
     pollInterval: number = 2500,
-    maxAttempts: number = 120,
+    maxAttempts: number = Infinity,
     signal?: AbortSignal
   ): Promise<CompletedGeneration> {
     let attempts = 0;
@@ -135,7 +146,15 @@ export class GetGenerationApiService {
       if (signal?.aborted) {
         throw new DOMException('Polling aborted', 'AbortError');
       }
-      const response = await this.getGeneration(generationId, signal);
+      let response: GetGenerationResponse | undefined;
+      try {
+        response = await this.getGeneration(generationId, signal);
+      } catch (error) {
+        if (signal?.aborted) throw new DOMException('Polling aborted', 'AbortError');
+        // Losing a status request does not mean the background build failed.
+        // Retry through temporary network errors, token refreshes, and tab suspension.
+      }
+      if (response) {
       
       if (signal?.aborted) throw new DOMException('Polling aborted', 'AbortError');
       // Call status update callback if provided
@@ -167,6 +186,7 @@ export class GetGenerationApiService {
         throw new DOMException('Generation cancelled', 'AbortError');
       }
 
+      }
       // Still processing, wait and try again
       await new Promise<void>((resolve, reject) => {
         const onAbort = () => {

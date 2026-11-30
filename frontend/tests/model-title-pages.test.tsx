@@ -1,3 +1,4 @@
+import { orderPricing } from './fixtures/orderPricing';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -207,6 +208,72 @@ it('shows image-free history on dashboard cards and opens the selected revision 
   expect(container.querySelector('output')?.textContent).toBe('/?id=old&exact=1');
 });
 
+it('confirms dashboard restore and both delete scopes', async () => {
+  const original = { ...revisionHistory[0], id: 'shared-original', generation_id: 'shared-original',
+    version: 0, is_fork_source: true };
+  const history = vi.spyOn(GetGenerationsByImageApiService, 'getGenerationsByImage')
+    .mockResolvedValue({ generations: [...revisionHistory, original], total_count: 3 });
+  const remove = vi.spyOn(GetGenerationsByImageApiService, 'deleteGeneration')
+    .mockRejectedValueOnce(new Error('Try again.'))
+    .mockResolvedValueOnce('old')
+    .mockResolvedValueOnce(null);
+  const restore = vi.spyOn(GetGenerationsByImageApiService, 'restoreVersion').mockResolvedValue('restored');
+  const modelsChanged = vi.fn();
+  const getButton = (name: string, parent: ParentNode = container) =>
+    [...parent.querySelectorAll('button')].find(button => button.textContent?.trim() === name)!;
+  const Location = () => { const location = useLocation(); return <output data-fork-id={location.state?.forkHistoryId}>{location.pathname}{location.search}</output>; };
+  try {
+    await act(async () => root.render(<MemoryRouter><GenerationCard
+      g={{ id: 'g', generation_id: 'root', version: 7, prompt: 'Rover', user_id: 'owner', user_type: 'authenticated',
+        status: 'completed', endpoint: 'llmToBricks', created_at: '2026-09-30', detail_level: 30 }}
+      onView={vi.fn()} onModelsChanged={modelsChanged} authToken="token"
+    /><Location /></MemoryRouter>));
+    const dialog = container.querySelector('dialog')!;
+    Object.defineProperties(dialog, {
+      showModal: { value: () => { dialog.open = true; } },
+      close: { value: () => { dialog.open = false; } },
+    });
+    await act(async () => getButton('View Edits').click());
+    const originalLabel = [...container.querySelectorAll('span')].find(span => span.textContent === 'Original model')!;
+    const originalRow = originalLabel.closest('.rounded-lg.border.p-3')!;
+    expect(originalRow.querySelectorAll('button')).toHaveLength(1);
+    await act(async () => getButton('View Model', originalRow).click());
+    expect(container.querySelector('output')?.textContent).toBe('/?id=shared-original&exact=1');
+    expect(container.querySelector('output')?.getAttribute('data-fork-id')).toBe('g');
+    expect([...container.querySelectorAll('button')].filter(button => button.textContent?.includes('Restore this version'))).toHaveLength(1);
+    act(() => getButton('Restore this version').click());
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('h2')?.textContent).toBe('Restore version 3?');
+    act(() => getButton('Cancel', dialog).click());
+    expect(restore).not.toHaveBeenCalled();
+    act(() => getButton('Restore this version').click());
+    await act(async () => getButton('Restore version', dialog).click());
+    expect(restore).toHaveBeenCalledWith('old', expect.any(String), 'token');
+    expect(modelsChanged).toHaveBeenCalledTimes(1);
+
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Delete version 7"]')!.click());
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('h2')?.textContent).toBe('Delete version 7?');
+    act(() => getButton('Cancel', dialog).click());
+    expect(dialog.open).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Delete version 7"]')!.click());
+    await act(async () => getButton('Delete version', dialog).click());
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe('Try again.');
+    await act(async () => getButton('Delete version', dialog).click());
+    expect(remove).toHaveBeenLastCalledWith('g', 'version', 'token');
+    expect(modelsChanged).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[aria-label="Delete version 7"]')).toBeNull();
+
+    act(() => getButton('Delete model').click());
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('h2')?.textContent).toBe('Delete model?');
+    await act(async () => getButton('Delete model', dialog).click());
+    expect(remove).toHaveBeenLastCalledWith('g', 'model', 'token');
+    expect(modelsChanged).toHaveBeenCalledTimes(3);
+  } finally { history.mockRestore(); remove.mockRestore(); restore.mockRestore(); }
+});
+
 it('opens the earlier completed version after cancellation without a stored source link', async () => {
   vi.mocked(GetGenerationApiService.getGeneration).mockImplementation(async id => (
     id === 'g' ? {generation_id: 'g', model_generation_id: 'root', version: 4,
@@ -269,6 +336,20 @@ const pendingDashboardEdit = {
   previous_completed_generation_id: 'completed-v2',
   previous_completed_preview_image_url: '/completed-v2.png',
 };
+
+it.each([
+  { name: '  Brick Space Shuttle  ', title: 'Brick Space Shuttle' },
+  { name: undefined, title: 'Untitled Model' },
+  { name: null, title: 'Untitled Model' },
+  { name: '   ', title: 'Untitled Model' },
+])('uses $title on dashboard cards when the saved name is $name', async ({ name, title }) => {
+  await act(async () => root.render(<MemoryRouter><GenerationCard
+    g={{ ...pendingDashboardEdit, status: 'completed', name }} onView={vi.fn()}
+  /></MemoryRouter>));
+  expect(container.querySelector('h3')?.textContent).toBe(title);
+  expect(container.querySelector('img')?.getAttribute('alt')).toBe(title);
+  expect(container.textContent).not.toContain(pendingDashboardEdit.prompt);
+});
 
 it.each(['queued', 'started', 'processing', 'ldr_processing', 'resizing'])(
   'keeps the completed preview and model actions available during %s', async status => {
@@ -381,7 +462,7 @@ function mockPendingEdit() {
   vi.mocked(GetGenerationApiService.getGeneration).mockImplementation(async id =>
     (id === 'old' ? completedEditSource : pendingEdit) as never);
   vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue({
-    generation_id: 'old', total_price: 60, total_parts: 120, total_weight: 0.2,
+    generation_id: 'old', total_price: 60, order_pricing: orderPricing(6000), total_parts: 120, total_weight: 0.2,
     currency: 'USD', parts_breakdown: [],
   } as never);
   vi.spyOn(LlmToBricksApiService, 'watchOutput').mockImplementation(async (_id, onOutput, signal) => {
@@ -402,19 +483,9 @@ it.each([true, false])('offers the shared email flow on an initial generation, s
   } as never);
   vi.spyOn(GetGenerationApiService, 'pollUntilComplete').mockImplementation(() => new Promise(() => {}));
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=new-build']}><GeneratedModel /></MemoryRouter>));
-  const notify = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Yes, email me')!;
-  expect(notify).toBeTruthy();
-  expect(GenerationEmailApi.status).toHaveBeenCalledWith('new-build', expect.any(AbortSignal));
-  await act(async () => notify.click());
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
-  const conversation = container.querySelector('.pet-notification-conversation')!;
-  if (signedIn) {
-    expect(GenerationEmailApi.subscribe).toHaveBeenCalledWith('new-build', undefined);
-    expect(conversation.textContent).toContain('builder@example.com');
-  } else {
-    expect(conversation.querySelector('input[type="email"]')).not.toBeNull();
-    expect(GenerationEmailApi.subscribe).not.toHaveBeenCalled();
-  }
+  expect(container.textContent).toContain("You will receive an email when it's ready. You can safely leave this window");
+  expect(GenerationEmailApi.subscribe).not.toHaveBeenCalled();
+  expect(container.querySelector('.pet-notification-conversation input')).toBeNull();
 });
 
 it('restores the edit notification and its recipient when returning to the model page', async () => {
@@ -422,10 +493,10 @@ it('restores the edit notification and its recipient when returning to the model
   vi.mocked(GenerationEmailApi.status).mockResolvedValue({subscribed: true, email: 'edit-recipient@example.com'});
   vi.spyOn(GetGenerationApiService, 'pollUntilComplete').mockImplementation(() => new Promise(() => {}));
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=g']}><GeneratedModel /></MemoryRouter>));
-  expect(GenerationEmailApi.status).toHaveBeenCalledWith('g', expect.any(AbortSignal));
+  expect(GenerationEmailApi.status).not.toHaveBeenCalled();
   expect(GenerationEmailApi.status).not.toHaveBeenCalledWith('old', expect.anything());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  expect(container.querySelector('figure .pet-notification-conversation')?.textContent).toContain('I’ll email edit-recipient@example.com');
+  expect(container.querySelector('figure .pet-notification-conversation')?.textContent).toContain("You will receive an email when it's ready.");
   expect(GenerationEmailApi.subscribe).not.toHaveBeenCalled();
 });
 
@@ -472,17 +543,8 @@ it('keeps the mounted viewer when submitting an edit and while the edit request 
   expect(container.querySelector('[data-testid="viewer"]')).toBe(viewer);
   expect(container.textContent).toContain('I’m shrinking the Pepsi can…');
   expect(container.textContent).not.toContain('Continue browsing');
-  expect(container.textContent).toContain('Want an email when it’s ready?');
-  const notify = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Yes, email me')!;
-  act(() => notify.click());
-  act(() => {
-    const input = container.querySelector('.pet-notification-conversation input')!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'builder@example.com');
-    input.dispatchEvent(new Event('input', {bubbles: true}));
-  });
-  await act(async () => Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Notify me')!.click());
-  expect(GenerationEmailApi.subscribe).toHaveBeenCalledWith('g', 'builder@example.com');
-  expect(container.querySelector('.pet-notification-conversation')?.textContent).toContain('I’ll email builder@example.com');
+  expect(container.textContent).toContain("You will receive an email when it's ready. You can safely leave this window");
+  expect(GenerationEmailApi.subscribe).not.toHaveBeenCalled();
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
@@ -587,11 +649,11 @@ it('hides model controls and keeps the resolved order title visible', async () =
 
 
 it.each(['Order my kit', 'Order this model'])('opens checkout for the displayed model from %s with the same quote', async label => {
-  const quote = {generation_id: 'g', total_price: 44.77, total_parts: 370, total_weight: .5263, currency: 'USD', parts_breakdown: []};
+  const quote = {generation_id: 'g', total_price: 44.77, order_pricing: orderPricing(4477), total_parts: 370, total_weight: .5263, currency: 'USD', parts_breakdown: []};
   vi.mocked(GetPriceApiService.getPrice).mockResolvedValue(quote as never);
   const Location = () => { const location = useLocation(); return <output>{JSON.stringify({path: location.pathname, state: location.state})}</output>; };
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=g&exact=1']}><GeneratedModel /><Location /></MemoryRouter>));
-  expect(container.querySelector('.model-order-total')?.textContent).toBe('$44.77');
+  expect(container.querySelector('.model-order-total')?.textContent).toBe('$38.97');
   await act(async () => modelButton(label).click());
   const result = JSON.parse(container.querySelector('output')!.textContent!);
   expect(result.path).toBe('/order');
@@ -672,7 +734,7 @@ it('opens uploaded LDraw geometry for Nova editing while blocking both order con
 it('enables ordering for a completed catalog-validated Nova revision of an uploaded model', async () => {
   vi.mocked(GetGenerationApiService.getGeneration).mockResolvedValue({ generation_id: 'g', endpoint: 'novaToBricks', orderable: true,
     status: 'completed', name: 'Imported castle', ldr_content: 'ldr' } as never);
-  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ generation_id: 'g', total_price: 10, total_parts: 1, total_weight: .01, currency: 'USD', parts_breakdown: [] } as never);
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ generation_id: 'g', total_price: 10, order_pricing: orderPricing(1000), total_parts: 1, total_weight: .01, currency: 'USD', parts_breakdown: [] } as never);
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=g&exact=1']}><GeneratedModel /></MemoryRouter>));
   expect(container.querySelector('[aria-label="Imported model ordering"]')).toBeNull();
   expect(container.querySelector<HTMLButtonElement>('[aria-label="Order my kit"]')?.disabled).toBe(false);

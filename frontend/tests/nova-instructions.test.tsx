@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import posthog from 'posthog-js';
 import { LandingModelWorkspace } from '../src/components/LandingModelWorkspace';
 import { InstructionsPage } from '../src/pages/InstructionsPage';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
@@ -11,13 +12,22 @@ import { NovaToBricksApiService, NovaInstructionPlanError } from '../src/service
 import { LDrawParser } from '../src/utils/ldrawParser';
 import type { LandingModel } from '../src/hooks/useLandingModel';
 import { readFileSync } from 'node:fs';
+import { LDrawLoader } from 'three/examples/jsm/loaders/LDrawLoader.js';
+import { LDrawConditionalLineMaterial } from 'three/examples/jsm/materials/LDrawConditionalLineMaterial.js';
+import { buildInstructionThumbnailMpd } from '../src/components/InstructionPartImages';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
+import { createInstructionPartPicker, type InstructionPartHover } from '../src/utils/instructionPartPicking';
 
 const authState = vi.hoisted(() => ({ configured: false }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isSupabaseConfigured: authState.configured }) }));
 vi.mock('../src/contexts/GenerationNotificationsContext', () => ({ useGenerationNotifications: () => ({ markViewed: vi.fn() }) }));
 vi.mock('../src/components/LandingModelOrdering', () => ({ LandingModelOrdering: () => null }));
-vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: (props: { currentStepIndex?: number; highlightNewParts?: boolean; preserveOrientation?: boolean; initialCameraState?: {position: {x: number}}; onCameraChange?: (state: unknown) => void }) => <div data-testid={props.currentStepIndex === undefined ? 'model-viewer' : 'instructions-viewer'} data-highlight={String(props.highlightNewParts)} data-preserve-orientation={String(props.preserveOrientation)} data-camera-x={props.initialCameraState?.position.x}>Step {(props.currentStepIndex ?? 0) + 1}<button aria-label="Rotate test model" onClick={() => props.onCameraChange?.({position: {x: 12, y: 10, z: 10}, target: {x: 0, y: 0, z: 0}})} /></div> }));
-vi.mock('../src/components/MpdImageRenderer', () => ({ MpdImageRenderer: () => null }));
+vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: (props: { currentStepIndex?: number; highlightNewParts?: boolean; preserveOrientation?: boolean; initialCameraState?: {position: {x: number}}; onCameraChange?: (state: unknown) => void; onInstructionPartHover?: (part: InstructionPartHover | null) => void }) => <div data-testid={props.currentStepIndex === undefined ? 'model-viewer' : 'instructions-viewer'} data-highlight={String(props.highlightNewParts)} data-preserve-orientation={String(props.preserveOrientation)} data-camera-x={props.initialCameraState?.position.x}>Step {(props.currentStepIndex ?? 0) + 1}<div data-testid="hover-test-piece" onMouseEnter={() => props.onInstructionPartHover?.({ filename: "parts/5152.dat", colorCode: 15, x: 150, y: 180, stepIndex: props.currentStepIndex ?? 0 })} onMouseLeave={() => props.onInstructionPartHover?.(null)} /><button aria-label="Rotate test model" onClick={() => props.onCameraChange?.({position: {x: 12, y: 10, z: 10}, target: {x: 0, y: 0, z: 0}})} /></div> }));
+vi.mock('../src/components/InstructionPartImages', async original => ({
+  ...await original<typeof import('../src/components/InstructionPartImages')>(),
+  useInstructionPartImages: (parts: Array<{filename: string; colorCode: number}>) =>
+    new Map(parts.map(part => [`${part.colorCode}:${part.filename}`, `/preview/${part.colorCode}/${part.filename}.png`])),
+}));
 vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
 vi.mock('../src/components/SiteFooter', () => ({ SiteFooter: () => null }));
 vi.mock('../src/components/ProfileMenu', () => ({ ProfileMenu: () => null }));
@@ -36,6 +46,10 @@ const chimneyInstructions = `0 BrickBuilder construction export from LDraw Nova
 0 STEP
 1 15 0 -144 0 1 0 0 0 1 0 0 0 1 3001.dat
 0 STEP
+0 FILE parts/5152.dat
+0 Brick 1 x 2 with Groove
+0 FILE parts/2420.dat
+0 Plate 2 x 2 Corner
 `;
 
 it('keeps the chimney pair together and limits assembly metadata to its own step', () => {
@@ -64,12 +78,76 @@ it('shows assemble-first guidance and both chimney pieces only on their grouped 
     expect(container.querySelector('.instructions-step-heading')?.textContent).toContain('Add 2 parts');
     expect(container.querySelector('.instructions-assembly-note')?.textContent).toBe('Connect these pieces first, then attach them to the model.');
     const parts = container.querySelector('.instructions-parts[data-build-together="true"]')!;
-    expect(parts.textContent).toContain('5152.dat');
-    expect(parts.textContent).toContain('2420.dat');
+    const rows = [...parts.querySelectorAll('li')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].firstElementChild?.querySelector('img')?.getAttribute('src')).toBe('/preview/15/5152.dat.png');
+    expect(rows[1].firstElementChild?.querySelector('img')?.getAttribute('src')).toBe('/preview/15/2420.dat.png');
+    expect(parts.querySelectorAll('img')).toHaveLength(2);
+    const testPiece = container.querySelector('[data-testid="hover-test-piece"]')!;
+    act(() => testPiece.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(container.querySelector('[role="tooltip"]')?.textContent).toBe('Type: Brick 1x2 with GrooveColor: White');
+    expect(rows[0].hasAttribute('data-inspected')).toBe(true);
+    expect(rows[1].hasAttribute('data-inspected')).toBe(false);
+    act(() => testPiece.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+    expect(container.querySelector('[role="tooltip"]')).toBeNull();
+    expect(rows[0].hasAttribute('data-inspected')).toBe(false);
+    expect(parts.textContent).toContain('Brick 1x2 with Groove');
+    expect(parts.textContent).toContain('Plate 2x2 Corner');
+    expect(parts.textContent).not.toContain('.dat');
     await act(async () => next().click());
     expect(container.querySelector('.instructions-assembly-note')).toBeNull();
     expect(container.querySelector('.instructions-step-heading')?.textContent).toContain('Add 1 part');
   } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it('packs separate colored thumbnail models from the existing part definitions', async () => {
+  const mpd = buildInstructionThumbnailMpd([
+    { filename: 'tile.dat', colorCode: 4 },
+    { filename: 'missing.dat', colorCode: 4 },
+    { filename: 'tile.dat', colorCode: 14 },
+  ], [
+    '0 FILE source.ldr',
+    '0 !COLOUR Red CODE 4 VALUE #C91A09 EDGE #333333',
+    '0 !COLOUR Yellow CODE 14 VALUE #F2CD37 EDGE #333333',
+  ].join('\n'), [
+    '0 FILE parts/tile.dat',
+    '0 !LDRAW_ORG Part',
+    '3 16 0 0 0 10 0 0 0 0 10',
+  ].join('\n'));
+  const loader = new LDrawLoader().setConditionalLineMaterial(LDrawConditionalLineMaterial);
+  const model = await new Promise<Group>((resolve, reject) => loader.parse(mpd, resolve, reject));
+  expect(model.children.map(child => child.name)).toEqual(['__brickbuilder_thumbnail_0.ldr', '__brickbuilder_thumbnail_2.ldr']);
+  expect(model.children.map(child => child.userData.colorCode)).toEqual(['4', '14']);
+  expect(model.children.every(child => child.children.length === 1)).toBe(true);
+});
+
+it('picks current-step pieces but keeps occlusion from earlier pieces', () => {
+  const camera = new PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.z = 10;
+  camera.updateMatrixWorld();
+  const part = (filename: string, colorCode: string, z: number) => {
+    const group = new Group();
+    group.name = filename;
+    group.userData.colorCode = colorCode;
+    const mesh = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    group.add(mesh);
+    group.position.z = z;
+    group.updateMatrixWorld(true);
+    return group;
+  };
+  const back = part('parts/3001.dat', '4', 0);
+  const front = part('parts/3002.dat', '15', 2);
+  const hidden = part('parts/3003.dat', '14', 4);
+  hidden.visible = false;
+  const outline = part('parts/3004.dat', '10', 6);
+  outline.children[0].userData.instructionOutline = true;
+  const pick = createInstructionPartPicker([back, front, hidden, outline], 1);
+  expect(pick(camera, 0, 0)).toEqual({ filename: 'parts/3002.dat', colorCode: 15 });
+  expect(pick(camera, 0.9, 0.9)).toBeUndefined();
+  // The nearer copy is from a previous step, even though the same piece is also added now.
+  const previousCopy = part('parts/3002.dat', '15', 4);
+  const pickThroughPrevious = createInstructionPartPicker([previousCopy, front], 1);
+  expect(pickThroughPrevious(camera, 0, 0)).toBeUndefined();
 });
 
 it('does not show a notification bell in the guest instructions header', async () => {
@@ -111,7 +189,8 @@ it('loads Nova construction steps into the existing viewer and supports Previous
     const next = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Next'))!;
     act(() => next.click());
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 2');
-    expect(container.textContent).toContain('custom.dat');
+    expect(container.textContent).toContain('Custom part');
+    expect(container.textContent).not.toContain('custom.dat');
     const previous = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Previous'))!;
     act(() => previous.click());
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 1');
@@ -161,6 +240,74 @@ it('loads a linked instruction step and keeps standalone step links working', as
     act(() => Array.from(container.querySelectorAll('button')).find(el => el.textContent?.trim() === 'Previous')!.click());
     expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/instructions?id=nova&step=1');
   } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it('resumes saved instructions per model and gives linked steps precedence', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => landingModel(id).generation);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const open = (url: string) => act(async () => root.render(
+    <MemoryRouter key={url} initialEntries={[url]}><LocationProbe /><InstructionsPage /></MemoryRouter>,
+  ));
+  const stepInput = () => container.querySelector<HTMLInputElement>('input[aria-label="Instruction step"]')!;
+  const clickNext = () => act(() => Array.from(container.querySelectorAll('button')).find(el => el.textContent?.trim() === 'Next')!.click());
+  try {
+    await open('/instructions?id=nova');
+    expect(stepInput().value).toBe('1');
+    clickNext();
+    expect(stepInput().value).toBe('2');
+
+    await open('/instructions?id=other');
+    expect(stepInput().value).toBe('1');
+    await open('/instructions?id=nova');
+    expect(stepInput().value).toBe('2');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/instructions?id=nova&step=2');
+
+    await act(async () => root.render(<MemoryRouter key="landing" initialEntries={['/?id=nova']}>
+      <LocationProbe />
+      <LandingModelWorkspace model={landingModel('nova')} busy={false}>{null}</LandingModelWorkspace>
+    </MemoryRouter>));
+    await act(async () => container.querySelector<HTMLButtonElement>('.landing-instructions-toggle')!.click());
+    expect(stepInput().value).toBe('2');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/?id=nova&instructions=1&step=2');
+
+    await open('/instructions?id=nova&step=3');
+    expect(stepInput().value).toBe('3');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(stepInput(), '1');
+      stepInput().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/instructions?id=nova&step=1');
+    await open('/instructions?id=nova');
+    expect(stepInput().value).toBe('1');
+  } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it('resumes a locally opened model without mixing progress across model contents', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const open = (key: string, ldrContent?: string) => act(async () => root.render(
+    <MemoryRouter key={key} initialEntries={[{
+      pathname: '/instructions',
+      state: ldrContent ? { ldrContent, modelName: 'same-name.ldr', mpdContent: ldrContent } : null,
+    }]}><InstructionsPage /></MemoryRouter>,
+  ));
+  const step = () => container.querySelector<HTMLInputElement>('input[aria-label="Instruction step"]')?.value;
+  try {
+    await open('first', instructions);
+    act(() => Array.from(container.querySelectorAll('button')).find(el => el.textContent?.trim() === 'Next')!.click());
+    expect(step()).toBe('2');
+    await open('cached');
+    expect(step()).toBe('2');
+    await open('different-model', chimneyInstructions);
+    expect(step()).toBe('1');
+    await open('first-again', instructions);
+    expect(step()).toBe('2');
+  } finally { act(() => root.unmount()); container.remove(); }
 });
 
 it('lets an embedded instruction load recover without leaving the dialogue', async () => {
@@ -224,24 +371,257 @@ it('opens instructions from the landing footer and preserves steps, colors and d
     expect(colors.getAttribute('aria-pressed')).toBe('false');
     expect(getComputedStyle(colors).top).toBe('64px');
     expect(getComputedStyle(colors).minHeight).toBe('44px');
-    // Keep the model toggle over the canvas, clear of the assembly close-up.
-    expect(getComputedStyle(container.querySelector('.landing-model-bottom-toolbar')!).top).toBe('112px');
+    const back = button('Back to model');
+    expect(back.nextElementSibling).toBe(button('Parts list'));
+    expect(back.closest('.instructions-step-heading')).not.toBeNull();
+    expect(toggle.isConnected).toBe(false);
     act(() => button('Next').click());
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 2');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/?id=nova&exact=1&instructions=1&step=2');
     act(() => colors.click());
     expect(colors.textContent).toBe('Hide colors');
     expect(colors.getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.getAttribute('data-highlight')).toBe('false');
-    act(() => toggle.click());
+    act(() => back.click());
     expect(container.querySelector('[data-testid="model-viewer"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="instructions-viewer"]')).toBeNull();
-    act(() => toggle.click());
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/?id=nova&exact=1');
+    act(() => button('Show instructions').click());
     expect(get).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 2');
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.getAttribute('data-highlight')).toBe('false');
     expect(container.querySelector('input[aria-label="Dialogue"]')).toBe(dialogue);
     expect((dialogue as HTMLInputElement).value).toBe('Keep my conversation');
-    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/?id=nova&exact=1');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/?id=nova&exact=1&instructions=1&step=2');
     expect(container.querySelector('iframe')).toBeNull();
   } finally { act(() => root.unmount()); container.remove(); styles.remove(); vi.restoreAllMocks(); }
+});
+
+it('shows desktop and mobile 3D controls and closes the help before closing expanded instructions', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={['/?id=nova&instructions=1']}>
+      <LandingModelWorkspace model={landingModel('nova')} busy={false}>{null}</LandingModelWorkspace>
+    </MemoryRouter>));
+    const viewer = container.querySelector('.landing-model-panel')!;
+    const toggle = viewer.querySelector<HTMLButtonElement>('.instructions-canvas button[aria-label="3D controls"]')!;
+    const help = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect(help.hidden).toBe(true);
+    expect(toggle.querySelector('.lucide-info')).not.toBeNull();
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Close 3D controls');
+    expect(toggle.querySelector('.lucide-info')).toBeNull();
+    expect(toggle.querySelector('.lucide-x')).not.toBeNull();
+    expect(help.hidden).toBe(false);
+    expect(document.activeElement).toBe(help);
+    expect([...help.querySelectorAll('thead th')].map(heading => heading.textContent)).toEqual(['Desktop', 'Mobile']);
+    expect([...help.querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent))).toEqual([
+      ['Rotate', 'Left-click and drag', 'One-finger drag'],
+      ['Pan', 'Right-click and drag', 'Two-finger drag'],
+      ['Zoom', 'Scroll', 'Pinch in or out'],
+    ]);
+    expect(posthog.capture).toHaveBeenCalledWith('instructions_viewer_controls_opened', { generation_id: 'nova', source: 'landing' });
+    const wheel = new Event('wheel', { bubbles: true, cancelable: true });
+    help.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+
+    await act(async () => help.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(help.hidden).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+    expect(viewer.getAttribute('data-expanded')).toBe('true');
+
+    await act(async () => toggle.click());
+    await act(async () => toggle.click());
+    expect(help.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-label')).toBe('3D controls');
+    expect(toggle.querySelector('.lucide-info')).not.toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    expect(posthog.capture).toHaveBeenCalledWith('instructions_viewer_controls_closed', {
+      generation_id: 'nova', source: 'landing', method: 'button',
+    });
+
+    await act(async () => toggle.click());
+    await act(async () => viewer.querySelector('.instructions-colors-toggle')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(help.hidden).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});
+
+it('uses left and right arrows only while landing instructions are visible and focus is outside inputs', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  const press = (key: string, target: EventTarget = document.body) => act(() => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+  const step = () => container.querySelector<HTMLInputElement>('input[aria-label="Instruction step"]')!.value;
+
+  try {
+    await act(async () => root.render(<MemoryRouter><LocationProbe /><LandingModelWorkspace model={landingModel('nova')} busy={false}>
+      <textarea aria-label="Dialogue" />
+    </LandingModelWorkspace></MemoryRouter>));
+    const toggle = container.querySelector<HTMLButtonElement>('.landing-instructions-toggle')!;
+    await act(async () => toggle.click());
+    expect(step()).toBe('1');
+    press('ArrowLeft');
+    expect(step()).toBe('1');
+    press('ArrowRight');
+    expect(step()).toBe('2');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toContain('instructions=1&step=2');
+    press('ArrowRight');
+    expect(step()).toBe('2');
+    press('ArrowLeft', container.querySelector('input[aria-label="Instruction step"]')!);
+    press('ArrowLeft', container.querySelector('textarea')!);
+    expect(step()).toBe('2');
+    act(() => container.querySelector<HTMLButtonElement>('.instructions-heading-actions button')!.click());
+    press('ArrowLeft');
+    act(() => container.querySelector<HTMLButtonElement>('.landing-instructions-toggle')!.click());
+    expect(step()).toBe('2');
+    press('ArrowLeft');
+    expect(step()).toBe('1');
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toContain('instructions=1&step=1');
+  } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it.each([[2, 2], [999, 1]])('opens landing instructions directly from step %s and displays step %s', async (linkedStep, expectedStep) => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={[`/?id=nova&exact=1&instructions=1&step=${linkedStep}`]}>
+      <LocationProbe /><LandingModelWorkspace model={landingModel('nova')} busy={false}>{null}</LandingModelWorkspace>
+    </MemoryRouter>));
+    expect(container.querySelector('.landing-model-panel')?.getAttribute('data-expanded')).toBe('true');
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Instruction step"]')?.value).toBe(String(expectedStep));
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(`/?id=nova&exact=1&instructions=1&step=${expectedStep}`);
+  } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+
+it('shows the step and part count in the mobile heading and keeps both parts controls below navigation', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
+  const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter><InstructionsViewer generationId="chimney" initialStep={2} embedded
+      mobileBackButton={<button type="button">Back</button>} /></MemoryRouter>));
+    const heading = container.querySelector('.instructions-step-heading')!;
+    expect(heading.firstElementChild?.textContent).toBe('Back');
+    expect(heading.querySelector('h4')?.textContent?.trim()).toBe('Step 2 * Parts added 2');
+    expect(heading.querySelector('.instructions-parts-toggle')).toBeNull();
+    expect(heading.textContent).not.toContain('Add 2 parts');
+    const actions = container.querySelector('.instructions-parts-actions')!;
+    const stepParts = actions.querySelector<HTMLButtonElement>('.instructions-step-parts-toggle')!;
+    const partsList = actions.querySelector<HTMLButtonElement>('.instructions-parts-toggle')!;
+    expect(actions.previousElementSibling?.classList.contains('instructions-navigation')).toBe(true);
+    expect(stepParts.nextElementSibling).toBe(partsList);
+    expect(stepParts.textContent).toBe('Show parts this step');
+    expect(partsList.textContent).toBe('Parts list');
+    await act(async () => stepParts.click());
+    await act(async () => partsList.click());
+    expect(partsList.textContent).toBe('Step parts');
+    expect(container.querySelector('.instructions-parts')?.hasAttribute('data-all-parts')).toBe(true);
+    await act(async () => partsList.click());
+    expect(actions.querySelector('.instructions-step-parts-toggle')?.textContent).toBe('Hide parts this step');
+    const next = [...container.querySelectorAll('button')].find(button => button.textContent === 'Next')!;
+    await act(async () => next.click());
+    expect(heading.querySelector('h4')?.textContent?.trim()).toBe('Step 3 * Parts added 1');
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});
+
+it('toggles mobile step parts while keeping the complete list and step navigation available', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
+  const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const mobileToggle = () => container.querySelector<HTMLButtonElement>('.instructions-step-parts-toggle')!;
+  const fullList = () => container.querySelector<HTMLButtonElement>('.instructions-parts-toggle')!;
+  const parts = () => container.querySelector<HTMLElement>('.instructions-parts')!;
+  try {
+    await act(async () => root.render(<MemoryRouter><InstructionsViewer generationId="chimney" initialStep={2} embedded /></MemoryRouter>));
+    expect(mobileToggle().textContent).toBe('Show parts this step');
+    expect(mobileToggle().getAttribute('aria-expanded')).toBe('false');
+    expect(mobileToggle().getAttribute('aria-controls')).toBe(parts().id);
+    expect(parts().hasAttribute('data-step-parts-collapsed')).toBe(true);
+
+    await act(async () => fullList().click());
+    expect(parts().hasAttribute('data-step-parts-collapsed')).toBe(false);
+    expect(parts().hasAttribute('data-all-parts')).toBe(true);
+    expect(mobileToggle()).toBeNull();
+    await act(async () => fullList().click());
+    expect(parts().hasAttribute('data-step-parts-collapsed')).toBe(true);
+
+    await act(async () => mobileToggle().click());
+    expect(mobileToggle().textContent).toBe('Hide parts this step');
+    expect(mobileToggle().getAttribute('aria-expanded')).toBe('true');
+    expect(parts().hasAttribute('data-step-parts-collapsed')).toBe(false);
+    expect(parts().querySelectorAll('li')).toHaveLength(2);
+    expect(posthog.capture).toHaveBeenCalledWith('instructions_step_parts_toggled', {
+      generation_id: 'chimney', step: 2, expanded: true, source: 'landing',
+    });
+
+    const next = [...container.querySelectorAll('button')].find(button => button.textContent === 'Next')!;
+    await act(async () => next.click());
+    expect(mobileToggle().getAttribute('aria-expanded')).toBe('true');
+    expect(parts().querySelectorAll('li')).toHaveLength(1);
+    await act(async () => mobileToggle().click());
+    expect(parts().hasAttribute('data-step-parts-collapsed')).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});
+
+it('opens the complete parts list from embedded instructions and returns to the same step', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
+  const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
+  const posthog = (await import('posthog-js')).default;
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter><InstructionsViewer generationId="chimney" initialStep={2} embedded /></MemoryRouter>));
+    const toggle = container.querySelector<HTMLButtonElement>('.instructions-parts-toggle')!;
+    expect(toggle.textContent).toBe('Parts list');
+    await act(async () => toggle.click());
+    const parts = container.querySelector('.instructions-parts')!;
+    expect(parts.id).toBe(toggle.getAttribute('aria-controls'));
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(parts.querySelector('h5')?.textContent).toBe('Parts list · 4 pieces');
+    expect(parts.querySelectorAll('li')).toHaveLength(3);
+    expect(parts.textContent).toContain('Quantity: 2');
+    expect(parts.querySelectorAll('img')).toHaveLength(3);
+    expect(container.querySelector('.instructions-assembly-note')).toBeNull();
+    expect(posthog.capture).toHaveBeenCalledWith('instructions_parts_list_toggled', { generation_id: 'chimney', show_all_parts: true, source: 'landing' });
+    await act(async () => toggle.click());
+    expect(parts.querySelectorAll('li')).toHaveLength(2);
+    expect(parts.textContent).toContain('Assemble first');
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Instruction step"]')?.value).toBe('2');
+  } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });

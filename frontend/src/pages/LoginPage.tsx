@@ -1,3 +1,7 @@
+import { DeviceSignIn } from '../components/DeviceSignIn';
+import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
+import { SignupCodeVerification } from '../components/SignupCodeVerification';
+import { PasswordRecovery } from '../components/PasswordRecovery';
 import React, { useState, useEffect, FormEvent } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { SEO } from "../components/SEO";
@@ -18,6 +22,7 @@ export default function LoginPage() {
   const fromState = (location.state as { from?: string } | null)?.from;
   const redirectTo = loginRedirect(location.search, fromState);
   const connectingApp = isOAuthLogin(redirectTo);
+  const nativeIos = getNativeMobileShellInfo()?.platform === 'ios';
   const { signIn, signInWithGoogle, signInWithOtp, verifyOtp } = useAuth();
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -25,8 +30,9 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [authMethod, setAuthMethod] = useState<AuthMethod>(connectingApp ? "password" : "magic_link");
+  const [authMethod, setAuthMethod] = useState<AuthMethod>(connectingApp || new URLSearchParams(location.search).get("method") === "password" ? "password" : "magic_link");
 
   useEffect(() => {
     const saved = localStorage.getItem("remember_email");
@@ -34,6 +40,7 @@ export default function LoginPage() {
   }, []);
 
   const selectAuthMethod = (method: AuthMethod) => {
+    setConfirmationRequired(false);
     setAuthMethod(method);
     setError(null);
     setOtpCode("");
@@ -90,6 +97,7 @@ export default function LoginPage() {
 
   const handlePasswordSignIn = async (e: FormEvent) => {
     e.preventDefault();
+    setConfirmationRequired(false);
     setError(null);
     if (!email.trim()) {
       setError("Please enter your email.");
@@ -102,11 +110,12 @@ export default function LoginPage() {
     try {
       setLoading(true);
       trackPasswordLoginSubmitted("login_page");
-      const { error: authError } = await signIn(email, password);
+      const { error: authError, confirmationRequired: needsConfirmation } = await signIn(email, password, redirectTo);
       if (authError) {
         setError(authError.message);
         return;
       }
+      if (needsConfirmation) { setPassword(""); setConfirmationRequired(true); return; }
       if (remember) localStorage.setItem("remember_email", email);
       else localStorage.removeItem("remember_email");
       navigate(redirectTo);
@@ -148,14 +157,14 @@ export default function LoginPage() {
           <h1 className="text-2xl font-extrabold">{connectingApp ? "Sign in to connect" : "Welcome!"}</h1>
           <p className="mt-1 text-sm text-slate-600">
             {otpSent
-              ? "Check your email for a magic link or enter the code we sent."
+              ? (nativeIos ? "Enter the code we sent to your email." : "Check your email for a magic link or enter the code we sent.")
               : authMethod === "password"
-                ? "Use your email and password to sign in."
+                ? "Sign in with your password, or create an account if you’re new."
                 : "Enter email to login or sign-up."}
           </p>
 
           {/* Email Entry Form */}
-          {!otpSent && authMethod === "magic_link" && (
+          {!confirmationRequired && !otpSent && authMethod === "magic_link" && (
             <form onSubmit={handleGetCode} className="mt-5 space-y-4">
               {/* Email */}
               <div>
@@ -187,7 +196,7 @@ export default function LoginPage() {
                     : 'bg-[#f44336] hover:bg-[#ff6b6b] cursor-pointer'
                 }`}
               >
-                {loading ? "Sending..." : "Continue with magic link"}
+                {loading ? "Sending..." : nativeIos ? "Continue with email code" : "Continue with magic link"}
               </button>
 
               <button
@@ -204,7 +213,7 @@ export default function LoginPage() {
             </form>
           )}
 
-          {!otpSent && authMethod === "password" && (
+          {!confirmationRequired && !otpSent && authMethod === "password" && (
             <form onSubmit={handlePasswordSignIn} className="mt-5 space-y-4">
               <div>
                 <label htmlFor="login-email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
@@ -248,7 +257,7 @@ export default function LoginPage() {
                     : 'bg-[#f44336] hover:bg-[#ff6b6b] cursor-pointer'
                 }`}
               >
-                {loading ? "Signing in..." : "Sign in with password"}
+                {loading ? "Continuing..." : "Sign in or create account"}
               </button>
 
               <button
@@ -256,7 +265,7 @@ export default function LoginPage() {
                 onClick={() => selectAuthMethod("magic_link")}
                 className="block w-full text-center text-sm text-slate-500 transition-colors hover:text-slate-700 hover:underline"
               >
-                Use magic link instead
+                {nativeIos ? "Use email code instead" : "Use magic link instead"}
               </button>
 
               {error && (
@@ -320,7 +329,11 @@ export default function LoginPage() {
             </form>
           )}
 
-          <div data-native-mobile-hidden="true">
+          {confirmationRequired && <SignupCodeVerification email={email} redirectPath={redirectTo} surface="login_page"
+            onVerified={() => { if (remember) localStorage.setItem("remember_email", email); else localStorage.removeItem("remember_email"); navigate(redirectTo); }} onBack={() => setConfirmationRequired(false)} />}
+          {authMethod === "password" && <PasswordRecovery email={email} surface="login_page" />}
+
+          {!nativeIos && <div data-native-mobile-hidden="true">
             {/* Divider */}
             <div className="flex items-center gap-3 pt-4 mt-2">
               <div className="h-px flex-1 bg-slate-200" />
@@ -332,7 +345,7 @@ export default function LoginPage() {
             <button
               type="button"
               className="h-11 w-full rounded-lg border border-slate-300 bg-white text-slate-800 transition-colors flex items-center justify-center gap-3 px-4 hover:bg-slate-50 hover:border-slate-400 mt-4"
-              onClick={handleGoogleSignIn}
+              disabled={loading} onClick={handleGoogleSignIn}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
                 <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.3 9.1 3.4l6.8-6.8C35.4 2.3 30 0 24 0 14.7 0 6.7 5.4 2.7 13.2l7.9 6.1C12.3 13.1 17.6 9.5 24 9.5z"/>
@@ -342,7 +355,9 @@ export default function LoginPage() {
               </svg>
               <span>Continue with Google</span>
             </button>
-          </div>
+          </div>}
+          {!confirmationRequired && !otpSent && <DeviceSignIn surface="login_page" busy={loading}
+            onBusyChange={setLoading} onSuccess={() => navigate(redirectTo)} />}
 
           <p className="text-xs text-slate-500 text-center mt-2">
             Need an account? <Link to="/signup" state={{ from: redirectTo }} className="text-[#f44336] hover:underline">Sign up</Link>

@@ -1,4 +1,4 @@
-.landing-model-workspace { position: relative; isolation: isolate; width: 100%; min-width: 0; min-height: 0; height: 460px; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; border: 1px solid #e2e8f0; border-radius: 28px; background: #f8fafc; box-shadow: 0 16px 48px #0f172a0c; }
+.landing-model-workspace { container-type: size; position: relative; isolation: isolate; width: 100%; min-width: 0; min-height: 0; height: 460px; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; border: 1px solid #e2e8f0; border-radius: 28px; background: #f8fafc; box-shadow: 0 16px 48px #0f172a0c; }
 .landing-model-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .landing-instructions-view { width: 100%; height: 100%; }
 .landing-model-stage { border-radius: inherit; }
@@ -24,14 +24,14 @@
 @media (min-width: 1024px) {
   .landing-desktop-order { position: relative; z-index: 1; grid-column: 2; grid-row: 2; align-self: end; display: block; width: 100%; max-height: 100%; overflow-y: auto; filter: drop-shadow(0 12px 24px #0f172a1a); }
 }
-.landing-model-toolbar { position: absolute; z-index: 4; top: 12px; right: 12px; left: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.landing-model-toolbar { position: absolute; z-index: 4; top: 12px; right: 12px; left: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .landing-model-toolbar button { pointer-events: auto; }
 .landing-action-button { display: inline-flex; height: 44px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffffe6; padding: 0 12px; color: #334155; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 20px; box-shadow: 0 1px 2px #0000000d; cursor: pointer; transition: color .15s, border-color .15s, background-color .15s; }
 .landing-action-button svg { flex-shrink: 0; }
 .landing-action-button:hover:enabled { border-color: #fecaca; background: #fef2f2; color: #f44336; }
 .landing-action-button:focus-visible { outline: 2px solid #f44336; outline-offset: 2px; }
 .landing-action-button:disabled { cursor: not-allowed; opacity: .5; }
-.landing-model-stage[data-view="model"], .landing-model-stage .instructions-canvas { touch-action: none; overscroll-behavior: contain; }
+.landing-model-stage[data-view="model"], .landing-model-stage .instructions-canvas canvas { touch-action: none; overscroll-behavior: contain; }
 .landing-model-stage[data-view="model"] { user-select: none; }
 .landing-model-panel:not([data-expanded="true"]) .landing-model-workspace[data-view="instructions"] .instructions-embedded { padding-top: 64px; }
 @media (max-width: 639px) {
@@ -52,24 +52,82 @@
 .landing-model-rename-cancel { border: 1px solid #cbd5e1; color: #334155; }
 .landing-model-rename-save:disabled, .landing-model-rename-cancel:disabled { opacity: .5; cursor: not-allowed; }
 .landing-model-rename-form [role="alert"] { margin-top: 6px; font-size: 12px; }
-.landing-view-expand { width: 44px; min-width: 44px; padding: 0; }
-.landing-model-bottom-toolbar { position: absolute; z-index: 45; right: 12px; bottom: 12px; left: 12px; display: flex; align-items: end; justify-content: space-between; gap: 12px; pointer-events: none; }
-.landing-model-bottom-toolbar > * { pointer-events: auto; }
-.landing-model-workspace[data-view="instructions"] .landing-model-bottom-toolbar { top: 112px; bottom: auto; }
-.landing-model-panel[data-expanded="true"] .landing-model-workspace[data-view="instructions"] .landing-model-bottom-toolbar { top: 68px; }
+.landing-view-controls { display: flex; width: 100%; gap: 8px; }
+.landing-view-expand { margin-left: auto; }
+.landing-ruler-icon { position: relative; display: flex; }
+.landing-ruler-slash { position: absolute; inset: 0; filter: drop-shadow(0 0 1px white); }
+.landing-ruler-toggle, .landing-view-expand { width: 44px; min-width: 44px; padding: 0; }
+.landing-model-bottom-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+@media (max-width: 639px) {
+  .landing-model-bottom-toolbar { gap: 6px; }
+  .landing-model-bottom-toolbar > .landing-action-button { flex: 1 1 auto; min-width: 0; padding-inline: 8px; font-size: 12px; white-space: normal; }
+}
+.landing-model-share-overlay { position: absolute; right: 12px; bottom: 12px; z-index: 45; }
+.landing-model-share .model-share-popup { max-height: calc(100cqh - 76px); overflow-y: auto; overscroll-behavior: contain; }
 .landing-model-share button[aria-haspopup="dialog"] { height: 44px; min-height: 44px; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 20px; }
 .landing-model-panel [hidden] { display: none; }
 .landing-expanded-footer { display: flex; flex-shrink: 0; justify-content: center; padding-top: 12px; }
 .landing-view-back { border-color: #fecaca; background: #fff; color: #b91c1c; }
-.landing-model-panel[data-expanded="true"] { position: fixed; z-index: 50; inset: var(--landing-expanded-top, 80px) 0 0; display: flex; flex-direction: column; width: 100%; height: auto; padding: 12px max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); overflow: hidden; background: #f8fafc; }
+.landing-model-panel[data-expanded="true"] { position: fixed; z-index: 50; inset: 0; display: flex; flex-direction: column; width: 100%; height: auto; padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); overflow: hidden; background: #f8fafc; }
 .landing-model-panel[data-expanded="true"] > .landing-model-workspace { flex: 1; height: auto; max-height: none; min-height: 0; }
+.landing-model-panel[data-expanded="true"] .instructions-step-heading { padding-right: 64px; }
 @media (max-width: 639px) {
-  .landing-model-panel[data-expanded="true"] { padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .landing-model-panel[data-expanded="true"] { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 }
 @media (min-width: 640px) and (max-height: 500px) {
   .landing-model-panel[data-expanded="true"] .instructions-step { grid-template-columns: minmax(0, 1fr) minmax(180px, 26%); grid-template-rows: auto minmax(0, 1fr) auto; }
   .landing-model-panel[data-expanded="true"] .instructions-step-heading { grid-column: 1; grid-row: 1; }
   .landing-model-panel[data-expanded="true"] .instructions-canvas { grid-column: 1; grid-row: 2; }
   .landing-model-panel[data-expanded="true"] .instructions-navigation { grid-column: 1; grid-row: 3; }
-  .landing-model-panel[data-expanded="true"] .instructions-parts { grid-column: 2; grid-row: 1 / 4; max-height: none; margin-left: 0; }
+  .landing-model-panel[data-expanded="true"] .instructions-parts { grid-column: 2; grid-row: 1 / 4; max-height: none; margin-top: 64px; margin-left: 0; }
 }
+@media (min-width: 640px) and (max-width: 767px) and (max-height: 500px) {
+  .landing-model-panel[data-expanded="true"] .instructions-step { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .landing-model-panel[data-expanded="true"] .instructions-parts-actions { grid-column: 1 / -1; grid-row: 4; }
+  .landing-model-panel[data-expanded="true"] .instructions-parts { margin-top: 0; }
+}
+
+@media (min-width: 900px) {
+  .landing-model-panel[data-view="instructions"]:not([data-expanded="true"]) { position: relative; }
+  .landing-model-panel[data-view="instructions"] .instructions-embedded { padding: 12px; }
+  .landing-model-panel:not([data-expanded="true"]) .landing-model-workspace[data-view="instructions"] .instructions-embedded { padding-top: 12px; }
+  .landing-model-panel[data-view="instructions"] .instructions-step {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .landing-model-panel[data-view="instructions"] .instructions-step-heading { grid-column: 2; grid-row: 1; padding: 0 60px 0 8px; }
+  .landing-model-panel[data-view="instructions"] .instructions-canvas { grid-column: 2; grid-row: 2; border: 1px solid #e2e8f0; border-radius: 16px; }
+  .landing-model-panel[data-view="instructions"] .instructions-navigation { grid-column: 2; grid-row: 3; margin: 0; }
+  .landing-model-panel[data-view="instructions"] .instructions-parts {
+    grid-column: 1; grid-row: 1 / 4; min-height: 0; max-height: none;
+    margin: 64px 0 0; padding: 16px; border-radius: 16px; text-align: left;
+  }
+  .landing-model-panel[data-view="instructions"] .instructions-parts h5 { margin-bottom: 16px; font-size: 14px; }
+  .landing-model-panel[data-view="instructions"] .instructions-parts-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .landing-model-panel[data-view="instructions"] .instructions-part-row { padding: 10px; border-top: 1px solid #e2e8f0; font-size: 13px; }
+  .landing-model-panel[data-view="instructions"] .landing-expanded-footer {
+    position: absolute; z-index: 6; top: 24px; left: 24px; padding: 0;
+  }
+  .landing-model-panel[data-view="instructions"][data-expanded="true"] .landing-expanded-footer { top: calc(max(12px, env(safe-area-inset-top)) + 24px); left: 44px; }
+}
+
+.landing-model-title-row { display: contents; }
+.landing-model-create-new { display: none; }
+@media (max-width: 767px) {
+  .landing-model-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .landing-model-title-row .landing-model-heading { flex: 1; margin-bottom: 0; }
+  .landing-model-create-new { display: block; flex-shrink: 0; }
+  .landing-model-create-new .landing-create-new { padding-inline: 10px; font-size: 12px; }
+  .landing-model-panel .landing-model-bottom-toolbar { gap: 4px; }
+  .landing-model-panel .landing-model-bottom-toolbar > button {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+
+.instructions-mobile-back { display: inline-flex; align-items: center; justify-content: flex-start; gap: 2px; min-height: 44px; padding-inline: 4px 8px; border-radius: 8px; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
+.instructions-mobile-back:hover { color: #b91c1c; }
+.instructions-mobile-back:focus-visible { outline: 2px solid #f44336; outline-offset: -2px; }
+.instructions-inline-message > .instructions-mobile-back { position: absolute; top: 0; left: 8px; }

@@ -21,7 +21,7 @@ def publishing(tmp_path):
     source = tmp_path / 'draft.mpd'
     source.write_text('captured model')
     publisher = AsyncMock(side_effect=lambda ctx, path, name: Path(path).read_text())
-    tools = SimpleNamespace(TOOLS={'publish_model': ({'function': {'description': 'Publish'}}, publisher)},
+    tools = SimpleNamespace(TOOL_SCHEMAS=[], TOOLS={'publish_model': ({'function': {'description': 'Publish'}}, publisher)},
         resolve_path=lambda ctx, path, **kwargs: Path(path), ToolError=ToolError,
         ToolResult=lambda content: SimpleNamespace(content=content))
     ctx = SimpleNamespace(work_dir=tmp_path, emit=lambda *args: None)
@@ -74,7 +74,7 @@ def test_review_runs_exact_snapshot_unprivileged_and_requires_export(tmp_path, m
     monkeypatch.setattr(policy.os, 'chown', lambda *args: None)
     def run(args, **kwargs):
         assert Path(args[2]).read_bytes() == b'original MPD'
-        assert args[-1] == '--instructions'
+        assert args[-2:] == ['--instructions', '--publication']
         assert kwargs['user'] == 65534 and kwargs['extra_groups'] == []
         assert kwargs['env']['PYTHONPATH'] == str(tmp_path)
         output = Path(args[3])
@@ -95,3 +95,34 @@ def test_tool_installation_does_not_wrap_publication_twice(tmp_path):
     original = tools.t_publish_model
     policy.install_instruction_policy(tools, SimpleNamespace())
     assert tools.t_publish_model is original
+
+
+def test_rejected_snapshot_archive_contains_expanded_bom_and_exact_report(tmp_path, monkeypatch):
+    import io
+    import zipfile
+    monkeypatch.setattr(policy.pwd, 'getpwnam', lambda name: SimpleNamespace(pw_uid=65534, pw_gid=65534))
+    monkeypatch.setattr(policy.os, 'chown', lambda *args: None)
+    def flatten(args, **kwargs):
+        assert '--instructions' not in args
+        Path(args[3]).write_text('0 FILE main.ldr\n' +
+            '1 0 0 0 0 1 0 0 0 1 0 0 0 1 44294.dat\n' * 2 +
+            '0 FILE embedded.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 primitive.dat\n')
+    monkeypatch.setattr(policy.subprocess, 'run', flatten)
+    report = {'passed': False, 'remaining_parts': [{'part': '4716', 'occurrence': 232}]}
+    policy.save_draft(SimpleNamespace(work_dir=tmp_path), b'exact rejected MPD', report, tmp_path)
+    with zipfile.ZipFile(io.BytesIO((tmp_path / '.brickbuilder-draft.zip').read_bytes())) as archive:
+        assert archive.read('model.mpd') == b'exact rejected MPD'
+        assert archive.read('parts.csv').decode().splitlines() == ['Part,Color,Quantity', '44294.dat,0,2']
+        assert json.loads(archive.read('verification.json')) == report
+        assert 'Unverified draft' in archive.read('README.txt').decode()
+
+@pytest.mark.parametrize('passed', [False, True])
+def test_agent_can_review_before_publishing_without_saving_a_partial_model(tmp_path, monkeypatch, passed):
+    source, publisher, tools, ctx = publishing(tmp_path)
+    report = {'passed': passed}
+    monkeypatch.setattr(policy, 'review_instructions', lambda *args: report)
+    schema, check = tools.TOOLS['check_assembly']
+    assert schema in tools.TOOL_SCHEMAS
+    assert json.loads(asyncio.run(check(ctx, str(source))).content) == report
+    assert not (tmp_path / '.brickbuilder-draft.zip').exists()
+    publisher.assert_not_awaited()

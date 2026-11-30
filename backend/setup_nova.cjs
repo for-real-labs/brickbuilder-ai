@@ -6,8 +6,8 @@ const path = require('node:path');
 const runtime = path.join(__dirname, '.nova');
 // Upgrade both together, then run the adapter contract and real-runtime smoke tests.
 const SOURCES = Object.freeze([
-  { name: 'toolkit', url: 'https://github.com/jjohnson5253/ldraw-nova.git', commit: 'ef2d93faed41e83486a624531d3db26d18efadb6' },
-  { name: 'web', url: 'https://github.com/jjohnson5253/ldraw-nova-docker.git', commit: 'b67ee2bf85e8b91f49e1bcbc308deef3e722cc7b' },
+  { name: 'toolkit', url: 'https://github.com/jjohnson5253/ldraw-nova.git', commit: 'd98e9fe6b82ea725322db0dbc74519159f204f5e' },
+  { name: 'web', url: 'https://github.com/jjohnson5253/ldraw-nova-docker.git', commit: '767a2f08b6d304ce3744f1a81456dbf472b83d32' },
 ]);
 const IMAGE = `brickbuilder-nova:${SOURCES[0].commit.slice(0, 12)}-${SOURCES[1].commit.slice(0, 12)}-parts-v1`;
 const SERVICE_CMD = 'CMD ["sh", "-c", "exec uvicorn brickbuilder_integration.gateway:app --app-dir /app/web/backend --host ${NOVA_BIND_HOST:-0.0.0.0} --port 8000"]\n';
@@ -43,6 +43,7 @@ function deploymentDockerfile(upstream) {
   const versions = JSON.stringify(Object.fromEntries(SOURCES.map(s => [s.name, s.commit])));
   return '# Generated from the pinned Nova forks by backend/setup_nova.cjs.\n' + sources + '\n' + recipe + '\n' +
     'COPY backend/nova-service/ /app/web/backend/brickbuilder_integration/\n' +
+    'COPY backend/fable_agent/stud_order.py /app/web/backend/brickbuilder_integration/stud_order.py\n' +
     'COPY backend/src/utils/generation_budget.py /app/web/backend/brickbuilder_integration/generation_budget.py\n' +
     `RUN printf '%s' '${versions}' > /app/web/backend/brickbuilder_integration/versions.json && chmod -R a-w /opt/ldraw-nova/ldraw_tools\n` +
     // Hosted containers do not receive Docker's --init. Reap orphaned render
@@ -87,6 +88,7 @@ function prepare(run = spawnSync) {
   const web = ensureSource(SOURCES[1], run);
   const integration = path.join(web, 'brickbuilder-integration');
   cpSync(path.join(__dirname, 'nova-service'), integration, { recursive: true });
+  cpSync(path.join(__dirname, 'fable_agent/stud_order.py'), path.join(integration, 'stud_order.py'));
   cpSync(path.join(__dirname, 'src/utils/generation_budget.py'), path.join(integration, 'generation_budget.py'));
   writeFileSync(path.join(integration, 'versions.json'), JSON.stringify(Object.fromEntries(SOURCES.map(s => [s.name, s.commit]))));
   // Build upstream's actual Dockerfile, including its renderer, sandbox and SDKs.

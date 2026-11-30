@@ -2,6 +2,7 @@
 Clean and elegant generation storage system for Supabase
 Stores all generation data using Supabase Storage for files and database for metadata
 """
+import asyncio
 import os
 import uuid
 import time
@@ -12,17 +13,22 @@ import base64
 from typing import Optional, Dict, Any, Union, List
 from datetime import datetime, timezone, timedelta
 from email.utils import format_datetime
+from urllib.parse import unquote, urlparse
 from supabase import Client
 from fastapi import HTTPException
 from .database import execute_query
+from .prompt_parts_limit import tighter_parts_limit
 from .request_limit_analytics import track_request_limit, daily_limit_value
 from .generation_retry_guard import retry_guard_error
-from .auth import supabase_client
+from .auth import subscription_required, supabase_client
 from .storage_upload import upload_artifact
+from .supplier_catalog import brickwith_csv, get_supplier_catalog
+from .parts_catalog import flat_model_inventory
 from .community_likes import is_community_likes_schema_error
 from .image_processing import convert_base64_to_png
 from .brickowl_utils import parse_ldr_file, generate_parts_list_csv
-from .generation_titles import generate_title_details
+from .generation_titles import fallback_title, generate_title_details
+from .generation_previews import render_generation_preview
 from .generation_mode import generation_mode, INHERITED_MODE_ENDPOINTS
 from .generation_attribution import INPUT_TYPES, infer_input_type, normalize_entry_page
 
@@ -112,6 +118,7 @@ class GenerationStorage:
         entry_page: Optional[str] = None,
         guest_ip_hash: Optional[str] = None,
         personal_billing: bool = False,
+        max_parts: Optional[int] = None,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -145,6 +152,7 @@ class GenerationStorage:
                 "detail_level": detail_level,
                 "endpoint": endpoint,
                 "mode": generation_mode(endpoint),
+                "max_parts": max_parts,
                 "input_type": input_type or infer_input_type(endpoint),
                 "input_format": input_format,
                 "entry_page": normalize_entry_page(entry_page),
@@ -153,6 +161,9 @@ class GenerationStorage:
                 "billing_policy_version": 2,
                 "billing_livemode": os.getenv("API_MODE", "local") == "production"
             }
+            if user_type == 'authenticated':
+                from .generation_email import notification_origin
+                generation_data['notification_origin'] = notification_origin()
             if personal_billing:
                 if user_type != 'authenticated' or endpoint not in {'novaToBricks', 'llmToBricks'}:
                     raise ValueError('Invalid personal billing generation')
@@ -160,24 +171,35 @@ class GenerationStorage:
             if user_type == 'anonymous':
                 # Admission-only field: the database consumes and clears it.
                 generation_data['guest_ip_hash'] = guest_ip_hash
-            # The input revision is needed to inherit model identity and title,
-            # but is not stored as a parent link on the new revision.
+            # Edits stay in the owner's model. A cross-owner edit starts a new
+            # model and records the exact source on that fork's first revision.
             if edit_generation_id:
                 source = await self.get_generation(edit_generation_id)
                 if not source:
                     raise ValueError("Source generation not found")
+                source_name = (source.get("name") or "").strip()
                 if source.get("user_id") == user_id and source.get("user_type") == user_type:
-                    generation_data["generation_id"] = source.get("generation_id") or source["id"]
-                elif not (source.get("status") == "completed" and
-                          (source.get("is_community") or endpoint == "llmToBricks")):
+                    model_id = source.get("generation_id") or source["id"]
+                    generation_data["generation_id"] = model_id
+                    if not source_name:
+                        if model_id == source["id"]:
+                            source_name = fallback_title(source.get("prompt"))
+                        else:
+                            titles = await self.get_original_model_titles(user_id, user_type, [model_id])
+                            source_name = titles.get(model_id)
+                elif source.get("status") == "completed":
+                    generation_data["forked_from_id"] = source["id"]
+                else:
                     raise ValueError("Source generation belongs to another owner")
+                if source.get("max_parts") is not None:
+                    generation_data["max_parts"] = tighter_parts_limit(max_parts, source["max_parts"])
                 if endpoint in INHERITED_MODE_ENDPOINTS:
                     generation_data["mode"] = generation_mode(source.get("endpoint"), source.get("mode"))
                 # AI/manual edits keep the original model's input origin.
                 generation_data["input_type"] = source.get("input_type") or infer_input_type(source.get("endpoint"))
                 generation_data["input_format"] = source.get("input_format")
-                if source.get("name"):
-                    generation_data["name"] = source["name"]
+                if source_name:
+                    generation_data["name"] = source_name
                 if source.get("example_edit_prompt"):
                     generation_data["example_edit_prompt"] = source["example_edit_prompt"]
 
@@ -204,11 +226,13 @@ class GenerationStorage:
             if 'BB_BILLING_VERSION' in str(e):
                 raise HTTPException(status_code=503, detail='Building is being updated. Please try again shortly.') from None
             if 'BB_SIGN_IN_REQUIRED' in str(e):
-                raise HTTPException(status_code=403, detail='Sign in for 300 free monthly credits. All parts builds and AI mesh conversions use 15 credits; Basic builds use 1 credit.') from None
+                raise HTTPException(status_code=403, detail='Sign in for 75 free monthly credits. All parts builds and AI mesh conversions use 20 credits; Basic builds use 2 credits.') from None
+            if 'BB_SUBSCRIPTION_REQUIRED' in str(e):
+                raise subscription_required() from None
             if 'BB_CREDITS_EXHAUSTED' in str(e):
                 raise HTTPException(status_code=402, detail='You have used your available credits. Choose a monthly plan to keep building, or wait for your credits to reset.') from None
             if 'BB_GUEST_CREDITS_EXHAUSTED' in str(e):
-                raise HTTPException(status_code=403, detail='Not enough lifetime guest credits for this build. Your free allowance is 75 credits: 5 All parts builds or 75 Basic builds, or a mix. Sign in for 300 free monthly credits.') from None
+                raise HTTPException(status_code=403, detail='Not enough lifetime guest credits for this build. Your free allowance is 75 credits: 3 All parts builds or 37 Basic builds, or a mix. Sign in for 75 free monthly credits.') from None
             if 'BB_GENERATION_GUEST_IP_REQUIRED' in str(e):
                 raise HTTPException(status_code=503, detail='Guest access is temporarily unavailable. Please sign in to keep building.') from None
             if 'BB_GENERATION_GUEST_LIMIT' in str(e):
@@ -222,7 +246,7 @@ class GenerationStorage:
                     headers={'Retry-After': format_datetime(reset_at, usegmt=True)},
                 ) from None
             if 'BB_GENERATION_CONCURRENCY_LIMIT' in str(e):
-                raise HTTPException(status_code=429, detail='You can only have one generation running at a time. Wait for it to finish or cancel it before starting another.') from None
+                raise HTTPException(status_code=429, detail='You can have up to 3 generations running at a time. Wait for one to finish or cancel one before starting another.') from None
             logger.error(f"Failed to create generation record")
             raise
     
@@ -468,19 +492,36 @@ class GenerationStorage:
             logger.error(f"Failed to store image data for generation {generation_id}")
             # Don't raise - this shouldn't break the main flow
 
-    async def store_preview_image(self, generation_id: str, png: bytes) -> str:
+    async def store_preview_image(self, generation_id: str, png: bytes, *, only_if_missing: bool = False) -> str:
         """Upload a PNG preview and save it as the generation's preview_image_url."""
         # Same path pattern as /updateImagePreview (timestamp busts CDN cache)
-        file_path = f"generations/{generation_id}/preview_image_{int(time.time())}.png"
+        file_path = f"generations/{generation_id}/preview_image_{time.time_ns()}.png"
         preview_image_url = await self._upload_file_to_storage(png, file_path, "image/png")
-        (
-            await execute_query(
-                self.client.table("generations")
-                .update({"preview_image_url": preview_image_url})
-                .eq("id", generation_id)
-            )
-        )
+        query = self.client.table("generations").update({"preview_image_url": preview_image_url}).eq("id", generation_id)
+        if only_if_missing:
+            query = query.is_("preview_image_url", "null").is_("deleted_at", "null").neq("status", "cancelled")
+        await execute_query(query)
         return preview_image_url
+
+    async def ensure_generation_preview(self, row: dict) -> None:
+        if row.get("preview_image_url") or row.get("deleted_at") or row.get("status") == "cancelled":
+            return
+        model_url = row.get("ldr_url") or row.get("mpd_url")
+        if not model_url:
+            return
+        generation_id = row["id"]
+        artifact_id = row.get("restored_from_id") or generation_id
+        path = unquote(urlparse(model_url).path)
+        markers = ("/storage/v1/object/public/generations/", "/local-storage/generations/")
+        relative = next((path.split(marker, 1)[1] for marker in markers if marker in path), "")
+        if not relative.startswith(f"generations/{artifact_id}/") or ".." in relative.split("/"):
+            return
+        try:
+            model = await asyncio.to_thread(self.client.storage.from_(self.bucket_name).download, relative)
+            png = await asyncio.to_thread(render_generation_preview, model)
+            await self.store_preview_image(generation_id, png, only_if_missing=True)
+        except Exception:
+            logger.warning("Unable to save model preview for %s", generation_id, exc_info=True)
 
     async def store_reference_images(
         self,
@@ -617,11 +658,19 @@ class GenerationStorage:
             # Don't raise - this shouldn't break the main flow
             return None
 
+    async def store_order_parts_snapshot(self, generation_id: str, checksum: str, content: str) -> str:
+        return await self._upload_file_to_storage(
+            file_content=content,
+            file_path=f"generations/{generation_id}/order_parts_{checksum}.csv",
+            content_type="text/csv",
+        )
+
     async def store_parts_list_csv(
         self,
         generation_id: str,
         ldr_content: str,
-        raise_on_error: bool = False
+        raise_on_error: bool = False,
+        *, supplier_parts: bool = False
     ) -> Optional[str]:
         """
         Generate and store a parts list CSV from LDR content in Supabase Storage
@@ -635,10 +684,23 @@ class GenerationStorage:
             The storage URL if successful, None if failed (when raise_on_error=False)
         """
         try:
-            # Generate the parts list CSV
-            csv_content = generate_parts_list_csv(ldr_content)
-            brick_count = sum(parse_ldr_file(ldr_content).values())
-            
+            csv_content = None
+            if supplier_parts:
+                # Supplier IDs enrich an export. A supplied inventory can include parts
+                # without a supplier SKU and must still save its complete LDraw BOM.
+                try:
+                    inventory = flat_model_inventory(ldr_content)
+                    catalog = get_supplier_catalog()
+                    if inventory.keys() <= catalog.parts.keys():
+                        csv_content = brickwith_csv((part, color, catalog.parts[part, color].sku, count)
+                                                    for (part, color), count in inventory.items())
+                        brick_count = sum(inventory.values())
+                except (OSError, ValueError):
+                    logger.warning("Supplier SKU export unavailable; saving the LDraw BOM", exc_info=True)
+            if csv_content is None:
+                csv_content = generate_parts_list_csv(ldr_content)
+                brick_count = sum(parse_ldr_file(ldr_content).values())
+
             # Upload to Supabase Storage (timestamp for unique URL to bust CDN cache)
             timestamp = int(time.time())
             file_path = f"generations/{generation_id}/parts_list_{timestamp}.csv"
@@ -732,7 +794,10 @@ class GenerationStorage:
         """
         try:
             if status == "completed":
-                await self.ensure_generation_name(generation_id)
+                row = await self.get_generation(generation_id)
+                if row:
+                    await self.ensure_generation_preview(row)
+                    await self.ensure_generation_name(generation_id, row=row)
             update_data = {
                 "status": status,
                 "updated_at": datetime.utcnow().isoformat()
@@ -756,10 +821,11 @@ class GenerationStorage:
             logger.error(f"Failed to update status for generation {generation_id}: {e}")
             # Don't raise - this shouldn't break the main flow
 
-    async def ensure_generation_name(self, generation_id: str) -> None:
+    async def ensure_generation_name(self, generation_id: str, *, row: Optional[dict] = None) -> None:
         """Save an automatic title before publishing completion; never replace an owner name."""
         try:
-            row = await self.get_generation(generation_id)
+            if row is None:
+                row = await self.get_generation(generation_id)
             if not row or (row.get("name") and row.get("example_edit_prompt")) or row.get("status") == "cancelled":
                 return
             details = await generate_title_details(row, self.client.storage)
@@ -932,7 +998,7 @@ class GenerationStorage:
             logger.error(f"Failed to create order for generation {generation_id}: {e}")
             raise
     
-    async def get_generation(self, generation_id: str) -> Optional[Dict[str, Any]]:
+    async def get_generation(self, generation_id: str, *, include_deleted: bool = False) -> Optional[Dict[str, Any]]:
         """
         Retrieve a generation record by ID
         
@@ -946,7 +1012,7 @@ class GenerationStorage:
             result = await execute_query(
                 self.client.table("generations").select("*").eq("id", generation_id)
             )
-            if result.data:
+            if result.data and (include_deleted or not result.data[0].get("deleted_at")):
                 return result.data[0]
             return None
             
@@ -992,7 +1058,7 @@ class GenerationStorage:
             
             # Apply status filter if provided
             if status_filter:
-                query = query.in_("status", status_filter)
+                query = query.in_("status", status_filter).is_("deleted_at", "null")
             
             result = await execute_query(
                 query.order("created_at", desc=True)
@@ -1030,7 +1096,7 @@ class GenerationStorage:
                      .eq("user_type", user_type))
 
             if status_filter:
-                query = query.in_("status", status_filter)
+                query = query.in_("status", status_filter).is_("deleted_at", "null")
 
             result = await execute_query(query)
             return result.count or 0
@@ -1113,6 +1179,7 @@ class GenerationStorage:
                 .eq("user_id", generation["user_id"])
                 .eq("user_type", generation["user_type"])
                 .eq("status", "completed")
+                .is_("deleted_at", "null")
                 .lt("version", generation["version"])
                 .order("version", desc=True)
                 .limit(1)
@@ -1135,6 +1202,7 @@ class GenerationStorage:
                      .eq("generation_id", generation_id)
                     .eq("user_id", user_id)
                     .eq("user_type", user_type)
+                    .is_("deleted_at", "null")
                     .order("version", desc=True)
                     .range(offset, offset + 499)
                 )
@@ -1208,7 +1276,8 @@ class GenerationStorage:
             result = await execute_query(
                 self.client.table("orders")
                 .select(
-                    "*, generations!inner(user_id, user_type, processed_image_url, external_image_url, prompt)"
+                    "*, generations!inner(user_id,user_type,generation_id,name,prompt,"
+                    "preview_image_url,processed_image_url,external_image_url,original_image_url)"
                 )
                      .eq("generations.user_id", user_id)
                      .eq("generations.user_type", user_type)
@@ -1220,6 +1289,24 @@ class GenerationStorage:
         except Exception as e:
             logger.error(f"Failed to fetch orders for user {user_id}: {e}")
             return []
+
+    async def get_original_model_titles(self, user_id: str, user_type: str, model_ids: List[str]) -> dict[str, str]:
+        """Use the root title or original prompt for models predating saved names."""
+        titles = {}
+        # Limit the number of UUIDs in a PostgREST request URL.
+        for offset in range(0, len(model_ids), 100):
+            result = await execute_query(
+                self.client.table("generations")
+                .select("id,name,prompt")
+                .eq("user_id", user_id)
+                .eq("user_type", user_type)
+                .in_("id", model_ids[offset:offset + 100])
+            )
+            titles.update({
+                row["id"]: (row.get("name") or "").strip() or fallback_title(row.get("prompt"))
+                for row in result.data or []
+            })
+        return titles
 
     async def store(
         self,

@@ -10,6 +10,18 @@ export interface PartBreakdownItem {
   sku?: string;
 }
 
+export interface OrderPricing {
+  full_parts_cents: number;
+  parts_cents: number;
+  shipping_cents: number;
+  member_discount_cents: number;
+  member_discount_percent: number;
+  full_total_cents: number;
+  total_cents: number;
+  shipping_country: string;
+  shipping_estimated: boolean;
+}
+
 export interface GetPriceResponse {
   generation_id: string;
   total_price: number;
@@ -20,6 +32,8 @@ export interface GetPriceResponse {
   parts_breakdown: PartBreakdownItem[];
   message: string;
   price_source?: string;
+  conversion_credits?: number | null;
+  order_pricing?: OrderPricing;
 }
 
 // API Configuration
@@ -50,7 +64,9 @@ const API_URLS = getApiUrls();
 export class GetPriceApiService {
   static async getPrice(
     generationId: string,
-    authToken?: string
+    authToken?: string,
+    shippingCountry = 'US',
+    quantity = 1
   ): Promise<GetPriceResponse> {
     
     if (!generationId) {
@@ -73,7 +89,7 @@ export class GetPriceApiService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          generation_id: generationId
+          generation_id: generationId, shipping_country: shippingCountry, quantity
         }),
       });
 
@@ -99,7 +115,7 @@ export class GetPriceApiService {
       const responseData: GetPriceResponse = await response.json();
 
       // Store parts_breakdown in localStorage for future checkout
-      localStorage.setItem('current_parts_list', JSON.stringify(responseData.parts_breakdown));
+      if (responseData.conversion_credits == null) localStorage.setItem('current_parts_list', JSON.stringify(responseData.parts_breakdown));
 
       return responseData;
 

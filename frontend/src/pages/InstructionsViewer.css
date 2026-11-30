@@ -9,19 +9,22 @@
 .instructions-canvas { position: relative; width: 100%; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 0; border-left: 0; border-right: 0; background: #fff; }
 .instructions-canvas > .instructions-colors-toggle { position: absolute; z-index: 5; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 999px; box-shadow: 0 2px 8px #0f172a1a; font-size: 12px; font-weight: 600; white-space: nowrap; }
 /* The builder's viewer controls occupy the canvas's top right corner. */
-.landing-model-panel:not([data-expanded="true"]) .instructions-canvas > .instructions-colors-toggle { top: 64px; }
+.landing-model-panel:not([data-expanded="true"]) .instructions-canvas > :is(.instructions-colors-toggle, .instructions-controls-help) { top: 64px; }
 .instructions-canvas button { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.instructions-controls-help { position: absolute; z-index: 9; top: 8px; bottom: 8px; left: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: min(288px, calc(100% - 16px)); pointer-events: none; }
+.instructions-controls-help-toggle { flex: 0 0 44px; border: 1px solid #e2e8f0; border-radius: 50%; background: #fff; color: #334155; box-shadow: 0 2px 8px #0f172a1a; cursor: pointer; pointer-events: auto; }
+.instructions-controls-help-toggle:hover, .instructions-controls-help-toggle[aria-expanded="true"] { background: #f1f5f9; }
+.instructions-controls-help-panel { min-height: 0; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; color: #334155; text-align: left; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 16px #0f172a26; }
+.instructions-controls-help-panel:focus-visible, .instructions-controls-help-toggle:focus-visible { outline: 2px solid #f44336; outline-offset: -2px; }
+.instructions-controls-help-panel th, .instructions-controls-help-panel td { padding: 4px; vertical-align: top; }
+.instructions-controls-help-panel th { font-weight: 600; }
+.instructions-controls-help-panel tbody tr { border-top: 1px solid #e2e8f0; }
 .instructions-embedded .instructions-navigation { margin: 0 16px; padding: 4px; border: 1px solid #e2e8f0; background: #fff; }
 .instructions-embedded .instructions-navigation button { min-height: 44px; padding: 8px 16px; font-size: 12px; }
 .instructions-embedded .instructions-navigation input { min-height: 44px; width: 48px; font-size: 13px; }
 .instructions-embedded .instructions-navigation span { font-size: 12px; white-space: nowrap; }
 .instructions-embedded .instructions-parts { max-height: 94px; overflow: auto; overscroll-behavior: contain; margin: 0 16px; padding: 8px 12px; border: 1px solid #e2e8f0; background: #fff; }
 .instructions-embedded .instructions-parts h5 { margin-bottom: 4px; font-size: 11px; }
-.instructions-embedded .instructions-parts > div { gap: 12px; }
-.instructions-embedded .instructions-parts > div > div:first-child { width: 72px; height: 48px; }
-.instructions-embedded .instructions-parts-list { padding: 0; min-width: 0; }
-.instructions-embedded .instructions-parts-list > div { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.instructions-embedded .instructions-parts-list > div > div { font-size: 11px; overflow-wrap: anywhere; }
 .instructions-embedded button:focus-visible { outline: 2px solid #f44336; outline-offset: -2px; }
 @media (max-width: 639px) {
   .instructions-embedded { padding: 0 0 8px; }
@@ -40,4 +43,50 @@
 .instructions-parts[data-build-together] h5 { color: #b45309; }
 .instructions-embedded .instructions-parts[data-build-together] { max-height: 160px; border-color: #fde68a; background: #fffbeb; }
 .instructions-embedded .instructions-parts[data-build-together] .instructions-assembly-note { font-size: 12px; }
-.instructions-embedded .instructions-parts[data-build-together] > div > div:first-child { width: 104px; height: 72px; }
+
+.instructions-parts-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.instructions-part-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.instructions-part-thumbnail { display: grid; place-items: center; flex: 0 0 auto; width: 56px; height: 44px; border-radius: 8px; background: #deebed; }
+.instructions-part-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.instructions-part-row[data-inspected] { background: #fee2e2; color: #7f1d1d; box-shadow: inset 3px 0 #ef4444; border-radius: 8px; }
+.instructions-part-tooltip {
+  position: absolute; z-index: 8; pointer-events: none; display: grid; gap: 2px;
+  top: calc(var(--part-y) - 10px); left: clamp(min(112px, 50%), var(--part-x), max(calc(100% - 112px), 50%));
+  transform: translate(-50%, -100%); max-width: min(208px, calc(100% - 16px)); width: max-content;
+  padding: 7px 10px; border-radius: 8px; background: rgb(255 255 255 / 80%); color: #000;
+  font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; box-shadow: 0 3px 12px #0f172a40;
+}
+.instructions-part-tooltip[data-below="true"] { top: calc(var(--part-y) + 14px); transform: translateX(-50%); }
+.instructions-embedded .instructions-parts-list { grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr)); }
+.instructions-embedded .instructions-part-row { font-size: 11px; }
+
+.instructions-step-heading { gap: 8px; flex-wrap: wrap; }
+.instructions-heading-actions { display: flex; align-items: center; gap: 6px; }
+.instructions-heading-button { min-height: 44px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font-size: 12px; font-weight: 600; cursor: pointer; }
+.instructions-heading-button:hover:enabled, .instructions-heading-button[aria-pressed="true"] { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.instructions-heading-button:focus-visible { outline: 2px solid #f44336; outline-offset: 2px; }
+.instructions-embedded .instructions-parts[data-all-parts] { max-height: 110px; }
+.landing-model-panel[data-expanded="true"] .instructions-parts[data-all-parts] { max-height: 180px; }
+@media (min-width: 900px) {
+  .landing-model-panel[data-view="instructions"] .instructions-parts[data-all-parts] { max-height: none; }
+}
+
+.instructions-step-parts-toggle { display: none; }
+
+@media (max-width: 767px) {
+  .instructions-step { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .instructions-step-parts-toggle { display: block; margin-inline: auto; }
+  .instructions-parts[data-step-parts-collapsed] { display: none; }
+  .instructions-embedded .instructions-parts:not([data-all-parts]) { max-height: min(180px, 28dvh); }
+  .instructions-step-parts-toggle[aria-expanded="true"] { margin-bottom: 8px; }
+  .instructions-step > .instructions-step-parts-toggle { margin-bottom: 0; }
+}
+
+.instructions-parts-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+}
+.instructions-parts-actions .instructions-step-parts-toggle { margin: 0; }
+.instructions-parts-actions .instructions-parts-toggle { margin-inline-start: auto; }

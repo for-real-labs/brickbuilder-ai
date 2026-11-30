@@ -1,10 +1,10 @@
 """Authenticated billing routes. Browser input never controls prices or owners."""
 import logging
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
-from ..utils import billing
+from ..utils import billing, meta_subscription
 from ..utils.auth import get_optional_identity
 
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -13,7 +13,10 @@ logger = logging.getLogger(__name__)
 
 class CheckoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    meta_click: meta_subscription.MetaClick | None = None
+    gclid: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]+$", max_length=500)
     plan_key: Literal["builder", "creator"]
+    ui_mode: Literal["hosted", "elements"] = "hosted"
 
 
 class PortalRequest(BaseModel):
@@ -58,9 +61,15 @@ async def account(identity: dict = Depends(get_optional_identity)):
     return await run(billing.account(identity))
 
 
+@router.get("/failed-payment")
+async def failed_payment(identity: dict = Depends(get_optional_identity)):
+    return await run(billing.failed_payment(identity))
+
+
 @router.post("/checkout")
-async def checkout(request: CheckoutRequest, identity: dict = Depends(get_optional_identity)):
-    return await run(billing.checkout(identity, request.plan_key))
+async def checkout(request: CheckoutRequest, http_request: Request, identity: dict = Depends(get_optional_identity)):
+    attribution = meta_subscription.checkout_metadata(request.meta_click, http_request.headers, live=billing.live_mode())
+    return await run(billing.checkout(identity, request.plan_key, request.ui_mode, request.gclid, meta_attribution=attribution))
 
 
 @router.post("/portal")
@@ -99,3 +108,36 @@ async def apple_sync(request: AppleTransactionRequest, identity: dict = Depends(
 async def apple_notifications(request: AppleNotificationRequest):
     from ..utils import apple_billing
     return await run(apple_billing.notification(request.signedPayload))
+
+
+class CreditPackRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    pack_key: Literal['100', '600']
+    ui_mode: Literal['hosted', 'elements'] = 'hosted'
+
+
+@router.post('/credits/checkout')
+async def credit_checkout(request: CreditPackRequest, identity: dict = Depends(get_optional_identity)):
+    from ..utils import credit_packs
+    return await run(credit_packs.checkout(identity, request.pack_key, request.ui_mode))
+
+
+@router.post('/apple/credits/prepare')
+async def apple_credit_prepare(identity: dict = Depends(get_optional_identity)):
+    from ..utils import apple_billing
+    return await run(apple_billing.prepare(identity, consumable=True))
+
+
+class PromoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1, max_length=100)
+
+
+@router.post('/promo')
+async def promo(request: PromoRequest, identity: dict = Depends(get_optional_identity)):
+    return await run(billing.redeem_promo(identity, request.code))
+
+
+from .google_ads_feed import feed
+
+router.add_api_route("/google-ads/conversions.csv", feed, methods=["GET"], include_in_schema=False)

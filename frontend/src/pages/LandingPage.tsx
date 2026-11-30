@@ -1,3 +1,10 @@
+import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
+import { BasicInventorySummary } from '../components/BasicInventorySummary';
+import { useBilling } from '../contexts/BillingContext';
+import { openGenerationSubscription } from '../utils/generationSubscription';
+import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
+import { ExistingPartsDesigner } from '../components/ExistingPartsDesigner';
+import { inventoryQuantity, type PartsInventory } from '../services/partsInventoryApi';
 import { LandingCreateInput } from '../components/LandingCreateInput';
 import { isBuildFromToday } from '../utils/recentBuilds';
 import { AiBillingSettings } from '../components/AiBillingSettings';
@@ -7,7 +14,9 @@ import { LandingToolsMenu, type LandingToolsHandle, type GenerationSettingsActio
 import { isBuddyToolIntent } from '../utils/buddyTools';
 import { LDrawUploadSection } from '../components/LDrawUploadSection';
 import { ImageUploadSection } from '../components/ImageUploadSection';
-import { IMAGE_UPLOAD_ACCEPT, prepareImageUpload } from '../utils/prepareImageUpload';
+import { IMAGE_UPLOAD_ACCEPT } from '../utils/prepareImageUpload';
+import { MAX_REFERENCE_PHOTOS, buildPhotoOptions, encodeReferencePhoto, prepareReferencePhoto, type PhotoPreview } from '../utils/referencePhotos';
+import { AdditionalPhotoPreviews } from '../components/AdditionalPhotoPreviews';
 import { IMAGE_LANDING_PAGES, type ImageLandingPath } from '../imageLandingPages';
 import { GIFT_PROMPT_SUGGESTION } from '../utils/promptExamples';
 import { PetAvatar, PetPromptGreeting } from '../components/PetCompanion';
@@ -25,15 +34,14 @@ import { useRecentCompletedBuilds } from '../hooks/useRecentCompletedBuilds';
 import { useGenerationNotifications } from '../contexts/GenerationNotificationsContext';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { useLandingViewport } from '../hooks/useLandingViewport';
-import { useLandingHelp } from '../hooks/useLandingHelp';
 import './LandingPage.css';
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Image as ImageIcon, ChevronDown, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Coins, Image as ImageIcon, ChevronDown, Github, Sparkles, Star, X } from "lucide-react";
 import { SEO } from "../components/SEO";
 import FallingBricks from "../components/FallingBricks";
 import LoginModal from "../components/LoginModal";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { TextToBricksApiService } from "../services/textToBricksApi";
 import { ImageToBricksApiService, StreamEvent, PipelineEvent } from "../services/imageToBricksApi";
 import { GetGenerationApiService } from "../services/getGenerationApi";
@@ -44,7 +52,10 @@ import { GenerationActivityList } from "../components/GenerationActivityList";
 import { useGenerationActivity, isGenerationActive } from "../hooks/useGenerationActivity";
 import { LocalProviderSettings } from "../components/LocalProviderSettings";
 import { NovaProviderLoginModal, type NovaLoginProvider } from '../components/NovaProviderLoginModal';
+import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService, type NovaBuilderOptions as NovaOptions } from "../services/novaToBricksApi";
+import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel, isBuildingAgent,
+  allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
 import {
   DEFAULT_LLM_MODEL,
@@ -56,9 +67,6 @@ import posthog from "posthog-js";
 import { startPolling } from '../utils/polling';
 import { useAnimatedGenerationStats } from '../hooks/useAnimatedGenerationStats';
 import { GetGenerationStatsApiService, type GenerationStats } from '../services/getGenerationStatsApi';
-
-// Toggle whether users must be logged in before starting a generation.
-const REQUIRE_LOGIN_FOR_GENERATION = false;
 
 // LocalStorage keys for persisting generated models
 const STORAGE_KEYS = {
@@ -87,6 +95,10 @@ const MODEL_QUALITY_PRESETS: { label: string; value: ModelQuality; modelOption: 
 const DEFAULT_PROMPT_OPTION = "a";
 
 type GenerationMethod = "3d" | "llm" | "nova";
+const BUILD_MODES = [
+  { value: 'llm', label: 'Basic bricks', credits: 2 },
+  { value: 'nova', label: 'All parts', credits: 20 },
+] as const;
 type RandomBuildSuggestion = { status: 'loading' | 'ready' | 'error'; idea: string | null; previousIdeas: string[] };
 export const DEFAULT_GENERATION_METHOD: GenerationMethod = "nova";
 export type ThreeDModel = "sam3d" | "trellis";
@@ -145,11 +157,44 @@ export default function LandingPage({ imageLandingPath }: { imageLandingPath?: I
 }
 
 function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandingPath }) {
+  const nativeIosApp = getNativeMobileShellInfo()?.platform === 'ios';
   const { pet } = usePet();
   const ldrawLanding = imageLandingPath === 'use-ai-to-edit-ldraw';
   const imageLanding = imageLandingPath ? IMAGE_LANDING_PAGES[imageLandingPath] : null;
   const landingViewportRef = useLandingViewport(!ldrawLanding);
-  const { session, userProfile, loading: authLoading } = useAuth();
+  const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
+  // Both are tied to the account they were loaded or chosen for, so signing in as someone else
+  // never carries over another account's agents or selection.
+  const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
+    models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
+  const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
+  const [agentChoice, setAgentChoice] = useState<{ account: string; agent: BuildingAgent }>();
+  const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
+  const accountId = session?.user.id;
+  const accessToken = session?.access_token;
+  const selectableAgents = accountId && agentChoices?.account === accountId ? agentChoices.agents : [];
+  const canSelectAgent = selectableAgents.length > 1;
+  const buildingAgent: BuildingAgent = canSelectAgent && agentChoice?.account === accountId
+    && selectableAgents.includes(agentChoice.agent) ? agentChoice.agent
+    : DEFAULT_BUILDING_AGENT;
+  // An agent that offers a choice of model (the Pip agent); the first model is its default.
+  const agentModels = (accountId && agentChoices?.account === accountId ? agentChoices.models[buildingAgent] : undefined) ?? [];
+  const agentModel: AgentModel | undefined = modelChoice?.account === accountId && modelChoice?.agent === buildingAgent
+    && agentModels.includes(modelChoice.model) ? modelChoice.model : agentModels[0];
+  // An agent that can read example builds first (the Pip agent). On unless this account turned it off.
+  const offersExamples = Boolean(accountId && agentChoices?.account === accountId
+    && agentChoices.examples.includes(buildingAgent));
+  const useExamples = offersExamples && (examplesChoice?.account === accountId ? examplesChoice.on : true);
+  useEffect(() => {
+    if (!accessToken || !accountId) return;
+    const controller = new AbortController();
+    NovaToBricksApiService.buildingAgents(accessToken, controller.signal).then(({ agents, models, examples }) => {
+      if (!controller.signal.aborted) setAgentChoices({ account: accountId, agents, models, examples });
+    }).catch(() => {
+      if (!controller.signal.aborted) setAgentChoices(undefined);
+    });
+    return () => controller.abort();
+  }, [accessToken, accountId]);
   const buddyChat = useBuildBuddyChat(pet.id, session?.access_token, session?.user.id || 'guest');
   const { generations, error: activityError, trackGeneration, dismissGeneration } = useGenerationActivity(
     session?.user.id || "anonymous", session?.access_token, !authLoading,
@@ -162,6 +207,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [recentBuildRefresh, setRecentBuildRefresh] = useState(0);
   const completedBuilds = useRecentCompletedBuilds(session?.access_token, session?.user.id, `${recentBuildRefresh}:${notifications.map(row => `${row.id}:${row.status}`).join(',')}`);
   const [prompt, setPrompt] = useState("");
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [partsInventory, setPartsInventory] = useState<PartsInventory | null>(null);
   const [hasEnteredChat, setHasEnteredChat] = useState(false);
   const [giftPlanning, setGiftPlanning] = useState(false);
   const giftReplyPending = buddyChat.turns.some(turn => turn.kind === 'gift' && !turn.reply);
@@ -200,11 +247,21 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [size, setSize] = useState<SizeValue>("big");
   const [modelQuality, setModelQuality] = useState<ModelQuality>("regular");
   const startWithAllParts = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'all_parts';
-  const [generationMethod, setGenerationMethod] = useState<GenerationMethod>(startWithAllParts ? 'nova' : DEFAULT_GENERATION_METHOD);
+  const basicBricksEnabled = import.meta.env.VITE_ENABLE_BASIC_BRICKS === 'true';
+  const [generationMethod, setGenerationMethod] = useState<GenerationMethod>(DEFAULT_GENERATION_METHOD);
   const [threeDModel, setThreeDModel] = useState<ThreeDModel>(DEFAULT_THREE_D_MODEL);
+  const [maxPartsInput, setMaxPartsInput] = useState('');
+  const maxParts = maxPartsInput === '' ? undefined : Number(maxPartsInput);
   const [llmModel, setLlmModel] = useState<string>(DEFAULT_LLM_MODEL);
   const [novaOptions, setNovaOptions] = useState<NovaOptions>(DEFAULT_NOVA_OPTIONS);
   const localDevelopment = isLocalDevelopment();
+  const generationSettings: GenerationSettingsAction = {
+    open: settingsOpen,
+    controls: localDevelopment ? 'landing-generation-settings landing-local-provider-settings' : 'landing-generation-settings',
+    onOpen: trigger => { settingsReturnFocus.current = trigger; toggleSettings(true); },
+  };
+
+  const { account: billingAccount } = useBilling();
   const [providerLogin, setProviderLogin] = useState<NovaLoginProvider | null>(null);
   const [checkingProvider, setCheckingProvider] = useState(false);
   const providerChoices = useRef<Partial<Record<NovaLoginProvider, 'native' | 'api_key'>>>({});
@@ -227,11 +284,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return null;
     } finally { checkingProviderRef.current = false; setCheckingProvider(false); }
   };
-  const [imgFile, setImgFile] = useState<File | null>(null);
-  useEffect(() => {
-    if (imgFile) setInputValidationMessage(null);
-  }, [imgFile]);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<PhotoPreview[]>([]);
+  const imgFile = photos[0];
+  const imagePreviewUrl = photoPreviews[0]?.url ?? null;
+  const photoLimitReached = photos.length >= MAX_REFERENCE_PHOTOS;
+  const preparingPhotosRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [preparingImage, setPreparingImage] = useState(false);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
@@ -273,30 +331,46 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   // Generated model state
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedModelId = searchParams.get('id');
+  const { state: locationState } = useLocation();
+  const historyId = typeof locationState?.forkHistoryId === 'string' ? locationState.forkHistoryId : undefined;
   const [linkedModelId] = useState(requestedModelId);
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
-  const openModel = useCallback((id: string, retainModel = false) => {
+  const generation = landingModel.model?.generation;
+  const displayedMethod = generation
+    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || generation.endpoint === 'uploadLdraw' ? 'nova' : 'llm')
+    : generationMethod;
+  const basicInventory = useBasicPartsInventory(generationMethod === 'llm' ? partsInventory : null);
+  useEffect(() => {
+    if (!generation) return;
+    setMaxPartsInput(generation.max_parts == null ? '' : String(generation.max_parts));
+  }, [landingModel.model?.generation.generation_id]);
+
+  const openModel = useCallback((id: string, retainModel = false, editHistoryId?: string) => {
     landingModel.open(id, retainModel);
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.set('id', id);
       next.set('exact', '1');
       next.delete('instructions');
+      next.delete('step');
       return next;
-    }, { replace: true });
+    }, { replace: true, ...(editHistoryId && { state: { forkHistoryId: editHistoryId } }) });
   }, [landingModel.open, setSearchParams]);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const editSubmittingRef = useRef(false);
   const modelBusy = landingModel.busy || editSubmitting;
-  const pendingEdit = Boolean(landingModel.model && (editSubmitting || (landingModel.busy
-    && landingModel.targetId !== landingModel.model.generation.generation_id)));
+  const pendingEdit = Boolean(landingModel.model && !editSubmitting && landingModel.busy
+    && landingModel.targetId !== landingModel.model.generation.generation_id);
   const pendingEditId = pendingEdit && landingModel.targetId !== landingModel.model?.generation.generation_id
     ? landingModel.targetId : null;
   const selectedActiveGeneration = generations.find(row => row.id === landingModel.targetId && isGenerationActive(row.status));
-  const pendingGeneration = !createNewStage && !landingModel.model && (loading || Boolean(selectedActiveGeneration)
-    || Boolean(activeGenerationId && landingModel.busy));
+  const acceptedGenerationId = loading ? activeGenerationId
+    : selectedActiveGeneration?.id || activeGenerationId || landingModel.targetId;
+  const awaitingGenerationId = editSubmitting || (loading && !acceptedGenerationId);
+  const pendingGeneration = !createNewStage && !landingModel.model && Boolean(acceptedGenerationId)
+    && (loading || landingModel.pending || Boolean(selectedActiveGeneration) || landingModel.busy);
   const pendingGenerationId = pendingEdit ? pendingEditId
-    : pendingGeneration ? selectedActiveGeneration?.id || activeGenerationId : null;
+    : pendingGeneration ? selectedActiveGeneration?.id || activeGenerationId || landingModel.targetId : null;
   const processingBuilds = [...generations.filter(row => isGenerationActive(row.status))];
   for (const row of notificationActive || []) {
     if (!generations.some(generation => generation.id === row.id)) processingBuilds.push({
@@ -304,6 +378,21 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     });
   }
   processingBuilds.sort((left, right) => (right.createdAt || '').localeCompare(left.createdAt || ''));
+  const reloadVisit = useRef(typeof performance !== 'undefined'
+    && typeof performance.getEntriesByType === 'function'
+    && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload').current;
+  const restoredPendingOwner = useRef<string | null>(null);
+  const pendingOwner = session?.user.id || 'guest';
+  useEffect(() => {
+    if (requestedModelId) { restoredPendingOwner.current = pendingOwner; return; }
+    if (!reloadVisit || restoredPendingOwner.current === pendingOwner || authLoading || ldrawLanding
+      || createNewStage || hasEnteredChat || loading) return;
+    const pending = processingBuilds[0];
+    if (!pending) return;
+    restoredPendingOwner.current = pendingOwner;
+    openModel(pending.id);
+    posthog.capture('landing_pending_generation_restored', { generation_id: pending.id });
+  }, [reloadVisit, requestedModelId, pendingOwner, authLoading, ldrawLanding, createNewStage, hasEnteredChat, loading, processingBuilds, openModel]);
   const visitGenerationIds = new Set(buddyChat.turns.map(turn => turn.generationId));
   const displayedGenerations = generations.filter(row => ldrawLanding || row.id === landingModel.targetId || visitGenerationIds.has(row.id))
     .map(row => row.id === landingModel.model?.generation.generation_id
@@ -322,18 +411,28 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   }, []);
   // Login modal state
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [pendingGenerateAfterLogin, setPendingGenerateAfterLogin] = useState(false);
-
-  // Generate preview URL for uploaded image
-  useEffect(() => {
-    if (imgFile) {
-      const url = URL.createObjectURL(imgFile);
-      setImagePreviewUrl(url);
-      return () => URL.revokeObjectURL(url);
-    } else {
-      setImagePreviewUrl(null);
+  const [pendingGenerateAfterLogin, setPendingGenerateAfterLogin] = useState<{ prompt: string; photos: File[]; edit: boolean } | null>(null);
+  const requireGenerationSignup = (requestedPrompt: string, requestedPhotos: File[], edit = false) => {
+    if (!isSupabaseConfigured && localDevelopment) return false;
+    if (authLoading) return true;
+    if (!localDevelopment && (!session || billingAccount?.paid_features === false)) {
+      openGenerationSubscription();
+      return true;
     }
-  }, [imgFile]);
+    if (session) return false;
+    setPrompt(requestedPrompt);
+    setPhotos(requestedPhotos);
+    setPendingGenerateAfterLogin({ prompt: requestedPrompt, photos: requestedPhotos, edit });
+    setShowLoginModal(true);
+    posthog.capture('generation_signup_gate_shown', { surface: 'landing', input_type: requestedPhotos.length ? 'image' : 'text', is_edit: edit });
+    return true;
+  };
+
+  useEffect(() => {
+    const previews = photos.map(file => ({ url: URL.createObjectURL(file), name: file.name }));
+    setPhotoPreviews(previews);
+    return () => previews.forEach(photo => URL.revokeObjectURL(photo.url));
+  }, [photos]);
 
   // Restore pending form state after returning from a login redirect
   useEffect(() => {
@@ -348,28 +447,47 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         generationMethod?: string;
         threeDModel?: string;
         llmModel?: string;
+        maxParts?: number;
         novaOptions?: NovaOptions;
+        partsInventory?: PartsInventory;
+        resumeGeneration?: boolean;
+        edit?: boolean;
+        photos?: { name: string; type: string; base64: string }[];
         image?: { name: string; type: string; base64: string } | null;
       };
       if (typeof payload.prompt === 'string') setPrompt(payload.prompt);
+      if (Number.isInteger(payload.maxParts) && payload.maxParts! >= 1 && payload.maxParts! <= 100000) setMaxPartsInput(String(payload.maxParts));
       if (payload.size) setSize(payload.size);
       if (payload.modelQuality) setModelQuality(payload.modelQuality);
-      setGenerationMethod(startWithAllParts ? 'nova' : payload.generationMethod === 'nova' || payload.generationMethod === 'llm'
-        ? payload.generationMethod : DEFAULT_GENERATION_METHOD);
+      const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && Boolean(payload.partsInventory));
+      const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !payload.partsInventory;
+      setGenerationMethod(resume3d ? '3d' : basicDraft && basicBricksEnabled && !startWithAllParts ? 'llm' : DEFAULT_GENERATION_METHOD);
       if (payload.novaOptions && getLlmModelOption(payload.novaOptions.model)) {
         setNovaOptions({ ...DEFAULT_NOVA_OPTIONS, ...payload.novaOptions, model: DEFAULT_LLM_MODEL, authMode: localDevelopment && payload.novaOptions.authMode === 'native' ? 'native' : 'api_key' });
       }
-      if (payload.image && payload.image.base64) {
+      if (payload.partsInventory?.parts?.length && typeof payload.partsInventory.name === 'string') {
+        setPartsInventory(payload.partsInventory);
+      }
+      if (payload.resumeGeneration) {
+        if (payload.threeDModel === 'sam3d' || payload.threeDModel === 'trellis') setThreeDModel(payload.threeDModel);
+        if (GENERATION_MODEL_OPTIONS.some(option => option.id === payload.llmModel)) setLlmModel(payload.llmModel!);
+      }
+      const savedPhotos = payload.photos ?? (payload.image ? [payload.image] : []);
+      const restoredPhotos = savedPhotos.slice(0, MAX_REFERENCE_PHOTOS).flatMap(photo => {
         try {
-          const binary = atob(payload.image.base64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-          }
-          const restored = new File([bytes], payload.image.name, { type: payload.image.type });
-          setImgFile(restored);
-        } catch (decodeErr) {
-          console.warn('Failed to restore uploaded image after login:', decodeErr);
+          const bytes = Uint8Array.from(atob(photo.base64), character => character.charCodeAt(0));
+          return [new File([bytes], photo.name, { type: photo.type })];
+        } catch (error) {
+          console.warn('Failed to restore uploaded image after login:', error);
+          return [];
+        }
+      });
+      setPhotos(restoredPhotos);
+      if (payload.resumeGeneration) {
+        if (basicDraft && !basicBricksEnabled && !payload.edit) {
+          setInputValidationMessage('Your draft is ready. Select Generate to build with All parts for 20 credits.');
+        } else {
+          setPendingGenerateAfterLogin({ prompt: payload.prompt || '', photos: restoredPhotos, edit: Boolean(payload.edit) });
         }
       }
     } catch (err) {
@@ -378,6 +496,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   }, []);
 
   const onPickImage = (uploadPosition: 'landing_upload_card' | 'input_left_icon' | 'image_upload_section' | 'buddy_dialogue' = 'image_upload_section') => {
+    if (photoLimitReached || preparingPhotosRef.current) return;
     posthog.capture('landing_image_picker_opened', { page: imageLandingPath ?? '/', upload_position: uploadPosition });
     fileInputRef.current?.click();
   };
@@ -386,29 +505,47 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       page: imageLandingPath ?? '/', upload_position: imageLanding ? 'input_left_icon' : 'landing_upload_card',
     });
   }, [imageLandingPath, ldrawLanding]);
-  const selectImage = async (file: File, source: 'picker' | 'drop') => {
+  const selectPhotos = async (files: File[], source: 'picker' | 'drop') => {
+    const selected = files.slice(0, MAX_REFERENCE_PHOTOS - photos.length);
+    if (!selected.length || preparingPhotosRef.current) return;
     if (settingsOpen) toggleSettings(false);
     const revision = ++uploadRevision.current;
-    setPreparingImage(true); setImageUploadError(null);
-    try {
-      const prepared = await prepareImageUpload(file);
-      if (revision !== uploadRevision.current) return;
-      setGiftPlanning(false); setImgFile(prepared); setInputValidationMessage(null);
-      posthog.capture('landing_image_uploaded', { page: imageLandingPath ?? '/', source, format: prepared.type });
-    } catch (error) {
-      if (revision === uploadRevision.current) setImageUploadError(error instanceof Error ? error.message : 'Unable to read this image. Please try another file.');
-    } finally { if (revision === uploadRevision.current) setPreparingImage(false); }
+    preparingPhotosRef.current = true;
+    setPreparingImage(true);
+    setImageUploadError(null);
+    const results = await Promise.allSettled(selected.map(prepareReferencePhoto));
+    if (revision !== uploadRevision.current) return;
+    const prepared = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) setImageUploadError(failure.reason instanceof Error ? failure.reason.message : 'Unable to read this image.');
+    if (prepared.length) {
+      setGiftPlanning(false);
+      setPhotos(current => [...current, ...prepared]);
+      setInputValidationMessage(null);
+      for (const photo of prepared) {
+        posthog.capture('landing_image_uploaded', { page: imageLandingPath ?? '/', source, format: photo.type });
+      }
+    }
+    preparingPhotosRef.current = false;
+    setPreparingImage(false);
   };
-  const clearSelectedImage = () => {
-    uploadRevision.current++; setPreparingImage(false); setImageUploadError(null);
-    posthog.capture('landing_image_removed', { page: imageLandingPath ?? '/' });
-    setImgFile(null);
+  const removePhoto = (index: number) => {
+    setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index));
+    setImageUploadError(null);
+    posthog.capture('landing_image_removed', { page: imageLandingPath ?? '/', photo_position: index + 1 });
+  };
+  const clearPhotos = () => {
+    uploadRevision.current++;
+    preparingPhotosRef.current = false;
+    setPreparingImage(false);
+    setImageUploadError(null);
+    setPhotos([]);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
-  const onFileChange: React.ChangeEventHandler<HTMLInputElement> = (e) => {
-    const file = e.target.files?.[0];
-    if (file) void selectImage(file, 'picker');
-    e.target.value = '';
+  const onFileChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    void selectPhotos(files, 'picker');
   };
 
   // Drag-and-drop state & handlers
@@ -419,7 +556,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current++;
-    if (e.dataTransfer.types.includes('Files')) {
+    if (!photoLimitReached && e.dataTransfer.types.includes('Files')) {
       setIsDragging(true);
     }
   };
@@ -443,54 +580,38 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     e.stopPropagation();
     setIsDragging(false);
     dragCounter.current = 0;
-    if (loading || buddyChat.routing) return;
-    const file = e.dataTransfer.files?.[0];
-    if (file) void selectImage(file, 'drop');
-  };
-
-  // Helper function to convert File to base64
-  const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          // Remove the data URL prefix (e.g., "data:image/png;base64,")
-          const base64 = reader.result.split(',')[1];
-          resolve(base64);
-        } else {
-          reject(new Error('Failed to read file as base64'));
-        }
-      };
-      reader.onerror = (error) => reject(error);
-    });
+    if (loading || buddyChat.routing || modelBusy) return;
+    void selectPhotos(Array.from(e.dataTransfer.files ?? []), 'drop');
   };
 
   // Persist current form state so it can be restored after a login redirect.
   const savePendingLandingState = async (): Promise<void> => {
     try {
-      let imageData: { name: string; type: string; base64: string } | null = null;
-      if (imgFile) {
-        const base64 = await fileToBase64(imgFile);
-        imageData = { name: imgFile.name, type: imgFile.type, base64 };
-      }
+      const draftPhotos = await Promise.all(photos.map(async file => ({
+        name: file.name, type: file.type, base64: (await encodeReferencePhoto(file)).imageBase64,
+      })));
       const payload = {
         prompt,
         size,
         modelQuality,
-        generationMethod,
+        generationMethod: pendingGenerateAfterLogin?.edit ? displayedMethod : generationMethod,
         threeDModel,
         llmModel,
+        maxParts,
         novaOptions: { ...novaOptions, model: llmModel },
-        image: imageData,
+        partsInventory,
+        photos: draftPhotos,
+        resumeGeneration: Boolean(pendingGenerateAfterLogin),
+        edit: pendingGenerateAfterLogin?.edit,
       };
       sessionStorage.setItem(PENDING_LANDING_STATE_KEY, JSON.stringify(payload));
     } catch (err) {
-      console.warn('Failed to persist landing state before login redirect:', err);
+      throw new Error('Unable to save your draft before sign-in. Try a smaller image.', { cause: err });
     }
   };
 
-  const onGenerate = async (requestedPrompt = prompt, requestedImage = imgFile, existingTurnId?: number) => {
+  const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+    const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
     if (loading || preparingImage || checkingProviderRef.current || providerLogin) return;
 
@@ -511,21 +632,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
 
     setInputValidationMessage(null);
 
+    if (partsInventory && generationMethod === 'llm' && !basicInventory.result?.inventory) {
+      setInputValidationMessage(basicInventory.loading ? 'Checking your pieces. Please wait…' : basicInventory.error || 'No pieces match the Basic bricks palette. Choose All parts in generation settings.');
+      return;
+    }
+    if (requireGenerationSignup(requestedPrompt, requestedPhotos)) return;
+
     let novaAuthMode = novaOptions.authMode;
-    if (generationMethod === 'nova' && localDevelopment) {
+    if (generationMethod === 'nova' && buildingAgent === 'nova' && localDevelopment) {
       const mode = await checkNovaConnection(llmModel);
       if (!mode) return;
       novaAuthMode = mode;
-    }
-
-    if (REQUIRE_LOGIN_FOR_GENERATION && authLoading) {
-      return;
-    }
-
-    if (REQUIRE_LOGIN_FOR_GENERATION && !session) {
-      setShowLoginModal(true);
-      setPendingGenerateAfterLogin(true);
-      return;
     }
 
     // Clear previous results and errors
@@ -545,7 +662,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, requestedImage);
     
     try {
-      const imageBase64 = requestedImage ? await fileToBase64(requestedImage) : undefined;
+      const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
+      const imageBase64 = referencePhotos[0]?.imageBase64;
       buddyChat.requestReply(turnId, submittedPrompt, imageBase64, requestedImage?.type);
       // Convert size to voxelSize (similar to BrickBuilder component)
       // scale conversion from: https://chatgpt.com/share/690f88ae-7234-8006-bca8-a56e991721fb
@@ -575,7 +693,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         const pipeline = event as PipelineEvent;
         if (pipeline.generation_id) {
           setActiveGenerationId(pipeline.generation_id);
-          clearSelectedImage();
+          clearPhotos();
         }
       };
 
@@ -587,31 +705,35 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (generationMethod === 'nova') {
         postResponse = await NovaToBricksApiService.generate({
           ...novaOptions,
+          partsInventory: partsInventory ?? undefined,
+          maxParts,
           model: llmModel,
-          authMode: localDevelopment ? novaAuthMode : 'api_key',
+          authMode: buildingAgent === 'nova' && localDevelopment ? novaAuthMode : 'api_key',
+          buildingAgent,
+          agentModel: agentModel,
+          useExamples,
           prompt: requestedPrompt.trim() || undefined,
-          imageBase64,
-          imageMediaType: requestedImage?.type || 'image/png',
+          ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
           detailLevel: getVoxelSize(size),
         }, authToken);
         modelName = requestedPrompt.trim() || requestedImage?.name.replace(/\.[^/.]+$/, '') || 'full-set-model';
       } else if (generationMethod === 'llm') {
         postResponse = await LlmToBricksApiService.generate(
           {
+            partsInventory: partsInventory ? basicInventory.result?.inventory ?? undefined : undefined,
             prompt: requestedPrompt.trim() || undefined,
-            imageBase64,
-            imageMediaType: requestedImage?.type || 'image/png',
+            ...buildPhotoOptions(referencePhotos),
             detailLevel: getVoxelSize(size),
             model: llmModel,
+            maxParts,
           },
           authToken,
         );
         modelName = requestedPrompt.trim() || requestedImage?.name.replace(/\.[^/.]+$/, '') || 'llm-model';
       } else if (requestedImage) {
         console.log(`Generating from image (3D model: ${threeDModel}):`, requestedImage.name);
-        const imageBase64 = await fileToBase64(requestedImage);
         postResponse = await ImageToBricksApiService.generateBricksFromImageStream(
-          imageBase64,
+          referencePhotos[0].imageBase64,
           getVoxelSize(size),
           authToken,
           modelOption,
@@ -621,6 +743,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           'trimesh',
           requestedPrompt.trim(),
           controller.signal,
+          referencePhotos.slice(1),
         );
         modelName = requestedPrompt.trim() || requestedImage.name.replace(/\.[^/.]+$/, ''); // Remove file extension
       } else {
@@ -644,8 +767,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       buddyChat.updateTurn(turnId, { generationId, method: generationMethod });
       setPrompt('');
       posthog.capture('generation_started', { generation_id: generationId, page: window.location.pathname,
-        input_type: requestedImage ? 'image' : 'text', generation_method: generationMethod });
-      clearSelectedImage();
+        input_type: requestedImage ? 'image' : 'text', generation_method: generationMethod, generation_source: generationSource });
+      if (generationSource === 'random_suggestion') {
+        posthog.capture('landing_random_build_started', { generation_id: generationId, generation_method: generationMethod });
+      }
+      clearPhotos();
       setActiveGenerationId(generationId);
       console.log('Generation started, polling for status:', generationId);
       
@@ -658,7 +784,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       
       if (generationMethod === 'llm' || generationMethod === 'nova') {
         openModel(generationId);
-        trackGeneration({ id: generationId, prompt: modelName, status: 'started', endpoint: generationMethod === 'nova' ? 'novaToBricks' : 'llmToBricks', createdAt: generationStartedAt });
+        trackGeneration({ id: generationId, prompt: modelName, status: 'started', endpoint: generationMethod === 'nova' ? allPartsAgentEndpoint(buildingAgent) : 'llmToBricks',
+          buildingAgent: generationMethod === 'nova' ? inProcessAgent(buildingAgent) : undefined, createdAt: generationStartedAt });
         setNotificationPromptId(generationId);
         setCreateNewStage(null);
         setLoading(false);
@@ -666,7 +793,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       }
 
       const completedGeneration = await GetGenerationApiService.pollUntilComplete(
-        generationId, () => {}, 2500, 120, controller.signal
+        generationId, () => {}, 2500, Infinity, controller.signal
       );
 
       console.log('Generation completed:', completedGeneration.generation_id);
@@ -694,31 +821,38 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
-  const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedImage = imgFile) => {
+  const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedPhotos = photos) => {
     const model = landingModel.model;
     if (!model || modelBusy || preparingImage || editSubmittingRef.current || !requestedPrompt.trim()) return;
+    if (requireGenerationSignup(requestedPrompt, requestedPhotos, true)) return;
     editSubmittingRef.current = true;
     setCreateNewStage(null);
     setEditSubmitting(true);
     setGenerationError(null);
     const submittedPrompt = requestedPrompt.trim();
     const sourceId = model.generation.generation_id;
-    const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, null);
+    const turnId = existingTurnId ?? buddyChat.startTurn(submittedPrompt, requestedPhotos[0] ?? null);
     buddyChat.requestReply(turnId, submittedPrompt);
-    posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedImage) });
+    posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
-      const image = requestedImage ? { imageBase64: await fileToBase64(requestedImage), imageMediaType: requestedImage.type } : undefined;
-      const nova = model.generation.endpoint === 'novaToBricks' || model.generation.endpoint === 'uploadLdraw';
+      const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
+      const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || model.generation.endpoint === 'uploadLdraw';
+      const builtBy = inProcessAgent(model.generation.building_agent);
+      const editAgent = builtBy ?? buildingAgent;
       const response = nova
-        ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, image, { model: llmModel, authMode: localDevelopment ? novaOptions.authMode : 'api_key' })
-        : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, ...image }, session?.access_token);
+        ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
+          model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
+          buildingAgent: editAgent,
+        })
+        : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
       const id = response.generation_id;
       localStorage.setItem(STORAGE_KEYS.GENERATION_ID, id);
       if (!session) recordAnonymousGeneration(id);
       buddyChat.updateTurn(turnId, { generationId: id, method: nova ? 'nova' : 'llm' });
-      trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: nova ? 'novaToBricks' : 'llmToBricks', createdAt: new Date().toISOString() });
+      trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: nova ? allPartsAgentEndpoint(editAgent) : 'llmToBricks',
+        buildingAgent: inProcessAgent(editAgent), createdAt: new Date().toISOString() });
       openModel(id, true);
-      setImgFile(null);
+      clearPhotos();
       setNotificationPromptId(id);
       setCreateNewStage(null);
       setPrompt('');
@@ -735,22 +869,23 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   };
 
   const resetWorkspace = () => {
+    restoredPendingOwner.current = pendingOwner;
     landingModel.reset();
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.delete('id');
       next.delete('exact');
       next.delete('instructions');
+      next.delete('step');
       return next;
     }, { replace: true });
     setGiftPlanning(false);
     setPrompt('');
     setGenerationError(null);
     setInputValidationMessage(null);
-    clearSelectedImage();
+    clearPhotos();
   };
-  const createNewModel = () => {
-    posthog.capture('landing_model_create_new_clicked', { generation_id: landingModel.model?.generation.generation_id });
+  const resetToWelcome = () => {
     resetWorkspace();
     buddyChat.resetConversation();
     setHasEnteredChat(false);
@@ -760,20 +895,25 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setRandomSuggestion(null);
     setCreateNewStage(null);
   };
+  const createNewModel = () => {
+    posthog.capture('landing_model_create_new_clicked', { generation_id: landingModel.model?.generation.generation_id });
+    resetToWelcome();
+  };
 
-  const submitGeneration = (requestedPrompt = prompt, requestedImage = imgFile, existingTurnId?: number) => {
+  const submitGeneration = (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
     if (loading) return;
     posthog.capture('landing_generate_clicked', {
       page: window.location.pathname,
-      input_type: requestedImage ? 'image' : 'text',
+      input_type: requestedPhotos.length ? 'image' : 'text',
       generation_method: generationMethod,
-      model: generationMethod === '3d' ? threeDModel : llmModel,
+      model: generationMethod === '3d' ? threeDModel
+        : generationMethod === 'nova' && buildingAgent === 'pip-agent' ? agentModel ?? 'gpt-6.2-sol' : llmModel,
       has_prompt: Boolean(requestedPrompt.trim()),
-      has_image: Boolean(requestedImage),
+      has_image: Boolean(requestedPhotos.length),
       size,
       is_authenticated: Boolean(session),
     });
-    void onGenerate(requestedPrompt, requestedImage, existingTurnId);
+    void onGenerate(requestedPrompt, requestedPhotos, existingTurnId, generationSource);
   };
   const requestRandomIdea = (previousIdeas: string[] = []) => {
     randomRequestRef.current?.abort();
@@ -806,7 +946,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setHasEnteredChat(true);
     dismissRandomIdea();
     setCreateNewStage(null);
-    submitGeneration(idea, null);
+    submitGeneration(idea, [], undefined, 'random_suggestion');
   };
   const showBuilds = () => {
     posthog.capture('landing_builds_opened', { surface: 'pet_dialogue', processing_count: processingBuilds.length, completed_count: completedBuilds.length });
@@ -822,13 +962,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setGiftPlanning(false);
     setPrompt('');
     setInputValidationMessage(null);
-    clearSelectedImage();
+    clearPhotos();
   };
 
   const startGiftPlanning = (message: string, id: number) => {
     setGiftPlanning(true);
     setPrompt('');
-    clearSelectedImage();
+    clearPhotos();
     setInputValidationMessage(null);
     buddyChat.updateTurn(id, { kind: 'gift' });
     void buddyChat.requestGiftReply(id, message, true);
@@ -858,10 +998,15 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     const text = prompt.trim();
-    const image = imgFile;
     setFocused(false);
     setHasEnteredChat(true);
-    const result = await buddyChat.routeMessage(text, image,
+    // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
+    if (imgFile || (partsInventory && !landingModel.model)) {
+      if (landingModel.model) void submitModelEdit(undefined, text, photos);
+      else submitGeneration(text, photos);
+      return;
+    }
+    const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);
     if (!result) return;
@@ -873,8 +1018,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       buddyChat.updateTurn(result.id, { reply });
     } else if (result.intent === 'generate') {
       setGiftPlanning(false);
-      if (landingModel.model) void submitModelEdit(result.id, text, image);
-      else submitGeneration(text, image, result.id);
+      if (landingModel.model) void submitModelEdit(result.id, result.buildPrompt ?? text, photos);
+      else submitGeneration(result.buildPrompt ?? text, photos, result.id);
     } else if (result.intent === 'upload') {
       posthog.capture('build_buddy_suggestion_submitted', { suggestion: 'upload' });
       suggestImageUpload(result.id);
@@ -887,23 +1032,24 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       }
     } else {
       setPrompt('');
-      try {
-        const imageBase64 = image ? await fileToBase64(image) : undefined;
-        buddyChat.requestReply(result.id, text, imageBase64, image?.type, result.intent);
-      } catch {
-        buddyChat.updateTurn(result.id, { reply: 'I couldn’t read that image. Please choose it again.' });
-      }
+      buddyChat.requestReply(result.id, text, undefined, undefined, result.intent);
     }
   };
 
-  // After a successful login from the modal, automatically continue generation
+  // Resume only after AuthContext exposes the new token; never reuse a guest closure.
   useEffect(() => {
-    if (pendingGenerateAfterLogin && session && !authLoading && !loading) {
-      setPendingGenerateAfterLogin(false);
-      onGenerate();
-    }
+    if (!pendingGenerateAfterLogin || !session || authLoading || loading) return;
+    if (partsInventory && generationMethod === 'llm' && basicInventory.loading) return;
+    if (pendingGenerateAfterLogin.edit && !landingModel.model) return;
+    const pending = pendingGenerateAfterLogin;
+    setPendingGenerateAfterLogin(null);
+    setShowLoginModal(false);
+    sessionStorage.removeItem(PENDING_LANDING_STATE_KEY);
+    posthog.capture('generation_signup_gate_completed', { surface: 'landing' });
+    if (pending.edit) void submitModelEdit(undefined, pending.prompt, pending.photos);
+    else void onGenerate(pending.prompt, pending.photos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingGenerateAfterLogin, session, authLoading]);
+  }, [pendingGenerateAfterLogin, session, authLoading, loading, landingModel.model, partsInventory, generationMethod, basicInventory.loading]);
 
   const petState = usePetActivity(loading || modelBusy || displayedGenerations.some(row => isGenerationActive(row.status)), Boolean(landingModel.model), Boolean(generationError || landingModel.error));
 
@@ -913,12 +1059,37 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     && !buddyChat.turns.some(turn => turn.generationId)
     && !landingModel.model && !pendingGeneration && !pendingEdit && !loading && !buddyChat.routing
     && !createNewStage && !randomSuggestion;
-  const conversationStarted = !ldrawLanding
+  const nextConversationStarted = !ldrawLanding
     && (hasEnteredChat || buddyChat.turns.length > 0 || Boolean(requestedModelId) || Boolean(landingModel.model) || Boolean(createNewStage) || Boolean(randomSuggestion));
+  // Preserve the composer stage while routing or uploading; a loading flag is
+  // not evidence that the server has accepted a background generation.
+  const previousConversationStage = useRef(false);
+  const waitingForSubmission = buddyChat.routing || checkingProvider || awaitingGenerationId;
+  const conversationStarted = waitingForSubmission ? previousConversationStage.current : nextConversationStarted;
+  useEffect(() => {
+    if (!waitingForSubmission) previousConversationStage.current = nextConversationStarted;
+  }, [waitingForSubmission, nextConversationStarted]);
   const welcomeScreen = !conversationStarted && !ldrawLanding && !imageLanding;
-  const helpVisible = useLandingHelp(landingViewportRef, !ldrawLanding);
-  const footerVisible = helpVisible;
+  const modelEditFocused = Boolean(focused && landingModel.model && !pendingEdit && !pendingGeneration);
+  useEffect(() => {
+    if (!modelEditFocused) return;
+    const onOutsidePointerDown = (event: PointerEvent) => {
+      const form = promptInputRef.current?.form;
+      if (!form || !(event.target instanceof Node) || form.contains(event.target)) return;
+      if (document.activeElement instanceof HTMLElement && form.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+      setFocused(false);
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    return () => document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+  }, [modelEditFocused]);
+  const footerEnabled = !ldrawLanding && !conversationStarted && !pendingGeneration && !inventoryOpen;
   const uploadFirstComposer = (welcomeScreen || Boolean(randomSuggestion)) && !landingModel.model;
+  const createNew = (requestedModelId || landingModel.model) ? <button type="button" className="landing-create-new landing-action-button"
+    disabled={editSubmitting || buddyChat.routing} onClick={createNewModel}>
+    <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Create new</span>
+  </button> : null;
   const todayProcessingBuilds = processingBuilds.filter(row => isBuildFromToday(row.createdAt));
   const todayCompletedBuilds = completedBuilds.filter(row => isBuildFromToday(row.created_at));
   const hasBuildsToday = todayProcessingBuilds.length > 0 || todayCompletedBuilds.length > 0;
@@ -927,12 +1098,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     <GenerationActivityList generations={landingModel.model ? displayedGenerations.filter(row => row.status !== 'completed') : displayedGenerations} error={displayedGenerations.length || ldrawLanding ? activityError : null} onDismiss={dismissGeneration} buddyDialogue={!ldrawLanding}
       notificationPromptId={notificationPromptId} onNotificationPromptShown={() => setNotificationPromptId(null)}
       onOpen={id => { openModel(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-      onResumed={(sourceId, newId) => {
+      onResumed={buildingAgent === 'nova' ? (sourceId, newId) => {
         const row = generations.find(generation => generation.id === sourceId);
         if (row) trackGeneration({ ...row, id: newId, status: 'started', errorMessage: undefined,
           createdAt: new Date().toISOString(), durationSeconds: undefined, previewWaitUntil: undefined }, sourceId);
         if (row) { setNotificationPromptId(newId); openModel(newId); }
-      }}
+      } : undefined}
       onCancelled={id => {
         const row = generations.find(generation => generation.id === id);
         if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
@@ -942,12 +1113,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   return (
     <div
       ref={landingViewportRef}
-      className={ldrawLanding ? "min-h-screen overflow-x-hidden text-slate-900 relative" : `landing-page text-slate-900${welcomeScreen ? ' landing-page--welcome' : ''}${conversationStarted ? ' landing-page--conversation-started' : ''}${helpVisible ? ' landing-page--help-visible' : ''}`}
+      data-model-edit-focused={modelEditFocused || undefined}
+      className={ldrawLanding ? "min-h-screen overflow-x-hidden text-slate-900 relative" : `landing-page text-slate-900${welcomeScreen ? ' landing-page--welcome' : ''}${conversationStarted ? ' landing-page--conversation-started' : ''}${footerEnabled ? ' landing-page--browse' : ''}`}
       style={{ backgroundColor: "#fbfbfd", '--landing-order-banner-height': `${orderBarHeight}px` } as React.CSSProperties}
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
+      onDragEnter={inventoryOpen ? undefined : handleDragEnter}
+      onDragLeave={inventoryOpen ? undefined : handleDragLeave}
+      onDragOver={inventoryOpen ? undefined : handleDragOver}
+      onDrop={inventoryOpen ? undefined : handleDrop}
     >
       {/* Drag-and-drop overlay */}
       {isDragging && (
@@ -962,22 +1134,24 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         </div>
       )}
       <SEO
-        title={imageLanding?.title ?? "BrickBuilder - Turn Images into 3D LEGO-Compatible Brick Models"}
-        description={imageLanding?.description ?? "Turn your photos and ideas into 3D brick models with BrickBuilder AI. Explore your creation, preview every detail, and get building instructions to bring it to life."}
+        title={imageLanding?.title}
+        description={imageLanding?.description}
         keywords={imageLanding?.keywords}
         url={`https://brickbuilder.ai/${imageLandingPath ?? ""}`}
       />
 
-      <FallingBricks density={22} opacity={0.25} zIndex={0} />
+      <FallingBricks density={22} opacity={0.25} zIndex={0} christmas />
 
       <LoginModal
         open={showLoginModal}
+        intent={pendingGenerateAfterLogin ? "claim_credits" : "sign_in"}
         onClose={() => {
           setShowLoginModal(false);
-          setPendingGenerateAfterLogin(false);
+          setPendingGenerateAfterLogin(null);
+          sessionStorage.removeItem(PENDING_LANDING_STATE_KEY);
         }}
         onSuccess={() => setShowLoginModal(false)}
-        redirectTo={imageLandingPath ? `/${imageLandingPath}` : "/"}
+        redirectTo={typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search}
         onBeforeOAuthRedirect={savePendingLandingState}
       />
       <NovaProviderLoginModal provider={providerLogin} onClose={() => setProviderLogin(null)} onConnected={mode => {
@@ -987,27 +1161,43 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       }} />
 
       <div className={`mx-auto flex w-full max-w-screen-xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pt-6 relative ${ldrawLanding ? 'min-h-screen pb-8' : 'landing-page-shell'}`} style={{ zIndex: 10 }}>
-        <LandingHeader toolsRef={toolsRef} model={landingModel.model} modelBusy={modelBusy} createNew={(requestedModelId || landingModel.model) && (!landingModel.model || pendingEdit) ? { onClick: createNewModel, disabled: editSubmitting || buddyChat.routing } : undefined} page={`/${imageLandingPath ?? ''}`} onLoginClick={() => setShowLoginModal(true)}
-          generationSettings={ldrawLanding ? undefined : {
-            open: settingsOpen,
-            controls: localDevelopment ? 'landing-generation-settings landing-local-provider-settings' : 'landing-generation-settings',
-            onOpen: trigger => { settingsReturnFocus.current = trigger; toggleSettings(true); },
-          }} />
+        <LandingHeader toolsRef={toolsRef} model={landingModel.model} modelBusy={modelBusy} createNew={createNew} page={`/${imageLandingPath ?? ''}`} onLoginClick={() => setShowLoginModal(true)}
+          generationSettings={ldrawLanding ? undefined : generationSettings} />
 
-        <main className={`flex flex-1 flex-col items-center text-center w-full ${ldrawLanding ? '' : 'landing-page-main'}`}>
+        {!ldrawLanding && !landingModel.model && <div className="existing-parts-tabs" role="group" aria-label="Design source">
+          <button type="button" aria-pressed={!inventoryOpen} onClick={() => {
+            setInventoryOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'create' });
+          }}>Create a design</button>
+          <button type="button" aria-pressed={inventoryOpen} disabled={loading || modelBusy || buddyChat.routing} onClick={() => {
+            setInventoryOpen(true); setSettingsOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'existing_set' });
+          }}>Design from existing parts</button>
+        </div>}
+        {inventoryOpen ? <ExistingPartsDesigner onLogin={() => setShowLoginModal(true)} onSelect={inventory => {
+          setPartsInventory(inventory); if (generationMethod === '3d') setGenerationMethod(basicBricksEnabled ? 'llm' : DEFAULT_GENERATION_METHOD); setInventoryOpen(false);
+          setGiftPlanning(false); setCreateNewStage(null); dismissRandomIdea();
+        }} /> : <main className={`${partsInventory ? 'landing-inventory-return ' : ''}flex flex-1 flex-col items-center text-center w-full ${ldrawLanding ? '' : 'landing-page-main'}`}>
           {ldrawLanding ? <h1 className="sr-only">{imageLanding?.uploadTitle || 'Build a custom brick model with BrickBuilder'}</h1>
             : <div className={`landing-page-intro${conversationStarted ? ' landing-page-intro--hidden' : ''}`} aria-hidden={conversationStarted}>
               <div className="landing-page-intro-content">
-                <div className={`landing-hero-heading${welcomeScreen ? ' landing-hero-heading--with-pet' : ''}`}>
+                <div className={`landing-hero-heading${welcomeScreen ? ' landing-hero-heading--with-pet' : ''}${nativeIosApp ? ' landing-hero-heading--compatible' : ''}`}>
                   {welcomeScreen && <div className="landing-hero-pet landing-fade-in landing-delay-2"><PetAvatar state={focused ? 'listening' : petState} /></div>}
-                  <h1 className="landing-hero-title landing-fade-in landing-delay-2">The Easiest Way to <span>Make LEGO</span></h1>
+                  <h1 className={`landing-hero-title landing-fade-in landing-delay-2${partsInventory ? ' landing-inventory-title' : ''}`}>{partsInventory
+                    ? <>Using <span>{partsInventory.name}</span> to design a new LEGO</>
+                    : <>The Easiest Way to <span>{nativeIosApp ? 'Make LEGO-compatible Models' : 'Make LEGO®'}</span></>}</h1>
                 </div>
-                <p className="landing-hero-description landing-fade-in landing-delay-5">BrickBuilder is a free AI LEGO generator that turns text or images into ready-to-build LEGO models in under 30 minutes</p>
+                {partsInventory ? <div className="existing-parts-summary">
+                  <span>{inventoryQuantity(partsInventory).toLocaleString()} pieces · Exact parts and colors · No extra pieces</span>
+                  {generationMethod === 'llm' && <BasicInventorySummary {...basicInventory} />}
+                  <button type="button" onClick={() => { setInventoryOpen(true); posthog.capture('existing_parts_change_clicked'); }}>Change parts</button>
+                  <button type="button" onClick={() => { setPartsInventory(null); posthog.capture('existing_parts_removed'); }}>Remove</button>
+                </div> : <p className="landing-hero-description landing-fade-in landing-delay-5">{nativeIosApp
+                  ? 'BrickBuilder is an AI brick model generator that turns text or images into ready-to-build LEGO-compatible models in under 30 minutes'
+                  : 'BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes'}</p>}
 
               </div>
             </div>}
           <div className={ldrawLanding ? 'w-full' : 'landing-page-content'}>
-          <div className={`mx-auto flex w-full flex-col items-center gap-6 ${landingModel.model ? 'max-w-6xl' : 'max-w-3xl'}`}>
+          <div className={`landing-page-content-inner mx-auto flex w-full flex-col items-center gap-6 ${landingModel.model ? 'max-w-6xl' : 'max-w-3xl'}`}>
             {ldrawLanding && <div className="w-full landing-fade-in landing-delay-3">
               <PetPromptGreeting mode="upload" state={petState} showPetSwitch={false} />
               <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding?.uploadTitle}</h2>
@@ -1019,12 +1209,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               }} />
             </div>}
             {!ldrawLanding && <div className="landing-model-host relative z-20 w-full">
-              <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing} pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused}
-                requestedInstructionsId={searchParams.get('instructions') === '1' ? requestedModelId : null}
-                onCreateNew={createNewModel} createNewDisabled={editSubmitting || buddyChat.routing}
-                canRename={Boolean(session?.access_token)} accessToken={session?.access_token}
-                onRenameRequest={!session ? () => setShowLoginModal(true) : undefined} onNameSaved={landingModel.rename}
-                onOrderBarHeightChange={setOrderBarHeight}>
+              <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing} pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
+                createNew={createNew} canRename={!historyId && Boolean(session?.access_token)} accessToken={session?.access_token}
+                onRenameRequest={!historyId && !session ? () => setShowLoginModal(true) : undefined} onNameSaved={landingModel.rename}
+                onConvertKit={() => void submitModelEdit(undefined,
+                  'Convert this model to use only available Brickwith parts and colors. Keep every available part unchanged where possible, and preserve the overall shape, size, and colors as closely as possible.', null)}
+                onOrderBarHeightChange={setOrderBarHeight} historyId={historyId}
+                onViewPreviousEdit={(id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
               {!welcomeScreen && <BuildBuddyDialogue turns={buddyChat.turns} generations={displayedGenerations} errorMessage={generationError}
                 selectedGenerationId={requestedModelId || landingModel.targetId}
                 model={landingModel.model ? { id: landingModel.model.generation.generation_id,
@@ -1060,12 +1251,15 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
                 setNotificationPromptId(null);
                 if (pendingEdit && landingModel.model) openModel(landingModel.model.generation.generation_id, true);
-                else { generationAbortRef.current?.abort(); resetWorkspace(); setLoading(false); setActiveGenerationId(null); setCreateNewStage(null); }
+                else { generationAbortRef.current?.abort(); resetToWelcome(); setLoading(false); setActiveGenerationId(null); }
               }}
               onStartNew={createNewModel} /> : null}
             {!pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
               aria-label={landingModel.model ? "Edit your brick model" : "Create a brick model"}
               className="w-full"
+              onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+              }}
               onSubmit={event => {
                 event.preventDefault();
                 if (settingsOpen) toggleSettings(false);
@@ -1076,24 +1270,25 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               {imageLanding && !landingModel.model && <>
                 <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding.uploadTitle}</h2>
                 <p className="mb-4 text-left text-sm text-slate-600">{imageLanding.uploadDescription}</p>
-                <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} busy={loading || buddyChat.routing || preparingImage}
-                  error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={clearSelectedImage} />
+                <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)} photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)} busy={loading || buddyChat.routing || preparingImage}
+                  error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={() => removePhoto(0)} />
               </>}
               {uploadFirstComposer ? <LandingCreateInput prompt={prompt} onChange={value => {
                 setPrompt(value);
                 if (settingsOpen) toggleSettings(false);
                 if (value.trim()) setInputValidationMessage(null);
               }} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} inputRef={promptInputRef}
-                previewUrl={imagePreviewUrl} fileName={imgFile?.name}
-                onPick={() => { setGiftPlanning(false); onPickImage('landing_upload_card'); }} onRemove={clearSelectedImage}
-                onRandom={buildSomethingRandom} random={Boolean(randomSuggestion)}
+                previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)}
+                photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)}
+                onPick={() => { setGiftPlanning(false); onPickImage('landing_upload_card'); }} onRemove={() => removePhoto(0)}
+                onRandom={buildSomethingRandom} random={Boolean(randomSuggestion)} generationSettings={generationSettings}
                 busy={loading || buddyChat.routing || preparingImage}
                 submitDisabled={loading || buddyChat.routing || preparingImage || Boolean(randomSuggestion && randomSuggestion.status !== 'ready')}
                 validationId={inputValidationMessage ? 'generation-input-help' : undefined} /> : <>
               <div className="flex w-full items-center gap-2">
                 <div className="relative min-w-0 flex-1">
                   <button type="button" aria-label="Upload image" title="Upload image"
-                    disabled={loading || buddyChat.routing || preparingImage || modelBusy} onClick={() => { setGiftPlanning(false); onPickImage('input_left_icon'); }}
+                    disabled={loading || buddyChat.routing || preparingImage || modelBusy || photoLimitReached} onClick={() => { setGiftPlanning(false); onPickImage('input_left_icon'); }}
                     className="absolute left-2 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50">
                     <ImageIcon aria-hidden="true" className="h-5 w-5" />
                   </button>
@@ -1105,7 +1300,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                     aria-describedby={inputValidationMessage ? "generation-input-help" : undefined}
                     value={prompt}
                     onFocus={() => setFocused(true)}
-                    onBlur={() => setFocused(false)}
+                    onClick={() => setFocused(true)}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                       setPrompt(event.target.value);
                       if (settingsOpen) toggleSettings(false);
@@ -1143,6 +1338,18 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 </div>
               </div></>}
 
+              {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
+                {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}
+                {' '}Keep this page open until your build starts.
+              </p>}
+              {processingBuilds.length > 0 && <button type="button"
+                className="landing-processing-builds mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center rounded-full px-4 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                onClick={() => {
+                  posthog.capture('landing_processing_generations_clicked', { processing_count: processingBuilds.length });
+                  navigate('/dashboard?tab=generations');
+                }}>
+                View generations in process
+              </button>}
               {inputValidationMessage && (
                 <p id="generation-input-help" role="status" className="mt-3 text-center text-sm leading-6 text-slate-600">
                   {inputValidationMessage}
@@ -1160,34 +1367,85 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-left sm:gap-3">
                   <div id="landing-builder-mode" role="group" aria-label="Mode"
                     className="flex min-h-11 w-full shrink-0 items-center rounded-full border border-slate-200 bg-slate-100 p-1 sm:w-auto">
-                    {([{ value: 'llm', label: 'Basic bricks' }, { value: 'nova', label: 'All parts' }] as const).map(({ value, label }) => (
+                    {BUILD_MODES.filter(mode => basicBricksEnabled || mode.value !== 'llm').map(({ value, label, credits }) => (
                       <button key={value} type="button" value={value}
-                        aria-pressed={(generationMethod === '3d' ? 'llm' : generationMethod) === value}
-                        disabled={(Boolean(landingModel.model) && modelBusy) || loading || buddyChat.routing || checkingProvider || generationMethod === '3d'}
+                        aria-label={label}
+                        aria-pressed={(displayedMethod === '3d' ? 'llm' : displayedMethod) === value}
+                        disabled={Boolean(landingModel.model) || loading || buddyChat.routing || checkingProvider || displayedMethod === '3d'}
                         onClick={() => {
-                          if (value === generationMethod) return;
+                          if (value === displayedMethod) return;
                           setGenerationMethod(value);
-                          if (localDevelopment && value === 'nova') void checkNovaConnection(llmModel);
+                          if (localDevelopment && value === 'nova' && buildingAgent === 'nova') void checkNovaConnection(llmModel);
                           posthog.capture('landing_generation_method_selected', { generation_method: value });
                         }}
-                        className={`min-h-9 flex-1 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-50 ${(generationMethod === '3d' ? 'llm' : generationMethod) === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                        {label}
+                        className={`min-h-9 flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-50 ${(displayedMethod === '3d' ? 'llm' : displayedMethod) === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                        <span>{label}</span>
+                        <span className="credit-balance generation-mode-cost"><Coins size={14} aria-hidden="true" /><span>{credits}</span><span>credits</span></span>
                       </button>
                     ))}
                   </div>
-                  <GenerationModelSelector model={generationMethod === '3d' ? threeDModel : llmModel} mode={generationMethod} onChange={model => {
-                    if (model === 'sam3d' || model === 'trellis') {
-                      setThreeDModel(model);
-                      setGenerationMethod('3d');
-                    } else {
-                      setLlmModel(model);
-                      if (generationMethod === '3d') setGenerationMethod('llm');
-                      if (localDevelopment && generationMethod === 'nova') void checkNovaConnection(model);
-                    }
-                  }} disabled={(Boolean(landingModel.model) && modelBusy) || loading || buddyChat.routing || checkingProvider} />
+                  <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
+                    Maximum parts
+                    <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
+                      max={displayedMethod === 'nova' && buildingAgent !== 'nova' ? 5000 : 100000} step="1"
+                      placeholder={displayedMethod === 'nova' && buildingAgent !== 'nova' ? '1,000 by default' : 'No limit'}
+                      value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
+                      onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
+                      disabled={Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing || displayedMethod === '3d'}
+                      className="mt-1 min-h-11 w-full min-w-28 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
+                  </label>
                 </div>
-                {settingsOpen && <AiBillingSettings key={session?.user.id || 'guest'} />}
-                {localDevelopment && generationMethod === 'nova' && (
+                {canSelectAgent && (
+                  <div className="mt-3 w-full text-sm font-medium text-slate-700 sm:max-w-72">
+                    <label htmlFor="landing-building-agent">Building agent</label>
+                    <select id="landing-building-agent" value={buildingAgent}
+                      disabled={displayedMethod !== 'nova' || Boolean(inProcessAgent(landingModel.model?.generation.building_agent)) || loading || modelBusy || buddyChat.routing}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
+                      onChange={event => {
+                        const agent = isBuildingAgent(event.target.value) ? event.target.value : DEFAULT_BUILDING_AGENT;
+                        setAgentChoice(accountId ? { account: accountId, agent } : undefined);
+                        posthog.capture('landing_building_agent_selected', { building_agent: agent });
+                      }}>
+                      {selectableAgents.map(agent => <option key={agent} value={agent}>{BUILDING_AGENT_LABELS[agent]}</option>)}
+                    </select>
+                    {agentModels.length > 1 && (
+                      <>
+                        <label htmlFor="landing-agent-model" className="mt-3 block">{BUILDING_AGENT_LABELS[buildingAgent]} model</label>
+                        <select id="landing-agent-model" value={agentModel}
+                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                          className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
+                          onChange={event => {
+                            const model = isAgentModel(event.target.value) ? event.target.value : agentModels[0];
+                            setModelChoice(accountId ? { account: accountId, agent: buildingAgent, model } : undefined);
+                            posthog.capture('landing_agent_model_selected', { building_agent: buildingAgent, agent_model: model });
+                          }}>
+                          {agentModels.map(model => <option key={model} value={model}>{AGENT_MODEL_LABELS[model]}</option>)}
+                        </select>
+                      </>
+                    )}
+                    {offersExamples && (
+                      <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                        <input id="landing-agent-examples" type="checkbox" checked={useExamples}
+                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                          className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
+                          onChange={event => {
+                            const on = event.target.checked;
+                            setExamplesChoice(accountId ? { account: accountId, on } : undefined);
+                            posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
+                          }} />
+                        <span className="min-w-0">
+                          <span className="block">Show example builds first</span>
+                          <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
+                            {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
+                            before it starts, to see how such a model is built. Adds a little AI cost.
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+                {settingsOpen && (displayedMethod !== 'nova' || buildingAgent === 'nova') && <AiBillingSettings key={session?.user.id || 'guest'} />}
+                {localDevelopment && displayedMethod === 'nova' && buildingAgent === 'nova' && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-left text-sm text-slate-600">
                     <label htmlFor="nova-connection">Provider connection</label>
                     <select id="nova-connection" value={novaOptions.authMode} disabled={(Boolean(landingModel.model) && modelBusy) || loading || buddyChat.routing || checkingProvider} className="min-h-11 min-w-0 max-w-full rounded-full border border-slate-200 bg-white px-3" onChange={event => {
@@ -1201,20 +1459,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </div>
                 )}
               </div>
-              <input ref={fileInputRef} type="file" accept={IMAGE_UPLOAD_ACCEPT} className="hidden" onChange={onFileChange} disabled={loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)} />
+              <input ref={fileInputRef} type="file" multiple accept={IMAGE_UPLOAD_ACCEPT} className="hidden" onChange={onFileChange} disabled={photoLimitReached || loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)} />
               {checkingProvider && <p role="status" className="mt-2 text-left text-sm text-slate-500">Checking provider connection…</p>}
-            </form> : null}
-            {welcomeScreen && hasBuildsToday && <button type="button" className="landing-recent-builds pet-chat-action" onClick={showBuilds}>Recent builds</button>}
-              {landingModel.error && <p role="alert" className="mt-3 text-left text-sm text-red-600">{landingModel.error}</p>}
-              {!ldrawLanding && localDevelopment && !loading && !pendingEdit && !pendingGeneration && <div id="landing-local-provider-settings" hidden={!settingsOpen} onKeyDown={handleSettingsKeyDown} className="w-full">
-                <LocalProviderSettings />
-              </div>}
-
-              {(!imageLanding || landingModel.model) && imageUploadError && <p role="alert" className="text-sm text-red-600">{imageUploadError}</p>}
-              {(!imageLanding || landingModel.model) && preparingImage && <p role="status" className="text-sm text-slate-500">Preparing your image…</p>}
               {/* Image thumbnail preview */}
               {!uploadFirstComposer && (!imageLanding || landingModel.model) && imagePreviewUrl && (
-                <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200 shadow-sm">
+                <div className="mt-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
                   <img
                     src={imagePreviewUrl}
                     alt="Uploaded preview"
@@ -1228,7 +1477,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </div>
                   <button
                     type="button"
-                    onClick={clearSelectedImage}
+                    onClick={() => removePhoto(0)}
+                    disabled={preparingImage || loading || buddyChat.routing || modelBusy}
                     className="text-slate-400 hover:text-red-500 transition-colors"
                     aria-label="Remove image"
                   >
@@ -1238,6 +1488,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </button>
                 </div>
               )}
+              {!uploadFirstComposer && (!imageLanding || landingModel.model) && <AdditionalPhotoPreviews
+                photos={photoPreviews.slice(1)} busy={preparingImage || loading || buddyChat.routing || modelBusy} onRemove={index => removePhoto(index + 1)} />}
+            </form> : null}
+            {welcomeScreen && hasBuildsToday && <button type="button" className="landing-recent-builds pet-chat-action" onClick={showBuilds}>Recent builds</button>}
+              {landingModel.error && <p role="alert" className="mt-3 text-left text-sm text-red-600">{landingModel.error}</p>}
+              {!ldrawLanding && localDevelopment && !loading && !pendingEdit && !pendingGeneration && <div id="landing-local-provider-settings" hidden={!settingsOpen} onKeyDown={handleSettingsKeyDown} className="w-full">
+                <LocalProviderSettings />
+              </div>}
+
+              {(!imageLanding || landingModel.model) && imageUploadError && <p role="alert" className="text-sm text-red-600">{imageUploadError}</p>}
+              {(!imageLanding || landingModel.model) && preparingImage && <p role="status" className="text-sm text-slate-500">Preparing your image…</p>}
               </LandingModelWorkspace>
             </div>}
 
@@ -1245,31 +1506,56 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
 
           {ldrawLanding && generationActivity}
           </div>
-        </main>
-        {!ldrawLanding && <div className={`landing-page-stats${conversationStarted ? ' landing-page-stats--hidden' : ''}`} aria-hidden={conversationStarted || helpVisible} aria-label="BrickBuilder generation statistics">
+        </main>}
+        {!inventoryOpen && !ldrawLanding && <div className={`landing-page-stats${conversationStarted ? ' landing-page-stats--hidden' : ''}`} aria-hidden={conversationStarted} aria-label="BrickBuilder generation statistics">
                   <div className="landing-stat"><span className="block text-[14px] font-semibold tabular-nums text-slate-900 sm:text-[16.8px]">{displayedGenerationStats ? displayedGenerationStats.generation_count.toLocaleString() : '—'}</span><span className="landing-stat-label">models generated</span></div>
                   <div className="landing-stat-divider" aria-hidden="true" />
                   <div className="landing-stat"><span className="block text-[14px] font-semibold tabular-nums text-slate-900 sm:text-[16.8px]">{displayedGenerationStats ? displayedGenerationStats.brick_count.toLocaleString() : '—'}</span><span className="landing-stat-label">bricks generated</span></div>
+                  <a href="/community" className="landing-community-link"
+                    onClick={() => posthog.capture('landing_view_community_clicked', { surface: 'generation_stats' })}>
+                    View community models<ArrowRight size={16} aria-hidden="true" />
+                  </a>
                 </div>}
 
 
-        {!ldrawLanding && <div className="landing-page-help" aria-hidden={!footerVisible}>
-          <div>Need help?{' '}
-          <a href="mailto:support@brickbuilder.ai" tabIndex={footerVisible ? 0 : -1}
-            onClick={() => posthog.capture('landing_help_email_clicked')}>support@brickbuilder.ai</a></div>
-          <LandingSocialLinks visible={footerVisible} />
-        </div>}
       </div>
+      {footerEnabled && <footer className="landing-page-help">
+        <div>Need help?{' '}
+          <a href="mailto:support@brickbuilder.ai"
+            onClick={() => posthog.capture('landing_help_email_clicked')}>support@brickbuilder.ai</a>
+        </div>
+        <LandingSocialLinks />
+        <a href="/blog" onClick={() => posthog.capture('landing_blog_clicked')}>Blog</a>
+        <p className="landing-trademark">
+          LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this site.
+        </p>
+      </footer>}
     </div>
   );
 }
 
-function LandingHeader({ onLoginClick, page, generationSettings, createNew, model, modelBusy, toolsRef }: { toolsRef?: React.RefObject<LandingToolsHandle | null>; model?: LandingModel | null; modelBusy?: boolean; onLoginClick: () => void; page: string; generationSettings?: GenerationSettingsAction; createNew?: { onClick: () => void; disabled: boolean } }) {
+function LandingHeader({ onLoginClick, page, generationSettings, createNew, model, modelBusy, toolsRef }: { toolsRef?: React.RefObject<LandingToolsHandle | null>; model?: LandingModel | null; modelBusy?: boolean; onLoginClick: () => void; page: string; generationSettings?: GenerationSettingsAction; createNew?: React.ReactNode }) {
   const { user, isSupabaseConfigured } = useAuth();
+  const [githubStars, setGithubStars] = useState<number | null>(null);
+  const githubUrl = 'https://github.com/for-real-labs/brickbuilder-ai';
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('https://api.github.com/repos/for-real-labs/brickbuilder-ai', {
+      signal: controller.signal, headers: { Accept: 'application/vnd.github+json' },
+    }).then(response => response.ok ? response.json() : null).then(repo => {
+      if (!controller.signal.aborted && Number.isSafeInteger(repo?.stargazers_count) && repo.stargazers_count >= 0) {
+        setGithubStars(repo.stargazers_count);
+      }
+    }).catch(() => { /* Keep the repository link available when the count is unavailable. */ });
+    return () => controller.abort();
+  }, []);
+  const formattedStars = githubStars === null ? null : new Intl.NumberFormat('en', {
+    notation: 'compact', maximumFractionDigits: 1,
+  }).format(githubStars);
   const showProfileMenu = user || !isSupabaseConfigured;
 
   return (
-    <header className={`landing-header flex w-full flex-nowrap items-center justify-between gap-2 relative landing-fade-in landing-delay-1${createNew ? ` landing-header--model${showProfileMenu ? '' : ' landing-header--guest-model'}` : ''}`} style={{ zIndex: 50 }}>
+    <header className={`landing-header relative flex w-full items-center justify-between gap-2 landing-fade-in landing-delay-1${model ? ' landing-header--model' : ''}`} style={{ zIndex: 50 }}>
       <div className="landing-header-brand"><a href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
         <img
           src="/logo.svg"
@@ -1284,16 +1570,22 @@ function LandingHeader({ onLoginClick, page, generationSettings, createNew, mode
           <span className="text-[#ff4b4b]">BRICK</span>
           <span className="text-slate-900">BUILDER</span>
         </span>
-      </a></div>
+      </a>
+        {createNew}
+      </div>
 
-      {createNew && <button type="button" className="landing-create-new landing-action-button"
-        disabled={createNew.disabled} onClick={createNew.onClick}>
-        <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Create new</span>
-      </button>}
       {/* Login / Sign Up OR Account Menu */}
       <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-2 sm:gap-3">
         <CreditBalance />
         <LandingToolsMenu ref={toolsRef} page={page} generationSettings={generationSettings} model={model} busy={modelBusy} />
+        <a href={githubUrl} target="_blank" rel="noopener noreferrer" aria-label="View BrickBuilder on GitHub"
+          className="landing-header-github inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-2.5 text-xs font-semibold tabular-nums text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-3 sm:text-sm"
+          onClick={() => posthog.capture('landing_header_github_clicked', { page, navigation_layout: 'header', destination: githubUrl, tool: 'GitHub' })}>
+          <Github size={16} aria-hidden="true" />
+          {formattedStars !== null && <span className="inline-flex items-center gap-1 max-[359px]:hidden" aria-label={`${githubStars} stars`}>
+            <Star size={12} aria-hidden="true" />{formattedStars}
+          </span>}
+        </a>
         {showProfileMenu ? (
           // Logged in or no Supabase: show the account dropdown
           <>
