@@ -1,6 +1,7 @@
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+import httpx
 
 import pytest
 from fastapi import HTTPException
@@ -8,6 +9,37 @@ from fastapi import HTTPException
 from src.requests import estimatePrice, getPrice
 from src.utils.parts_catalog import PartsCatalog
 from test_parts_catalog import CATALOG, PLACEMENT
+
+
+@pytest.fixture(autouse=True)
+def hosted_pricing_by_default(monkeypatch):
+    monkeypatch.setattr(getPrice.auth, 'LOCAL_DB_ENABLED', False)
+
+
+def test_local_quote_sends_only_inventory_and_uses_hosted_pricing(monkeypatch):
+    monkeypatch.setattr(getPrice.auth, 'LOCAL_DB_ENABLED', True)
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(
+        get_generation=AsyncMock(return_value={'status': 'completed', 'ldr_url': 'local', 'endpoint': 'pipModelCall'}),
+        download_file_from_storage=AsyncMock(return_value=PLACEMENT.encode())))
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    calls = []
+
+    async def post(url, *, json):
+        calls.append((url, json))
+        result = await getPrice.local_order_quote(getPrice.LocalOrderQuoteRequest.model_validate(json))
+        return httpx.Response(200, request=httpx.Request('POST', url), json=result.model_dump())
+
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+
+    monkeypatch.setattr(Client, 'post', staticmethod(post), raising=False)
+    monkeypatch.setattr(getPrice.httpx, 'AsyncClient', Client)
+    quote = asyncio.run(getPrice.get_price(getPrice.GetPriceRequest(generation_id='local-id', quantity=2), {}))
+    assert calls == [(getPrice.HOSTED_QUOTE_URL, {'generation_id': 'local-id', 'quantity': 2,
+                      'shipping_country': 'US', 'parts': [{'part_id': '3001', 'color': 4, 'quantity': 1}]})]
+    assert quote.total_parts == 2 and quote.order_pricing is not None
 
 
 def test_ldr_estimate_uses_color_price_without_brickowl_key(monkeypatch):

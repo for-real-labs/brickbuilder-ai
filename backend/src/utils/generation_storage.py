@@ -119,6 +119,7 @@ class GenerationStorage:
         guest_ip_hash: Optional[str] = None,
         personal_billing: bool = False,
         max_parts: Optional[int] = None,
+        generation_id: Optional[str] = None,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -139,7 +140,7 @@ class GenerationStorage:
             raise ValueError("Unsupported generation input type")
         if input_format is not None and input_format not in {'io', 'ldr', 'mpd', 'glb', 'obj'}:
             raise ValueError("Unsupported generation input format")
-        generation_id = str(uuid.uuid4())
+        generation_id = generation_id or str(uuid.uuid4())
         
         try:
             generation_data = {

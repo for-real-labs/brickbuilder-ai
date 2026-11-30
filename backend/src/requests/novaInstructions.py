@@ -23,7 +23,7 @@ async def get_nova_instructions(generation_id: str, *, instruction_access: bool 
         raise HTTPException(404, 'Nova instructions are unavailable')
     if row.get('nova_build_mode') == 'preview':
         raise HTTPException(409, 'Instructions are unavailable for this earlier unchecked preview. Create a new build.')
-    artifact_id = row.get('restored_from_id') or generation_id
+    artifact_id = row.get('saved_from_id') or row.get('restored_from_id') or generation_id
     local_agent = row.get('endpoint') == PIP_ENDPOINT or in_process_agent(row.get('model_used_3d'))
     filename = INSTRUCTIONS_FILE if local_agent else NOVA_INSTRUCTIONS_FILE
     key = (artifact_id, filename)

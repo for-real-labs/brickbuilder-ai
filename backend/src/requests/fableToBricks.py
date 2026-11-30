@@ -342,7 +342,7 @@ async def fable_to_bricks(request, auth_info, source=None):
         raise HTTPException(503, "Fable is busy right now. Try again in a few minutes.")
     design = None
     if source:
-        if use_saved_design:
+        if use_saved_design and not source.get("saved_from_id"):
             design = await _source_design(source, auth_info)
         elif agent_id in PIP_AGENTS:
             design = await _import_geometry(source, auth_info)

@@ -20,8 +20,11 @@ import { UpdateGenerationNameApiService } from '../src/services/updateGeneration
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 import { GetUserGenerationsApiService, type GenerationWithOrder } from '../src/services/getUserGenerationsApi';
 import { LandingModelWorkspace, modelEditSuggestion } from '../src/components/LandingModelWorkspace';
+import { SaveModelButton } from '../src/components/SaveModelButton';
 
-const auth = vi.hoisted(() => ({ isSupabaseConfigured: false }));
+const auth = vi.hoisted(() => ({ isSupabaseConfigured: false, session: null as null | { access_token: string; user: { id: string } } }));
+const transfer = vi.hoisted(() => ({ local: false, openHostedModel: vi.fn(), pending: null, error: null }));
+vi.mock('../src/hooks/useLocalModelTransfer', () => ({ useLocalModelTransfer: () => transfer }));
 const activity = vi.hoisted(() => ({ rows: [] as GenerationActivity[], track: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => ({ value: '', state: undefined as { forkHistoryId: string } | undefined, set: vi.fn() }));
@@ -80,6 +83,9 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn(function(this: HTMLDialogElement) { this.open = true; }) });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: vi.fn(function(this: HTMLDialogElement) { this.open = false; }) });
   auth.isSupabaseConfigured = false;
+  auth.session = null;
+  transfer.local = false;
+  transfer.openHostedModel.mockClear();
   buddy.updateTurn.mockClear();
   viewer.loaded = undefined;
   viewer.markViewed.mockReset().mockResolvedValue(undefined);
@@ -675,6 +681,37 @@ it('orders the ready landing model using its displayed quote and dismisses only 
   expect(container.querySelector('[aria-label="Order your brick kit"]')).toBeNull();
   expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBe(dialogue);
   expect(posthog.capture).toHaveBeenCalledWith('landing_model_order_banner_dismissed', { generation_id: 'castle' });
+});
+
+it('puts the hosted-view action next to instructions and uses the same model for checkout', async () => {
+  transfer.local = true;
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
+  await act(async () => root.render(<LandingPage />));
+  const actions = container.querySelector('.landing-model-bottom-toolbar')!;
+  expect([...actions.querySelectorAll('button')].slice(0, 2).map(button => button.textContent)).toEqual([
+    'Show instructions', 'View on BrickBuilder.ai',
+  ]);
+  await act(async () => actions.querySelectorAll('button')[1].click());
+  expect(transfer.openHostedModel).toHaveBeenLastCalledWith('view', 'Castle', 'castle ldr');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Order this model"]')!.click());
+  expect(transfer.openHostedModel).toHaveBeenLastCalledWith('order', 'Castle', 'castle ldr');
+  expect(navigate).not.toHaveBeenCalledWith('/order', expect.anything());
+});
+
+it('saves a hosted model with the active account and shows a filled heart', async () => {
+  auth.session = { access_token: 'account-token', user: { id: 'owner' } };
+  const fetch = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal('fetch', fetch);
+  await act(async () => root.render(<SaveModelButton generationId="castle" />));
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Save to profile"]')!;
+  expect(button.querySelector('span')?.className).toContain('hidden md:inline');
+  await act(async () => button.click());
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/generation/castle/save'), expect.objectContaining({
+    method: 'POST', headers: expect.objectContaining({ authorization: 'Bearer account-token' }),
+  }));
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+  expect(button.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
 });
 
 it('shows the model beside a desktop order pane and keeps the mobile banner for phones', async () => {

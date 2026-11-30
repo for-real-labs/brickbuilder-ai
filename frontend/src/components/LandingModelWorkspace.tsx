@@ -1,12 +1,14 @@
 import React, { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronLeft, Maximize2, Minimize2, Ruler } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
 import posthog from 'posthog-js';
 import type { LandingModel } from '../hooks/useLandingModel';
+import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
 import { LandingModelOrdering } from './LandingModelOrdering';
 import { LandingPreviousEdits } from './LandingPreviousEdits';
 import { LandingCommunityAction } from './LandingCommunityAction';
 import { ModelShareMenu } from './ModelShareMenu';
+import { SaveModelButton } from './SaveModelButton';
 import { GenerationTitle } from './GenerationTitle';
 import { LdrawGenerationAnimation } from './LdrawGenerationAnimation';
 import { useGenerationNotifications } from '../contexts/GenerationNotificationsContext';
@@ -58,6 +60,7 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
 }) {
   const generation = model?.generation;
   const generationId = generation?.generation_id;
+  const transfer = useLocalModelTransfer(generationId);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedInstructionsId = searchParams.get('instructions') === '1' ? searchParams.get('id') : null;
   const linkedStep = searchParams.get('step');
@@ -226,6 +229,8 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
             </div>}
           </Suspense>}
         </div>
+        {!transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
+          <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
         {!editFocused && !pendingEdit && <div className="landing-model-toolbar">
           <div className="landing-view-controls">
           {!showingInstructions && <button type="button" className="landing-action-button landing-ruler-toggle"
@@ -280,12 +285,19 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
             <span>Show instructions</span>
             {featureAccess !== 'allowed' && <PaidFeatureLock />}
           </button>}
+          {transfer.local && !showingInstructions && <button type="button" className="landing-action-button"
+            disabled={busy || Boolean(transfer.pending)}
+            onClick={() => void transfer.openHostedModel('view', generation.name || 'Local brick model', generation.ldr_content)}>
+            <ExternalLink size={16} aria-hidden="true" />
+            <span>{transfer.pending === 'view' ? 'Opening…' : 'View on BrickBuilder.ai'}</span>
+          </button>}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
             historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} />}
           {!historyId && generation.endpoint !== 'uploadLdraw' && <LandingCommunityAction
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}
       </div>}
+      {transfer.error && <p role="alert" className="mt-2 text-sm text-red-700">{transfer.error}</p>}
       {!mobileInstructions && <div className="landing-expanded-footer" hidden={!expanded}>
         <button ref={backButton} type="button" className="landing-action-button landing-view-back" onClick={() => collapse('back_button')}>
           <ArrowLeft size={20} aria-hidden="true" /><span>Go Back</span>
@@ -293,7 +305,9 @@ export function LandingModelWorkspace({ model, busy, pendingEdit = false, buildi
       </div>}
     </dialog>
     {orderable && !pendingEdit && <LandingModelOrdering key={generation.generation_id}
-        model={model} busy={busy} onConvert={onConvertKit} showMobileBar={dismissedOrderId !== generation.generation_id && !composerFocused}
+        model={model} busy={busy || Boolean(transfer.pending)} onConvert={onConvertKit}
+        onHostedOrder={transfer.local ? () => void transfer.openHostedModel('order', generation.name || 'Local brick model', generation.ldr_content) : undefined}
+        showMobileBar={dismissedOrderId !== generation.generation_id && !composerFocused}
         onHeightChange={onOrderBarHeightChange} onDismiss={() => {
           setDismissedOrderId(generation.generation_id);
           posthog.capture('landing_model_order_banner_dismissed', { generation_id: generation.generation_id });

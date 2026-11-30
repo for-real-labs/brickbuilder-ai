@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from ..utils.imported_kit import estimated_inventory, imported_inventory
+from ..utils import auth
 from ..utils.generation_storage import generation_storage
 from ..utils.parts_catalog import PartsUnavailable, normalize_part_id, parts_csv_inventory
 from ..utils.posthog_client import track_api_call, track_error
@@ -17,6 +18,7 @@ from ..utils.order_pricing import COUNTRY_CODES, OrderPricing, get_member_discou
 logger = logging.getLogger(__name__)
 # Hosted All Parts edits, per billing_reserve_generation (monthly plans v4).
 IMPORT_CONVERSION_CREDITS = 20
+HOSTED_QUOTE_URL = "https://brickai-backend-production.up.railway.app/local-order/quote"
 
 
 class GetPriceRequest(BaseModel):
@@ -56,6 +58,16 @@ class GetPriceResponse(BaseModel):
     conversion_credits: int | None = None
 
 
+class QuotePart(BaseModel):
+    part_id: str = Field(max_length=64)
+    color: int = Field(ge=0, strict=True)
+    quantity: int = Field(ge=1, le=100_000, strict=True)
+
+
+class LocalOrderQuoteRequest(GetPriceRequest):
+    parts: list[QuotePart] = Field(min_length=1, max_length=5000)
+
+
 async def fetch_csv_content(url: str) -> str:
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(url)
@@ -85,6 +97,56 @@ async def load_imported_inventory(storage, generation) -> dict:
     except Exception:
         raise HTTPException(503, 'The imported model is unavailable right now.') from None
     return imported_inventory(model.decode('utf-8'))
+
+
+async def quote_inventory(request, inventory, auth_info) -> GetPriceResponse:
+    inventory = {part: count * request.quantity for part, count in inventory.items()}
+    try:
+        catalog = get_supplier_catalog()
+    except (OSError, ValueError):
+        raise HTTPException(503, "Supplier parts catalog is unavailable right now") from None
+    total, breakdown, weight = calculate_price(inventory, catalog)
+    count = sum(inventory.values())
+    pricing = price_order(total, weight, request.shipping_country,
+                          member_discount_percent=await get_member_discount_percent(auth_info))
+    return GetPriceResponse(generation_id=request.generation_id, total_price=total,
+        total_parts=count, total_weight=weight, unique_part_types=len(inventory),
+        parts_breakdown=breakdown, price_source=catalog.name, order_pricing=pricing,
+        message=f"Parts estimate: ${total:.2f} USD for {count} parts. Catalog prices exclude shipping, tax and discounts.")
+
+
+async def local_order_quote(request: LocalOrderQuoteRequest) -> GetPriceResponse:
+    try:
+        inventory = {}
+        for item in request.parts:
+            part = (normalize_part_id(item.part_id), item.color)
+            inventory[part] = inventory.get(part, 0) + item.quantity
+        if sum(inventory.values()) > 100_000:
+            raise ValueError("Model has too many parts")
+        return await quote_inventory(request, inventory, {"is_anonymous": True})
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except OSError:
+        raise HTTPException(503, "Supplier parts catalog is unavailable right now") from None
+
+
+async def fetch_hosted_local_quote(request: GetPriceRequest, generation: dict) -> GetPriceResponse:
+    try:
+        inventory = await load_imported_inventory(generation_storage, generation)
+        payload = {**request.model_dump(), "parts": [
+            {"part_id": part, "color": color, "quantity": quantity}
+            for (part, color), quantity in inventory.items()
+        ]}
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(HOSTED_QUOTE_URL, json=payload)
+            if response.status_code == 422:
+                raise HTTPException(422, "Some parts are unavailable from the hosted catalog.")
+            response.raise_for_status()
+            return GetPriceResponse.model_validate(response.json())
+    except (PartsUnavailable, UnicodeError):
+        raise HTTPException(422, "This model does not have an exact parts list for ordering.") from None
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "Hosted pricing is unavailable right now.") from None
 
 
 async def price_imported_kit(request, generation, auth_info):
@@ -119,6 +181,15 @@ async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceRespon
         generation = await generation_storage.get_generation(request.generation_id)
         if not generation:
             raise HTTPException(404, "Generation not found")
+        if auth.LOCAL_DB_ENABLED:
+            try:
+                return await fetch_hosted_local_quote(request, generation)
+            except HTTPException as exc:
+                if generation.get("endpoint") != "uploadLdraw" or exc.status_code != 422:
+                    raise
+                return GetPriceResponse(generation_id=request.generation_id, total_price=0, total_parts=0,
+                    total_weight=0, unique_part_types=0, message="Convert unavailable parts to get a kit price.",
+                    conversion_credits=IMPORT_CONVERSION_CREDITS)
         if generation.get('endpoint') == 'uploadLdraw':
             return await price_imported_kit(request, generation, auth_info)
         url = generation.get("parts_list_csv_url")
@@ -129,23 +200,11 @@ async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceRespon
         except httpx.HTTPError:
             raise HTTPException(503, "Parts list is unavailable right now") from None
         try:
-            catalog = get_supplier_catalog()
-        except (OSError, ValueError):
-            raise HTTPException(503, "Supplier parts catalog is unavailable right now") from None
-        try:
-            inventory = {part: count * request.quantity for part, count in parts_csv_inventory(content).items()}
-            total, breakdown, weight = calculate_price(inventory, catalog)
+            return await quote_inventory(request, parts_csv_inventory(content), auth_info)
         except PartsUnavailable as exc:
             raise HTTPException(422, str(exc)) from None
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
-        count = sum(inventory.values())
-        pricing = price_order(total, weight, request.shipping_country,
-                              member_discount_percent=await get_member_discount_percent(auth_info))
-        return GetPriceResponse(generation_id=request.generation_id, total_price=total,
-            total_parts=count, total_weight=weight, unique_part_types=len(inventory),
-            parts_breakdown=breakdown, price_source=catalog.name, order_pricing=pricing,
-            message=f"Parts estimate: ${total:.2f} USD for {count} parts. Catalog prices exclude shipping, tax and discounts.")
     except HTTPException:
         raise
     except (OSError, ValueError):

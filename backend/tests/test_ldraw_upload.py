@@ -128,3 +128,28 @@ def test_upload_response_marks_geometry_unorderable_and_all_parts(monkeypatch):
     response = asyncio.run(getGeneration.get_generation(getGeneration.GetGenerationRequest(generation_id='g'), {'authenticated': True, 'user_id': 'owner'}))
     assert response.orderable is False and response.mode == 'all_parts'
     assert response.ldr_content == BRICK
+
+
+def test_local_view_and_order_reuse_one_anonymous_hosted_generation(monkeypatch):
+    from uuid import uuid4
+    source_id = uuid4()
+    ip_hash = 'ip_v1_' + 'a' * 64
+    storage = SimpleNamespace(get_generation=AsyncMock(side_effect=[None, {'status': 'completed'}]),
+                              create_generation=AsyncMock())
+    monkeypatch.setattr(module, 'generation_storage', storage)
+    persist = AsyncMock(side_effect=lambda generation_id, model, name: module.UploadLdrawResponse(generation_id=generation_id))
+    monkeypatch.setattr(module, 'save_imported_ldraw', persist)
+
+    def transfer():
+        return asyncio.run(module.transfer_local_model(
+            UploadFile(filename='castle.ldr', file=io.BytesIO(BRICK.encode())), source_id, 'My castle', ip_hash))
+
+    first, again = transfer(), transfer()
+    assert first.generation_id == again.generation_id
+    storage.create_generation.assert_awaited_once()
+    fields = storage.create_generation.call_args.kwargs
+    assert fields['user_id'] == f'local_{ip_hash}'
+    assert fields['user_type'] == 'anonymous'
+    assert fields['endpoint'] == 'uploadLdraw'
+    assert fields['generation_id'] == first.generation_id
+    persist.assert_awaited_once_with(first.generation_id, '0 FILE model.ldr\n' + BRICK, 'My castle')

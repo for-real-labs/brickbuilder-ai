@@ -302,3 +302,36 @@ def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(
             history.GetGenerationsByImageRequest(generation_id="edit2"), {"user_id": "stranger", "authenticated": True}))
     assert error.value.status_code == 404
     assert storage.get_generation_versions.await_count == 1
+
+
+def test_save_to_profile_copies_completed_model_once_without_source_account_data(monkeypatch):
+    from src.requests import saveGeneration as save
+    source_id, owner = str(uuid4()), str(uuid4())
+    row = {'id': source_id, 'user_id': 'another-owner', 'user_type': 'authenticated',
+           'status': 'completed', 'endpoint': 'pipModelCall', 'name': 'Castle',
+           'ldr_url': 'geometry', 'parts_list_csv_url': 'parts', 'preview_image_url': 'preview',
+           'original_image_url': 'private-reference', 'has_parts_inventory': True,
+           'ordered': True, 'is_community': True, 'ai_usage': {'calls': []}}
+    captured = {}
+
+    async def get_generation(id, **kwargs):
+        return row if id == source_id else (captured or None)
+
+    table = Mock()
+    table.insert.side_effect = lambda values: captured.update(values)
+    storage = SimpleNamespace(client=SimpleNamespace(table=lambda name: table), get_generation=get_generation)
+    monkeypatch.setattr(save, 'generation_storage', storage)
+    monkeypatch.setattr(save, 'execute_query', AsyncMock())
+    monkeypatch.setattr(save.auth, 'LOCAL_DB_ENABLED', False)
+    identity = {'authenticated': True, 'user_id': owner}
+    result = asyncio.run(save.save_generation(source_id, identity))
+    assert asyncio.run(save.save_generation(source_id, identity)).generation_id == result.generation_id
+    table.insert.assert_called_once()
+    assert captured['id'] == captured['generation_id'] == result.generation_id
+    assert captured['saved_from_id'] == source_id and captured['user_id'] == owner
+    assert captured['endpoint'] == 'pipModelCall' and captured['parts_list_csv_url'] == 'parts'
+    assert captured['status'] == 'completed' and captured['is_community'] is False
+    assert {'ai_usage', 'original_image_url', 'ordered', 'has_parts_inventory'}.isdisjoint(captured)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(save.save_generation(source_id, {'is_anonymous': True}))
+    assert error.value.status_code == 401
