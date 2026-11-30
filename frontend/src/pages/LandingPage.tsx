@@ -401,7 +401,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
 
   const navigate = useNavigate();
   const [generationStats, setGenerationStats] = useState<GenerationStats | null>(null);
-  const displayedGenerationStats = useAnimatedGenerationStats(generationStats);
+  const animatedGenerationStats = useAnimatedGenerationStats(localDevelopment ? null : generationStats);
+  const displayedGenerationStats = localDevelopment ? generationStats : animatedGenerationStats;
   useEffect(() => {
     const polling = startPolling(async signal => {
       const stats = await GetGenerationStatsApiService.getGenerationStats(signal);
@@ -1577,19 +1578,19 @@ function LandingHeader({ onLoginClick, page, generationSettings, createNew, mode
       {/* Login / Sign Up OR Account Menu */}
       <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-2 sm:gap-3">
         <CreditBalance />
-        <LandingToolsMenu ref={toolsRef} page={page} generationSettings={generationSettings} model={model} busy={modelBusy} />
-        <a href="/community" aria-label="Community Models"
+        {!isLocalDevelopment() && <a href="/community" aria-label="Community Models"
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-3 sm:text-sm"
           onClick={() => posthog.capture('landing_header_community_clicked', { page, navigation_layout: 'header', destination: '/community', tool: 'Community Models' })}>
           <Users size={16} aria-hidden="true" />
           <span className="sm:hidden">Models</span>
           <span className="hidden sm:inline">Community Models</span>
-        </a>
+        </a>}
+        <LandingToolsMenu ref={toolsRef} page={page} generationSettings={generationSettings} model={model} busy={modelBusy} />
         <a href={githubUrl} target="_blank" rel="noopener noreferrer" aria-label="View BrickBuilder on GitHub"
-          className="landing-header-github hidden h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-2.5 text-xs font-semibold tabular-nums text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:inline-flex sm:px-3 sm:text-sm"
+          className="landing-header-github inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-2.5 text-xs font-semibold tabular-nums text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:px-3 sm:text-sm"
           onClick={() => posthog.capture('landing_header_github_clicked', { page, navigation_layout: 'header', destination: githubUrl, tool: 'GitHub' })}>
           <Github size={16} aria-hidden="true" />
-          {formattedStars !== null && <span className="inline-flex items-center gap-1 max-[359px]:hidden" aria-label={`${githubStars} stars`}>
+          {formattedStars !== null && <span className="landing-header-github-stars inline-flex items-center gap-1 max-[359px]:hidden" aria-label={`${githubStars} stars`}>
             <Star size={12} aria-hidden="true" />{formattedStars}
           </span>}
         </a>
