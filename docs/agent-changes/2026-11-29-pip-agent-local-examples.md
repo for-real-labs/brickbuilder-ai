@@ -2,6 +2,7 @@
 
 - **Date** 2026-11-29
 - **Agent** Pip agent (`pip-agent`)
+- **Pull request** [#449](https://github.com/for-real-labs/brickbuilder-ai/pull/449)
 
 ## What changed
 
@@ -13,7 +14,7 @@ The frontend waited for a signed-in account to discover example support. Standar
 
 ## What stayed the same
 
-Pip keeps the same agent ID, model, and backend search. Hosted builds still use the options loaded for the signed-in account.
+Pip keeps the same agent ID, model, and backend search. Hosted builds still use the options loaded for the signed-in account. Edits continue from the existing design and skip example search.
 
 ## Results
 
