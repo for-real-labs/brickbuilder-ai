@@ -45,7 +45,7 @@ test('Windows can discover Python through the py launcher', () => {
   assert.equal(environmentPython('win32'), path.resolve(__dirname, '../backend/.venv/Scripts/python.exe'));
 });
 
-test('installation creates a venv and installs pinned dependencies and editable project', () => {
+test('installation prepares the Python environment and the LDraw parts library', () => {
   const calls = [];
   install((command, args, options) => {
     calls.push({ command, args, options });
@@ -56,6 +56,7 @@ test('installation creates a venv and installs pinned dependencies and editable 
     ['-m', 'ensurepip', '--upgrade'],
     ['-m', 'pip', 'install', '-r', 'requirements.txt'],
     ['-m', 'pip', 'install', '--no-deps', '-e', '.'],
+    ['setup_ldraw.py'],
   ]);
   for (const call of calls.slice(1)) assert.equal(call.options.cwd, path.resolve(__dirname, '../backend'));
   for (const call of calls.slice(2)) assert.equal(call.command, environmentPython('linux'));

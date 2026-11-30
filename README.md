@@ -16,14 +16,14 @@ At [brickbuilder.ai](https://brickbuilder.ai), describe a build, optionally uplo
 
 ## Run locally
 
-Install **Node.js 18+**, **Python 3.10+**, **Git**, and **LeoCAD**. Put the official LDraw parts library in `~/ldraw`, or set `LDRAW_DIR` to the library folder.
+Install **Node.js 18+**, **Python 3.10+**, and **Git**.
 
 ```bash
 npm install
 npm start
 ```
 
-Open the local URL printed by the frontend server. The app uses local storage by default. If Pip needs an OpenAI project key, the app prompts you to save one locally in `backend/.env`. You can also set `OPENAI_API_KEY` in that file yourself and then restart the app. Describe a model and press **Create** to build with Pip on GPT-6.2 Sol.
+`npm install` downloads the official LDraw parts library to `~/ldraw` if needed. To use a different library folder, set `LDRAW_DIR`. Open the local URL printed by the frontend server. The app uses local storage by default. If Pip needs an OpenAI project key, the app prompts you to save one locally in `backend/.env`. You can also set `OPENAI_API_KEY` in that file yourself and then restart the app. Describe a model and press **Create** to build with Pip on GPT-6.2 Sol.
 
 See the [backend setup guide](backend/README.md) for local API details. For explicit Nova testing, see the [Nova setup guide](docs/nova-agent-builder.md).
 

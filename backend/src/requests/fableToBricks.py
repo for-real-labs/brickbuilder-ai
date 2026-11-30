@@ -182,7 +182,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
-                          examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query)
+                          examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
+                          software_rendering=variant.software_rendering)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
                              script=script)
         if result.published is None:
@@ -295,7 +296,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         await asyncio.gather(pulse, return_exceptions=True)
 
 
-def _ready() -> bool:
+def _ready(software_rendering: bool = False) -> bool:
     """The parts library and renderer are installed, and build scripts can be run safely.
 
     A build script is code the model wrote. On a shared service it must run under its own
@@ -304,7 +305,9 @@ def _ready() -> bool:
     """
     try:
         isolated = script_account().separate or auth.LOCAL_DB_ENABLED
-        return isolated and bool(find_leocad()) and (default_library_dir() / "LDConfig.ldr").is_file()
+        library = default_library_dir()
+        return (isolated and (software_rendering or bool(find_leocad())) and
+                (library / "LDConfig.ldr").is_file() and (library / "parts").is_dir())
     except (OSError, SandboxError):
         return False
 
@@ -325,7 +328,7 @@ async def fable_to_bricks(request, auth_info, source=None):
         raise HTTPException(422, "Fable uses BrickBuilder credits and its configured AI connections.")
     if request.parts_inventory is not None and agent_id != PIP_AGENT:
         raise HTTPException(422, "Choose Pip to build from a parts inventory with this method.")
-    if generation_storage is None or not _ready():
+    if generation_storage is None or not _ready(variant.software_rendering):
         raise HTTPException(503, "Fable is temporarily unavailable.")
     if _in_flight >= MAX_BUILDS + MAX_WAITING:
         raise HTTPException(503, "Fable is busy right now. Try again in a few minutes.")

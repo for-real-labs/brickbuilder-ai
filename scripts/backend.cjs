@@ -35,6 +35,7 @@ function install(run = spawnSync, env = process.env, platform = process.platform
   execute(executable, ['-m', 'ensurepip', '--upgrade'], run);
   execute(executable, ['-m', 'pip', 'install', '-r', 'requirements.txt'], run);
   execute(executable, ['-m', 'pip', 'install', '--no-deps', '-e', '.'], run);
+  execute(executable, ['setup_ldraw.py'], run);
 }
 
 function start(run = spawnSync, exists = existsSync) {

@@ -15,6 +15,7 @@ dependencies = [
     "matplotlib",
     "networkx",
     "numpy",
+    "numba",
     "open3d",
     "trimesh",
     "pillow",

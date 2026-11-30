@@ -25,6 +25,7 @@ class FableVariant:
     key_env: str
     effort: str | None = None  # reasoning effort; None uses the method's own default
     models: tuple[str, ...] = ()  # models the customer may pick instead of ``model``; empty means none
+    software_rendering: bool = False
 
     def using(self, model: str | None) -> FableVariant:
         """This option on ``model``, which must be one it offers. None keeps its default model."""
@@ -56,10 +57,10 @@ FABLE_AGENTS = {
     # The cheapest Claude option. In its test run it built a plainer model than medium effort did.
     "fable-lean-low-claude-fable-5-2": FableVariant("claude-fable-5-2", "lean", "ANTHROPIC_API_KEY", effort="low"),
     "fable-lean-gpt-6.2-sol": FableVariant("gpt-6.2-sol", "lean", "OPENAI_API_KEY"),
-    PIP_AGENT: FableVariant("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY", models=PIP_MODELS),
+    PIP_AGENT: FableVariant("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY", models=PIP_MODELS, software_rendering=True),
     # Pip's first release, before it had a model choice. Kept so its builds can still be opened and
     # changed, but no longer offered for new builds (see RETIRED_AGENTS).
-    FIRST_PIP_AGENT: FableVariant("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY"),
+    FIRST_PIP_AGENT: FableVariant("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY", software_rendering=True),
     "fable-lean-gpt-6.1-sol": FableVariant("gpt-6.1-sol", "lean", "OPENAI_API_KEY"),
 }
 IN_PROCESS_AGENTS = (ASTROLOGY, *FABLE_AGENTS)

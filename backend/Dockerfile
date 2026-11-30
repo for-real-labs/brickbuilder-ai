@@ -39,14 +39,11 @@ RUN set -eux; \
 # Set working directory
 WORKDIR /app
 
-# Download and install LDraw library during build (avoids runtime download issues).
-# It lives in /opt so the unprivileged account below can read it; /root/ldraw still points to it.
-RUN curl -A "Mozilla/5.0 (compatible; BrickAI/1.0)" -L \
-    "https://library.ldraw.org/library/updates/complete.zip" -o /tmp/ldraw.zip && \
-    unzip -q /tmp/ldraw.zip -d /opt/ && \
-    rm /tmp/ldraw.zip && \
+# Install the same LDraw library used by the local npm setup. The sandbox can read /opt/ldraw.
+COPY setup_ldraw.py /tmp/brickbuilder-setup-ldraw.py
+RUN python /tmp/brickbuilder-setup-ldraw.py /opt/ldraw && \
     ln -s /opt/ldraw /root/ldraw && \
-    echo "✅ LDraw library installed at /opt/ldraw (linked from /root/ldraw)"
+    rm /tmp/brickbuilder-setup-ldraw.py
 
 # Fable runs build scripts written by the model. They run as this account, which owns nothing,
 # has no login and cannot read the API's environment. The shape cache is written by the API and

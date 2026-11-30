@@ -1,0 +1,39 @@
+import io
+from zipfile import ZipFile
+
+import pytest
+import setup_ldraw
+
+
+def archive_with(*extra):
+    archive = io.BytesIO()
+    with ZipFile(archive, "w") as zipped:
+        zipped.writestr("ldraw/LDConfig.ldr", "0 Colors")
+        zipped.writestr("ldraw/parts/3001.dat", "0 Brick")
+        for name in extra:
+            zipped.writestr(name, "unexpected")
+    archive.seek(0)
+    return archive
+
+
+def test_installs_the_official_archive_and_reuses_a_complete_library(monkeypatch, tmp_path):
+    downloads = []
+
+    def download(request, timeout):
+        downloads.append(request.full_url)
+        return archive_with()
+
+    monkeypatch.setattr(setup_ldraw, "urlopen", download)
+    directory = tmp_path / "ldraw"
+    setup_ldraw.install_library(directory)
+    assert (directory / "parts" / "3001.dat").read_text() == "0 Brick"
+    setup_ldraw.install_library(directory)
+    assert downloads == [setup_ldraw.ARCHIVE_URL]
+
+
+def test_failed_install_does_not_publish_a_partial_library(monkeypatch, tmp_path):
+    monkeypatch.setattr(setup_ldraw, "urlopen", lambda *args, **kwargs: archive_with("ldraw/../escaped"))
+    directory = tmp_path / "ldraw"
+    with pytest.raises(ValueError, match="Unexpected path"):
+        setup_ldraw.install_library(directory)
+    assert list(tmp_path.iterdir()) == []

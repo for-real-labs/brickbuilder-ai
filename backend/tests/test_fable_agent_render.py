@@ -81,3 +81,29 @@ def test_contact_sheet_lays_out_labelled_tiles(tmp_path):
     sheet = contact_sheet(tiles, tmp_path / "sheet.png")
     with Image.open(sheet) as picture:
         assert picture.size == (1000, 568)  # four columns, two rows
+
+
+def test_software_renderer_projects_colored_parts_and_depth_without_a_display(tmp_path, monkeypatch):
+    from fable_agent.ldraw import LDrawLibrary
+    from fable_agent.software_render import SoftwareRenderer
+
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("LEOCAD_BIN", raising=False)
+    (tmp_path / "parts").mkdir()
+    (tmp_path / "p").mkdir()
+    (tmp_path / "LDConfig.ldr").write_text("0 !COLOUR Red CODE 4 VALUE #FF0000\n0 !COLOUR Blue CODE 1 VALUE #0000FF\n")
+    (tmp_path / "p" / "square.dat").write_text("4 16 -20 -20 0 20 -20 0 20 20 0 -20 20 0\n")
+    (tmp_path / "parts" / "panel.dat").write_text("1 16 0 0 0 1 0 0 0 1 0 0 0 1 square.dat\n")
+    (tmp_path / "parts" / "printed.dat").write_text("1 1 0 0 0 1 0 0 0 1 0 0 0 1 square.dat\n")
+    model = tmp_path / "model.ldr"
+    model.write_text("1 4 0 0 -12 1 0 0 0 1 0 0 0 1 panel.dat\n"
+                     "1 4 0 0 12 1 0 0 0 1 0 0 0 1 printed.dat\n")
+    renderer = SoftwareRenderer(LDrawLibrary(tmp_path), size=(200, 180))
+    front, back = renderer.render(model, tmp_path / "out", ["front", "back"],
+                                  (-20, -20, -12, 20, 20, 12), elevation=0)
+    for view, expected_channel in [(front, 0), (back, 2)]:
+        with Image.open(view.path) as picture:
+            pixel = picture.getpixel((picture.width // 2, picture.height // 2))
+            assert picture.mode == "RGB"
+            assert pixel[expected_channel] > 100
+            assert pixel[2 - expected_channel] == 0

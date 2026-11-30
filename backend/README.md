@@ -12,9 +12,9 @@ npm run start:backend
 
 The installer creates `backend/.venv` with Python's built-in `venv` and installs
 `requirements.txt` with pip. Set `PYTHON` to your Python executable path if needed.
-Pip is the default local building agent. Install LeoCAD and the official LDraw
-parts library in `~/ldraw` (or set `LDRAW_DIR`). The local app can save an OpenAI
-project key in `backend/.env`, or you can set `OPENAI_API_KEY` there before startup. For explicit Nova testing,
+Pip is the default local building agent. The installer downloads the official LDraw
+parts library to `~/ldraw` if needed. Set `LDRAW_DIR` to use another library folder.
+The local app can save an OpenAI project key in `backend/.env`, or you can set `OPENAI_API_KEY` there before startup. For explicit Nova testing,
 see the [Nova setup guide](../docs/nova-agent-builder.md).
 The uv lockfile remains available for the existing Docker and CI workflows.
 Keep `requirements.txt` in sync with `pyproject.toml` when changing dependencies.

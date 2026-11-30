@@ -94,11 +94,11 @@ class LDrawLibrary:
         self.root = Path(root).expanduser() if root else default_library_dir()
         if not (self.root / "parts").is_dir():
             raise LDrawError(f"No LDraw library found at {self.root} (set LDRAW_DIR)")
-        self._parsed: dict[str, tuple[list, list]] = {}
+        self._parsed: dict[str, tuple[list, list, list[int]]] = {}
         self._flat: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._descriptions: dict[str, str] = {}
         self._stud_primitive: dict[str, bool] = {}
-        self._surfaces: dict[str, np.ndarray] = {}
+        self._surfaces: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._ports: dict[str, tuple[Port, ...]] = {}
         self._cylinders: dict[str, tuple[Cylinder, ...]] = {}
         self._colors: dict[int, Color] | None = None
@@ -157,12 +157,13 @@ class LDrawLibrary:
 
     # ----- geometry ------------------------------------------------------
 
-    def _parse(self, path: Path) -> tuple[list, list]:
+    def _parse(self, path: Path) -> tuple[list, list, list[int]]:
         key = str(path)
         if key in self._parsed:
             return self._parsed[key]
-        references: list[tuple[np.ndarray, np.ndarray, str, bool]] = []
+        references: list[tuple[np.ndarray, np.ndarray, str, bool, int]] = []
         triangles: list[list[float]] = []
+        colors: list[int] = []
         inverted = False  # "0 BFC INVERTNEXT": the next reference is drawn inside out, as a hole is
         with path.open(encoding="utf-8", errors="replace") as handle:
             for line in handle:
@@ -174,20 +175,25 @@ class LDrawLibrary:
                     inverted = inverted or (tokens[1:2] == ["BFC"] and "INVERTNEXT" in tokens[2:])
                     continue
                 turned, inverted = inverted, False
+                if kind not in {"1", "3", "4"} or len(tokens) < 2:
+                    continue
                 try:
+                    color = int(tokens[1], 16 if tokens[1].lower().startswith("0x") else 10)
                     if kind == "1" and len(tokens) >= 15:
                         v = [float(t) for t in tokens[2:14]]
                         matrix = np.array([v[3:6], v[6:9], v[9:12]])
-                        references.append((matrix, np.array(v[0:3]), " ".join(tokens[14:]), turned))
+                        references.append((matrix, np.array(v[0:3]), " ".join(tokens[14:]), turned, color))
                     elif kind == "3" and len(tokens) >= 11:
                         triangles.append([float(t) for t in tokens[2:11]])
+                        colors.append(color)
                     elif kind == "4" and len(tokens) >= 14:
                         v = [float(t) for t in tokens[2:14]]
                         triangles.append(v[0:9])
                         triangles.append(v[0:3] + v[6:12])
+                        colors.extend((color, color))
                 except ValueError:
                     continue
-        self._parsed[key] = (references, triangles)
+        self._parsed[key] = (references, triangles, colors)
         return self._parsed[key]
 
     def _is_stud(self, path: Path) -> bool:
@@ -210,10 +216,10 @@ class LDrawLibrary:
             return self._flat[key]
         if depth > MAX_REFERENCE_DEPTH:
             raise LDrawError("LDraw reference nesting is too deep")
-        references, own = self._parse(path)
+        references, own, _ = self._parse(path)
         parts = [np.array(own, dtype=np.float64).reshape(-1, 3, 3)]
         studs = [np.zeros((0, 6))]
-        for matrix, offset, name, _ in references:
+        for matrix, offset, name, _, _ in references:
             child = self._resolve(name)
             if child is None:
                 continue
@@ -243,26 +249,36 @@ class LDrawLibrary:
             raise LDrawError(f"Part {part_id} is not in the LDraw library")
         return path
 
-    def _whole(self, path: Path, depth: int) -> np.ndarray:
+    def _whole(self, path: Path, depth: int) -> tuple[np.ndarray, np.ndarray]:
         key = str(path)
         if key not in self._surfaces:
             if depth > MAX_REFERENCE_DEPTH:
                 raise LDrawError("LDraw reference nesting is too deep")
-            references, own = self._parse(path)
-            parts = [np.array(own, dtype=np.float64).reshape(-1, 3, 3)]
-            for matrix, offset, name, _ in references:
+            references, own, own_colors = self._parse(path)
+            parts = [np.asarray(own, dtype=np.float64).reshape(-1, 3, 3)]
+            colors = [np.asarray(own_colors, dtype=np.int32)]
+            count = len(own)
+            if count > MAX_PART_TRIANGLES:
+                raise LDrawError("Part geometry is too large to analyze")
+            for matrix, offset, name, _, color in references:
                 child = self._resolve(name)
                 if child is not None:
-                    parts.append(self._whole(child, depth + 1) @ matrix.T + offset)
-            triangles = np.concatenate(parts)
-            if len(triangles) > MAX_PART_TRIANGLES:
-                raise LDrawError("Part geometry is too large to analyze")
-            self._surfaces[key] = triangles
+                    triangles, child_colors = self._whole(child, depth + 1)
+                    count += len(triangles)
+                    if count > MAX_PART_TRIANGLES:
+                        raise LDrawError("Part geometry is too large to analyze")
+                    parts.append(triangles @ matrix.T + offset)
+                    colors.append(np.where(child_colors == 16, color, child_colors))
+            self._surfaces[key] = (np.concatenate(parts), np.concatenate(colors))
         return self._surfaces[key]
+
+    def colored_surface(self, part_id: str) -> tuple[np.ndarray, np.ndarray]:
+        """Part-local triangles, including studs, and their LDraw face colors."""
+        return self._whole(self._part_file(part_id), 0)
 
     def surface(self, part_id: str) -> np.ndarray:
         """Every triangle of the part, studs included, as (n, 3, 3) in part-local LDU."""
-        return self._whole(self._part_file(part_id), 0)
+        return self.colored_surface(part_id)[0]
 
     def _connectors(self, path: Path, depth: int) -> tuple[Port, ...]:
         key = str(path)
@@ -271,7 +287,7 @@ class LDrawLibrary:
                 raise LDrawError("LDraw reference nesting is too deep")
             found: list[Port] = []
             tips, barrels = [], []
-            for matrix, offset, name, _ in self._parse(path)[0]:
+            for matrix, offset, name, _, _ in self._parse(path)[0]:
                 stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".dat")
                 if stem == "axleend2":
                     tips.append(offset)
@@ -314,7 +330,7 @@ class LDrawLibrary:
             if depth > MAX_REFERENCE_DEPTH:
                 raise LDrawError("LDraw reference nesting is too deep")
             found: list[Cylinder] = []
-            for matrix, offset, name, inverted in self._parse(path)[0]:
+            for matrix, offset, name, inverted, _ in self._parse(path)[0]:
                 stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1]
                 arc = CYLINDER.fullmatch(stem)
                 if arc:
