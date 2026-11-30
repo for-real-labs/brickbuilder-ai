@@ -196,3 +196,24 @@ on top of the member price without replacing member savings. The original regula
 price and automatic savings remain visible when a promo is applied or removed.
 Stripe session metadata records the regular brick price, membership savings and
 quoted shipping for later reconciliation.
+
+### Automatic instruction postcards
+
+After applying migration `20261130020000_mypostcard_orders.sql`, set the Railway production backend secrets
+`MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`, `MYPOSTCARD_CAMPAIGN_ID`
+and `MYPOSTCARD_LINK_SECRET` (a stable random secret of at least 32 bytes).
+Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option.
+Use the production campaign from the Print API activation email. Keep the link secret stable across deployments.
+Existing orders stay on their original fulfillment workflow.
+
+The worker opens the paid order’s preview in headless Chromium, downloads its normal front export and decodes
+the QR before sending the print file and delivery address. MyPostcard’s standard A6 image is 1748 × 1240 pixels.
+The worker fits the full 6 × 4 artwork inside it. The job ID and fixed $4 postcard cost are recorded on confirmation.
+Parts fulfillment is tracked separately.
+
+Check `orders.postcard_status` before fulfilling the kit. A null status uses manual postcard handling.
+For `pending`, leave the postcard to the worker. For `sent`, use `postcard_job_id` as the supplier receipt.
+For `review` or a stale `submitting` status, reconcile the provider’s order history, confirmation emails and
+backend logs before taking further action. If a purchase is confirmed, save its job ID and mark the card sent.
+Only after confirming no purchase occurred, reset the attempts to zero and status to pending on that order
+to retry. Recording a job ID adds the $4 allowance once. Include it when recording the final combined kit cost.

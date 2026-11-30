@@ -14,6 +14,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
+from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_email import order_email_content
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
 
@@ -270,7 +271,9 @@ async def handle_checkout_session_completed(session):
 
     # Update payment status in database
     try:
-        instruction_key = new_instruction_key()
+        queue_postcard = bool(shipping_info['instructions_postcard'] and full_session.get('livemode')
+                              and postcard_enabled())
+        instruction_key = postcard_key(full_session.id) if queue_postcard else new_instruction_key()
         order_id = await generation_storage.update_payment_status(
             generation_id=generation_id,
             amount_paid=amount_total,
@@ -279,6 +282,7 @@ async def handle_checkout_session_completed(session):
             parts_list_csv_url=metadata.get('partsListCsvUrl'),
             shipping_info=shipping_info,
             instructions_key_hash=instruction_key_hash(instruction_key),
+            queue_postcard=queue_postcard,
         )
         
         if order_id:
@@ -326,7 +330,7 @@ async def handle_checkout_session_completed(session):
                                         <tr><td style="padding: 8px; font-weight: bold;">Email:</td><td style="padding: 8px;">{customer_email}</td></tr>
                                         <tr><td style="padding: 8px; font-weight: bold;">Ship To:</td><td style="padding: 8px;">{addr_str}</td></tr>
                                         <tr><td style="padding: 8px; font-weight: bold;">Model quantity:</td><td style="padding: 8px;">{shipping_info.get("model_quantity", 1)}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Instructions Post Card:</td><td style="padding: 8px;">{"Include 6 × 4 inch QR instructions postcard" if shipping_info.get("instructions_postcard") else "Not requested"}</td></tr>
+                                        <tr><td style="padding: 8px; font-weight: bold;">Instructions Post Card:</td><td style="padding: 8px;">{"Queued for automatic MyPostcard delivery" if queue_postcard else "Include 6 × 4 inch QR instructions postcard" if shipping_info.get("instructions_postcard") else "Not requested"}</td></tr>
                                         <tr><td style="padding: 8px; font-weight: bold;">Stripe Session:</td><td style="padding: 8px;">{full_session.id}</td></tr>
                                     </table>
                                     <p style="margin-top: 16px;"><a href="{escape(model_url, quote=True)}" style="color: #ef4444;">View model in BrickBuilder</a></p>

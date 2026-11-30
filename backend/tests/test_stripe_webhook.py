@@ -230,3 +230,26 @@ def test_database_failure_requests_a_stripe_retry_instead_of_losing_order_access
     with pytest.raises(HTTPException) as error:
         asyncio.run(webhook.handle_checkout_session_completed(session))
     assert error.value.status_code == 503
+
+
+@pytest.mark.parametrize('live,selected,environment,queued', [
+    (True, True, 'production', True), (False, True, 'production', False),
+    (True, False, 'production', False), (True, True, 'staging', False),
+])
+def test_queue_only_requested_live_postcards(monkeypatch, live, selected, environment, queued):
+    monkeypatch.setenv('API_MODE', 'production')
+    monkeypatch.setenv('RAILWAY_ENVIRONMENT_NAME', environment)
+    monkeypatch.setenv('MYPOSTCARD_ENABLED', 'true')
+    for key in ('LINK_SECRET', 'USERNAME', 'PASSWORD', 'API_KEY', 'CAMPAIGN_ID'):
+        monkeypatch.setenv('MYPOSTCARD_' + key, 'x' * 32)
+    session = stripe.StripeObject.construct_from({
+        'id': 'cs_order', 'livemode': live, 'payment_status': 'paid', 'payment_intent': 'pi',
+        'metadata': {'generationId': 'g', 'shipInstructionsPostcard': str(selected).lower()},
+    }, None)
+    monkeypatch.setattr(webhook.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
+    save = AsyncMock(return_value=None)
+    monkeypatch.setattr(webhook, 'generation_storage', SimpleNamespace(update_payment_status=save))
+    asyncio.run(webhook.handle_checkout_session_completed(session))
+    assert save.call_args.kwargs['queue_postcard'] is queued
+    if queued:
+        assert save.call_args.kwargs['instructions_key_hash'] == instruction_key_hash(webhook.postcard_key('cs_order'))
