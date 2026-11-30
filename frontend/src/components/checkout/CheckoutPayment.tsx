@@ -62,7 +62,6 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
   const [ready, setReady] = React.useState(false);
   const [accepted, setAccepted] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
-  const [applePayResult, setApplePayResult] = React.useState<'confirmed' | 'submitted' | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [promoCode, setPromoCode] = React.useState('');
   const [appliedCode, setAppliedCode] = React.useState('');
@@ -173,7 +172,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     if (!ready || operationRef.current || !accepted) return;
     const applePay = walletEvent?.expressPaymentType === 'apple_pay';
     operationRef.current = true;
-    let keepCheckoutLocked = false;
+    let awaitingStripeRedirect = false;
     setLoading(true); onBusyChange?.(true); setError(null);
     track('order_checkout_clicked', { generation_id: generationId, total_cents: paymentTotal, currency: 'USD', checkout_mode: 'elements' });
     try {
@@ -187,22 +186,17 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
       });
       if (result.type === 'error') { setError(result.error.message); track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(result.error) }); }
       else {
+        // Keep payment controls locked until Stripe navigates away.
+        awaitingStripeRedirect = applePay;
         track('order_payment_submitted', { generation_id: generationId });
-        if (applePay) {
-          // If Stripe returns without navigating, keep the checkout locked and offer a fallback.
-          const status = result.session.status;
-          keepCheckoutLocked = true;
-          setApplePayResult(status.type === 'complete' && status.paymentStatus !== 'unpaid' ? 'confirmed' : 'submitted');
-        } else {
-          window.location.assign(confirmationUrl);
-        }
+        if (!applePay) window.location.assign(confirmationUrl);
       }
     } catch (cause) {
       setError('Payment could not be completed. Please try again.');
       track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(cause) });
     } finally {
-      setLoading(false);
-      if (!keepCheckoutLocked) {
+      if (!awaitingStripeRedirect) {
+        setLoading(false);
         operationRef.current = false;
         onBusyChange?.(false);
       }
@@ -231,7 +225,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     } finally { operationRef.current = false; setPromoBusy(false); onBusyChange?.(false); }
   };
 
-  acceptedRef.current = accepted && !promoBusy && !applePayResult;
+  acceptedRef.current = accepted && !promoBusy && !loading;
   confirmRef.current = confirmPayment;
   const chooseMethod = (method: 'card' | 'applePay' | 'googlePay') => {
     setSelectedMethod(method); setError(null);
@@ -241,16 +235,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
   const walletNote = walletStatus === 'loading' ? 'Checking wallet availability…'
     : walletStatus === 'error' ? 'Wallet payment could not load. Refresh the page or pay by card.'
       : window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Not supported by this browser or wallet setup.';
-  return <>
-    {applePayResult && <div className="space-y-3">
-      <div role="status">
-        <p className="font-semibold">{applePayResult === 'confirmed' ? 'Apple Pay payment confirmed' : 'Apple Pay payment submitted'}</p>
-        {applePayResult === 'submitted' && <p className="checkout-section-note">Your payment is still being confirmed. Please wait for confirmation before trying again.</p>}
-      </div>
-      {applePayResult === 'confirmed' && <a className="checkout-primary" href={confirmationUrl}
-        onClick={() => track('order_apple_pay_confirmation_clicked', { generation_id: generationId })}>{digital ? 'View billing' : 'Continue to order confirmation'}</a>}
-    </div>}
-    <form hidden={!!applePayResult} onSubmit={event => { event.preventDefault(); if (selectedMethod === 'card') void confirmPayment(); }}>
+  return <form onSubmit={event => { event.preventDefault(); if (selectedMethod === 'card') void confirmPayment(); }}>
     {!ready && !loadFailed && <div role="status" className="checkout-payment-loading"><span className="checkout-spinner" />Loading secure payment…</div>}
     {!digital && <div className="checkout-promo">
       <label className="checkout-field" htmlFor="order-promo"><span>Promo code</span>
@@ -299,5 +284,5 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
       {loading && <p role="status">Processing…</p>}
     </div>
     <p className="checkout-secure-note"><LockKeyhole size={14} />Secure, encrypted payment</p>
-  </form></>;
+  </form>;
 }
