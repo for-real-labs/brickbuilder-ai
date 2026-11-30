@@ -230,6 +230,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [notificationPromptId, setNotificationPromptId] = useState<string | null>(null);
   const [orderBarHeight, setOrderBarHeight] = useState(0);
   const [inputValidationMessage, setInputValidationMessage] = useState<string | null>(null);
+  const checkingLocalPipKey = useRef(false);
   const toolsRef = useRef<LandingToolsHandle>(null);
   const promptInputRef = useRef<HTMLInputElement>(null);
   const settingsReturnFocus = useRef<HTMLButtonElement | null>(null);
@@ -616,6 +617,24 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
+  const blockWithoutLocalPipKey = async (text: string, photo: File | null) => {
+    if (checkingLocalPipKey.current) return true;
+    checkingLocalPipKey.current = true;
+    try {
+      const status = await LocalProvidersApiService.getApiKeyStatus('openai', undefined, false);
+      if (status.api_key_configured !== false) return false;
+      setHasEnteredChat(true);
+      const id = buddyChat.startTurn(text, photo);
+      buddyChat.updateTurn(id, { reply: 'I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional and helps me find better examples. You can add both in Settings.' });
+      posthog.capture('landing_local_generation_openai_key_required');
+      return true;
+    } catch {
+      return false;
+    } finally {
+      checkingLocalPipKey.current = false;
+    }
+  };
+
   const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
     const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
@@ -636,6 +655,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
 
+    if (localDevelopment && existingTurnId === undefined && generationMethod === 'nova' && buildingAgent === DEFAULT_BUILDING_AGENT &&
+        await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedImage ?? null)) return;
     setInputValidationMessage(null);
 
     if (partsInventory && generationMethod === 'llm' && !basicInventory.result?.inventory) {
@@ -830,6 +851,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const submitModelEdit = async (existingTurnId?: number, requestedPrompt = prompt, requestedPhotos = photos) => {
     const model = landingModel.model;
     if (!model || modelBusy || preparingImage || editSubmittingRef.current || !requestedPrompt.trim()) return;
+    const editAgent = inProcessAgent(model.generation.building_agent) ?? buildingAgent;
+    if (localDevelopment && editAgent === DEFAULT_BUILDING_AGENT && existingTurnId === undefined &&
+        await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedPhotos[0] ?? null)) return;
     if (requireGenerationSignup(requestedPrompt, requestedPhotos, true)) return;
     editSubmittingRef.current = true;
     setCreateNewStage(null);
@@ -843,8 +867,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
       const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || model.generation.endpoint === 'uploadLdraw';
-      const builtBy = inProcessAgent(model.generation.building_agent);
-      const editAgent = builtBy ?? buildingAgent;
       const response = nova
         ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
@@ -1012,6 +1034,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       else submitGeneration(text, photos);
       return;
     }
+    const agent = inProcessAgent(landingModel.model?.generation.building_agent) ?? buildingAgent;
+    if (localDevelopment && agent === DEFAULT_BUILDING_AGENT && await blockWithoutLocalPipKey(text, null)) return;
     const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);

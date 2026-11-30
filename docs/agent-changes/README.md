@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-11-29 | Pip agent | [Find examples from reference images](2026-11-29-pip-agent-image-examples.md) |
 | 2026-11-29 | Pip agent | [Enable examples for local builds](2026-11-29-pip-agent-local-examples.md) |
 | 2026-11-29 | Pip agent | [Personal OpenAI keys and optional Jev example search](2026-11-29-pip-agent-personal-provider-keys.md) |
 | 2026-11-29 | Pip agent | [Render build reviews directly from LDraw geometry](2026-11-29-pip-agent-cpu-rendering.md) |

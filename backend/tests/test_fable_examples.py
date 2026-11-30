@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 from fable_agent import app, examples
 from fable_agent.app import Options, Workbench, start_build
 from fable_agent.examples import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load, prompt_section
@@ -16,6 +17,7 @@ from fable_agent.examples.importer import REUSABLE, Limits, SetImporter, flatten
 from fable_agent.examples.retrieval import (CANDIDATES, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, PER_SET,
                                             ExampleFinder, Retrieval)
 from fable_agent.ldraw import default_library_dir
+from fable_agent.provider import ProviderError
 from fable_agent.session import Session
 from fable_agent.stock import StockedParts
 
@@ -303,6 +305,46 @@ def test_a_build_runs_without_examples_when_none_is_found_or_none_was_asked_for(
         _, client, session, _ = build(tmp_path / f"{method}-{use_examples}", method, use_examples, monkeypatch, Never)
         assert session.meta["settings"]["examples"] is False and "example_search" not in session.meta["settings"]
         assert "# Example builds" not in client.requests[0]["system"]
+
+
+@pytest.mark.parametrize("prompt,description", [
+    ("", "Small fire station with a garage"),
+    ("Make it red", "Small fire station with a garage"),
+    ("Build a station", None),
+])
+def test_reference_photos_supply_example_search_terms_and_builds_survive_caption_failure(tmp_path, monkeypatch,
+                                                                                       prompt, description):
+    monkeypatch.setattr(app, "ExampleFinder", StubFinder)
+    pictures = [tmp_path / f"reference-{index}.png" for index in range(2)]
+    for picture in pictures:
+        Image.new("RGB", (12, 12), (220, 20, 20)).save(picture)
+
+    class Client(FakeClient):
+        def send(self, system, tools, messages, **kwargs):
+            if not tools and description is None:
+                raise ProviderError("Timed out")
+            return super().send(system, tools, messages, **kwargs)
+
+    completed = [reply(tool_use("build", "c1", code=CABIN, notes="Walls.")),
+                 reply(tool_use("finish", "c2", title="Station", summary="A station."))]
+    if description is not None:
+        completed.insert(0, reply({"type": "text", "text": description}))
+    client = Client(completed)
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    events = []
+    result = start_build(prompt or "Build from the reference image", tmp_path / "run",
+                         Options(method="lean-v2", examples=True, example_query=prompt, image_example_query=True),
+                         references=pictures, client=client, workbench=bench, on_event=lambda kind, data: events.append((kind, data)))
+    assert result.status == "published"
+    assert StubFinder.asked == f"{prompt} {description or ''}".strip()
+    assert "# Example builds" in client.requests[-1]["system"]
+    caption_calls = [data for kind, data in events if kind == "example_query"]
+    assert len(caption_calls) == int(description is not None)
+    if description is not None:
+        image_blocks = [block for block in client.requests[0]["messages"][0]["content"] if block["type"] == "image"]
+        assert len(image_blocks) == 2 and all(block["source"]["type"] == "base64" for block in image_blocks)
+        assert caption_calls[0]["usage"]["purpose"] == "image example query"
 
 
 # ----- importing official sets ----------------------------------------------
