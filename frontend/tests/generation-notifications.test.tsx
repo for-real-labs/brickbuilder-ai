@@ -31,7 +31,7 @@ beforeEach(() => {
   auth = { user: { id: 'owner' }, session: { access_token: 'token' }, loading: false };
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const render = () => act(async () => { root.render(<MemoryRouter><GenerationNotificationsProvider><Harness /></GenerationNotificationsProvider></MemoryRouter>); });
 
 it('keeps opted-in background notifications working while polling idle feeds only once a minute', async () => {
@@ -346,7 +346,8 @@ it.each([['Dashboard', '/dashboard'], ['My Generations', '/dashboard?tab=generat
   expect(posthog.capture).toHaveBeenCalledWith('profile_navigation_clicked', { destination });
 });
 
-it('hides hosted AI billing and account deletion in local dashboard settings', async () => {
+it.each(['local', 'railway'])('shows the correct dashboard settings cards in %s mode', async mode => {
+  vi.stubEnv('VITE_API_MODE', mode);
   auth.isSupabaseConfigured = false;
   vi.spyOn(GenerationNotificationsApi, 'list').mockResolvedValue({ notifications: [], active: [], unread_count: 0 });
   vi.spyOn(GetUserGenerationsApiService, 'getUserGenerations').mockResolvedValue({
@@ -358,7 +359,8 @@ it('hides hosted AI billing and account deletion in local dashboard settings', a
   expect(container.querySelector('h1')?.textContent).toBe('Settings');
   expect(container.querySelector('[aria-label="AI billing settings"]')).toBeNull();
   expect(container.querySelector('[aria-label="Delete account"]')).toBeNull();
-  expect(container.textContent).toContain('Profile');
+  expect([...container.querySelectorAll('h2')].some(heading => heading.textContent === 'Profile')).toBe(mode === 'railway');
+  expect(Boolean(container.querySelector('[aria-label="Local Pip API keys"]'))).toBe(mode === 'local');
 });
 
 it('returns from My Generations to the dashboard overview through the profile menu', async () => {

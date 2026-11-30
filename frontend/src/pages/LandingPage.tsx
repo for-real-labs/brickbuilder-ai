@@ -166,6 +166,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const imageLanding = imageLandingPath ? IMAGE_LANDING_PAGES[imageLandingPath] : null;
   const landingViewportRef = useLandingViewport(!ldrawLanding);
   const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
+  const localDevelopment = isLocalDevelopment();
   // Both are tied to the account they were loaded or chosen for, so signing in as someone else
   // never carries over another account's agents or selection.
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
@@ -185,9 +186,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const agentModel: AgentModel | undefined = modelChoice?.account === accountId && modelChoice?.agent === buildingAgent
     && agentModels.includes(modelChoice.model) ? modelChoice.model : agentModels[0];
   // An agent that can read example builds first (the Pip agent). On unless this account turned it off.
-  const offersExamples = Boolean(accountId && agentChoices?.account === accountId
+  const examplesOwner = localDevelopment ? 'local' : accountId;
+  const offersExamples = (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT) || Boolean(accountId && agentChoices?.account === accountId
     && agentChoices.examples.includes(buildingAgent));
-  const useExamples = offersExamples && (examplesChoice?.account === accountId ? examplesChoice.on : true);
+  const useExamples = offersExamples && (examplesChoice && examplesChoice.account === examplesOwner ? examplesChoice.on : true);
   useEffect(() => {
     if (!accessToken || !accountId) return;
     const controller = new AbortController();
@@ -257,7 +259,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const maxParts = maxPartsInput === '' ? undefined : Number(maxPartsInput);
   const [llmModel, setLlmModel] = useState<string>(DEFAULT_LLM_MODEL);
   const [novaOptions, setNovaOptions] = useState<NovaOptions>(DEFAULT_NOVA_OPTIONS);
-  const localDevelopment = isLocalDevelopment();
   const showLocalNovaSettings = localDevelopment && buildingAgent === 'nova';
   const generationSettings: GenerationSettingsAction = {
     open: settingsOpen,
@@ -1429,26 +1430,26 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         </select>
                       </>
                     )}
-                    {offersExamples && (
-                      <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
-                        <input id="landing-agent-examples" type="checkbox" checked={useExamples}
-                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
-                          className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
-                          onChange={event => {
-                            const on = event.target.checked;
-                            setExamplesChoice(accountId ? { account: accountId, on } : undefined);
-                            posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
-                          }} />
-                        <span className="min-w-0">
-                          <span className="block">Show example builds first</span>
-                          <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
-                            {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
-                            before it starts, to see how such a model is built. Adds a little AI cost.
-                          </span>
-                        </span>
-                      </label>
-                    )}
                   </div>
+                )}
+                {(localDevelopment || canSelectAgent) && offersExamples && (
+                  <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                    <input id="landing-agent-examples" type="checkbox" checked={useExamples}
+                      disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
+                      onChange={event => {
+                        const on = event.target.checked;
+                        setExamplesChoice(examplesOwner ? { account: examplesOwner, on } : undefined);
+                        posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
+                      }} />
+                    <span className="min-w-0">
+                      <span className="block">Show example builds first</span>
+                      <span className="mt-0.5 block break-words text-xs font-normal text-slate-500">
+                        {BUILDING_AGENT_LABELS[buildingAgent]} is shown the real LEGO sets closest to your request
+                        before it starts, to see how such a model is built. Adds a little AI cost.
+                      </span>
+                    </span>
+                  </label>
                 )}
                 {settingsOpen && (localDevelopment ? <LocalPipKeySettings /> : <AiBillingSettings key={session?.user.id || 'guest'} />)}
                 {localDevelopment && displayedMethod === 'nova' && buildingAgent === 'nova' && (

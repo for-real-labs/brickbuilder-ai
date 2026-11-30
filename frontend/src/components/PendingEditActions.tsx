@@ -3,6 +3,7 @@ import posthog from 'posthog-js';
 import { isLocalDevelopment } from '../services/localProvidersApi';
 import { CancelGenerationButton } from './CancelGenerationButton';
 import { GenerationElapsedTime } from './GenerationElapsedTime';
+import { BUILD_DURATION_NOTICE, CLOSE_WINDOW_NOTICE } from './GetNotifiedButton';
 
 /** Actions while a new build or model edit runs in the background. */
 export function PendingEditActions({ generationId, startedAt, onCancelled, onStartNew, isEdit = true }: {
@@ -18,7 +19,7 @@ export function PendingEditActions({ generationId, startedAt, onCancelled, onSta
     <p className="mb-3 text-sm leading-6 text-slate-700">
       {generationId
         ? (isLocalDevelopment()
-          ? 'Keep BrickBuilder running while your build finishes.'
+          ? `${BUILD_DURATION_NOTICE} ${CLOSE_WINDOW_NOTICE}`
           : "You will receive an email when it's ready. You can safely leave this window")
         : 'Starting your build… Keep this page open until your build starts.'}
     </p>
