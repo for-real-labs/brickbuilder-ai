@@ -280,6 +280,9 @@ def test_pip_prompt_plans_defining_features_and_connections_before_the_first_scr
 
     assert "Before writing the first script, identify the features that make the subject recognizable" in prompt
     assert "Choose the part and its mount before laying out the structure around it" in prompt
+    assert "Identify where the subject naturally moves" in prompt
+    assert "lay out both attachment points, and leave space for the part to move" in prompt
+    assert "Include the joint in the first script even when the model is shown at rest" in prompt
     assert "borrow a connection or shaping technique from the relevant assembly" in prompt
     assert "On the first render, check the outline and proportions of the defining features" in prompt
     assert "# Choosing parts" not in thorough_v2_system_prompt(world.finder, world.shapes, "x")

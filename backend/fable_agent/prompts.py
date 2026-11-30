@@ -220,6 +220,8 @@ PIP_PART_SELECTION = """# Choosing parts
 
 Before writing the first script, identify the features that make the subject recognizable. For each defining feature, decide what shape, orientation, and attachment it needs. Choose the part and its mount before laying out the structure around it. On an edit, do this for the features the user asks to change.
 
+Identify where the subject naturally moves and which motions are worth preserving at this scale. For each defining motion, choose a real joint, lay out both attachment points, and leave space for the part to move before building the surrounding structure. Plan a wing-root pivot for an insect's folding wings, a hinge at a door frame, or a turntable under a crane boom. Include the joint in the first script even when the model is shown at rest. Prioritize these joints over decorative detail. Use a fixed connection if the user asks for one or if you cannot fit a supported moving joint at the requested scale or with the available parts.
+
 Choose stocked shapes and connectors for what they accomplish. A thin angled limb might use a bar and clip, a tapered wing a wedge plate or curved panel, a projecting eye a round part on a side stud, and an arched opening an arch with room beneath it. Use ordinary bricks and plates where they fit the shape or provide structure. Batch any essential part or joint questions into one `look_up`.
 
 If example builds are available, borrow a connection or shaping technique from the relevant assembly and adapt it to the subject, scale, and available parts. On the first render, check the outline and proportions of the defining features. Fix a bulky or stepped approximation when a suitable stocked part and a buildable attachment can give the intended shape."""
