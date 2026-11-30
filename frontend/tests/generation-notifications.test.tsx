@@ -27,40 +27,12 @@ function Harness() {
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubEnv('VITE_API_MODE', 'railway');
   localStorage.clear(); vi.useFakeTimers();
   auth = { user: { id: 'owner' }, session: { access_token: 'token' }, loading: false };
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const render = () => act(async () => { root.render(<MemoryRouter><GenerationNotificationsProvider><Harness /></GenerationNotificationsProvider></MemoryRouter>); });
-
-it('keeps the local build feed without profile notification controls or desktop alerts', async () => {
-  vi.stubEnv('VITE_API_MODE', 'local');
-  const native = vi.fn();
-  const requestPermission = vi.fn();
-  Object.assign(native, { permission: 'granted', requestPermission });
-  vi.stubGlobal('Notification', native);
-  vi.spyOn(GenerationNotificationsApi, 'list')
-    .mockResolvedValueOnce({ notifications: [], active: [{ ...ready('build'), status: 'processing' }], unread_count: 0 })
-    .mockResolvedValue({ notifications: [ready('build')], active: [], unread_count: 1 });
-  function LocalProfile() {
-    feed = useGenerationNotifications();
-    return <ProfileMenu showCredits={false} />;
-  }
-  await act(async () => root.render(<MemoryRouter><GenerationNotificationsProvider><LocalProfile /></GenerationNotificationsProvider></MemoryRouter>));
-  await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
-  expect(feed.notifications.map(model => model.id)).toEqual(['build']);
-  await act(async () => {
-    await feed.enableBrowserNotifications();
-    container.querySelector<HTMLButtonElement>('[aria-label="Profile"]')!.click();
-  });
-  expect(container.textContent).toContain('My Generations');
-  expect(container.textContent).not.toMatch(/notification/i);
-  expect(container.querySelector('[data-testid="profile-notification-indicator"]')).toBeNull();
-  expect(native).not.toHaveBeenCalled();
-  expect(requestPermission).not.toHaveBeenCalled();
-});
 
 it('keeps opted-in background notifications working while polling idle feeds only once a minute', async () => {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');

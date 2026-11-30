@@ -27,11 +27,11 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllEnvs(); });
 
-it('omits the notice and its analytics for a local build', async () => {
+it('shows a local progress notice without promising email or recording an email impression', async () => {
   vi.stubEnv('VITE_API_MODE', 'local');
   vi.mocked(posthog.capture).mockClear();
   await act(async () => root.render(<GetNotifiedButton generationId="local-build" />));
-  expect(container.textContent).toBe('');
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('Keep BrickBuilder running while your build finishes.');
   expect(posthog.capture).not.toHaveBeenCalled();
 });
 

@@ -7,7 +7,6 @@ import { Bell, User, ChevronDown, ChevronRight, CreditCard, Sparkles, Settings, 
 import posthog from "posthog-js";
 import { useAuth } from "../contexts/AuthContext";
 import { useGenerationNotifications } from "../contexts/GenerationNotificationsContext";
-import { isLocalDevelopment } from "../services/localProvidersApi";
 import { ChangeRequestMenuItem } from "./ChangeRequestLauncher";
 
 interface ProfileMenuProps {
@@ -80,8 +79,6 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
   // Only show username when Supabase is configured and user is logged in
   const showUserIdentity = isSupabaseConfigured && user;
   const localWorkspace = !isSupabaseConfigured && !user;
-  const showNotifications = !isLocalDevelopment();
-  const unreadNotifications = showNotifications && feed.unread_count > 0;
 
   return (
     <div className="flex items-center gap-2">{showCredits && <CreditBalance />}<div ref={container} className="relative shrink-0">
@@ -92,7 +89,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
         title={localWorkspace ? "Local workspace" : "Profile"}
         aria-expanded={dropdownOpen}
         aria-controls={panelId}
-        aria-describedby={unreadNotifications ? unreadId : undefined}
+        aria-describedby={feed.unread_count > 0 ? unreadId : undefined}
         onClick={() => { setView("profile"); setDropdownOpen(!dropdownOpen); }}
         className="relative inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/90 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-red-200 hover:bg-red-50 hover:text-[#f44336] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f44336] focus-visible:ring-offset-2 px-3 sm:h-9"
       >
@@ -104,7 +101,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
             dropdownOpen ? "rotate-180" : ""
           }`}
         />
-        {unreadNotifications && <>
+        {feed.unread_count > 0 && <>
           <span aria-hidden="true" data-testid="profile-notification-indicator" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#f44336] ring-2 ring-white" />
           <span id={unreadId} className="sr-only">{feed.unread_count} unread notifications</span>
         </>}
@@ -144,7 +141,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
                 <ScanLine aria-hidden="true" className="h-4 w-4" />Photo Scanner
               </button>}
 
-              {showNotifications && <button
+              <button
                 ref={notificationsButton}
                 type="button"
                 aria-label={`Notifications${feed.unread_count ? `, ${feed.unread_count} unread` : ""}`}
@@ -159,7 +156,7 @@ export function ProfileMenu({ onNavigate, showCredits = true }: ProfileMenuProps
                 <span className="flex-1">Notifications</span>
                 {feed.unread_count > 0 && <span aria-hidden="true" className="rounded-full bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-600">{feed.unread_count > 99 ? "99+" : feed.unread_count}</span>}
                 <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
-              </button>}
+              </button>
 
               <button
                 type="button"
