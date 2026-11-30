@@ -20,7 +20,7 @@ def connections(provider):
     return nova_provider_connections if use_nova_connection(provider) else local_provider_connections
 
 
-ProviderId = Literal["openai", "anthropic", "fal"]
+ProviderId = Literal["openai", "anthropic", "fal", "jev"]
 
 
 class PrivateProviderRoute(APIRoute):

@@ -1,5 +1,5 @@
 import { authenticatedApiFetch } from './apiFetch';
-export type AiProvider = 'openai' | 'anthropic';
+export type AiProvider = 'openai' | 'jev';
 export interface AiBillingSettings {
   billing_source: 'personal' | 'brickbuilder';
   skip_confirmation: boolean;
@@ -32,9 +32,9 @@ export async function prepareAiBilling(body: string, signal?: AbortSignal): Prom
   if (payload.auth_mode === 'native') return body;
   const settings = await providerKeysApi.status();
   signal?.throwIfAborted();
-  const billingSource = String(payload.model || '').startsWith('claude-') ? settings.billing_source : 'brickbuilder';
+  const billingSource = String(payload.agent_model || '').startsWith('claude-') ? 'brickbuilder' : settings.billing_source;
   if (billingSource === 'personal') {
-    if (!settings.providers.includes('anthropic')) throw new Error('Add your Claude / Anthropic API key under Use your own AI Accounts, or choose BrickBuilder credits.');
+    if (!settings.providers.includes('openai')) throw new Error('Add your OpenAI API key under Use your own AI Accounts, or choose BrickBuilder credits.');
     if (!settings.skip_confirmation) {
       const accepted = await new Promise<boolean>(resolve => {
         const abort = () => finish(false);

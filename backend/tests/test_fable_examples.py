@@ -3,9 +3,11 @@
 import importlib.util
 import json
 import subprocess
+from unittest.mock import Mock
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 import pytest
 from fable_agent import app, examples
 from fable_agent.app import Options, Workbench, start_build
@@ -176,6 +178,31 @@ def test_when_jev_fails_the_keyword_search_stands_in_and_the_result_says_so(tmp_
     ids = [e.entry.id for e in found.examples]
     assert ids and "7000-1/model" not in ids and set(ids) <= {"60000-1/model", "60000-1/station-roof",
                                                                "60000-1/fire-engine", "7001-1/model"}
+
+
+@pytest.mark.parametrize("status,engine", [(200, "jev"), (401, "keywords")])
+def test_jev_key_reranks_through_the_api_without_the_cli(tmp_path, monkeypatch, status, engine):
+    def post(url, *, headers, json, timeout):
+        assert url == "https://api.typesafe.ai/v1/systemone"
+        assert headers["Authorization"] == "Bearer personal-jev"
+        assert json["state"] == "fire station"
+        answers = {index: {"noul": 0.9 if "siren" in question["instructions"][1] else 0.1}
+                   for index, question in json["questions"].items()}
+        return httpx.Response(status, request=httpx.Request("POST", url),
+                              json={"answers": answers, "usage": {"input_tokens": 1000}})
+
+    mocked = Mock(side_effect=post)
+    monkeypatch.setattr(httpx, "post", mocked)
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    found = ExampleFinder(tmp_path, library=library(tmp_path), api_key="personal-jev").find("fire station")
+    assert found.engine == engine
+    assert mocked.call_count == 1
+    if status == 200:
+        assert found.examples[0].entry.id == "60000-1/station-roof"
+        assert found.input_tokens == 1000
+    else:
+        assert found.input_tokens == 0
+        assert "personal-jev" not in found.note
 
 
 def test_without_a_key_jev_is_not_called_and_a_request_nothing_matches_gets_no_examples(tmp_path):

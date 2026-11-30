@@ -1043,7 +1043,7 @@ describe('LandingPage', () => {
       expect(panel.hidden).toBe(false);
       expect(panel.querySelector('[aria-label="AI billing settings"]')).toBeNull();
       act(() => panel.querySelector<HTMLButtonElement>('button[value="llm"]')!.click());
-      const billing = panel.querySelector('[aria-label="AI billing settings"]')!;
+      const billing = panel.querySelector('[aria-label="Local Pip API keys"]')!;
       expect(panel.querySelector('[aria-label="Mode"]')!.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(container.querySelector('[aria-label="Local provider connections"]')).toBeNull();
       expect(panel.querySelector('#landing-render-model')).toBeNull();
