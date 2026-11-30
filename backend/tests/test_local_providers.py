@@ -124,6 +124,25 @@ def test_openai_credential_status_reports_only_configuration(monkeypatch):
     assert response.headers["cache-control"] == "no-store"
 
 
+def test_local_jev_credentials_are_private_and_have_no_cli_dependency(monkeypatch, tmp_path):
+    monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    path = tmp_path / ".env"
+    monkeypatch.setattr(module, "PROJECT_ENV_PATH", path)
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1000))
+    url = "/local/providers/jev/credentials"
+    assert client.get(url).json() == {"api_key_configured": False}
+    secret = "jev-private-test-key"
+    response = client.post(url, json={"api_key": secret})
+    assert response.status_code == 200 and response.json()["capabilities"] == ["api_key"]
+    assert secret not in response.text
+    assert "TYPESAFE_API_KEY=" in path.read_text()
+    assert client.post(url, headers={"Origin": "https://example.com"}, json={"api_key": secret}).status_code == 403
+    assert client.delete(url).json()["api_key_configured"] is False
+
+
 def test_local_openai_setup_reports_and_does_not_save_a_rejected_key(monkeypatch):
     monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-old-project-key")
@@ -157,7 +176,7 @@ def test_local_status_response_is_not_browser_cached(monkeypatch):
     client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1000))
     response = client.get("/local/providers")
     assert response.headers["cache-control"] == "no-store"
-    assert [item["id"] for item in response.json()["providers"]] == ["openai", "anthropic", "fal"]
+    assert [item["id"] for item in response.json()["providers"]] == ["openai", "anthropic", "fal", "jev"]
 
 
 @pytest.mark.parametrize("route,body", [

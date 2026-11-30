@@ -1,12 +1,15 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import posthog from 'posthog-js';
 import { InvalidLocalOpenAiKeyError, LocalProvidersApiService } from '../services/localProvidersApi';
+import { PipApiKeyLink } from './PipApiKeyLink';
 
 const INVALID_KEY_MESSAGE = 'OpenAI rejected this API key. Enter a valid OpenAI project key.';
 
 export function LocalOpenAiSetup() {
   const [needsKey, setNeedsKey] = useState(false);
   const [key, setKey] = useState('');
+  const [jevKey, setJevKey] = useState('');
+  const [openAiSaved, setOpenAiSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,18 +41,30 @@ export function LocalOpenAiSetup() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!key.trim() || saving) return;
+    if ((!key.trim() && !openAiSaved) || saving) return;
     setSaving(true);
     setError('');
     posthog.capture('landing_local_openai_key_submitted');
+    let savedOpenAi = openAiSaved;
     try {
-      await LocalProvidersApiService.saveApiKey('openai', key, true);
-      setKey('');
+      if (!savedOpenAi) {
+        await LocalProvidersApiService.saveApiKey('openai', key, true);
+        setOpenAiSaved(true);
+        savedOpenAi = true;
+      }
+      if (jevKey.trim()) {
+        posthog.capture('landing_local_jev_key_submitted');
+        await LocalProvidersApiService.saveApiKey('jev', jevKey);
+      }
+      setJevKey('');
       setNeedsKey(false);
     } catch (reason) {
       setError(reason instanceof InvalidLocalOpenAiKeyError
-        ? INVALID_KEY_MESSAGE : 'Could not save the OpenAI API key. Check the key and try again.');
+        ? INVALID_KEY_MESSAGE : savedOpenAi
+          ? 'OpenAI key saved. Check the Jev key, or clear it to continue with keyword search.'
+          : 'Could not save the OpenAI API key. Check the key and try again.');
     } finally {
+      if (savedOpenAi) setKey('');
       setSaving(false);
     }
   }
@@ -64,16 +79,28 @@ export function LocalOpenAiSetup() {
         You can also add <code>OPENAI_API_KEY</code> to that file yourself and restart the app.
       </p>
       <form className="ph-no-capture mt-3" onSubmit={save}>
-        <label htmlFor="local-openai-key" className="block text-sm font-medium text-slate-700">OpenAI API key</label>
-        <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-          <input id="local-openai-key" type="password" autoComplete="off" spellCheck={false} data-private="true"
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
-            value={key} onChange={event => setKey(event.target.value)} disabled={saving} />
-          <button type="submit" disabled={saving || !key.trim()}
-            className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white disabled:opacity-50">
-            {saving ? 'Saving…' : 'Save key locally'}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <label htmlFor="local-openai-key" className="text-sm font-medium text-slate-700">OpenAI API key</label>
+          <PipApiKeyLink provider="openai" />
         </div>
+        <input id="local-openai-key" type="password" autoComplete="off" spellCheck={false} data-private="true"
+          className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
+          value={key} onChange={event => setKey(event.target.value)} disabled={saving || openAiSaved}
+          placeholder={openAiSaved ? 'Saved' : undefined} />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
+          <label htmlFor="local-jev-key" className="text-sm font-medium text-slate-700">Jev API key <span className="font-normal text-slate-500">(optional)</span></label>
+          <PipApiKeyLink provider="jev" />
+        </div>
+        <input id="local-jev-key" type="password" autoComplete="off" spellCheck={false} data-private="true" aria-describedby="local-jev-help"
+          className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-200"
+          value={jevKey} onChange={event => setJevKey(event.target.value)} disabled={saving} />
+        <p id="local-jev-help" className="mt-1 text-sm leading-6 text-slate-600">
+          Jev helps Pip find more relevant build examples. Leave it blank to use keyword search. You can add a Jev key later in Settings.
+        </p>
+        <button type="submit" disabled={saving || (!key.trim() && !openAiSaved)}
+          className="mt-3 min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white disabled:opacity-50">
+          {saving ? 'Saving…' : 'Save keys locally'}
+        </button>
         {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       </form>
     </section>

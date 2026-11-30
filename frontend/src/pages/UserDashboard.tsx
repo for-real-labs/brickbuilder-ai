@@ -5,6 +5,8 @@ import { PasswordSettings } from '../components/PasswordSettings';
 import { ManagePlanLink } from '../components/ManagePlanLink';
 import { DeleteAccount } from '../components/DeleteAccount';
 import { AiBillingSettings } from '../components/AiBillingSettings';
+import { LocalPipKeySettings } from '../components/LocalPipKeySettings';
+import { isLocalDevelopment } from '../services/localProvidersApi';
 import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from '../components/PaidFeatureDialog';
 import { GenerationDuration } from '../components/GenerationDuration';
@@ -556,7 +558,7 @@ const SettingsPanel: React.FC = () => {
   return (
     <div>
       <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 sm:mb-4">Settings</h1>
-      {isSupabaseConfigured && <AiBillingSettings />}
+      {isLocalDevelopment() ? <LocalPipKeySettings /> : isSupabaseConfigured && <AiBillingSettings />}
       <PasswordSettings />
       <PasskeySettings />
       <MfaSettings />

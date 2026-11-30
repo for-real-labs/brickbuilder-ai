@@ -54,37 +54,35 @@ def test_ciphertext_is_owner_bound_and_never_returned(store):
     async def run():
         alice, bob = identity(), identity()
         secret = 'sk-test-personal-secret'
-        result = await keys.save(alice, 'anthropic', secret)
-        assert result['providers'] == ['anthropic'] and secret not in str(result)
+        result = await keys.save(alice, 'openai', secret)
+        assert result['providers'] == ['openai'] and secret not in str(result)
         row = store.rows['user_provider_keys'][0]
         assert secret not in row['encrypted_key']
-        req = request()
-        await keys.resolve(req, alice, 'anthropic')
-        assert req._provider_api_key == secret
+        assert await keys.pip_keys(alice) == (secret, '')
         with pytest.raises(HTTPException, match='400'):
-            await keys.resolve(request(), bob, 'anthropic')
+            await keys.pip_keys(bob)
         # Even copying a ciphertext to another account does not grant access.
         store.rows['user_provider_keys'].append({**row, 'user_id': bob['user_id']})
         with pytest.raises(HTTPException) as error:
-            await keys.resolve(request(), bob, 'anthropic')
+            await keys.pip_keys(bob)
         assert error.value.status_code == 503
-        await keys.remove(bob, 'anthropic')
-        assert (await keys.status(alice))['providers'] == ['anthropic']
-        await keys.remove(alice, 'anthropic')
-        with pytest.raises(HTTPException): await keys.resolve(request(), alice, 'anthropic')
+        await keys.remove(bob, 'openai')
+        assert (await keys.status(alice))['providers'] == ['openai']
+        await keys.remove(alice, 'openai')
+        with pytest.raises(HTTPException): await keys.pip_keys(alice)
     asyncio.run(run())
 
 
 @pytest.mark.parametrize('who', [{}, {'authenticated': False}, {'authenticated': True, 'is_developer': True}, {'authenticated': True, 'is_anonymous': True}, {'authenticated': True, 'user_id': 'invalid'}])
 def test_anonymous_or_developer_cannot_store_or_read_keys(store, who):
-    with pytest.raises(HTTPException): asyncio.run(keys.save(who, 'anthropic', 'sk-test-secret'))
+    with pytest.raises(HTTPException): asyncio.run(keys.save(who, 'openai', 'sk-test-secret'))
     with pytest.raises(HTTPException): asyncio.run(keys.status(who))
     assert store.rows['user_provider_keys'] == []
 
 
 def test_missing_encryption_key_fails_closed(store, monkeypatch):
     monkeypatch.delenv('PROVIDER_KEYS_ENCRYPTION_KEY')
-    with pytest.raises(HTTPException): asyncio.run(keys.save(identity(), 'anthropic', 'sk-test-secret'))
+    with pytest.raises(HTTPException): asyncio.run(keys.save(identity(), 'openai', 'sk-test-secret'))
     assert store.rows['user_provider_keys'] == []
 
 
@@ -129,15 +127,20 @@ def test_personal_key_routes_never_return_ciphertext_or_accept_owner_from_body(s
     alice = identity()
     app.dependency_overrides[get_optional_identity] = lambda: alice
     client = TestClient(app)
-    response = client.put('/provider-keys/anthropic', json={'api_key': 'sk-test-secret-123456'})
+    response = client.put('/provider-keys/openai', json={'api_key': 'sk-test-secret-123456'})
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'
-    assert response.json()['providers'] == ['anthropic']
+    assert response.json()['providers'] == ['openai']
     assert 'encrypted_key' not in response.text and 'sk-test' not in response.text
-    assert client.put('/provider-keys/anthropic',json={'api_key': 'short'}).status_code == 400
+    assert client.put('/provider-keys/anthropic', json={'api_key': 'sk-ant-blocked-key'}).status_code == 400
+    response = client.put('/provider-keys/jev', json={'api_key': 'jev-test-key-12345'})
+    assert set(response.json()['providers']) == {'openai', 'jev'}
+    assert 'jev-test-key' not in response.text
+    assert asyncio.run(keys.pip_keys(alice)) == ('sk-test-secret-123456', 'jev-test-key-12345')
+    assert client.delete('/provider-keys/jev').json()['providers'] == ['openai']
     assert client.put('/provider-keys/preferences',json={'billing_source':'personal','skip_confirmation':True,'user_id':str(uuid4())}).status_code == 422
     assert client.put('/provider-keys/fal',json={'api_key':'sk-test-secret-123456'}).status_code == 422
-    assert client.delete('/provider-keys/anthropic').json()['providers'] == []
+    assert client.delete('/provider-keys/openai').json()['providers'] == []
 
 
 def test_nova_uses_personal_key_and_preserves_shared_search(monkeypatch):
@@ -166,18 +169,21 @@ def test_nova_uses_personal_key_and_preserves_shared_search(monkeypatch):
 def test_subscription_required_to_save_and_use_key(store, monkeypatch):
     monkeypatch.setattr(keys.billing, 'public_wallet', lambda row: {'has_subscription': False})
     with pytest.raises(HTTPException) as error:
-        asyncio.run(keys.save(identity(), 'anthropic', 'sk-private-key'))
+        asyncio.run(keys.save(identity(), 'openai', 'sk-private-key'))
     assert error.value.status_code == 403
     with pytest.raises(HTTPException) as error:
-        asyncio.run(keys.resolve(request(), identity(), 'anthropic'))
+        asyncio.run(keys.pip_keys(identity()))
     assert error.value.status_code == 403
     assert store.rows['user_provider_keys'] == []
 
 
-def test_openai_personal_keys_are_rejected_and_never_resolved(store):
+def test_anthropic_keys_are_rejected_and_openai_is_used_only_by_pip(store):
+    user = identity()
     with pytest.raises(HTTPException) as error:
-        asyncio.run(keys.save(identity(), 'openai', 'sk-private-key'))
+        asyncio.run(keys.save(user, 'anthropic', 'sk-ant-private-key'))
     assert error.value.status_code == 400
+    asyncio.run(keys.save(user, 'openai', 'sk-private-key'))
     req = request()
-    asyncio.run(keys.resolve(req, identity(), 'openai'))
+    asyncio.run(keys.resolve(req, user, 'openai'))
     assert req._provider_api_key is None
+    assert asyncio.run(keys.pip_keys(user)) == ('sk-private-key', '')

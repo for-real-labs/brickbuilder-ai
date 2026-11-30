@@ -193,7 +193,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -415,7 +415,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None):
         entered.set()
         try:
             while True:
@@ -469,9 +469,10 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
     request = nova.NovaToBricksRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat")
     asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
-    _, _, _, agent, variant, design, reference, key = jobs[0]
+    _, _, _, agent, variant, design, reference, key, jev_key = jobs[0]
     assert (agent, variant.model, variant.method, design) == (PIP_AGENT, model, "lean-v2", None)
     assert key == ("openai-test" if model.startswith("gpt-") else "anthropic-test")
+    assert jev_key is None
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
     assert create.await_args.kwargs["endpoint"] == "pipModelCall"
     assert fable.handle_auth_and_tracking.call_args.args[1] == "/pipModelCall"
@@ -498,6 +499,19 @@ def test_pip_model_call_defaults_to_sol_and_only_runs_pip(monkeypatch):
     assert client.post("/pipModelCall", json={"prompt": "Boat", "model": "gpt-6.2-sol",
                                               "agent_model": "claude-opus-5-5"}).status_code == 422
     create.assert_awaited_once()
+
+
+@pytest.mark.parametrize("jev_key", ["", "personal-jev"])
+def test_pip_personal_admission_uses_only_the_owner_keys(monkeypatch, jev_key):
+    create, _ = start_recorder(monkeypatch)
+    jobs = []
+    monkeypatch.setattr(fable, "pip_keys", AsyncMock(return_value=("personal-openai", jev_key)))
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
+    request = nova.NovaToBricksRequest(building_agent=PIP_AGENT, prompt="A boat", billing_source="personal")
+    asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    fable.pip_keys.assert_awaited_once_with(ACCOUNT)
+    assert jobs[0][-2:] == ("personal-openai", jev_key)
+    assert create.await_args.kwargs["personal_billing"] is True
 
 
 @pytest.mark.parametrize(("agent", "asked", "given"), [

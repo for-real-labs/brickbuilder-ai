@@ -7,8 +7,8 @@ each of those matches what was asked. The best few that fit the prompt are retur
 from one set, so a request for a fire station gets fire stations and not whichever buildings
 come first.
 
-Jev is a paid service reached through the ``jev-rerank`` command and needs ``TYPESAFE_API_KEY``.
-When the command, the key or the service is missing, the keyword ranking is used on its own and
+Jev is a paid service and needs ``TYPESAFE_API_KEY``. Local installs can use the API directly.
+When the key or the service is missing, the keyword ranking is used on its own and
 the result says so. Retrieval never stops a build: any failure yields no examples and a note.
 """
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -27,6 +28,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+
+import httpx
 
 from . import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load
 
@@ -73,6 +76,7 @@ class ExampleFinder:
         self._cache = Path(cache_dir) / "examples"
         self._library = library
         self._key = os.environ.get("TYPESAFE_API_KEY", "") if api_key is None else api_key
+        self._use_direct = api_key is not None and runner is subprocess.run
         self._command = command
         self._runner = runner
         self._budget = budget
@@ -127,8 +131,8 @@ class ExampleFinder:
     def _jev(self, database: Path, query: str) -> tuple[list[str], int]:
         if not self._key:
             raise JevUnavailable("TYPESAFE_API_KEY is not set")
-        if self._runner is subprocess.run and shutil.which(self._command) is None:
-            raise JevUnavailable(f"the {self._command} command is not installed")
+        if self._use_direct or (self._runner is subprocess.run and shutil.which(self._command) is None):
+            return self._jev_api(database, query)
         command = [self._command, "--db", str(database), "--table-field", "candidates.full_description",
                    "--query", json.dumps({"query": query, "yes": "a LEGO model or part of one that would help build this",
                                           "no": "an unrelated model"}),
@@ -150,6 +154,31 @@ class ExampleFinder:
         except (ValueError, KeyError, TypeError):
             raise JevUnavailable("the search returned an answer that could not be read") from None
         return ranked, tokens
+
+    def _jev_api(self, database: Path, query: str) -> tuple[list[str], int]:
+        # A bounded shortlist fits in one System One request, without installing a second CLI.
+        candidates = self._keywords(database, query)[:POOL]
+        if not candidates:
+            return [], 0
+        with sqlite3.connect(database) as db:
+            descriptions = dict(db.execute("SELECT id, full_description FROM candidates"))
+        questions = {str(index): {"type": "noul", "instructions": [
+            "Would this LEGO model or part of it help build the requested design?", descriptions[entry_id],
+        ]} for index, entry_id in enumerate(candidates)}
+        try:
+            response = httpx.post("https://api.typesafe.ai/v1/systemone",
+                                  headers={"Authorization": f"Bearer {self._key}"},
+                                  json={"model": JEV_MODEL, "state": query, "questions": questions},
+                                  timeout=TIMEOUT_SECONDS)
+            response.raise_for_status()
+            packet = response.json()
+            scores = [float(packet["answers"][name]["noul"]) for name in questions]
+            tokens = int(packet["usage"]["input_tokens"])
+            if tokens < 0 or any(not math.isfinite(score) or not 0 <= score <= 1 for score in scores):
+                raise ValueError("Invalid ranking")
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, OverflowError):
+            raise JevUnavailable("the reranking API did not return usable results") from None
+        return [candidates[index] for index in sorted(range(len(scores)), key=scores.__getitem__, reverse=True)], tokens
 
     @staticmethod
     def _keywords(database: Path, query: str) -> list[str]:

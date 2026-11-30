@@ -3,9 +3,9 @@ import { CheckCircle2, ChevronDown, ExternalLink, KeyRound, Loader2, RefreshCw }
 import posthog from 'posthog-js';
 import { LocalProvidersApiService, safeProviderLoginUrl, type LocalProviderId, type LocalProviderStatus } from '../services/localProvidersApi';
 
-const PROVIDER_LABELS: Record<LocalProviderId, string> = { openai: 'ChatGPT / OpenAI', anthropic: 'Claude / Anthropic', fal: 'fal.ai' };
+const PROVIDER_LABELS: Record<LocalProviderId, string> = { openai: 'ChatGPT / OpenAI', anthropic: 'Claude / Anthropic', fal: 'fal.ai', jev: 'Jev' };
 const supportedLocalProviders = (providers: LocalProviderStatus[]) => providers.filter(provider => provider.id === 'openai' || provider.id === 'anthropic');
-const LOGIN_LABELS: Record<LocalProviderId, string> = { openai: 'Sign in to ChatGPT', anthropic: 'Sign in to Claude', fal: 'Sign in to fal.ai' };
+const LOGIN_LABELS: Record<LocalProviderId, string> = { openai: 'Sign in to ChatGPT', anthropic: 'Sign in to Claude', fal: 'Sign in to fal.ai', jev: '' };
 
 export function LocalProviderSettings() {
   const [open, setOpen] = useState(false);

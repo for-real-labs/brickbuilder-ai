@@ -50,18 +50,41 @@ async def status(identity):
 async def require_subscription(user_id):
     row = await billing.wallet(user_id)
     if not billing.public_wallet(row)["has_subscription"]:
-        raise HTTPException(403, "You must be on a subscription plan to use your own Anthropic key.")
+        raise HTTPException(403, "You must be on a subscription plan to use your own API keys.")
 
 
 async def save(identity, provider, key):
     user_id = owner(identity)
-    if provider != "anthropic":
-        raise HTTPException(400, "Only Anthropic personal API keys are supported.")
+    if provider not in {"openai", "jev"}:
+        raise HTTPException(400, "Only OpenAI and Jev personal API keys are supported.")
     await require_subscription(user_id)
     # Bind ciphertext to its owner and provider to prevent row substitution.
     encrypted = cipher().encrypt(f"{user_id}:{provider}:{key}".encode()).decode()
     await execute_query(table("user_provider_keys").upsert({"user_id": user_id, "provider": provider, "encrypted_key": encrypted}, on_conflict="user_id,provider"))
     return await status(identity)
+
+
+async def saved_key(user_id, provider):
+    result = await execute_query(table("user_provider_keys").select("encrypted_key").eq("user_id", user_id).eq("provider", provider))
+    if not result.data:
+        return None
+    try:
+        plaintext = cipher().decrypt(result.data[0]["encrypted_key"].encode()).decode()
+        prefix = f"{user_id}:{provider}:"
+        if not plaintext.startswith(prefix):
+            raise ValueError("Credential owner mismatch")
+        return plaintext[len(prefix):]
+    except (InvalidToken, ValueError, UnicodeError):
+        raise HTTPException(503, "Your saved API key could not be read. Please replace it in settings.") from None
+
+
+async def pip_keys(identity):
+    user_id = owner(identity)
+    await require_subscription(user_id)
+    openai_key = await saved_key(user_id, "openai")
+    if not openai_key:
+        raise HTTPException(400, "Add your OpenAI API key in Settings or choose BrickBuilder credits.")
+    return openai_key, await saved_key(user_id, "jev") or ""
 
 
 async def remove(identity, provider):
@@ -90,17 +113,9 @@ async def resolve(request, identity, provider):
         raise HTTPException(400, "Select API key authentication to use personal billing.")
     user_id = owner(identity)
     await require_subscription(user_id)
-    result = await execute_query(table("user_provider_keys").select("encrypted_key").eq("user_id", user_id).eq("provider", provider))
-    if not result.data:
+    request._provider_api_key = await saved_key(user_id, provider)
+    if not request._provider_api_key:
         raise HTTPException(400, f"Add your {provider} API key in AI billing settings, or select BrickBuilder credits.")
-    try:
-        plaintext = cipher().decrypt(result.data[0]["encrypted_key"].encode()).decode()
-        prefix = f"{user_id}:{provider}:"
-        if not plaintext.startswith(prefix):
-            raise ValueError("Credential owner mismatch")
-        request._provider_api_key = plaintext[len(prefix):]
-    except (InvalidToken, ValueError, UnicodeError):
-        raise HTTPException(503, "Your saved API key could not be read. Please replace it in settings.") from None
 
 
 def personal_billing_active():

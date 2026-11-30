@@ -1,6 +1,6 @@
 import { apiFetch } from './apiFetch';
 
-export type LocalProviderId = 'openai' | 'anthropic' | 'fal';
+export type LocalProviderId = 'openai' | 'anthropic' | 'fal' | 'jev';
 export type LocalLoginStatus = 'disconnected' | 'connected' | 'starting' | 'pending' | 'error' | 'expired';
 export interface LocalProviderStatus {
   id: LocalProviderId;
@@ -35,6 +35,7 @@ export function safeProviderLoginUrl(provider: LocalProviderId, value?: string):
       openai: ['auth.openai.com', 'chatgpt.com', 'platform.openai.com'],
       anthropic: ['claude.com', 'claude.ai', 'platform.claude.com', 'console.anthropic.com'],
       fal: ['fal.ai', 'www.fal.ai', 'auth.fal.ai'],
+      jev: ['console.typesafe.ai'],
     };
     return url.protocol === 'https:' && !url.username && !url.password && hosts[provider].includes(url.hostname)
       ? url.href : undefined;

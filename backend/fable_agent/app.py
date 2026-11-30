@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -69,6 +69,7 @@ class Options:
     max_seconds: float | None = None  # stop starting model calls after this long; the best result is kept
     examples: bool = False  # show the example builds closest to the request first (v2 methods)
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
+    jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
 
@@ -207,7 +208,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         content.append(session.image_block(save_reference(Path(picture), session, filename)))
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
     if settings["examples"]:
-        _add_examples(session, budget, prompt if options.example_query is None else options.example_query, on_event)
+        finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key)
+        _add_examples(session, budget, prompt if options.example_query is None else options.example_query, on_event, finder)
     agent = _agent(options, session, client, bench, on_event, budget)
     existing = agent.load(script) if script and script.strip() else None
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
