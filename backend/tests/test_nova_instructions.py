@@ -42,6 +42,28 @@ def test_finished_model_reads_cached_steps_without_reading_private_source(monkey
     assert reads == [f'{restored_from_id or "generation"}/nova-instructions-reviewed-v{version}.ldr']
 
 
+@pytest.mark.parametrize('endpoint,agent', [('pipModelCall', 'pip-agent'), ('novaToBricks', 'fable-lean-v2-gpt-6.2-sol')])
+@pytest.mark.parametrize('missing', [False, True])
+def test_pip_reads_model_steps_with_legacy_fallback(monkeypatch, endpoint, agent, missing):
+    reads = []
+    def bucket(name):
+        def download(path):
+            reads.append((name, path))
+            if name == 'generations' and missing:
+                raise FileNotFoundError()
+            return b'0 model\n0 STEP'
+        return SimpleNamespace(download=download)
+    row = {'status': 'completed', 'endpoint': endpoint, 'model_used_3d': agent, 'saved_from_id': 'source',
+           'ldr_url': 'https://storage.example/storage/v1/object/public/generations/generations/source/model.ldr'}
+    db = storage(row, None)
+    db.client.storage.from_ = bucket
+    monkeypatch.setattr(module, 'generation_storage', db)
+    response = asyncio.run(module.get_nova_instructions('saved'))
+    assert response.body == b'0 model\n0 STEP'
+    expected = [('generations', 'generations/source/model.ldr')]
+    if missing:
+        expected.append(('generation-output', f'source/{module.INSTRUCTIONS_FILE}'))
+    assert reads == expected
 @pytest.mark.parametrize('available', [(5, 3), (4,), (3,), (2,), (1,)])
 @pytest.mark.parametrize('source', [{}, {'saved_from_id': 'original'}, {'restored_from_id': 'original'}])
 def test_legacy_nova_serves_newest_published_steps_for_the_exact_revision(monkeypatch, available, source):

@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import re
+from urllib.parse import unquote, urlsplit
 from fastapi import HTTPException
 from fastapi.responses import Response
-from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
+from ..utils.building_agents import PIP_AGENTS, PIP_ENDPOINT, in_process_agent
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.nova_service import NOVA_INSTRUCTIONS_VERSION
@@ -27,10 +29,18 @@ async def get_nova_instructions(generation_id: str, *, instruction_access: bool 
     artifact_id = row.get('saved_from_id') or row.get('restored_from_id') or generation_id
     local_agent = row.get('endpoint') == PIP_ENDPOINT or in_process_agent(row.get('model_used_3d'))
     filename = INSTRUCTIONS_FILE if local_agent else NOVA_INSTRUCTIONS_FILE
-    key = (artifact_id, filename)
+    model_path = None
+    if row.get('endpoint') == PIP_ENDPOINT or row.get('model_used_3d') in PIP_AGENTS:
+        # Saved copies can point to the original revision's public model.
+        path = unquote(urlsplit(row.get('ldr_url') or '').path)
+        match = re.fullmatch(r'/+(?:storage/v1/object/public|local-storage)/generations/'
+                             r'(generations/[\w-]+/[\w.-]+\.ldr)', path)
+        if match:
+            model_path = match.group(1)
+    key = (artifact_id, model_path or filename)
     task = _instruction_exports.get(key)
     if task is None:
-        task = asyncio.create_task(_load_instructions(artifact_id, filename))
+        task = asyncio.create_task(_load_instructions(artifact_id, filename, model_path))
         _instruction_exports[key] = task
         task.add_done_callback(lambda completed: _instruction_exports.pop(key, None))
     # A visitor leaving must not cancel the shared export for other visitors.
@@ -39,7 +49,14 @@ async def get_nova_instructions(generation_id: str, *, instruction_access: bool 
                     'Content-Disposition': 'attachment; filename="nova-instructions.ldr"'})
 
 
-async def _load_instructions(generation_id: str, filename: str) -> bytes:
+async def _load_instructions(generation_id: str, filename: str, model_path: str | None) -> bytes:
+    if model_path:
+        try:
+            models = generation_storage.client.storage.from_('generations')
+            return await asyncio.to_thread(models.download, model_path)
+        except Exception:
+            # Older Pip builds also have an archived instruction file.
+            pass
     bucket = generation_storage.client.storage.from_('generation-output')
     try:
         data = await asyncio.to_thread(_read_published_instructions, bucket, generation_id, filename)

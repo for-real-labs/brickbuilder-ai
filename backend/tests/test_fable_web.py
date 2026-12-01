@@ -636,7 +636,7 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
     assert flat_model_inventory(ldraw) == {("3005", 4): 1}
     preview = storage.store_preview_image.await_args.args[1]
     assert preview.startswith(b"\x89PNG\r\n\x1a\n")
-    assert any(call.kwargs["path"].endswith(fable.INSTRUCTIONS_FILE) for call in publish.await_args_list)
+    assert [call.kwargs["path"] for call in publish.await_args_list] == [f"build/{fable.DESIGN_FILE}"]
 
 
 def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
