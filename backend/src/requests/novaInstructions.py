@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
+from ..utils.nova_service import NOVA_INSTRUCTIONS_VERSION
 from ..utils.nova_service import NovaService, read_export, INSTRUCTIONS_FILE, NOVA_INSTRUCTIONS_FILE, NovaInstructionPlanError
 
 
@@ -41,7 +42,7 @@ async def get_nova_instructions(generation_id: str, *, instruction_access: bool 
 async def _load_instructions(generation_id: str, filename: str) -> bytes:
     bucket = generation_storage.client.storage.from_('generation-output')
     try:
-        data = await asyncio.to_thread(bucket.download, f'{generation_id}/{filename}')
+        data = await asyncio.to_thread(_read_published_instructions, bucket, generation_id, filename)
     except Exception:
         try:
             async with _instruction_load_slots:
@@ -57,3 +58,17 @@ async def _load_instructions(generation_id: str, filename: str) -> bytes:
         except Exception as exc:
             raise HTTPException(503, 'Nova construction steps are unavailable. Check the private Nova runtime.') from exc
     return data
+
+def _read_published_instructions(bucket, generation_id: str, filename: str) -> bytes:
+    if filename != NOVA_INSTRUCTIONS_FILE:
+        return bucket.download(f'{generation_id}/{filename}')
+
+    # Keep the newest published sequence for this revision across planner upgrades.
+    for version in range(NOVA_INSTRUCTIONS_VERSION, 0, -1):
+        try:
+            data = bucket.download(f'{generation_id}/nova-instructions-reviewed-v{version}.ldr')
+        except Exception:
+            continue
+        if data:
+            return data
+    raise FileNotFoundError(f'No published instructions for {generation_id}')
