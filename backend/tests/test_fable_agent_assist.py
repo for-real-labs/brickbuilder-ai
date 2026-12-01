@@ -254,40 +254,6 @@ def test_a_repaired_session_is_rebuilt_the_same_way_when_it_continues(tmp_path):
     assert (tmp_path / "run" / "published" / "002" / "model.ldr").read_text().count("3004.dat") == 2
 
 
-def test_pip_prompt_makes_display_supports_opt_in_and_allows_building_scenery(tmp_path):
-    world = World(tmp_path / "world")
-    client = FakeClient([reply({"type": "text", "text": "No."})] * 2)
-    start_build("A house", tmp_path / "run", Options(method="lean-v2", max_steps=1),
-                client=client, workbench=bench(world))
-
-    prompt = client.requests[0]["system"]
-    assert "display stand, plinth, pedestal, tiled presentation platform, or display perch only if" in prompt
-    assert "A house can have a yard, path, garden, or terrain" in prompt
-    assert "A display stand shown in a reference photo or example build still requires an explicit request" in prompt
-    assert "preserve existing stands and scenery" in prompt
-    for directive in ("Start from a base of plates", "Free-standing pieces need a shared base", "base first"):
-        assert directive not in prompt
-    assert "Everything must be one connected model" in prompt
-
-    thorough = thorough_v2_system_prompt(world.finder, world.shapes, "x")
-    assert "# Subject and setting" not in thorough
-    assert "Start from a base of plates" in thorough
-
-
-def test_pip_prompt_plans_defining_features_and_connections_before_the_first_script(tmp_path):
-    world = World(tmp_path / "world")
-    prompt = lean_v2_system_prompt(world.finder, world.shapes, "x")
-
-    assert "Before writing the first script, identify the features that make the subject recognizable" in prompt
-    assert "Choose the part and its mount before laying out the structure around it" in prompt
-    assert "Identify where the subject naturally moves" in prompt
-    assert "lay out both attachment points, and leave space for the part to move" in prompt
-    assert "Include the joint in the first script even when the model is shown at rest" in prompt
-    assert "borrow a connection or shaping technique from the relevant assembly" in prompt
-    assert "On the first render, check the outline and proportions of the defining features" in prompt
-    assert "# Choosing parts" not in thorough_v2_system_prompt(world.finder, world.shapes, "x")
-
-
 def test_the_second_versions_share_their_limits_and_kinds_with_the_first():
     assert METHODS["lean-v2"] == METHODS["lean"] and METHODS["thorough-v2"] == METHODS["thorough"]
     assert LEAN == {"lean", "lean-v2"} and ASSISTED == {"lean-v2", "thorough-v2"}

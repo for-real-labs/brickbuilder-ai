@@ -45,11 +45,10 @@ def _progress(stream):
 
 
 def _options(args) -> Options:
-    method = getattr(args, "method", "thorough")
     return Options(ldraw_dir=args.ldraw_dir, catalog_path=args.catalog, open_palette=args.all_parts,
                    model=args.model, effort=args.effort, budget_usd=args.budget, max_steps=args.max_steps,
-                   max_parts=args.max_parts, method=method,
-                   examples=bool(getattr(args, "examples", False)), expand_example_query=method == "lean-v2")
+                   max_parts=args.max_parts, method=getattr(args, "method", "thorough"),
+                   examples=bool(getattr(args, "examples", False)))
 
 
 def _report(result, run_dir: Path) -> int:
