@@ -35,6 +35,7 @@ def test_estimate_keeps_exact_parts_and_can_use_a_mold_variant_but_never_a_parti
 @pytest.mark.parametrize('identity', [{}, {'authenticated': True, 'user_id': 'other'}, {'authenticated': True, 'user_id': 'owner'}])
 @pytest.mark.parametrize('color,credits,price', [(4, None, .20), (25, 20, .20)])
 def test_price_checks_import_source_and_marks_substitutions_as_estimates(monkeypatch, color, credits, price, identity):
+    monkeypatch.setattr(getPrice.auth, "LOCAL_DB_ENABLED", False)
     source = {'user_type': 'authenticated', 'user_id': 'owner', 'endpoint': 'uploadLdraw',
               'status': 'completed', 'ldr_url': 'saved-source'}
     monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(
