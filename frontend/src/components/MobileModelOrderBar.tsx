@@ -36,7 +36,7 @@ export function MobileModelOrderBar({ quote, loading, updating, error, onOrder, 
     <div>{pricing && pricing.memberDiscountCents > 0 && <del className="model-mobile-original">{formatOrderPrice(pricing.fullTotalCents)}</del>}<strong>{loading ? 'Pricing…' : pricing ? formatOrderPrice(pricing.totalCents) : '—'}</strong>
       {pricing && pricing.memberDiscountCents > 0 && <span className="model-mobile-member">{pricing.memberDiscountPercent}% member savings on bricks</span>}
       <span>{loading ? 'Checking parts…' : needsConversion ? (pricing ? 'Estimated after conversion' : 'Price after conversion') : error || !pricing ? 'Price unavailable right now' : `${quote?.total_parts.toLocaleString() ?? '—'} pieces`}</span>
-      {quote?.missing_parts && <span>Missing parts: {formatOrderPrice(quote.missing_parts.parts_cents)} before shipping</span>}</div>
+      {quote?.missing_parts && <span>or<br />buy just unowned parts for {formatOrderPrice(quote.missing_parts.parts_cents)} before shipping</span>}</div>
     <button type="button" aria-label="Order this model" className="model-order-button"
       disabled={loading || updating || !!error || (!pricing && !needsConversion)} onClick={onOrder}>
       Order my kit <ArrowRight size={18} aria-hidden="true" />

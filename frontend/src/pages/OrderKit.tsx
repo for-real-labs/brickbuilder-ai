@@ -351,14 +351,17 @@ function OrderCheckout() {
             </label></div>
             {offer && <fieldset className="checkout-parts-choice" disabled={loading || step > 0}>
               <legend>Parts to order</legend>
-              {([false, true] as const).map(partial => <label key={String(partial)}>
-                <input type="radio" name="kit-parts" checked={missingOnly === partial} onChange={() => {
-                  setMissingOnly(partial); setSession(null); setPromotion(null); setError(null);
-                  posthog.capture('order_parts_selection_changed', { generation_id: generationId, missing_only: partial });
-                }} />
-                <span>{partial ? 'Only missing parts' : 'Full kit'}</span>
-                <strong>{formatOrderPrice(partial ? offer.parts_cents : quote?.order_pricing?.parts_cents ?? 0)}</strong>
-              </label>)}
+              {([false, true] as const).map(partial => <React.Fragment key={String(partial)}>
+                {partial && <small className="checkout-parts-or">or</small>}
+                <label>
+                  <input type="radio" name="kit-parts" checked={missingOnly === partial} onChange={() => {
+                    setMissingOnly(partial); setSession(null); setPromotion(null); setError(null);
+                    posthog.capture('order_parts_selection_changed', { generation_id: generationId, missing_only: partial });
+                  }} />
+                  <span>{partial ? 'Buy unowned parts only' : 'Full kit'}</span>
+                  <strong>{formatOrderPrice(partial ? offer.parts_cents : quote?.order_pricing?.parts_cents ?? 0)}</strong>
+                </label>
+              </React.Fragment>)}
               {missingOnly && Boolean(offer.orders?.length) && <fieldset className="checkout-owned-orders">
                 <legend>Use parts from these orders</legend>
                 <div className="checkout-order-scroll">{offer.orders?.map(order => {

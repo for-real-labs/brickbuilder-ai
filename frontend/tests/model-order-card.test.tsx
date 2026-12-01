@@ -112,6 +112,8 @@ it('shows the missing parts subtotal on desktop and mobile', () => {
   const personal = { ...quote, missing_parts: { owned_count: 200, missing_count: 170, parts_cents: 1234, total_cents: 2000 } };
   act(() => root.render(<ModelOrderCard quote={personal} loading={false} updating={false} error={null} onOrder={vi.fn()} />));
   for (const selector of ['.model-order-card', '.model-mobile-order']) {
-    expect(container.querySelector(selector)?.textContent).toContain('Missing parts: $12.34 before shipping');
+    const lineBreak = container.querySelector(selector + ' br');
+    expect(lineBreak?.previousSibling?.textContent).toBe('or');
+    expect(lineBreak?.parentElement?.textContent).toContain('buy just unowned parts for $12.34 before shipping');
   }
 });

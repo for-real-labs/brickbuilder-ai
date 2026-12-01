@@ -838,6 +838,8 @@ it('lets the buyer select missing pieces and uses the matching total at checkout
   });
   await renderOrder();
   const radios = container.querySelectorAll<HTMLInputElement>('input[name="kit-parts"]');
+  expect(radios[0].closest('label')?.nextElementSibling?.textContent).toBe('or');
+  expect(radios[1].closest('label')?.textContent).toContain('Buy unowned parts only');
   expect(radios[0].checked).toBe(true);
   await act(async () => radios[1].click());
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('40 pieces');
