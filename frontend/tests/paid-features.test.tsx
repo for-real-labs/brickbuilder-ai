@@ -45,6 +45,7 @@ const tools = () => <LandingToolsMenu ref={toolRef} page="/" model={model} />;
 
 beforeEach(() => {
   sessionStorage.clear();
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue('model');
   vi.clearAllMocks(); auth.user = { id: 'member' };
   account = { plan_key: 'free', paid_features: false, monthly_credits: 300, monthly_remaining: 300, credits_remaining: 300, bonus_remaining: 0,
     period_start: '2026-10-01T00:00:00Z', period_end: '2099-11-01T00:00:00Z', subscription_status: 'none', cancel_at_period_end: false, has_subscription: false, enabled: true, history: [] };
@@ -87,7 +88,7 @@ it('keeps CSV exports and the buddy LDR shortcut available on Free', async () =>
   const download = vi.spyOn(modelExport, 'downloadModel').mockImplementation(() => {});
   await render(tools()); await click('Tools'); await click('Export'); await click('Download parts list CSV');
   expect(download).toHaveBeenCalledExactlyOnceWith('model','Castle','csv');
-  let reply = ''; await act(async () => { reply = toolRef.current!.runTool('export_ldraw','castle'); });
+  let reply = ''; await act(async () => { reply = await toolRef.current!.runTool('export_ldraw','castle'); });
   expect(reply).toBe('Starting your download.');
   expect(download).toHaveBeenLastCalledWith('model', 'Castle', 'ldraw');
   expect(host.querySelector('.billing-feature-dialog')).toBeNull();
