@@ -1043,7 +1043,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     if (isBuddyToolIntent(result.intent)) {
       setPrompt('');
       setGiftPlanning(false);
-      const reply = toolsRef.current?.runTool(result.intent, landingModel.model?.generation.generation_id)
+      const reply = await toolsRef.current?.runTool(result.intent, landingModel.model?.generation.generation_id)
         || 'I couldn’t open that tool. Try the Tools menu.';
       buddyChat.updateTurn(result.id, { reply });
     } else if (result.intent === 'generate') {
