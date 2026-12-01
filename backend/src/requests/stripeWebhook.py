@@ -249,6 +249,10 @@ async def handle_checkout_session_completed(session):
         }
     }
     
+    if metadata.get('buyerAccountId'):
+        shipping_info['buyer_account_id'] = metadata['buyerAccountId']
+    if metadata.get('missingPartsOnly') == 'true':
+        shipping_info['missing_parts_only'] = True
     if shipping_info['instructions_postcard']:
         shipping_info['instructions_postcard_size'] = '6x4in'
 
@@ -315,9 +319,14 @@ async def handle_checkout_session_completed(session):
                             shipping_addr = shipping_info.get('address', {}) if shipping_info else {}
                             addr_str = f"{shipping_addr.get('line1', '')}, {shipping_addr.get('city', '')}, {shipping_addr.get('state', '')} {shipping_addr.get('postal_code', '')}, {shipping_addr.get('country', '')}"
                             
+                            parts_note = ''
+                            if shipping_info.get('missing_parts_only'):
+                                csv_url = escape(metadata['partsListCsvUrl'], quote=True)
+                                parts_note = f'<p>Missing-parts order. Fulfill only the <a href="{csv_url}">purchased parts list</a>.</p>'
                             owner_email_html = f"""
                                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                                     <h2 style="color: #ef4444;">New Order Received!</h2>
+                                    {parts_note}
                                     <table style="width: 100%; border-collapse: collapse;">
                                         <tr><td style="padding: 8px; font-weight: bold;">Order ID:</td><td style="padding: 8px;">{order_id}</td></tr>
                                         <tr><td style="padding: 8px; font-weight: bold;">Generation ID:</td><td style="padding: 8px;">{generation_id}</td></tr>

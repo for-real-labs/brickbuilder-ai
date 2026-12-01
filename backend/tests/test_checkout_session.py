@@ -364,3 +364,23 @@ def test_checkout_failure_logs_stripe_request_and_reason_without_payment_data(se
     assert 'req_support123' in caplog.text
     assert 'generation=g' in caplog.text
     assert 'Private card' not in caplog.text
+
+
+def test_missing_parts_checkout_requotes_and_snapshots_only_the_selected_purchase(setup):
+    _, create, _ = setup
+    quote = checkout.get_price.return_value
+    run(missingPartsOnly=True, priceCents=quote.order_pricing.total_cents)
+    assert checkout.get_price.await_args.args[0].missing_only
+    assert create.call_args.kwargs['metadata']['buyerAccountId'] == 'owner'
+    assert create.call_args.kwargs['metadata']['missingPartsOnly'] == 'true'
+    assert '3001.dat,4,240' in checkout.generation_storage.store_order_parts_snapshot.await_args.args[2]
+
+
+def test_missing_parts_checkout_rejects_a_changed_price_and_an_empty_basket(setup):
+    _, create, _ = setup
+    with pytest.raises(HTTPException, match='price has changed'):
+        run(missingPartsOnly=True, priceCents=1)
+    checkout.get_price.return_value.total_parts = 0
+    with pytest.raises(HTTPException, match='already own'):
+        run(missingPartsOnly=True, priceCents=1)
+    create.assert_not_called()

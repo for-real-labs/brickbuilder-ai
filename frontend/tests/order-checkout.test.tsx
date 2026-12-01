@@ -827,3 +827,32 @@ it('retries a broken payment session even when delivery is unchanged', async () 
   expect(create).toHaveBeenCalledTimes(2);
   expect(container.textContent).toContain('Payment has been restarted');
 });
+
+
+it('lets the buyer select missing pieces and uses the matching total at checkout', async () => {
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, missing_parts: {
+    owned_count: 200, missing_count: 40, parts_cents: 420, total_cents: 1000, order_pricing: orderPricing(1000),
+  } } as never);
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'test', client_secret: 'secret',
+  });
+  await renderOrder();
+  const radios = container.querySelectorAll<HTMLInputElement>('input[name="kit-parts"]');
+  expect(radios[0].checked).toBe(true);
+  await act(async () => radios[1].click());
+  expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('40 pieces');
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$10.00');
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create.mock.calls.at(-1)?.[0]).toMatchObject({ missingPartsOnly: true, priceCents: 1000 });
+});
+
+it('shows zero cost and removes payment when the buyer already owns the full kit', async () => {
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, missing_parts: {
+    owned_count: 240, missing_count: 0, parts_cents: 0, total_cents: 0,
+  } } as never);
+  await renderOrder();
+  await act(async () => container.querySelectorAll<HTMLInputElement>('input[name="kit-parts"]')[1].click());
+  expect(container.textContent).toContain('You have every piece');
+  expect(container.textContent).not.toContain('Continue to payment');
+});

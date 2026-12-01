@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import httpx
@@ -109,3 +110,27 @@ def test_quantity_scales_parts_cost_and_weight_before_shipping(monkeypatch, quan
     assert result.total_price == pytest.approx(single.total_price * quantity)
     assert result.total_weight == pytest.approx(single.total_weight * quantity)
     assert result.order_pricing == getPrice.price_order(result.total_price, result.total_weight, member_discount_percent=20)
+
+
+@pytest.mark.parametrize('all_owned', [False, True])
+def test_missing_part_quote_accounts_for_quantity_color_and_owned_counts(monkeypatch, all_owned):
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value={
+        'endpoint': 'pipModelCall', 'parts_list_csv_url': 'snapshot'})))
+    monkeypatch.setattr(getPrice, 'fetch_csv_content', AsyncMock(return_value=
+        'LdrawId,LDrawColorId,Qty\n3001.dat,4,2\n3001.dat,36,1\n'))
+    monkeypatch.setattr(getPrice, 'purchased_parts', AsyncMock(return_value=Counter({
+        ('3001', 4): 10, ('3001', 36): 2 if all_owned else 1})))
+    monkeypatch.setattr(getPrice, 'get_member_discount_percent', AsyncMock(return_value=20))
+    request = getPrice.GetPriceRequest(generation_id='model', quantity=2, shipping_country='GB', compare_owned=True)
+    full = asyncio.run(getPrice.get_price(request, {}))
+    partial = asyncio.run(getPrice.get_price(request.model_copy(update={'missing_only': True}), {}))
+    assert full.total_parts == 6
+    assert full.missing_parts == partial.missing_parts
+    assert partial.total_parts == (0 if all_owned else 1)
+    assert partial.missing_parts.owned_count + partial.total_parts == 6
+    if all_owned:
+        assert partial.missing_parts.total_cents == 0 and partial.parts_breakdown == []
+    else:
+        assert [(p.part_id, p.color_id, p.quantity) for p in partial.parts_breakdown] == [('3001.dat', 36, 1)]
+        assert partial.order_pricing == getPrice.price_order(partial.total_price, partial.total_weight, 'GB', member_discount_percent=20)

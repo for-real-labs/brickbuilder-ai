@@ -5,7 +5,8 @@ import { InventorySources } from './ExistingPartsDesigner';
 import { PartEntry, colorLabel } from './PartEntry';
 import { SavedListPicker } from './SavedListPicker';
 import { mergeParts, SavedLists, SaveConflict, type SavedPartsList } from '../services/savedPartsLists';
-import type { InventoryPart } from '../services/partsInventoryApi';
+import { downloadExport } from '../utils/modelExport';
+import { PartsInventoryApi, type InventoryPart } from '../services/partsInventoryApi';
 import './SavedPartsLists.css';
 
 const modes = [
@@ -122,12 +123,22 @@ export function ScannerPartsList({ owner }: { owner: string }) {
 
 export function DashboardPartsLists({ owner, allowPhoto }: { owner?: string; allowPhoto?: boolean }) {
   const [editor, setEditor] = useState<SavedPartsList | 'new'>();
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   return <section className="dashboard-parts-lists">
     <header><h1>Your parts lists</h1>{owner && !editor && <button className="parts-list-primary" onClick={() => {
       setEditor('new'); posthog.capture('parts_list_create_clicked');
     }}>Create parts list</button>}</header>
     {!owner ? <p>Sign in to save parts lists to your account.</p> : editor
       ? <PartsListEditor owner={owner} allowPhoto={allowPhoto} existing={editor === 'new' ? undefined : editor} onClose={() => setEditor(undefined)} />
-      : <SavedListPicker owner={owner} onChoose={setEditor} />}
+      : <><button type="button" className="previous-order-tag" disabled={downloading} onClick={async () => {
+        setDownloading(true); setDownloadError('');
+        posthog.capture('purchased_parts_download_clicked');
+        try { downloadExport(await PartsInventoryApi.purchasedCsv(), 'purchased-parts.csv'); }
+        catch { setDownloadError('Could not load your purchased parts. Please try again.'); }
+        finally { setDownloading(false); }
+      }}>{downloading ? 'Preparing parts list…' : 'Download parts from all purchases'}</button>
+      {downloadError && <p role="alert">{downloadError}</p>}
+      <SavedListPicker owner={owner} onChoose={setEditor} /></>}
   </section>;
 }

@@ -1,5 +1,6 @@
 """Price a saved BOM using exact supplier part/color prices and weights."""
 import logging
+from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 
 import httpx
@@ -7,6 +8,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from ..utils.imported_kit import estimated_inventory, imported_inventory
+from ..utils.order_inventory import purchased_parts
 from ..utils import auth
 from ..utils.generation_storage import generation_storage
 from ..utils.parts_catalog import PartsUnavailable, normalize_part_id, parts_csv_inventory
@@ -23,6 +25,8 @@ HOSTED_QUOTE_URL = "https://brickai-backend-production.up.railway.app/local-orde
 
 class GetPriceRequest(BaseModel):
     generation_id: str
+    compare_owned: bool = False
+    missing_only: bool = False
     shipping_country: str = "US"
     quantity: int = Field(default=1, ge=1, le=99, strict=True)
 
@@ -44,7 +48,17 @@ class PartPriceDetail(BaseModel):
     sku: str
 
 
+class MissingPartsOffer(BaseModel):
+    owned_count: int
+    missing_count: int
+    parts_cents: int
+    total_cents: int
+    order_pricing: OrderPricing | None = None
+
+
 class GetPriceResponse(BaseModel):
+    missing_parts: MissingPartsOffer | None = None
+    ownership_unavailable: bool = False
     generation_id: str
     total_price: float
     total_parts: int
@@ -133,7 +147,7 @@ async def local_order_quote(request: LocalOrderQuoteRequest) -> GetPriceResponse
 async def fetch_hosted_local_quote(request: GetPriceRequest, generation: dict) -> GetPriceResponse:
     try:
         inventory = await load_imported_inventory(generation_storage, generation)
-        payload = {**request.model_dump(), "parts": [
+        payload = {**request.model_dump(exclude={"compare_owned", "missing_only"}), "parts": [
             {"part_id": part, "color": color, "quantity": quantity}
             for (part, color), quantity in inventory.items()
         ]}
@@ -174,7 +188,7 @@ async def price_imported_kit(request, generation, auth_info):
         conversion_credits=conversion_credits)
 
 
-async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
+async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
     user_email = auth_info.get("user_email", "anonymous") if isinstance(auth_info, dict) else "anonymous"
     track_api_call(endpoint="/getPrice", user_id=user_email, request_data={"generation_id": request.generation_id})
     try:
@@ -213,3 +227,36 @@ async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceRespon
         logger.exception("Price calculation failed")
         track_error(error_type=type(exc).__name__, error_message=str(exc), endpoint="/getPrice", user_id=user_email)
         raise HTTPException(500, "Internal server error") from None
+
+async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
+    full = await _full_price(request, auth_info)
+    if not request.missing_only and not request.compare_owned:
+        return full
+    if full.conversion_credits is not None:
+        return full
+    try:
+        owned = await purchased_parts(auth_info)
+    except Exception:
+        if request.missing_only:
+            raise HTTPException(409, "Could not verify your purchased parts. Refresh the quote and try again.") from None
+        return full.model_copy(update={"ownership_unavailable": True})
+    if not owned:
+        if request.missing_only:
+            raise HTTPException(409, "No purchased parts were found for this account.")
+        return full
+    required = Counter({(normalize_part_id(item.part_id), item.color_id): item.quantity for item in full.parts_breakdown})
+    missing = required - owned
+    missing_count = sum(missing.values())
+    if missing == required:
+        partial = full
+    elif missing:
+        # The full quote already scaled the inventory for the requested kit quantity.
+        partial = await quote_inventory(request.model_copy(update={"quantity": 1}), missing, auth_info)
+    else:
+        partial = GetPriceResponse(generation_id=request.generation_id, total_parts=0, total_price=0,
+            total_weight=0, unique_part_types=0, message="You already own every part.")
+    pricing = partial.order_pricing
+    offer = MissingPartsOffer(owned_count=full.total_parts - missing_count, missing_count=missing_count,
+        parts_cents=pricing.parts_cents if pricing else 0, total_cents=pricing.total_cents if pricing else 0,
+        order_pricing=pricing)
+    return (partial if request.missing_only else full).model_copy(update={"missing_parts": offer})

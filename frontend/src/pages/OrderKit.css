@@ -247,3 +247,9 @@
 
 .checkout-quantity select { min-height: 40px; min-width: 64px; padding: 6px; border: 1px solid #d8dbe0; border-radius: 6px; background: white; color: #292d34; font: inherit; font-size: 14px; }
 .checkout-quantity select:focus-visible { outline: 2px solid #355df2; outline-offset: 2px; }
+
+.checkout-parts-choice { margin: 12px 0; padding: 12px; border: 1px solid #ddd; border-radius: 10px; }
+.checkout-parts-choice legend { font-weight: 600; padding: 0 4px; }
+.checkout-parts-choice label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.checkout-parts-choice strong { margin-left: auto; }
+.checkout-parts-choice small { display: block; color: #536171; }
