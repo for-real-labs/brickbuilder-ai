@@ -251,6 +251,7 @@
 .checkout-parts-choice { margin: 12px 0; padding: 12px; border: 1px solid #ddd; border-radius: 10px; }
 .checkout-parts-choice legend { font-weight: 600; padding: 0 4px; }
 .checkout-parts-choice label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.checkout-parts-or { padding-left: 22px; }
 .checkout-parts-choice strong { margin-left: auto; }
 .checkout-parts-choice small { display: block; color: #536171; }
 
