@@ -64,6 +64,23 @@ def test_pip_reads_model_steps_with_legacy_fallback(monkeypatch, endpoint, agent
     if missing:
         expected.append(('generation-output', f'source/{module.INSTRUCTIONS_FILE}'))
     assert reads == expected
+@pytest.mark.parametrize('available', [(5, 3), (4,), (3,), (2,), (1,)])
+@pytest.mark.parametrize('source', [{}, {'saved_from_id': 'original'}, {'restored_from_id': 'original'}])
+def test_legacy_nova_serves_newest_published_steps_for_the_exact_revision(monkeypatch, available, source):
+    artifact = 'original' if source else 'generation'
+    files = {f'{artifact}/nova-instructions-reviewed-v{v}.ldr': f'0 version {v}\n0 STEP'.encode()
+             for v in available}
+    class Bucket:
+        def download(self, path):
+            assert path.startswith(f'{artifact}/nova-instructions-reviewed-v')
+            if path not in files:
+                raise FileNotFoundError(path)
+            return files[path]
+
+    row = {'status': 'completed', 'endpoint': 'novaToBricks', **source}
+    monkeypatch.setattr(module, 'generation_storage', storage(row, Bucket()))
+    response = asyncio.run(module.get_nova_instructions('generation'))
+    assert response.body == files[f'{artifact}/nova-instructions-reviewed-v{max(available)}.ldr']
 
 
 def test_historical_unchecked_preview_cannot_read_or_create_instructions(monkeypatch):
