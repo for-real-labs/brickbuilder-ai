@@ -90,3 +90,19 @@
 }
 .instructions-parts-actions .instructions-step-parts-toggle { margin: 0; }
 .instructions-parts-actions .instructions-parts-toggle { margin-inline-start: auto; }
+
+.instructions-heading-button.booklet-export-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #fff; background: #27394a; border-color: #27394a; }
+.instructions-heading-button.booklet-export-button:hover:enabled { color: #fff; background: #132636; border-color: #132636; }
+.booklet-export-button:disabled { opacity: .55; cursor: wait; }
+.instructions-heading-actions, .instructions-parts-actions { flex-wrap: wrap; }
+.booklet-status { position: fixed; z-index: 110; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 14px 18px; border: 1px solid #c9d5dd; border-radius: 12px; background: white; color: #1c3040; box-shadow: 0 6px 28px #10222e24; font-size: 14px; }
+.booklet-status svg { flex: none; }
+.booklet-status p { margin: 3px 0; font-size: 12px; line-height: 1.4; color: #526676; }
+.booklet-status progress { display: block; height: 5px; margin-top: 8px; width: 100%; accent-color: #27394a; }
+.booklet-spinner { animation: booklet-spin 1s linear infinite; }
+@keyframes booklet-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .booklet-spinner { animation-duration: 3s; } }
+.local-booklet-source { max-width: 32rem; margin: 12vh auto; padding: 20px; color: #27394a; }
+.local-booklet-source h1 { font-size: 24px; font-weight: 700; margin: 16px 0 8px; }
+.local-booklet-source label { display: grid; gap: 6px; margin-top: 20px; font-weight: 600; }
+.local-booklet-source input { max-width: 100%; }

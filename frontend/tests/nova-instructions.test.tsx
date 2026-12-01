@@ -6,6 +6,7 @@ import { expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { LandingModelWorkspace } from '../src/components/LandingModelWorkspace';
 import { InstructionsPage } from '../src/pages/InstructionsPage';
+import { GeneratedModelRedirect } from '../src/components/GeneratedModelRedirect';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import { LdrToMpdApiService } from '../src/services/ldrToMpdApi';
 import { NovaToBricksApiService, NovaInstructionPlanError } from '../src/services/novaToBricksApi';
@@ -704,4 +705,26 @@ it('opens the complete parts list from embedded instructions and returns to the 
     expect(parts.textContent).toContain('Assemble first');
     expect(container.querySelector<HTMLInputElement>('[aria-label="Instruction step"]')?.value).toBe('2');
   } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it('opens a printed local model link at the requested step and asks for the original file on another device', async () => {
+  const fixture = instructions;
+  let hash = 2166136261;
+  for (let i = 0; i < fixture.length; i++) hash = Math.imul(hash ^ fixture.charCodeAt(i), 16777619);
+  const path = '/instructions?step=2&local=' + fixture.length + '%3A' + (hash >>> 0);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  document.body.append(container);
+  const render = (key: string) => root.render(<MemoryRouter key={key} initialEntries={[path]}><GeneratedModelRedirect instructions /></MemoryRouter>);
+  try {
+    localStorage.setItem('lastGenerationId', 'a-different-saved-build');
+    localStorage.setItem('lastLdrContent', 'some other model');
+    await act(async () => render('new-device'));
+    expect(container.textContent).toContain('Choose the original LDraw file to open step 2');
+    localStorage.setItem('lastLdrContent', fixture);
+    localStorage.setItem('lastMpdContent', fixture);
+    await act(async () => render('original-device'));
+    expect(container.querySelector('[data-testid=instructions-viewer]')?.textContent).toBe('Step 2');
+    expect(container.querySelector('.booklet-export-button')).not.toBeNull();
+  } finally { act(() => root.unmount()); container.remove(); localStorage.clear(); }
 });
