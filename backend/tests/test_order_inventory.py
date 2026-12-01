@@ -79,3 +79,34 @@ def test_guest_order_requires_its_original_browser_identity(setup):
     assert client.get('/parts-inventory/orders/42').status_code == 200
     identity['user_id'] = 'other-guest'
     assert client.get('/parts-inventory/orders/42').status_code == 404
+
+
+def test_combined_snapshot_uses_buyer_identity_and_counts_paid_quantities(monkeypatch):
+    import asyncio
+    identity = {'authenticated': True, 'user_id': 'buyer', 'user_email': 'Foo@example.com'}
+    rows = [
+        {'id': 1, 'generation_id': 'g', 'buyer': 'buyer', 'units': '2', 'parts_list_csv_url': '/g/order_parts_checksum.csv'},
+        {'id': 2, 'generation_id': 'g', 'buyer': None, 'email': 'foo@EXAMPLE.com', 'units': '3', 'parts_list_csv_url': '/g/parts_list.csv'},
+        {'id': 3, 'buyer': 'other', 'email': 'Foo@example.com'},
+        {'id': 4, 'buyer': 'buyer', 'cancelled': True},
+    ]
+    query = Mock()
+    for method in ('select', 'order', 'eq', 'range', 'is_', 'ilike'):
+        getattr(query, method).return_value = query
+    monkeypatch.setattr(module, 'generation_storage', SimpleNamespace(client=SimpleNamespace(table=lambda _: query)))
+    monkeypatch.setattr(module, 'execute_query', AsyncMock(side_effect=[
+        SimpleNamespace(data=[rows[0], rows[3]]), SimpleNamespace(data=[rows[1], rows[2]])]))
+    read = AsyncMock(return_value=b'LdrawId,LDrawColorId,Qty\n3001.dat,4,2\nTotal qty,Total Weight,\n2,0.1,')
+    monkeypatch.setattr(module, '_order_csv', read)
+    assert asyncio.run(module.purchased_parts(identity)) == {('3001', 4): 8}
+    assert read.await_count == 2
+    query.eq.assert_called_once_with('shipping_info->>buyer_account_id', 'buyer')
+    query.is_.assert_called_once_with('shipping_info->>buyer_account_id', 'null')
+
+
+def test_purchased_inventory_requires_an_authenticated_buyer():
+    import asyncio
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(module.purchased_parts({'authenticated': False, 'user_id': 'guest'}))
+    assert exc.value.status_code == 401

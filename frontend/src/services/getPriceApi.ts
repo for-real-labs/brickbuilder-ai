@@ -32,6 +32,8 @@ export interface GetPriceResponse {
   parts_breakdown: PartBreakdownItem[];
   message: string;
   price_source?: string;
+  missing_parts?: { owned_count: number; missing_count: number; parts_cents: number; total_cents: number; order_pricing?: OrderPricing | null } | null;
+  ownership_unavailable?: boolean;
   conversion_credits?: number | null;
   order_pricing?: OrderPricing;
 }
@@ -89,7 +91,7 @@ export class GetPriceApiService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          generation_id: generationId, shipping_country: shippingCountry, quantity
+          generation_id: generationId, shipping_country: shippingCountry, quantity, ...(authToken && { compare_owned: true })
         }),
       });
 

@@ -7,6 +7,7 @@ export interface CreateCheckoutSessionRequest {
   name?: string;
   priceCents?: number;
   quantity?: number;
+  missingPartsOnly?: boolean;
   generationId?: string;
   brickowlCartId?: string;
   uiMode?: 'hosted' | 'custom' | 'embedded' | 'elements';

@@ -2,17 +2,27 @@
 import asyncio
 import logging
 
+from fastapi.responses import Response
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
 from pydantic import ValidationError
 
 from ..utils.auth import get_optional_identity, supabase_client
-from ..utils.order_inventory import inventory_from_order
+from ..utils.order_inventory import inventory_from_order, purchased_parts
 from ..utils.lego_sets import CATALOG_TABLE, search_sets, set_inventory
 from ..utils.parts_inventory import MAX_UPLOAD_BYTES, PartsInventory, parse_inventory
 from ..utils.basic_parts_inventory import basic_inventory_compatibility
 
 router = APIRouter(prefix='/parts-inventory', tags=['Parts inventory'])
 logger = logging.getLogger(__name__)
+
+
+@router.get('/purchased.csv')
+async def download_purchased_parts(auth_info: dict = Depends(get_optional_identity)):
+    parts = await purchased_parts(auth_info)
+    rows = ('LdrawId,LDrawColorId,Qty', *(f'{part}.dat,{color},{count}' for (part, color), count in sorted(parts.items())))
+    return Response('\r\n'.join(rows) + '\r\n', media_type='text/csv',
+                    headers={'Cache-Control': 'private, no-store',
+                             'Content-Disposition': 'attachment; filename="purchased-parts.csv"'})
 
 
 @router.get('/orders/{order_id}')
