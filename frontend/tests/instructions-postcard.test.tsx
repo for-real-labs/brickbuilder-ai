@@ -20,7 +20,7 @@ vi.mock('../src/services/novaToBricksApi', () => ({ NovaToBricksApiService: { in
 vi.mock('../src/utils/postcardFront', async importOriginal => ({
   ...(await importOriginal<typeof import('../src/utils/postcardFront')>()), renderPostcardFront: print.render,
 }));
-const viewer = vi.hoisted(() => ({ props: [] as any[], captureCurrentViewPng: vi.fn(() => 'data:image/png;base64,adjusted-view') }));
+const viewer = vi.hoisted(() => ({ props: [] as any[], captureCurrentViewPng: vi.fn(() => 'data:image/png;base64,fixed-view') }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: (props: any) => {
   viewer.props.push(props);
   React.useEffect(() => {
@@ -28,10 +28,7 @@ vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: (props: any
     props.onExportCaptureReady({ captureCurrentViewPng: viewer.captureCurrentViewPng });
     return () => props.onExportCaptureReady(null);
   }, [props.onExportCaptureReady]);
-  return <div data-testid="postcard-viewer"><button type="button" onClick={() => {
-    props.onCameraChange({ position: { x: 80, y: 20, z: 40 }, target: { x: 1, y: 2, z: 3 } });
-    props.onViewInteractionEnd();
-  }}>Rotate model</button></div>;
+  return <div data-testid="postcard-viewer" />;
 } }));
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -174,33 +171,17 @@ it('keeps the Vistaprint bleed aspect ratio with a long title and unavailable mo
 });
 
 
-it('mounts a static 3D view only while the popup is open and preserves the adjusted view when reopening', () => {
+it('opens and reopens the postcard at the fixed print angle', () => {
   render({ modelContent: '0 FILE Galaxy.mpd' });
-  expect(container.querySelector('[data-testid="postcard-viewer"]')).toBeNull();
-  open();
-  expect(viewer.props.at(-1)).toMatchObject({ modelContent: '0 FILE Galaxy.mpd', presentation: 'model', autoRotate: false, showModelControls: false, showBaseplate: false });
-  act(() => container.querySelector<HTMLButtonElement>('[data-testid="postcard-viewer"] button')!.click());
-  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Close postcard preview"]')!.click());
-  expect(viewer.captureCurrentViewPng).toHaveBeenCalledOnce();
-  expect(container.querySelector('[data-testid="postcard-viewer"]')).toBeNull();
-  expect(container.querySelector('img')!.getAttribute('src')).toBe('data:image/png;base64,adjusted-view');
-  open();
-  expect(viewer.props.at(-1).initialCameraState).toEqual({ position: { x: 80, y: 20, z: 40 }, target: { x: 1, y: 2, z: 3 } });
-  expect(posthog.capture).toHaveBeenCalledWith('order_instructions_postcard_model_adjusted', { generation_id: props.generationId });
-});
-
-it('resets the model view without changing the postcard option or QR link', () => {
-  render({ modelContent: '0 FILE Galaxy.mpd' }); open();
-  const reset = () => Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('Reset view'))!;
-  expect(reset().disabled).toBe(true);
-  act(() => container.querySelector<HTMLButtonElement>('[data-testid="postcard-viewer"] button')!.click());
-  expect(reset().disabled).toBe(false);
-  act(() => reset().click());
-  expect(viewer.props.at(-1).initialCameraState).toBeUndefined();
-  expect(reset().disabled).toBe(true);
-  expect(props.onChange).not.toHaveBeenCalled();
-  expect(container.querySelector('a.checkout-postcard-qr')!.getAttribute('href')).toContain('g%2F123');
-  expect(posthog.capture).toHaveBeenCalledWith('order_instructions_postcard_model_reset', { generation_id: props.generationId });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect(container.querySelector('[data-testid="postcard-viewer"]')).toBeNull();
+    open();
+    expect(viewer.props.at(-1)).toMatchObject({
+      presentation: 'model', autoRotate: false, interactionEnabled: false, showModelControls: false, showBaseplate: false,
+    });
+    expect(container.textContent).not.toMatch(/drag to rotate|pinch to zoom|reset view/i);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Close postcard preview"]')!.click());
+  }
 });
 
 it('rejects blank and opaque captures and crops the transparent margins around the model', () => {
@@ -242,7 +223,7 @@ it('downloads the 3D artwork with the purchased instruction link and keeps the k
     await act(async () => download().click());
     expect(print.verify).toHaveBeenCalledWith(generationId, key);
     expect(viewer.captureCurrentViewPng).toHaveBeenCalledWith(1024);
-    expect(print.render).toHaveBeenCalledWith('data:image/png;base64,adjusted-view', props.modelName,
+    expect(print.render).toHaveBeenCalledWith('data:image/png;base64,fixed-view', props.modelName,
       `https://brickbuilder.ai/?id=${generationId}&exact=1&instructions=1#access=${key}`,
       { paper: '#f0f0fb', ink: '#282f61', art: ['#252943', '#3c4066', '#565883'] });
     expect(click).toHaveBeenCalledOnce();
