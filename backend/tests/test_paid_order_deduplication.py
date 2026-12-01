@@ -281,3 +281,14 @@ def test_failed_delivery_then_manual_and_automatic_retry_creates_one_order_and_o
     assert send.call_args_list[1].args[0]['subject'] == f'New Order #{first_order} - $20.17'
     assert retrieve.call_count == 3
     assert all(call.kwargs['api_key'] == 'test-only-live-key' for call in retrieve.call_args_list)
+
+
+def test_automatic_postcard_cost_is_added_once_after_confirmation(db):
+    migration = Path(__file__).resolve().parents[2] / 'supabase/migrations/20261130020000_mypostcard_orders.sql'
+    db.execute(migration.read_text())
+    order_id, = insert(db, uuid4())
+    assert db.execute('select postcard_status from orders where id=%s', (order_id,)).fetchone() == (None,)
+    db.execute('update orders set cost_of_goods_sold=21.50 where id=%s', (order_id,))
+    for _ in range(2):
+        db.execute("update orders set postcard_job_id=123, postcard_status='sent' where id=%s", (order_id,))
+    assert db.execute('select cost_of_goods_sold, fulfilled from orders where id=%s', (order_id,)).fetchone() == (25.5, False)

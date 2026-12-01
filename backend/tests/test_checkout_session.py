@@ -174,7 +174,7 @@ def test_checkout_charges_for_postcard_only_when_selected(setup, selected):
     kit, *add_ons = params['line_items']
     assert kit['price_data']['unit_amount'] == 6250
     assert add_ons == ([{'price_data': {'currency': 'usd',
-                                       'product_data': {'name': 'Instructions postcard'},
+                                       'product_data': {'name': 'Instructions postcard', 'metadata': {'brickbuilder_item': 'instructions_postcard'}},
                                        'unit_amount': 399}, 'quantity': 1}] if selected else [])
     shipping_cents = params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']
     assert shipping_cents == result.price_data.order_pricing.shipping_cents

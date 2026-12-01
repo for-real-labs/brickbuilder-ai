@@ -249,7 +249,12 @@ class GenerationStorage:
                 ) from None
             if 'BB_GENERATION_CONCURRENCY_LIMIT' in str(e):
                 raise HTTPException(status_code=429, detail='You can have up to 3 generations running at a time. Wait for one to finish or cancel one before starting another.') from None
-            logger.error(f"Failed to create generation record")
+            if not isinstance(e, ValueError):
+                from . import owner_alerts
+                await owner_alerts.report('Generation could not start',
+                    f'Could not create generation {generation_id} ({type(e).__name__}).',
+                    f'generation-start/{generation_id}')
+            logger.error("Failed to create generation record")
             raise
     
     async def _upload_file_to_storage(
@@ -820,6 +825,11 @@ class GenerationStorage:
             # A cancelled job stays cancelled even if an executor finishes later.
             
         except Exception as e:
+            if status == "failed":
+                from . import owner_alerts
+                await owner_alerts.report('Generation failed',
+                    f'Generation {generation_id} failed and its status could not be saved ({type(e).__name__}).',
+                    f'generation-status/{generation_id}')
             logger.error(f"Failed to update status for generation {generation_id}: {e}")
             # Don't raise - this shouldn't break the main flow
 
@@ -917,6 +927,7 @@ class GenerationStorage:
         parts_list_csv_url: Optional[str] = None,
         shipping_info: Optional[dict] = None,
         instructions_key_hash: Optional[str] = None,
+        queue_postcard: bool = False,
     ) -> Optional[int]:
         """
         Update the payment status of a generation by creating an order record and updating generation
@@ -942,6 +953,8 @@ class GenerationStorage:
                 "amount_paid": f"{amount_paid/100:.2f}",
                 "stripe_session_id": stripe_session_id,
             }
+            if queue_postcard:
+                order_data["postcard_status"] = "pending"
             if instructions_key_hash:
                 order_data["instructions_key_hash"] = instructions_key_hash
             

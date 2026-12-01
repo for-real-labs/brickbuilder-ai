@@ -28,6 +28,10 @@ def stripe_configuration(monkeypatch):
     monkeypatch.setenv('STRIPE_SECRET_KEY', 'test-secret')
     monkeypatch.setenv('STRIPE_SECRET_KEY_LIVE', 'live-secret')
     monkeypatch.setattr(webhook.stripe, 'api_key', None)
+    purchased = {'quantity': 1, 'currency': 'usd', 'amount_total': 399,
+                 'price': {'product': {'metadata': {'brickbuilder_item': 'instructions_postcard'}}}}
+    monkeypatch.setattr(stripe.checkout.Session, 'list_line_items_async', AsyncMock(
+        return_value=SimpleNamespace(data=[purchased], has_more=False)))
 
 
 @pytest.mark.parametrize('quantity', [None, '3'])
@@ -230,3 +234,51 @@ def test_database_failure_requests_a_stripe_retry_instead_of_losing_order_access
     with pytest.raises(HTTPException) as error:
         asyncio.run(webhook.handle_checkout_session_completed(session))
     assert error.value.status_code == 503
+
+
+@pytest.mark.parametrize('live,selected,environment,queued', [
+    (True, True, 'production', True), (False, True, 'production', False),
+    (True, False, 'production', False), (True, True, 'staging', False),
+])
+def test_queue_only_requested_live_postcards(monkeypatch, live, selected, environment, queued):
+    monkeypatch.setenv('API_MODE', 'production')
+    monkeypatch.setenv('RAILWAY_ENVIRONMENT_NAME', environment)
+    monkeypatch.setenv('MYPOSTCARD_ENABLED', 'true')
+    for key in ('LINK_SECRET', 'USERNAME', 'PASSWORD', 'API_KEY'):
+        monkeypatch.setenv('MYPOSTCARD_' + key, 'x' * 32)
+    session = stripe.StripeObject.construct_from({
+        'id': 'cs_order', 'livemode': live, 'payment_status': 'paid', 'payment_intent': 'pi',
+        'metadata': {'generationId': 'g', 'shipInstructionsPostcard': str(selected).lower()},
+    }, None)
+    monkeypatch.setattr(webhook.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
+    save = AsyncMock(return_value=None)
+    monkeypatch.setattr(webhook, 'generation_storage', SimpleNamespace(update_payment_status=save))
+    asyncio.run(webhook.handle_checkout_session_completed(session))
+    assert save.call_args.kwargs['queue_postcard'] is queued
+    if queued:
+        assert save.call_args.kwargs['instructions_key_hash'] == instruction_key_hash(webhook.postcard_key('cs_order'))
+
+
+@pytest.mark.parametrize('selected,paid,item,amount,expected', [
+    (True, True, None, 0, False),
+    (True, True, 'unrelated', 399, False),
+    (True, True, 'instructions_postcard', 0, False),
+    (False, True, 'instructions_postcard', 399, False),
+    (True, False, 'instructions_postcard', 399, False),
+    (True, True, 'instructions_postcard', 200, True),
+    (True, True, 'legacy', 399, True),
+])
+def test_postcard_requires_both_selection_and_payment(monkeypatch, selected, paid, item, amount, expected):
+    session = stripe.StripeObject.construct_from({'id': 'cs', 'payment_status': 'paid' if paid else 'unpaid',
+             'metadata': {'shipInstructionsPostcard': str(selected).lower()}}, None)
+    # A customer's kit can itself be named "Instructions postcard".
+    lines = [{'price': {'product': {'name': 'Instructions postcard'}, 'unit_amount': 6000},
+              'currency': 'usd', 'quantity': 1, 'amount_total': 6000}]
+    if item:
+        lines.append({'price': {'product': {'name': 'Instructions postcard',
+                      'metadata': {} if item == 'legacy' else {'brickbuilder_item': item}}, 'unit_amount': 399},
+                      'currency': 'usd', 'quantity': 1, 'amount_total': amount})
+    lookup = AsyncMock(return_value=SimpleNamespace(data=lines, has_more=False))
+    monkeypatch.setattr(stripe.checkout.Session, 'list_line_items_async', lookup)
+    assert asyncio.run(webhook.purchased_postcard(session, 'test-key')) is expected
+    assert lookup.await_count == int(selected and paid)

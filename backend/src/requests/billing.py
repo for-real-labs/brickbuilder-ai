@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
-from ..utils import billing, meta_subscription
+from ..utils import billing, meta_subscription, owner_alerts
 from ..utils.auth import get_optional_identity
 
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -29,12 +29,16 @@ class SyncRequest(BaseModel):
     session_id: str | None = Field(default=None, pattern=r"^cs_[A-Za-z0-9_]+$", max_length=300)
 
 
-async def run(operation):
+async def run(operation, *, checkout_kind=None):
     try:
         return await operation
-    except HTTPException:
+    except HTTPException as error:
+        if checkout_kind and error.status_code >= 500:
+            await owner_alerts.report('Payment checkout failed', f'{checkout_kind} checkout failed (HTTP {error.status_code}).')
         raise
     except Exception as error:
+        if checkout_kind:
+            await owner_alerts.report('Payment checkout failed', f'{checkout_kind} checkout failed ({type(error).__name__}).')
         logger.error("Billing operation failed (%s)", type(error).__name__)
         raise HTTPException(503, "Billing is temporarily unavailable. Please try again.") from error
 
@@ -69,7 +73,7 @@ async def failed_payment(identity: dict = Depends(get_optional_identity)):
 @router.post("/checkout")
 async def checkout(request: CheckoutRequest, http_request: Request, identity: dict = Depends(get_optional_identity)):
     attribution = meta_subscription.checkout_metadata(request.meta_click, http_request.headers, live=billing.live_mode())
-    return await run(billing.checkout(identity, request.plan_key, request.ui_mode, request.gclid, meta_attribution=attribution))
+    return await run(billing.checkout(identity, request.plan_key, request.ui_mode, request.gclid, meta_attribution=attribution), checkout_kind="Subscription")
 
 
 @router.post("/portal")
@@ -119,7 +123,7 @@ class CreditPackRequest(BaseModel):
 @router.post('/credits/checkout')
 async def credit_checkout(request: CreditPackRequest, identity: dict = Depends(get_optional_identity)):
     from ..utils import credit_packs
-    return await run(credit_packs.checkout(identity, request.pack_key, request.ui_mode))
+    return await run(credit_packs.checkout(identity, request.pack_key, request.ui_mode), checkout_kind="Credit pack")
 
 
 @router.post('/apple/credits/prepare')

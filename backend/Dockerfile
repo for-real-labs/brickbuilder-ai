@@ -57,7 +57,7 @@ ENV FABLE_AGENT_CACHE=/var/cache/brickbuilder-fable
 COPY . .
 
 # Install Python dependencies
-RUN uv sync --frozen
+RUN uv sync --frozen && uv run playwright install --with-deps --only-shell chromium
 
 # Nova runs in its own pinned upstream container, reached via NOVA_SERVICE_URL.
 # Astrology renders in the API container using LeoCAD and the parts library.

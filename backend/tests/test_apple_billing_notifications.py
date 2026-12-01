@@ -43,3 +43,20 @@ def test_paginated_history_recovers_renewals_and_ignores_other_accounts(monkeypa
     asyncio.run(apple.reconcile('123',tx.appAccountToken))
     assert apply.await_count==2
     assert api.get_transaction_history.call_args_list[1].args[1]=='next'
+
+
+def test_verified_live_renewal_failure_alerts_owner(monkeypatch):
+    from src.utils import owner_alerts
+    monkeypatch.setenv('API_MODE', 'production')
+    monkeypatch.setattr(apple, 'ready', lambda: True)
+    verifier = Mock()
+    verifier.verify_and_decode_notification.return_value = SimpleNamespace(notificationType='DID_FAIL_TO_RENEW',
+        notificationUUID='notice-1', data=SimpleNamespace(signedTransactionInfo='transaction'))
+    monkeypatch.setattr(apple, 'apple_services', lambda env: (verifier, Mock()))
+    tx = transaction(environment=Environment.PRODUCTION)
+    monkeypatch.setattr(apple, 'decode', AsyncMock(return_value=tx))
+    monkeypatch.setattr(apple, 'reconcile', AsyncMock())
+    report = AsyncMock()
+    monkeypatch.setattr(owner_alerts, 'report', report)
+    asyncio.run(apple.notification('signed'))
+    assert report.call_args.args[-1] == 'apple-renewal/notice-1'
