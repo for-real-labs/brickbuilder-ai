@@ -1,8 +1,8 @@
 import React from 'react';
-import { Download, Info, Package, RotateCcw, X } from 'lucide-react';
+import { Download, Info, Package, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import posthog from 'posthog-js';
-import { ThreeLDRViewer, type CameraState, type ExportCaptureApi } from '../ThreeLDRViewer';
+import { ThreeLDRViewer, type ExportCaptureApi } from '../ThreeLDRViewer';
 import { useBilling } from '../../contexts/BillingContext';
 import { NovaToBricksApiService } from '../../services/novaToBricksApi';
 import { getInstructionKey, instructionsUrl as getInstructionsUrl } from '../../utils/instructionLinks';
@@ -43,13 +43,9 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
   const [open, setOpen] = React.useState(false);
   const [viewerVisible, setViewerVisible] = React.useState(false);
   const [failedImage, setFailedImage] = React.useState<string | null>(null);
-  const [viewVersion, setViewVersion] = React.useState(0);
-  const [adjusted, setAdjusted] = React.useState(false);
-  const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
   const [captureAvailable, setCaptureAvailable] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
   const [downloadError, setDownloadError] = React.useState('');
-  const camera = React.useRef<CameraState | undefined>(undefined);
   const captureApi = React.useRef<ExportCaptureApi | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const card = React.useRef<HTMLDivElement>(null);
@@ -57,17 +53,11 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
   const descriptionId = React.useId();
   const instructionsUrl = getInstructionsUrl(generationId);
   const instructionKey = getInstructionKey(generationId);
-  const image = capturedImage || (modelImage && modelImage !== failedImage ? modelImage : null);
-  const trackCamera = React.useCallback((view: CameraState) => { camera.current = view; }, []);
+  const image = modelImage !== failedImage ? modelImage : null;
   const captureReady = React.useCallback((api: ExportCaptureApi | null) => {
     captureApi.current = api;
     setCaptureAvailable(Boolean(api));
   }, []);
-  const viewInteractionEnded = React.useCallback(() => {
-    setAdjusted(true);
-    posthog.capture('order_instructions_postcard_model_adjusted', { generation_id: generationId });
-  }, [generationId]);
-
   React.useEffect(() => {
     if (!open) return;
     dialog.current?.showModal();
@@ -77,16 +67,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
     return () => { document.body.style.overflow = previous; };
   }, [open]);
 
-  const close = () => {
-    const snapshot = captureApi.current?.captureCurrentViewPng();
-    if (snapshot) setCapturedImage(snapshot);
-    dialog.current?.close();
-  };
-  const resetView = () => {
-    camera.current = undefined; setCapturedImage(null); setAdjusted(false);
-    setViewVersion(value => value + 1);
-    posthog.capture('order_instructions_postcard_model_reset', { generation_id: generationId });
-  };
+  const close = () => dialog.current?.close();
 
   const downloadFront = async () => {
     if (!instructionKey || !captureApi.current || !card.current || downloading) return;
@@ -144,9 +125,9 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
         <figure className="checkout-postcard-example" aria-label="7 by 5 inch instructions postcard with bleed (7.12 by 5.12 inches)">
           <div ref={card} className={`checkout-postcard checkout-postcard-${getPostcardTheme(modelName)}`}>
             <div className="checkout-postcard-art">
-              <div className={`checkout-postcard-model ${modelContent ? 'is-interactive' : ''}`}>
-                {open && viewerVisible && modelContent ? <ThreeLDRViewer key={viewVersion} modelContent={modelContent} modelName={modelName} presentation="model" autoRotate={false} showModelControls={false} showBaseplate={false}
-                  initialCameraState={camera.current} onCameraChange={trackCamera} onExportCaptureReady={captureReady} onViewInteractionEnd={viewInteractionEnded} />
+              <div className="checkout-postcard-model">
+                {open && viewerVisible && modelContent ? <ThreeLDRViewer modelContent={modelContent} modelName={modelName} presentation="model" autoRotate={false} showModelControls={false} showBaseplate={false}
+                  interactionEnabled={false} onExportCaptureReady={captureReady} />
                   : image ? <img src={image} alt={`${modelName} model on the example postcard`} onError={() => setFailedImage(image)} />
                   : <div className="checkout-postcard-placeholder"><Package size={38} aria-hidden="true" /><span>Model preview unavailable</span></div>}
               </div>
@@ -162,7 +143,6 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
             </div>
           </div>
         </figure>
-        {modelContent && <div className="checkout-postcard-view-controls"><span>Drag to rotate · scroll or pinch to zoom</span><button type="button" disabled={!adjusted} onClick={resetView}><RotateCcw size={14} aria-hidden="true" />Reset view</button></div>}
         {instructionKey && <div className="checkout-postcard-download">
           <button type="button" disabled={!captureAvailable || downloading} onClick={() => void downloadFront()}>
             <Download size={16} aria-hidden="true" />{downloading ? 'Preparing PNG…' : 'Download postcard front (PNG)'}
