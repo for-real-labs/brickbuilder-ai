@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 from supabase import Client
 from fastapi import HTTPException
 from .database import execute_query
+from .buyer_orders import buyer_order_rows
 from .prompt_parts_limit import tighter_parts_limit
 from .request_limit_analytics import track_request_limit, daily_limit_value
 from .generation_retry_guard import retry_guard_error
@@ -1255,41 +1256,12 @@ class GenerationStorage:
             logger.error(f"Failed to get parts list for generation {generation_id}: {e}")
             return None
     
-    async def get_user_orders(
-        self,
-        user_id: str,
-        user_type: str
-    ) -> List[Dict[str, Any]]:
-        """
-        Retrieve all orders for a user by joining with generations table
-        Uses generation_id as foreign key - no data duplication
-        
-        Args:
-            user_id: The user ID (authenticated or anonymous hash)
-            user_type: "authenticated" or "anonymous"
-            
-        Returns:
-            List of order records
-        """
-        try:
-            # Join orders with generations to filter by user_id
-            # Select orders.* and include generation data for enrichment
-            result = await execute_query(
-                self.client.table("orders")
-                .select(
-                    "*, generations!inner(user_id,user_type,generation_id,name,prompt,"
-                    "preview_image_url,processed_image_url,external_image_url,original_image_url)"
-                )
-                     .eq("generations.user_id", user_id)
-                     .eq("generations.user_type", user_type)
-                     .order("created_at", desc=True)
-            )
-            
-            return result.data if result.data else []
-            
-        except Exception as e:
-            logger.error(f"Failed to fetch orders for user {user_id}: {e}")
-            return []
+    async def get_user_orders(self, identity: dict) -> List[Dict[str, Any]]:
+        # Legacy cart columns vary by installation. OrderInfo limits the public summary.
+        fields = ("*,generations!inner(generation_id,name,prompt,"
+                  "preview_image_url,processed_image_url,external_image_url,original_image_url)")
+        rows = [row async for row in buyer_order_rows(self.client, identity, fields)]
+        return sorted(rows, key=lambda row: row.get('created_at') or '', reverse=True)
 
     async def get_original_model_titles(self, user_id: str, user_type: str, model_ids: List[str]) -> dict[str, str]:
         """Use the root title or original prompt for models predating saved names."""

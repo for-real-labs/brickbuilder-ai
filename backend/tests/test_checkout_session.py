@@ -53,6 +53,14 @@ def test_custom_checkout_uses_server_price_and_preserves_fulfillment(setup):
     assert result.client_secret == 'client-secret' and result.price_data.total_price == 50
 
 
+def test_guest_purchase_records_its_browser_identity(setup):
+    _, create, _ = setup
+    asyncio.run(checkout.create_checkout_session(checkout.CreateCheckoutSessionRequest(generationId='g'),
+        {'authenticated': False, 'user_id': 'guest_hash', 'guest_user_id': 'guest_hash'}))
+    metadata = create.call_args.kwargs['metadata']
+    assert metadata['buyerGuestId'] == 'guest_hash' and 'buyerAccountId' not in metadata
+
+
 def test_hosted_checkout_retains_redirects_and_does_not_track_contact(setup):
     _, create, track = setup
     create.return_value = SimpleNamespace(id='cs', url='https://checkout.stripe.com/test')

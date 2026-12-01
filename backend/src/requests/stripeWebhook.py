@@ -1,3 +1,4 @@
+import asyncio
 import os
 import json
 import logging
@@ -14,6 +15,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
+from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
 from ..utils.order_email import order_email_content
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
 
@@ -173,7 +175,7 @@ async def handle_checkout_session_completed(session):
     # Retrieve the full session object from Stripe API to ensure we have all properties
     # The webhook event object doesn't always include all session properties like shipping_details
     try:
-        full_session = stripe.checkout.Session.retrieve(session.id, expand=["payment_intent"], api_key=stripe_key)
+        full_session = await asyncio.to_thread(stripe.checkout.Session.retrieve, session.id, expand=RECEIPT_EXPAND, api_key=stripe_key)
         logger.info(f"Retrieved full session from Stripe API")
     except Exception as e:
         logger.error(f"Failed to retrieve full session from Stripe: {e}")
@@ -212,9 +214,6 @@ async def handle_checkout_session_completed(session):
             # Let Stripe retry rather than recording an order without its address.
             raise HTTPException(status_code=500, detail='Paid order shipping address is unavailable')
     
-    logger.info(f"Raw collected_information: {collected_information}")
-    logger.info(f"Raw shipping_details: {shipping_details}")
-    logger.info(f"Raw customer_details: {customer_details}")
     
     # Check collected_information.shipping_details (this is where Stripe puts it)
     if not shipping_details or not shipping_details.get('address'):
@@ -251,12 +250,14 @@ async def handle_checkout_session_completed(session):
     
     if metadata.get('buyerAccountId'):
         shipping_info['buyer_account_id'] = metadata['buyerAccountId']
+    elif metadata.get('buyerGuestId'):
+        shipping_info['buyer_guest_id'] = metadata['buyerGuestId']
+    shipping_info['receipt'] = checkout_receipt(full_session)
     if metadata.get('missingPartsOnly') == 'true':
         shipping_info['missing_parts_only'] = True
     if shipping_info['instructions_postcard']:
         shipping_info['instructions_postcard_size'] = '6x4in'
 
-    logger.info(f"Shipping info - Name: {shipping_info['name']}, Email: {shipping_info['email']}, City: {shipping_info['address']['city']}, State: {shipping_info['address']['state']}, Country: {shipping_info['address']['country']}")
 
     # Create BrickOwl wishlist - DISABLED
     wishlist_name = f"GenerationID_{generation_id}"

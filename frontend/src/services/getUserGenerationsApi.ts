@@ -1,4 +1,4 @@
-import { apiFetch } from './apiFetch';
+import { apiFetch, authenticatedApiFetch } from './apiFetch';
 import { inProcessAgent } from '../utils/buildingAgents';
 // API Configuration
 const API_MODE = import.meta.env.VITE_API_MODE || 'local';
@@ -24,7 +24,6 @@ export interface OrderInfo {
   id?: number;
   generation_id: string;
   amount_paid?: string;
-  stripe_session_id?: string;
   brickowl_cart_id?: string;
   brickowl_cart_url?: string;
   brickowl_wishlist_name?: string;
@@ -35,6 +34,23 @@ export interface OrderInfo {
   preview_image_url?: string | null;
   name?: string | null;
   prompt?: string;
+}
+
+export interface OrderReceipt {
+  amount_paid: string | null;
+  payment_method: string | null;
+  recipient: string | null;
+  address: { line1: string; line2?: string; city?: string; state?: string; postal_code?: string; country?: string } | null;
+  quantity: number;
+  postcard_included: boolean | null;
+  postcard_cents: number | null;
+  payment_lookup_failed: boolean;
+}
+
+export async function getOrderReceipt(id: number, signal: AbortSignal): Promise<OrderReceipt> {
+  const response = await authenticatedApiFetch(`${API_BASE_URL}/orders/${id}/receipt`, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error(response.status === 404 ? 'Order not found.' : 'Could not load your order details.');
+  return response.json();
 }
 
 export interface GenerationWithOrder {

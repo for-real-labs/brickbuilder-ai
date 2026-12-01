@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from .authorization import require_generation_access
 from .database import execute_query
+from .buyer_orders import buyer_order_rows
 from .generation_storage import generation_storage
 from .parts_catalog import parts_csv_inventory
 from .parts_inventory import MAX_UPLOAD_BYTES, parse_inventory
@@ -69,29 +70,12 @@ async def _buyer_orders(identity):
     user_id = identity.get('user_id')
     if not identity.get('authenticated') or identity.get('is_anonymous') or not user_id or identity.get('is_developer'):
         raise HTTPException(401, 'Sign in to use parts from previous orders.')
-    email = (identity.get('user_email') or '').strip()
-    fields = ('id,generation_id,generations(name),parts_list_csv_url,cancelled,buyer:shipping_info->>buyer_account_id,'
-              'email:shipping_info->>email,units:shipping_info->>model_quantity')
-
-    def query():
-        return generation_storage.client.table('orders').select(fields).order('id')
-    searches = [query().eq('shipping_info->>buyer_account_id', user_id)]
-    if email:
-        # Escape PostgREST LIKE wildcards. Check the actual email again before using the order.
-        pattern = re.sub(r'([\\%_])', r'\\\1', email)
-        searches.append(query().is_('shipping_info->>buyer_account_id', 'null').ilike('shipping_info->>email', pattern))
-    for search in searches:
-        offset = 0
-        while True:
-            rows = (await execute_query(search.range(offset, offset + 99))).data or []
-            for row in rows:
-                buyer = row.get('buyer')
-                legacy_match = not buyer and email and (row.get('email') or '').casefold() == email.casefold()
-                if not row.get('cancelled') and (buyer == user_id or legacy_match):
-                    yield row
-            if len(rows) < 100:
-                break
-            offset += len(rows)
+    fields = 'id,generation_id,generations(name),parts_list_csv_url,cancelled,units:shipping_info->>model_quantity'
+    async for row in buyer_order_rows(generation_storage.client, identity, fields):
+        if not row.get('cancelled'):
+            if 'units' not in row:
+                row['units'] = (row.get('shipping_info') or {}).get('model_quantity')
+            yield row
 
 
 async def purchased_inventory(identity, selected_order_ids=None):

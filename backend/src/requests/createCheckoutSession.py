@@ -153,6 +153,8 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
                     "shipInstructionsPostcard": str(request.shipInstructionsPostcard).lower()}
         if auth_info.get('authenticated') and auth_info.get('user_id') and not auth_info.get('is_developer'):
             metadata['buyerAccountId'] = auth_info['user_id']
+        elif auth_info.get('guest_user_id') and not auth_info.get('is_developer'):
+            metadata['buyerGuestId'] = auth_info['guest_user_id']
         if request.missingPartsOnly:
             metadata['missingPartsOnly'] = 'true'
         if request.petId:
