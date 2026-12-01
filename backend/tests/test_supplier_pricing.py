@@ -119,8 +119,8 @@ def test_missing_part_quote_accounts_for_quantity_color_and_owned_counts(monkeyp
         'endpoint': 'pipModelCall', 'parts_list_csv_url': 'snapshot'})))
     monkeypatch.setattr(getPrice, 'fetch_csv_content', AsyncMock(return_value=
         'LdrawId,LDrawColorId,Qty\n3001.dat,4,2\n3001.dat,36,1\n'))
-    monkeypatch.setattr(getPrice, 'purchased_parts', AsyncMock(return_value=Counter({
-        ('3001', 4): 10, ('3001', 36): 2 if all_owned else 1})))
+    monkeypatch.setattr(getPrice, 'purchased_inventory', AsyncMock(return_value=(Counter({
+        ('3001', 4): 10, ('3001', 36): 2 if all_owned else 1}), [{'id': 1}])))
     monkeypatch.setattr(getPrice, 'get_member_discount_percent', AsyncMock(return_value=20))
     request = getPrice.GetPriceRequest(generation_id='model', quantity=2, shipping_country='GB', compare_owned=True)
     full = asyncio.run(getPrice.get_price(request, {}))

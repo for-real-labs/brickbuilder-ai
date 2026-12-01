@@ -70,7 +70,7 @@ async def _buyer_orders(identity):
     if not identity.get('authenticated') or identity.get('is_anonymous') or not user_id or identity.get('is_developer'):
         raise HTTPException(401, 'Sign in to use parts from previous orders.')
     email = (identity.get('user_email') or '').strip()
-    fields = ('id,generation_id,parts_list_csv_url,cancelled,buyer:shipping_info->>buyer_account_id,'
+    fields = ('id,generation_id,generations(name),parts_list_csv_url,cancelled,buyer:shipping_info->>buyer_account_id,'
               'email:shipping_info->>email,units:shipping_info->>model_quantity')
 
     def query():
@@ -94,10 +94,15 @@ async def _buyer_orders(identity):
             offset += len(rows)
 
 
-async def purchased_parts(identity):
+async def purchased_inventory(identity, selected_order_ids=None):
     """Combine paid order snapshots, counting each purchase once even when kits share parts."""
     owned = Counter()
+    orders = []
+    selected = None if selected_order_ids is None else set(selected_order_ids)
     async for order in _buyer_orders(identity):
+        orders.append({'id': order['id'], 'name': (order.get('generations') or {}).get('name')})
+        if selected is not None and order['id'] not in selected:
+            continue
         url = order.get('parts_list_csv_url')
         if not url:
             # Early checkouts referenced only the exact purchased generation.
@@ -113,4 +118,11 @@ async def purchased_parts(identity):
         # Checkout snapshots already contain the combined quantities for every kit.
         units = 1 if '/order_parts_' in url else int(order.get('units') or 1)
         owned.update({part: count * units for part, count in parts.items()})
+    if selected and selected.difference(order['id'] for order in orders):
+        raise HTTPException(409, 'One of your selected orders is no longer available.')
+    return owned, sorted(orders, key=lambda order: order['id'], reverse=True)
+
+
+async def purchased_parts(identity):
+    owned, _ = await purchased_inventory(identity)
     return owned

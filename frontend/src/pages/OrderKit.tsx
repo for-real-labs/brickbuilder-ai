@@ -86,7 +86,10 @@ function OrderCheckout() {
   const [quoteError, setQuoteError] = React.useState(false);
   const [quoteAttempt, setQuoteAttempt] = React.useState(0);
   const [missingOnly, setMissingOnly] = React.useState(false);
+  const [selectedOrderIds, setSelectedOrderIds] = React.useState<number[]>();
+  const quotedOrderIds = missingOnly ? selectedOrderIds : undefined;
   const offer = quote?.missing_parts;
+  const chosenOrders = selectedOrderIds ?? offer?.orders?.map(order => order.id) ?? [];
   const useMissing = Boolean(missingOnly && offer);
   const allOwned = useMissing && offer?.missing_count === 0;
   const pricing = getOrderPricing(useMissing && offer?.order_pricing && quote
@@ -116,7 +119,7 @@ function OrderCheckout() {
   const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
   const partsCount = useMissing ? offer?.missing_count : quote?.total_parts ?? (Array.isArray(state.parts_list) ? state.parts_list.reduce((sum, part) => sum + (Number.isFinite(part.quantity) ? part.quantity : 0), 0) : undefined);
 
-  React.useEffect(() => { setMissingOnly(false); }, [generationId, user?.id]);
+  React.useEffect(() => { setQuote(null); setMissingOnly(false); setSelectedOrderIds(undefined); }, [generationId, user?.id]);
 
   React.useEffect(() => { setOrderNameOverride(state.orderNameOverride || null); }, [generationId, state.orderNameOverride]);
 
@@ -140,20 +143,20 @@ function OrderCheckout() {
   React.useEffect(() => {
     if (!generationId) return;
     let disposed = false;
-    setQuote(null); setSession(null); setPromotion(null); setStep(0);
+    setSession(null); setPromotion(null); setStep(0);
     setQuoteLoading(true); setQuoteError(false);
     void (async () => {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
-        const data = await GetPriceApiService.getPrice(generationId, token, country, quantity);
+        const data = await GetPriceApiService.getPrice(generationId, token, country, quantity, ...(quotedOrderIds ? [quotedOrderIds] : []));
         if (!getOrderPricing(data)) throw new Error('No valid quote');
         if (!disposed) setQuote(data);
       } catch {
-        if (!disposed) { setQuoteError(true); posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'pricing' }); }
+        if (!disposed) { setQuote(null); setQuoteError(true); posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'pricing' }); }
       } finally { if (!disposed) setQuoteLoading(false); }
     })();
     return () => { disposed = true; };
-  }, [generationId, country, authSession?.access_token, quoteAttempt, quantity]);
+  }, [generationId, country, authSession?.access_token, quoteAttempt, quantity, quotedOrderIds]);
 
   React.useEffect(() => {
     if (step > 0) {
@@ -244,7 +247,7 @@ function OrderCheckout() {
 
   const startPayment = async (event?: React.FormEvent, forceNew = false) => {
     event?.preventDefault();
-    if (loading || !pricing || !generationId) return;
+    if (loading || quoteLoading || (missingOnly && !offer) || !pricing || !generationId) return;
     if (country === 'AR' && !argentinaTaxIdFormat.test(argentinaTaxId)) {
       setError('Enter the recipient’s 11-digit CUIT or CUIL.');
       document.getElementById('checkout-argentina-tax-id')?.focus();
@@ -263,7 +266,7 @@ function OrderCheckout() {
       const identity = (await supabase.auth.getSession()).data.session;
       const token = identity?.access_token;
       const request = {
-        name, priceCents: totalCents, quantity, ...(useMissing && { missingPartsOnly: true }),
+        name, priceCents: totalCents, quantity, ...(useMissing && { missingPartsOnly: true, selectedOrderIds: offer?.orders ? chosenOrders : undefined }),
         generationId, brickowlCartId: state.cart_id || localStorage.getItem('current_cart_id') || undefined,
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
         shippingAddress,
@@ -356,11 +359,30 @@ function OrderCheckout() {
                 <span>{partial ? 'Only missing parts' : 'Full kit'}</span>
                 <strong>{formatOrderPrice(partial ? offer.parts_cents : quote?.order_pricing?.parts_cents ?? 0)}</strong>
               </label>)}
-              <small>{offer.owned_count.toLocaleString()} matching pieces from your previous orders. Prices before shipping.</small>
+              {missingOnly && Boolean(offer.orders?.length) && <fieldset className="checkout-owned-orders">
+                <legend>Use parts from these orders</legend>
+                <div className="checkout-order-scroll">{offer.orders?.map(order => {
+                  const selected = chosenOrders;
+                  return <label key={order.id}>
+                    <input type="checkbox" checked={selected.includes(order.id)} onChange={event => {
+                      const checked = event.target.checked;
+                      setSelectedOrderIds(checked ? [...selected, order.id] : selected.filter(id => id !== order.id));
+                      setQuoteLoading(true); setSession(null); setPromotion(null);
+                      posthog.capture('order_inventory_source_toggled', { generation_id: generationId, selected: checked });
+                    }} />
+                    <span>{order.name || 'Brick kit'} <small>Order #{order.id}</small></span>
+                  </label>;
+                })}</div>
+              </fieldset>}
+              <small aria-live="polite">{quoteLoading ? 'Updating price… ' : ''}{offer.owned_count.toLocaleString()} matching pieces from your previous orders. Prices before shipping.</small>
             </fieldset>}
             {quote?.ownership_unavailable && <p className="checkout-section-note">Your purchased parts could not be loaded. <button type="button" onClick={() => {
               posthog.capture('order_owned_parts_retry_clicked'); setQuoteAttempt(value => value + 1);
             }}>Try again</button></p>}
+            {missingOnly && !offer && !quoteLoading && <button type="button" onClick={() => {
+              setMissingOnly(false); setSelectedOrderIds(undefined); setQuoteAttempt(value => value + 1);
+              posthog.capture('order_parts_selection_changed', { generation_id: generationId, missing_only: false });
+            }}>Use the full kit instead</button>}
             <button type="button" className="checkout-summary-toggle" aria-expanded={summaryExpanded} aria-controls="checkout-price-breakdown" onClick={() => {
               setSummaryExpanded(value => !value); posthog.capture('order_summary_toggled', { generation_id: generationId, expanded: !summaryExpanded });
             }}><span>Order summary<ChevronDown size={16} /></span><strong>{allOwned ? '$0.00' : pricing ? <>{pricing.memberDiscountCents > 0 && <del>{formatOrderPrice(fullTotalCents)}</del>}{formatOrderPrice(discountedTotal ?? totalCents)}</> : '—'}</strong></button>
@@ -433,7 +455,7 @@ function OrderCheckout() {
               </div>
               <InstructionsPostcard key={generationId} modelContent={mpdContent} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage} generationId={generationId} />
               {error && <p className="checkout-error" role="alert">{error}</p>}
-              <div className="checkout-actions"><button type="submit" className="checkout-primary" disabled={loading || !pricing || quoteLoading}>{loading ? 'Preparing payment…' : 'Continue to payment'}{loading ? <span className="checkout-spinner" /> : <ArrowRight size={19} />}</button></div>
+              <div className="checkout-actions"><button type="submit" className="checkout-primary" disabled={loading || !pricing || quoteLoading || (missingOnly && !offer)}>{loading ? 'Preparing payment…' : 'Continue to payment'}{loading ? <span className="checkout-spinner" /> : <ArrowRight size={19} />}</button></div>
             </form>
           </CheckoutStep>
           <CheckoutStep title="Payment" number={2} active={step === 1} complete={false} disabled={loading} onEdit={() => {}}>
