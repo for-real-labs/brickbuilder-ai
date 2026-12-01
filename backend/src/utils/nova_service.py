@@ -31,7 +31,8 @@ ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
 
 
 INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v5.ldr'  # in-process agents store their own export
-NOVA_INSTRUCTIONS_FILE = 'nova-instructions-reviewed-v6.ldr'
+NOVA_INSTRUCTIONS_VERSION = 6
+NOVA_INSTRUCTIONS_FILE = f'nova-instructions-reviewed-v{NOVA_INSTRUCTIONS_VERSION}.ldr'
 
 
 class NovaInstructionPlanError(ValueError):
