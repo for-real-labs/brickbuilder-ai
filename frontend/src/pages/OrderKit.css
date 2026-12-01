@@ -253,3 +253,10 @@
 .checkout-parts-choice label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
 .checkout-parts-choice strong { margin-left: auto; }
 .checkout-parts-choice small { display: block; color: #536171; }
+
+.checkout-owned-orders { min-width: 0; margin: 8px 0; padding: 0; border: 0; }
+.checkout-owned-orders legend { margin-bottom: 5px; font-size: .85rem; }
+.checkout-order-scroll { max-height: 150px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #d8dfe5; border-radius: 8px; }
+.checkout-order-scroll label { padding: 5px 10px; overflow-wrap: anywhere; }
+.checkout-order-scroll label + label { border-top: 1px solid #e6eaed; }
+.checkout-order-scroll input { flex-shrink: 0; }

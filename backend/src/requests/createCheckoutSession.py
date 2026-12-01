@@ -16,7 +16,7 @@ from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
-from .getPrice import GetPriceRequest, GetPriceResponse, get_price
+from .getPrice import GetPriceRequest, GetPriceResponse, OrderIds, get_price
 
 logger = logging.getLogger(__name__)
 INSTRUCTIONS_POSTCARD_CENTS = 399
@@ -74,6 +74,7 @@ class CreateCheckoutSessionRequest(BaseModel):
     brickowlCartId: Optional[str] = Field(default=None, max_length=100)
     uiMode: Literal["hosted", "custom", "embedded", "elements"] = "hosted"
     customerEmail: Optional[EmailStr] = None
+    selectedOrderIds: OrderIds | None = None
     missingPartsOnly: StrictBool = False
     shipInstructionsPostcard: StrictBool = False
     petId: Optional[Literal["pip", "nib", "clik"]] = None
@@ -130,7 +131,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if not parts_list_csv_url and not imported:
             raise HTTPException(status_code=400, detail="Kit parts list is unavailable")
         quote = await get_price(GetPriceRequest(generation_id=request.generationId, quantity=request.quantity,
-            shipping_country=country, missing_only=request.missingPartsOnly), auth_info)
+            selected_order_ids=request.selectedOrderIds, shipping_country=country, missing_only=request.missingPartsOnly), auth_info)
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
         postcard_cents = INSTRUCTIONS_POSTCARD_CENTS if request.shipInstructionsPostcard else 0

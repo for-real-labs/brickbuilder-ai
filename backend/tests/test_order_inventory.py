@@ -110,3 +110,20 @@ def test_purchased_inventory_requires_an_authenticated_buyer():
     with pytest.raises(HTTPException) as exc:
         asyncio.run(module.purchased_parts({'authenticated': False, 'user_id': 'guest'}))
     assert exc.value.status_code == 401
+
+
+@pytest.mark.parametrize('selection, expected', [([2], 3), ([], 0), ([1, 1, 2], 5)])
+def test_selected_orders_only_contribute_once(monkeypatch, selection, expected):
+    import asyncio
+    async def orders(identity):
+        for number in (1, 2):
+            yield {'id': number, 'generation_id': 'g', 'generations': {'name': 'Car'},
+                   'units': number + 1, 'parts_list_csv_url': '/g/parts.csv'}
+    monkeypatch.setattr(module, '_buyer_orders', orders)
+    monkeypatch.setattr(module, '_order_csv', AsyncMock(return_value=b'LdrawId,LDrawColorId,Qty\n3001,4,1'))
+    counts, choices = asyncio.run(module.purchased_inventory({}, selection))
+    assert counts['3001', 4] == expected
+    assert choices == [{'id': 2, 'name': 'Car'}, {'id': 1, 'name': 'Car'}]
+    with pytest.raises(module.HTTPException) as error:
+        asyncio.run(module.purchased_inventory({}, [99]))
+    assert error.value.status_code == 409

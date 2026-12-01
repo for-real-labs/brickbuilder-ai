@@ -856,3 +856,25 @@ it('shows zero cost and removes payment when the buyer already owns the full kit
   expect(container.textContent).toContain('You have every piece');
   expect(container.textContent).not.toContain('Continue to payment');
 });
+
+it('shows purchased orders only for missing parts and sends the selection through checkout', async () => {
+  const price = vi.mocked(GetPriceApiService.getPrice).mockImplementation(async (...args) => ({
+    ...quote, missing_parts: { orders: [{ id: 9, name: 'Frog' }, { id: 8, name: 'Duck' }],
+      owned_count: 10, missing_count: 230, parts_cents: 400,
+      order_pricing: orderPricing(args[4]?.length === 1 ? 1200 : 1000) },
+  }) as never);
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'test', client_secret: 'secret',
+  });
+  await renderOrder();
+  expect(container.querySelector('.checkout-owned-orders')).toBeNull();
+  await act(async () => container.querySelectorAll<HTMLInputElement>('input[name="kit-parts"]')[1].click());
+  const boxes = container.querySelectorAll<HTMLInputElement>('.checkout-owned-orders input');
+  expect(Array.from(boxes, box => box.checked)).toEqual([true, true]);
+  await act(async () => boxes[0].click());
+  expect(price.mock.lastCall?.[4]).toEqual([8]);
+  expect(container.querySelector('.checkout-total')?.textContent).toContain('$12.00');
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create.mock.lastCall?.[0]).toMatchObject({ selectedOrderIds: [8], missingPartsOnly: true, priceCents: 1200 });
+});
