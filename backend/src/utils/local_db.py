@@ -153,12 +153,27 @@ class _QueryBuilder:
         return self
 
     # -- helpers -------------------------------------------------------------
+    @staticmethod
+    def _shipping_filter(kind, column, value, alias, clauses, params):
+        if not column.startswith('shipping_info->>') or kind not in ('eq', 'ilike', 'is'):
+            return False
+        expression = f"({alias}->'shipping_info'->>%s)"
+        params.append(column.split('->>', 1)[1])
+        if kind == 'is':
+            clauses.append(expression + ' IS NULL')
+        else:
+            clauses.append(expression + (' = %s' if kind == 'eq' else ' ILIKE %s'))
+            params.append(value)
+        return True
+
     def _build_where(self, alias: str = "doc") -> Tuple[str, list]:
         from psycopg.types.json import Json
 
         clauses: List[str] = []
         params: list = []
         for kind, col, val in self._filters:
+            if self._shipping_filter(kind, col, val, alias, clauses, params):
+                continue
             if kind == "eq":
                 clauses.append(f"{alias} @> %s::jsonb")
                 params.append(Json({col: val}))
@@ -268,6 +283,8 @@ class _QueryBuilder:
         for kind, col, val in self._filters:
             target = "g.doc" if col.startswith(f"{embed_table}.") else "o.doc"
             key = col.split(".", 1)[1] if "." in col else col
+            if self._shipping_filter(kind, key, val, target, clauses, params):
+                continue
             if kind == "eq":
                 clauses.append(f"{target} @> %s::jsonb")
                 params.append(Json({key: val}))
@@ -294,6 +311,10 @@ class _QueryBuilder:
                 f"o.doc->>%s {'DESC' if desc else 'ASC'}" for _col, desc in self._order)
             join_params.extend(col for col, _desc in self._order)
 
+        if self._range is not None:
+            start, end = self._range
+            sql += " LIMIT %s OFFSET %s"
+            join_params.extend([max(end - start + 1, 0), max(start, 0)])
         rows = self._execute_cursor(sql, join_params)
         result: List[Dict[str, Any]] = []
         for odoc, gdoc in rows:

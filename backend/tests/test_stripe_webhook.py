@@ -92,7 +92,7 @@ def test_international_payment_intent_shipping_reaches_the_paid_order(monkeypatc
     send = Mock()
     monkeypatch.setattr(webhook.resend.Emails, 'send', send)
     asyncio.run(webhook.handle_checkout_session_completed(session))
-    retrieve.assert_called_once_with('cs', expand=['payment_intent'], api_key=key)
+    retrieve.assert_called_once_with('cs', expand=['payment_intent.latest_charge', 'line_items'], api_key=key)
     if expanded:
         retrieve_intent.assert_not_called()
     else:

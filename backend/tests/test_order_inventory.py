@@ -94,7 +94,7 @@ def test_combined_snapshot_uses_buyer_identity_and_counts_paid_quantities(monkey
     for method in ('select', 'order', 'eq', 'range', 'is_', 'ilike'):
         getattr(query, method).return_value = query
     monkeypatch.setattr(module, 'generation_storage', SimpleNamespace(client=SimpleNamespace(table=lambda _: query)))
-    monkeypatch.setattr(module, 'execute_query', AsyncMock(side_effect=[
+    monkeypatch.setattr('src.utils.buyer_orders.execute_query', AsyncMock(side_effect=[
         SimpleNamespace(data=[rows[0], rows[3]]), SimpleNamespace(data=[rows[1], rows[2]])]))
     read = AsyncMock(return_value=b'LdrawId,LDrawColorId,Qty\n3001.dat,4,2\nTotal qty,Total Weight,\n2,0.1,')
     monkeypatch.setattr(module, '_order_csv', read)
