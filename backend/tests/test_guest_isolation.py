@@ -59,7 +59,7 @@ def test_guest_list_only_queries_own_identity(monkeypatch):
     for secret in ['a' * 64, 'b' * 64]:
         asyncio.run(getUserGenerations.get_user_generations(getUserGenerations.GetUserGenerationsRequest(processing=True), identity(secret)))
         assert storage.get_user_generations.await_args.kwargs['user_id'] == identity(secret)['user_id']
-        assert storage.get_user_orders.await_args.kwargs == {'user_id': identity(secret)['user_id'], 'user_type': 'anonymous'}
+        assert storage.get_user_orders.await_args.args == (identity(secret),)
     with pytest.raises(HTTPException):
         asyncio.run(getUserGenerations.get_user_generations(getUserGenerations.GetUserGenerationsRequest(), identity(None)))
 

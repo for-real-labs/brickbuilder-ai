@@ -265,8 +265,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                  "requests": [*(design.requests if design else ()), prompt]}
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
                               content_type="application/json")
-        await upload_artifact(bucket, path=f"{generation_id}/{INSTRUCTIONS_FILE}", file=built.ldraw.encode(),
-                              content_type="text/plain")
+        if agent_id not in PIP_AGENTS:
+            await upload_artifact(bucket, path=f"{generation_id}/{INSTRUCTIONS_FILE}", file=built.ldraw.encode(),
+                                  content_type="text/plain")
         if references:
             image = "data:image/jpeg;base64," + base64.b64encode(references[0]).decode("ascii")
             await generation_storage.store_images(generation_id, original_image_url=image,

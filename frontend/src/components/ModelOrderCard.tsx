@@ -38,6 +38,7 @@ export function ModelOrderCard({ quote, loading, updating, error, onOrder, onRes
         </div>
       </div>
       {pricing && pricing.memberDiscountCents > 0 && <p className="model-member-discount">−{formatOrderPrice(pricing.memberDiscountCents)} {pricing.memberDiscountPercent}% subscriber discount</p>}
+      {quote?.missing_parts && <p className="model-order-status">or<br />buy just unowned parts for {formatOrderPrice(quote.missing_parts.parts_cents)} before shipping</p>}
       {status && <p role="status" className="model-order-status">{status}</p>}
       {updating && <p role="status" className="model-order-status">Your kit will be ready to order when the update finishes.</p>}
       <button type="button" aria-label="Order my kit" className="model-order-button" disabled={unavailable} onClick={() => onOrder('card')}>

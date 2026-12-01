@@ -11,6 +11,7 @@ import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from '../components/PaidFeatureDialog';
 import { GenerationDuration } from '../components/GenerationDuration';
 import { ModelVersionConfirmation, type ModelVersionAction } from '../components/ModelVersionConfirmation';
+import { DashboardOrderDetails, formatOrderAmount } from "../components/DashboardOrderDetails";
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { GenerationElapsedTime } from '../components/GenerationElapsedTime';
 import { ProfileMenu } from "../components/ProfileMenu";
@@ -417,10 +418,10 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
   const modelName = order.name?.trim() || g.name?.trim() || "Untitled Model";
   const previewImage = order.preview_image_url || g.preview_image_url || order.image_url
     || g.processed_image_url || g.external_image_url || g.original_image_url || g.image_url || g.thumbnail_url;
-  const amountPaid = order.amount_paid ? `$${parseFloat(order.amount_paid).toFixed(2)}` : 'N/A';
+  const amountPaid = formatOrderAmount(order.amount_paid);
   
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow transition-shadow">
+    <div className="relative rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow transition-shadow">
       <div className="p-3 sm:p-4 flex gap-3 sm:gap-4">
         <div className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-lg overflow-hidden bg-slate-100 border flex-shrink-0">
           {previewImage ? (
@@ -461,14 +462,14 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
           <div className="mt-3 flex gap-2 flex-wrap">
             <button 
               onClick={onView}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50 cursor-pointer"
+              className="relative z-10 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50 cursor-pointer"
             >
               <Eye className="w-4 h-4"/> View Model
             </button>
             <Link 
               to={`/instructions?id=${g.id}`}
               onClick={event => { if (!requireFeature('instructions', 'dashboard_order', g.id)) event.preventDefault(); }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50"
+              className="relative z-10 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50"
             >
               <ExternalLink className="w-4 h-4"/> View Instructions
               {featureAccess !== 'allowed' && <PaidFeatureLock />}
@@ -478,7 +479,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
                 href={order.brickowl_cart_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50"
+                className="relative z-10 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50"
               >
                 <ExternalLink className="w-4 h-4"/> BrickOwl Cart
               </a>
@@ -487,8 +488,14 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
         </div>
       </div>
       <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 rounded-b-xl flex items-center justify-between text-sm">
-        <span className="text-slate-600 text-xs">Total paid</span>
-        <span className="font-bold text-slate-900">{amountPaid}</span>
+        <span className="flex items-baseline gap-2"><span className="text-slate-600 text-xs">Total paid</span>
+          <strong className="text-slate-900">{amountPaid}</strong></span>
+        {order.id && <Link to={`/dashboard?tab=orders&order=${order.id}`} state={{ fromOrders: true }}
+          onClick={() => posthog.capture('dashboard_order_details_opened')}
+          aria-label={`Order details for order #${order.id}`}
+          className="inline-flex items-center gap-1 font-semibold text-slate-800 hover:underline after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2">
+          Order details <ChevronRight size={16} aria-hidden="true" />
+        </Link>}
       </div>
     </div>
   );
@@ -663,6 +670,7 @@ const UserDashboard: React.FC = () => {
   const { account: billingAccount, enabled: billingEnabled } = useBilling();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const orderParam = searchParams.get("order");
   const isValidTab = (t: string | null): t is TabKey =>
     t === "dashboard" || t === "generations" || t === "orders" || t === "parts-lists" || t === "settings";
   const [tab, setTab] = useState<TabKey>(isValidTab(tabParam) ? tabParam : "dashboard");
@@ -871,14 +879,14 @@ const UserDashboard: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-4 sm:mb-6">
-                    <StatsCard icon={Sparkles}    label="Total Generations" value={stats.total} onClick={()=>setTab("generations")} />
-                    <StatsCard icon={Package}     label="Total Orders"      value={stats.orders} onClick={()=>setTab("orders")} />
+                    <StatsCard icon={Sparkles}    label="Total Generations" value={stats.total} onClick={()=>handleTabChange("generations")} />
+                    <StatsCard icon={Package}     label="Total Orders"      value={stats.orders} onClick={()=>handleTabChange("orders")} />
                     <StatsCard icon={Coins}       label="Credits Remaining"  value={stats.credits} />
                   </div>
 
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">Recent Generations</h2>
-                    <button onClick={()=>setTab("generations")} className="flex items-center gap-1 sm:gap-2 font-medium text-xs sm:text-sm text-[#f44336] hover:underline">
+                    <button onClick={()=>handleTabChange("generations")} className="flex items-center gap-1 sm:gap-2 font-medium text-xs sm:text-sm text-[#f44336] hover:underline">
                       View all <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4"/>
                     </button>
                   </div>
@@ -951,7 +959,9 @@ const UserDashboard: React.FC = () => {
 
               {tab==="parts-lists" && <DashboardPartsLists key={user?.id} owner={user?.id} allowPhoto={scannerAccess === "allowed"} />}
 
-              {tab==="orders" && (
+              {tab==="orders" && orderParam && <DashboardOrderDetails key={orderParam}
+                orderId={Number(orderParam)} model={orders.find(g => String(g.order?.id) === orderParam)} />}
+              {tab==="orders" && !orderParam && (
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3 sm:mb-4">My Orders</h1>
                   {loadingGenerations ? (
@@ -982,4 +992,7 @@ const UserDashboard: React.FC = () => {
   );
 };
 
-export default UserDashboard;
+export default function Dashboard() {
+  const { user } = useAuth();
+  return <UserDashboard key={user?.id || 'guest'} />;
+}

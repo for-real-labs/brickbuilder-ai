@@ -35,6 +35,7 @@ def test_calculate_price_uses_exact_colors_prices_and_supplier_weights():
 
 @pytest.mark.parametrize("endpoint", ["llmToBricks", "claudeToBricks", "novaToBricks", "imageToBricks"])
 def test_get_price_uses_supplier_prices_for_every_generation_mode(monkeypatch, endpoint):
+    monkeypatch.setattr(get_price_module.auth, "LOCAL_DB_ENABLED", False)
     class FakeStorage:
         async def get_generation(self, _generation_id):
             return {"endpoint": endpoint, "parts_list_csv_url": "https://example.com/parts.csv"}

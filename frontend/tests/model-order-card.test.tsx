@@ -106,3 +106,14 @@ it.each([10,20])('shows the server-quoted %s percent savings and crossed-out ful
   expect(container.querySelector('.model-mobile-member')?.textContent).toContain(`${percent}% member savings`);
   expect(container.querySelector('.model-mobile-original')?.textContent).toBe('$47.50');
 });
+
+
+it('shows the missing parts subtotal on desktop and mobile', () => {
+  const personal = { ...quote, missing_parts: { owned_count: 200, missing_count: 170, parts_cents: 1234, total_cents: 2000 } };
+  act(() => root.render(<ModelOrderCard quote={personal} loading={false} updating={false} error={null} onOrder={vi.fn()} />));
+  for (const selector of ['.model-order-card', '.model-mobile-order']) {
+    const lineBreak = container.querySelector(selector + ' br');
+    expect(lineBreak?.previousSibling?.textContent).toBe('or');
+    expect(lineBreak?.parentElement?.textContent).toContain('buy just unowned parts for $12.34 before shipping');
+  }
+});

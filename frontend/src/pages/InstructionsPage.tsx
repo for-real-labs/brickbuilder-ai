@@ -2,14 +2,14 @@ import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
-import * as THREE from 'three';
+import { BookletExport } from '../components/BookletExport';
 import { LDrawParser, LDrawModel } from '../utils/ldrawParser';
 import { InstructionsLoading } from '../components/InstructionsLoading';
 import { ViewerLoading } from '../components/ViewerLoading';
 import { ThreeLDRViewer } from '../components/ThreeLDRViewer';
 import { instructionPartKey, useInstructionPartImages } from '../components/InstructionPartImages';
 import { supabase } from '../lib/supabase';
-import { parseLDrawColors, getColorNameWithFallback, type LDrawColor } from '../utils/colorParser';
+import { parseLDrawColors, getColorNameWithFallback } from '../utils/colorParser';
 import { LdrToMpdApiService } from '../services/ldrToMpdApi';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
 import { NovaToBricksApiService, NovaInstructionPlanError } from '../services/novaToBricksApi';
@@ -17,7 +17,7 @@ import { GetGenerationApiService, type GetGenerationResponse } from '../services
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
 import { InstructionsAccessGate } from '../components/PaidFeatureDialog';
-import { Upload, Coins, Info, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
+import { Coins, Info, X, Palette, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import posthog from 'posthog-js';
 import { SEO } from '../components/SEO';
 import { SiteFooter } from '../components/SiteFooter';
@@ -86,80 +86,6 @@ function Header() {
   );
 }
 
-// API Configuration for partToMpd (used in PDF generation)
-const API_MODE = import.meta.env.VITE_API_MODE || 'local';
-const LOCAL_API_URL = import.meta.env.VITE_LOCAL_API_URL || 'http://127.0.0.1:8002';
-const RAILWAY_API_URL = import.meta.env.VITE_RAILWAY_API_URL || 'https://brickai-backend-production.up.railway.app';
-const RAILWAY_API_URL_STAGING = import.meta.env.VITE_RAILWAY_API_URL_STAGING || 'https://brickai-backend-staging.up.railway.app';
-
-// Determine API URLs based on mode
-const getApiUrls = () => {
-  if (API_MODE === 'local') {
-    return {
-      partToMpd: `${LOCAL_API_URL}/partToMpd`,
-      baseUrl: LOCAL_API_URL
-    };
-  } else if (API_MODE === 'railway_staging') {
-    return {
-      partToMpd: `${RAILWAY_API_URL_STAGING}/partToMpd`,
-      baseUrl: RAILWAY_API_URL_STAGING
-    };
-  } else {
-    return {
-      partToMpd: `${RAILWAY_API_URL}/partToMpd`,
-      baseUrl: RAILWAY_API_URL
-    };
-  }
-};
-
-const API_URLS = getApiUrls();
-
-// Function to extract part information from MPD content
-const extractPartInfo = (mpdContent: string) => {
-  const lines = mpdContent.split('\n');
-  const parts: { filename: string; colorCode: number; count: number }[] = [];
-  
-  for (const line of lines) {
-    if (line.startsWith('1 ')) {
-      const parts_line = line.split(/\s+/);
-      if (parts_line.length >= 15) {
-        const colorCode = parseInt(parts_line[1]);
-        const filename = parts_line[14];
-        
-        // Filter out sub-parts and primitives - only show main LEGO parts
-        // Skip if it's a primitive (starts with specific patterns) or has "Main Colour"
-        if (filename.startsWith('p/') || 
-            filename.startsWith('parts/s/') || 
-            filename.startsWith('s/') ||
-            filename.includes('stud.dat') || 
-            filename.includes('edge.dat') || 
-            filename.includes('cyli.dat') || 
-            filename.includes('disc.dat') || 
-            filename.includes('box') ||
-            colorCode === 16) {
-          continue; // Skip sub-parts, primitives, and "Main Colour" parts
-        }
-        
-        // Also skip if filename contains common primitive patterns but allow normal part files
-        if ((filename.includes('/') && !filename.startsWith('parts/')) ||
-            (filename.includes('4-4') && (filename.includes('edge') || filename.includes('cyli') || filename.includes('disc')))) {
-          continue;
-        }
-        
-        // Find existing part or add new one
-        const existing = parts.find(p => p.filename === filename && p.colorCode === colorCode);
-        if (existing) {
-          existing.count++;
-        } else {
-          parts.push({ filename, colorCode, count: 1 });
-        }
-      }
-    }
-  }
-  
-  return parts;
-};
-
 function getMpdPartDefinitions(mpdContent: string) {
   const lines = mpdContent.split('\n');
   const headerLines: string[] = [];
@@ -189,20 +115,63 @@ export function InstructionsPage() {
       return next;
     }, { replace: true, state: location.state });
   }, [searchParams, setSearchParams, location.state]);
+  const localKey = searchParams.get('local');
+  if (localKey && !searchParams.get('id')) {
+    return <LocalBookletInstructions key={localKey} localKey={localKey} initialStep={Number(linkedStep) || 1} onStepChange={onStepChange} />;
+  }
   return <InstructionsViewer key={searchParams.get('id') || 'local'} generationId={searchParams.get('id')}
     initialStep={linkedStep === null ? undefined : Number(linkedStep)} navigationState={location.state}
     onStepChange={onStepChange} />;
 }
 
-function instructionProgressKey(generationId: string | null, ldr: string | null) {
-  if (generationId) return `brickbuilder:instruction-step:generation:${generationId}`;
+function localModelFingerprint(ldr: string | null) {
   if (!ldr) return null;
   // Key local models by their contents so two uploads with the same filename stay independent.
   let hash = 2166136261;
   for (let index = 0; index < ldr.length; index++) {
     hash = Math.imul(hash ^ ldr.charCodeAt(index), 16777619);
   }
-  return `brickbuilder:instruction-step:local:${ldr.length}:${hash >>> 0}`;
+  return `${ldr.length}:${hash >>> 0}`;
+}
+
+function instructionProgressKey(generationId: string | null, ldr: string | null) {
+  if (generationId) return `brickbuilder:instruction-step:generation:${generationId}`;
+  const fingerprint = localModelFingerprint(ldr);
+  return fingerprint ? 'brickbuilder:instruction-step:local:' + fingerprint : null;
+}
+
+function LocalBookletInstructions({ localKey, initialStep, onStepChange }: {
+  localKey: string; initialStep: number; onStepChange: (step: number) => void;
+}) {
+  const [source, setSource] = useState<{ ldrContent: string; modelName: string; mpdContent?: string } | null>(() => {
+    try {
+      const ldrContent = localStorage.getItem('lastLdrContent');
+      if (ldrContent && localModelFingerprint(ldrContent) === localKey) {
+        return { ldrContent, modelName: localStorage.getItem('lastModelName') || 'model.ldr', mpdContent: localStorage.getItem('lastMpdContent') || undefined };
+      }
+    } catch { /* The builder can still choose their local file. */ }
+    return null;
+  });
+  const [message, setMessage] = useState('');
+  if (source) return <InstructionsViewer generationId={null} initialStep={initialStep} navigationState={source} onStepChange={onStepChange} />;
+  return <main className="local-booklet-source">
+    <BrickBuilderWordmark /><h1>Open your building instructions</h1>
+    <p>This booklet was made from a local model. Choose the original LDraw file to open step {initialStep}.</p>
+    <label>Model file <input type="file" accept=".ldr,.mpd" onChange={async event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      posthog.capture('instructions_booklet_local_file_selected');
+      try {
+        const ldrContent = await file.text();
+        if (localModelFingerprint(ldrContent) !== localKey) {
+          setMessage('Choose the same model file that was used to make this booklet.');
+          return;
+        }
+        setSource({ ldrContent, modelName: file.name });
+      } catch { setMessage('Could not read the file. Please choose it again.'); }
+    }} /></label>
+    {message && <p role="alert">{message}</p>}
+  </main>;
 }
 
 function getInitialStepIndex(linkedStep: number | undefined, progressKey: string | null, stepCount: number) {
@@ -301,7 +270,6 @@ export function InstructionsViewer(props: InstructionsViewerProps) {
 
 function UnlockedInstructionsViewer({ generationId, generation, initialStep, navigationState, onStepChange, backToModelButton, mobileBackButton, embedded = false, active = true }: InstructionsViewerProps) {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { ldrContent: navigationLdr, modelName: navigationModelName, mpdContent: navigationMpd } =
     (navigationState as { ldrContent?: string; modelName?: string; mpdContent?: string } | null) ?? {};
   // Core state
@@ -316,11 +284,6 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
   const [partHover, setPartHover] = useState<InstructionPartHover | null>(null);
   const [stepInputValue, setStepInputValue] = useState('1'); // Separate state for input field
   
-  // PDF generation state
-  const [pdfGenerating, setPdfGenerating] = useState(false);
-  const [pdfProgress, setPdfProgress] = useState(0);
-  const [pdfProgressText, setPdfProgressText] = useState('');
-  
   // LDR content for download
   const [ldrContent, setLdrContent] = useState<string | null>(null);
   const progressKey = useMemo(() => instructionProgressKey(generationId, ldrContent), [generationId, ldrContent]);
@@ -330,12 +293,6 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
 
   const partNames = useMemo(() => parsePartNames(mpdContent || ldrContent || ''), [mpdContent, ldrContent]);
 
-  // File input ref for LDR upload
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  
-  // State to show/hide LDR buttons (for video recording)
-  const [showLdrButtons, setShowLdrButtons] = useState(true);
-  
   // State to toggle showing all colors vs highlighting new parts
   const [showAllColors, setShowAllColors] = useState(false);
 
@@ -368,6 +325,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
   const providedGenerationId = generation?.generation_id;
   const generationEndpoint = generation?.endpoint;
   const generationPrompt = generation?.prompt;
+  const generationName = generation?.name;
   const generationLdr = generation?.ldr_content;
 
   // Get LDR content from navigation state, URL params, or localStorage
@@ -395,7 +353,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           setError(null);
           
           const generationData = providedGenerationId === generationId
-            ? { endpoint: generationEndpoint, prompt: generationPrompt, ldr_content: generationLdr }
+            ? { endpoint: generationEndpoint, prompt: generationPrompt, name: generationName, ldr_content: generationLdr }
             : await GetGenerationApiService.getGeneration(generationId, request.signal);
           if (disposed || request.signal.aborted) return;
           const { prompt } = generationData;
@@ -409,7 +367,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           }
           
           // Parse the LDR content
-          const parsedModel = LDrawParser.parseLDRContent(ldr_content, prompt || 'Generated Model');
+          const parsedModel = LDrawParser.parseLDRContent(ldr_content, generationData.name?.trim() || prompt || 'Generated Model');
           
           setModel(parsedModel);
           setLdrContent(ldr_content);
@@ -476,25 +434,28 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
         setCurrentStepIndex(initialIndex);
         setStepInputValue(String(initialIndex + 1));
         
-        // Also load MPD content if available for BrickOwl wishlist
-        // First try navigation state, then localStorage
-        let mpdContentToSet = navigationMpd;
-        if (!mpdContentToSet) {
-          mpdContentToSet = localStorage.getItem('lastMpdContent') || undefined;
-        }
-        if (mpdContentToSet) {
-          setMpdContent(mpdContentToSet);
-        }
-        
-        // Store in localStorage for future reference
-        localStorage.setItem('lastLdrContent', ldrContent);
-        localStorage.setItem('lastModelName', modelName);
-        
+        let cachedMpd = navigationMpd;
+        try {
+          if (!cachedMpd && localStorage.getItem('lastLdrContent') === ldrContent) {
+            cachedMpd = localStorage.getItem('lastMpdContent') || undefined;
+          }
+        } catch { /* An explicitly opened file also works without storage. */ }
+        const packed = cachedMpd || (await LdrToMpdApiService.convertLdrToMpd(ldrContent, modelName,
+          (await supabase.auth.getSession()).data.session?.access_token, request.signal)).mpd_content;
+        if (disposed) return;
+        setMpdContent(packed);
+        try {
+          localStorage.removeItem('lastMpdContent');
+          localStorage.setItem('lastLdrContent', ldrContent);
+          localStorage.setItem('lastModelName', modelName);
+          localStorage.setItem('lastMpdContent', packed);
+        } catch { /* Large local models can exceed the browser storage quota. */ }
       } catch (err) {
+        if (disposed) return;
         console.error('Failed to parse LDR content:', err);
         setError(`Failed to parse LDR content: ${err}`);
       } finally {
-        setLoading(false);
+        if (!disposed) setLoading(false);
       }
     };
 
@@ -504,33 +465,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
       request.abort();
       window.clearTimeout(timeout);
     };
-  }, [generationId, providedGenerationId, generationEndpoint, generationPrompt, generationLdr, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
-
-  // Helper to export LDR for a single step
-  function exportStepLdr(model: LDrawModel, stepIndex: number): string {
-    // Generate LDR with all parts up to and including this step (cumulative)
-    // The API will parse out the last step automatically
-    const header = `0 FILE ${model.filename || 'step.ldr'}\n0 Name: ${model.filename || 'step.ldr'}\n0 Author: brickai\n0 !LDRAW_ORG Unofficial Model\n`;
-    let lines: string[] = [header];
-    
-    for (let i = 0; i <= stepIndex; i++) {
-      const step = model.steps[i];
-      if (step && step.parts) {
-        for (const part of step.parts) {
-          // LDraw part line: 1 <color> <x> <y> <z> <a> <b> <c> <d> <e> <f> <g> <h> <i> <filename>
-          const { colorCode, x, y, z, matrix, filename } = part;
-          // matrix is an array of 9 numbers: a-i
-          lines.push(
-            `1 ${colorCode} ${x} ${y} ${z} ${matrix.join(' ')} ${filename}`
-          );
-        }
-      }
-      lines.push('0 STEP');
-    }
-    
-    const definitions = ldrContent ? LDrawParser.embeddedDefinitions(ldrContent) : '';
-    return lines.join('\n') + (definitions ? '\n' + definitions : '');
-  }
+  }, [generationId, providedGenerationId, generationEndpoint, generationPrompt, generationName, generationLdr, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
 
   // Parse MPD structure once when content loads (fast - just finds indices)
   const parsedMpd = useMemo(() => mpdContent ? getMpdPartDefinitions(mpdContent) : null, [mpdContent]);
@@ -587,602 +522,6 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [embedded, active, loading, error, stepCount, moveStep]);
-
-  // Helper function to convert LDrawParts back to LDR format
-  const convertPartsToLdr = (parts: LDrawModel['parts'], modelName: string = 'temp_model'): string => {
-    const ldrLines = [
-      `0 ${modelName}`,
-      `0 Name: ${modelName}.ldr`,
-      `0 Author: BrickAI`,
-      '0',
-    ];
-    
-    parts.forEach(part => {
-      // Convert matrix back to LDraw format
-      const matrix = part.matrix;
-      const ldrLine = `1 ${part.colorCode} ${part.x} ${part.y} ${part.z} ${matrix.join(' ')} ${part.filename}`;
-      ldrLines.push(ldrLine);
-    });
-    
-    return ldrLines.join('\n');
-  };
-
-  // Helper function to render MPD content to PNG
-  const renderMpdToPng = async (mpdContent: string, width = 400, height = 300): Promise<string> => {
-    return new Promise(async (resolve, reject) => {
-      try {
-        // Dynamic imports for Three.js
-        const { OrbitControls } = await import('three/examples/jsm/controls/OrbitControls.js');
-        const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
-        const { LDrawLoader } = await import('three/examples/jsm/loaders/LDrawLoader.js');
-        const { LDrawConditionalLineMaterial } = await import('three/examples/jsm/materials/LDrawConditionalLineMaterial.js');
-
-        // Create scene, camera, renderer
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xdeebed);
-
-        const camera = new THREE.PerspectiveCamera(45, width / height, 1, 10000);
-        const renderer = new THREE.WebGLRenderer({ 
-          antialias: true, 
-          preserveDrawingBuffer: true
-        });
-        
-        renderer.setSize(width, height);
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-
-        // Environment setup
-        const pmremGenerator = new THREE.PMREMGenerator(renderer);
-        scene.environment = pmremGenerator.fromScene(new RoomEnvironment()).texture;
-
-        // Controls for calculating good camera position
-        const controls = new OrbitControls(camera, renderer.domElement);
-
-        // Load the MPD model
-        const loader = new LDrawLoader();
-        loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-        loader.smoothNormals = false;
-
-        // Create blob URL for the MPD content
-        const blob = new Blob([mpdContent], { type: 'text/plain' });
-        const objectUrl = URL.createObjectURL(blob);
-
-        loader.load(
-          objectUrl,
-          (modelGroup: THREE.Group) => {
-            // Rotate the model to match the original implementation
-            modelGroup.rotation.x = Math.PI;
-            scene.add(modelGroup);
-
-            // Calculate bounding box and adjust camera
-            const bbox = new THREE.Box3().setFromObject(modelGroup);
-            const size = bbox.getSize(new THREE.Vector3());
-            const radius = Math.max(size.x, Math.max(size.y, size.z)) * 0.5;
-
-            // Set camera position based on model size
-            const center = bbox.getCenter(new THREE.Vector3());
-            controls.target.copy(center);
-            camera.position.set(-2.3, 1, 2).multiplyScalar(radius).add(center);
-            controls.update();
-
-            // Render the scene
-            renderer.render(scene, camera);
-
-            // Convert to image URL
-            const canvas = renderer.domElement;
-            const dataUrl = canvas.toDataURL('image/png');
-
-            // Cleanup
-            URL.revokeObjectURL(objectUrl);
-            renderer.dispose();
-            pmremGenerator.dispose();
-
-            resolve(dataUrl);
-          },
-          undefined,
-          (error) => {
-            console.error('Failed to load MPD for image rendering:', error);
-            URL.revokeObjectURL(objectUrl);
-            renderer.dispose();
-            reject(error);
-          }
-        );
-      } catch (err) {
-        console.error('Error rendering MPD to image:', err);
-        reject(err);
-      }
-    });
-  };
-
-  // PDF Generation function
-  const generatePDF = async () => {
-    if (!model) return;
-
-    try {
-      setPdfGenerating(true);
-      setPdfProgress(0);
-      setPdfProgressText('Starting PDF generation...');
-      const { default: jsPDF } = await import('jspdf');
-      const pdf = new jsPDF();
-
-      // Calculate total steps for progress tracking
-      const maxInstructionSteps = model.steps.length; // Generate all steps, not just first 5
-      const sortedPartsCount = Array.from(new Set(model.parts.map(part => `${part.colorCode}:${part.filename}`))).length;
-      const totalSteps = 2 + sortedPartsCount + maxInstructionSteps; // title page + parts list + instruction steps
-      let currentStep = 0;
-
-      const updateProgress = (step: number, text: string) => {
-        setPdfProgress(Math.round((step / totalSteps) * 100));
-        setPdfProgressText(text);
-      };
-
-      // Initialize color map for the PDF
-      let colorMap: Map<number, LDrawColor> | undefined = undefined;
-
-      // Add title page
-      pdf.setFontSize(20);
-      pdf.text('LEGO Building Instructions', 20, 30);
-      pdf.setFontSize(12);
-      const titleModelName = model.filename ? model.filename.replace(/\.[^/.]+$/, '') : 'Untitled';
-      pdf.text(`Model: ${titleModelName}`, 20, 50);
-      pdf.text(`Total Steps: ${model.steps.length}`, 20, 60);
-      pdf.text(`Total Parts: ${model.parts.length}`, 20, 70);
-      
-      currentStep++;
-      updateProgress(currentStep, 'Creating parts list...');
-
-      // Add parts list
-      pdf.setFontSize(16);
-      pdf.text('Parts List', 20, 110);
-      
-      // Count parts by color and type
-      const partsCount = new Map<string, number>();
-      model.parts.forEach(part => {
-        const partKey = `${part.colorCode}:${part.filename}`;
-        partsCount.set(partKey, (partsCount.get(partKey) || 0) + 1);
-      });
-      
-      // Sort parts for better organization
-      const sortedParts = Array.from(partsCount.entries()).sort(([a], [b]) => {
-        const [colorA, nameA] = a.split(':');
-        const [colorB, nameB] = b.split(':');
-        // Sort by color first, then by part name
-        if (colorA !== colorB) return parseInt(colorA) - parseInt(colorB);
-        return nameA.localeCompare(nameB);
-      });
-      
-      pdf.setFontSize(10);
-      let yPos = 130;
-      
-      // Process each part with individual images from partToMpd API
-      for (let partIndex = 0; partIndex < sortedParts.length; partIndex++) {
-        const [partKey, quantity] = sortedParts[partIndex];
-        const [colorCode, filename] = partKey.split(':');
-        const partName = getPartName(filename, partNames);
-        
-        currentStep++;
-        updateProgress(currentStep, `Adding part ${partIndex + 1} of ${sortedParts.length} to parts list...`);
-        
-        const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-        
-        if (yPos > 250) { // Start new page if needed (leaving space for part image)
-          pdf.addPage();
-          pdf.setFontSize(16);
-          pdf.text('Parts List (continued)', 20, 30);
-          pdf.setFontSize(10);
-          yPos = 50;
-        }
-        
-        try {
-          // Get individual part MPD from API
-          const partNumber = filename.replace('.dat', '').replace('.DAT', '');
-          
-          const partResponse = await fetch(API_URLS.partToMpd, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-            },
-            body: JSON.stringify({
-              part_number: partNumber,
-              color: parseInt(colorCode)
-            }),
-          });
-          
-          if (partResponse.ok) {
-            const partData = await partResponse.json();
-            const partMpdContent = partData.mpd_content;
-            
-            if (partMpdContent && partMpdContent !== "0") {
-              // Parse colors from the first MPD response if we haven't already
-              if (!colorMap) {
-                colorMap = parseLDrawColors(partMpdContent);
-              }
-              
-              const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-              
-              // Render part image
-              const partImage = await renderMpdToPng(partMpdContent, 150, 100);
-              
-              // Add part image and text with color name
-              pdf.addImage(partImage, 'PNG', 20, yPos, 20, 13); // Small part image for parts list
-              pdf.text(`${quantity}x ${colorName}: ${partName}`, 50, yPos + 7, { maxWidth: 140 });
-            } else {
-              // Fallback if part content is "0" or invalid
-              const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-              pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-            }
-          } else {
-            // Fallback if part API fails
-            pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-          }
-        } catch (partError) {
-          console.warn(`Failed to get part image for parts list ${filename}:`, partError);
-          // Fallback text only
-          pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-        }
-        
-        yPos += Math.max(20, pdf.splitTextToSize(`${quantity}x ${getColorNameWithFallback(Number(colorCode), colorMap)}: ${partName}`, 140).length * 5 + 10);
-      }
-      
-      // Add each step (all steps now included)
-      const maxSteps = model.steps.length; // Generate all steps, not just first 5
-      for (let i = 0; i < maxSteps; i++) {
-        const step = model.steps[i];
-        
-        currentStep++;
-        updateProgress(currentStep, `Creating instruction step ${i + 1} of ${maxSteps}...`);
-        
-        pdf.addPage();
-        
-        // Step header
-        pdf.setFontSize(18);
-        pdf.text(`Step ${step.stepNumber}`, 20, 30);
-        if (step.buildTogether) {
-          pdf.setFontSize(11);
-          pdf.text('Connect these pieces first, then attach them to the model.', 20, 40);
-        }
-        
-        try {
-          // Use the same API approach as the main viewer to get MPD content
-          // Generate LDR content for this step and get MPD from API
-          const stepLdrContent = convertPartsToLdr(step.parts, `step_${step.stepNumber}`);
-          const cumulativeLdrContent = convertPartsToLdr(step.cumulativeParts, `model_step_${step.stepNumber}`);
-          
-          // Get auth token
-          const authToken = (await supabase.auth.getSession()).data.session?.access_token;
-          
-          const [stepData, cumulativeData] = await Promise.all([
-            LdrToMpdApiService.convertLdrToMpd(stepLdrContent, `step_${step.stepNumber}`, authToken),
-            LdrToMpdApiService.convertLdrToMpd(cumulativeLdrContent, `model_step_${step.stepNumber}`, authToken)
-          ]);
-          
-          const stepMpdContent = stepData.mpd_content;
-          const cumulativeMpdContent = cumulativeData.mpd_content;
-          
-          // Parse colors from the first MPD response if we haven't already
-          if (!colorMap) {
-            colorMap = parseLDrawColors(cumulativeMpdContent);
-          }
-          
-          // Render both images
-          const [stepImage, cumulativeImage] = await Promise.all([
-            renderMpdToPng(stepMpdContent, 300, 200),
-            renderMpdToPng(cumulativeMpdContent, 300, 200)
-          ]);
-          
-          // Add cumulative model image (how it looks after this step) - 25% smaller than before
-          try {
-            pdf.addImage(cumulativeImage, 'PNG', 20, 50, 80, 53); // 300x200 scaled to 80x53 (maintains 3:2 ratio)
-          } catch (imgError) {
-            console.error(`Failed to add cumulative image to PDF:`, imgError);
-            pdf.text('(Cumulative image failed to render)', 20, 90);
-          }
-          
-          // Add step parts image (parts to add in this step) with part names and quantities
-          try {
-            pdf.addImage(stepImage, 'PNG', 20, 160, 32, 21); // 300x200 scaled to 32x21 (2.5x smaller than 80x53)
-          } catch (imgError) {
-            console.error(`Failed to add step image to PDF:`, imgError);
-            pdf.text('(Step image failed to render)', 20, 170);
-          }
-          
-          // Show part names with quantities next to the step parts image
-          let yPos = 170; // Split the difference: (160 + 180) / 2 = 170
-          pdf.setFontSize(10);
-          
-          // Count parts in this step for quantities
-          const stepPartsCount = new Map<string, number>();
-          step.parts.forEach(part => {
-            if (part.colorCode <= 1000) { // Skip invalid color codes
-              const partKey = `${part.colorCode}:${part.filename}`;
-              stepPartsCount.set(partKey, (stepPartsCount.get(partKey) || 0) + 1);
-            }
-          });
-          
-          // Display unique parts with quantities
-          const uniqueParts = Array.from(stepPartsCount.entries());
-          uniqueParts.forEach(([partKey, quantity]) => {
-            const [colorCode, filename] = partKey.split(':');
-            const partName = getPartName(filename, partNames);
-            const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-            
-            if (yPos > 270) { // Start new page if needed
-              pdf.addPage();
-              pdf.setFontSize(10);
-              yPos = 40; // Split the difference for new pages too: (30 + 50) / 2 = 40
-            }
-            
-            pdf.text(`x ${quantity} ${colorName}: ${partName}`, 60, yPos, { maxWidth: 130 });
-            yPos += Math.max(12, pdf.splitTextToSize(`x ${quantity} ${colorName}: ${partName}`, 130).length * 5 + 5);
-          });
-          
-        } catch (imageError) {
-          console.warn('Failed to generate images for step', step.stepNumber, imageError);
-          
-          // Fallback to text-only if image generation fails
-          let yPos = 70;
-          step.parts.forEach((part, partIndex) => {
-            if (yPos > 270) {
-              pdf.addPage();
-              pdf.setFontSize(12);
-              yPos = 30;
-            }
-            const partName = getPartName(part.filename, partNames);
-            pdf.text(`• Color ${part.colorCode}: ${partName}`, 30, yPos, { maxWidth: 160 });
-            yPos += Math.max(10, pdf.splitTextToSize(`• Color ${part.colorCode}: ${partName}`, 160).length * 6 + 4);
-          });
-        }
-      }
-      
-      // Download the PDF
-      updateProgress(totalSteps, 'Finalizing PDF...');
-      const modelName = model.filename ? model.filename.replace(/\.[^/.]+$/, '') : 'model';
-      pdf.save(`${modelName}-build-instructions.pdf`);
-      
-    } catch (error) {
-      console.error('Error generating PDF:', error);
-      alert('Failed to generate PDF. Please try again.');
-    } finally {
-      setPdfGenerating(false);
-      setPdfProgress(0);
-      setPdfProgressText('');
-    }
-  };
-
-  // Parts List PDF Generation function
-  const generatePartsListPDF = async () => {
-    if (!model) return;
-
-    try {
-      setPdfGenerating(true);
-      setPdfProgress(0);
-      setPdfProgressText('Starting parts list generation...');
-      const { default: jsPDF } = await import('jspdf');
-      const pdf = new jsPDF();
-
-      // Calculate total steps for progress tracking
-      const sortedPartsCount = Array.from(new Set(model.parts.map(part => `${part.colorCode}:${part.filename}`))).length;
-      const totalSteps = 1 + sortedPartsCount; // title page + parts
-      let currentStep = 0;
-
-      const updateProgress = (step: number, text: string) => {
-        setPdfProgress(Math.round((step / totalSteps) * 100));
-        setPdfProgressText(text);
-      };
-
-      // Initialize color map for the PDF
-      let colorMap: Map<number, LDrawColor> | undefined = undefined;
-
-      // Add title page
-      pdf.setFontSize(20);
-      pdf.text('Parts List', 20, 30);
-      pdf.setFontSize(12);
-      const titleModelName = model.filename ? model.filename.replace(/\.[^/.]+$/, '') : 'Untitled';
-      pdf.text(`Model: ${titleModelName}`, 20, 50);
-      pdf.text(`Total Parts: ${model.parts.length}`, 20, 60);
-      
-      currentStep++;
-      updateProgress(currentStep, 'Creating parts list...');
-
-      // Add parts list
-      pdf.setFontSize(16);
-      pdf.text('Parts List', 20, 90);
-      
-      // Count parts by color and type
-      const partsCount = new Map<string, number>();
-      model.parts.forEach(part => {
-        const partKey = `${part.colorCode}:${part.filename}`;
-        partsCount.set(partKey, (partsCount.get(partKey) || 0) + 1);
-      });
-      
-      // Sort parts for better organization
-      const sortedParts = Array.from(partsCount.entries()).sort(([a], [b]) => {
-        const [colorA, nameA] = a.split(':');
-        const [colorB, nameB] = b.split(':');
-        if (colorA !== colorB) return parseInt(colorA) - parseInt(colorB);
-        return nameA.localeCompare(nameB);
-      });
-      
-      pdf.setFontSize(10);
-      let yPos = 110;
-      
-      // Process each part with individual images from partToMpd API
-      for (let partIndex = 0; partIndex < sortedParts.length; partIndex++) {
-        const [partKey, quantity] = sortedParts[partIndex];
-        const [colorCode, filename] = partKey.split(':');
-        const partName = getPartName(filename, partNames);
-        
-        currentStep++;
-        updateProgress(currentStep, `Adding part ${partIndex + 1} of ${sortedParts.length}...`);
-        
-        if (yPos > 250) { // Start new page if needed
-          pdf.addPage();
-          pdf.setFontSize(16);
-          pdf.text('Parts List (continued)', 20, 30);
-          pdf.setFontSize(10);
-          yPos = 50;
-        }
-        
-        try {
-          // Get individual part MPD from API
-          const partNumber = filename.replace('.dat', '').replace('.DAT', '');
-          
-          const partResponse = await fetch(API_URLS.partToMpd, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-            },
-            body: JSON.stringify({
-              part_number: partNumber,
-              color: parseInt(colorCode)
-            })
-          });
-          
-          if (partResponse.ok) {
-            const partData = await partResponse.json();
-            const partMpdContent = partData.mpd_content;
-            
-            if (partMpdContent && partMpdContent !== "0") {
-              if (!colorMap) {
-                colorMap = parseLDrawColors(partMpdContent);
-              }
-              
-              const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-              
-              // Generate image for this individual part
-              const partImage = await renderMpdToPng(partMpdContent, 300, 200);
-              
-              // Add part image and text with color name
-              pdf.addImage(partImage, 'PNG', 20, yPos, 20, 13);
-              pdf.text(`${quantity}x ${colorName}: ${partName}`, 50, yPos + 7, { maxWidth: 140 });
-            } else {
-              // Fallback if part content is "0" or invalid
-              const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-              pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-            }
-          } else {
-            // Fallback if part API fails
-            const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-            pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-          }
-        } catch (partError) {
-          console.error(`Failed to get part image for ${filename}:`, partError);
-          const colorName = getColorNameWithFallback(parseInt(colorCode), colorMap);
-          pdf.text(`${quantity}x ${colorName}: ${partName}`, 30, yPos + 7, { maxWidth: 140 });
-        }
-        
-        yPos += Math.max(25, pdf.splitTextToSize(`${quantity}x ${getColorNameWithFallback(Number(colorCode), colorMap)}: ${partName}`, 140).length * 5 + 10);
-      }
-      
-      // Save the PDF
-      updateProgress(totalSteps, 'Finalizing parts list PDF...');
-      const modelName = model.filename ? model.filename.replace(/\.[^/.]+$/, '') : 'model';
-      pdf.save(`${modelName}_parts_list.pdf`);
-      
-    } catch (error) {
-      console.error('Error generating parts list PDF:', error);
-      alert('Failed to generate parts list PDF. Please try again.');
-    } finally {
-      setPdfGenerating(false);
-      setPdfProgress(0);
-      setPdfProgressText('');
-    }
-  };
-
-  // LDR Download function
-  const downloadLDR = () => {
-    if (!ldrContent || !model) return;
-    
-    const filename = model.filename ? model.filename.replace(/\.[^/.]+$/, '') + '.ldr' : 'model.ldr';
-    const blob = new Blob([ldrContent], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  // MPD Download function
-  const downloadMPD = () => {
-    if (!mpdContent || !model) return;
-    
-    const filename = model.filename ? model.filename.replace(/\.[^/.]+$/, '') + '.mpd' : 'model.mpd';
-    const blob = new Blob([mpdContent], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  // LDR Upload handler
-  const handleLdrUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      const content = await file.text();
-      const modelName = file.name;
-
-      // Parse the LDR content
-      const parsedModel = LDrawParser.parseLDRContent(content, modelName);
-
-      // Update all relevant state
-      setModel(parsedModel);
-      setLdrContent(content);
-      setCurrentStepIndex(0);
-      setStepInputValue('1');
-      setMpdContent(null);
-      setCameraState(null);
-
-      // Store in localStorage
-      localStorage.setItem('lastLdrContent', content);
-      localStorage.setItem('lastModelName', modelName);
-
-      // Convert LDR to MPD
-      try {
-        const authToken = (await supabase.auth.getSession()).data.session?.access_token;
-        const mpdData = await LdrToMpdApiService.convertLdrToMpd(
-          content,
-          modelName,
-          authToken
-        );
-        if (mpdData.mpd_content) {
-          setMpdContent(mpdData.mpd_content);
-        }
-      } catch (mpdError) {
-        console.warn('Failed to convert LDR to MPD:', mpdError);
-      }
-
-      posthog.capture('instructions_ldr_uploaded', {
-        model_name: modelName,
-        total_steps: parsedModel.steps.length,
-        total_parts: parsedModel.parts.length
-      });
-
-    } catch (err) {
-      console.error('Failed to parse uploaded LDR file:', err);
-      setError(`Failed to parse LDR file: ${err}`);
-    } finally {
-      setLoading(false);
-      // Reset file input so the same file can be uploaded again
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
-  };
 
   const retryInstructions = () => {
     posthog.capture('instructions_retry_clicked', { generation_id: generationId, source: embedded ? 'landing' : 'instructions' });
@@ -1242,6 +581,8 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     );
   }
 
+  const exportButton = model && <BookletExport model={model} content={mpdContent} names={partNames} colors={colors}
+    generationId={generationId} localKey={generationId ? null : progressKey?.slice('brickbuilder:instruction-step:local:'.length) ?? null} embedded={embedded} />;
   const partsListButton = (
     <button type="button" className="instructions-heading-button instructions-parts-toggle" aria-pressed={showPartsList} aria-controls={partsListId}
       onClick={() => {
@@ -1283,6 +624,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                 {!mobileBackButton && <div className="instructions-heading-actions">
                   {backToModelButton}
                   {partsListButton}
+                  {exportButton}
                 </div>}
                 {!mobileBackButton && <div className="text-sm text-slate-600">
                   Add {currentStep.parts.length} {currentStep.parts.length === 1 ? 'part' : 'parts'}
@@ -1400,6 +742,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
               {mobileBackButton && <div className="instructions-parts-actions">
                 {stepPartsButton}
                 {partsListButton}
+                {exportButton}
               </div>}
 
               {hasStepParts && <>
@@ -1459,23 +802,6 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           </button>
         )}
 
-      {pdfGenerating ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center max-w-md w-full px-6">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#f44336] mx-auto mb-6"></div>
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">Generating PDF...</h2>
-            <p className="text-slate-600 mb-6">{pdfProgressText}</p>
-
-            {/* Progress Bar */}
-            <div className="w-full bg-slate-200 rounded-full h-3 mb-2">
-              <div
-                className="bg-[#f44336] h-3 rounded-full transition-all duration-500 ease-out"
-                style={{ width: `${pdfProgress}%` }}
-              ></div>
-            </div>
-          </div>
-        </div>
-      ) : (
       <div className="flex-1 mt-6">
         {/* Page Title */}
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">
@@ -1486,94 +812,8 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           {model && `${generationId ? ' • ' : ''}${stepCount} steps • ${model.parts.length} parts`}
         </p>
 
-        {/* Download and Action Buttons */}
-        <div className="flex flex-wrap gap-2 sm:gap-3 mb-8">
-          {/* Download PDF button hidden
-          <button
-            onClick={() => {
-              posthog.capture('instructions_download_full_pdf_clicked', {
-                model_name: model?.filename || 'unknown',
-                total_steps: model?.steps.length || 0,
-                total_parts: model?.parts.length || 0
-              });
-              generatePDF();
-            }}
-            disabled={pdfGenerating}
-            className="px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed text-white hover:bg-[#ff6b6b] disabled:bg-slate-300 disabled:text-slate-500"
-            style={{
-              backgroundColor: pdfGenerating ? undefined : '#f44336'
-            }}
-          >
-            {pdfGenerating ? 'Generating PDF...' : 'Download PDF'}
-          </button>
-          */}
-          {/* Download Parts List button hidden
-          <button
-            onClick={() => {
-              posthog.capture('instructions_download_parts_list_clicked', {
-                model_name: model?.filename || 'unknown',
-                total_steps: model?.steps.length || 0,
-                total_parts: model?.parts.length || 0
-              });
-              generatePartsListPDF();
-            }}
-            disabled={pdfGenerating}
-            className="px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed text-white hover:bg-[#ff6b6b] disabled:bg-slate-300 disabled:text-slate-500"
-            style={{
-              backgroundColor: pdfGenerating ? undefined : '#f44336'
-            }}
-          >
-            {pdfGenerating ? 'Generating PDF...' : 'Download Parts List'}
-          </button>
-          */}
-          {/* LDR buttons hidden
-          {showLdrButtons && (
-            <>
-              <button
-                onClick={() => {
-                  posthog.capture('instructions_download_ldr_clicked', {
-                    model_name: model?.filename || 'unknown',
-                    total_steps: model?.steps.length || 0,
-                    total_parts: model?.parts.length || 0
-                  });
-                  downloadLDR();
-                }}
-                disabled={!ldrContent}
-                className="px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed text-white hover:bg-[#ff6b6b] disabled:bg-slate-300 disabled:text-slate-500"
-                style={{
-                  backgroundColor: !ldrContent ? undefined : '#f44336'
-                }}
-              >
-                Export .LDR
-              </button>
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept=".ldr"
-                onChange={handleLdrUpload}
-                className="hidden"
-              />
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-              >
-                Upload .LDR
-              </button>
-              <button
-                onClick={() => setShowLdrButtons(false)}
-                className="p-2 rounded-full text-sm font-medium transition-all duration-200 border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
-                title="Hide LDR buttons"
-              >
-                <X size={16} />
-              </button>
-            </>
-          )}
-          */}
-        </div>
-
         {instructionsContent}
       </div>
-      )}
       </div>
     </div>
 

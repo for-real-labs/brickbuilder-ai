@@ -53,6 +53,14 @@ def test_custom_checkout_uses_server_price_and_preserves_fulfillment(setup):
     assert result.client_secret == 'client-secret' and result.price_data.total_price == 50
 
 
+def test_guest_purchase_records_its_browser_identity(setup):
+    _, create, _ = setup
+    asyncio.run(checkout.create_checkout_session(checkout.CreateCheckoutSessionRequest(generationId='g'),
+        {'authenticated': False, 'user_id': 'guest_hash', 'guest_user_id': 'guest_hash'}))
+    metadata = create.call_args.kwargs['metadata']
+    assert metadata['buyerGuestId'] == 'guest_hash' and 'buyerAccountId' not in metadata
+
+
 def test_hosted_checkout_retains_redirects_and_does_not_track_contact(setup):
     _, create, track = setup
     create.return_value = SimpleNamespace(id='cs', url='https://checkout.stripe.com/test')
@@ -364,3 +372,23 @@ def test_checkout_failure_logs_stripe_request_and_reason_without_payment_data(se
     assert 'req_support123' in caplog.text
     assert 'generation=g' in caplog.text
     assert 'Private card' not in caplog.text
+
+
+def test_missing_parts_checkout_requotes_and_snapshots_only_the_selected_purchase(setup):
+    _, create, _ = setup
+    quote = checkout.get_price.return_value
+    run(missingPartsOnly=True, priceCents=quote.order_pricing.total_cents)
+    assert checkout.get_price.await_args.args[0].missing_only
+    assert create.call_args.kwargs['metadata']['buyerAccountId'] == 'owner'
+    assert create.call_args.kwargs['metadata']['missingPartsOnly'] == 'true'
+    assert '3001.dat,4,240' in checkout.generation_storage.store_order_parts_snapshot.await_args.args[2]
+
+
+def test_missing_parts_checkout_rejects_a_changed_price_and_an_empty_basket(setup):
+    _, create, _ = setup
+    with pytest.raises(HTTPException, match='price has changed'):
+        run(missingPartsOnly=True, priceCents=1)
+    checkout.get_price.return_value.total_parts = 0
+    with pytest.raises(HTTPException, match='already own'):
+        run(missingPartsOnly=True, priceCents=1)
+    create.assert_not_called()

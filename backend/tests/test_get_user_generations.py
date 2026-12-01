@@ -45,7 +45,8 @@ def test_dashboard_exposes_cancelled_orders_and_preserves_replacement_fulfillmen
     row = dict(id="original", user_id="owner", user_type="authenticated",
                prompt="Tabby Cat", detail_level=40, endpoint="llmToBricks",
                created_at="2026-10-01", status="completed")
-    orders = [dict(id=94, generation_id="original", cancelled=True, fulfilled=False),
+    orders = [dict(id=94, generation_id="original", cancelled=True, fulfilled=False,
+                   stripe_session_id="cs_private", shipping_info={"address": "private", "email": "private"}),
               dict(id=100, generation_id="replacement", cancelled=False, fulfilled=True)]
     storage = SimpleNamespace(count_user_generations=AsyncMock(return_value=1),
                               get_user_generations=AsyncMock(return_value=[row]),
@@ -55,11 +56,12 @@ def test_dashboard_exposes_cancelled_orders_and_preserves_replacement_fulfillmen
     result = asyncio.run(module.get_user_generations(
         module.GetUserGenerationsRequest(), {"authenticated": True, "user_id": "owner"},
     ))
+    assert "private" not in result.model_dump_json()
     assert result.generations[0].order.cancelled is True
     assert [(order.id, order.cancelled, order.fulfilled) for order in result.all_orders] == [
         (94, True, False), (100, False, True),
     ]
-    storage.get_user_orders.assert_awaited_once_with(user_id="owner", user_type="authenticated")
+    storage.get_user_orders.assert_awaited_once_with({"user_id": "owner", "authenticated": True})
     assert module.OrderInfo(generation_id="legacy").cancelled is False
 
 

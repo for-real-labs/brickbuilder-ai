@@ -16,7 +16,7 @@ from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
-from .getPrice import GetPriceRequest, GetPriceResponse, get_price
+from .getPrice import GetPriceRequest, GetPriceResponse, OrderIds, get_price
 
 from ..utils import owner_alerts
 from ..utils.postcard_purchase import POSTCARD_PRODUCT
@@ -76,6 +76,8 @@ class CreateCheckoutSessionRequest(BaseModel):
     brickowlCartId: Optional[str] = Field(default=None, max_length=100)
     uiMode: Literal["hosted", "custom", "embedded", "elements"] = "hosted"
     customerEmail: Optional[EmailStr] = None
+    selectedOrderIds: OrderIds | None = None
+    missingPartsOnly: StrictBool = False
     shipInstructionsPostcard: StrictBool = False
     petId: Optional[Literal["pip", "nib", "clik"]] = None
     shippingAddress: Optional[ShippingContact] = None
@@ -131,11 +133,15 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if not parts_list_csv_url and not imported:
             raise HTTPException(status_code=400, detail="Kit parts list is unavailable")
         quote = await get_price(GetPriceRequest(generation_id=request.generationId, quantity=request.quantity,
-            shipping_country=country), auth_info)
+            selected_order_ids=request.selectedOrderIds, shipping_country=country, missing_only=request.missingPartsOnly), auth_info)
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
         postcard_cents = POSTCARD_PRODUCT['unit_amount'] if request.shipInstructionsPostcard else 0
+        if request.missingPartsOnly and not quote.total_parts:
+            raise HTTPException(409, "You already own every part in this kit.")
         amount = checkout_price_cents(quote) + postcard_cents
+        if request.missingPartsOnly and amount != request.priceCents:
+            raise HTTPException(409, "Your missing-parts price has changed. Refresh your quote.")
         if not quote.parts_breakdown:
             raise HTTPException(409, "Kit parts list is unavailable.")
         csv = brickwith_csv((item.part_id, item.color_id, item.sku, item.quantity) for item in quote.parts_breakdown)
@@ -147,6 +153,12 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         metadata = {"generationId": request.generationId, "partsListCsvUrl": parts_list_csv_url,
                     "quantity": str(request.quantity),
                     "shipInstructionsPostcard": str(request.shipInstructionsPostcard).lower()}
+        if auth_info.get('authenticated') and auth_info.get('user_id') and not auth_info.get('is_developer'):
+            metadata['buyerAccountId'] = auth_info['user_id']
+        elif auth_info.get('guest_user_id') and not auth_info.get('is_developer'):
+            metadata['buyerGuestId'] = auth_info['guest_user_id']
+        if request.missingPartsOnly:
+            metadata['missingPartsOnly'] = 'true'
         if request.petId:
             metadata["petId"] = request.petId
         metadata.update({"fullPartsCents": str(pricing.full_parts_cents),
@@ -160,6 +172,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             "line_items": [{"price_data": {
                 "currency": "usd",
                 "product_data": {"name": (generation.get('name') or 'Custom brick model') +
+                    (" — missing parts" if request.missingPartsOnly else "") +
                     (f" (×{request.quantity} kits)" if request.quantity > 1 else "")},
                 "unit_amount": pricing.parts_cents,
             }, "quantity": 1}],

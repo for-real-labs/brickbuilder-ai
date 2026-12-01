@@ -81,7 +81,7 @@ export class LDrawParser {
     
     for (const line of lines) {
       if (line.startsWith('0 FILE ')) {
-        if (rootSeen) break;
+        if (rootSeen || parts.length || currentStepParts.length) break;
         rootSeen = true;
         continue;
       }
@@ -130,7 +130,7 @@ export class LDrawParser {
             parseFloat(tokens[13])  // i
           ];
           
-          const partFilename = tokens[14];
+          const partFilename = tokens.slice(14).join(' ');
           
           const part: LDrawPart = {
             colorCode,
@@ -233,25 +233,14 @@ export class LDrawParser {
    * Get parts list with quantities for a step
    */
   static getPartsListForStep(step: LDrawStep): Array<{filename: string, quantity: number, colorCode: number}> {
-    const partCounts = new Map<string, {quantity: number, colorCode: number}>();
-    
-    for (const part of step.parts) {
-      const key = `${part.filename}_${part.colorCode}`;
-      if (partCounts.has(key)) {
-        partCounts.get(key)!.quantity++;
-      } else {
-        partCounts.set(key, {
-          quantity: 1,
-          colorCode: part.colorCode
-        });
-      }
+    const partCounts = new Map<string, { filename: string; quantity: number; colorCode: number }>();
+    for (const { filename, colorCode } of step.parts) {
+      const key = `${colorCode}:${filename.toLowerCase()}`;
+      const existing = partCounts.get(key);
+      if (existing) existing.quantity++;
+      else partCounts.set(key, { filename, colorCode, quantity: 1 });
     }
-    
-    return Array.from(partCounts.entries()).map(([key, data]) => ({
-      filename: key.split('_')[0],
-      quantity: data.quantity,
-      colorCode: data.colorCode
-    }));
+    return [...partCounts.values()];
   }
   
   /**

@@ -18,7 +18,6 @@ class OrderInfo(BaseModel):
     id: Optional[int] = None
     generation_id: str
     amount_paid: Optional[str] = None
-    stripe_session_id: Optional[str] = None
     brickowl_cart_id: Optional[str] = None
     brickowl_cart_url: Optional[str] = None
     brickowl_wishlist_name: Optional[str] = None
@@ -29,7 +28,6 @@ class OrderInfo(BaseModel):
     preview_image_url: Optional[str] = None
     name: Optional[str] = None
     prompt: Optional[str] = None  # Prompt from the generation
-    shipping_info: Optional[dict] = None  # JSON object with shipping details
 
 
 class GenerationWithOrder(BaseModel):
@@ -146,12 +144,9 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
         generations = rows[:request.limit]
         has_more = len(rows) > request.limit
 
-        # Fetch ALL orders for this user using JOIN (single query, no duplication)
+        # Include paid purchases even when another builder created the model.
         all_orders_data = (
-            await generation_storage.get_user_orders(
-                user_id=user_id,
-                user_type=user_type,
-            )
+            await generation_storage.get_user_orders(auth_info)
             if request.include_details
             else []
         )

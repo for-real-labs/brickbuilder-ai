@@ -40,7 +40,7 @@ export function instructionKeys(): [string, string][] {
   return [...keys];
 }
 
-export function instructionsUrl(generationId: string): string {
+export function instructionsUrl(generationId: string, origin = 'https://brickbuilder.ai'): string {
   const key = getInstructionKey(generationId);
-  return `https://brickbuilder.ai/?id=${encodeURIComponent(generationId)}&exact=1&instructions=1${key ? `#access=${key}` : ''}`;
+  return `${origin}/?id=${encodeURIComponent(generationId)}&exact=1&instructions=1${key ? `#access=${key}` : ''}`;
 }

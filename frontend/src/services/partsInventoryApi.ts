@@ -30,6 +30,11 @@ export const PartsInventoryApi = {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inventory), signal,
     }));
   },
+  async purchasedCsv(): Promise<Blob> {
+    const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/parts-inventory/purchased.csv`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not download your purchased parts. Please try again.');
+    return response.blob();
+  },
   async order(orderId: number, signal?: AbortSignal): Promise<InventoryResult> {
     return readResponse(await authenticatedApiFetch(`${NOVA_API_BASE_URL}/parts-inventory/orders/${orderId}`, { signal }));
   },
