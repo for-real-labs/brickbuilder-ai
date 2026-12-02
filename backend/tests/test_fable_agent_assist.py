@@ -254,10 +254,24 @@ def test_a_repaired_session_is_rebuilt_the_same_way_when_it_continues(tmp_path):
     assert (tmp_path / "run" / "published" / "002" / "model.ldr").read_text().count("3004.dat") == 2
 
 
-def test_the_second_versions_share_their_limits_and_kinds_with_the_first():
-    assert METHODS["lean-v2"] == METHODS["lean"] and METHODS["thorough-v2"] == METHODS["thorough"]
+def test_the_second_versions_keep_their_effort_and_budget_defaults():
+    assert METHODS["lean-v2"] == {**METHODS["lean"], "max_steps": 12}
+    assert METHODS["thorough-v2"] == METHODS["thorough"]
     assert LEAN == {"lean", "lean-v2"} and ASSISTED == {"lean-v2", "thorough-v2"}
-    assert Options(method="lean-v2").resolved("lean-v2").max_steps == 8
+
+
+def test_pip_can_publish_on_its_twelfth_round(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    client = FakeClient([reply({"type": "text", "text": "Still working."}) for _ in range(10)] + [
+        reply(tool_use("build", "build", code=CABIN, notes="Walls.")),
+        reply(tool_use("finish", "finish", title="Cabin", summary="A cabin.")),
+    ])
+
+    result = start_build("A cabin", tmp_path / "run", Options(method="lean-v2"),
+                         client=client, workbench=bench(world))
+
+    assert result.status == "published"
+    assert result.steps == len(client.requests) == 12
 
 
 def test_the_v2_methods_are_held_to_the_publication_rules_and_the_first_versions_are_not(tmp_path):

@@ -47,7 +47,7 @@ METHODS = {
     "thorough": {"effort": "high", "budget_usd": 8.0, "max_steps": 60},
     "thorough-v2": {"effort": "high", "budget_usd": 8.0, "max_steps": 60},
     "lean": {"effort": "medium", "budget_usd": 2.0, "max_steps": 8},
-    "lean-v2": {"effort": "medium", "budget_usd": 2.0, "max_steps": 8},
+    "lean-v2": {"effort": "medium", "budget_usd": 2.0, "max_steps": 12},
 }
 LEAN = frozenset({"lean", "lean-v2"})
 ASSISTED = frozenset({"thorough-v2", "lean-v2"})
