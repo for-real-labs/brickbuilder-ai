@@ -35,6 +35,7 @@ from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
+from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
 from ..utils.pip_source_model import source_script
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
@@ -49,9 +50,7 @@ from .imageToBricks import ImageToBricksResponse
 DESIGN_FILE = "fable-design.json"
 # A build that failed its checks is kept in the slot Nova's rejected drafts use, so the same
 # download serves both.
-DRAFT_ARCHIVE = "nova-draft.zip"
-DRAFT_FILES = ("model.ldr", "parts.csv", "verification.json", "README.txt")
-MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
+DRAFT_FILES = (DRAFT_MODEL, "parts.csv", "verification.json", "README.txt")
 MAX_PARTS = 5000
 DEFAULT_PARTS = 1000
 # Builds are long and each holds a worker thread, so they get their own small pool: a rush of
@@ -84,8 +83,7 @@ class RejectedDraft(ValueError):
     """No revision passed the checks. The last build stays downloadable, as Nova's rejected drafts do."""
 
     def __init__(self, archive: bytes):
-        super().__init__("Fable could not finish a model that passes its checks. "
-                         "Download the unverified draft and its failed checks.")
+        super().__init__(DRAFT_ERROR)
         self.archive = archive
 
 
@@ -121,15 +119,21 @@ fable_allowed = astrology_allowed
 
 
 async def _import_geometry(source: dict, auth_info: dict) -> Design:
-    """A completed Nova build or upload can be edited from its public geometry."""
+    """Import a public completed model or the owner's unverified Pip draft."""
     if source.get("status") != "completed":
         require_generation_access(source, auth_info)
-        raise HTTPException(409, "Pip needs a completed model. Start a new build to use Pip.")
-    if source.get("endpoint") not in {*ALL_PARTS_AGENT_ENDPOINTS, "uploadLdraw", "glbToBricks", "objToBricks"}:
-        raise HTTPException(409, "Keep the original build mode when editing this model.")
-    if not source.get("ldr_url"):
-        raise HTTPException(409, "This model has no saved geometry to edit.")
-    content = await generation_storage.download_file_from_storage(source["ldr_url"])
+        if not is_pip_draft(source):
+            raise HTTPException(409, "Pip needs a saved model to edit.")
+        draft = await read_pip_draft(generation_storage, source["id"])
+        if draft is None:
+            raise HTTPException(409, "This draft has no saved geometry to edit.")
+        content = draft.encode("utf-8")
+    else:
+        if source.get("endpoint") not in {*ALL_PARTS_AGENT_ENDPOINTS, "uploadLdraw", "glbToBricks", "objToBricks"}:
+            raise HTTPException(409, "Keep the original build mode when editing this model.")
+        if not source.get("ldr_url"):
+            raise HTTPException(409, "This model has no saved geometry to edit.")
+        content = await generation_storage.download_file_from_storage(source["ldr_url"])
     try:
         script = await asyncio.to_thread(source_script, content, MAX_PARTS)
     except ValueError as exc:
@@ -343,7 +347,7 @@ async def fable_to_bricks(request, auth_info, source=None):
         raise HTTPException(503, "Fable is busy right now. Try again in a few minutes.")
     design = None
     if source:
-        if use_saved_design and not source.get("saved_from_id"):
+        if use_saved_design and not source.get("saved_from_id") and not is_pip_draft(source):
             design = await _source_design(source, auth_info)
         elif agent_id in PIP_AGENTS:
             design = await _import_geometry(source, auth_info)

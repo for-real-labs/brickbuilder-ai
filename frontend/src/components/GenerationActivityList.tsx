@@ -25,7 +25,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
   onNotificationPromptShown?: () => void;
   buddyDialogue?: boolean;
 }) {
-  generations = generations.filter(generation => generation.status !== 'failed' || (isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft')));
+  generations = generations.filter(generation => generation.status !== 'failed' || generation.isUnverifiedDraft || (isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft')));
   if (!generations.length && !error) return null;
   const activeCount = generations.filter(row => isGenerationActive(row.status)).length;
   return (
@@ -42,7 +42,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
           const cancelled = generation.status === 'cancelled';
           const previewPending = isPreviewPending(generation);
           const agentGeneration = isAgentGeneration(generation.endpoint);
-          const canOpen = active || generation.status === 'completed';
+          const canOpen = active || generation.status === 'completed' || generation.isUnverifiedDraft;
           const title = generation.name || generation.prompt || 'Image reference';
           const openModel = () => {
             posthog.capture('landing_generation_opened', { generation_id: generation.id, status: generation.status });
@@ -102,7 +102,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 {active && <div className="relative z-20 w-fit"><CancelGenerationButton generationId={generation.id} onCancelled={() => onCancelled?.(generation.id)} /></div>}
                 {(failed || cancelled) && generation.endpoint === 'novaToBricks' && !inProcessAgent(generation.buildingAgent) && onResumed &&
                   <div className="relative z-20 w-fit"><ResumeNovaButton generationId={generation.id} onResumed={id => onResumed(generation.id, id)} /></div>}
-                {generation.status === 'completed' && <button type="button"
+                {(generation.status === 'completed' || generation.isUnverifiedDraft) && <button type="button"
                   className="generation-view-model-pulse relative z-20 mt-3 min-h-10 w-full rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f44336] focus-visible:ring-offset-2"
                   onClick={openModel}>View model</button>}
               </div>

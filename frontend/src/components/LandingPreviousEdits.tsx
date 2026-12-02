@@ -25,7 +25,7 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
     return () => { active = false; };
   }, [anchor, token]);
 
-  const current = edits.find(edit => !edit.is_fork_source && edit.status === 'completed');
+  const current = edits.find(edit => !edit.is_fork_source && (edit.status === 'completed' || edit.is_unverified_draft));
   if (!edits.some(edit => edit.id === id)) return null;
 
   const finishAction = (confirmed: ModelVersionAction, nextId: string | null) => {
@@ -75,7 +75,7 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
               </span>
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
-              <button type="button" className={rowAction} aria-label={edit.is_fork_source ? 'View original model' : `View version ${edit.version}`} disabled={busy || !completed}
+              <button type="button" className={rowAction} aria-label={edit.is_fork_source ? 'View original model' : `View version ${edit.version}`} disabled={busy || (!completed && !edit.is_unverified_draft)}
                 onClick={() => {
                   dialog.current?.close();
                   if (viewing) return;

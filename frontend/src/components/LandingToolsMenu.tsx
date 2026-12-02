@@ -88,7 +88,7 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
       let content = model.content;
       if (format === 'ldraw' || format === 'io') {
         const generation = model.generation;
-        if (isAllPartsAgentEndpoint(generation.endpoint)) {
+        if (isAllPartsAgentEndpoint(generation.endpoint) && !generation.is_unverified_draft) {
           content = await NovaToBricksApiService.instructions(generation.generation_id);
         } else if (generation.ldr_content?.trim()) {
           content = generation.ldr_content;

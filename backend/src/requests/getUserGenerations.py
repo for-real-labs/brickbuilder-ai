@@ -6,6 +6,7 @@ from fastapi import HTTPException, Request
 
 from ..utils.database import execute_query
 from ..utils.generation_mode import GenerationMode, generation_mode
+from ..utils.pip_drafts import is_pip_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_api_call, track_error
 
@@ -46,6 +47,7 @@ class GenerationWithOrder(BaseModel):
     created_at: str
     status: str
     error_message: Optional[str] = None
+    is_unverified_draft: bool = False
     ldr_url: Optional[str] = None
     xyzrgb_url: Optional[str] = None
     parts_list_csv_url: Optional[str] = None  # Parts list CSV URL
@@ -212,6 +214,7 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 created_at=gen.get("created_at", ""),
                 status=gen.get("status", ""),
                 error_message=gen.get("error_message"),
+                is_unverified_draft=is_pip_draft(gen),
                 ldr_url=gen.get("ldr_url"),
                 xyzrgb_url=gen.get("xyzrgb_url"),
                 parts_list_csv_url=gen.get("parts_list_csv_url"),

@@ -173,7 +173,7 @@ export const GenerationCard: React.FC<{
   
   const isProcessing = isGenerationActive(g.status);
   const completedGenerationId = isProcessing ? g.previous_completed_generation_id : null;
-  const canView = (!isProcessing && g.status !== 'failed') || Boolean(completedGenerationId);
+  const canView = (!isProcessing && (g.status !== 'failed' || g.is_unverified_draft)) || Boolean(completedGenerationId);
   const previewImage = completedGenerationId ? g.previous_completed_preview_image_url : g.preview_image_url;
   const handleView = () => {
     const viewedGenerationId = completedGenerationId || g.id;
@@ -212,7 +212,7 @@ export const GenerationCard: React.FC<{
     }
   };
 
-  const newestCompleted = edits.find(edit => !edit.is_fork_source && edit.status === 'completed');
+  const latestUsable = edits.find(edit => !edit.is_fork_source && (edit.status === 'completed' || edit.is_unverified_draft));
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow transition-shadow">
@@ -284,7 +284,7 @@ export const GenerationCard: React.FC<{
               </span>
             ) : g.status === 'failed' ? (
               <div className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 h-9 text-xs text-red-600">
-                <span>Generation failed</span>
+                <span>{g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
               </div>
             ) : null}
             {canView && (
@@ -365,19 +365,18 @@ export const GenerationCard: React.FC<{
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {edit.status === 'completed' ? (
+                        {(edit.status === 'completed' || edit.is_unverified_draft) && (
                           <button type="button" onClick={() => navigate(getGeneratedModelPath(edit.id, true), edit.is_fork_source ? { state: { forkHistoryId: g.id } } : undefined)}
                             className={versionActionClass}>
                             <Eye className="h-3.5 w-3.5" /> View Model
                           </button>
-                        ) : (
-                          <span className={`shrink-0 rounded px-2 py-1 text-[10px] font-medium ${
+                        )}
+                        {edit.status !== 'completed' && <span className={`shrink-0 rounded px-2 py-1 text-[10px] font-medium ${
                             edit.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
                           }`}>
                             {edit.status}
-                          </span>
-                        )}
-                        {onModelsChanged && !edit.is_fork_source && edit.status === 'completed' && newestCompleted && edit.version < newestCompleted.version && (
+                          </span>}
+                        {onModelsChanged && !edit.is_fork_source && edit.status === 'completed' && latestUsable && edit.version < latestUsable.version && (
                           <button type="button" className={versionActionClass} disabled={Boolean(versionAction) || isProcessing}
                             aria-haspopup="dialog" onClick={() => setVersionAction({ id: edit.id, kind: 'restore', version: edit.version })}>
                             <RotateCcw size={14} aria-hidden="true" /> Restore this version

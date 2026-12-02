@@ -1740,3 +1740,47 @@ it('lets fork owners view the original and return to their edits without managin
     expect(query.state).toBeUndefined();
   } finally { history.mockRestore(); }
 });
+
+it('opens a failed Pip revision with a dismissible refund notice and restores its prior version', async () => {
+  query.value = 'id=pip-draft&exact=1';
+  const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id =>
+    id === 'pip-draft' ? { ...generation(id, 'pipModelCall'), status: 'failed', is_unverified_draft: true,
+      credits_returned: true, ldr_content: 'draft ldr', mpd_url: null } : generation(id));
+  const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
+  const revisions = [
+    { id: 'pip-draft', version: 2, status: 'failed', is_unverified_draft: true },
+    { id: 'verified', version: 1, status: 'completed' },
+  ].map(row => ({ ...row, generation_id: 'model', user_id: 'builder', prompt: row.id, created_at: '2026-11-04T00:00:00Z' }));
+  const versions = vi.spyOn(GetGenerationsByImageApiService, 'getGenerationsByImage')
+    .mockResolvedValue({ generations: revisions, total_count: revisions.length });
+  const restore = vi.spyOn(GetGenerationsByImageApiService, 'restoreVersion').mockResolvedValue('restored');
+  const click = (label: string) => act(async () => [...container.querySelectorAll('button')]
+    .find(button => button.textContent?.trim() === label)!.click());
+  try {
+    await act(async () => root.render(<LandingPage />));
+    expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('draft geometry');
+    const notice = container.querySelector<HTMLDialogElement>('.pip-draft-notice')!;
+    expect(notice.open).toBe(true);
+    expect(notice.textContent).toContain('Pip had trouble constructing your model.');
+    expect(notice.textContent).toContain('Your credits have been returned.');
+    await click('Close');
+    expect(notice.open).toBe(false);
+    expect(container.querySelector('.landing-unverified-badge')?.textContent).toBe('Unverified build');
+    expect(container.querySelector('[aria-label="Describe changes to your model"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Show instructions');
+    expect(container.textContent).not.toContain('Post to Community');
+    expect(container.textContent).not.toContain('Order my kit');
+
+    await click('Previous edits');
+    const viewDraft = container.querySelector<HTMLButtonElement>('button[aria-label="View version 2"]')!;
+    expect(viewDraft.disabled).toBe(false);
+    const previous = container.querySelector<HTMLButtonElement>('button[aria-label="Restore version 1"]')!;
+    expect(previous.disabled).toBe(false);
+    await act(async () => previous.click());
+    await click('Restore version');
+    expect(restore).toHaveBeenCalledWith('verified', expect.any(String), undefined);
+    expect(query.value).toBe('id=restored&exact=1');
+  } finally {
+    [get, convert, versions, restore].forEach(mock => mock.mockRestore());
+  }
+});

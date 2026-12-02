@@ -32,6 +32,8 @@ export interface GetGenerationResponse {
   endpoint?: string;
   building_agent?: InProcessAgent | null;
   orderable?: boolean;
+  is_unverified_draft?: boolean;
+  credits_returned?: boolean;
   max_parts?: number | null;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
