@@ -311,11 +311,10 @@ def test_a_build_runs_without_examples_when_none_is_found_or_none_was_asked_for(
     ("", "Small fire station with a garage", 2),
     ("Make it red", "Small fire station with a garage", 2),
     ("Build a station", None, 2),
-    ("a cicada", "insect dragonfly hinged wings segmented body round eyes", 0),
-    ("a cicada", None, 0),
+    ("Build a station", None, 0),
 ])
-def test_pip_uses_text_and_photos_to_expand_example_search_with_fallback(tmp_path, monkeypatch, prompt,
-                                                                     description, photo_count):
+def test_reference_photos_supply_example_search_terms_and_builds_survive_caption_failure(tmp_path, monkeypatch,
+                                                                                       prompt, description, photo_count):
     monkeypatch.setattr(app, "ExampleFinder", StubFinder)
     pictures = [tmp_path / f"reference-{index}.png" for index in range(photo_count)]
     for picture in pictures:
@@ -323,8 +322,10 @@ def test_pip_uses_text_and_photos_to_expand_example_search_with_fallback(tmp_pat
 
     class Client(FakeClient):
         def send(self, system, tools, messages, **kwargs):
-            if not tools and description is None:
-                raise ProviderError("Timed out")
+            if not tools:
+                assert pictures, "Text-only builds should search using the original prompt"
+                if description is None:
+                    raise ProviderError("Timed out")
             return super().send(system, tools, messages, **kwargs)
 
     completed = [reply(tool_use("build", "c1", code=CABIN, notes="Walls.")),
@@ -336,20 +337,17 @@ def test_pip_uses_text_and_photos_to_expand_example_search_with_fallback(tmp_pat
     bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
     events = []
     result = start_build(prompt or "Build from the reference image", tmp_path / "run",
-                         Options(method="lean-v2", examples=True, example_query=prompt, expand_example_query=True),
+                         Options(method="lean-v2", examples=True, example_query=prompt, image_example_query=True),
                          references=pictures, client=client, workbench=bench, on_event=lambda kind, data: events.append((kind, data)))
     assert result.status == "published"
     assert StubFinder.asked == f"{prompt} {description or ''}".strip()
     assert "# Example builds" in client.requests[-1]["system"]
-    query_calls = [data for kind, data in events if kind == "example_query"]
-    assert len(query_calls) == int(description is not None)
+    caption_calls = [data for kind, data in events if kind == "example_query"]
+    assert len(caption_calls) == int(description is not None)
     if description is not None:
-        query_content = client.requests[0]["messages"][0]["content"]
-        image_blocks = [block for block in query_content if block["type"] == "image"]
-        assert len(image_blocks) == photo_count and all(block["source"]["type"] == "base64" for block in image_blocks)
-        assert [block["text"] for block in query_content if block["type"] == "text"] == (
-            [f"Build request: {prompt}"] if prompt else [])
-        assert query_calls[0]["usage"]["purpose"] == "example query"
+        image_blocks = [block for block in client.requests[0]["messages"][0]["content"] if block["type"] == "image"]
+        assert len(image_blocks) == 2 and all(block["source"]["type"] == "base64" for block in image_blocks)
+        assert caption_calls[0]["usage"]["purpose"] == "image example query"
 
 
 # ----- importing official sets ----------------------------------------------

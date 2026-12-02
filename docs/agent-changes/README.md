@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-01 | Pip agent | [Restore prompts and example search from before the Nov 29 update](2026-12-01-pip-agent-revert-design-planning.md) |
 | 2026-11-29 | Pip agent | [Plan defining movements before building](2026-11-29-pip-agent-moving-joints.md) |
 | 2026-11-29 | Pip agent | [Expand short requests before example search](2026-11-29-pip-agent-example-query-expansion.md) |
 | 2026-11-29 | Pip agent | [Choose parts for defining features before building](2026-11-29-pip-agent-feature-part-selection.md) |
