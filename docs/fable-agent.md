@@ -157,8 +157,9 @@ It needs:
 Useful options: `--method thorough|thorough-v2|lean|lean-v2`, `--model claude-fable-5-2`, `--max-parts
 1500`, `--catalog other.csv`, and `--all-parts` to lift the supplier restriction.
 `--effort`, `--budget` (USD) and `--max-steps` default to the method's own values:
-high, $8 and 60 turns for thorough; medium, $2 and 8 rounds for lean. The v2 methods
-use the limits of their first versions.
+Thorough and thorough v2 use high effort, an $8 budget, and up to 60 turns.
+Lean and lean v2 (Pip) use medium effort and a $2 budget. Lean allows up to
+8 rounds and Pip allows up to 12.
 
 `--examples` (v2 methods) shows the model the example builds closest to the request
 first; see [Example builds](#example-builds).
