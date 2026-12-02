@@ -104,6 +104,35 @@ def test_restore_validates_owner_and_keeps_geometry_type_and_version_order(db):
         db.execute("update generations set restored_from_id = %s where id = %s", (other, restored[0]))
 
 
+def test_restore_verified_version_after_a_failed_pip_draft(db):
+    root = insert(db)
+    migrate(db)
+    db.execute(REMOVE_SOURCE)
+    db.execute("""alter table generations add column ldr_url text default 'geometry',
+        add column mode text, add column model_used_3d text, add column error_message text""")
+    db.execute(RESTORE)
+    db.execute("alter table generations add column notification_seen boolean not null default false")
+    db.execute(DELETE)
+    db.execute((Path(__file__).resolve().parents[2]
+                / "supabase/migrations/20261201000000_restore_before_failed_pip_draft.sql").read_text())
+
+    draft = db.execute("""insert into generations (id, generation_id, user_id, endpoint, status, model_used_3d)
+        values (%s, %s, 'owner', 'pipModelCall', 'failed', 'pip-agent') returning id""",
+        (uuid4(), root)).fetchone()[0]
+
+    def restore():
+        return db.execute("""insert into generations (id, generation_id, user_id, endpoint, restored_from_id)
+            values (%s, %s, 'owner', 'updateModel', %s) returning status, version, restored_from_id""",
+            (uuid4(), root, root)).fetchone()
+
+    with pytest.raises(psycopg.errors.RaiseException, match="BB_RESTORE_NOT_OLDER"):
+        restore()
+    from src.utils.pip_drafts import DRAFT_ERROR
+    db.execute("update generations set error_message = %s where id = %s", (DRAFT_ERROR, draft))
+    assert restore() == ("completed", 3, root)
+    assert db.execute("select status from generations where id = %s", (draft,)).fetchone() == ("failed",)
+
+
 def test_model_deletion_is_private_atomic_and_preserves_versions_and_orders(db):
     root = insert(db, date="2026-09-01", community=True)
     latest = insert(db, parent=root, date="2026-09-02", community=True)

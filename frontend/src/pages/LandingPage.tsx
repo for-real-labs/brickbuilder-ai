@@ -402,7 +402,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const visitGenerationIds = new Set(buddyChat.turns.map(turn => turn.generationId));
   const displayedGenerations = generations.filter(row => ldrawLanding || row.id === landingModel.targetId || visitGenerationIds.has(row.id))
     .map(row => row.id === landingModel.model?.generation.generation_id
-    ? { ...row, status: 'completed', previewWaitUntil: undefined } : row);
+    ? { ...row, status: landingModel.model.generation.status, isUnverifiedDraft: landingModel.model.generation.is_unverified_draft, previewWaitUntil: undefined } : row);
   const [generationError, setGenerationError] = useState<string | null>(null);
 
   const navigate = useNavigate();

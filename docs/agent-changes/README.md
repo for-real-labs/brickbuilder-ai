@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-01 | Pip agent | [Keep unverified drafts available for editing and export](2026-12-01-pip-agent-unverified-drafts.md) |
 | 2026-12-01 | Pip agent | [Allow up to 12 build and edit rounds](2026-12-01-pip-agent-twelve-rounds.md) |
 | 2026-12-01 | Pip agent | [Restore prompts and example search from before the Nov 29 update](2026-12-01-pip-agent-revert-design-planning.md) |
 | 2026-11-29 | Pip agent | [Plan defining movements before building](2026-11-29-pip-agent-moving-joints.md) |

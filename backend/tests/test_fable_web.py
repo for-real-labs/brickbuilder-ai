@@ -13,11 +13,13 @@ from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from src.api import app, building_agents, get_user_with_optional_auth
 from src.requests import fableToBricks as fable
+from src.requests import getGeneration as model_read
 from src.requests import novaToBricks as nova
 from src.utils.build_design_guidance import guided_build_prompt
 from src.utils.building_agents import (FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, PIP_MODELS, RETIRED_AGENTS,
                                        in_process_agent)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
+from src.utils.pip_drafts import DRAFT_ERROR
 
 from fable_agent_support import CABIN, FakeClient, FakeRenderer, InlineRunner, World, reply, tool_use
 
@@ -409,6 +411,59 @@ def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_sour
     with pytest.raises(HTTPException) as refused:
         asyncio.run(nova.get_nova_source("generation", owner))
     assert refused.value.status_code == 404 and download.call_count == 1
+
+
+@pytest.mark.parametrize("personal_billing", [False, True])
+def test_failed_pip_draft_can_be_opened_and_edited_only_by_its_owner(tmp_path, monkeypatch, personal_billing):
+    model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    (tmp_path / "model.ldr").write_text(model)
+    row = {"id": "draft", "generation_id": "model", "status": "failed", "endpoint": "pipModelCall",
+           "model_used_3d": PIP_AGENT, "user_id": ACCOUNT["user_id"], "user_type": "authenticated",
+           "error_message": DRAFT_ERROR, "personal_billing": personal_billing}
+    bucket = Mock()
+    bucket.download.return_value = fable._draft_archive(tmp_path)
+    storage = SimpleNamespace(
+        get_generation=AsyncMock(return_value=row), create_generation=AsyncMock(return_value="next"),
+        client=SimpleNamespace(storage=SimpleNamespace(from_=Mock(return_value=bucket)), table=Mock()),
+    )
+    for module in (model_read, fable, nova):
+        monkeypatch.setattr(module, "generation_storage", storage)
+    refund = AsyncMock(return_value=SimpleNamespace(data=[{"id": 1}]))
+    monkeypatch.setattr(model_read, "execute_query", refund)
+    request = model_read.GetGenerationRequest(generation_id="draft")
+    edit = nova.PipModelCallRequest(prompt="Repair the draft", generation_id="draft")
+    outsider = {**ACCOUNT, "user_id": "another-builder"}
+
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(model_read.get_generation(request, outsider))
+    assert refused.value.status_code == 404
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(nova.nova_to_bricks(edit, outsider))
+    assert refused.value.status_code == 404
+    bucket.download.assert_not_called()
+
+    viewed = asyncio.run(model_read.get_generation(request, ACCOUNT))
+    assert viewed.status == "failed" and viewed.is_unverified_draft and not viewed.orderable
+    assert viewed.ldr_content == model
+    assert viewed.credits_returned == (not personal_billing)
+    assert refund.await_count == int(not personal_billing)
+
+    jobs = []
+
+    async def no_work():
+        pass
+
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or no_work())
+    monkeypatch.setattr(fable, "start_generation_task", lambda generation_id, work: work.close())
+    result = asyncio.run(nova.nova_to_bricks(edit, ACCOUNT))
+    assert result.generation_id == "next"
+    assert storage.create_generation.await_args.kwargs["edit_generation_id"] == "draft"
+    assert "place_ldu('3001', 4" in jobs[0][5].script
+
+    (tmp_path / "model.ldr").unlink()
+    bucket.download.return_value = fable._draft_archive(tmp_path)
+    no_model = asyncio.run(model_read.get_generation(request, ACCOUNT))
+    assert no_model.status == "failed" and not no_model.is_unverified_draft and no_model.ldr_content is None
 
 
 def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):

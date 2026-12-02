@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
 import posthog from 'posthog-js';
 import type { LandingModel } from '../hooks/useLandingModel';
 import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
 import { LandingModelOrdering } from './LandingModelOrdering';
 import { LandingPreviousEdits } from './LandingPreviousEdits';
 import { LandingCommunityAction } from './LandingCommunityAction';
+import { PipDraftNotice } from './PipDraftNotice';
 import { ModelShareMenu } from './ModelShareMenu';
 import { SaveModelButton } from './SaveModelButton';
 import { GenerationTitle } from './GenerationTitle';
@@ -62,6 +63,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
 }) {
   const generation = model?.generation;
   const generationId = generation?.generation_id;
+  const unverified = Boolean(generation?.is_unverified_draft);
   const transfer = useLocalModelTransfer(generationId);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedInstructionsId = searchParams.get('instructions') === '1' ? searchParams.get('id') : null;
@@ -85,7 +87,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
   const backButton = useRef<HTMLButtonElement>(null);
   const focusMobileBack = useCallback((button: HTMLButtonElement | null) => button?.focus({ preventScroll: true }), []);
   const collapseRef = useRef<(source: ViewerCollapseSource) => void>(() => {});
-  const showingInstructions = !editFocused && featureAccess === 'allowed' && !pendingEdit && generationId === requestedInstructionsId;
+  const showingInstructions = !unverified && !editFocused && featureAccess === 'allowed' && !pendingEdit && generationId === requestedInstructionsId;
   const loadingInstructions = !model && loadingModelLink && Boolean(requestedInstructionsId) && featureAccess === 'allowed';
   const [linkAttempt, setLinkAttempt] = useState(0);
   const [linkTimedOut, setLinkTimedOut] = useState(false);
@@ -135,16 +137,16 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     setInstructionUrl(step);
   }, [generationId, showingInstructions, setInstructionUrl]);
   useEffect(() => {
-    if (generation && requestedInstructionsId === generation.generation_id && featureAccess !== 'allowed'
+    if (!unverified && generation && requestedInstructionsId === generation.generation_id && featureAccess !== 'allowed'
       && featureAccess !== 'loading' && promptedInstructions.current !== generation.generation_id) {
       promptedInstructions.current = generation.generation_id;
       requireFeature('instructions', 'instructions_link', generation.generation_id);
     }
-  }, [generation?.generation_id, requestedInstructionsId, featureAccess, requireFeature]);
+  }, [generation?.generation_id, requestedInstructionsId, featureAccess, requireFeature, unverified]);
   useEffect(() => {
     if (!expanded) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && (!mobile || !event.defaultPrevented) && !document.querySelector('.landing-community-dialog[open], .landing-previous-edits-dialog[open]')) { event.preventDefault(); collapseRef.current('escape'); }
+      if (event.key === 'Escape' && (!mobile || !event.defaultPrevented) && !document.querySelector('.landing-community-dialog[open], .landing-previous-edits-dialog[open], .pip-draft-notice[open]')) { event.preventDefault(); collapseRef.current('escape'); }
     };
     document.addEventListener('keydown', onKeyDown);
     if (!mobileInstructions) backButton.current?.focus();
@@ -187,9 +189,9 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
       element.removeEventListener('wheel', preventPageScroll);
     };
   }, [generation?.generation_id]);
-  const orderable = generation?.endpoint === 'uploadLdraw' ? Boolean(onConvertKit) : generation?.orderable !== false;
+  const orderable = !unverified && (generation?.endpoint === 'uploadLdraw' ? Boolean(onConvertKit) : generation?.orderable !== false);
   useEffect(() => {
-    if (!generation || readyId !== generation.generation_id || busy) return;
+    if (unverified || !generation || readyId !== generation.generation_id || busy) return;
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout>;
     const acknowledge = async () => {
@@ -198,7 +200,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     };
     void acknowledge();
     return () => { cancelled = true; clearTimeout(retry); };
-  }, [generation?.generation_id, readyId, busy, markViewed]);
+  }, [generation?.generation_id, readyId, busy, markViewed, unverified]);
   const mobileBackButton = mobileInstructions ? <button ref={focusMobileBack} type="button" className="instructions-mobile-back"
     onClick={() => collapse('back_button')}>
     <ChevronLeft size={18} aria-hidden="true" />Back
@@ -228,6 +230,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     {!model && building && !loadingInstructions && <section className="landing-generation-workspace" aria-label="Build progress workspace">
       <LdrawGenerationAnimation />
     </section>}
+    {unverified && generationId && !pendingEdit && <PipDraftNotice key={generationId} id={generationId} creditsReturned={generation?.credits_returned} />}
     {model && generation && <div className={`landing-model-layout${orderable ? ' landing-model-layout--orderable' : ''}`}>
     <dialog open className="landing-model-panel"
       data-expanded={expanded} data-view={showingInstructions ? 'instructions' : 'model'}
@@ -257,7 +260,10 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
               </div>}
           </>}
         </div>
-        {!transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
+        {unverified && !pendingEdit && <span className="landing-unverified-badge">
+          <AlertTriangle size={14} aria-hidden="true" />Unverified build
+        </span>}
+        {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
         {!editFocused && !pendingEdit && <div className="landing-model-toolbar">
           <div className="landing-view-controls">
@@ -291,12 +297,12 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </button>
           </div>
         </div>}
-        {!editFocused && !pendingEdit && !busy && !showingInstructions && generation.endpoint !== 'uploadLdraw' && <div className="landing-model-share landing-model-share-overlay">
+        {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && generation.endpoint !== 'uploadLdraw' && <div className="landing-model-share landing-model-share-overlay">
             <ModelShareMenu generationId={generation.generation_id} modelName={generation.name || generation.prompt || 'My model'} placement="above" />
           </div>}
       </section>
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
-          {!showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
+          {!unverified && !showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
             aria-controls={stageId} onClick={() => {
               if (!requireFeature('instructions', 'viewer_footer', generation.generation_id)) return;
               posthog.capture('landing_model_instructions_clicked', {
@@ -313,7 +319,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
             <span>Show instructions</span>
             {featureAccess !== 'allowed' && <PaidFeatureLock />}
           </button>}
-          {transfer.local && !showingInstructions && <button type="button" className="landing-action-button"
+          {!unverified && transfer.local && !showingInstructions && <button type="button" className="landing-action-button"
             disabled={busy || Boolean(transfer.pending)}
             onClick={() => void transfer.openHostedModel('view', generation.name || 'Local brick model', generation.ldr_content)}>
             <ExternalLink size={16} aria-hidden="true" />
@@ -321,7 +327,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </button>}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
             historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} />}
-          {!historyId && generation.endpoint !== 'uploadLdraw' && <LandingCommunityAction
+          {!unverified && !historyId && generation.endpoint !== 'uploadLdraw' && <LandingCommunityAction
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}
       </div>}

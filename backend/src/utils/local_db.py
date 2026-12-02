@@ -554,8 +554,13 @@ def _create_local_generation_versions(conn) -> None:
                     IF NOT EXISTS (
                         SELECT 1 FROM generations WHERE doc->>'generation_id' = model_id
                           AND doc->>'user_id' = new.doc->>'user_id' AND doc->>'user_type' = new.doc->>'user_type'
-                          AND doc->>'status' = 'completed' AND doc->>'deleted_at' IS NULL
+                          AND doc->>'deleted_at' IS NULL
                           AND (doc->>'version')::integer > (source->>'version')::integer
+                          AND (doc->>'status' = 'completed' OR (
+                            doc->>'status' = 'failed'
+                            AND doc->>'model_used_3d' IN ('pip-agent', 'fable-lean-v2-gpt-6.2-sol')
+                            AND doc->>'error_message' = 'Fable could not finish a model that passes its checks. Download the unverified draft and its failed checks.'
+                          ))
                     ) THEN RAISE EXCEPTION 'BB_RESTORE_NOT_OLDER'; END IF;
                     new.doc := new.doc || jsonb_build_object('endpoint', source->'endpoint',
                         'restored_from_id', coalesce(source->>'restored_from_id', source->>'id'));

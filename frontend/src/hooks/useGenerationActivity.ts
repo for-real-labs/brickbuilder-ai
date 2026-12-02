@@ -16,6 +16,7 @@ export interface GenerationActivity {
   durationSeconds?: number | null;
   imageUrl?: string;
   errorMessage?: string;
+  isUnverifiedDraft?: boolean;
   previewWaitUntil?: number;
 }
 
@@ -36,7 +37,7 @@ function restoreDismissed(owner: string): Set<string> {
   } catch { return new Set(); }
 }
 const keepActivity = (row: GenerationActivity) => isGenerationActive(row.status) || isPreviewPending(row)
-  || (row.endpoint === 'novaToBricks' && !inProcessAgent(row.buildingAgent) && ['failed', 'cancelled'].includes(row.status));
+  || row.isUnverifiedDraft || (row.endpoint === 'novaToBricks' && !inProcessAgent(row.buildingAgent) && ['failed', 'cancelled'].includes(row.status));
 
 function restore(owner: string): GenerationActivity[] {
   try {
@@ -131,6 +132,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
             previewWaitUntil,
             imageUrl: status.preview_image_url || status.processed_image_url || status.external_image_url || row.imageUrl,
             buildingAgent: status.building_agent ?? row.buildingAgent,
+            isUnverifiedDraft: status.is_unverified_draft,
             errorMessage: status.error_message || undefined };
         }));
         if (signal.aborted) return;
@@ -141,6 +143,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
           createdAt: row.created_at || rows.current.find(saved => saved.id === row.id)?.createdAt,
           imageUrl: row.preview_image_url || row.processed_image_url || row.external_image_url,
           errorMessage: row.error_message,
+          isUnverifiedDraft: row.is_unverified_draft,
         }]));
         for (const result of settled) {
           if (result.status === 'fulfilled') updates.set(result.value.id, result.value);

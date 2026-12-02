@@ -196,3 +196,15 @@ it('shows asynchronous 3D export errors and allows retrying', async () => {
   expect(host.querySelector('ul[aria-label="Tools"] > li')?.textContent).toBe('Photo Scanner');
   scannerAuth.user = null;
  });
+
+it('exports the original LDraw of an unverified Pip draft without requesting verified instructions', async () => {
+  const load = vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new Error('No verified instructions'));
+  const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
+  const draft = '0 Unverified LDraw model';
+  mount({ ...model, generation: { ...model.generation, endpoint: 'pipModelCall', status: 'failed',
+    is_unverified_draft: true, ldr_content: draft } });
+  act(() => button('Tools').click()); act(() => button('Export').click());
+  await act(async () => button('Download LDraw').click());
+  expect(download).toHaveBeenCalledWith(draft, 'Castle', 'ldraw');
+  expect(load).not.toHaveBeenCalled();
+});

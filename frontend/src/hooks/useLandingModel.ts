@@ -74,16 +74,16 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
         const generation = await GetGenerationApiService.getGeneration(targetId, signal);
         if (signal.aborted || revision.current !== currentRevision) return;
         setPending(['queued', 'started', 'processing', 'ldr_processing', 'resizing'].includes(generation.status));
-        if (generation.status === 'failed' || generation.status === 'cancelled') {
+        if ((generation.status === 'failed' && !generation.is_unverified_draft) || generation.status === 'cancelled') {
           settled = true;
           polling.stop();
           setBusy(false);
           setError(generation.status === 'cancelled' ? 'This build was cancelled.' : generation.error_message || 'Unable to finish this build.');
           return;
         }
-        if (generation.status !== 'completed') return;
+        if (generation.status !== 'completed' && !generation.is_unverified_draft) return;
         let content: string | undefined;
-        if (generation.mpd_url) {
+        if (generation.mpd_url && !generation.is_unverified_draft) {
           try {
             const response = await fetch(generation.mpd_url, { signal });
             if (response.ok) content = await response.text();

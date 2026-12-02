@@ -4,6 +4,8 @@ from typing import Dict, Optional
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
+from ..utils.database import execute_query
+from ..utils.pip_drafts import is_pip_draft, read_pip_draft
 from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.authorization import require_generation_access
 from ..utils.building_agents import in_process_agent
@@ -24,6 +26,8 @@ class GetGenerationResponse(BaseModel):
     endpoint: Optional[str] = None
     building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
+    is_unverified_draft: bool = False
+    credits_returned: bool = False
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
     input_type: Optional[str] = None
@@ -35,7 +39,7 @@ class GetGenerationResponse(BaseModel):
     created_at: Optional[str] = None
     generation_duration_seconds: Optional[float] = None
     detail_level: Optional[float] = None
-    ldr_content: Optional[str] = None  # Only available when completed
+    ldr_content: Optional[str] = None  # Completed model or owner-only Pip draft
     mpd_url: Optional[str] = None  # Only available when completed
     glb_url: Optional[str] = None  # Original generated mesh, available when completed
     external_image_url: Optional[str] = None  # Available during processing and completed
@@ -106,6 +110,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous = await generation_storage.get_previous_completed_generation(generation)
             previous_id = previous["id"] if previous else None
 
+        draft_content = await read_pip_draft(generation_storage, request.generation_id) if is_pip_draft(generation) else None
+
         # Build response based on status
         response = GetGenerationResponse(
             max_parts=generation.get("max_parts"),
@@ -114,7 +120,9 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
             building_agent=in_process_agent(generation.get("model_used_3d")),
-            orderable=generation.get("endpoint") != "uploadLdraw",
+            orderable=status != "failed" and generation.get("endpoint") != "uploadLdraw",
+            is_unverified_draft=bool(draft_content),
+            ldr_content=draft_content,
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
             input_type=generation.get("input_type"),
             generation_id=request.generation_id,
@@ -136,7 +144,16 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )
 
-        # Only download and include LDR content when completed
+        if draft_content and generation.get("user_type") == "authenticated" and not generation.get("personal_billing"):
+            try:
+                refund = await execute_query(generation_storage.client.table("billing_credit_history")
+                    .select("id").eq("reference", request.generation_id).eq("user_id", generation["user_id"])
+                    .eq("livemode", generation.get("billing_livemode", True)).eq("kind", "refund").limit(1))
+                response.credits_returned = bool(refund.data)
+            except Exception:
+                logger.warning("Could not verify credit refund for %s", request.generation_id, exc_info=True)
+
+        # Completed geometry uses its existing public storage path.
         if status == "completed" and ldr_url:
             try:
                 ldr_content_bytes = await generation_storage.download_file_from_storage(ldr_url)

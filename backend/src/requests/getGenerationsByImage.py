@@ -4,6 +4,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 from fastapi import HTTPException
 
+from ..utils.pip_drafts import is_pip_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.authorization import require_generation_access
 from ..utils.posthog_client import track_api_call, track_error
@@ -24,6 +25,7 @@ class GenerationInfo(BaseModel):
     user_id: Optional[str] = None
     user_type: Optional[str] = None
     is_fork_source: bool = False
+    is_unverified_draft: bool = False
     prompt: str
     name: Optional[str] = None
     generation_duration_seconds: Optional[float] = None
@@ -99,7 +101,7 @@ async def get_generations_by_image(
             user_type=user_type
         )
         
-        generation_infos = [GenerationInfo(**gen) for gen in generations]
+        generation_infos = [GenerationInfo(**{**gen, "is_unverified_draft": is_pip_draft(gen)}) for gen in generations]
         if generations:
             root = source if source["id"] == source["generation_id"] else await generation_storage.get_generation(
                 source["generation_id"], include_deleted=True)
