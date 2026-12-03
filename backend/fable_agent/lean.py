@@ -96,6 +96,7 @@ class LeanAgent:
         self._recovery = PipRecovery(toolbox) if session.meta["settings"].get("pip_recovery") else None
         self._baseline = None
         self._loaded_placements = None
+        self._showed_first_change = False
         self._reviewed_revision = None
         self._review_feedback = ""
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
@@ -124,6 +125,27 @@ class LeanAgent:
                       local_repair_target]
         elif self._recovery:
             lines.extend(self._recovery.guidance(number))
+        comparison = []
+        if self._baseline is not None:
+            if not local_repair_target:
+                lines.append("For a repeated feature that needs a new construction, trial one representative "
+                             "unit in place first. Record the original attachment points and test both ends. "
+                             "Compare its silhouette and thickness with the request and check assembly order. "
+                             "Estimate the piece count for all copies. Repeat the unit only after it works, "
+                             "then validate the whole model. For a simple edit, change it directly.")
+            built = session.meta.get("built") or {}
+            if not self._showed_first_change and built.get("parts"):
+                delta = EditDelta.compare(self._loaded_placements, placements(session.path(MODEL_FILE)))
+                if delta.geometry_changed():
+                    self._showed_first_change = True
+                    try:
+                        comparison = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds(),
+                                                              views=("front-right",))
+                    except RenderError:
+                        pass  # The current build views below are still available.
+                    if comparison:
+                        lines.append("The before and after detail views show your first construction change. "
+                                     "Inspect the joints and proportions before extending it.")
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -137,7 +159,7 @@ class LeanAgent:
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
         pictures = [session.image_block(session.path(view)) for view in state["views"]]
-        return [*state["brief"], {"type": "text", "text": "\n".join(lines)}, *pictures]
+        return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
     def _with_cache_point(content: list[dict], brief_blocks: int) -> list[dict]:

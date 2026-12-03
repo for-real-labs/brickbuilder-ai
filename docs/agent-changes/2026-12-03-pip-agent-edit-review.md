@@ -4,9 +4,9 @@
 - **Agent** Pip agent (`pip-agent`)
 - **Pull request** [#473](https://github.com/for-real-labs/brickbuilder-ai/pull/473)
 
-Pip compares the selected revision with the repaired candidate. It compares each part, color, position and rotation, including repeated placements. A duplicate fails on both explicit finish and the final round. Failed generations use the existing credit refund path.
+Pip compares the selected revision with the repaired candidate. It compares each part, color, position and rotation, including repeated placements. A duplicate fails on both explicit finish and the final round. Unverified edits use the existing credit refund path. The owner can open the latest viewable candidate in edit history with the existing unverified warning, including when the candidate passed physical checks but missed the requested change.
 
-A separate model call checks the requested feature using the measured difference and matched before-and-after views. Pip can use the reviewer's feedback during the remaining rounds of the same edit. Accepted revisions store the observed change and finish reason. The next edit receives that evidence alongside earlier requests.
+For repeated features, Pip is prompted to trial a single unit at its mounting points, inspect how it looks, and budget the pieces before repeating it. Pip sees a matched before-and-after detail of its first changed construction. The final review checks the requested extent of the edit. A separate model call checks the requested feature using the measured difference and matched before-and-after views. Pip can use the reviewer's feedback during the remaining rounds of the same edit. Accepted revisions store the observed change and finish reason. The next edit receives that evidence alongside earlier requests.
 
 The change addresses edits that previously completed with a copy of the starting model or a superficial change to the requested feature. Automated tests exercise duplicate geometry, reordered exports, repeated parts, recolors, structural edits, reviewer feedback, round limits and the backend failure path.
 

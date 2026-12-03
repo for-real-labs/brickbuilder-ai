@@ -286,13 +286,13 @@ def run_edit(tmp_path, prompt, replies, rounds, script=CABIN):
     return result, client
 
 
-def test_identical_edit_cannot_finish_or_be_saved_by_fallback(tmp_path):
+def test_identical_edit_is_saved_only_as_unverified(tmp_path):
     rebuilt = reply(tool_use("build", code="# renamed only\n" + CABIN, notes="Edited"))
     finish = reply(tool_use("finish", title="Renamed", summary="Done"))
     result, client = run_edit(tmp_path, "Make the walls taller", [rebuilt, finish], 2)
     assert result.status == "failed" and result.published is None
     assert "matches the starting model" in result.reason
-    assert len(client.requests) == 2
+    assert len(client.requests) == 2 and result.rejected == "rejected"
 
 
 @pytest.mark.parametrize("structural, expected", [(True, "failed"), (False, "published")])
@@ -448,3 +448,30 @@ def test_assembly_order_finding_gives_pip_the_unplaced_part(tmp_path, monkeypatc
     assert [tool["name"] for tool in request["tools"]] == ["patch"]
     assert "Check insertion direction" in state_text(request)
     assert "#1 3005 in clip at" in state_text(request)
+
+
+
+def test_failed_last_patch_keeps_the_last_viewable_edit_in_the_draft(tmp_path):
+    taller = reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}]))
+    invalid = reply(tool_use("build", code="this is invalid python ("))
+    result, _ = run_edit(tmp_path, "Add a course", [taller, invalid], 2)
+    assert result.status == "failed" and result.rejected and result.published is None
+    archive = tmp_path / "run" / result.rejected
+    report = json.loads((archive / "verification.json").read_text())
+    assert report["passed"] is False and "revision 2" in report["stopped"]
+    assert sum(line.startswith("1 ") for line in (archive / "model.ldr").read_text().splitlines()) == report["parts"]
+    assert report["parts"] > 0
+
+
+def test_first_changed_section_has_one_matched_detail_before_the_next_action(tmp_path):
+    taller = reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}]))
+    lookup = reply(tool_use("look_up", parts=["3005"]))
+    finish = reply(tool_use("finish", title="Cabin", summary="Raised the walls"))
+    verdict = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="Another brick course"))
+    result, client = run_edit(tmp_path, "Redesign the repeated wall sections", [taller, lookup, finish, verdict], 3)
+    assert result.status == "published"
+    first, trial, following, review = client.requests
+    assert "trial one representative unit" in state_text(first)
+    assert [len(pictures(request)) for request in (first, trial, following, review)] == [3, 5, 3, 4]
+    assert "before and after detail" in state_text(trial)
+    assert "before and after detail" not in state_text(following)

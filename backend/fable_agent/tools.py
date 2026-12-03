@@ -355,6 +355,8 @@ class Toolbox:
         session.path("report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
         session.meta["built"] = {"revision": revision, "ok": report.ok, "parts": report.parts,
                                  "bounds": list(report.bounds), "error": None}
+        if session.meta["settings"].get("verify_edit") and build.placements:
+            session.meta["last_edit_model_revision"] = revision
         if report.ok:
             session.meta["clean_revision"] = revision
         session.save()
@@ -473,14 +475,13 @@ class Toolbox:
                 break
         return "Measured attachment examples (part origins in LDU): " + "; ".join(anchors) if anchors else ""
 
-    def edit_views(self, baseline: Path, bounds: tuple) -> list[dict]:
+    def edit_views(self, baseline: Path, bounds: tuple, views: tuple[str, ...] = ("front-right", "front-left")) -> list[dict]:
         pictures = []
         for label, model in (("Before", baseline), ("After", self._session.path(MODEL_FILE))):
             stem = self._session.unique_file("renders", "comparison", "").name
-            views = self._renderer.render(model, self._session.path("renders"), ["front-right", "front-left"],
-                                          bounds, prefix=stem)
+            rendered = self._renderer.render(model, self._session.path("renders"), views, bounds, prefix=stem)
             pictures.append({"type": "text", "text": label})
-            pictures.extend(self._session.image_block(view.path) for view in views)
+            pictures.extend(self._session.image_block(view.path) for view in rendered)
         return pictures
 
     # ----- publishing ----------------------------------------------------
@@ -528,14 +529,23 @@ class Toolbox:
         return True
 
     def save_rejected(self, reason: str) -> str | None:
-        """Keep the latest build when no revision passed the checks.
-
-        It is not published: the files go to ``rejected/`` with the failed checks beside them, so
-        the customer can still open the model and see what has to be repaired.
-        """
+        """Archive viewable geometry and the reason physical or requested-edit verification failed."""
         session = self._session
-        self._restore()
-        if self._build is None or self._report is None or self._report.ok:
+        edit = session.meta["settings"].get("verify_edit")
+        last_model = session.meta.get("last_edit_model_revision")
+        if edit and last_model and last_model != session.meta["revision"]:
+            # The final script failed or produced no pieces. Recover the latest viewable edit.
+            source = session.path(f"scripts/{last_model:03d}.py").read_text(encoding="utf-8")
+            outcome = self._runner.run(source)
+            if outcome.build is None:
+                return None
+            self._build, self._report = self._checked(outcome.build)
+            reason += f" Showing the last viewable model from revision {last_model}."
+        else:
+            self._restore()
+        if self._build is None or self._report is None or (self._report.ok and not edit):
+            return None
+        if edit and not self._build.placements:
             return None
         target = session.path(REJECTED_DIR)
         target.mkdir(parents=True, exist_ok=True)

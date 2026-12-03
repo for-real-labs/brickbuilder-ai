@@ -823,14 +823,20 @@ def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch,
     request = nova.NovaToBricksRequest(prompt="Change the roof", max_parts=400, building_agent=PIP_AGENT)
     error = asyncio.run(fable._build(gid, request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
                                      fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
-    assert "matches the starting model" in error
+    assert error == DRAFT_ERROR
     storage.update_status.assert_awaited_with(gid, "failed", error)
     assert wallet(db, uid)["monthly_remaining"] == before
     subject, body, incident = alert.await_args.args
     assert subject == "Pip ran out of rounds" and incident == f"pip-round-limit/{gid}"
     assert f"?id={gid}&exact=1" in body and "round limit (1)" in body
     storage.store_model_file.assert_not_awaited()
-    publish.assert_not_awaited()
+    archive = publish.await_args.kwargs
+    assert archive["path"] == f"{gid}/{fable.DRAFT_ARCHIVE}"
+    with zipfile.ZipFile(io.BytesIO(archive["file"])) as draft:
+        assert b"300" in draft.read("model.ldr")
+        verification = json.loads(draft.read("verification.json"))
+    assert verification["ok"] and not verification["passed"]
+    assert "matches the starting model" in verification["stopped"]
 
 
 def test_review_evidence_is_available_on_the_next_owned_edit(monkeypatch):
