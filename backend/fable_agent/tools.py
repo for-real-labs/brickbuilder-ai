@@ -442,6 +442,23 @@ class Toolbox:
         section = modules.most_common(1)[0][0] if modules else ""
         return issue.kind, len(self._report.errors), section
 
+    def local_repair_target(self) -> str:
+        if self._report is None or self._build is None:
+            return ""
+        # The checker lists connected floating groups largest first, even when other errors lead.
+        issue = next((item for item in self._report.errors
+                      if item.kind in {"floating", "separate", "sequence"} and item.placements), None)
+        if issue is None:
+            return ""
+        parts = self._build.placements
+        locations = [f"#{i} {parts[i].part} in {parts[i].module} at {parts[i].position}"
+                     for i in issue.placements[:3]]
+        instruction = ("Work on the reported unplaced pieces and their immediate mounting points. "
+                       "Check insertion direction and whether a subassembly can be attached before closing it in."
+                       if issue.kind == "sequence" else
+                       "Reconnect the flagged section to the supported model. Patch the loose group or its mating support.")
+        return instruction + "\n" + issue.message + " Part origins in LDU: " + "; ".join(locations)
+
     def section_anchors(self, section: str) -> str:
         if not section or self._report is None or self._build is None:
             return ""

@@ -111,14 +111,18 @@ class LeanAgent:
 
     # ----- one round's request -------------------------------------------
 
-    def _request(self, number: int) -> list[dict]:
+    def _request(self, number: int, local_repair_target: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
         left = self._max_rounds - number
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
                                                     "otherwise make the build error-free.")]
-        if self._recovery:
+        if local_repair_target:
+            lines += ["Use this round only to repair the section below. Preserve the rest of the build "
+                      "and recheck the result.",
+                      local_repair_target]
+        elif self._recovery:
             lines.extend(self._recovery.guidance(number))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
@@ -287,11 +291,17 @@ class LeanAgent:
         session.save()
         reason = "round limit reached"
         rounds = 0
+        last_focus = ""
         while rounds < self._max_rounds:
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
                 break
-            request = self._request(rounds + 1)
+            # Give a new finding an immediate patch. Allow research if the same repair got nowhere.
+            target = self._toolbox.local_repair_target() if self._recovery else ""
+            if target == last_focus:
+                target = ""
+            last_focus = target
+            request = self._request(rounds + 1, target)
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
                 allowance = self._budget.output_allowance(
@@ -302,7 +312,9 @@ class LeanAgent:
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
             tools = session.meta["tools"]
-            if self._recovery and self._recovery.pause_lookups(rounds + 1):
+            if target:
+                tools = [tool for tool in tools if tool["name"] == "patch"]
+            elif self._recovery and self._recovery.pause_lookups:
                 tools = [tool for tool in tools if tool["name"] != "look_up"]
             reply = self._client.send(session.meta["system"], tools,
                                       [{"role": "user", "content": sent}], max_tokens=allowance,

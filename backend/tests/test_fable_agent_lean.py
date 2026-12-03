@@ -351,20 +351,20 @@ def test_design_changes_back_to_the_visible_source_cannot_pass_review(tmp_path):
     assert "matches the starting model" in result.reason
 
 
-def test_lookup_loop_nudges_from_round_five_and_alerts_at_real_exhaustion(tmp_path):
+def test_two_lookups_require_a_model_action_even_early_and_alert_at_real_exhaustion(tmp_path):
     world = World(tmp_path / "world")
     lookup = reply(tool_use("look_up", search="plate"))
-    client = FakeClient([lookup] * 4 + [reply(tool_use("build", code=CABIN)), lookup])
+    client = FakeClient([lookup, lookup, reply(tool_use("build", code=CABIN)), lookup])
     events = []
-    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=6),
+    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=4),
                          workbench=bench(world), client=client, on_event=lambda kind, data: events.append((kind, data)))
     assert result.reason == "round limit reached"
-    assert "consecutive rounds" not in state_text(client.requests[3])
-    assert "consecutive rounds" in state_text(client.requests[4])
+    assert "consecutive rounds" not in state_text(client.requests[1])
+    assert "consecutive rounds" in state_text(client.requests[2])
     assert ["look_up" in {tool["name"] for tool in request["tools"]} for request in client.requests] == [
-        True, True, True, True, False, True]
+        True, True, False, True]
     alerts = [data for kind, data in events if kind == "round_limit"]
-    assert len(alerts) == 1 and alerts[0]["rounds"] == 6 and alerts[0]["actions"] == {"look_up": 5, "build": 1}
+    assert len(alerts) == 1 and alerts[0]["rounds"] == 4 and alerts[0]["actions"] == {"look_up": 3, "build": 1}
 
 
 def test_section_rebuild_nudge_keeps_the_original_measured_attachments():
@@ -394,3 +394,57 @@ def test_pip_oversized_part_lookup_keeps_the_first_batch(tmp_path):
     start_build("Build a cabin", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=2),
                 client=client, workbench=bench(world))
     assert "Inspected the first 12" in state_text(client.requests[1])
+
+
+@pytest.mark.parametrize("load_source", [False, True])
+def test_pip_sends_a_floating_group_directly_to_a_local_patch(tmp_path, load_source):
+    world = World(tmp_path / "world")
+    source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("cable")\nplace("3005", 4, 0, 9, 0)'
+
+    def move(height, new):
+        return reply(tool_use("patch", edits=[{"old": f", {height}, 0)", "new": f", {new}, 0)"}]))
+
+    replies = [] if load_source else [reply(tool_use("build", code=source))]
+    client = FakeClient([*replies, move(8, 7), reply(tool_use("look_up", parts=["3005"])),
+                         move(9, 3), reply(tool_use("finish", title="Bridge", summary="Mounted the cable"))])
+    result = start_build("Connect the cable", tmp_path / "run", Options(method="lean-v2", pip_recovery=True),
+                         workbench=bench(world), script=source if load_source else None, client=client)
+    assert result.status == "published"
+    first, retry, second, clean = client.requests[len(replies):]
+    for request in (first, second):
+        assert [tool["name"] for tool in request["tools"]] == ["patch"]
+        assert "#1 3005 in cable at" in state_text(request)
+    assert any(tool["name"] == "look_up" for tool in retry["tools"])
+    assert any(tool["name"] == "finish" for tool in clean["tools"])
+    assert "Use this round only to repair" not in state_text(clean)
+
+
+def test_piece_limit_does_not_hide_disconnected_section(tmp_path):
+    world = World(tmp_path / "world")
+    bench = Workbench.open({**world.settings(), "max_parts": 1}, runner=InlineRunner(world), renderer=FakeRenderer())
+    source = 'place("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 12, 0)'
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": ", 12, 0)", "new": ", 3, 0)"}]))])
+    start_build("Repair the bridge", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1),
+                workbench=bench, script=source, client=client)
+    request = client.requests[0]
+    assert "exceeds the limit" in state_text(request)
+    assert "#1 3005 in hanger at" in state_text(request)
+    assert [tool["name"] for tool in request["tools"]] == ["patch"]
+
+
+def test_assembly_order_finding_gives_pip_the_unplaced_part(tmp_path, monkeypatch):
+    from fable_agent.sequence import NoSequence, SequencePlanner
+
+    def blocked(*args, **kwargs):
+        raise NoSequence("No connected order seats the remaining studded faces", (1,))
+
+    monkeypatch.setattr(SequencePlanner, "plan", blocked)
+    world = World(tmp_path / "world", assembly=True)
+    script = 'place("3005", 4, 0, 0, 0)\nmodule("clip")\nplace("3005", 4, 0, 3, 0)'
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": '"clip"', "new": '"cable clip"'}]))])
+    start_build("Repair the mounting order", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1),
+                workbench=bench(world), script=script, client=client)
+    request = client.requests[0]
+    assert [tool["name"] for tool in request["tools"]] == ["patch"]
+    assert "Check insertion direction" in state_text(request)
+    assert "#1 3005 in clip at" in state_text(request)

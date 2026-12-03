@@ -555,6 +555,7 @@ def test_free_standing_pieces_are_an_error_because_they_share_no_building_order(
         report = world.checker.check(kit.build)
         assert (kinds(report.errors), kinds(report.warnings)) == ((["separate"], []) if assembly else ([], ["separate"]))
     assert "One connected model is needed" in report.errors[0].message
+    assert report.errors[0].placements == (1,)
     assert "meant to be separate" not in report.errors[0].message
 
 
@@ -803,3 +804,12 @@ def test_a_recessed_backing_plate_can_be_seated_at_the_bench_before_the_mudguard
     neighbors = [set(edges) for edges in mounts.motion]
     order, groups = mounts.arrange([0, 3, 1, 2], neighbors, {0}, 5, lambda *_: set(), lambda _: {})
     assert order == [0, 2, 1, 3] and groups == {1: 3}
+
+
+def test_blocked_stud_order_identifies_only_the_unplaced_parts():
+    from fable_agent.stud_order import BlockedStudPlacement, StudMounts
+
+    mounts = StudMounts(3, [])
+    with pytest.raises(BlockedStudPlacement) as error:
+        mounts.arrange([0, 1, 2], [{1}, {0}, set()], {0}, 5, lambda *_: set(), lambda _: {})
+    assert error.value.remaining == (2,)

@@ -403,4 +403,5 @@ class ModelChecker:
             report.warnings.append(Issue(
                 "separate", f"The model is {len(grounded)} separate free-standing assemblies; the main one has "
                             f"{len(grounded[0])} parts. Others: {sample}. Join them with a shared base or "
-                            "overlapping plates unless they are meant to be separate."))
+                            "overlapping plates unless they are meant to be separate.",
+                            tuple(group[0] for group in grounded[1:4])))
