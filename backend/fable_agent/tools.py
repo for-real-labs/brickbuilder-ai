@@ -448,12 +448,29 @@ class Toolbox:
         section = modules.most_common(1)[0][0] if modules else ""
         return issue.kind, len(self._report.errors), section
 
+    def _local_issue(self):
+        if self._report and self._build:
+            groups = [{"floating", "separate", "sequence"}]
+            if self._session.meta["settings"].get("pip_routing"):
+                groups.append({"fit", "joint", "technic"})
+            for kinds in groups:
+                issue = next((item for item in self._report.errors if item.kind in kinds and item.placements), None)
+                if issue:
+                    return issue
+        return None
+
+    def local_joint(self):
+        issue = self._local_issue()
+        if issue:
+            part = self._build.placements[issue.placements[0]]
+            return issue.kind, part.module, part.position
+        return None
+
     def local_repair_target(self) -> str:
         if self._report is None or self._build is None:
             return ""
         # The checker lists connected floating groups largest first, even when other errors lead.
-        issue = next((item for item in self._report.errors
-                      if item.kind in {"floating", "separate", "sequence"} and item.placements), None)
+        issue = self._local_issue()
         if issue is None:
             return ""
         parts = self._build.placements
@@ -463,6 +480,8 @@ class Toolbox:
                        "Check insertion direction and whether a subassembly can be attached before closing it in."
                        if issue.kind == "sequence" else
                        "Reconnect the flagged section to the supported model. Patch the loose group or its mating support.")
+        if issue.kind in {"joint", "fit", "technic"}:
+            instruction = "Seat the reported joint. Check the mating parts, positions and connector axes."
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
         if self._connectors:
             part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
@@ -536,7 +555,7 @@ class Toolbox:
                      status="draft", script=script, revision=revision)
         return True
 
-    def save_rejected(self, reason: str) -> str | None:
+    def save_rejected(self, reason: str, *, unverified_design: bool = False) -> str | None:
         """Archive viewable geometry and the reason physical or requested-edit verification failed."""
         session = self._session
         edit = session.meta["settings"].get("verify_edit")
@@ -551,7 +570,7 @@ class Toolbox:
             reason += f" Showing the last viewable model from revision {last_model}."
         else:
             self._restore()
-        if self._build is None or self._report is None or (self._report.ok and not edit):
+        if self._build is None or self._report is None or (self._report.ok and not (edit or unverified_design)):
             return None
         if edit and not self._build.placements:
             return None

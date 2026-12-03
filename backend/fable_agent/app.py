@@ -19,6 +19,7 @@ from .examples.retrieval import ExampleFinder
 from .checks import ModelChecker
 from .connectors import ConnectorLibrary, ConnectorReview
 from .ldraw import LDrawLibrary
+from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from .palette import load_palette
 from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
@@ -28,7 +29,7 @@ from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, M
 from .render import LeoCadRenderer, Renderer
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
-from .session import Session
+from .session import MODEL_FILE, Session
 from .shape import ShapeLibrary, default_cache_dir
 from .vehicle import vehicle_kind
 from .tools import THOROUGH_V2_TOOLS, TOOL_DEFINITIONS, Toolbox
@@ -72,6 +73,7 @@ class Options:
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
     image_example_query: bool = False
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
+    pip_routing: str | None = None
     pip_recovery: bool = False
     verify_edit: bool = False
     software_rendering: bool = False
@@ -168,8 +170,10 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
     budget = budget or Budget(Decimal(str(options.budget_usd)), client.model)
     deadline = time.monotonic() + options.max_seconds if options.max_seconds else None
     if options.method in LEAN:
+        mode = session.meta["settings"].get("pip_routing")
+        routing = PipRouting(mode, _client(options, ASTRA, options.effort)) if mode else None
         return LeanAgent(session, client, bench.toolbox(session), budget, max_rounds=options.max_steps,
-                         on_event=on_event, deadline=deadline)
+                         on_event=on_event, deadline=deadline, routing=routing)
     return BuildAgent(session, client, bench.toolbox(session), budget, max_steps=options.max_steps,
                       on_event=on_event, deadline=deadline)
 
@@ -186,13 +190,16 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if not prompt.strip():
         raise ValueError("Describe what to build")
     options = options.resolved(options.method)
+    if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
+                                or options.method != "lean-v2" or not options.pip_recovery):
+        raise ValueError("Pip routing requires Sol with lean-v2 recovery and a supported route.")
     settings = {"ldraw_dir": options.ldraw_dir, "catalog_path": options.catalog_path,
                 "open_palette": options.open_palette, "max_parts": options.max_parts, "effort": options.effort,
                 "method": options.method, "repair": options.method in ASSISTED,
                 "assembly_rules": options.method in ASSISTED,
                 "examples": options.examples and options.method in ASSISTED,
                 "software_rendering": options.software_rendering, "verify_edit": options.verify_edit,
-                "pip_recovery": options.pip_recovery,
+                "pip_recovery": options.pip_recovery, "pip_routing": options.pip_routing,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
     if options.inventory_csv is not None:
@@ -302,4 +309,10 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
     change = f"Change request: {request.strip()}"
     if options.method not in LEAN:
         change += "\n\nUpdate the existing build script, check and render the result, then finish again."
-    return _agent(options, session, client, bench, on_event).run([{"type": "text", "text": change}])
+    agent = _agent(options, session, client, bench, on_event)
+    if settings.get("pip_routing") and session.script and session.path(MODEL_FILE).is_file():
+        # Compare each follow-up to the version actually selected for this request.
+        settings["verify_edit"] = True
+        session.path("edit-source.ldr").write_bytes(session.path(MODEL_FILE).read_bytes())
+        agent.load(session.script)
+    return agent.run([{"type": "text", "text": change}])

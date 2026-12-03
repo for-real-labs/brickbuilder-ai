@@ -198,7 +198,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -473,7 +473,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None):
         entered.set()
         try:
             while True:
@@ -851,3 +851,16 @@ def test_review_evidence_is_available_on_the_next_owned_edit(monkeypatch):
     design = asyncio.run(fable._source_design(source, ACCOUNT))
     assert evidence in fable._change_request("Try a different roof construction", design)
     assert design.source_ldraw == "0 Original roof"
+
+
+def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch):
+    monkeypatch.delenv("PIP_ESCALATION_MODE", raising=False)
+    variant = FABLE_AGENTS[PIP_AGENT]
+    request = nova.NovaToBricksRequest(prompt="Build a cabin", building_agent=PIP_AGENT)
+    assert fable._pip_route(PIP_AGENT, variant, request) == "handoff"
+    monkeypatch.setenv("PIP_ESCALATION_MODE", "finish")
+    assert fable._pip_route(PIP_AGENT, variant, request) == "finish"
+    assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"billing_source": "personal"})) is None
+    assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"agent_model": variant.model})) is None
+    assert fable._pip_route(PIP_AGENT, variant.using("gpt-6.2-astra"), request) is None
+    assert fable._pip_route(AGENT, FABLE_AGENTS[AGENT], request) is None

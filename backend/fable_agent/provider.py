@@ -130,14 +130,15 @@ class Budget:
     def remaining(self) -> Decimal:
         return self.limit - self.spent
 
-    def output_allowance(self, new_input_tokens: int, requested: int, *, carried_context: bool = True) -> int:
+    def output_allowance(self, new_input_tokens: int, requested: int, *, carried_context: bool = True,
+                         model: str | None = None) -> int:
         """Output tokens the next call may use, reserving its whole input at the highest rate.
 
         The input is the conversation so far plus ``new_input_tokens``, or only the latter when the
         caller starts each request afresh (``carried_context=False``).
         """
         context = (self._context_tokens if carried_context else 0) + new_input_tokens
-        rate_in, rate_out, _, rate_write = rates(self.model, context)
+        rate_in, rate_out, _, rate_write = rates(model or self.model, context)
         reserve = Decimal(context) * max(rate_in, rate_write) / Decimal(1_000_000)
         allowance = int(((self.remaining - reserve) * Decimal(1_000_000) / rate_out)
                         .to_integral_value(rounding=ROUND_FLOOR))
@@ -150,10 +151,10 @@ class Budget:
         self.spent += Decimal(cost)
         self.calls.append(call)
 
-    def record(self, reply: ModelReply, *, carried: bool = True) -> Decimal:
+    def record(self, reply: ModelReply, *, carried: bool = True, model: str | None = None) -> Decimal:
         """Charge one call. ``carried=False`` is for a call outside the conversation, whose tokens
         are not sent again with the next one."""
-        served_by = reply.model if reply.model in PRICES else self.model
+        served_by = reply.model if reply.model in PRICES else (model or self.model)
         cost = price_usage(served_by, reply.usage)
         self.spent += cost
         usage = reply.usage

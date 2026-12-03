@@ -1,0 +1,9 @@
+[
+  {
+    "name": "roof",
+    "script": "roof.py",
+    "source": "roof.ldr",
+    "max_parts": 180,
+    "prompt": "I do not like the flat red roof on this cabin. Replace it with a different pitched red roof with two sloping faces and a ridge along its full length. Keep the white walls and base."
+  }
+]

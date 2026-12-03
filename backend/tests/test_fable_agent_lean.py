@@ -492,3 +492,96 @@ def test_measured_connectors_reach_part_lookup_and_the_next_local_repair(tmp_pat
                 workbench=workbench, client=client)
     assert facts in state_text(client.requests[1])
     assert facts in state_text(client.requests[2]).split("Parts you looked up:")[0]
+
+
+def routed_clients(monkeypatch, sol_replies, astra_replies):
+    from dataclasses import replace
+    from fable_agent import app as agent_app
+    from fable_agent.pip_routing import ASTRA, SOL
+
+    sol = FakeClient([replace(r, model=SOL) for r in sol_replies])
+    astra = FakeClient([replace(r, model=ASTRA) for r in astra_replies])
+    sol.model, astra.model = SOL, ASTRA
+    monkeypatch.setattr(agent_app, "_client", lambda options, model, effort: {SOL: sol, ASTRA: astra}[model])
+    return sol, astra
+
+
+def move_joint(action, old, new):
+    return reply(tool_use(action, edits=[{"old": f", {old}, 0)", "new": f", {new}, 0)"}],
+                          notes="Mount the hanger on the open deck stud, then mirror it."))
+
+
+@pytest.mark.parametrize("mode", ["handoff", "finish"])
+def test_same_joint_after_two_targeted_sol_patches_escalates_and_sol_reviews(tmp_path, monkeypatch, mode):
+    from fable_agent.pip_routing import ASTRA, SOL
+    source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 10, 0)'
+    finish = reply(tool_use("finish", title="Bridge", summary="Installed hanger"))
+    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="The hanger is mounted."))
+    sol_actions = [reply(tool_use("build", code=source)), move_joint("patch", 10, 11), move_joint("patch", 11, 10)]
+    if mode == "handoff":
+        sol, astra = routed_clients(monkeypatch, [*sol_actions, finish, review], [move_joint("install_section", 10, 3)])
+    else:
+        sol, astra = routed_clients(monkeypatch, [*sol_actions, review], [move_joint("patch", 10, 3), finish])
+    result = start_build("A bridge with a hanger", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing=mode),
+                         workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published" and result.steps == 5
+    assert [tool["name"] for tool in sol.requests[1]["tools"]] == ["patch"]
+    assert "#1 3005 in hanger at" in state_text(astra.requests[0])
+    assert sol.requests[-1]["tools"][0]["name"] == "review_edit"
+    if mode == "handoff":
+        assert "Installed section and instructions from Astra" in state_text(sol.requests[-2])
+    usage = Session.load(tmp_path / "run").meta["usage"]
+    assert [u["model"] for u in usage] == [SOL, SOL, SOL, ASTRA, SOL if mode == "handoff" else ASTRA, SOL]
+    assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in usage)
+
+
+def test_easy_joint_repair_uses_only_sol(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 10, 0)'
+    sol, astra = routed_clients(monkeypatch, [reply(tool_use("build", code=source)), move_joint("patch", 10, 3),
+                                              reply(tool_use("finish", title="Bridge", summary="Connected"))], [])
+    result = start_build("Build a bridge", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff"),
+                         workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published" and len(sol.requests) == 3 and not astra.requests
+
+
+def test_user_rejection_requires_astra_to_install_changed_geometry_before_handoff(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 3, 0)'
+    ask = reply(tool_use("request_redesign", section="Replace the tower on the existing stud"))
+    remove = reply(tool_use("install_section", edits=[{"old": '\nplace("3005", 4, 0, 3, 0)', "new": ""}],
+                            notes="Ready"))
+    install = reply(tool_use("install_section", edits=[{"old": source.splitlines()[0],
+                            "new": source + '\nplace("3005", 4, 0, 6, 0)'}], notes="New three-course tower"))
+    finish = reply(tool_use("finish", title="Tower", summary="Rebuilt"))
+    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="A taller tower"))
+    sol, astra = routed_clients(monkeypatch, [ask, finish, review], [remove, install])
+    result = start_build("I dislike the tower. Use a different construction.", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff", verify_edit=True),
+                         workbench=bench(World(tmp_path / "world")), script=source)
+    assert result.status == "published" and len(astra.requests) == 2
+    assert "Astra still owns" in state_text(astra.requests[1])
+    assert "New three-course tower" in state_text(sol.requests[1])
+
+
+def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)'
+    taller = source + '\nplace("3005", 4, 0, 3, 0)'
+    finish = reply(tool_use("finish", title="Tower", summary="Finished"))
+    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="Two courses"))
+    sol, astra = routed_clients(monkeypatch, [
+        reply(tool_use("build", code=source)), finish, reply(tool_use("request_redesign", section="Tower")),
+        finish, review,
+    ], [reply(tool_use("install_section", edits=[{"old": source, "new": taller}], notes="Second course on top"))])
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff")
+    folder = tmp_path / "run"
+    workbench = bench(World(tmp_path / "world"))
+    assert start_build("A tower", folder, options, workbench=workbench).status == "published"
+    selected = (folder / "model.ldr").read_bytes()
+    result = continue_build("I dislike the short tower. Rebuild it.", folder, options, workbench=workbench)
+    assert result.status == "published" and len(astra.requests) == 1
+    assert (folder / "edit-source.ldr").read_bytes() == selected != (folder / "model.ldr").read_bytes()
+    assert sol.requests[-1]["tools"][0]["name"] == "review_edit"

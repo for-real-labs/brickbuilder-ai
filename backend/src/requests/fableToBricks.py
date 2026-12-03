@@ -21,6 +21,7 @@ from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
 from fable_agent.ldraw import default_library_dir
 from fable_agent.render import find_leocad
+from fable_agent.pip_routing import ROUTES, SOL
 from fable_agent.runner import SandboxError, script_account
 from fastapi import HTTPException
 from storage3.exceptions import StorageApiError
@@ -66,6 +67,7 @@ _in_flight = 0
 PROGRESS = {
     "search_parts": "Choosing parts", "inspect_part": "Choosing parts", "view_parts": "Choosing parts",
     "look_up": "Choosing parts", "write_script": "Building the model", "build": "Building the model",
+    "request_redesign": "Redesigning the section", "install_section": "Building a replacement section",
     "edit_script": "Improving the model", "patch": "Improving the model",
     "render": "Reviewing the rendered model", "finish": "Saving your model and building instructions",
 }
@@ -173,10 +175,20 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
         raise HTTPException(409, "The saved Fable design is unavailable.") from None
 
 
+def _pip_route(agent_id, variant, request):
+    if (agent_id != PIP_AGENT or variant.model != SOL or request.agent_model is not None
+            or request.billing_source == "personal"):
+        return None
+    mode = os.getenv("PIP_ESCALATION_MODE", "handoff")
+    if mode not in ROUTES:
+        raise ValueError(f"Invalid PIP_ESCALATION_MODE: {mode}")
+    return mode
+
+
 def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
-         pip_run: bool = False, edit_source: str | None = None) -> Built:
+         pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -202,7 +214,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           jev_key=jev_key, image_example_query=image_example_query,
-                          software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run)
+                          software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
+                          pip_routing=pip_routing)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
                              script=script, edit_source=edit_source)
         if result.published is None:
@@ -283,7 +296,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
-                    edit_source=design.source_ldraw if design else None)
+                    edit_source=design.source_ldraw if design else None,
+                    pip_routing=_pip_route(agent_id, variant, request))
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."
