@@ -96,6 +96,7 @@ class Workbench:
     runner: ScriptRunner
     renderer: Renderer
     palette: object
+    connectors: ConnectorLibrary | None = None
 
     @classmethod
     def open(cls, settings: dict, *, runner: ScriptRunner | None = None,
@@ -109,9 +110,10 @@ class Workbench:
                                    bool(settings.get("open_palette")), str(cache),
                                    inventory_csv=settings.get("inventory_csv"))
         # Whether the publication rules apply is fixed when the session starts, like repair.
-        assembly = (AssemblyReview(library, shapes, ConnectorReview(ConnectorLibrary(library.root, cache)),
+        connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
+        assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors),
                                    vehicle=settings.get("vehicle"))
-                    if settings.get("assembly_rules") else None)
+                    if connectors else None)
         if renderer is None:
             if settings.get("software_rendering"):
                 from .software_render import SoftwareRenderer
@@ -122,7 +124,7 @@ class Workbench:
                    ModelChecker(library, shapes, palette, max_parts=int(settings.get("max_parts", 1500)),
                                 assembly=assembly),
                    runner or SubprocessScriptRunner(kit_settings),
-                   renderer, palette)
+                   renderer, palette, connectors)
 
     def toolbox(self, session: Session) -> Toolbox:
         # Whether builds are repaired is fixed when the session starts, so a model is always
@@ -130,7 +132,8 @@ class Workbench:
         repairer = (BuildRepairer(self.library, self.shapes, self.palette, self.finder)
                     if session.meta["settings"].get("repair") else None)
         return Toolbox(session, self.library, self.shapes, self.palette, self.finder, self.checker,
-                       self.runner, self.renderer, repairer)
+                       self.runner, self.renderer, repairer,
+                       connectors=self.connectors if session.meta["settings"].get("pip_recovery") else None)
 
 
 def save_reference(source: Path, session: Session, filename: str = "reference.jpg") -> Path:

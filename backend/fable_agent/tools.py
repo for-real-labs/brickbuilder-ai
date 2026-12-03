@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
+from .connectors import ConnectorLibrary
 from .kit import Build, Placement, to_ldraw
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
@@ -173,8 +174,9 @@ def _text(arguments: dict, key: str, *, limit: int = 400_000, required: bool = T
 class Toolbox:
     def __init__(self, session: Session, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette,
                  finder: PartFinder, checker: ModelChecker, runner: ScriptRunner, renderer: Renderer,
-                 repairer: BuildRepairer | None = None):
+                 repairer: BuildRepairer | None = None, *, connectors: ConnectorLibrary | None = None):
         self._repairer = repairer  # None leaves every build exactly as its script made it
+        self._connectors = connectors
         self._session = session
         self._library = library
         self._shapes = shapes
@@ -284,7 +286,9 @@ class Toolbox:
             lines.append(f"{len(studs)} studs on top at (x,z) from the min corner: {shown}"
                          f"{' ...' if len(studs) > 24 else ''}; stud base height {', '.join(f'{h:g}' for h in heights)} plates.")
         else:
-            lines.append("No studs on top: nothing can attach above it.")
+            lines.append("No studs on top." if self._connectors else "No studs on top: nothing can attach above it.")
+        if self._connectors and (seats := self._connectors.seat_description(part_id)):
+            lines.append(seats)
         if shape.side_studs():
             lines.append(f"{shape.side_studs()} studs point sideways or down (for sideways building).")
         colors = self._palette.colors_for(part_id)
@@ -459,7 +463,11 @@ class Toolbox:
                        "Check insertion direction and whether a subassembly can be attached before closing it in."
                        if issue.kind == "sequence" else
                        "Reconnect the flagged section to the supported model. Patch the loose group or its mating support.")
-        return instruction + "\n" + issue.message + " Part origins in LDU: " + "; ".join(locations)
+        lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
+        if self._connectors:
+            part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
+            lines.extend(filter(None, (self._connectors.seat_description(part) for part in part_ids)))
+        return "\n".join(lines)
 
     def section_anchors(self, section: str) -> str:
         if not section or self._report is None or self._build is None:

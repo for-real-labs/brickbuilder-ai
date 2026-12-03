@@ -475,3 +475,20 @@ def test_first_changed_section_has_one_matched_detail_before_the_next_action(tmp
     assert [len(pictures(request)) for request in (first, trial, following, review)] == [3, 5, 3, 4]
     assert "before and after detail" in state_text(trial)
     assert "before and after detail" not in state_text(following)
+
+
+def test_measured_connectors_reach_part_lookup_and_the_next_local_repair(tmp_path):
+    from unittest.mock import Mock
+
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    facts = "3005 connector locations (part-local LDU): clip at (0, 8, 0), axis (0, 0, 1)"
+    workbench.connectors = Mock()
+    workbench.connectors.seat_description.return_value = facts
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 9, 0)'
+    client = FakeClient([reply(tool_use("look_up", parts=["3005"])), reply(tool_use("build", code=source)),
+                         reply(tool_use("patch", edits=[{"old": ", 9, 0)", "new": ", 3, 0)"}]))])
+    start_build("Build a mounted part", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=3),
+                workbench=workbench, client=client)
+    assert facts in state_text(client.requests[1])
+    assert facts in state_text(client.requests[2]).split("Parts you looked up:")[0]
