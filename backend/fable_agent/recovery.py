@@ -29,13 +29,17 @@ class PipRecovery:
         if not kind:
             self.anchor_note = ""
 
+    def pause_lookups(self, number: int) -> bool:
+        return number >= 5 and self.lookups >= 2
+
     def guidance(self, number: int) -> list[str]:
         if number < 5:
             return []
         lines = []
-        if self.lookups >= 2:
-            lines.append("You have spent consecutive rounds on part searches. Batch any remaining lookup "
-                         "and build or patch a small working version of the requested feature now.")
+        if self.pause_lookups(number):
+            lines.append("You have spent consecutive rounds on part searches. Use the facts you have to build "
+                         "or patch a working version of the feature now, or finish if it meets the request. "
+                         "Part lookup will be available again after this action.")
         elif self.stalled_section is not None:
             lines.append(f"Repeated repairs have stalled in {self.stalled_section or 'the current assembly'}. "
                          "Isolate the smallest failing section. Before removing it, record in your notes each "

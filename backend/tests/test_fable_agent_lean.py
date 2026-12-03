@@ -354,15 +354,17 @@ def test_design_changes_back_to_the_visible_source_cannot_pass_review(tmp_path):
 def test_lookup_loop_nudges_from_round_five_and_alerts_at_real_exhaustion(tmp_path):
     world = World(tmp_path / "world")
     lookup = reply(tool_use("look_up", search="plate"))
-    client = FakeClient([lookup] * 5)
+    client = FakeClient([lookup] * 4 + [reply(tool_use("build", code=CABIN)), lookup])
     events = []
-    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=5),
+    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=6),
                          workbench=bench(world), client=client, on_event=lambda kind, data: events.append((kind, data)))
     assert result.reason == "round limit reached"
     assert "consecutive rounds" not in state_text(client.requests[3])
     assert "consecutive rounds" in state_text(client.requests[4])
+    assert ["look_up" in {tool["name"] for tool in request["tools"]} for request in client.requests] == [
+        True, True, True, True, False, True]
     alerts = [data for kind, data in events if kind == "round_limit"]
-    assert len(alerts) == 1 and alerts[0]["rounds"] == 5 and alerts[0]["actions"] == {"look_up": 5}
+    assert len(alerts) == 1 and alerts[0]["rounds"] == 6 and alerts[0]["actions"] == {"look_up": 5, "build": 1}
 
 
 def test_section_rebuild_nudge_keeps_the_original_measured_attachments():

@@ -301,7 +301,10 @@ class LeanAgent:
                 reason = "AI budget used up"
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
-            reply = self._client.send(session.meta["system"], session.meta["tools"],
+            tools = session.meta["tools"]
+            if self._recovery and self._recovery.pause_lookups(rounds + 1):
+                tools = [tool for tool in tools if tool["name"] != "look_up"]
+            reply = self._client.send(session.meta["system"], tools,
                                       [{"role": "user", "content": sent}], max_tokens=allowance,
                                       on_delta=lambda kind, text: self._emit(kind, {"text": text}))
             rounds += 1
