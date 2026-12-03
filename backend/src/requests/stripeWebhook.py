@@ -15,7 +15,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
-from ..utils import owner_alerts, payment_failure_email
+from ..utils import owner_alerts, payment_failure_email, stripe_accounts
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
@@ -43,37 +43,13 @@ async def stripe_webhook(request: Request, auth_info: dict):
     Follows Stripe's webhook example:
     https://docs.stripe.com/webhooks?lang=python
     """
+    token = None
     try:
-        # Get the endpoint secret from environment based on API_MODE
-        api_mode = os.getenv("API_MODE", "local")
-        if api_mode == "production":
-            endpoint_secret = os.getenv("STRIPE_WEBHOOK_SECRET_LIVE")
-        else:
-            endpoint_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
-        
-        if not endpoint_secret:
-            logger.error("STRIPE_WEBHOOK_SECRET not configured")
-            raise HTTPException(status_code=500, detail="Webhook secret not configured")
-
-        # Get the raw body and signature header
-        payload = await request.body()
-        sig_header = request.headers.get('stripe-signature')
-        
-        event = None
-        
         try:
-            # Verify webhook signature and construct event
-            event = stripe.Webhook.construct_event(
-                payload, sig_header, endpoint_secret
-            )
-        except ValueError as e:
-            # Invalid payload
-            logger.error(f"Invalid payload: {e}")
-            raise HTTPException(status_code=400, detail="Invalid payload")
-        except stripe.error.SignatureVerificationError as e:
-            # Invalid signature
-            logger.error(f'⚠️  Webhook signature verification failed: {e}')
-            raise HTTPException(status_code=400, detail="Invalid signature")
+            account, event = stripe_accounts.verify_webhook(await request.body(), request.headers.get("stripe-signature"))
+        except ValueError:
+            raise HTTPException(400, "Invalid payload") from None
+        token = stripe_accounts.webhook_account.set(account)
 
         # Track the webhook event
         track_api_call(
@@ -178,6 +154,9 @@ async def stripe_webhook(request: Request, auth_info: dict):
             user_id="stripe-system"
         )
         raise HTTPException(status_code=500, detail="Failed to process webhook")
+    finally:
+        if token is not None:
+            stripe_accounts.webhook_account.reset(token)
 
 
 def handle_payment_intent_succeeded(payment_intent):
@@ -202,12 +181,12 @@ async def handle_checkout_session_completed(session):
 
     # Checkout passes its key per request; webhook workers must authenticate
     # independently rather than relying on Stripe's process-wide default.
-    key_name = "STRIPE_SECRET_KEY_LIVE" if os.getenv("API_MODE", "local") == "production" else "STRIPE_SECRET_KEY"
-    stripe_key = os.getenv(key_name)
-    if not stripe_key:
-        logger.error("Stripe secret key not configured for checkout fulfillment")
-        raise HTTPException(status_code=500, detail="Payment configuration is unavailable")
-    
+    account = stripe_accounts.webhook_account.get()
+    try:
+        stripe_key = stripe_accounts.secret_key(account)
+    except HTTPException as error:
+        raise HTTPException(500, "Payment configuration is unavailable") from error
+
     # Retrieve the full session object from Stripe API to ensure we have all properties
     # The webhook event object doesn't always include all session properties like shipping_details
     try:
@@ -284,6 +263,8 @@ async def handle_checkout_session_completed(session):
         }
     }
     
+    if account == stripe_accounts.ATLAS:
+        shipping_info['stripe_account'] = account
     if metadata.get('buyerAccountId'):
         shipping_info['buyer_account_id'] = metadata['buyerAccountId']
     elif metadata.get('buyerGuestId'):

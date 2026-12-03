@@ -8,6 +8,8 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal, Optional
 
+from ..utils import stripe_accounts
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, ValidationInfo, field_validator
 from fastapi import HTTPException
 import stripe
@@ -89,6 +91,7 @@ class CreateCheckoutSessionResponse(BaseModel):
     session_id: str
     checkout_url: Optional[str] = None
     client_secret: Optional[str] = None
+    publishable_key: Optional[str] = None
     price_data: Optional[GetPriceResponse] = None
     shipping_address_provided: bool = False
     argentina_tax_id_saved: bool = False
@@ -114,7 +117,9 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
     """Create hosted or on-page Checkout using the same fulfillment webhook."""
     user_email = auth_info.get("user_email", "anonymous")
     try:
-        stripe_key = os.getenv("STRIPE_SECRET_KEY_LIVE" if os.getenv("API_MODE", "local") == "production" else "STRIPE_SECRET_KEY")
+        account = stripe_accounts.checkout_account()
+        stripe_key = stripe_accounts.secret_key(account)
+        publishable_key = stripe_accounts.atlas_publishable_key(account) if request.uiMode != "hosted" else None
         site_url = os.getenv("SITE_URL")
         if not stripe_key or not site_url:
             raise HTTPException(status_code=500, detail="Payment configuration is unavailable")
@@ -216,6 +221,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         return CreateCheckoutSessionResponse(
             session_id=session.id, checkout_url=session.url,
             client_secret=session.client_secret if request.uiMode != "hosted" else None,
+            publishable_key=publishable_key,
             price_data=quote, shipping_address_provided=shipping_address_provided,
             argentina_tax_id_saved=customs_id is not None,
         )

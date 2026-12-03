@@ -8,7 +8,7 @@ from uuid import UUID
 import stripe
 from fastapi import HTTPException
 
-from . import auth, meta_subscription
+from . import auth, meta_subscription, stripe_accounts
 from .database import execute_query
 
 PLANS = (
@@ -26,11 +26,8 @@ def live_mode():
     return os.getenv("API_MODE", "local") == "production"
 
 
-def stripe_key():
-    key = os.getenv("STRIPE_SECRET_KEY_LIVE" if live_mode() else "STRIPE_SECRET_KEY")
-    if not key:
-        raise HTTPException(503, "Billing is temporarily unavailable. Please try again.")
-    return key
+def stripe_key(account=None):
+    return stripe_accounts.secret_key(account or stripe_accounts.webhook_account.get())
 
 
 def account_id(identity):
@@ -169,12 +166,12 @@ def lookup_key(plan_key):
     return f"brickbuilder_{plan_key}_monthly_{'v3' if plan_key == 'master' else 'v4'}"
 
 
-async def price_for(plan_key):
+async def price_for(plan_key, account=None):
     if plan_key not in PAID_PLANS:
         raise HTTPException(400, "Choose Builder or Creator.")
     plan = PAID_PLANS[plan_key]
     prices = await asyncio.to_thread(stripe.Price.list, active=True,
-        lookup_keys=[lookup_key(plan_key)], limit=2, api_key=stripe_key())
+        lookup_keys=[lookup_key(plan_key)], limit=2, api_key=stripe_key(account))
     if len(prices.data) != 1:
         raise HTTPException(503, "This plan is temporarily unavailable. Please try again.")
     price = prices.data[0]
@@ -196,8 +193,11 @@ async def portal(identity, *, cancel=False, plan_key=None):
     row = await wallet(user_id)
     if row.get("external_tester") or not row.get("stripe_customer_id") or not row.get("stripe_subscription_id"):
         raise HTTPException(409, "You do not have a subscription to manage.")
+    account = row.get("stripe_account", stripe_accounts.LEGACY)
     config = await settings()
     configuration = config.get("live_portal_id" if live_mode() else "test_portal_id")
+    if account == stripe_accounts.ATLAS:
+        configuration = os.getenv("STRIPE_ATLAS_PORTAL_ID_LIVE")
     if not configuration:
         raise HTTPException(503, "Billing is temporarily unavailable. Please try again.")
     args = {"customer": row["stripe_customer_id"], "configuration": configuration,
@@ -208,20 +208,23 @@ async def portal(identity, *, cancel=False, plan_key=None):
         await require_enabled()
         if not (await capacity())["checkout_available"]:
             raise HTTPException(503, "Plan changes are temporarily at capacity. You can still manage or cancel your subscription.")
-        sub = await asyncio.to_thread(stripe.Subscription.retrieve, row["stripe_subscription_id"], api_key=stripe_key())
-        price = await price_for(plan_key)
+        sub = await asyncio.to_thread(stripe.Subscription.retrieve, row["stripe_subscription_id"], api_key=stripe_key(account))
+        price = await price_for(plan_key, account)
         items = sub["items"]["data"]
         if len(items) != 1 or sub["customer"] != row["stripe_customer_id"]:
             raise HTTPException(409, "Please manage this subscription in billing settings.")
         args["flow_data"] = {"type": "subscription_update_confirm", "subscription_update_confirm": {
             "subscription": sub.id, "items": [{"id": items[0]["id"], "price": price.id, "quantity": 1}]}}
-    session = await asyncio.to_thread(stripe.billing_portal.Session.create, **args, api_key=stripe_key())
+    session = await asyncio.to_thread(stripe.billing_portal.Session.create, **args, api_key=stripe_key(account))
     return {"url": session.url}
 
 
-def checkout_response(session, ui_mode):
+def checkout_response(session, ui_mode, account=stripe_accounts.LEGACY):
     if ui_mode == "elements":
-        return {"session_id": session.id, "client_secret": session.client_secret}
+        result = {"session_id": session.id, "client_secret": session.client_secret}
+        if key := stripe_accounts.atlas_publishable_key(account):
+            result["publishable_key"] = key
+        return result
     return {"url": session.url}
 
 
@@ -243,18 +246,24 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
         if apple_active(row):
             raise HTTPException(409, "Manage your Apple subscription in App Store subscription settings.")
         customer = row.get("stripe_customer_id")
+        account = row.get("stripe_account", stripe_accounts.LEGACY) if customer else stripe_accounts.checkout_account()
+        if ui_mode == "elements":
+            stripe_accounts.atlas_publishable_key(account)
         if not customer:
             created = await asyncio.to_thread(stripe.Customer.create, email=identity.get("user_email"),
                 metadata={"brickbuilder_user_id": user_id, "integration": BILLING_TAG},
-                idempotency_key=f"bb-customer-v1:{live_mode()}:{user_id}", api_key=stripe_key())
+                idempotency_key=f"bb-customer-v1:{live_mode()}:{user_id}", api_key=stripe_key(account))
             customer = created.id
-            await execute_query(client().table("billing_accounts").update({"stripe_customer_id": customer})
+            changes = {"stripe_customer_id": customer}
+            if account == stripe_accounts.ATLAS:
+                changes["stripe_account"] = account
+            await execute_query(client().table("billing_accounts").update(changes)
                 .eq("user_id", user_id).eq("livemode", live_mode()))
-        subscriptions = await asyncio.to_thread(stripe.Subscription.list, customer=customer, status="all", limit=100, api_key=stripe_key())
+        subscriptions = await asyncio.to_thread(stripe.Subscription.list, customer=customer, status="all", limit=100, api_key=stripe_key(account))
         active = [s for s in subscriptions.data if s.status not in ("canceled", "incomplete_expired")]
         if active:
             sub = active[0]
-            await sync_subscription(sub.id)
+            await sync_subscription(sub.id, account=account)
             metadata = sub.get("metadata") or {}
             items = sub.get("items", {}).get("data", [])
             if (len(active) == 1 and sub.status == "active"
@@ -270,8 +279,8 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
                 # anniversary, invoice, or remaining credit allowance.
                 if sub.get("cancel_at_period_end"):
                     await asyncio.to_thread(stripe.Subscription.modify, sub.id,
-                        cancel_at_period_end=False, proration_behavior="none", api_key=stripe_key())
-                    await sync_subscription(sub.id)
+                        cancel_at_period_end=False, proration_behavior="none", api_key=stripe_key(account))
+                    await sync_subscription(sub.id, account=account)
                 return {"url": site_url() + "/billing"}
             if ui_mode == "elements":
                 raise HTTPException(409, "You already have a subscription. Manage your existing plan in Billing.")
@@ -279,15 +288,15 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
         # Reuse the existing open checkout. Multiple tabs/plans cannot create
         # multiple payable sessions for the same account.
         version = {"stripe_version": "2026-09-30.endive"} if ui_mode == "elements" else {}
-        opened = await asyncio.to_thread(stripe.checkout.Session.list, customer=customer, status="open", limit=100, **version, api_key=stripe_key())
+        opened = await asyncio.to_thread(stripe.checkout.Session.list, customer=customer, status="open", limit=100, **version, api_key=stripe_key(account))
         for old in opened.data:
             if old.get("mode") == "subscription" and old.get("metadata", {}).get("integration") == BILLING_TAG:
                 if (old["metadata"].get("plan_key") == plan_key and old.get("ui_mode", "hosted") == ui_mode
                         and old["metadata"].get("gclid") == gclid
                         and old["metadata"].get(meta_subscription.FBC) == meta_attribution.get(meta_subscription.FBC)):
-                    return checkout_response(old, ui_mode)
-                await asyncio.to_thread(stripe.checkout.Session.expire, old.id, api_key=stripe_key())
-        price = await price_for(plan_key)
+                    return checkout_response(old, ui_mode, account)
+                await asyncio.to_thread(stripe.checkout.Session.expire, old.id, api_key=stripe_key(account))
+        price = await price_for(plan_key, account)
         metadata = {"brickbuilder_user_id": user_id, "integration": BILLING_TAG, "plan_key": plan_key}
         if gclid:
             metadata["gclid"] = gclid
@@ -303,8 +312,8 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
             line_items=[{"price": price.id, "quantity": 1}], metadata=metadata,
             subscription_data={"metadata": metadata},
             **redirects, expires_at=int(time.time())+1800,
-            api_key=stripe_key())
-        return checkout_response(session, ui_mode)
+            api_key=stripe_key(account))
+        return checkout_response(session, ui_mode, account)
     finally:
         await rpc("billing_checkout_lock", p_user_id=user_id, p_live=live_mode(), p_acquire=False)
 
@@ -325,11 +334,12 @@ async def failed_payment(identity):
     subscription = row.get("stripe_subscription_id")
     if not customer or not subscription or row["subscription_status"] not in ("past_due", "unpaid"):
         return None
-    sub = await asyncio.to_thread(stripe.Subscription.retrieve, subscription, api_key=stripe_key())
+    account = row.get("stripe_account", stripe_accounts.LEGACY)
+    sub = await asyncio.to_thread(stripe.Subscription.retrieve, subscription, api_key=stripe_key(account))
     if sub["customer"] != customer or sub.get("livemode") is not live_mode() or not sub.get("latest_invoice"):
         return None
     invoice = await asyncio.to_thread(stripe.Invoice.retrieve, object_id(sub["latest_invoice"]),
-        expand=["payments.data.payment.payment_intent"], api_key=stripe_key())
+        expand=["payments.data.payment.payment_intent"], api_key=stripe_key(account))
     if (invoice.get("customer") != customer or invoice_subscription(invoice) != subscription
             or invoice.get("livemode") is not live_mode() or invoice.get("status") != "open"
             or not invoice.get("attempted") or invoice.get("currency") != "usd"):
@@ -347,15 +357,18 @@ def invoice_price(line):
     return object_id(line.get("price") or (line.get("pricing") or {}).get("price_details", {}).get("price"))
 
 
-async def sync_subscription(subscription_id):
+async def sync_subscription(subscription_id, *, account=None):
+    account = account or stripe_accounts.webhook_account.get()
     version = int(time.time() * 1000)
     sub = await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id,
-        expand=["latest_invoice"], api_key=stripe_key())
+        expand=["latest_invoice"], api_key=stripe_key(account))
     metadata = sub.get("metadata") or {}
     if metadata.get("integration") != BILLING_TAG:
         return
     user_id = str(UUID(metadata["brickbuilder_user_id"]))
     row = await wallet(user_id)
+    if row.get("stripe_account", stripe_accounts.LEGACY) != account:
+        return  # A previous account must never overwrite the current subscription.
     if sub.get("livemode") is not live_mode() or sub["customer"] != row.get("stripe_customer_id"):
         raise ValueError("Subscription identity or mode mismatch")
     if row.get("stripe_subscription_id") not in (None, sub.id) and sub.status in ("canceled", "incomplete_expired"):
@@ -380,7 +393,7 @@ async def sync_subscription(subscription_id):
     end = item.get("current_period_end") or sub.get("current_period_end")
     invoice = sub.get("latest_invoice")
     if isinstance(invoice, str):
-        invoice = await asyncio.to_thread(stripe.Invoice.retrieve, invoice, api_key=stripe_key())
+        invoice = await asyncio.to_thread(stripe.Invoice.retrieve, invoice, api_key=stripe_key(account))
     paid = (isinstance(invoice, dict) and invoice.get("status") == "paid"
             and invoice.get("livemode") is live_mode() and invoice_subscription(invoice) == sub.id
             and any(invoice_price(line) == price.id for line in invoice.get("lines", {}).get("data", [])))
@@ -395,16 +408,16 @@ async def sync_subscription(subscription_id):
 async def sync_checkout(identity, session_id=None):
     user_id = account_id(identity)
     if session_id:
-        session = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id, api_key=stripe_key())
+        account_name, session = await stripe_accounts.retrieve_session(session_id)
         if (session.get("client_reference_id") != user_id or session.get("metadata", {}).get("integration") not in (BILLING_TAG, "brickbuilder_credit_pack_v1")
                 or session.get("livemode") is not live_mode()):
             raise HTTPException(403, "This checkout belongs to another account.")
         if (session.get("metadata") or {}).get("integration") == "brickbuilder_credit_pack_v1":
             from . import credit_packs
-            paid = bool(session.get('payment_intent')) and await credit_packs.reconcile(object_id(session['payment_intent']), user_id)
+            paid = bool(session.get('payment_intent')) and await credit_packs.reconcile(object_id(session['payment_intent']), user_id, account=account_name)
             return {**await account(identity), "purchase_confirmed": paid}
         subscription_id = object_id(session.get("subscription"))
-        receipt = await sync_subscription(subscription_id) if subscription_id else None
+        receipt = await sync_subscription(subscription_id, account=account_name) if subscription_id else None
         if session.get("mode") == "subscription":
             confirmed = bool(receipt and session.get("status") == "complete"
                              and session.get("payment_status") in ("paid", "no_payment_required"))
@@ -419,7 +432,7 @@ async def sync_checkout(identity, session_id=None):
     else:
         row = await wallet(user_id)
         if not row.get("external_tester") and row.get("stripe_subscription_id"):
-            await sync_subscription(row["stripe_subscription_id"])
+            await sync_subscription(row["stripe_subscription_id"], account=row.get("stripe_account", stripe_accounts.LEGACY))
     return await account(identity)
 
 

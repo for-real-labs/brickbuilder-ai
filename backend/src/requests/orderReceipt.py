@@ -58,11 +58,12 @@ async def order_receipt(response: Response, order_id: int = Path(gt=0), identity
     address = shipping_address(shipping)
     recipient = shipping.get('name') if address else None
     failed = False
+    account = shipping.get("stripe_account")
     if not payment or included is None or (included and cents is None) or not address:
         try:
             if order.get('stripe_session_id'):
                 session = await asyncio.to_thread(stripe.checkout.Session.retrieve, order['stripe_session_id'],
-                                                  expand=RECEIPT_EXPAND, api_key=stripe_key())
+                                                  expand=RECEIPT_EXPAND, api_key=stripe_key(account) if account else stripe_key())
                 details = checkout_receipt(session)
                 payment = payment or details['payment_method']
                 if details['postcard_included'] is not None:
@@ -77,7 +78,7 @@ async def order_receipt(response: Response, order_id: int = Path(gt=0), identity
                     address, recipient = shipping_address(source), source.get('name')
             elif order.get('stripe_payment_intent'):
                 intent = await asyncio.to_thread(stripe.PaymentIntent.retrieve, order['stripe_payment_intent'],
-                                                 expand=['latest_charge'], api_key=stripe_key())
+                                                 expand=['latest_charge'], api_key=stripe_key(account) if account else stripe_key())
                 payment = payment or payment_label(intent.get('latest_charge'))
                 source = intent.get('shipping') or {}
                 if not address and shipping_address(source):

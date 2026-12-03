@@ -63,5 +63,8 @@ if __name__ == '__main__':
     args=parser.parse_args()
     load_dotenv(args.env_file,override=True)
     from src.utils.billing import PAID_PLANS, BILLING_TAG
-    key=os.environ['STRIPE_SECRET_KEY_LIVE' if args.live else 'STRIPE_SECRET_KEY']
+    from src.utils.stripe_accounts import ATLAS, LEGACY, secret_key
+    key = secret_key(ATLAS if args.atlas_account else LEGACY, live=args.live)
+    if args.atlas_account and stripe.Account.retrieve(api_key=key).id != args.atlas_account:
+        parser.error("The Stripe key does not belong to the requested Atlas account.")
     provision(key,args.live,PAID_PLANS.values(),BILLING_TAG)

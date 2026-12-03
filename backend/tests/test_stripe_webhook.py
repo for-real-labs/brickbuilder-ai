@@ -282,3 +282,22 @@ def test_postcard_requires_both_selection_and_payment(monkeypatch, selected, pai
     monkeypatch.setattr(stripe.checkout.Session, 'list_line_items_async', lookup)
     assert asyncio.run(webhook.purchased_postcard(session, 'test-key')) is expected
     assert lookup.await_count == int(selected and paid)
+
+
+def test_webhook_account_comes_from_the_signing_secret(monkeypatch):
+    from src.utils import stripe_accounts
+
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET_LIVE", "legacy-signature")
+    monkeypatch.setenv("STRIPE_ATLAS_WEBHOOK_SECRET_LIVE", "atlas-signature")
+    event = {"id": "evt_atlas", "livemode": True}
+
+    def verify(payload, signature, secret):
+        assert payload == b"webhook"
+        if secret != signature:
+            raise stripe.SignatureVerificationError("Invalid signature", signature)
+        return event
+
+    monkeypatch.setattr(stripe.Webhook, "construct_event", verify)
+    assert stripe_accounts.verify_webhook(b"webhook", "atlas-signature") == ("atlas", event)
+    assert stripe_accounts.verify_webhook(b"webhook", "legacy-signature") == ("legacy", event)

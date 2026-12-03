@@ -1,7 +1,6 @@
 """Self-service account erasure; identity always comes from the verified session."""
 import asyncio
 import logging
-import os
 from collections import defaultdict
 from typing import Literal
 
@@ -9,7 +8,7 @@ import stripe
 from fastapi import APIRouter, Depends, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..utils import apple_sign_in, auth, billing
+from ..utils import apple_sign_in, auth, billing, stripe_accounts
 from ..utils.database import execute_query
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -39,15 +38,13 @@ async def delete_account(identity, token):
             raise HTTPException(409, "Cancel or finish your active builds, then delete your account.") from None
         raise
     await apple_sign_in.revoke_before_deletion(db, result.user)
-    rows = (await execute_query(db.table("billing_accounts").select("stripe_customer_id,livemode")
+    rows = (await execute_query(db.table("billing_accounts").select("stripe_customer_id,livemode,stripe_account")
                                 .eq("user_id", user_id))).data
     for row in rows:
         customer = row.get("stripe_customer_id")
         if not customer:
             continue
-        key = os.getenv("STRIPE_SECRET_KEY_LIVE" if row["livemode"] else "STRIPE_SECRET_KEY")
-        if not key:
-            raise HTTPException(503, "Could not cancel your web subscription. Please retry deletion shortly.")
+        key = stripe_accounts.secret_key(row.get("stripe_account", stripe_accounts.LEGACY), live=row["livemode"])
         subscriptions = await asyncio.to_thread(stripe.Subscription.list, customer=customer, status="all", limit=100, api_key=key)
         for sub in await asyncio.to_thread(lambda: list(subscriptions.auto_paging_iter())):
             if sub.status not in ("canceled", "incomplete_expired"):

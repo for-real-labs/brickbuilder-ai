@@ -14,7 +14,7 @@ import { SEO } from '../components/SEO';
 import './OrderKit.css';
 import './CheckoutPlan.css';
 
-type CreditSession = { owner: string; packKey: CreditPackKey; session_id: string; client_secret: string };
+type CreditSession = { owner: string; packKey: CreditPackKey; session_id: string; client_secret: string; publishable_key?: string };
 export default function CheckoutCredits() {
   const [params] = useSearchParams();
   const pack = findCreditPack(params.get('pack'));
@@ -53,7 +53,7 @@ export default function CheckoutCredits() {
           <dl className="checkout-price-list"><div className="checkout-total"><dt>Total</dt><dd>{formatOrderPrice(pack.cents)}</dd></div></dl>
         </div></aside>
         <section className="checkout-flow"><h2>Payment</h2>
-          {authLoading || loading ? <p role="status">Loading your account…</p> : !user ? <p><Link to="/billing">Sign in to buy credits</Link>.</p> : isAppleApp() ? <p>Buy credits using Apple purchases in the app.</p> : !eligible ? <p>A paid plan is required. <Link to="/pricing">Explore plans</Link>.</p> : !enabled || !checkoutAvailable ? <p role="status">Credit purchases are temporarily unavailable.</p> : error ? <div className="checkout-error" role="alert">{error}<button onClick={retry}>Try again</button></div> : current && user.email ? <CheckoutPayment key={current.session_id} session={current} publishableKey={import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''}
+          {authLoading || loading ? <p role="status">Loading your account…</p> : !user ? <p><Link to="/billing">Sign in to buy credits</Link>.</p> : isAppleApp() ? <p>Buy credits using Apple purchases in the app.</p> : !eligible ? <p>A paid plan is required. <Link to="/pricing">Explore plans</Link>.</p> : !enabled || !checkoutAvailable ? <p role="status">Credit purchases are temporarily unavailable.</p> : error ? <div className="checkout-error" role="alert">{error}<button onClick={retry}>Try again</button></div> : current && user.email ? <CheckoutPayment key={current.session_id} session={current} publishableKey={current.publishable_key || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''}
             creditPurchase email={user.email} totalCents={pack.cents} onBack={() => {}} onRetry={retry} onBusyChange={setBusy} /> : <p role="status">Loading secure payment…</p>}
         </section>
       </div>}

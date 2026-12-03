@@ -17,7 +17,7 @@ USER = '00000000-0000-4000-8000-000000000001'
 
 @async_test
 async def test_payment_validation_partial_refund_and_owner(monkeypatch):
-    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    monkeypatch.setattr(billing, 'stripe_key', lambda account=None: 'test')
     monkeypatch.setattr(billing, 'live_mode', lambda: False)
     rpc = AsyncMock(); monkeypatch.setattr(billing, 'rpc', rpc)
     payment = stripe.PaymentIntent.construct_from(dict(id='pi_one',metadata={'integration':credit_packs.TAG,'brickbuilder_user_id':USER,'pack_key':'builder'},
@@ -31,7 +31,7 @@ async def test_payment_validation_partial_refund_and_owner(monkeypatch):
 
 @async_test
 async def test_unpaid_never_grants(monkeypatch):
-    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    monkeypatch.setattr(billing, 'stripe_key', lambda account=None: 'test')
     monkeypatch.setattr(billing, 'live_mode', lambda: False)
     rpc=AsyncMock(); monkeypatch.setattr(billing,'rpc',rpc)
     monkeypatch.setattr(stripe.PaymentIntent,'retrieve', lambda *a,**k: stripe.PaymentIntent.construct_from(dict(id='pi_one',
@@ -60,7 +60,7 @@ async def test_apple_consumables_validate_and_refund_without_subscription(monkey
 
 @async_test
 async def test_dispute_reversal_restores_verified_payment(monkeypatch):
-    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    monkeypatch.setattr(billing, 'stripe_key', lambda account=None: 'test')
     monkeypatch.setattr(billing, 'live_mode', lambda: False)
     rpc = AsyncMock(); monkeypatch.setattr(billing, 'rpc', rpc)
     payment = stripe.PaymentIntent.construct_from(dict(id='pi_one',metadata={'integration':credit_packs.TAG,'brickbuilder_user_id':USER,'pack_key':'builder'},
@@ -102,7 +102,7 @@ async def test_pack_checkout_requires_paid_subscription_and_owns_price_and_credi
     create.assert_not_called()
     monkeypatch.setattr(billing,'wallet',AsyncMock(return_value={'plan_key':'builder','subscription_status':'active','period_end':'2099-01-01T00:00:00Z'}))
     monkeypatch.setattr(billing,'capacity',AsyncMock(return_value={'checkout_available':True}))
-    monkeypatch.setattr(billing,'stripe_key',lambda:'test')
+    monkeypatch.setattr(billing,'stripe_key',lambda account=None:'test')
     await credit_packs.checkout(identity,'600')
     args=create.call_args.kwargs
     assert args['line_items'][0]['price_data']['unit_amount']==999
@@ -114,7 +114,7 @@ async def test_pack_checkout_requires_paid_subscription_and_owns_price_and_credi
 
 @async_test
 async def test_custom_payment_refund_reconciles_the_original_quote_after_subscription_ends(monkeypatch):
-    monkeypatch.setattr(billing,'stripe_key',lambda:'test')
+    monkeypatch.setattr(billing,'stripe_key',lambda account=None:'test')
     monkeypatch.setattr(billing,'live_mode',lambda:False)
     rpc=AsyncMock(); monkeypatch.setattr(billing,'rpc',rpc)
     payment=stripe.PaymentIntent.construct_from(dict(id='pi_custom',metadata={
@@ -158,7 +158,7 @@ async def test_embedded_credit_checkout_keeps_quote_and_return_on_site(monkeypat
     monkeypatch.setattr(billing,'require_enabled',AsyncMock())
     monkeypatch.setattr(billing,'wallet',AsyncMock(return_value={'plan_key':'builder','subscription_status':'active','period_end':'2099-01-01T00:00:00Z'}))
     monkeypatch.setattr(billing,'capacity',AsyncMock(return_value={'checkout_available':True}))
-    monkeypatch.setattr(billing,'stripe_key',lambda:'test')
+    monkeypatch.setattr(billing,'stripe_key',lambda account=None:'test')
     create=Mock(return_value=SimpleNamespace(id='cs_credits',client_secret='secret'))
     monkeypatch.setattr(stripe.checkout.Session,'create',create)
     result = await credit_packs.checkout({'authenticated':True,'user_id':USER,'user_email':'buyer@example.test'},'600','elements')
@@ -176,7 +176,7 @@ async def test_embedded_credit_checkout_keeps_quote_and_return_on_site(monkeypat
 @pytest.mark.parametrize('key,price,credits', [('100', 199, 100), ('600', 999, 600)])
 @async_test
 async def test_new_packs_reconcile_on_stripe_and_apple(monkeypatch, key, price, credits):
-    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    monkeypatch.setattr(billing, 'stripe_key', lambda account=None: 'test')
     monkeypatch.setattr(billing, 'live_mode', lambda: False)
     rpc = AsyncMock()
     monkeypatch.setattr(billing, 'rpc', rpc)

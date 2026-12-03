@@ -262,7 +262,6 @@ function OrderCheckout() {
     setLoading(true); setError(null);
     posthog.capture('order_delivery_completed', { generation_id: generationId, country });
     try {
-      if (!publishableKey) throw new Error('Payment configuration unavailable');
       const identity = (await supabase.auth.getSession()).data.session;
       const token = identity?.access_token;
       const request = {
@@ -281,7 +280,7 @@ function OrderCheckout() {
         return;
       }
       const data = await CreateCheckoutSessionApiService.createCheckoutSession(request, token);
-      if (!data.client_secret) throw new Error('Embedded payment unavailable');
+      if (!data.client_secret || !(data.publishable_key || publishableKey)) throw new Error('Embedded payment unavailable');
       if (country === 'AR' && !data.argentina_tax_id_saved) throw new Error('Customs information could not be saved');
       if (data.price_data && !useMissing) setQuote(data.price_data);
       setPaymentNotice(session ? (forceNew ? 'Payment has been restarted. Please enter your payment details again.' : 'Your order or delivery details changed, so please enter your payment details again.') : null);
@@ -463,7 +462,7 @@ function OrderCheckout() {
           </CheckoutStep>
           <CheckoutStep title="Payment" number={2} active={step === 1} complete={false} disabled={loading} onEdit={() => {}}>
             {paymentNotice && <p role="status">{paymentNotice}</p>}
-            {session && pricing && <CheckoutPayment key={session.session_id} session={session} publishableKey={publishableKey} details={delivery} country={country} totalCents={totalCents} generationId={generationId} onBack={() => goToStep(0)} onRetry={() => { goToStep(0); void startPayment(undefined, true); }} onBusyChange={setLoading} onTotalChange={total => setPromotion({ totalCents: total, shipInstructionsPostcard })} />}
+            {session && pricing && <CheckoutPayment key={session.session_id} session={session} publishableKey={session.publishable_key || publishableKey} details={delivery} country={country} totalCents={totalCents} generationId={generationId} onBack={() => goToStep(0)} onRetry={() => { goToStep(0); void startPayment(undefined, true); }} onBusyChange={setLoading} onTotalChange={total => setPromotion({ totalCents: total, shipInstructionsPostcard })} />}
           </CheckoutStep></>}
         </div>
       </div>}
