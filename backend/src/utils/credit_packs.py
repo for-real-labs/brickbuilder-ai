@@ -70,8 +70,9 @@ async def checkout(identity, pack_key, ui_mode="hosted"):
 
 async def reconcile(payment_id, owner=None, *, confirmation_email=None, account=None):
     version = time.time_ns() // 1000000
+    key = billing.stripe_key() if account is None else billing.stripe_key(account)
     payment = await asyncio.to_thread(stripe.PaymentIntent.retrieve, payment_id,
-        expand=['latest_charge'], api_key=billing.stripe_key(account))
+        expand=['latest_charge'], api_key=key)
     meta = payment.get('metadata') or {}
     if meta.get('integration') != TAG:
         return False
@@ -92,7 +93,7 @@ async def reconcile(payment_id, owner=None, *, confirmation_email=None, account=
     refunded = charge.get('amount_refunded', 0)
     disputed = False
     if charge.get('disputed'):
-        disputes = await asyncio.to_thread(stripe.Dispute.list, payment_intent=payment.id, limit=100, api_key=billing.stripe_key(account))
+        disputes = await asyncio.to_thread(stripe.Dispute.list, payment_intent=payment.id, limit=100, api_key=key)
         disputed = not disputes.data or any(d.status not in ('won', 'warning_closed') for d in disputes.data)
     remaining = 0 if disputed else pack['credits'] * max(0, pack['cents']-refunded) // pack['cents']
     await billing.rpc('billing_apply_credit_pack', p_user_id=user, p_live=billing.live_mode(),
@@ -101,7 +102,7 @@ async def reconcile(payment_id, owner=None, *, confirmation_email=None, account=
     if confirmation_email is not None and not refunded and not disputed:
         from .purchase_email import send_confirmation
         await send_confirmation(stripe.PaymentIntent, payment, confirmation_email,
-            api_key=billing.stripe_key(account), kind='credits', label=f"{pack['credits']:,} credits",
+            api_key=key, kind='credits', label=f"{pack['credits']:,} credits",
             credits=pack['credits'], amount_cents=payment['amount'])
     return True
 
