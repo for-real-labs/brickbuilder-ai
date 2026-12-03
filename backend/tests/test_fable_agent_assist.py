@@ -267,9 +267,11 @@ def test_pip_can_publish_on_its_twelfth_round(tmp_path):
         reply(tool_use("finish", "finish", title="Cabin", summary="A cabin.")),
     ])
 
-    result = start_build("A cabin", tmp_path / "run", Options(method="lean-v2"),
-                         client=client, workbench=bench(world))
+    events = []
+    result = start_build("A cabin", tmp_path / "run", Options(method="lean-v2", pip_recovery=True),
+                         client=client, workbench=bench(world), on_event=lambda kind, data: events.append(kind))
 
+    assert "round_limit" not in events
     assert result.status == "published"
     assert result.steps == len(client.requests) == 12
 

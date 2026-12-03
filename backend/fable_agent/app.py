@@ -72,6 +72,7 @@ class Options:
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
     image_example_query: bool = False
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
+    pip_recovery: bool = False
     verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
@@ -188,6 +189,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "assembly_rules": options.method in ASSISTED,
                 "examples": options.examples and options.method in ASSISTED,
                 "software_rendering": options.software_rendering, "verify_edit": options.verify_edit,
+                "pip_recovery": options.pip_recovery,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
     if options.inventory_csv is not None:

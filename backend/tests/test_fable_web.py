@@ -22,6 +22,8 @@ from src.utils.building_agents import (FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, 
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
 
+from test_billing_credits import MIGRATION, db, generate, owner, server, wallet
+from test_apple_billing_database import migrate as migrate_billing
 from fable_agent_support import CABIN, FakeClient, FakeRenderer, InlineRunner, World, reply, tool_use
 
 ORIGINAL_READY = fable._ready
@@ -196,7 +198,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, verify_edit=False, edit_source=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -471,7 +473,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, verify_edit=False, edit_source=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None):
         entered.set()
         try:
             while True:
@@ -797,7 +799,7 @@ def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_
     create.assert_awaited_once()
 
 
-def test_duplicate_pip_edit_uses_the_failed_status_that_refunds_a_generation(tmp_path, monkeypatch):
+def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch, db):
     world = World(tmp_path / "world")
     client = FakeClient([reply(tool_use("finish", title="Duplicate", summary="Done"))])
     def start_build(prompt, folder, options, **kwargs):
@@ -806,11 +808,27 @@ def test_duplicate_pip_edit_uses_the_failed_status_that_refunds_a_generation(tmp
         return fable_app.start_build(prompt, folder, options, client=client, workbench=bench, **kwargs)
     monkeypatch.setattr(fable, "start_build", start_build)
     storage, publish = web_storage(monkeypatch)
+    alert = AsyncMock()
+    monkeypatch.setattr(fable.owner_alerts, "report", alert)
+    migrate_billing(db)
+    db.execute((MIGRATION.parent / "20261126020000_pip_model_call.sql").read_text())
+    uid = owner(db)
+    before = wallet(db, uid)["monthly_remaining"]
+    gid = generate(db, uid, "pipModelCall")
+    assert wallet(db, uid)["monthly_remaining"] == before - 20
+
+    async def update_status(row_id, status, message=None):
+        db.execute("update generations set status=%s where id=%s", (status, row_id))
+    storage.update_status.side_effect = update_status
     request = nova.NovaToBricksRequest(prompt="Change the roof", max_parts=400, building_agent=PIP_AGENT)
-    error = asyncio.run(fable._build("edit", request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
+    error = asyncio.run(fable._build(gid, request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
                                      fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
     assert "matches the starting model" in error
-    storage.update_status.assert_awaited_with("edit", "failed", error)
+    storage.update_status.assert_awaited_with(gid, "failed", error)
+    assert wallet(db, uid)["monthly_remaining"] == before
+    subject, body, incident = alert.await_args.args
+    assert subject == "Pip ran out of rounds" and incident == f"pip-round-limit/{gid}"
+    assert f"?id={gid}&exact=1" in body and "round limit (1)" in body
     storage.store_model_file.assert_not_awaited()
     publish.assert_not_awaited()
 

@@ -429,6 +429,33 @@ class Toolbox:
         return ToolOutput(f"Revision {built['revision']}{note}, in order: " + ", ".join(v.name for v in rendered)
                           + "." + state, images=[v.path for v in rendered])
 
+    def repair_progress(self) -> tuple[str, int, str]:
+        """Identify the leading unresolved problem and the section involved."""
+        if self._report is None or self._build is None:
+            return "script", 1, ""
+        if not self._report.errors:
+            return "", 0, ""
+        issue = self._report.errors[0]
+        parts = self._build.placements
+        modules = Counter(parts[i].module for error in self._report.errors if error.kind == issue.kind
+                          for i in error.placements)
+        section = modules.most_common(1)[0][0] if modules else ""
+        return issue.kind, len(self._report.errors), section
+
+    def section_anchors(self, section: str) -> str:
+        if not section or self._report is None or self._build is None:
+            return ""
+        parts = self._build.placements
+        anchors = []
+        for a, b, kind in self._report.section_contacts:
+            left, right = parts[a], parts[b]
+            if section in (left.module, right.module):
+                anchors.append(f"{kind}: {left.part} in {left.module} at {left.position} to "
+                               f"{right.part} in {right.module} at {right.position}")
+            if len(anchors) == 6:
+                break
+        return "Measured attachment examples (part origins in LDU): " + "; ".join(anchors) if anchors else ""
+
     def edit_views(self, baseline: Path, bounds: tuple) -> list[dict]:
         pictures = []
         for label, model in (("Before", baseline), ("After", self._session.path(MODEL_FILE))):

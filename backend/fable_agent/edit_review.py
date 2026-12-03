@@ -37,6 +37,17 @@ class EditDelta:
             return "Only colors changed. Every part, position and orientation matches the starting model."
         return f"Removed or moved {self.removed.total()} placements; added or moved {self.added.total()}."
 
+    def evidence(self) -> str:
+        lines = [self.description()]
+        for label, changes in (("Before", self.removed), ("After", self.added)):
+            parts = Counter()
+            for (part, _transform, color), count in changes.items():
+                parts[part, color] += count
+            examples = ", ".join(f"{count} × {part} (color {color})"
+                                 for (part, color), count in parts.most_common(12))
+            lines.append(f"{label}, most frequent affected parts: {examples or 'none'}.")
+        return "\n".join(lines)
+
     def bounds(self) -> tuple:
         # Center identical before/after cameras on the affected region, with room for neighboring parts.
         points = [transform[:3] for _, transform, _ in self.removed.keys() | self.added.keys()]

@@ -20,7 +20,8 @@ from pathlib import Path
 from .agent import Event, RunResult, close_run
 from .edit_review import EditDelta, REVIEW_INSTRUCTIONS, VERDICT_TOOL, placements
 from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
-from .render import VIEW_AZIMUTH
+from .recovery import PipRecovery
+from .render import RenderError, VIEW_AZIMUTH
 from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
@@ -61,9 +62,9 @@ LEAN_TOOLS = [
         "name": "look_up",
         "description": "Measured facts about parts before you use them: size, which way they face, where "
                        "their studs are and their colors. Give part ids, a search phrase, or both. It costs "
-                       "a round, so ask for everything you need at once.",
+                       "a round, so batch up to 12 part ids and use a short catalog search phrase.",
         "input_schema": _schema({
-            "parts": {"type": "array", "items": {"type": "string"}},
+            "parts": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
             "search": {"type": "string"}, "notes": _NOTES,
         }, []),
     },
@@ -92,6 +93,7 @@ class LeanAgent:
     def __init__(self, session: Session, client: ModelClient, toolbox: Toolbox, budget: Budget, *,
                  max_rounds: int = 8, max_tokens: int = 20_000, on_event: Event | None = None,
                  deadline: float | None = None):
+        self._recovery = PipRecovery(toolbox) if session.meta["settings"].get("pip_recovery") else None
         self._baseline = None
         self._loaded_placements = None
         self._reviewed_revision = None
@@ -116,6 +118,8 @@ class LeanAgent:
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
                                                     "otherwise make the build error-free.")]
+        if self._recovery:
+            lines.extend(self._recovery.guidance(number))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -173,6 +177,9 @@ class LeanAgent:
 
     def _look_up(self, arguments: dict) -> str:
         parts, search = arguments.get("parts") or [], arguments.get("search")
+        truncated = self._recovery and isinstance(parts, list) and len(parts) > 12
+        if truncated:
+            parts = parts[:12]
         if not isinstance(parts, list) or len(parts) > 12 or (not parts and not search):
             raise ToolError("Give up to 12 part ids in 'parts', a 'search' phrase, or both")
         found = [self._toolbox.call("inspect_part", {"part": part}).text for part in parts]
@@ -183,6 +190,8 @@ class LeanAgent:
         while len(facts) > 1 and sum(map(len, facts)) > MAX_FACTS:
             facts.pop(0)
         self._state["facts"] = facts
+        if truncated:
+            return "Inspected the first 12 requested parts. Their facts and any search results are listed above."
         return f"Looked up {len(found)} item{'s' if len(found) != 1 else ''}; the facts are listed above."
 
     def _verify_edit(self) -> str:
@@ -199,7 +208,7 @@ class LeanAgent:
         if not delta.added and not delta.removed:
             raise ToolError(delta.description() + " Change the requested feature.")
         pictures = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds())
-        content = [*self._state["brief"], {"type": "text", "text": delta.description()}, *pictures]
+        content = [*self._state["brief"], {"type": "text", "text": delta.evidence()}, *pictures]
         try:
             limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(REVIEW_INSTRUCTIONS),
                                                   1500, carried_context=False)
@@ -208,10 +217,12 @@ class LeanAgent:
         answer = self._client.send(REVIEW_INSTRUCTIONS, [VERDICT_TOOL],
                                    [{"role": "user", "content": session.inflate(content)}], max_tokens=limit)
         self._budget.record(answer, carried=False)
-        self._emit("edit_review", {"usage": self._budget.calls[-1]})
+        usage = self._budget.calls[-1]
+        session.meta.setdefault("usage", []).append(usage)
+        self._emit("edit_review", {"usage": usage})
         verdict = next((b.get("input") for b in answer.content if b.get("type") == "tool_use"
                         and b.get("name") == "review_edit" and b.get("id") not in answer.invalid_inputs), None)
-        if not isinstance(verdict, dict) or answer.stop_reason == "max_tokens":
+        if not isinstance(verdict, dict) or answer.stop_reason in {"max_tokens", "refusal"}:
             raise ToolError("The edit review was inconclusive. Inspect the requested feature and try again.")
         evidence = verdict.get("evidence")
         if not isinstance(evidence, str) or not evidence.strip():
@@ -241,7 +252,7 @@ class LeanAgent:
                     arguments = dict(arguments, summary=self._verify_edit())
                 done = self._toolbox.call("finish", arguments)
                 return Outcome(done.text, failed=done.is_error, finished=done.finished)
-        except ToolError as exc:
+        except (ToolError, RenderError) as exc:
             return Outcome(f"ERROR: {exc}", failed=True)
         return Outcome(f"ERROR: unknown action {name!r}. Use build, patch, look_up or finish.", failed=True)
 
@@ -317,12 +328,16 @@ class LeanAgent:
                 self._emit("tool_call", {"name": call.get("name"), "input": call.get("input")})
                 outcome = self._act(call.get("name"), call.get("input") or {})
                 state["outcome"] = outcome.text
+                if self._recovery:
+                    self._recovery.record(call.get("name"), outcome.failed)
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,
                                            "is_error": outcome.failed, "images": list(state["views"])})
                 if outcome.finished:
                     return close_run(session, self._toolbox, self._budget, self._emit, "published", "finished",
                                      rounds, published_before)
             session.save()
+        if reason == "round limit reached" and self._recovery:
+            self._emit("round_limit", self._recovery.exhaustion(rounds, self._review_feedback))
         if self._baseline is not None:
             if reason == "round limit reached" and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",

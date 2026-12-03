@@ -45,6 +45,7 @@ class Report:
     errors: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    section_contacts: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
     estimated_parts_cost: str | None = None
     plan: Plan | None = None  # the building order, when the build was held to the publication rules
 
@@ -275,6 +276,12 @@ class ModelChecker:
         self._check_overlaps(placements, boxes, cells, report, self._assembly.seated(fits) if fits else fits)
         contacts = self._check_connections(build, boxes, cells, report, fits, measured.connectors if measured else None)
         if self._assembly is not None:
+            report.section_contacts = [
+                (c.stud, c.receiver, "stud") for c in contacts
+                if placements[c.stud].module != placements[c.receiver].module
+            ] + [
+                (a, b, "measured fit") for a, b in sorted(fits) if placements[a].module != placements[b].module
+            ]
             self._assembly.review(build, boxes, contacts, measured, report,
                                   lambda i: self._label(i, placements[i], boxes))
             if free_rotation:

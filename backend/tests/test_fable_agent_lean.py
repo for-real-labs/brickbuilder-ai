@@ -349,3 +349,46 @@ def test_design_changes_back_to_the_visible_source_cannot_pass_review(tmp_path):
                          workbench=bench(world), script=one_part.replace(", 4,", ", 2,"), edit_source=baseline)
     assert result.status == "failed" and result.published is None
     assert "matches the starting model" in result.reason
+
+
+def test_lookup_loop_nudges_from_round_five_and_alerts_at_real_exhaustion(tmp_path):
+    world = World(tmp_path / "world")
+    lookup = reply(tool_use("look_up", search="plate"))
+    client = FakeClient([lookup] * 5)
+    events = []
+    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=5),
+                         workbench=bench(world), client=client, on_event=lambda kind, data: events.append((kind, data)))
+    assert result.reason == "round limit reached"
+    assert "consecutive rounds" not in state_text(client.requests[3])
+    assert "consecutive rounds" in state_text(client.requests[4])
+    alerts = [data for kind, data in events if kind == "round_limit"]
+    assert len(alerts) == 1 and alerts[0]["rounds"] == 5 and alerts[0]["actions"] == {"look_up": 5}
+
+
+def test_section_rebuild_nudge_keeps_the_original_measured_attachments():
+    from unittest.mock import Mock
+    from fable_agent.recovery import PipRecovery
+
+    tools = Mock()
+    tools.repair_progress.side_effect = [("floating", 3, "roof"), ("floating", 2, "roof"),
+                                         ("floating", 2, "roof"), ("sequence", 1, "roof"), ("", 0, "")]
+    tools.section_anchors.return_value = "Measured stud between the roof and wall at the corner"
+    recovery = PipRecovery(tools)
+    for _ in range(2):
+        recovery.record("patch", False)
+    assert recovery.guidance(6) == []
+    recovery.record("patch", False)
+    assert "insertion direction" in recovery.guidance(7)[0]
+    assert recovery.guidance(7)[1] == tools.section_anchors.return_value
+    recovery.record("patch", False)
+    assert recovery.guidance(8) == [tools.section_anchors.return_value]
+    recovery.record("patch", False)
+    assert recovery.guidance(9) == []
+
+
+def test_pip_oversized_part_lookup_keeps_the_first_batch(tmp_path):
+    client = FakeClient([reply(tool_use("look_up", parts=["3005"] * 13)), reply(tool_use("build", code=CABIN))])
+    world = World(tmp_path / "world")
+    start_build("Build a cabin", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=2),
+                client=client, workbench=bench(world))
+    assert "Inspected the first 12" in state_text(client.requests[1])
