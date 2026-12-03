@@ -36,7 +36,7 @@ from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
-from ..utils.pip_source_model import source_script
+from ..utils.pip_source_model import import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
@@ -105,6 +105,8 @@ class Design:
     script: str
     requests: tuple[str, ...]
     model: str | None = None  # the model that built it, for an agent that offers a choice
+    last_change: str = ""
+    source_ldraw: str | None = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,7 @@ class Built:
     ldraw: str
     script: str
     preview: bytes | None
+    review: dict | None = None
 
 
 # Fable is offered to the accounts that may use Astrology: one allowlist for the experimental agents.
@@ -135,10 +138,10 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
             raise HTTPException(409, "This model has no saved geometry to edit.")
         content = await generation_storage.download_file_from_storage(source["ldr_url"])
     try:
-        script = await asyncio.to_thread(source_script, content, MAX_PARTS)
+        script, geometry = await asyncio.to_thread(import_source, content, MAX_PARTS)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return Design(script, ())
+    return Design(script, (), source_ldraw=geometry)
 
 
 async def _source_design(source: dict, auth_info: dict) -> Design:
@@ -157,14 +160,23 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
                 or not all(isinstance(item, str) for item in requests):
             raise ValueError("Invalid saved design")
         model = saved.get("model")
-        return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None)
+        review = saved.get("edit_review")
+        evidence = review.get("evidence") if isinstance(review, dict) else None
+        geometry = None
+        if source.get("model_used_3d") in PIP_AGENTS and source.get("ldr_url"):
+            # Pip exports flat LDraw. Use the visible revision even if its stored script now repairs differently.
+            content = await generation_storage.download_file_from_storage(source["ldr_url"])
+            geometry = content.decode("utf-8")
+        return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
+                      evidence[:800] if isinstance(evidence, str) else "", geometry)
     except (OSError, ValueError, KeyError, TypeError, StorageApiError, httpx.HTTPError):
         raise HTTPException(409, "The saved Fable design is unavailable.") from None
 
 
 def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
-         inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False) -> Built:
+         inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
+         verify_edit: bool = False, edit_source: str | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -189,26 +201,33 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           jev_key=jev_key, image_example_query=image_example_query,
-                          software_rendering=variant.software_rendering)
+                          software_rendering=variant.software_rendering, verify_edit=verify_edit)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
-                             script=script)
+                             script=script, edit_source=edit_source)
         if result.published is None:
             if result.status == "refused":
                 raise ValueError("Fable could not build this request.")
             if result.rejected:
                 raise RejectedDraft(_draft_archive(root / "session" / result.rejected))
+            if verify_edit:
+                raise ValueError(result.reason)
             raise ValueError("Fable could not finish a model that passes its checks. Try a simpler request.")
+        if verify_edit and result.status != "published":
+            raise ValueError("Pip could not verify the requested edit.")
         published = root / "session" / result.published["path"]
         preview = published / "preview.png"
         return Built((published / "model.ldr").read_text(encoding="utf-8"),
                      (published / "build.py").read_text(encoding="utf-8"),
-                     preview.read_bytes() if preview.is_file() else None)
+                     preview.read_bytes() if preview.is_file() else None,
+                     {"evidence": result.published["summary"], "finish_reason": result.reason} if verify_edit else None)
 
 
 def _change_request(prompt: str, design: Design | None) -> str:
     if not design or not design.requests:
         return prompt
     earlier = "\n".join(f"- {request}" for request in design.requests)
+    if design.last_change:
+        earlier += f"\nObserved result of the last edit: {design.last_change}"
     return f"{prompt}\n\nWhat was asked for before, for context:\n{earlier}"
 
 
@@ -228,6 +247,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     cancelled = threading.Event()
     clock = {"hard_stop": float("inf")}  # set when the build leaves the queue and starts
     calls: list[dict] = []
+    reviews: list[dict] = []
     shown: list[str] = []
 
     def on_event(kind: str, data: dict) -> None:
@@ -240,6 +260,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             calls.append(data["usage"])
             if ledger is not None:
                 ledger.replace_source(f"fable-{generation_id}", calls)
+        elif kind == "edit_review" and ledger is not None:
+            reviews.append(data["usage"])
+            ledger.replace_source(f"pip-edit-review-{generation_id}", reviews)
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"fable-example-query-{generation_id}", [data["usage"]])
         elif kind == "tool_call":
@@ -254,7 +277,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         return _run(_change_request(guided_build_prompt(prompt), design), variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
-                    image_example_query=agent_id in PIP_AGENTS)
+                    image_example_query=agent_id in PIP_AGENTS, verify_edit=bool(design and agent_id in PIP_AGENTS),
+                    edit_source=design.source_ldraw if design else None)
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."
@@ -267,6 +291,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         bucket = generation_storage.client.storage.from_("generation-output")
         saved = {"agent": agent_id, "model": variant.model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
+        if built.review:
+            saved["edit_review"] = built.review
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
                               content_type="application/json")
         if agent_id not in PIP_AGENTS:

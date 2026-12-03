@@ -12,14 +12,16 @@ wants to remember goes in a short note it writes to itself.
 
 from __future__ import annotations
 
+import shutil
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .agent import Event, RunResult, close_run
+from .edit_review import EditDelta, REVIEW_INSTRUCTIONS, VERDICT_TOOL, placements
 from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
 from .render import VIEW_AZIMUTH
-from .session import Session
+from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
 DEFAULT_VIEWS = ("front-left", "front-right", "back-left")
@@ -90,6 +92,10 @@ class LeanAgent:
     def __init__(self, session: Session, client: ModelClient, toolbox: Toolbox, budget: Budget, *,
                  max_rounds: int = 8, max_tokens: int = 20_000, on_event: Event | None = None,
                  deadline: float | None = None):
+        self._baseline = None
+        self._loaded_placements = None
+        self._reviewed_revision = None
+        self._review_feedback = ""
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
         self._session = session
         self._client = client
@@ -179,6 +185,44 @@ class LeanAgent:
         self._state["facts"] = facts
         return f"Looked up {len(found)} item{'s' if len(found) != 1 else ''}; the facts are listed above."
 
+    def _verify_edit(self) -> str:
+        session = self._session
+        built = session.meta.get("built") or {}
+        if not built.get("ok"):
+            raise ToolError("Repair the build errors before verifying the edit.")
+        if self._reviewed_revision == built["revision"]:
+            raise ToolError(self._review_feedback)
+        candidate = placements(session.path(MODEL_FILE))
+        if candidate == self._loaded_placements:
+            raise ToolError("The edited build matches the starting model. Change the requested feature.")
+        delta = EditDelta.compare(self._baseline, candidate)
+        if not delta.added and not delta.removed:
+            raise ToolError(delta.description() + " Change the requested feature.")
+        pictures = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds())
+        content = [*self._state["brief"], {"type": "text", "text": delta.description()}, *pictures]
+        try:
+            limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(REVIEW_INSTRUCTIONS),
+                                                  1500, carried_context=False)
+        except BudgetExhausted:
+            raise ToolError("The run reached its review budget.") from None
+        answer = self._client.send(REVIEW_INSTRUCTIONS, [VERDICT_TOOL],
+                                   [{"role": "user", "content": session.inflate(content)}], max_tokens=limit)
+        self._budget.record(answer, carried=False)
+        self._emit("edit_review", {"usage": self._budget.calls[-1]})
+        verdict = next((b.get("input") for b in answer.content if b.get("type") == "tool_use"
+                        and b.get("name") == "review_edit" and b.get("id") not in answer.invalid_inputs), None)
+        if not isinstance(verdict, dict) or answer.stop_reason == "max_tokens":
+            raise ToolError("The edit review was inconclusive. Inspect the requested feature and try again.")
+        evidence = verdict.get("evidence")
+        if not isinstance(evidence, str) or not evidence.strip():
+            raise ToolError("The edit review lacked evidence.")
+        if verdict.get("accepted") is True and isinstance(verdict.get("requires_geometry"), bool) and (
+                not verdict["requires_geometry"] or delta.geometry_changed()):
+            return evidence[:800]
+        self._review_feedback = f"{delta.description()} Review: {evidence[:800]}"
+        self._reviewed_revision = built["revision"]
+        raise ToolError(self._review_feedback)
+
     def _act(self, name: str, arguments: dict) -> Outcome:
         """Carry out one action; the outcome is what the model is told at the start of the next round."""
         self._remember(arguments)
@@ -193,6 +237,8 @@ class LeanAgent:
             if name == "look_up":
                 return Outcome(self._look_up(arguments))
             if name == "finish":
+                if self._baseline is not None:
+                    arguments = dict(arguments, summary=self._verify_edit())
                 done = self._toolbox.call("finish", arguments)
                 return Outcome(done.text, failed=done.is_error, finished=done.finished)
         except ToolError as exc:
@@ -204,6 +250,18 @@ class LeanAgent:
     def load(self, script: str) -> str:
         """Start from an existing build script; the first round opens on its report and pictures."""
         outcome = self._rebuild(script, list(DEFAULT_VIEWS))
+        if self._session.meta["settings"].get("verify_edit"):
+            model = self._session.path(MODEL_FILE)
+            if outcome.failed or not model.is_file():
+                raise ValueError("Pip could not load the starting model for comparison.")
+            baseline = self._session.path("edit-source.ldr")
+            if not baseline.exists():
+                shutil.copyfile(model, baseline)
+            self._baseline = placements(baseline)
+            self._loaded_placements = placements(model)
+            outcome = Outcome(outcome.text + "\nIdentify the requested feature and what success looks like. "
+                              "Change that feature early. Use the user's latest feedback to choose a different "
+                              "construction when they rejected an earlier one. Compare the rendered result.")
         self._state["outcome"] = "This is the model as it stands, before your change.\n" + outcome.text
         return outcome.text
 
@@ -265,4 +323,16 @@ class LeanAgent:
                     return close_run(session, self._toolbox, self._budget, self._emit, "published", "finished",
                                      rounds, published_before)
             session.save()
+        if self._baseline is not None:
+            if reason == "round limit reached" and (session.meta.get("built") or {}).get("ok"):
+                final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
+                                             "summary": "Reviewed edit"})
+                if final.finished:
+                    return close_run(session, self._toolbox, self._budget, self._emit, "published",
+                                     "verified at round limit", rounds, published_before)
+                reason = f"{reason}. {final.text}"
+            reason = f"Pip could not verify the requested edit. {reason}"
+            result = close_run(session, self._toolbox, self._budget, self._emit, "failed", reason, rounds,
+                               published_before)
+            return replace(result, rejected=self._toolbox.save_rejected(reason))
         return close_run(session, self._toolbox, self._budget, self._emit, None, reason, rounds, published_before)

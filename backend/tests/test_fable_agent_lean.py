@@ -275,3 +275,77 @@ def test_a_build_can_start_from_an_existing_script_to_change_it(tmp_path, method
         assert "Current build script (revision 1)" in state_text(client.requests[0])
         assert "before your change" in state_text(client.requests[0]) and len(pictures(client.requests[0])) == 3
     assert Session.load(tmp_path / "run").meta["revision"] == 2
+
+
+def run_edit(tmp_path, prompt, replies, rounds, script=CABIN):
+    world = World(tmp_path / "world")
+    client = FakeClient(replies)
+    opts = Options(max_parts=500, method="lean-v2", verify_edit=True, max_steps=rounds)
+    result = start_build(prompt, tmp_path / "run", opts, client=client,
+                         workbench=bench(world), script=script)
+    return result, client
+
+
+def test_identical_edit_cannot_finish_or_be_saved_by_fallback(tmp_path):
+    rebuilt = reply(tool_use("build", code="# renamed only\n" + CABIN, notes="Edited"))
+    finish = reply(tool_use("finish", title="Renamed", summary="Done"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [rebuilt, finish], 2)
+    assert result.status == "failed" and result.published is None
+    assert "matches the starting model" in result.reason
+    assert len(client.requests) == 2
+
+
+@pytest.mark.parametrize("structural, expected", [(True, "failed"), (False, "published")])
+def test_recolor_verdict_respects_the_requested_kind_of_change(tmp_path, structural, expected):
+    prompt = "Make the walls taller" if structural else "Make the walls red"
+    recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
+    verdict = reply(tool_use("review_edit", accepted=True, requires_geometry=structural,
+                             evidence="The walls changed color."))
+    result, client = run_edit(tmp_path, prompt, [recolor, verdict], 1)
+    assert result.status == expected
+    review = client.requests[-1]
+    assert review["tools"][0]["name"] == "review_edit" and len(pictures(review)) == 4
+    assert "Only colors changed" in str(review["messages"])
+    if structural:
+        assert result.published is None
+
+
+def test_rejected_edit_gets_feedback_and_can_succeed_in_the_same_run(tmp_path):
+    recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
+    finish = reply(tool_use("finish", title="Cabin", summary="Done"))
+    reject = reply(tool_use("review_edit", accepted=False, requires_geometry=True,
+                            evidence="Add another course to the walls."))
+    rebuild = reply(tool_use("build", code=CABIN.replace("range(2)", "range(3)"), notes="Taller walls"))
+    accept = reply(tool_use("review_edit", accepted=True, requires_geometry=True,
+                            evidence="There are now three courses."))
+    result, client = run_edit(tmp_path, "Make the walls taller", [recolor, finish, reject, rebuild, finish, accept], 4)
+    assert result.status == "published" and result.steps == 4
+    assert "Add another course" in state_text(client.requests[3])
+    assert result.published["summary"] == "There are now three courses."
+
+
+def test_edit_comparison_ignores_export_order_metadata_and_number_format(tmp_path):
+    from fable_agent.edit_review import EditDelta, placements
+
+    part = "1 4 10 0 20 1 0 0 0 1 0 0 0 1 3005.dat"
+    second = part.replace("3005.dat", "3024.dat")
+    before, after = tmp_path / "before.ldr", tmp_path / "after.ldr"
+    before.write_text(f"0 Roof\n{part}\n{second}\n{part}")
+    after.write_text(f"0 New title\n{part}\n0 STEP\n{part.replace('10 ', '10.0 ')}\n{second}")
+    original = placements(before)
+    assert original == placements(after)
+    after.write_text(f"{part}\n{second}")
+    change = EditDelta.compare(original, placements(after))
+    assert change.geometry_changed() and change.removed.total() == 1
+
+
+def test_design_changes_back_to_the_visible_source_cannot_pass_review(tmp_path):
+    world = World(tmp_path / "world")
+    one_part = "place_ldu('3005', 4, (0,0,0), (1,0,0,0,1,0,0,0,1))"
+    client = FakeClient([reply(tool_use("build", code=one_part, notes="Red"))])
+    baseline = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat"
+    result = start_build("Change the color", tmp_path / "run",
+                         Options(method="lean-v2", max_steps=1, verify_edit=True), client=client,
+                         workbench=bench(world), script=one_part.replace(", 4,", ", 2,"), edit_source=baseline)
+    assert result.status == "failed" and result.published is None
+    assert "matches the starting model" in result.reason

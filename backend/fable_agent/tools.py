@@ -429,6 +429,16 @@ class Toolbox:
         return ToolOutput(f"Revision {built['revision']}{note}, in order: " + ", ".join(v.name for v in rendered)
                           + "." + state, images=[v.path for v in rendered])
 
+    def edit_views(self, baseline: Path, bounds: tuple) -> list[dict]:
+        pictures = []
+        for label, model in (("Before", baseline), ("After", self._session.path(MODEL_FILE))):
+            stem = self._session.unique_file("renders", "comparison", "").name
+            views = self._renderer.render(model, self._session.path("renders"), ["front-right", "front-left"],
+                                          bounds, prefix=stem)
+            pictures.append({"type": "text", "text": label})
+            pictures.extend(self._session.image_block(view.path) for view in views)
+        return pictures
+
     # ----- publishing ----------------------------------------------------
 
     def _restore(self) -> None:

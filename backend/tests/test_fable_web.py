@@ -3,6 +3,7 @@ import io
 import json
 import threading
 import zipfile
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -195,7 +196,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, verify_edit=False, edit_source=None):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -470,7 +471,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, verify_edit=False, edit_source=None):
         entered.set()
         try:
             while True:
@@ -740,11 +741,11 @@ def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch,
 
 
 def test_pip_refuses_a_source_with_direct_color_instead_of_dropping_a_placement():
-    from src.utils.pip_source_model import source_script
+    from src.utils.pip_source_model import import_source
     data = (b"1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
             b"1 0x2FF0000 0 8 0 1 0 0 0 1 0 0 0 1 3024.dat")
     with pytest.raises(ValueError, match="standard LDraw colors"):
-        source_script(data, 100)
+        import_source(data, 100)
 
 
 def test_a_busy_pip_inventory_build_never_contacts_nova(monkeypatch):
@@ -794,3 +795,35 @@ def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_
     assert client.post("/pipModelCall", json={"prompt": prompt, "reference_images": photos + photos[:1]}).status_code == 422
     assert client.post("/pipModelCall", json={"reference_images": [{"image_base64": "!"}]}).status_code == 422
     create.assert_awaited_once()
+
+
+def test_duplicate_pip_edit_uses_the_failed_status_that_refunds_a_generation(tmp_path, monkeypatch):
+    world = World(tmp_path / "world")
+    client = FakeClient([reply(tool_use("finish", title="Duplicate", summary="Done"))])
+    def start_build(prompt, folder, options, **kwargs):
+        options = replace(options, max_steps=1)
+        bench = fable_app.Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+        return fable_app.start_build(prompt, folder, options, client=client, workbench=bench, **kwargs)
+    monkeypatch.setattr(fable, "start_build", start_build)
+    storage, publish = web_storage(monkeypatch)
+    request = nova.NovaToBricksRequest(prompt="Change the roof", max_parts=400, building_agent=PIP_AGENT)
+    error = asyncio.run(fable._build("edit", request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
+                                     fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
+    assert "matches the starting model" in error
+    storage.update_status.assert_awaited_with("edit", "failed", error)
+    storage.store_model_file.assert_not_awaited()
+    publish.assert_not_awaited()
+
+
+def test_review_evidence_is_available_on_the_next_owned_edit(monkeypatch):
+    evidence = "A row of slopes replaced the stepped roof."
+    saved = {"script": CABIN, "requests": ["Replace the roof"], "edit_review": {"evidence": evidence}}
+    storage = Mock()
+    storage.client.storage.from_.return_value.download.return_value = json.dumps(saved).encode()
+    storage.download_file_from_storage = AsyncMock(return_value=b"0 Original roof")
+    monkeypatch.setattr(fable, "generation_storage", storage)
+    source = {"id": "previous", "status": "completed", "model_used_3d": PIP_AGENT,
+              "user_id": "builder", "user_type": "authenticated", "ldr_url": "saved-model"}
+    design = asyncio.run(fable._source_design(source, ACCOUNT))
+    assert evidence in fable._change_request("Try a different roof construction", design)
+    assert design.source_ldraw == "0 Original roof"

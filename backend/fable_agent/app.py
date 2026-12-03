@@ -72,6 +72,7 @@ class Options:
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
     image_example_query: bool = False
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
+    verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
 
@@ -172,7 +173,7 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
 def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference: Path | None = None,
                 on_event: Event | None = None, client: ModelClient | None = None,
                 workbench: Workbench | None = None, script: str | None = None,
-                references: list[Path] | None = None) -> RunResult:
+                references: list[Path] | None = None, edit_source: str | None = None) -> RunResult:
     """Create a session in ``run_dir`` and build the request.
 
     ``script`` starts from an existing model's build script, for a change made without the
@@ -186,7 +187,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "method": options.method, "repair": options.method in ASSISTED,
                 "assembly_rules": options.method in ASSISTED,
                 "examples": options.examples and options.method in ASSISTED,
-                "software_rendering": options.software_rendering,
+                "software_rendering": options.software_rendering, "verify_edit": options.verify_edit,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
     if options.inventory_csv is not None:
@@ -220,6 +221,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 query = f"{query[:1200]} {description}".strip()
         _add_examples(session, budget, query, on_event, finder)
     agent = _agent(options, session, client, bench, on_event, budget)
+    if options.verify_edit and edit_source:
+        session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
     existing = agent.load(script) if script and script.strip() else None
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})

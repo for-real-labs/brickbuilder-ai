@@ -9,7 +9,8 @@ from .ldraw_upload import normalize_ldraw_upload
 from .parts_catalog import normalize_part_id
 
 
-def source_script(content: bytes, max_parts: int) -> str:
+def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
+    """Return the editable script and the original flattened geometry for edit review."""
     text = normalize_ldraw_upload("model.ldr", content)
     # The example-file reader skips direct RGB colors. An edit must account for every placement.
     if re.search(r"^\s*1\s+0x", text, re.MULTILINE | re.IGNORECASE):
@@ -18,6 +19,7 @@ def source_script(content: bytes, max_parts: int) -> str:
     if not model:
         raise ValueError("The saved model is too large or empty.")
     lines = []
+    geometry = []
     visited = 0
 
     def walk(section, offset, rotation, inherited_color):
@@ -35,6 +37,8 @@ def source_script(content: bytes, max_parts: int) -> str:
                 part = normalize_part_id(name)
                 xyz = ", ".join(format(n, ".9g") for n in position)
                 turn = ", ".join(format(n, ".9g") for n in matrix.flat)
+                transform = " ".join(format(n, ".9g") for n in (*position, *matrix.flat))
+                geometry.append(f"1 {color} {transform} {part}.dat")
                 lines.append(f"place_ldu({part!r}, {color}, ({xyz}), ({turn}))")
             elif name in model.sections:
                 walk(name, position, matrix, color)
@@ -45,4 +49,4 @@ def source_script(content: bytes, max_parts: int) -> str:
     script = "\n".join(lines)
     if not script or len(script.encode()) > MAX_SCRIPT_BYTES:
         raise ValueError("Pip could not import this model within its build limits.")
-    return script
+    return script, "\n".join(geometry)
