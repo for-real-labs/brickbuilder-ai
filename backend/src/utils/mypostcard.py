@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 
 import httpx
 import pycountry
+from . import stripe_accounts
+
 import stripe
 import zxingcpp
 from PIL import Image, ImageOps
@@ -167,7 +169,7 @@ async def deliver_one(client):
                 raise ValueError('Missing postcard authorization')
             if order.get('stripe_payment_intent'):
                 intent = await stripe.PaymentIntent.retrieve_async(
-                    order['stripe_payment_intent'], expand=['latest_charge'], api_key=os.environ['STRIPE_SECRET_KEY_LIVE'])
+                    order['stripe_payment_intent'], expand=['latest_charge'], api_key=stripe_accounts.secret_key(shipping.get('stripe_account', stripe_accounts.LEGACY), live=True))
                 charge = intent.get('latest_charge') or {}
                 if (intent.get('status') != 'succeeded' or not charge.get('paid')
                         or charge.get('amount_refunded') or charge.get('disputed')):

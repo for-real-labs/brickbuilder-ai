@@ -23,6 +23,7 @@ export interface CreateCheckoutSessionResponse {
   session_id: string;
   checkout_url?: string | null;
   client_secret?: string | null;
+  publishable_key?: string | null;
   price_data?: OrderQuote;
   shipping_address_provided?: boolean;
   argentina_tax_id_saved?: boolean;

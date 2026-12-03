@@ -301,3 +301,30 @@ RETURNING a.user_id, a.apple_remaining AS non_expiring_credits;
 
 `apple_remaining` is the shared non-expiring credit balance. Add to it rather
 than replacing it, so any existing purchased credits are preserved.
+
+### Stripe Atlas cutover
+
+Apply the migration that records the Stripe account on each billing wallet before
+enabling Atlas checkout. Keep the existing Stripe credentials and endpoint active
+for renewals and historical payment operations. Existing Stripe customers keep
+using their stored account, including when they reactivate. New Stripe subscription
+customers, credit-pack payments and physical orders can use Atlas.
+
+Set the Atlas live secret key in the backend secret store and provision the
+catalog and portal with the existing provisioning script. Pass
+`--live --atlas-account <expected-account-id>` to verify the destination before
+creating objects. Configure the Atlas publishable key and portal configuration ID
+in the backend. Register a webhook at the same application endpoint with the same
+event types and API version as the original endpoint, and set its separate
+signing secret. Test both endpoints and account-specific checkout, fulfillment,
+portal access, and receipts before setting `STRIPE_ATLAS_CHECKOUT_ENABLED=true`.
+Switching the flag off returns unassigned checkouts to the original account.
+Already assigned subscription customers continue using their recorded account.
+
+Coordinate the existing renewal migration separately. Copy eligible saved
+payment methods through Stripe and reconcile their destination IDs before
+scheduling renewals. Preserve cancellation requests and review overdue invoices
+before moving affected customers. Confirm that only one Stripe account can
+collect at each customer's renewal boundary and reconcile the billing wallet
+with the replacement subscription without issuing a second allowance for the
+same paid period.

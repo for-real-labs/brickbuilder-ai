@@ -34,9 +34,10 @@ def feed(credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
             password.encode(), credentials.password.encode()):
         raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Basic"})
     since = datetime.now(timezone.utc) - timedelta(days=90)
-    invoices = stripe.Invoice.list(status="paid", created={"gte": int(since.timestamp())},
-                                   limit=100, api_key=billing.stripe_key())
-    return Response(render_csv(invoices.auto_paging_iter()), media_type="text/csv",
+    invoices = (stripe.Invoice.list(status="paid", created={"gte": int(since.timestamp())},
+                    limit=100, api_key=billing.stripe_accounts.secret_key(account)).auto_paging_iter()
+                for account in billing.stripe_accounts.live_accounts())
+    return Response(render_csv(invoice for page in invoices for invoice in page), media_type="text/csv",
                     headers={"Cache-Control": "no-store"})
 
 

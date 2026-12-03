@@ -18,7 +18,7 @@ import { formatOrderPrice } from '../utils/orderCheckout';
 import './OrderKit.css';
 import './CheckoutPlan.css';
 
-type PlanSession = { owner: string; plan: string; session_id: string; client_secret: string };
+type PlanSession = { owner: string; plan: string; session_id: string; client_secret: string; publishable_key?: string };
 
 export default function CheckoutPlan() {
   const { search } = useLocation();
@@ -98,7 +98,7 @@ export default function CheckoutPlan() {
             {metaClick() && <button type="button" disabled={busy} className="text-sm underline disabled:opacity-50" onClick={disableMetaMeasurement}>Turn off Meta ad measurement</button>}
             <CheckoutStep title="Payment" number={2} active={!!user} complete={false} disabled={!user || busy} onEdit={() => {}}>
               {billingLoading ? <p role="status">Loading your plan…</p> : account?.has_subscription && !account.cancel_at_period_end && !account.trial_expires_at ? <p>You already have a subscription. <Link to="/billing">Manage your plan in Billing</Link>.</p> : !enabled || !checkoutAvailable ? <p role="status">New subscriptions are temporarily unavailable. Please try again later.</p> : error ? <div className="checkout-error" role="alert">{error}<button onClick={() => { posthog.capture('plan_checkout_retry_clicked', { plan_key: planKey }); setAttempt(value => value + 1); }}>Try again</button><Link to="/billing">View billing</Link></div> : currentSession && user?.email ? <CheckoutPayment key={currentSession.session_id} session={currentSession}
-                publishableKey={import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''} subscriptionPlan={planKey} email={user.email} totalCents={plan.monthly_cents}
+                publishableKey={currentSession.publishable_key || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''} subscriptionPlan={planKey} email={user.email} totalCents={plan.monthly_cents}
                 onBack={back} onRetry={() => setAttempt(value => value + 1)} onBusyChange={setBusy} onTotalChange={setTotal} /> : <p role="status">Loading secure payment…</p>}
             </CheckoutStep>
           </>}

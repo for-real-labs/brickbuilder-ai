@@ -554,3 +554,71 @@ def test_failed_payment_only_exposes_owners_open_invoice(monkeypatch, identity, 
     assert asyncio.run(billing.failed_payment(identity)) == expected
     if case == "active":
         retrieve.assert_not_called()
+
+
+def test_atlas_cutover_requires_live_configuration(monkeypatch):
+    from src.utils import stripe_accounts
+    monkeypatch.setenv("STRIPE_ATLAS_CHECKOUT_ENABLED", "true")
+    assert stripe_accounts.checkout_account() == stripe_accounts.LEGACY
+
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.delenv("STRIPE_ATLAS_WEBHOOK_SECRET_LIVE", raising=False)
+    with pytest.raises(HTTPException) as error:
+        stripe_accounts.checkout_account()
+    assert error.value.status_code == 503
+
+    monkeypatch.setenv("STRIPE_ATLAS_WEBHOOK_SECRET_LIVE", "atlas-signature")
+    monkeypatch.setenv("STRIPE_ATLAS_PORTAL_ID_LIVE", "bpc_atlas")
+    assert stripe_accounts.checkout_account() == stripe_accounts.ATLAS
+
+
+def test_signed_event_from_legacy_cannot_overwrite_atlas_wallet(monkeypatch, identity, subscription):
+    monkeypatch.setattr(billing.stripe.Subscription, "retrieve", Mock(return_value=subscription))
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
+        "stripe_account": "atlas", "stripe_customer_id": subscription.customer,
+    }))
+    update = AsyncMock()
+    monkeypatch.setattr(billing, "rpc", update)
+    assert asyncio.run(billing.sync_subscription(subscription.id, account="legacy")) is None
+    update.assert_not_awaited()
+
+
+def test_atlas_checkout_return_checks_second_account_only_on_resource_missing(monkeypatch):
+    from src.utils import stripe_accounts
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
+    monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
+    session = obj({"id": "cs_live_atlas"})
+    lookup = Mock(side_effect=[
+        stripe.InvalidRequestError("Missing", "id", code="resource_missing"),
+        session,
+    ])
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", lookup)
+    assert asyncio.run(stripe_accounts.retrieve_session(session.id)) == ("atlas", session)
+    assert [call.kwargs["api_key"] for call in lookup.call_args_list] == ["legacy-key", "atlas-key"]
+
+
+def test_cutover_assigns_new_stripe_customers_but_preserves_existing_account(plan_checkout, monkeypatch, identity):
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_ATLAS_CHECKOUT_ENABLED", "true")
+    monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
+    monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
+    monkeypatch.setenv("STRIPE_ATLAS_WEBHOOK_SECRET_LIVE", "atlas-signature")
+    monkeypatch.setenv("STRIPE_ATLAS_PORTAL_ID_LIVE", "bpc_atlas")
+    monkeypatch.setenv("STRIPE_ATLAS_PUBLISHABLE_KEY_LIVE", "pk_live_atlas")
+    existing = asyncio.run(billing.checkout(identity, "builder", "elements"))
+    assert "publishable_key" not in existing
+    assert plan_checkout.call_args.kwargs["api_key"] == "legacy-key"
+
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={}))
+    create = Mock(return_value=obj({"id": "cus_atlas"}))
+    monkeypatch.setattr(stripe.Customer, "create", create)
+    table = Mock()
+    monkeypatch.setattr(billing, "client", Mock(return_value=SimpleNamespace(table=Mock(return_value=table))))
+    monkeypatch.setattr(billing, "execute_query", AsyncMock())
+
+    new = asyncio.run(billing.checkout(identity, "builder", "elements"))
+    assert new["publishable_key"] == "pk_live_atlas"
+    assert create.call_args.kwargs["api_key"] == "atlas-key"
+    assert plan_checkout.call_args.kwargs["api_key"] == "atlas-key"
+    table.update.assert_called_once_with({"stripe_customer_id": "cus_atlas", "stripe_account": "atlas"})

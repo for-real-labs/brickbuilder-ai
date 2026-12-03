@@ -311,15 +311,27 @@ it('provides recovery when Stripe fails to initialize', async () => {
 it('keeps contact details and fails on the page when payment configuration is missing', async () => {
   vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', '');
-  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', checkout_url: 'https://checkout.stripe.com/c/pay/cs' });
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', checkout_url: null, client_secret: 'test-secret' });
   await renderOrder();
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
   await submitContact();
-  expect(create).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('We couldn’t start payment');
   expect(container.querySelector<HTMLInputElement>('[name="email"]')?.value).toBe(details.email);
   expect(container.textContent).not.toContain('Continue to secure payment');
   expect(container.querySelector('.checkout-payment-element')).toBeNull();
+});
+
+it('uses the Stripe account key returned by the server', async () => {
+  vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
+  vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_legacy');
+  vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs_atlas', checkout_url: null, client_secret: 'atlas-secret', publishable_key: 'pk_live_atlas',
+  });
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(mocks.loadStripe).toHaveBeenCalledWith('pk_live_atlas');
 });
 
 it('rejects a hosted session instead of switching to a separate checkout', async () => {
