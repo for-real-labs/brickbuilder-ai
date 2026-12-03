@@ -572,20 +572,18 @@ def test_atlas_cutover_requires_live_configuration(monkeypatch):
     assert stripe_accounts.checkout_account() == stripe_accounts.ATLAS
 
 
-@pytest.mark.asyncio
-async def test_signed_event_from_legacy_cannot_overwrite_atlas_wallet(monkeypatch, identity, subscription):
+def test_signed_event_from_legacy_cannot_overwrite_atlas_wallet(monkeypatch, identity, subscription):
     monkeypatch.setattr(billing.stripe.Subscription, "retrieve", Mock(return_value=subscription))
     monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
         "stripe_account": "atlas", "stripe_customer_id": subscription.customer,
     }))
     update = AsyncMock()
     monkeypatch.setattr(billing, "rpc", update)
-    assert await billing.sync_subscription(subscription.id, account="legacy") is None
+    assert asyncio.run(billing.sync_subscription(subscription.id, account="legacy")) is None
     update.assert_not_awaited()
 
 
-@pytest.mark.asyncio
-async def test_atlas_checkout_return_checks_second_account_only_on_resource_missing(monkeypatch):
+def test_atlas_checkout_return_checks_second_account_only_on_resource_missing(monkeypatch):
     from src.utils import stripe_accounts
     monkeypatch.setenv("API_MODE", "production")
     monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
@@ -596,7 +594,7 @@ async def test_atlas_checkout_return_checks_second_account_only_on_resource_miss
         session,
     ])
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", lookup)
-    assert await stripe_accounts.retrieve_session(session.id) == ("atlas", session)
+    assert asyncio.run(stripe_accounts.retrieve_session(session.id)) == ("atlas", session)
     assert [call.kwargs["api_key"] for call in lookup.call_args_list] == ["legacy-key", "atlas-key"]
 
 
