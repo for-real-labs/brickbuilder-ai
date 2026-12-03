@@ -186,6 +186,8 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             "metadata": metadata,
             "phone_number_collection": {"enabled": False},
         }
+        if request.customerEmail:
+            params["customer_email"] = str(request.customerEmail)
         if postcard_cents:
             params["line_items"].append({"price_data": POSTCARD_PRODUCT, "quantity": 1})
         shipping_address_provided = request.shippingAddress is not None
@@ -205,8 +207,6 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         else:
             params["success_url"] = return_url
             params["cancel_url"] = f"{site_url.rstrip('/')}/order"
-            if request.customerEmail:
-                params["customer_email"] = str(request.customerEmail)
         session = await asyncio.to_thread(stripe.checkout.Session.create, **params, api_key=stripe_key)
         if customs_id:
             await execute_query(generation_storage.client.table('order_customs_ids').insert({

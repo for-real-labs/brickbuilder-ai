@@ -123,3 +123,100 @@ def test_credit_webhook_uses_verified_checkout_recipient(monkeypatch):
     session.livemode = True
     with pytest.raises(ValueError, match='mode mismatch'):
         asyncio.run(credit_packs.event(event))
+
+
+@pytest.mark.parametrize('reason,kind', [('subscription_create', 'plan'), ('subscription_cycle', 'renewal')])
+def test_failed_invoice_uses_stripe_decline_reason(monkeypatch, reason, kind):
+    from src.utils import payment_failure_email as failure
+
+    failed = {'id': 'in_1', 'billing_reason': reason, 'attempt_count': 7, 'parent': {
+        'subscription_details': {'metadata': {'integration': billing.BILLING_TAG}}}}
+    event = obj({'id': 'evt_7', 'type': 'invoice.payment_failed', 'livemode': True,
+                 'data': {'object': failed}})
+    invoice = obj({**failed, 'status': 'open', 'livemode': True, 'customer_email': 'buyer@example.test',
+        'payments': {'data': [{'is_default': True, 'payment': {'payment_intent': {
+            'last_payment_error': {'code': 'card_declined', 'decline_code': 'insufficient_funds'}
+        }}}]}})
+    monkeypatch.setattr(billing, 'live_mode', lambda: True)
+    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    monkeypatch.setattr(stripe.Invoice, 'retrieve', Mock(return_value=invoice))
+    send = AsyncMock()
+    monkeypatch.setattr(failure, 'notify', send)
+    asyncio.run(failure.handle_failure(event))
+    send.assert_awaited_once_with(stripe.Invoice, invoice, 'buyer@example.test', kind,
+        {'code': 'card_declined', 'decline_code': 'insufficient_funds'}, 'evt_7', 'test')
+
+    for status, attempt in [('paid', 7), ('open', 8)]:
+        invoice.status = status
+        invoice.attempt_count = attempt
+        send.reset_mock()
+        asyncio.run(failure.handle_failure(event))
+        send.assert_not_awaited()
+
+
+@pytest.mark.parametrize('metadata,kind', [({'generationId': 'kit_1'}, 'kit'),
+    ({'integration': credit_packs.TAG}, 'credits'), ({'integration': 'unrelated'}, None)])
+def test_failed_checkout_routes_only_brickbuilder_one_time_purchases(monkeypatch, metadata, kind):
+    from src.utils import payment_failure_email as failure
+
+    event = obj({'id': 'evt_failed', 'type': 'payment_intent.payment_failed', 'livemode': True,
+        'data': {'object': {'id': 'pi_1', 'latest_charge': 'ch_1',
+            'last_payment_error': {'code': 'expired_card'}}}})
+    session = obj({'mode': 'payment', 'livemode': True, 'payment_status': 'unpaid',
+                   'customer_email': 'buyer@example.test', 'metadata': metadata})
+    charge = obj({'id': 'ch_1'})
+    monkeypatch.setattr(billing, 'live_mode', lambda: True)
+    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    sessions = Mock(return_value=obj({'data': [session]}))
+    monkeypatch.setattr(stripe.checkout.Session, 'list', sessions)
+    monkeypatch.setattr(stripe.Charge, 'retrieve', Mock(return_value=charge))
+    send = AsyncMock()
+    monkeypatch.setattr(failure, 'notify', send)
+
+    asyncio.run(failure.handle_failure(event))
+    sessions.assert_called_once_with(payment_intent='pi_1', limit=1, api_key='test')
+    if kind:
+        send.assert_awaited_once_with(stripe.Charge, charge, 'buyer@example.test', kind,
+            {'code': 'expired_card'}, 'ch_1', 'test')
+    else:
+        send.assert_not_awaited()
+
+    send.reset_mock()
+    session.mode = 'subscription'
+    asyncio.run(failure.handle_failure(event))
+    send.assert_not_awaited()
+
+    sessions.reset_mock()
+    event.livemode = False
+    asyncio.run(failure.handle_failure(event))
+    sessions.assert_not_called()
+
+
+@pytest.mark.parametrize('kind', ['plan', 'renewal', 'kit', 'credits'])
+def test_failure_email_shares_purchase_branding_and_uses_customer_safe_reasons(kind):
+    from src.utils import payment_failure_email as failure
+
+    content = failure.failure_content(kind, {'decline_code': 'fraudulent', 'code': 'card_declined',
+                                               'message': 'private processor message'})
+    assert content['reply_to'] == 'support@brickbuilder.ai'
+    for body in (content['html'], content['text']):
+        assert 'The card was declined.' in body
+        assert 'private processor message' not in body
+        assert 'fraudulent' not in body
+        assert 'support@brickbuilder.ai' in body
+    assert '#f44336' in content['html']
+    assert ('brickbuilder.ai/billing' in content['text']) is (kind != 'kit')
+
+
+def test_failed_charge_uses_a_distinct_delivery_marker_per_attempt(monkeypatch):
+    from src.utils import payment_failure_email as failure
+
+    send = AsyncMock()
+    monkeypatch.setattr(failure, 'send_purchase_email', send)
+    for attempt in ('ch_1', 'ch_1', 'ch_2'):
+        asyncio.run(failure.notify(stripe.Charge, {'id': attempt}, 'buyer@example.test',
+                                   'kit', {}, attempt, 'test'))
+    first, duplicate, later = [call.kwargs for call in send.await_args_list]
+    assert first == duplicate
+    assert first['marker'] != later['marker']
+    assert first['delivery_key'] != later['delivery_key']

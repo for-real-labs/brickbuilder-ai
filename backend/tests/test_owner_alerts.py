@@ -132,3 +132,30 @@ def test_paid_checkout_failure_alerts_and_preserves_webhook_retry(monkeypatch, b
         asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
     assert error.value.status_code == 503
     assert report.call_args.args[-1] == ('billing-processing/evt_retry' if billing_purchase else 'order-processing/cs_1')
+
+
+def test_customer_notice_runs_after_billing_sync_and_webhook_retries_on_delivery_error(monkeypatch):
+    from fastapi import HTTPException
+
+    monkeypatch.setenv('API_MODE', 'production')
+    monkeypatch.setenv('STRIPE_WEBHOOK_SECRET_LIVE', 'test')
+    event = stripe.Event.construct_from({'id': 'evt_failed', 'type': 'invoice.payment_failed',
+        'livemode': True, 'data': {'object': {'id': 'in_1'}}}, None)
+    monkeypatch.setattr(stripe.Webhook, 'construct_event', Mock(return_value=event))
+    monkeypatch.setattr(webhook, 'track_api_call', Mock())
+    monkeypatch.setattr(webhook, 'track_error', Mock())
+    report = AsyncMock(return_value=True)
+    sync = AsyncMock(return_value=True)
+    monkeypatch.setattr(alerts, 'report', report)
+    monkeypatch.setattr(webhook, 'handle_billing_event', sync)
+
+    async def delivery_error(failed):
+        assert failed == event
+        report.assert_awaited_once()
+        sync.assert_awaited_once_with(event)
+        raise RuntimeError('email temporarily unavailable')
+
+    monkeypatch.setattr(webhook.payment_failure_email, 'handle_failure', delivery_error)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
+    assert error.value.status_code == 500
