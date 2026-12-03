@@ -269,12 +269,12 @@ function OrderCheckout() {
         name, priceCents: totalCents, quantity, ...(useMissing && { missingPartsOnly: true, selectedOrderIds: offer?.orders ? chosenOrders : undefined }),
         generationId, brickowlCartId: state.cart_id || localStorage.getItem('current_cart_id') || undefined,
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
-        shippingAddress,
+        shippingAddress, customerEmail: delivery.email.trim(),
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
       };
       // Keep both the session and its mounted Stripe fields when merely reviewing delivery.
       // This fingerprint stays in memory and is never logged or persisted.
-      const input = JSON.stringify({ request: { ...request, priceCents: undefined }, email: delivery.email.trim(), account: identity?.user?.id || null });
+      const input = JSON.stringify({ request: { ...request, priceCents: undefined }, account: identity?.user?.id || null });
       if (!forceNew && session && sessionInputRef.current === input) {
         setStep(1);
         posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward', session_reused: true });

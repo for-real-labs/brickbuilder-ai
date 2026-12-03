@@ -15,7 +15,7 @@ import resend
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
-from ..utils import owner_alerts
+from ..utils import owner_alerts, payment_failure_email
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
@@ -99,8 +99,7 @@ async def stripe_webhook(request: Request, auth_info: dict):
                 raise HTTPException(503, 'Could not record the payment failure.')
 
         try:
-            if await handle_billing_event(event):
-                return StripeWebhookResponse(success=True)
+            billing_event = await handle_billing_event(event)
         except Exception as exc:
             if event.get('livemode') and event.type in (
                 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid'
@@ -109,6 +108,10 @@ async def stripe_webhook(request: Request, auth_info: dict):
                     f'Could not apply Stripe purchase {event.data.object.id} ({type(exc).__name__}). '
                     f'See https://dashboard.stripe.com/events/{event.id}', f'billing-processing/{event.id}')
             raise
+
+        await payment_failure_email.handle_failure(event)
+        if billing_event:
+            return StripeWebhookResponse(success=True)
 
         if event.type in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
             session = event.data.object  # contains a stripe.checkout.Session

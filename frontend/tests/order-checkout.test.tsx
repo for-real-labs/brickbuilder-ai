@@ -260,7 +260,7 @@ it('progresses contact → payment, sends auth, retains details when editing, an
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
   await submitContact();
   expect(mocks.initCheckoutElementsSdk).toHaveBeenCalledWith(expect.objectContaining({ elementsOptions: expect.objectContaining({ appearance: expect.objectContaining({ variables: expect.objectContaining({ colorPrimary: '#f44336' }) }) }) }));
-  expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Frog', generationId: 'g', uiMode: 'elements', priceCents: 5000 }), 'auth-token');
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Frog', generationId: 'g', uiMode: 'elements', priceCents: 5000, customerEmail: details.email }), 'auth-token');
   expect(container.querySelector('.checkout-payment-element')).not.toBeNull();
   expect(mocks.mount).toHaveBeenCalled();
   expect(container.textContent).not.toContain('Continue to secure payment');

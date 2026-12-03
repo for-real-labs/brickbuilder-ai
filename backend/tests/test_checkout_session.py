@@ -392,3 +392,10 @@ def test_missing_parts_checkout_rejects_a_changed_price_and_an_empty_basket(setu
     with pytest.raises(HTTPException, match='already own'):
         run(missingPartsOnly=True, priceCents=1)
     create.assert_not_called()
+
+
+def test_elements_checkout_keeps_buyer_email_before_the_first_payment_attempt(setup):
+    _, create, track = setup
+    run(uiMode='elements', shippingAddress=SHIPPING_CONTACT, customerEmail='buyer@example.com')
+    assert create.call_args.kwargs['customer_email'] == 'buyer@example.com'
+    assert 'buyer@example.com' not in str(track.call_args)
