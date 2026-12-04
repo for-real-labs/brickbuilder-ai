@@ -521,13 +521,16 @@ class Toolbox:
                 self._build, self._report = self._checked(outcome.build)
 
     def _tool_finish(self, arguments: dict) -> ToolOutput:
+        return self.finish(arguments, require_render=True)
+
+    def finish(self, arguments: dict, *, require_render: bool) -> ToolOutput:
         title = " ".join(_text(arguments, "title", limit=120).split())
         summary = _text(arguments, "summary", limit=4000).strip()
         built = self._current_build()
         self._restore()
         if self._build is None or self._report is None or not self._report.ok:
             raise ToolError("The build report still has errors. Fix every error, rebuild, then finish.")
-        if self._session.meta.get("rendered_revision") != built["revision"]:
+        if require_render and self._session.meta.get("rendered_revision") != built["revision"]:
             raise ToolError(f"Revision {built['revision']} has not been rendered. Render it, review the "
                             "pictures, then finish.")
         return self.publish(title, summary)

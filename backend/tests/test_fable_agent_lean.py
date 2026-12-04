@@ -295,33 +295,50 @@ def test_identical_edit_is_saved_only_as_unverified(tmp_path):
     assert len(client.requests) == 2 and result.rejected == "rejected"
 
 
-@pytest.mark.parametrize("structural, expected", [(True, "failed"), (False, "published")])
-def test_recolor_verdict_respects_the_requested_kind_of_change(tmp_path, structural, expected):
-    prompt = "Make the walls taller" if structural else "Make the walls red"
+def test_pip_accepts_a_clean_changed_edit_without_a_model_reviewer(tmp_path):
     recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
-    verdict = reply(tool_use("review_edit", accepted=True, requires_geometry=structural,
-                             evidence="The walls changed color."))
-    result, client = run_edit(tmp_path, prompt, [recolor, verdict], 1)
-    assert result.status == expected
-    review = client.requests[-1]
-    assert review["tools"][0]["name"] == "review_edit" and len(pictures(review)) == 4
-    assert "Only colors changed" in str(review["messages"])
-    if structural:
-        assert result.published is None
+    finish = reply(tool_use("finish", title="Cabin", summary="Changed the wall color"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [recolor, finish], 2)
+
+    assert result.status == "published"
+    assert result.published["summary"] == "Changed the wall color"
+    assert len(client.requests) == 2
 
 
-def test_rejected_edit_gets_feedback_and_can_succeed_in_the_same_run(tmp_path):
+def test_pip_delivers_a_clean_changed_edit_at_the_round_limit(tmp_path):
+    taller = reply(tool_use("build", code=CABIN.replace("range(2)", "range(3)"), notes="Taller walls"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [taller], 1)
+
+    assert result.status == "published"
+    assert result.reason == "passed build checks at round limit"
+    assert len(client.requests) == 1
+
+
+def test_pip_still_blocks_a_changed_edit_with_a_physical_error(tmp_path):
+    broken = reply(tool_use("build", code=CABIN + '\nplace("3005", 4, 0, 99, 0)', notes="Edited"))
+    finish = reply(tool_use("finish", title="Cabin", summary="Edited"))
+    result, client = run_edit(tmp_path, "Change the cabin", [broken, finish], 2)
+
+    assert result.status == "failed"
+    assert result.published is None and result.rejected == "rejected"
+    report = json.loads((tmp_path / "run" / result.rejected / "verification.json").read_text())
+    assert "floating" in {error["kind"] for error in report["errors"]}
+    assert len(client.requests) == 2
+
+
+def test_pip_can_deliver_a_clean_edit_when_preview_rendering_fails(tmp_path, monkeypatch):
+    from fable_agent.render import RenderError
+
+    def fail_render(*args, **kwargs):
+        raise RenderError("preview unavailable")
+
+    monkeypatch.setattr(FakeRenderer, "render", fail_render)
     recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
-    finish = reply(tool_use("finish", title="Cabin", summary="Done"))
-    reject = reply(tool_use("review_edit", accepted=False, requires_geometry=True,
-                            evidence="Add another course to the walls."))
-    rebuild = reply(tool_use("build", code=CABIN.replace("range(2)", "range(3)"), notes="Taller walls"))
-    accept = reply(tool_use("review_edit", accepted=True, requires_geometry=True,
-                            evidence="There are now three courses."))
-    result, client = run_edit(tmp_path, "Make the walls taller", [recolor, finish, reject, rebuild, finish, accept], 4)
-    assert result.status == "published" and result.steps == 4
-    assert "Add another course" in state_text(client.requests[3])
-    assert result.published["summary"] == "There are now three courses."
+    finish = reply(tool_use("finish", title="Cabin", summary="Changed the wall color"))
+    result, client = run_edit(tmp_path, "Make the walls red", [recolor, finish], 2)
+
+    assert result.status == "published"
+    assert len(client.requests) == 2
 
 
 def test_edit_comparison_ignores_export_order_metadata_and_number_format(tmp_path):
@@ -339,7 +356,7 @@ def test_edit_comparison_ignores_export_order_metadata_and_number_format(tmp_pat
     assert change.geometry_changed() and change.removed.total() == 1
 
 
-def test_design_changes_back_to_the_visible_source_cannot_pass_review(tmp_path):
+def test_edit_cannot_publish_a_return_to_the_visible_source(tmp_path):
     world = World(tmp_path / "world")
     one_part = "place_ldu('3005', 4, (0,0,0), (1,0,0,0,1,0,0,0,1))"
     client = FakeClient([reply(tool_use("build", code=one_part, notes="Red"))])
@@ -467,12 +484,11 @@ def test_first_changed_section_has_one_matched_detail_before_the_next_action(tmp
     taller = reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}]))
     lookup = reply(tool_use("look_up", parts=["3005"]))
     finish = reply(tool_use("finish", title="Cabin", summary="Raised the walls"))
-    verdict = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="Another brick course"))
-    result, client = run_edit(tmp_path, "Redesign the repeated wall sections", [taller, lookup, finish, verdict], 3)
+    result, client = run_edit(tmp_path, "Redesign the repeated wall sections", [taller, lookup, finish], 3)
     assert result.status == "published"
-    first, trial, following, review = client.requests
+    first, trial, following = client.requests
     assert "trial one representative unit" in state_text(first)
-    assert [len(pictures(request)) for request in (first, trial, following, review)] == [3, 5, 3, 4]
+    assert [len(pictures(request)) for request in (first, trial, following)] == [3, 5, 3]
     assert "before and after detail" in state_text(trial)
     assert "before and after detail" not in state_text(following)
 
@@ -512,27 +528,25 @@ def move_joint(action, old, new):
 
 
 @pytest.mark.parametrize("mode", ["handoff", "finish"])
-def test_same_joint_after_two_targeted_sol_patches_escalates_and_sol_reviews(tmp_path, monkeypatch, mode):
+def test_same_joint_after_two_targeted_sol_patches_escalates_and_passes_the_build_checks(tmp_path, monkeypatch, mode):
     from fable_agent.pip_routing import ASTRA, SOL
     source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 10, 0)'
     finish = reply(tool_use("finish", title="Bridge", summary="Installed hanger"))
-    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="The hanger is mounted."))
     sol_actions = [reply(tool_use("build", code=source)), move_joint("patch", 10, 11), move_joint("patch", 11, 10)]
     if mode == "handoff":
-        sol, astra = routed_clients(monkeypatch, [*sol_actions, finish, review], [move_joint("install_section", 10, 3)])
+        sol, astra = routed_clients(monkeypatch, [*sol_actions, finish], [move_joint("install_section", 10, 3)])
     else:
-        sol, astra = routed_clients(monkeypatch, [*sol_actions, review], [move_joint("patch", 10, 3), finish])
+        sol, astra = routed_clients(monkeypatch, sol_actions, [move_joint("patch", 10, 3), finish])
     result = start_build("A bridge with a hanger", tmp_path / "run",
                          Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing=mode),
                          workbench=bench(World(tmp_path / "world")))
     assert result.status == "published" and result.steps == 5
     assert [tool["name"] for tool in sol.requests[1]["tools"]] == ["patch"]
     assert "#1 3005 in hanger at" in state_text(astra.requests[0])
-    assert sol.requests[-1]["tools"][0]["name"] == "review_edit"
     if mode == "handoff":
-        assert "Installed section and instructions from Astra" in state_text(sol.requests[-2])
+        assert "Installed section and instructions from Astra" in state_text(sol.requests[-1])
     usage = Session.load(tmp_path / "run").meta["usage"]
-    assert [u["model"] for u in usage] == [SOL, SOL, SOL, ASTRA, SOL if mode == "handoff" else ASTRA, SOL]
+    assert [u["model"] for u in usage] == [SOL, SOL, SOL, ASTRA, SOL if mode == "handoff" else ASTRA]
     assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in usage)
 
 
@@ -556,8 +570,7 @@ def test_user_rejection_requires_astra_to_install_changed_geometry_before_handof
     install = reply(tool_use("install_section", edits=[{"old": source.splitlines()[0],
                             "new": source + '\nplace("3005", 4, 0, 6, 0)'}], notes="New three-course tower"))
     finish = reply(tool_use("finish", title="Tower", summary="Rebuilt"))
-    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="A taller tower"))
-    sol, astra = routed_clients(monkeypatch, [ask, finish, review], [remove, install])
+    sol, astra = routed_clients(monkeypatch, [ask, finish], [remove, install])
     result = start_build("I dislike the tower. Use a different construction.", tmp_path / "run",
                          Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff", verify_edit=True),
                          workbench=bench(World(tmp_path / "world")), script=source)
@@ -571,10 +584,9 @@ def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path
     source = 'place("3005", 4, 0, 0, 0)'
     taller = source + '\nplace("3005", 4, 0, 3, 0)'
     finish = reply(tool_use("finish", title="Tower", summary="Finished"))
-    review = reply(tool_use("review_edit", accepted=True, requires_geometry=True, evidence="Two courses"))
     sol, astra = routed_clients(monkeypatch, [
         reply(tool_use("build", code=source)), finish, reply(tool_use("request_redesign", section="Tower")),
-        finish, review,
+        finish,
     ], [reply(tool_use("install_section", edits=[{"old": source, "new": taller}], notes="Second course on top"))])
     options = Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff")
     folder = tmp_path / "run"
@@ -584,4 +596,3 @@ def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path
     result = continue_build("I dislike the short tower. Rebuild it.", folder, options, workbench=workbench)
     assert result.status == "published" and len(astra.requests) == 1
     assert (folder / "edit-source.ldr").read_bytes() == selected != (folder / "model.ldr").read_bytes()
-    assert sol.requests[-1]["tools"][0]["name"] == "review_edit"

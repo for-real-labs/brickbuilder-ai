@@ -50,8 +50,8 @@ class PipRecovery:
             lines.append(self.anchor_note)
         return lines
 
-    def exhaustion(self, rounds: int, review_feedback: str) -> dict:
+    def exhaustion(self, rounds: int) -> dict:
         kind, count, section = self.toolbox.repair_progress()
         check = (f"{count} outstanding errors, leading issue {kind} in {section or 'the model'}."
-                 if kind else review_feedback or "Physical checks passed; finish was not reached.")
+                 if kind else "No outstanding physical repair was reported.")
         return {"rounds": rounds, "actions": dict(self.actions), "check": check}

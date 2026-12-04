@@ -116,7 +116,6 @@ class Built:
     ldraw: str
     script: str
     preview: bytes | None
-    review: dict | None = None
 
 
 # Fable is offered to the accounts that may use Astrology: one allowlist for the experimental agents.
@@ -232,8 +231,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
         preview = published / "preview.png"
         return Built((published / "model.ldr").read_text(encoding="utf-8"),
                      (published / "build.py").read_text(encoding="utf-8"),
-                     preview.read_bytes() if preview.is_file() else None,
-                     {"evidence": result.published["summary"], "finish_reason": result.reason} if verify_edit else None)
+                     preview.read_bytes() if preview.is_file() else None)
 
 
 def _change_request(prompt: str, design: Design | None) -> str:
@@ -261,7 +259,6 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     cancelled = threading.Event()
     clock = {"hard_stop": float("inf")}  # set when the build leaves the queue and starts
     calls: list[dict] = []
-    reviews: list[dict] = []
     exhausted = None
     shown: list[str] = []
 
@@ -278,9 +275,6 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             calls.append(data["usage"])
             if ledger is not None:
                 ledger.replace_source(f"fable-{generation_id}", calls)
-        elif kind == "edit_review" and ledger is not None:
-            reviews.append(data["usage"])
-            ledger.replace_source(f"pip-edit-review-{generation_id}", reviews)
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"fable-example-query-{generation_id}", [data["usage"]])
         elif kind == "tool_call":
@@ -310,8 +304,6 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         bucket = generation_storage.client.storage.from_("generation-output")
         saved = {"agent": agent_id, "model": variant.model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
-        if built.review:
-            saved["edit_review"] = built.review
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
                               content_type="application/json")
         if agent_id not in PIP_AGENTS:
