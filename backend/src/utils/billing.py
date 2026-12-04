@@ -20,6 +20,7 @@ PAID_PLANS = {p["key"]: p for p in PLANS if p["monthly_cents"]}
 SUBSCRIPTION_PLANS = {**PAID_PLANS,
     "master": {"key": "master", "name": "Master Builder", "monthly_cents": 3900, "credits": 1000}}
 BILLING_TAG = "brickbuilder_credits_v3"
+ATLAS_RENEWAL_SOURCE = "brickbuilder_atlas_renewal_source"
 
 
 def live_mode():
@@ -357,6 +358,44 @@ def invoice_price(line):
     return object_id(line.get("price") or (line.get("pricing") or {}).get("price_details", {}).get("price"))
 
 
+async def finish_atlas_renewal(user_id, subscription, source, plan, price, start, end, invoice, version):
+    if (not isinstance(source, str) or not source.startswith("sub_") or subscription.status != "active"
+            or invoice.get("amount_paid") != plan["monthly_cents"] or invoice.get("currency") != "usd"
+            or not start or not end):
+        return
+    paid_period = any(
+        invoice_price(line) == price.id
+        and line.get("period", {}).get("start") == start
+        and line.get("period", {}).get("end") == end
+        and line.get("amount") == plan["monthly_cents"]
+        for line in invoice.get("lines", {}).get("data", [])
+    )
+    if not paid_period:
+        return
+    # The original Stripe account must have ended service at the same boundary.
+    # A later delivery can retry after the legacy cancellation has landed.
+    legacy = await asyncio.to_thread(stripe.Subscription.retrieve, source, expand=["latest_invoice"],
+                                     api_key=stripe_key(stripe_accounts.LEGACY))
+    if (legacy.get("livemode") is not True or legacy.get("customer") != subscription.customer
+            or (legacy.get("metadata") or {}).get("brickbuilder_user_id") != user_id):
+        raise ValueError("Atlas renewal source belongs to a different account")
+    previous_invoice = legacy.get("latest_invoice") or {}
+    if (legacy.status != "canceled" or legacy.get("ended_at") != start
+            or not isinstance(previous_invoice, dict) or previous_invoice.get("status") != "paid"
+            or invoice_subscription(previous_invoice) != source
+            or not previous_invoice.get("period_end") or previous_invoice["period_end"] > start):
+        raise ValueError("Atlas renewal is waiting for the verified legacy cancellation")
+    completed = await rpc(
+        "billing_finish_atlas_renewal", p_user_id=user_id, p_customer=subscription.customer,
+        p_legacy_subscription=source, p_atlas_subscription=subscription.id, p_version=version,
+        p_plan=plan["key"], p_start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
+        p_end=datetime.fromtimestamp(end, timezone.utc).isoformat(),
+        p_invoice=invoice.id, p_allowance=plan["credits"], p_cancel=bool(subscription.get("cancel_at_period_end")),
+    )
+    if completed is not True:
+        raise ValueError("Atlas renewal is waiting for the registered BrickBuilder handoff")
+
+
 async def sync_subscription(subscription_id, *, account=None):
     account = account or stripe_accounts.webhook_account.get()
     version = int(time.time() * 1000)
@@ -367,7 +406,11 @@ async def sync_subscription(subscription_id, *, account=None):
         return
     user_id = str(UUID(metadata["brickbuilder_user_id"]))
     row = await wallet(user_id)
-    if row.get("stripe_account", stripe_accounts.LEGACY) != account:
+    current_account = row.get("stripe_account", stripe_accounts.LEGACY)
+    source = metadata.get(ATLAS_RENEWAL_SOURCE)
+    adopting = (current_account == stripe_accounts.LEGACY and account == stripe_accounts.ATLAS
+                and live_mode() and source and source == row.get("stripe_subscription_id"))
+    if current_account != account and not adopting:
         return  # A previous account must never overwrite the current subscription.
     if sub.get("livemode") is not live_mode() or sub["customer"] != row.get("stripe_customer_id"):
         raise ValueError("Subscription identity or mode mismatch")
@@ -397,12 +440,18 @@ async def sync_subscription(subscription_id, *, account=None):
     paid = (isinstance(invoice, dict) and invoice.get("status") == "paid"
             and invoice.get("livemode") is live_mode() and invoice_subscription(invoice) == sub.id
             and any(invoice_price(line) == price.id for line in invoice.get("lines", {}).get("data", [])))
+    if adopting:
+        if paid:
+            await finish_atlas_renewal(user_id, sub, source, plan, price, start, end, invoice, version)
+        return  # Renewals moved between accounts are kept out of acquisition reporting.
     await rpc("billing_sync_subscription", p_user_id=user_id, p_live=live_mode(), p_customer=sub["customer"],
         p_subscription=sub.id, p_status=sub.status, p_cancel=bool(sub.get("cancel_at_period_end")),
         p_version=version, p_plan=plan["key"], p_start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
         p_end=datetime.fromtimestamp(end, timezone.utc).isoformat(), p_invoice=invoice.id if paid else None,
         p_allowance=plan["credits"] if paid else None)
-    return {"invoice": invoice, "plan": plan, "subscription_metadata": metadata} if paid and sub.status == "active" else None
+    if paid and sub.status == "active" and not (account == stripe_accounts.ATLAS and source):
+        return {"invoice": invoice, "plan": plan, "subscription_metadata": metadata}
+    return None
 
 
 async def sync_checkout(identity, session_id=None):
