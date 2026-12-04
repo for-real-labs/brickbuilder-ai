@@ -678,6 +678,50 @@ def test_atlas_migration_requires_paid_period_and_legacy_cancellation(
         migrate.assert_not_awaited()
 
 
+@pytest.mark.parametrize("status", ["trialing", "active"])
+def test_atlas_prepaid_period_keeps_credits_without_counting_the_zero_invoice(monkeypatch, subscription, status):
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
+    subscription.status = status
+    subscription.livemode = True
+    subscription.metadata[billing.ATLAS_RENEWAL_SOURCE] = "sub_legacy"
+    subscription.latest_invoice.livemode = True
+    subscription.latest_invoice.amount_due = 0
+    subscription.latest_invoice.billing_reason = "subscription_create"
+    monkeypatch.setattr(stripe.Subscription, "retrieve", Mock(return_value=subscription))
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
+        "stripe_account": "atlas", "stripe_customer_id": subscription.customer,
+        "stripe_subscription_id": subscription.id,
+    }))
+    migrate = AsyncMock()
+    monkeypatch.setattr(billing, "rpc", migrate)
+    assert asyncio.run(billing.sync_subscription(subscription.id, account="atlas")) is None
+    assert migrate.await_args.kwargs["p_status"] == "active"
+    assert migrate.await_args.kwargs["p_invoice"] is None
+    assert migrate.await_args.kwargs["p_allowance"] is None
+
+
+def test_registered_legacy_cutover_cancellation_does_not_clear_prepaid_credits(monkeypatch, subscription):
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
+    subscription.status = "canceled"
+    subscription.livemode = True
+    subscription.cancellation_details = {"comment": billing.ATLAS_PREPAID_CUTOVER}
+    monkeypatch.setattr(stripe.Subscription, "retrieve", Mock(return_value=subscription))
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
+        "stripe_account": "legacy", "stripe_customer_id": subscription.customer,
+        "stripe_subscription_id": subscription.id,
+    }))
+    monkeypatch.setattr(billing, "client", Mock())
+    monkeypatch.setattr(billing, "execute_query", AsyncMock(return_value=SimpleNamespace(data=[
+        {"atlas_subscription": "sub_replacement"},
+    ])))
+    sync = AsyncMock()
+    monkeypatch.setattr(billing, "rpc", sync)
+    asyncio.run(billing.sync_subscription(subscription.id, account="legacy"))
+    sync.assert_not_awaited()
+
+
 @pytest.mark.parametrize("legacy_open, expect_atlas", [(False, True), (True, False)])
 def test_returning_legacy_customer_uses_atlas_when_no_checkout_can_still_pay(
         monkeypatch, identity, plan_checkout, legacy_open, expect_atlas):

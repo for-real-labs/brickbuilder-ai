@@ -21,6 +21,7 @@ SUBSCRIPTION_PLANS = {**PAID_PLANS,
     "master": {"key": "master", "name": "Master Builder", "monthly_cents": 3900, "credits": 1000}}
 BILLING_TAG = "brickbuilder_credits_v3"
 ATLAS_RENEWAL_SOURCE = "brickbuilder_atlas_renewal_source"
+ATLAS_PREPAID_CUTOVER = "BrickBuilder Atlas prepaid cutover"
 
 
 def live_mode():
@@ -459,6 +460,14 @@ async def sync_subscription(subscription_id, *, account=None):
         return  # A previous account must never overwrite the current subscription.
     if sub.get("livemode") is not live_mode() or sub["customer"] != row.get("stripe_customer_id"):
         raise ValueError("Subscription identity or mode mismatch")
+    if (account == stripe_accounts.LEGACY and live_mode() and sub.status == "canceled"
+            and sub.id == row.get("stripe_subscription_id")
+            and (sub.get("cancellation_details") or {}).get("comment") == ATLAS_PREPAID_CUTOVER):
+        pending = await execute_query(client().table("stripe_atlas_prepaid_cutovers").select("atlas_subscription")
+            .eq("legacy_subscription", sub.id).eq("user_id", user_id).eq("stripe_customer", sub.customer)
+            .limit(1))
+        if pending.data and pending.data[0]["atlas_subscription"]:
+            return  # The customer has already paid for this period on the legacy account.
     if row.get("stripe_subscription_id") not in (None, sub.id) and sub.status in ("canceled", "incomplete_expired"):
         return  # An old subscription's delayed deletion must not end its replacement.
     items = sub["items"]["data"]
@@ -486,11 +495,18 @@ async def sync_subscription(subscription_id, *, account=None):
             and invoice.get("livemode") is live_mode() and invoice_subscription(invoice) == sub.id
             and any(invoice_price(line) == price.id for line in invoice.get("lines", {}).get("data", [])))
     if adopting:
-        if paid:
+        if paid and sub.get("schedule"):
             await finish_atlas_renewal(user_id, sub, source, plan, price, start, end, invoice, version)
         return  # Renewals moved between accounts are kept out of acquisition reporting.
+    status = sub.status
+    if account == stripe_accounts.ATLAS and source and sub.id == row.get("stripe_subscription_id"):
+        if status == "trialing":
+            status = "active"  # Stripe uses the trial period to carry over time already paid on legacy.
+            paid = False
+        elif paid and invoice.get("billing_reason") == "subscription_create" and invoice.get("amount_due") == 0:
+            paid = False  # A late event for the initial zero-dollar invoice never resets credits.
     await rpc("billing_sync_subscription", p_user_id=user_id, p_live=live_mode(), p_customer=sub["customer"],
-        p_subscription=sub.id, p_status=sub.status, p_cancel=bool(sub.get("cancel_at_period_end")),
+        p_subscription=sub.id, p_status=status, p_cancel=bool(sub.get("cancel_at_period_end")),
         p_version=version, p_plan=plan["key"], p_start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
         p_end=datetime.fromtimestamp(end, timezone.utc).isoformat(), p_invoice=invoice.id if paid else None,
         p_allowance=plan["credits"] if paid else None)
