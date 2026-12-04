@@ -6,6 +6,9 @@ from html import escape
 import httpx
 import stripe
 
+from . import stripe_accounts
+from .database import execute_query
+
 SENT_KEY = 'brickbuilder_confirmation_email'
 
 
@@ -54,7 +57,7 @@ def branded_purchase_html(heading, summary, panel, details, action, action_url, 
 
 async def send_confirmation(resource, purchase, email, *, api_key, kind, label, credits, amount_cents,
                             transport=None):
-    """Persist delivery on the purchase; Resend also deduplicates concurrent retries.
+    """Persist delivery after Resend acknowledges it and deduplicates concurrent retries.
 
     Failures propagate so Stripe retries the webhook after fulfillment (which is
     independently idempotent). Never send from account reads or refund events.
@@ -69,6 +72,13 @@ async def send_purchase_email(resource, purchase, email, content, *, api_key, ma
                               transport=None):
     if (purchase.get('metadata') or {}).get(marker):
         return
+    delivery = None
+    if resource is stripe.Invoice and stripe_accounts.webhook_account.get() == stripe_accounts.ATLAS:
+        from .billing import client
+        delivery = client().table('atlas_invoice_email_delivery')
+        recorded = await execute_query(delivery.select('delivery_key').eq('delivery_key', delivery_key).limit(1))
+        if recorded.data:
+            return
     if not email:
         raise ValueError('Purchase email recipient is missing')
     resend_key = os.environ['RESEND_API_KEY']
@@ -81,8 +91,12 @@ async def send_purchase_email(resource, purchase, email, content, *, api_key, ma
     provider_id = response.json().get('id')
     if not provider_id:
         raise RuntimeError('Purchase email delivery was not acknowledged')
-    await asyncio.to_thread(resource.modify, purchase['id'],
-        metadata={marker: provider_id}, api_key=api_key)
+    if delivery is not None:
+        await execute_query(delivery.upsert({'delivery_key': delivery_key, 'provider_id': provider_id},
+            on_conflict='delivery_key', ignore_duplicates=True))
+    else:
+        await asyncio.to_thread(resource.modify, purchase['id'],
+            metadata={marker: provider_id}, api_key=api_key)
 
 
 async def send_plan_confirmation(receipt):
