@@ -676,3 +676,46 @@ def test_atlas_migration_requires_paid_period_and_legacy_cancellation(
         assert [c.kwargs["api_key"] for c in retrieve.call_args_list] == ["atlas-key", "legacy-key"]
     else:
         migrate.assert_not_awaited()
+
+
+@pytest.mark.parametrize("legacy_open, expect_atlas", [(False, True), (True, False)])
+def test_returning_legacy_customer_uses_atlas_when_no_checkout_can_still_pay(
+        monkeypatch, identity, plan_checkout, legacy_open, expect_atlas):
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
+    monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
+    monkeypatch.setenv("STRIPE_ATLAS_CHECKOUT_ENABLED", "true")
+    monkeypatch.setenv("STRIPE_ATLAS_WEBHOOK_SECRET_LIVE", "atlas-signature")
+    monkeypatch.setenv("STRIPE_ATLAS_PORTAL_ID_LIVE", "bpc_atlas")
+    monkeypatch.setenv("STRIPE_ATLAS_PUBLISHABLE_KEY_LIVE", "pk_live_atlas")
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
+        "stripe_account": "legacy", "stripe_customer_id": "cus_legacy", "stripe_subscription_id": "sub_ended",
+        "subscription_status": "canceled", "sync_version": 42,
+    }))
+    old_session = obj({"id": "cs_legacy", "mode": "subscription", "ui_mode": "elements",
+                       "client_secret": "legacy_secret", "metadata": {
+                           "integration": billing.BILLING_TAG, "plan_key": "builder",
+                       }})
+    monkeypatch.setattr(stripe.checkout.Session, "list", Mock(
+        return_value=obj({"data": [old_session] if legacy_open else []})))
+    create_customer = Mock(return_value=obj({"id": "cus_atlas"}))
+    monkeypatch.setattr(stripe.Customer, "create", create_customer)
+    table = Mock()
+    monkeypatch.setattr(billing, "client", Mock(return_value=SimpleNamespace(table=Mock(return_value=table))))
+    query = AsyncMock(side_effect=[SimpleNamespace(data=[]), SimpleNamespace(data=[{"stripe_account": "atlas"}])])
+    monkeypatch.setattr(billing, "execute_query", query)
+
+    result = asyncio.run(billing.checkout(identity, "builder", "elements"))
+
+    if expect_atlas:
+        assert result["publishable_key"] == "pk_live_atlas"
+        assert plan_checkout.call_args.kwargs["customer"] == "cus_atlas"
+        assert plan_checkout.call_args.kwargs["api_key"] == "atlas-key"
+        table.update.assert_called_once_with({
+            "stripe_customer_id": "cus_atlas", "stripe_subscription_id": None, "stripe_account": "atlas",
+        })
+    else:
+        assert result["session_id"] == "cs_legacy"
+        create_customer.assert_not_called()
+        plan_checkout.assert_not_called()
+        table.update.assert_not_called()
