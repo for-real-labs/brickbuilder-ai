@@ -622,3 +622,57 @@ def test_cutover_assigns_new_stripe_customers_but_preserves_existing_account(pla
     assert create.call_args.kwargs["api_key"] == "atlas-key"
     assert plan_checkout.call_args.kwargs["api_key"] == "atlas-key"
     table.update.assert_called_once_with({"stripe_customer_id": "cus_atlas", "stripe_account": "atlas"})
+
+
+@pytest.mark.parametrize("legacy_status, amount, should_finish", [
+    ("canceled", 299, True),
+    ("active", 299, False),
+    ("canceled", 0, False),
+])
+def test_atlas_migration_requires_paid_period_and_legacy_cancellation(
+        monkeypatch, identity, subscription, legacy_status, amount, should_finish):
+    monkeypatch.setenv("API_MODE", "production")
+    monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
+    monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
+    subscription.id = "sub_atlas"
+    subscription.schedule = "sub_sched_atlas"
+    subscription.livemode = True
+    subscription.metadata[billing.ATLAS_RENEWAL_SOURCE] = "sub_legacy"
+    item = subscription["items"].data[0]
+    invoice = subscription.latest_invoice
+    invoice.parent.subscription_details.subscription = subscription.id
+    invoice.livemode = True
+    invoice.amount_paid = amount
+    invoice.currency = "usd"
+    invoice.lines.data[0].period = {"start": item.current_period_start, "end": item.current_period_end}
+    invoice.lines.data[0].amount = amount
+    legacy = obj({"id": "sub_legacy", "status": legacy_status, "livemode": True,
+                  "customer": subscription.customer, "metadata": {"brickbuilder_user_id": identity["user_id"]},
+                  "ended_at": item.current_period_start, "latest_invoice": {
+                      "subscription": "sub_legacy", "status": "paid", "period_end": item.current_period_start,
+                  }})
+    retrieve = Mock(side_effect=[subscription, legacy])
+    monkeypatch.setattr(stripe.Subscription, "retrieve", retrieve)
+    monkeypatch.setattr(billing, "wallet", AsyncMock(return_value={
+        "stripe_account": "legacy", "stripe_customer_id": subscription.customer,
+        "stripe_subscription_id": "sub_legacy",
+    }))
+    migrate = AsyncMock(return_value=True)
+    monkeypatch.setattr(billing, "rpc", migrate)
+
+    if legacy_status == "active":
+        with pytest.raises(ValueError, match="verified legacy cancellation"):
+            asyncio.run(billing.sync_subscription(subscription.id, account="atlas"))
+    else:
+        assert asyncio.run(billing.sync_subscription(subscription.id, account="atlas")) is None
+
+    if should_finish:
+        migrate.assert_awaited_once()
+        assert migrate.await_args.args == ("billing_finish_atlas_renewal",)
+        assert migrate.await_args.kwargs["p_legacy_subscription"] == "sub_legacy"
+        assert migrate.await_args.kwargs["p_atlas_subscription"] == "sub_atlas"
+        assert migrate.await_args.kwargs["p_atlas_schedule"] == "sub_sched_atlas"
+        assert migrate.await_args.kwargs["p_invoice"] == invoice.id
+        assert [c.kwargs["api_key"] for c in retrieve.call_args_list] == ["atlas-key", "legacy-key"]
+    else:
+        migrate.assert_not_awaited()
