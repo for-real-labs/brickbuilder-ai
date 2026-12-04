@@ -1,3 +1,7 @@
+"""Build or repair the vertical supports joining a suspension bridge's sloping main cable
+to the roadway. Find real axle lengths and connectors that seat at both ends.
+"""
+
 # Worked build script for a rigid suspension hanger. LDraw units, Y down, bridge along Z.
 # cable and deck are existing placement IDs. cable_center is the main axle's origin.
 # direction is its unit (dy, dz) toward +Z. foot is (x, surface_y, z) at the underside

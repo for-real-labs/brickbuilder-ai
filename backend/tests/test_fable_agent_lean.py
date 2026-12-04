@@ -617,6 +617,13 @@ def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
     assert "def pinned_hanger(" in state_text(client.requests[1])
     assert "require_joints(*chain)" in state_text(client.requests[1])
 
+    targeted = FakeClient([reply(tool_use("finish", title="Bridge", summary="Edited the requested part."))])
+    change = "Repair the bridge hangers, but keep my custom deck anchors."
+    continue_build(change, directory, options, client=targeted, workbench=workbench)
+    assert "def pinned_hanger(" in state_text(targeted.requests[0])
+    assert "current user request takes priority" in state_text(targeted.requests[0])
+    assert any(change in block.get("text", "") for block in targeted.requests[0]["messages"][0]["content"])
+
     edit = FakeClient([reply(tool_use("finish", title="Bridge", summary="Changed color."))])
     continue_build("Paint the bridge towers blue.", directory, options, client=edit, workbench=workbench)
     assert "Suggested recipe" not in state_text(edit.requests[0])
@@ -639,12 +646,22 @@ def test_hanger_recipe_matches_current_work(query, source, matches):
 def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_path, monkeypatch):
     from fable_agent import recipes
 
-    monkeypatch.setitem(recipes.CATALOG, "second fitting", recipes.Recipe("pinned_hanger.py", "Another fitting."))
-    monkeypatch.setitem(recipes.CATALOG, "unrelated fitting", recipes.Recipe("pinned_hanger.py", "Other work."))
+    directory = tmp_path / "recipes"
+    directory.mkdir()
+    for stem, description in [("upright", "Support a vertical rod."),
+                              ("second_fitting", "Join a rod to a cable."),
+                              ("canopy", "Build a leafy treetop.")]:
+        (directory / f"{stem}.py").write_text(f'"""{description}"""\n# {stem} construction\n')
+    # These would fail discovery if imported or treated as public recipes.
+    (directory / "__init__.py").write_text("raise RuntimeError()")
+    (directory / "_utility.py").write_text("raise RuntimeError()")
+    monkeypatch.setattr(recipes, "CATALOG", recipes.discover_recipes(directory))
 
     def score(query, questions, key, *, timeout):
-        assert "Reconnect the uprights" in query and len(questions) == 3 and key == "test"
-        return [0.8, 0.9, 0.1], 200
+        assert "Reconnect the uprights" in query and key == "test"
+        scores = {"Support a vertical rod.": 0.8, "Join a rod to a cable.": 0.9, "Build a leafy treetop.": 0.1}
+        assert len(questions) == len(scores)
+        return [scores[q["instructions"][-1]] for q in questions.values()], 200
 
     monkeypatch.setattr(recipes, "jev_scores", score)
     workbench = bench(World(tmp_path / "world"))
@@ -652,8 +669,10 @@ def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_
     result = start_build("Reconnect the uprights", tmp_path / "run", Options(
         method="lean-v2", pip_recovery=True, max_steps=2, jev_key="test"), client=client, workbench=workbench)
     meta = Session.load(tmp_path / "run").meta
-    assert meta["recipe_search"]["recipes"] == ["second fitting", "pinned hanger recipe"]
-    assert state_text(client.requests[0]).count("def pinned_hanger(") == 2
+    assert meta["recipe_search"]["recipes"] == ["second fitting recipe", "upright recipe"]
+    prompt = state_text(client.requests[0])
+    assert "# second_fitting construction" in prompt and "# upright construction" in prompt
+    assert "# canopy construction" not in prompt
     assert len([u for u in meta["usage"] if u.get("purpose") == "recipe search"]) == 1
     assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in meta["usage"])
 
@@ -677,3 +696,22 @@ def test_recipe_search_uses_local_match_at_zero_budget(monkeypatch):
     monkeypatch.setattr(recipes, "jev_scores", unexpected)
     assert recipe_search("Connect the rods", "0 Suspension bridge", "test", remaining=Decimal(0)) == (
         ["pinned hanger recipe"], "local", 0)
+
+
+@pytest.mark.parametrize("content", ["# A comment alone", '"""   """'])
+def test_recipe_missing_description_names_the_file(tmp_path, content):
+    from fable_agent import recipes
+
+    (tmp_path / "hinged_jaw.py").write_text(content)
+    with pytest.raises(ValueError, match=r"hinged_jaw\.py needs a module docstring"):
+        recipes.discover_recipes(tmp_path)
+
+
+def test_discovery_reads_worked_code_without_executing_it(tmp_path):
+    from fable_agent import recipes
+
+    code = '''"""Support a hinged jaw."""\nraise RuntimeError("recipe code ran during discovery")'''
+    (tmp_path / "hinged_jaw.py").write_text(code)
+    recipe = recipes.discover_recipes(tmp_path)["hinged jaw recipe"]
+    assert recipe.description == "Support a hinged jaw."
+    assert recipe.code == code

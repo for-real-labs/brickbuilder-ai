@@ -24,7 +24,7 @@ from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
-from .recipes import CATALOG, recipe_code
+from . import recipes
 from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
@@ -155,9 +155,11 @@ class LeanAgent:
                         lines.append("The before and after detail views show your first construction change. "
                                      "Inspect the joints and proportions before extending it.")
         if self._recovery and session.meta.get("active_recipes"):
-            lines += ["", "Suggested recipes (worked code is included below):"]
+            lines += ["", "Suggested recipes (worked code is included below):",
+                      "On edits, the current user request takes priority over the recipe. Adapt or skip "
+                      "its steps to change the requested parts and preserve the surrounding construction."]
             for name in session.meta["active_recipes"]:
-                lines.extend((name, "```python", recipe_code(name), "```"))
+                lines.extend((name, "```python", recipes.recipe_code(name), "```"))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -222,7 +224,7 @@ class LeanAgent:
             raise ToolError("Give up to 12 part ids in 'parts', a 'search' phrase, or both")
         found = [self._toolbox.call("inspect_part", {"part": part}).text for part in parts]
         name = search.strip().lower() if isinstance(search, str) else ""
-        if self._recovery and name in CATALOG:
+        if self._recovery and name in recipes.CATALOG:
             active = self._session.meta.setdefault("active_recipes", [])
             if name not in active:
                 active.append(name)
@@ -233,7 +235,7 @@ class LeanAgent:
         while len(facts) > 1 and sum(map(len, facts)) > MAX_FACTS:
             facts.pop(0)
         self._state["facts"] = facts
-        if self._recovery and name in CATALOG:
+        if self._recovery and name in recipes.CATALOG:
             return "The worked code is in Suggested recipes above."
         if truncated:
             return "Inspected the first 12 requested parts. Their facts and any search results are listed above."

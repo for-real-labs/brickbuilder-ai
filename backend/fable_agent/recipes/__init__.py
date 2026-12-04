@@ -1,12 +1,11 @@
 """Request-specific suggestions for Pip's worked construction recipes."""
 
+import ast
 import json
 import os
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from functools import lru_cache
 from pathlib import Path
 
 from ..examples.retrieval import JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
@@ -42,26 +41,32 @@ def _hanger_matches(request: str, source: str) -> bool:
 
 @dataclass(frozen=True)
 class Recipe:
-    filename: str
     description: str
-    local_match: Callable[[str, str], bool] | None = None
+    code: str
 
 
-# The descriptions are scored together so a request can use several recipes.
-# Only reviewed catalog files can enter a builder prompt.
-CATALOG = {
-    PINNED_HANGER: Recipe(
-        "pinned_hanger.py",
-        "Build or repair the vertical supports joining a suspension bridge's sloping main cable "
-        "to the roadway. Find real axle lengths and connectors that seat at both ends.",
-        _hanger_matches,
-    ),
-}
+def discover_recipes(directory: Path) -> dict[str, Recipe]:
+    """Read public recipe scripts as text. The module docstring describes when each one applies."""
+    catalog = {}
+    for path in sorted(directory.glob("*.py")):
+        if path.name.startswith(("_", ".")) or not path.is_file():
+            continue
+        code = path.read_text(encoding="utf-8")
+        description = ast.get_docstring(ast.parse(code, filename=str(path)))
+        if not description or not description.strip():
+            raise ValueError(f"{path.name} needs a module docstring describing when to use this recipe")
+        name = " ".join(path.stem.lower().replace("_", " ").split()) + " recipe"
+        if name in catalog:
+            raise ValueError(f"{path.name} has a duplicate recipe name: {name}")
+        catalog[name] = Recipe(" ".join(description.split()), code)
+    return catalog
 
 
-@lru_cache(maxsize=None)
+CATALOG = discover_recipes(Path(__file__).parent)
+
+
 def recipe_code(name: str) -> str:
-    return (Path(__file__).parent / CATALOG[name].filename).read_text(encoding="utf-8")
+    return CATALOG[name].code
 
 
 def recipe_search(request: str, source: str, api_key: str | None, *,
@@ -90,5 +95,9 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
                 return [name for name, score in ranked if score >= MIN_RELEVANCE], "jev", tokens
             except JevUnavailable:
                 pass
-    return [name for name, recipe in CATALOG.items()
-            if recipe.local_match and recipe.local_match(request, source)], "local", 0
+    # The bridge matcher recognizes indirect requests; other recipes can always be requested by name.
+    words = " ".join(re.findall(r"\w+", request.lower()))
+    matches = [name for name in CATALOG if f" {name} " in f" {words} "]
+    if PINNED_HANGER in CATALOG and PINNED_HANGER not in matches and _hanger_matches(request, source):
+        matches.append(PINNED_HANGER)
+    return matches, "local", 0
