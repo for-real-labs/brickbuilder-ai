@@ -27,6 +27,7 @@ from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, 
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
+from .recipes import RECIPE_GUIDANCE, suggested_recipe
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -218,9 +219,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     else:
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
     if options.method == "lean-v2" and options.pip_recovery:
-        system += ("\nFor a suspension bridge with rigid cables, look_up(search='pinned hanger recipe') "
-                   "gives a worked pin-and-axle fit. Keep the actual cable and deck placement IDs. Search deck studs "
-                   "and stock axle lengths before placing a copy. Check both sides of every requested span.")
+        system += "\n" + RECIPE_GUIDANCE
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
     pictures = ([reference] if reference is not None else []) + (references or [])
@@ -240,6 +239,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if options.verify_edit and edit_source:
         session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
     existing = agent.load(script) if script and script.strip() else None
+    _suggest_recipe(session, prompt if options.example_query is None else options.example_query, edit_source)
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
@@ -297,6 +297,15 @@ def _add_examples(session: Session, budget: Budget, request: str, on_event: Even
     session.save()
 
 
+def _suggest_recipe(session: Session, request: str, source: str | None = None) -> None:
+    settings = session.meta["settings"]
+    if settings.get("method") == "lean-v2" and settings.get("pip_recovery"):
+        model = session.path(MODEL_FILE)
+        if not source and model.is_file():
+            source = model.read_text(encoding="utf-8")
+        session.meta["suggested_recipe"] = suggested_recipe(request, source or "")
+
+
 def continue_build(request: str, run_dir: Path | str, options: Options, *, on_event: Event | None = None,
                    client: ModelClient | None = None, workbench: Workbench | None = None) -> RunResult:
     """Send a follow-up edit to an existing session, keeping its conversation and script."""
@@ -310,6 +319,7 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
         settings.get("method", "thorough"))
     bench = workbench or Workbench.open(settings)
     client = client or _client(options, session.meta["model"], options.effort)
+    _suggest_recipe(session, request)
     change = f"Change request: {request.strip()}"
     if options.method not in LEAN:
         change += "\n\nUpdate the existing build script, check and render the result, then finish again."

@@ -24,6 +24,7 @@ from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
+from .recipes import PINNED_HANGER
 from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
@@ -153,6 +154,8 @@ class LeanAgent:
                     if comparison:
                         lines.append("The before and after detail views show your first construction change. "
                                      "Inspect the joints and proportions before extending it.")
+        if self._recovery and session.meta.get("suggested_recipe"):
+            lines.append(session.meta["suggested_recipe"])
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -216,7 +219,7 @@ class LeanAgent:
         if not isinstance(parts, list) or len(parts) > 12 or (not parts and not search):
             raise ToolError("Give up to 12 part ids in 'parts', a 'search' phrase, or both")
         found = [self._toolbox.call("inspect_part", {"part": part}).text for part in parts]
-        if self._recovery and isinstance(search, str) and search.strip().lower() == "pinned hanger recipe":
+        if self._recovery and isinstance(search, str) and search.strip().lower() == PINNED_HANGER:
             found.append((Path(__file__).parent / "recipes" / "pinned_hanger.py").read_text(encoding="utf-8"))
         elif search:
             found.append(f"Search '{search}':\n" + self._toolbox.call(

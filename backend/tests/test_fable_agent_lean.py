@@ -7,6 +7,7 @@ from fable_agent.app import METHODS, Options, Workbench, continue_build, start_b
 from fable_agent.lean import LEAN_TOOLS
 from fable_agent.catalog import PartEntry
 from fable_agent.prompts import lean_system_prompt, part_facts, system_prompt
+from fable_agent.recipes import RECIPE_GUIDANCE, suggested_recipe
 from fable_agent.provider import AnthropicClient, Budget, BudgetExhausted, ModelReply
 from fable_agent.session import Session
 from PIL import Image
@@ -604,8 +605,31 @@ def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path
 def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
     lookup = reply(tool_use("look_up", search="pinned hanger recipe"))
     build = reply(tool_use("build", code=CABIN))
-    _, client, _, _ = run(tmp_path, [lookup, build],
-                          options=Options(method="lean-v2", pip_recovery=True, max_steps=2))
-    assert "look_up(search='pinned hanger recipe')" in client.requests[0]["system"]
+    options = Options(method="lean-v2", pip_recovery=True, max_steps=2)
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    client = FakeClient([lookup, build])
+    directory = tmp_path / "run"
+    start_build("Attach the bridge rods to the cables.", directory, options, client=client, workbench=workbench)
+    assert RECIPE_GUIDANCE in client.requests[0]["system"]
+    assert "pinned hanger recipe" not in client.requests[0]["system"]
+    assert "look_up(search='pinned hanger recipe')" in state_text(client.requests[0])
     assert "def pinned_hanger(" in state_text(client.requests[1])
     assert "require_joints(*chain)" in state_text(client.requests[1])
+
+    edit = FakeClient([reply(tool_use("finish", title="Bridge", summary="Changed color."))])
+    continue_build("Paint the bridge towers blue.", directory, options, client=edit, workbench=workbench)
+    assert "Suggested recipe" not in state_text(edit.requests[0])
+
+
+@pytest.mark.parametrize(("query", "source", "matches"), [
+    ("The rods stop short of the cables.", "0 // Main suspension cables", True),
+    ("Build a suspension bridge.", "", True),
+    ("The rods are loose.", "0 Crane", False),
+    ("Paint the vertical rods yellow.", "0 Suspension bridge", False),
+    ("Paint the loose rods red.", "0 Suspension bridge", False),
+    ("Paint the deck red and connect the loose rods.", "0 Suspension bridge", True),
+    ("Change the towers.", "0 Suspension bridge", False),
+])
+def test_hanger_recipe_matches_current_work(query, source, matches):
+    assert bool(suggested_recipe(query, source)) == matches
