@@ -68,3 +68,12 @@ def test_official_csv_rejects_duplicate_and_cross_customer_mappings(tmp_path):
     p.write_text(header + "cus_old,pm_old,cus_other,pm_atlas\n")
     with pytest.raises(ValueError, match="unexpected"):
         load_mapping(p)
+
+
+def test_proration_requires_verification_of_the_next_invoice(subscription, mapping):
+    subscription["latest_invoice"].update(amount_paid=141, billing_reason="subscription_update")
+    record, reason = candidate(subscription, mapping, 100)
+    assert reason is None
+    assert record["needs_preview"]
+    subscription["latest_invoice"]["billing_reason"] = "subscription_cycle"
+    assert candidate(subscription, mapping, 100)[0] is None

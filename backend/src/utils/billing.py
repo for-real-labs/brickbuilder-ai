@@ -359,7 +359,9 @@ def invoice_price(line):
 
 
 async def finish_atlas_renewal(user_id, subscription, source, plan, price, start, end, invoice, version):
-    if (not isinstance(source, str) or not source.startswith("sub_") or subscription.status != "active"
+    schedule = object_id(subscription.get("schedule"))
+    if (not isinstance(schedule, str) or not schedule.startswith("sub_sched_")
+            or not isinstance(source, str) or not source.startswith("sub_") or subscription.status != "active"
             or invoice.get("amount_paid") != plan["monthly_cents"] or invoice.get("currency") != "usd"
             or not start or not end):
         return
@@ -387,7 +389,7 @@ async def finish_atlas_renewal(user_id, subscription, source, plan, price, start
         raise ValueError("Atlas renewal is waiting for the verified legacy cancellation")
     completed = await rpc(
         "billing_finish_atlas_renewal", p_user_id=user_id, p_customer=subscription.customer,
-        p_legacy_subscription=source, p_atlas_subscription=subscription.id, p_version=version,
+        p_legacy_subscription=source, p_atlas_schedule=schedule, p_atlas_subscription=subscription.id, p_version=version,
         p_plan=plan["key"], p_start=datetime.fromtimestamp(start, timezone.utc).isoformat(),
         p_end=datetime.fromtimestamp(end, timezone.utc).isoformat(),
         p_invoice=invoice.id, p_allowance=plan["credits"], p_cancel=bool(subscription.get("cancel_at_period_end")),

@@ -635,6 +635,7 @@ def test_atlas_migration_requires_paid_period_and_legacy_cancellation(
     monkeypatch.setenv("STRIPE_SECRET_KEY_LIVE", "legacy-key")
     monkeypatch.setenv("STRIPE_ATLAS_SECRET_KEY_LIVE", "atlas-key")
     subscription.id = "sub_atlas"
+    subscription.schedule = "sub_sched_atlas"
     subscription.livemode = True
     subscription.metadata[billing.ATLAS_RENEWAL_SOURCE] = "sub_legacy"
     item = subscription["items"].data[0]
@@ -670,6 +671,7 @@ def test_atlas_migration_requires_paid_period_and_legacy_cancellation(
         assert migrate.await_args.args == ("billing_finish_atlas_renewal",)
         assert migrate.await_args.kwargs["p_legacy_subscription"] == "sub_legacy"
         assert migrate.await_args.kwargs["p_atlas_subscription"] == "sub_atlas"
+        assert migrate.await_args.kwargs["p_atlas_schedule"] == "sub_sched_atlas"
         assert migrate.await_args.kwargs["p_invoice"] == invoice.id
         assert [c.kwargs["api_key"] for c in retrieve.call_args_list] == ["atlas-key", "legacy-key"]
     else:

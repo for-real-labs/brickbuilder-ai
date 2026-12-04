@@ -76,14 +76,18 @@ def candidate(subscription, mapping, now):
         return None, "next renewal is due or past"
     invoice = subscription.get("latest_invoice") or {}
     if (not isinstance(invoice, dict) or invoice.get("status") != "paid" or invoice.get("currency") != "usd"
-            or invoice.get("amount_paid") != PLAN_PRICES[plan] or invoice_subscription(invoice) != subscription["id"]):
+            or invoice_subscription(invoice) != subscription["id"]
+            or not (invoice.get("amount_paid") or 0) > 0):
+        return None, "current invoice is unpaid or has a nonstandard amount"
+    needs_preview = invoice.get("amount_paid") != PLAN_PRICES[plan]
+    if needs_preview and invoice.get("billing_reason") != "subscription_update":
         return None, "current invoice is unpaid or has a nonstandard amount"
     try:
         owner = str(UUID(metadata.get("brickbuilder_user_id", "")))
     except (ValueError, TypeError, AttributeError):
         return None, "missing BrickBuilder subscription owner"
     return {"user_id": owner, "customer": customer, "legacy_subscription": subscription["id"],
-            "atlas_payment_method": match[1], "plan": plan,
+            "atlas_payment_method": match[1], "plan": plan, "needs_preview": needs_preview,
             "renewal_at": datetime.fromtimestamp(end, timezone.utc)}, None
 
 
@@ -112,6 +116,12 @@ def audit(legacy_key, atlas_key, database, mapping, *, legacy_account, atlas_acc
         if reason:
             statuses[reason] += 1
             continue
+        if record["needs_preview"]:
+            upcoming = stripe.Invoice.create_preview(subscription=record["legacy_subscription"], api_key=legacy_key)
+            if (upcoming.currency != "usd" or upcoming.amount_due != PLAN_PRICES[record["plan"]]
+                    or upcoming.subtotal != upcoming.amount_due or len(upcoming.lines.data) != 1):
+                statuses["prorated change has a nonstandard next invoice"] += 1
+                continue
         try:
             payment = stripe.PaymentMethod.retrieve(record["atlas_payment_method"], api_key=atlas_key)
         except stripe.InvalidRequestError as error:
