@@ -229,6 +229,46 @@ def checkout_response(session, ui_mode, account=stripe_accounts.LEGACY):
     return {"url": session.url}
 
 
+async def new_stripe_customer(identity, user_id, account):
+    return await asyncio.to_thread(
+        stripe.Customer.create, email=identity.get("user_email"),
+        metadata={"brickbuilder_user_id": user_id, "integration": BILLING_TAG},
+        idempotency_key=f"bb-customer-v1:{live_mode()}:{user_id}", api_key=stripe_key(account),
+    )
+
+
+async def move_returning_customer(identity, user_id, row, subscriptions, ui_mode):
+    if (not live_mode() or subscriptions.get("has_more")
+            or row.get("subscription_status") not in ("none", "canceled", "incomplete_expired")
+            or stripe_accounts.checkout_account() != stripe_accounts.ATLAS):
+        return None
+    if row.get("stripe_subscription_id"):
+        pending = await execute_query(client().table("stripe_atlas_renewal_handoffs")
+            .select("legacy_subscription").eq("legacy_subscription", row["stripe_subscription_id"]).limit(1))
+        if pending.data:
+            raise HTTPException(409, "Your subscription renewal is being moved. Check Billing for your current plan.")
+
+    legacy_key = stripe_key(stripe_accounts.LEGACY)
+    customer = row["stripe_customer_id"]
+    sessions = await asyncio.to_thread(
+        stripe.checkout.Session.list, customer=customer, status="open", limit=100, api_key=legacy_key,
+    )
+    # Preserve an in-flight Checkout instead of opening a second payable session.
+    if sessions.get("has_more") or any(s.get("mode") == "subscription" for s in sessions.data):
+        return None
+    if ui_mode == "elements":
+        stripe_accounts.atlas_publishable_key(stripe_accounts.ATLAS)
+    destination = await new_stripe_customer(identity, user_id, stripe_accounts.ATLAS)
+    updated = await execute_query(client().table("billing_accounts").update({
+        "stripe_customer_id": destination.id, "stripe_subscription_id": None, "stripe_account": stripe_accounts.ATLAS,
+    }).eq("user_id", user_id).eq("livemode", True).eq("stripe_account", stripe_accounts.LEGACY)
+      .eq("stripe_customer_id", customer).eq("subscription_status", row["subscription_status"])
+      .eq("sync_version", row["sync_version"]))
+    if not updated.data:
+        raise HTTPException(409, "Your billing state changed. Please try opening checkout again.")
+    return destination.id
+
+
 async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_attribution=None):
     meta_attribution = meta_attribution or {}
     user_id = account_id(identity)
@@ -251,9 +291,7 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
         if ui_mode == "elements":
             stripe_accounts.atlas_publishable_key(account)
         if not customer:
-            created = await asyncio.to_thread(stripe.Customer.create, email=identity.get("user_email"),
-                metadata={"brickbuilder_user_id": user_id, "integration": BILLING_TAG},
-                idempotency_key=f"bb-customer-v1:{live_mode()}:{user_id}", api_key=stripe_key(account))
+            created = await new_stripe_customer(identity, user_id, account)
             customer = created.id
             changes = {"stripe_customer_id": customer}
             if account == stripe_accounts.ATLAS:
@@ -286,6 +324,11 @@ async def checkout(identity, plan_key, ui_mode="hosted", gclid=None, *, meta_att
             if ui_mode == "elements":
                 raise HTTPException(409, "You already have a subscription. Manage your existing plan in Billing.")
             return await portal(identity, plan_key=plan_key)
+        if account == stripe_accounts.LEGACY:
+            atlas_customer = await move_returning_customer(identity, user_id, row, subscriptions, ui_mode)
+            if atlas_customer:
+                customer = atlas_customer
+                account = stripe_accounts.ATLAS
         # Reuse the existing open checkout. Multiple tabs/plans cannot create
         # multiple payable sessions for the same account.
         version = {"stripe_version": "2026-09-30.endive"} if ui_mode == "elements" else {}
