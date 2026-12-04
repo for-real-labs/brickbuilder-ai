@@ -1,12 +1,13 @@
 import asyncio
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
 import stripe
 
-from src.utils import billing, credit_packs, purchase_email
+from src.utils import billing, credit_packs, purchase_email, stripe_accounts
 
 
 def obj(data):
@@ -57,6 +58,55 @@ def test_delivery_deduplicates_and_failure_remains_retryable(monkeypatch, status
         assert payload['from'] == 'BrickBuilder <no-reply@info.brickbuilder.ai>'
         assert payload['to'] == ['buyer@example.test']
         assert payload['reply_to'] == 'support@brickbuilder.ai'
+
+
+@pytest.mark.parametrize('delivery_key, reply_status, already_delivered', [
+    ('purchase-confirmation/in_1', 200, False),
+    ('purchase-confirmation/in_1', 200, True),
+    ('purchase-confirmation/in_1', 500, False),
+    ('payment-failure/event_1', 200, False),
+])
+def test_atlas_invoice_delivery_uses_database_without_stripe_write(
+        monkeypatch, delivery_key, reply_status, already_delivered):
+    monkeypatch.setenv('RESEND_API_KEY', 'test-key')
+    table = Mock()
+    db = Mock()
+    db.table.return_value = table
+    monkeypatch.setattr(billing, 'client', lambda: db)
+    query = AsyncMock(side_effect=[SimpleNamespace(data=[{}] if already_delivered else []),
+                                  SimpleNamespace(data=[]), SimpleNamespace(data=[{}])])
+    monkeypatch.setattr(purchase_email, 'execute_query', query)
+    write = Mock()
+    monkeypatch.setattr(stripe.Invoice, 'modify', write)
+    request = Mock(return_value=httpx.Response(reply_status, json={'id': 'email_1'}))
+
+    async def send():
+        await purchase_email.send_purchase_email(stripe.Invoice, {'id': 'in_1'}, 'buyer@example.test',
+            {'subject': 'Confirmation'}, api_key='read-only', marker=purchase_email.SENT_KEY,
+            delivery_key=delivery_key, transport=httpx.MockTransport(request))
+
+    token = stripe_accounts.webhook_account.set(stripe_accounts.ATLAS)
+    try:
+        if reply_status != 200:
+            with pytest.raises(RuntimeError, match='delivery failed'):
+                asyncio.run(send())
+            table.upsert.assert_not_called()
+        else:
+            asyncio.run(send())
+            if already_delivered:
+                request.assert_not_called()
+                table.upsert.assert_not_called()
+            else:
+                asyncio.run(send())
+                request.assert_called_once()
+                assert request.call_args.args[0].headers['Idempotency-Key'] == delivery_key
+                table.upsert.assert_called_once_with({'delivery_key': delivery_key, 'provider_id': 'email_1'},
+                    on_conflict='delivery_key', ignore_duplicates=True)
+        db.table.assert_called_with('atlas_invoice_email_delivery')
+        table.select.return_value.eq.assert_called_with('delivery_key', delivery_key)
+        write.assert_not_called()
+    finally:
+        stripe_accounts.webhook_account.reset(token)
 
 
 @pytest.mark.parametrize('reason,expected', [('subscription_create', 1), ('subscription_cycle', 0), ('subscription_update', 0)])
