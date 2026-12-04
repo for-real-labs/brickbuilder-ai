@@ -132,10 +132,14 @@ class LeanAgent:
         if self._baseline is not None:
             if not local_repair_target:
                 lines.append("For a repeated feature that needs a new construction, trial one representative "
-                             "unit in place first. Record the original attachment points and test both ends. "
-                             "Compare its silhouette and thickness with the request and check assembly order. "
-                             "Estimate the piece count for all copies. Repeat the unit only after it works, "
-                             "then validate the whole model. For a simple edit, change it directly.")
+                             "unit in place first. Identify the fixed attachments and the positions, angles or stock "
+                             "lengths you can vary. Search for a fit before placing parts. Keep the existing "
+                             "attachments the customer wants preserved. Use require_joints(*chain) from one "
+                             "existing anchor to the other for each copy, including any new support plates. "
+                             "Search other eligible anchors in the requested region if one station cannot fit. "
+                             "Refit mirrored units and check counts by region and the piece limit. Use notes for "
+                             "the fixed anchors, tested fit, measured result and remaining copies or failed joint. "
+                             "For a simple edit, change it directly.")
             built = session.meta.get("built") or {}
             if not self._showed_first_change and built.get("parts"):
                 delta = EditDelta.compare(self._loaded_placements, placements(session.path(MODEL_FILE)))

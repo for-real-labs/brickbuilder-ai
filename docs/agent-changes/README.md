@@ -8,6 +8,8 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-04 | Pip agent | [Carry measured joint results between edit rounds](2026-12-04-pip-agent-fitted-edit-replays.md) |
+| 2026-12-04 | Fable | [Preserve joint precision in LDraw exports](2026-12-04-fable-export-joint-precision.md) |
 | 2026-12-04 | Pip agent | [Fit rigid suspension hangers at both ends](2026-12-04-pip-agent-pinned-hangers.md) |
 | 2026-12-03 | Pip agent | [Finish with deterministic build checks](2026-12-03-pip-agent-deterministic-delivery.md) |
 | 2026-12-03 | Pip agent | [Route difficult construction changes to Astra](2026-12-03-pip-agent-model-routing.md) |

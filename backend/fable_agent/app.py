@@ -219,8 +219,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
     if options.method == "lean-v2" and options.pip_recovery:
         system += ("\nFor a suspension bridge with rigid cables, look_up(search='pinned hanger recipe') "
-                   "gives a worked pin-and-axle fit. Fit a stock length at one deck stud first. Repeat on "
-                   "both sides of each requested span. Use require_joints(cable, ..., deck) for each hanger.")
+                   "gives a worked pin-and-axle fit. Keep the actual cable and deck placement IDs. Search deck studs "
+                   "and stock axle lengths before placing a copy. Check both sides of every requested span.")
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
     pictures = ([reference] if reference is not None else []) + (references or [])

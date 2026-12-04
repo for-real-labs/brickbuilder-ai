@@ -485,10 +485,8 @@ class Kit:
 
 
 def _number(value: float) -> str:
-    rounded = round(value, 4)
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:.4f}".rstrip("0").rstrip(".")
+    # Keep exported shafts on the same axes that the connection checker measured.
+    return str(int(value)) if value == int(value) else repr(float(value))
 
 
 def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
@@ -522,10 +520,7 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
         if together:
             lines.append(BUILD_TOGETHER)
         previous_key, previous_module = key, placement.module
-        values = (*placement.position, *placement.matrix)
-        # Keep the same shaft and bore axes when a precision fit is reopened from its export.
-        numbers = (" ".join(format(v, ".16g") for v in values) if build.required_joints
-                   else " ".join(_number(v) for v in values))
+        numbers = " ".join(_number(v) for v in (*placement.position, *placement.matrix))
         lines.append(f"1 {placement.color} {numbers} {placement.part}.dat")
     lines.append("0 STEP")
     return "\r\n".join(lines) + "\r\n"

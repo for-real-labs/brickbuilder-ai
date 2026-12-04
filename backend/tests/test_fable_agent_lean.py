@@ -488,6 +488,9 @@ def test_first_changed_section_has_one_matched_detail_before_the_next_action(tmp
     assert result.status == "published"
     first, trial, following = client.requests
     assert "trial one representative unit" in state_text(first)
+    assert "require_joints(*chain)" in state_text(first)
+    assert "counts by region" in state_text(first)
+    assert "tested fit, measured result" in state_text(first)
     assert [len(pictures(request)) for request in (first, trial, following)] == [3, 5, 3]
     assert "before and after detail" in state_text(trial)
     assert "before and after detail" not in state_text(following)
