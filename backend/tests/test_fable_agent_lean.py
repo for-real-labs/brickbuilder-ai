@@ -7,7 +7,7 @@ from fable_agent.app import METHODS, Options, Workbench, continue_build, start_b
 from fable_agent.lean import LEAN_TOOLS
 from fable_agent.catalog import PartEntry
 from fable_agent.prompts import lean_system_prompt, part_facts, system_prompt
-from fable_agent.recipes import RECIPE_GUIDANCE, suggested_recipe
+from fable_agent.recipes import RECIPE_GUIDANCE, recipe_search
 from fable_agent.provider import AnthropicClient, Budget, BudgetExhausted, ModelReply
 from fable_agent.session import Session
 from PIL import Image
@@ -613,13 +613,14 @@ def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
     start_build("Attach the bridge rods to the cables.", directory, options, client=client, workbench=workbench)
     assert RECIPE_GUIDANCE in client.requests[0]["system"]
     assert "pinned hanger recipe" not in client.requests[0]["system"]
-    assert "look_up(search='pinned hanger recipe')" in state_text(client.requests[0])
+    assert "def pinned_hanger(" in state_text(client.requests[0])
     assert "def pinned_hanger(" in state_text(client.requests[1])
     assert "require_joints(*chain)" in state_text(client.requests[1])
 
     edit = FakeClient([reply(tool_use("finish", title="Bridge", summary="Changed color."))])
     continue_build("Paint the bridge towers blue.", directory, options, client=edit, workbench=workbench)
     assert "Suggested recipe" not in state_text(edit.requests[0])
+    assert "def pinned_hanger(" not in state_text(edit.requests[0])
 
 
 @pytest.mark.parametrize(("query", "source", "matches"), [
@@ -632,4 +633,47 @@ def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
     ("Change the towers.", "0 Suspension bridge", False),
 ])
 def test_hanger_recipe_matches_current_work(query, source, matches):
-    assert bool(suggested_recipe(query, source)) == matches
+    assert bool(recipe_search(query, source, "")[0]) == matches
+
+
+def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_path, monkeypatch):
+    from fable_agent import recipes
+
+    monkeypatch.setitem(recipes.CATALOG, "second fitting", recipes.Recipe("pinned_hanger.py", "Another fitting."))
+    monkeypatch.setitem(recipes.CATALOG, "unrelated fitting", recipes.Recipe("pinned_hanger.py", "Other work."))
+
+    def score(query, questions, key, *, timeout):
+        assert "Reconnect the uprights" in query and len(questions) == 3 and key == "test"
+        return [0.8, 0.9, 0.1], 200
+
+    monkeypatch.setattr(recipes, "jev_scores", score)
+    workbench = bench(World(tmp_path / "world"))
+    client = FakeClient([reply(tool_use("build", code=CABIN)), reply(tool_use("finish", title="Test", summary="Test"))])
+    result = start_build("Reconnect the uprights", tmp_path / "run", Options(
+        method="lean-v2", pip_recovery=True, max_steps=2, jev_key="test"), client=client, workbench=workbench)
+    meta = Session.load(tmp_path / "run").meta
+    assert meta["recipe_search"]["recipes"] == ["second fitting", "pinned hanger recipe"]
+    assert state_text(client.requests[0]).count("def pinned_hanger(") == 2
+    assert len([u for u in meta["usage"] if u.get("purpose") == "recipe search"]) == 1
+    assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in meta["usage"])
+
+
+def test_semantic_recipe_search_falls_back_on_service_failure(monkeypatch):
+    from fable_agent import recipes
+
+    def unavailable(*args, **kwargs):
+        raise recipes.JevUnavailable("timeout")
+
+    monkeypatch.setattr(recipes, "jev_scores", unavailable)
+    assert recipe_search("Connect the rods", "0 Suspension bridge", "test") == (["pinned hanger recipe"], "local", 0)
+
+
+def test_recipe_search_uses_local_match_at_zero_budget(monkeypatch):
+    from fable_agent import recipes
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Search dispatched with an exhausted budget")
+
+    monkeypatch.setattr(recipes, "jev_scores", unexpected)
+    assert recipe_search("Connect the rods", "0 Suspension bridge", "test", remaining=Decimal(0)) == (
+        ["pinned hanger recipe"], "local", 0)

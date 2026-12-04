@@ -15,7 +15,7 @@ from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .catalog import PartFinder
 from .examples import prompt_section as example_section
-from .examples.retrieval import ExampleFinder
+from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS
 from .checks import ModelChecker
 from .connectors import ConnectorLibrary, ConnectorReview
 from .ldraw import LDrawLibrary
@@ -27,7 +27,7 @@ from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, 
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
-from .recipes import RECIPE_GUIDANCE, suggested_recipe
+from .recipes import RECIPE_GUIDANCE, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -239,7 +239,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if options.verify_edit and edit_source:
         session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
     existing = agent.load(script) if script and script.strip() else None
-    _suggest_recipe(session, prompt if options.example_query is None else options.example_query, edit_source)
+    _add_recipes(session, prompt if options.example_query is None else options.example_query,
+                 options.jev_key, budget, on_event, edit_source)
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
@@ -284,26 +285,38 @@ def _add_examples(session: Session, budget: Budget, request: str, on_event: Even
     and reported like a turn. What was found, how, and at what cost is kept in the session.
     """
     found = (finder or ExampleFinder(default_cache_dir())).find(request)
-    if found.cost_usd:
-        budget.charge(found.cost_usd, {"model": "jev-1.13.0", "input_tokens": found.input_tokens, "output_tokens": 0,
-                                       "cache_read_tokens": 0, "cache_write_tokens": 0,
-                                       "estimated_cost_usd": str(found.cost_usd), "purpose": "example search"})
-        session.meta["usage"] = session.meta.get("usage", []) + budget.calls[-1:]
-        if on_event is not None:
-            on_event("turn", {"step": 0, "spent_usd": str(budget.spent), "usage": budget.calls[-1]})
+    _record_search(session, budget, on_event, found.input_tokens, found.cost_usd, "example search")
     session.meta["settings"]["example_search"] = found.record()
     if found.examples:
         session.meta["system"] += "\n\n" + example_section(found.examples)
     session.save()
 
 
-def _suggest_recipe(session: Session, request: str, source: str | None = None) -> None:
+def _record_search(session: Session, budget: Budget, on_event: Event | None,
+                   tokens: int, cost: Decimal, purpose: str) -> None:
+    if tokens:
+        budget.charge(cost, {"model": JEV_MODEL, "input_tokens": tokens, "output_tokens": 0,
+                             "cache_read_tokens": 0, "cache_write_tokens": 0,
+                             "estimated_cost_usd": str(cost), "purpose": purpose})
+        session.meta["usage"] = session.meta.get("usage", []) + budget.calls[-1:]
+        if on_event is not None:
+            on_event("turn", {"step": 0, "spent_usd": str(budget.spent), "usage": budget.calls[-1]})
+
+
+def _add_recipes(session: Session, request: str, key: str | None, budget: Budget,
+                 on_event: Event | None, source: str | None = None) -> None:
     settings = session.meta["settings"]
-    if settings.get("method") == "lean-v2" and settings.get("pip_recovery"):
-        model = session.path(MODEL_FILE)
-        if not source and model.is_file():
-            source = model.read_text(encoding="utf-8")
-        session.meta["suggested_recipe"] = suggested_recipe(request, source or "")
+    if settings.get("method") != "lean-v2" or not settings.get("pip_recovery"):
+        return
+    model = session.path(MODEL_FILE)
+    if not source and model.is_file():
+        source = model.read_text(encoding="utf-8")
+    names, engine, tokens = recipe_search(request, source or "", key, remaining=budget.remaining)
+    cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000
+    _record_search(session, budget, on_event, tokens, cost, "recipe search")
+    session.meta["recipe_search"] = {"engine": engine, "recipes": names, "input_tokens": tokens,
+                                     "estimated_cost_usd": str(cost)}
+    session.meta["active_recipes"] = list(names)
 
 
 def continue_build(request: str, run_dir: Path | str, options: Options, *, on_event: Event | None = None,
@@ -319,11 +332,12 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
         settings.get("method", "thorough"))
     bench = workbench or Workbench.open(settings)
     client = client or _client(options, session.meta["model"], options.effort)
-    _suggest_recipe(session, request)
+    budget = Budget(Decimal(str(options.budget_usd)), client.model)
+    _add_recipes(session, request, options.jev_key, budget, on_event)
     change = f"Change request: {request.strip()}"
     if options.method not in LEAN:
         change += "\n\nUpdate the existing build script, check and render the result, then finish again."
-    agent = _agent(options, session, client, bench, on_event)
+    agent = _agent(options, session, client, bench, on_event, budget)
     if settings.get("pip_routing") and session.script and session.path(MODEL_FILE).is_file():
         # Compare each follow-up to the version actually selected for this request.
         settings["verify_edit"] = True
