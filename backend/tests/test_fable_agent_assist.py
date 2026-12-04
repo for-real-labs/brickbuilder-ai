@@ -337,3 +337,29 @@ def test_a_run_with_no_passing_revision_keeps_the_rejected_build_and_its_failed_
     nothing = start_build("A wall", tmp_path / "none", Options(max_parts=500, method="lean", max_steps=1),
                           client=FakeClient([reply({"type": "text", "text": "No."})] * 2), workbench=bench(world))
     assert nothing.status == "failed" and nothing.rejected is None and not (tmp_path / "none" / "rejected").exists()
+
+
+def test_required_joints_need_direct_seats_even_on_a_connected_build(tmp_path):
+    world = World(tmp_path)
+    script = """bottom = place('3005', 4, 0, 0, 0)
+middle = place('3005', 4, 0, 3, 0)
+top = place('3005', 4, 0, 6, 0)
+require_joints(top, middle, bottom)
+"""
+    assert world.checker.check(built(world, script)).ok
+    result = built(world, script + "connect(top, bottom)\nrequire_joints(top, bottom)")
+    issues = world.checker.check(result).errors
+    assert any(issue.kind == "joint" and issue.placements == (0, 2) for issue in issues)
+
+
+def test_required_joint_survives_repair_and_renumbering(tmp_path):
+    world = World(tmp_path)
+    result = built(world, """place('3005', 4, 0, 0, 0)
+place('3005', 4, 0, 0, 0)
+bottom = place('3005', 4, 1, 0, 0)
+top = place('3005', 4, 1, 3, 0)
+require_joints(top, bottom)
+""")
+    fixed, repairs = repairer(world).repair(result)
+    assert repairs.removed and fixed.required_joints == {(1, 2)}
+    assert not any(e.kind == 'joint' for e in world.checker.check(fixed).errors)

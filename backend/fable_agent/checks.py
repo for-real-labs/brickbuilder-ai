@@ -275,6 +275,15 @@ class ModelChecker:
         fits = measured.fits if measured is not None else set()
         self._check_overlaps(placements, boxes, cells, report, self._assembly.seated(fits) if fits else fits)
         contacts = self._check_connections(build, boxes, cells, report, fits, measured.connectors if measured else None)
+        if build.required_joints:
+            seated = fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
+            missing = sorted(build.required_joints - seated)
+            for a, b in missing[:MAX_LISTED]:
+                report.errors.append(Issue(
+                    "joint", f"No measured joint between {self._label(a, placements[a], boxes)} and "
+                             f"{self._label(b, placements[b], boxes)}. Align both connector seats.", (a, b)))
+            report.notes.append(f"{len(build.required_joints) - len(missing)} of {len(build.required_joints)} "
+                                "required joints have measured seats.")
         if self._assembly is not None:
             report.section_contacts = [
                 (c.stud, c.receiver, "stud") for c in contacts

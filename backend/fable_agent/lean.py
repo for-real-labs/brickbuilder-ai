@@ -212,7 +212,9 @@ class LeanAgent:
         if not isinstance(parts, list) or len(parts) > 12 or (not parts and not search):
             raise ToolError("Give up to 12 part ids in 'parts', a 'search' phrase, or both")
         found = [self._toolbox.call("inspect_part", {"part": part}).text for part in parts]
-        if search:
+        if self._recovery and isinstance(search, str) and search.strip().lower() == "pinned hanger recipe":
+            found.append((Path(__file__).parent / "recipes" / "pinned_hanger.py").read_text(encoding="utf-8"))
+        elif search:
             found.append(f"Search '{search}':\n" + self._toolbox.call(
                 "search_parts", {"query": search, "limit": 20}).text)
         facts = self._state["facts"] + found

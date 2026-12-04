@@ -596,3 +596,13 @@ def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path
     result = continue_build("I dislike the short tower. Rebuild it.", folder, options, workbench=workbench)
     assert result.status == "published" and len(astra.requests) == 1
     assert (folder / "edit-source.ldr").read_bytes() == selected != (folder / "model.ldr").read_bytes()
+
+
+def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
+    lookup = reply(tool_use("look_up", search="pinned hanger recipe"))
+    build = reply(tool_use("build", code=CABIN))
+    _, client, _, _ = run(tmp_path, [lookup, build],
+                          options=Options(method="lean-v2", pip_recovery=True, max_steps=2))
+    assert "look_up(search='pinned hanger recipe')" in client.requests[0]["system"]
+    assert "def pinned_hanger(" in state_text(client.requests[1])
+    assert "require_joints(*chain)" in state_text(client.requests[1])

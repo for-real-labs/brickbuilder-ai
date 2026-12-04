@@ -161,5 +161,6 @@ class SubprocessScriptRunner:
         build = Build(
             placements=[Placement(p[0], int(p[1]), tuple(p[2]), tuple(p[3]), p[4], int(p[5]), bool(p[6]))
                         for p in result["placements"]],
-            links=[(int(a), int(b), str(note)) for a, b, note in result.get("links", [])])
+            links=[(int(a), int(b), str(note)) for a, b, note in result.get("links", [])],
+            required_joints={(int(a), int(b)) for a, b in result.get("required_joints", [])})
         return ScriptOutcome(build, output)

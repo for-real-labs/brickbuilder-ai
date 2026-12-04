@@ -50,6 +50,7 @@ class Placement:
 class Build:
     placements: list[Placement] = field(default_factory=list)
     links: list[tuple[int, int, str]] = field(default_factory=list)  # declared connections
+    required_joints: set[tuple[int, int]] = field(default_factory=set)  # must be measured after repair
 
 
 def yaw_matrix(degrees: float) -> Matrix:
@@ -263,6 +264,14 @@ class Kit:
     def step(self) -> None:
         """Start a new building step."""
         self._step += 1
+
+    def require_joints(self, *ids: int) -> None:
+        """Require a measured connection between each successive pair of placement ids."""
+        if len(ids) < 2 or any(type(i) is not int or not 0 <= i < len(self.build.placements) for i in ids):
+            raise KitError("require_joints() needs at least two existing placement ids")
+        if any(a == b for a, b in zip(ids, ids[1:])):
+            raise KitError("Consecutive placements in require_joints() must be different")
+        self.build.required_joints.update((min(a, b), max(a, b)) for a, b in zip(ids, ids[1:]))
 
     def connect(self, first: int, second: int, note: str = "") -> None:
         """Declare a non-stud connection (clip, bar, hinge, pane in frame) between two placements."""
@@ -513,7 +522,10 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
         if together:
             lines.append(BUILD_TOGETHER)
         previous_key, previous_module = key, placement.module
-        numbers = " ".join(_number(v) for v in (*placement.position, *placement.matrix))
+        values = (*placement.position, *placement.matrix)
+        # Keep the same shaft and bore axes when a precision fit is reopened from its export.
+        numbers = (" ".join(format(v, ".16g") for v in values) if build.required_joints
+                   else " ".join(_number(v) for v in values))
         lines.append(f"1 {placement.color} {numbers} {placement.part}.dat")
     lines.append("0 STEP")
     return "\r\n".join(lines) + "\r\n"
