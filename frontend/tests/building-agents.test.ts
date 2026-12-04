@@ -13,7 +13,8 @@ describe('building agents', () => {
     expect(BUILDING_AGENT_LABELS['pip-agent']).toBe('Pip agent');
     expect(BUILDING_AGENT_LABELS['fable-lean-v2-gpt-6.2-sol']).toBe('Pip agent (first release)');
     expect(inProcessAgent('pip-agent')).toBe('pip-agent');
-    expect(Object.keys(AGENT_MODEL_LABELS)).toEqual(['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2']);
+    expect(AGENT_MODEL_LABELS['amazon-ergo-1.0']).toBe('Amazon Ergo 1.0');
+    expect(Object.keys(AGENT_MODEL_LABELS)).toEqual(['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'amazon-ergo-1.0']);
     expect(isAgentModel('claude-opus-5-5')).toBe(true);
     expect(isAgentModel('gpt-6.1-sol')).toBe(false);
     expect(isAgentModel('toString')).toBe(false);

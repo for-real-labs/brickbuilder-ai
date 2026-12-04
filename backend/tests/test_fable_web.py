@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fable_agent import app as fable_app
+from fable_agent.bedrock_provider import BEDROCK_KEY_ENV, ERGO_MODEL
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
@@ -34,6 +35,8 @@ def configured(tmp_path, monkeypatch):
     monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", ACCOUNT["user_email"])
     monkeypatch.setenv("OPENAI_API_KEY", "openai-test")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-test")
+    monkeypatch.setenv(BEDROCK_KEY_ENV, "bedrock-test")
+    monkeypatch.setenv("PIP_ERGO_ALLOWED_EMAIL", ACCOUNT["user_email"])
     monkeypatch.setenv("FABLE_AGENT_CACHE", str(tmp_path / "cache"))
     monkeypatch.setattr(fable, "_ready", lambda _: True)
     monkeypatch.setattr(fable, "handle_auth_and_tracking", Mock())
@@ -63,7 +66,7 @@ def test_the_agents_are_listed_and_usable_only_on_the_shared_allowlist(monkeypat
     assert PIP_AGENT in offered["agents"] and "fable-lean-v2-gpt-6.2-sol" not in offered["agents"]
     assert in_process_agent("fable-lean-v2-gpt-6.2-sol") == "fable-lean-v2-gpt-6.2-sol"
     assert offered["models"] == {PIP_AGENT: ["gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5",
-                                             "claude-fable-5-2"]}
+                                             "claude-fable-5-2", ERGO_MODEL]}
     assert in_process_agent(AGENT) == AGENT and in_process_agent("nova") is None and in_process_agent(7) is None
     # The v2 agents can read example builds first; Generation settings show the switch only for them.
     assert offered["examples"] == ["fable-thorough-v2-gpt-6.2-sol", PIP_AGENT]
@@ -76,7 +79,8 @@ def test_the_agents_are_listed_and_usable_only_on_the_shared_allowlist(monkeypat
     create, _ = start_recorder(monkeypatch)
     for identity in (outsider, {**ACCOUNT, "auth_method": "api_key"}, {**ACCOUNT, "is_anonymous": True}):
         for chosen in (dict(building_agent="nova"), dict(building_agent=AGENT), dict(building_agent="fable-gpt-6.2-sol"),
-                       dict(building_agent=PIP_AGENT, agent_model="claude-opus-5-5")):
+                       dict(building_agent=PIP_AGENT, agent_model="claude-opus-5-5"),
+                       dict(building_agent=PIP_AGENT, agent_model=ERGO_MODEL)):
             with pytest.raises(HTTPException) as denied:
                 asyncio.run(nova.nova_to_bricks(nova.NovaToBricksRequest(prompt="A boat", **chosen), identity))
             assert denied.value.status_code == 403, chosen
@@ -501,7 +505,8 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
 def test_the_pip_agent_is_lean_v2_with_a_choice_of_model():
     pip = FABLE_AGENTS[PIP_AGENT]
     assert (pip.model, pip.method, pip.key_env) == ("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY")
-    assert set(PIP_MODELS) == {"gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}
+    assert set(PIP_MODELS) == {"gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5",
+                               "claude-fable-5-2", ERGO_MODEL}
     assert pip.using(None) is pip and pip.using("gpt-6.2-sol") is pip
     opus = pip.using("claude-opus-5-5")
     assert (opus.model, opus.method, opus.key_env, opus.models) == ("claude-opus-5-5", "lean-v2", "ANTHROPIC_API_KEY",
@@ -526,12 +531,38 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
     asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
     _, _, _, agent, variant, design, reference, key, jev_key = jobs[0]
     assert (agent, variant.model, variant.method, design) == (PIP_AGENT, model, "lean-v2", None)
-    assert key == ("openai-test" if model.startswith("gpt-") else "anthropic-test")
+    assert key == {"OPENAI_API_KEY": "openai-test", "ANTHROPIC_API_KEY": "anthropic-test",
+                   BEDROCK_KEY_ENV: "bedrock-test"}[variant.key_env]
     assert jev_key is None
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
     assert create.await_args.kwargs["endpoint"] == "pipModelCall"
     assert fable.handle_auth_and_tracking.call_args.args[1] == "/pipModelCall"
     assert fable.handle_auth_and_tracking.call_args.args[2]["agent_model"] == model
+
+
+@pytest.mark.parametrize("key_env", [BEDROCK_KEY_ENV, "OPENAI_API_KEY"])
+def test_ergo_requires_bedrock_and_vision_keys_before_creating_a_job(monkeypatch, key_env):
+    create, _ = start_recorder(monkeypatch)
+    monkeypatch.delenv(key_env)
+    request = nova.NovaToBricksRequest(building_agent=PIP_AGENT, agent_model=ERGO_MODEL, prompt="A boat")
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    assert error.value.status_code == 503
+    create.assert_not_called()
+
+
+def test_ergo_is_hidden_and_denied_for_other_accounts_with_model_access(monkeypatch):
+    colleague = {**ACCOUNT, "user_email": "colleague@example.test"}
+    monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", f'{ACCOUNT["user_email"]},{colleague["user_email"]}')
+    offered = asyncio.run(building_agents(Response(), colleague))
+    assert "gpt-6.2-astra" in offered["models"][PIP_AGENT]
+    assert ERGO_MODEL not in offered["models"][PIP_AGENT]
+    create, _ = start_recorder(monkeypatch)
+    request = nova.NovaToBricksRequest(building_agent=PIP_AGENT, agent_model=ERGO_MODEL, prompt="A boat")
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(nova.nova_to_bricks(request, colleague))
+    assert error.value.status_code == 403
+    create.assert_not_called()
 
 
 def test_pip_model_call_defaults_to_sol_and_only_runs_pip(monkeypatch):

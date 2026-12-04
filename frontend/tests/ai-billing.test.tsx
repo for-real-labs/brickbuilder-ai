@@ -54,6 +54,11 @@ it('honors saved confirmation preference and rejects missing provider keys witho
   expect(JSON.parse(await prepareAiBilling('{"agent_model":"gpt-6.2-sol"}')).billing_source).toBe('brickbuilder');
 });
 
+it('uses BrickBuilder billing for Amazon Ergo with personal OpenAI billing enabled', async () => {
+  settings.providers = [];
+  expect(JSON.parse(await prepareAiBilling('{"agent_model":"amazon-ergo-1.0"}')).billing_source).toBe('brickbuilder');
+});
+
 it.each([
   ['free', false, 'See pricing plans', '/pricing'],
   ['builder', true, 'Upgrade plan', '/pricing'],

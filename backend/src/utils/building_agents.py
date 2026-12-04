@@ -7,13 +7,23 @@ offered only to the accounts on the allowlist.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
+
+from fable_agent.bedrock_provider import BEDROCK_KEY_ENV, ERGO_MODEL
 
 ASTROLOGY = "astrology"
 PIP_AGENT = "pip-agent"
 FIRST_PIP_AGENT = "fable-lean-v2-gpt-6.2-sol"
 PIP_AGENTS = (PIP_AGENT, FIRST_PIP_AGENT)
 PIP_ENDPOINT = "pipModelCall"
+
+
+def ergo_email_matches(identity: dict) -> bool:
+    """Restrict the Ergo experiment to one account within the private picker allowlist."""
+    email = identity.get("user_email")
+    allowed = os.getenv("PIP_ERGO_ALLOWED_EMAIL", "").strip().casefold()
+    return bool(allowed and isinstance(email, str) and email.casefold() == allowed)
 
 
 @dataclass(frozen=True)
@@ -37,12 +47,15 @@ class FableVariant:
 
 
 def key_env_for(model: str) -> str:
-    """The environment variable holding the key that pays for ``model``: OpenAI for gpt-*, else Anthropic."""
+    """The environment variable holding the key that pays for the requested model."""
+    if model == ERGO_MODEL:
+        return BEDROCK_KEY_ENV
     return "OPENAI_API_KEY" if model.startswith("gpt-") else "ANTHROPIC_API_KEY"
 
 
 # The Pip agent is the lean v2 method (ready-made trees and automatic repair) with a choice of model.
-PIP_MODELS = ("gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
+PIP_MODELS = ("gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2",
+              ERGO_MODEL)
 
 
 # The id is stored as the generation's model_used_3d, so never rename one: add a new id instead.

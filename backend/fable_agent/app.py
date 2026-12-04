@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 
 from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
+from .bedrock_provider import BEDROCK_KEY_ENV, ERGO_MODEL, ERGO_VISION_MODEL, ErgoClient
 from .catalog import PartFinder
 from .examples import prompt_section as example_section
 from .examples.retrieval import ExampleFinder
@@ -150,6 +151,11 @@ def save_reference(source: Path, session: Session, filename: str = "reference.jp
 
 def _client(options: Options, model: str, effort: str, *, http: httpx.Client | None = None, max_retries: int = 4) -> ModelClient:
     """The provider is chosen by the model's name; each reads its own key."""
+    if model == ERGO_MODEL:
+        if options.method != "lean-v2":
+            raise ProviderError("Amazon Ergo uses the Pip (lean-v2) method")
+        return ErgoClient(options.api_key or os.environ.get(BEDROCK_KEY_ENV, ""), effort=effort,
+                          http=http, max_retries=max_retries)
     if is_openai_model(model):
         return OpenAIClient(options.api_key or os.environ.get("OPENAI_API_KEY", ""), model=model, effort=effort,
                             http=http, max_retries=max_retries)
@@ -163,8 +169,9 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
     budget = budget or Budget(Decimal(str(options.budget_usd)), client.model)
     deadline = time.monotonic() + options.max_seconds if options.max_seconds else None
     if options.method in LEAN:
+        vision = _ergo_vision_client() if client.model == ERGO_MODEL else None
         return LeanAgent(session, client, bench.toolbox(session), budget, max_rounds=options.max_steps,
-                         on_event=on_event, deadline=deadline)
+                         on_event=on_event, deadline=deadline, vision_client=vision)
     return BuildAgent(session, client, bench.toolbox(session), budget, max_steps=options.max_steps,
                       on_event=on_event, deadline=deadline)
 
@@ -226,6 +233,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     return agent.run(content)
 
 
+def _ergo_vision_client(*, http: httpx.Client | None = None, max_retries: int = 4) -> ModelClient:
+    return OpenAIClient(os.environ.get("OPENAI_API_KEY", ""), model=ERGO_VISION_MODEL, effort="low",
+                        http=http, max_retries=max_retries)
+
+
 def _describe_example_reference(session: Session, budget: Budget, images: list[dict], query: str, options: Options,
                                 on_event: Event | None, client: ModelClient | None) -> str:
     instruction = (
@@ -238,10 +250,12 @@ def _describe_example_reference(session: Session, budget: Budget, images: list[d
         content.append({"type": "text", "text": f"Build request: {query[:600]}"})
     messages = [{"role": "user", "content": content}]
     try:
-        limit = budget.output_allowance(estimate_tokens(messages) + estimate_tokens(instruction), 384, carried_context=False)
-        # Example discovery is optional. Use the build's provider and key with a short timeout and no transport retries.
+        # Example discovery is optional. Use the vision client for Ergo with a short timeout and no retries.
         with httpx.Client(timeout=httpx.Timeout(18, connect=5)) as http:
-            captioner = client or _client(options, budget.model, "low", http=http, max_retries=0)
+            captioner = (_ergo_vision_client(http=http, max_retries=0) if budget.model == ERGO_MODEL else
+                         client or _client(options, budget.model, "low", http=http, max_retries=0))
+            limit = budget.output_allowance(estimate_tokens(messages) + estimate_tokens(instruction), 384,
+                                             carried_context=False, model=captioner.model)
             reply = captioner.send(instruction, [], session.inflate(messages), max_tokens=limit)
         budget.record(reply, carried=False)
     except (BudgetExhausted, ProviderError, httpx.HTTPError):

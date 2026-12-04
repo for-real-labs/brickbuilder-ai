@@ -31,6 +31,8 @@ PRICES = {
     "claude-sonnet-5-5": ("2", "10", "0.10", "2.5"),
     "claude-opus-5": ("5", "25", "0.50", "6.25"),
     "claude-opus-4-8": ("5", "25", "0.50", "6.25"),
+    # Amazon Bedrock US Geo on-demand pricing (model card, 2026-12-04).
+    "amazon-ergo-1.0": ("1.10", "3.30", "0.033", "1.375"),
     "gpt-6.2-astra": ("8", "40", "0.40", "10"),
     "gpt-6.2-sol": ("2", "10", "0.10", "2.5"),
     "gpt-6.1-sol": ("2", "10", "0.10", "2.5"),
@@ -130,14 +132,15 @@ class Budget:
     def remaining(self) -> Decimal:
         return self.limit - self.spent
 
-    def output_allowance(self, new_input_tokens: int, requested: int, *, carried_context: bool = True) -> int:
+    def output_allowance(self, new_input_tokens: int, requested: int, *, carried_context: bool = True,
+                         model: str | None = None) -> int:
         """Output tokens the next call may use, reserving its whole input at the highest rate.
 
         The input is the conversation so far plus ``new_input_tokens``, or only the latter when the
         caller starts each request afresh (``carried_context=False``).
         """
         context = (self._context_tokens if carried_context else 0) + new_input_tokens
-        rate_in, rate_out, _, rate_write = rates(self.model, context)
+        rate_in, rate_out, _, rate_write = rates(model or self.model, context)
         reserve = Decimal(context) * max(rate_in, rate_write) / Decimal(1_000_000)
         allowance = int(((self.remaining - reserve) * Decimal(1_000_000) / rate_out)
                         .to_integral_value(rounding=ROUND_FLOOR))

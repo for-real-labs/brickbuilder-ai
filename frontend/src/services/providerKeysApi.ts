@@ -32,7 +32,8 @@ export async function prepareAiBilling(body: string, signal?: AbortSignal): Prom
   if (payload.auth_mode === 'native') return body;
   const settings = await providerKeysApi.status();
   signal?.throwIfAborted();
-  const billingSource = String(payload.agent_model || '').startsWith('claude-') ? 'brickbuilder' : settings.billing_source;
+  const model = String(payload.agent_model || '');
+  const billingSource = model.startsWith('claude-') || model === 'amazon-ergo-1.0' ? 'brickbuilder' : settings.billing_source;
   if (billingSource === 'personal') {
     if (!settings.providers.includes('openai')) throw new Error('Add your OpenAI API key under Use your own AI Accounts, or choose BrickBuilder credits.');
     if (!settings.skip_confirmation) {

@@ -19,6 +19,7 @@ from pathlib import Path
 import httpx
 from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
+from fable_agent.bedrock_provider import ERGO_MODEL
 from fable_agent.ldraw import default_library_dir
 from fable_agent.render import find_leocad
 from fable_agent.runner import SandboxError, script_account
@@ -29,7 +30,8 @@ from ..utils import auth
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
-from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, FableVariant, open_to_everyone
+from ..utils.building_agents import (FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, FableVariant, ergo_email_matches,
+                                     open_to_everyone)
 from ..utils.generation_budget import current_generation_usage
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
@@ -228,6 +230,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     cancelled = threading.Event()
     clock = {"hard_stop": float("inf")}  # set when the build leaves the queue and starts
     calls: list[dict] = []
+    visual_calls: list[dict] = []
     shown: list[str] = []
 
     def on_event(kind: str, data: dict) -> None:
@@ -242,6 +245,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                 ledger.replace_source(f"fable-{generation_id}", calls)
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"fable-example-query-{generation_id}", [data["usage"]])
+        elif kind == "visual_observations" and ledger is not None:
+            visual_calls.append(data["usage"])
+            ledger.replace_source(f"fable-vision-{generation_id}", visual_calls)
         elif kind == "tool_call":
             text = PROGRESS.get(data.get("name"))
             if text and shown[-1:] != [text]:
@@ -363,9 +369,13 @@ async def fable_to_bricks(request, auth_info, source=None):
         if not use_saved_design:
             raise HTTPException(422, "This building agent does not offer that model.") from None
         # The saved model is no longer offered: change it with the agent's default model.
+    if variant.model == ERGO_MODEL and not (fable_allowed(auth_info) and ergo_email_matches(auth_info)):
+        raise HTTPException(403, "Amazon Ergo is unavailable for this account.")
     if personal and variant.key_env != "OPENAI_API_KEY":
         raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
     key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)
+    if variant.model == ERGO_MODEL and (not key or not os.getenv("OPENAI_API_KEY")):
+        raise HTTPException(503, "Amazon Ergo requires Bedrock and OpenAI vision credentials.")
     if not key:
         if auth.LOCAL_DB_ENABLED and agent_id in PIP_AGENTS and variant.key_env == "OPENAI_API_KEY":
             raise HTTPException(400, "I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional "

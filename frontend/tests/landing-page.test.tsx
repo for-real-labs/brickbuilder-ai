@@ -240,7 +240,7 @@ describe('LandingPage', () => {
     authSettings.user = approved;
     const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({
       agents: ['nova', 'pip-agent', 'fable-gpt-6.1-sol'],
-      models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
+      models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'amazon-ergo-1.0'] },
       examples: ['pip-agent'],
     });
     const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
@@ -260,16 +260,19 @@ describe('LandingPage', () => {
       const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.labels?.[0].textContent).toBe('Pip agent model');
       expect(Array.from(models.options).map(option => option.text)).toEqual(
-        ['GPT-6.2 Sol', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
+        ['GPT-6.2 Sol', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2', 'Amazon Ergo 1.0']);
       expect(models.value).toBe('gpt-6.2-sol');
-      choose(models, 'claude-opus-5-5');
+      choose(models, 'amazon-ergo-1.0');
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_agent_model_selected', {
+        building_agent: 'pip-agent', agent_model: 'amazon-ergo-1.0',
+      });
       // An agent without a model choice hides the selector; coming back keeps the model picked.
       const agents = container.querySelector<HTMLSelectElement>('#landing-building-agent')!;
       choose(agents, 'fable-gpt-6.1-sol');
       expect(container.querySelector('#landing-agent-model')).toBeNull();
       expect(container.querySelector('#landing-agent-examples')).toBeNull(); // only agents that offer examples
       choose(agents, 'pip-agent');
-      expect(container.querySelector<HTMLSelectElement>('#landing-agent-model')!.value).toBe('claude-opus-5-5');
+      expect(container.querySelector<HTMLSelectElement>('#landing-agent-model')!.value).toBe('amazon-ergo-1.0');
       // Example builds are on until the account turns them off.
       const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
       expect(examples.checked).toBe(true);
@@ -286,7 +289,7 @@ describe('LandingPage', () => {
       });
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({
-        buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-5', useExamples: true, prompt: 'A red boat',
+        buildingAgent: 'pip-agent', agentModel: 'amazon-ergo-1.0', useExamples: true, prompt: 'A red boat',
       }), 'approved-token');
     } finally {
       act(() => root.unmount());
