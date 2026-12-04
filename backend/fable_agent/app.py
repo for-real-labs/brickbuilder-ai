@@ -79,6 +79,7 @@ class Options:
     verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
+    recipe_model_name: str = ""  # display name of the selected revision, including imported models
 
     def resolved(self, method: str) -> Options:
         if method not in METHODS:
@@ -203,6 +204,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "pip_recovery": options.pip_recovery, "pip_routing": options.pip_routing,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
+    if options.recipe_model_name:
+        settings["recipe_model_name"] = options.recipe_model_name[:120]
     if options.inventory_csv is not None:
         settings["inventory_csv"] = options.inventory_csv
     bench = workbench or Workbench.open(settings)
@@ -311,7 +314,8 @@ def _add_recipes(session: Session, request: str, key: str | None, budget: Budget
     model = session.path(MODEL_FILE)
     if not source and model.is_file():
         source = model.read_text(encoding="utf-8")
-    names, engine, tokens = recipe_search(request, source or "", key, remaining=budget.remaining)
+    names, engine, tokens = recipe_search(request, source or "", key, remaining=budget.remaining,
+                                          model_name=settings.get("recipe_model_name", ""))
     cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000
     _record_search(session, budget, on_event, tokens, cost, "recipe search")
     session.meta["recipe_search"] = {"engine": engine, "recipes": names, "input_tokens": tokens,

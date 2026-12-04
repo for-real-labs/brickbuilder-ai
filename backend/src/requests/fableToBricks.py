@@ -109,6 +109,7 @@ class Design:
     model: str | None = None  # the model that built it, for an agent that offers a choice
     last_change: str = ""
     source_ldraw: str | None = None
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -142,7 +143,7 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
         script, geometry = await asyncio.to_thread(import_source, content, MAX_PARTS)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return Design(script, (), source_ldraw=geometry)
+    return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
 
 
 async def _source_design(source: dict, auth_info: dict) -> Design:
@@ -169,7 +170,7 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
             content = await generation_storage.download_file_from_storage(source["ldr_url"])
             geometry = content.decode("utf-8")
         return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
-                      evidence[:800] if isinstance(evidence, str) else "", geometry)
+                      evidence[:800] if isinstance(evidence, str) else "", geometry, source.get("name") or "")
     except (OSError, ValueError, KeyError, TypeError, StorageApiError, httpx.HTTPError):
         raise HTTPException(409, "The saved Fable design is unavailable.") from None
 
@@ -187,7 +188,8 @@ def _pip_route(agent_id, variant, request):
 def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
-         pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None) -> Built:
+         pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
+         recipe_model_name: str = "") -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -214,7 +216,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
-                          pip_routing=pip_routing)
+                          pip_routing=pip_routing, recipe_model_name=recipe_model_name)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
                              script=script, edit_source=edit_source)
         if result.published is None:
@@ -291,7 +293,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
-                    pip_routing=_pip_route(agent_id, variant, request))
+                    pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "")
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."

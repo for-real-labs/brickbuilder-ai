@@ -1,5 +1,7 @@
-"""Build or repair the vertical supports joining a suspension bridge's sloping main cable
-to the roadway. Find real axle lengths and connectors that seat at both ends.
+"""Build, improve, or redesign the cabling on a suspension bridge. When the existing cables look
+bulky or unrealistic, one option is slender vertical hangers pinned between the main cables and
+roadway. Find axle lengths and connectors that seat at both ends. This changes the cable assembly.
+Use other methods for reshaping towers, widening the roadway, or simply repainting parts.
 """
 
 # Worked build script for a rigid suspension hanger. LDraw units, Y down, bridge along Z.

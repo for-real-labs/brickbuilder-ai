@@ -658,7 +658,7 @@ def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_
     monkeypatch.setattr(recipes, "CATALOG", recipes.discover_recipes(directory))
 
     def score(query, questions, key, *, timeout):
-        assert "Reconnect the uprights" in query and key == "test"
+        assert "Reconnect the uprights" in query and "Existing model: Golden Gate Bridge" in query and key == "test"
         scores = {"Support a vertical rod.": 0.8, "Join a rod to a cable.": 0.9, "Build a leafy treetop.": 0.1}
         assert len(questions) == len(scores)
         return [scores[q["instructions"][-1]] for q in questions.values()], 200
@@ -667,7 +667,8 @@ def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_
     workbench = bench(World(tmp_path / "world"))
     client = FakeClient([reply(tool_use("build", code=CABIN)), reply(tool_use("finish", title="Test", summary="Test"))])
     result = start_build("Reconnect the uprights", tmp_path / "run", Options(
-        method="lean-v2", pip_recovery=True, max_steps=2, jev_key="test"), client=client, workbench=workbench)
+        method="lean-v2", pip_recovery=True, max_steps=2, jev_key="test", recipe_model_name="Golden Gate Bridge"),
+        client=client, workbench=workbench)
     meta = Session.load(tmp_path / "run").meta
     assert meta["recipe_search"]["recipes"] == ["second fitting recipe", "upright recipe"]
     prompt = state_text(client.requests[0])

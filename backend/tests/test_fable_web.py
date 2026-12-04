@@ -198,7 +198,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None, recipe_model_name=""):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -473,7 +473,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None, recipe_model_name=""):
         entered.set()
         try:
             while True:
@@ -724,7 +724,7 @@ def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
 def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch, source_agent, source_endpoint, request_type):
     create, _ = start_recorder(monkeypatch)
     source = {"endpoint": source_endpoint, "model_used_3d": source_agent, "user_type": "authenticated", "user_id": "another-builder",
-              "status": "completed", "ldr_url": "geometry", "has_parts_inventory": True}
+              "status": "completed", "ldr_url": "geometry", "name": "Golden Gate Bridge", "has_parts_inventory": True}
     monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
     fable.generation_storage.download_file_from_storage = AsyncMock(return_value=(
@@ -735,6 +735,7 @@ def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch,
     keyword_args = {"building_agent": source_agent} if source_agent else {}
     request = request_type(prompt="Add a tower", source_generation_id="legacy", **keyword_args)
     asyncio.run(nova.nova_to_bricks(request, {**ACCOUNT, "user_email": "other@example.test"}))
+    assert jobs[0][5].name == "Golden Gate Bridge"
     assert jobs[0][5].script == "place_ldu('3005', 4, (2, 0, 2), (0, 0, 1, 0, 1, 0, -1, 0, 0))"
     assert request.parts_inventory is None
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT

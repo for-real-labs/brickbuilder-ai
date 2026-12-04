@@ -70,21 +70,24 @@ def recipe_code(name: str) -> str:
 
 
 def recipe_search(request: str, source: str, api_key: str | None, *,
-                  remaining: Decimal = Decimal("Infinity")) -> tuple[list[str], str, int]:
+                  remaining: Decimal = Decimal("Infinity"), model_name: str = "") -> tuple[list[str], str, int]:
     request = request.strip()
     if not request or not CATALOG:
         return [], "none", 0
+    model_name = " ".join(model_name.split())[:120]
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
     if key:
         # Give the ranker model context without sending the customer's build script or full LDraw.
         lines = source.splitlines()
         labels = dict.fromkeys(line[5:][:100] for line in lines if line.startswith("0 // "))
         title = lines[0][2:122] if lines and lines[0].startswith("0 ") else ""
-        query = f"Current request: {request[:2000]}\nExisting model: {title}\nSections: {', '.join(labels)[:600]}"
+        model_title = " / ".join(dict.fromkeys(t for t in (model_name, title) if t))
+        query = f"Current request: {request[:2000]}\nExisting model: {model_title}\nSections: {', '.join(labels)[:600]}"
         questions = {str(i): {"type": "noul", "instructions": [
-            "Would using the following construction recipe directly help carry out the current request? "
-            "Match the requested work. A shared subject alone is insufficient. A cosmetic edit does not "
-            "need a construction recipe.", recipe.description,
+            "Is this construction recipe a useful option for the component the user is asking to change or build, "
+            "on this kind of model? Both the kind of model and the requested component must fit. Improving its "
+            "shape or construction can match even if the user has not specified how. For a different component "
+            "or a color-only edit, answer no.", recipe.description,
         ]} for i, recipe in enumerate(CATALOG.values())}
         # Reserve conservatively using serialized bytes and space for the service's prompt wrapper.
         reserve_tokens = len(query.encode()) + len(json.dumps(questions).encode()) + 1024 * len(questions)
@@ -98,6 +101,7 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     # The bridge matcher recognizes indirect requests; other recipes can always be requested by name.
     words = " ".join(re.findall(r"\w+", request.lower()))
     matches = [name for name in CATALOG if f" {name} " in f" {words} "]
-    if PINNED_HANGER in CATALOG and PINNED_HANGER not in matches and _hanger_matches(request, source):
+    subject = f"0 {model_name}\n{source}" if model_name else source
+    if PINNED_HANGER in CATALOG and PINNED_HANGER not in matches and _hanger_matches(request, subject):
         matches.append(PINNED_HANGER)
     return matches, "local", 0
