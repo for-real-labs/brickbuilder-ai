@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-04 | Pip agent | [Join suspension cable segments](2026-12-04-pip-agent-cable-splices.md) |
 | 2026-12-04 | Pip agent | [Discover recipe files automatically](2026-12-04-pip-agent-recipe-discovery.md) |
 | 2026-12-04 | Pip agent | [Include semantically matched recipes in the first builder prompt](2026-12-04-pip-agent-semantic-recipes.md) |
 | 2026-12-04 | Pip agent | [Suggest construction recipes for the current request](2026-12-04-pip-agent-recipe-suggestions.md) |

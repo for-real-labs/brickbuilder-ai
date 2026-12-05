@@ -10,6 +10,8 @@ Use other methods for reshaping towers, widening the roadway, or simply repainti
 # center of a 1x2 mounting plate spanning X. Choose an exposed deck stud and offset
 # foot x by half a stud from the cable. Mirror the fitting by mirroring x.
 # Try one fitting first. If the function returns [], try a different deck stud.
+# When building a continuous main cable, also check the joint between adjacent cable rods.
+# Test each rod-to-rod splice independently of the hanger. See the cable splice recipe.
 # The search reserves 24 LDU at each cable end for couplers. Keep tower parts clear.
 import math
 

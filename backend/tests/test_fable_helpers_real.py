@@ -312,3 +312,29 @@ assert pinned_hanger(c, d, ({50*side},-192,0), (0,1), 12, ({60*side},0,1000)) ==
     broken = strict.checker.check(result.build)
     assert not broken.ok
     assert [issue.placements for issue in broken.errors if issue.kind == "joint"] == [(0, 2)]
+
+
+@pytest.mark.parametrize("side,slope", [(-1, -0.14), (1, -0.14), (-1, 0.14), (1, 0.14)])
+def test_cable_splice_recipe_seats_both_axles(strict, side, slope):
+    from fable_agent.recipes import recipe_code
+
+    script = recipe_code("cable splice recipe") + f"""
+x = {50*side}
+v = {slope}
+w = math.sqrt(1-v*v)
+a = place_ldu('3737', 4, (x,0,0), (0,1,0,0,0,1,1,0,0))
+center = (x,160*v,100+160*w)
+b = place_ldu('50451', 4, center, (0,1,0,v,0,w,w,0,-v))
+first = (a,(x,0,0),(0,1),10)
+second = (b,center,(v,w),16)
+assert cable_splice(first,(b,(x,center[1],center[2]+60),(v,w),16),{side}) == []
+ids = cable_splice(first,second,{side})
+assert len(ids) == 7
+"""
+    result = strict.runner.run(script)
+    assert result.build is not None, result.error
+    assert len(result.build.placements) == 7
+    assert len(result.build.required_joints) == 6
+    report = strict.checker.check(result.build)
+    assert report.ok, report.errors
+    assert "6 of 6 required joints have measured seats." in report.notes
