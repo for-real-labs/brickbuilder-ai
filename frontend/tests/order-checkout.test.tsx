@@ -12,7 +12,7 @@ import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import shippingCountries from '../src/data/shippingCountries.json';
 
-const mocks = vi.hoisted(() => ({ applyPromotionCode: vi.fn(), removePromotionCode: vi.fn(), confirm: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletDestroy: vi.fn(), walletCreate: vi.fn(), walletMount: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
+const mocks = vi.hoisted(() => ({ applyPromotionCode: vi.fn(), removePromotionCode: vi.fn(), confirm: vi.fn(), getSession: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletDestroy: vi.fn(), walletCreate: vi.fn(), walletMount: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
 vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: mocks.loadStripe }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ showModelControls }: { showModelControls?: boolean }) => <div data-testid="model-preview" data-controls={String(showModelControls)}>Model preview</div> }));
 vi.mock('../src/services/ldrToMpdApi', () => ({ LdrToMpdApiService: { convertLdrToMpd: async () => ({ mpd_content: '0 Frog' }) } }));
@@ -32,9 +32,10 @@ beforeEach(() => {
   vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_example');
   mocks.applyPromotionCode.mockReset(); mocks.removePromotionCode.mockReset();
   mocks.confirm.mockReset(); mocks.destroy.mockReset(); mocks.mount.mockReset();
+  mocks.getSession.mockReset().mockReturnValue({ email: null });
   mocks.paymentEvents = {}; mocks.walletEvents = {}; mocks.walletUpdate.mockReset(); mocks.walletDestroy.mockReset();
   mocks.mount.mockImplementation(() => mocks.paymentEvents.ready?.());
-  mocks.loadActions.mockResolvedValue({ type: 'success', actions: { confirm: mocks.confirm, applyPromotionCode: mocks.applyPromotionCode, removePromotionCode: mocks.removePromotionCode } });
+  mocks.loadActions.mockResolvedValue({ type: 'success', actions: { confirm: mocks.confirm, getSession: mocks.getSession, applyPromotionCode: mocks.applyPromotionCode, removePromotionCode: mocks.removePromotionCode } });
   mocks.initCheckoutElementsSdk.mockReset();
   mocks.walletCreate.mockReset(); mocks.walletMount.mockReset();
   mocks.walletMount.mockImplementation(() => mocks.walletEvents.ready?.({ availablePaymentMethods: { applePay: true, googlePay: true } }));
@@ -606,6 +607,24 @@ it('requires the recipient customs ID only for Argentina and links to the offici
   }), 'auth-token');
   expect(localStorage.getItem('orderState')).not.toContain('12345678');
   expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain('12345678');
+});
+
+it('confirms a kit order without resubmitting the email already set on the Stripe session', async () => {
+  mocks.getSession.mockReturnValue({ email: details.email });
+  mocks.confirm.mockResolvedValue({ type: 'error', error: { message: 'Your card was declined.' } });
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs', client_secret: 'secret', shipping_address_provided: true,
+  });
+  await renderOrder();
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ customerEmail: details.email }), 'auth-token');
+
+  act(() => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  await act(async () => container.querySelector('#checkout-step-2 form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+  expect(mocks.confirm).toHaveBeenCalledWith({ redirect: 'if_required' });
+  expect(container.textContent).toContain('Your card was declined.');
 });
 
 it('offers every verified Brickwith country and sends the selected address to checkout', async () => {
