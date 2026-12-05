@@ -342,6 +342,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [linkedModelId] = useState(requestedModelId);
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
   const generation = landingModel.model?.generation;
+  const sharedDraft = Boolean(generation?.is_shared_draft);
   const displayedMethod = generation
     ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || generation.endpoint === 'uploadLdraw' ? 'nova' : 'llm')
     : generationMethod;
@@ -1243,12 +1244,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing}
                 loadingModelLink={Boolean(requestedModelId && !landingModel.error && !landingModel.pending)} onRetryModelLink={landingModel.open}
                 pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
-                createNew={createNew} canRename={!historyId && Boolean(session?.access_token)} accessToken={session?.access_token}
-                onRenameRequest={!historyId && !session ? () => setShowLoginModal(true) : undefined} onNameSaved={landingModel.rename}
+                createNew={createNew} canRename={!sharedDraft && !historyId && Boolean(session?.access_token)} accessToken={session?.access_token}
+                onRenameRequest={!sharedDraft && !historyId && !session ? () => setShowLoginModal(true) : undefined} onNameSaved={landingModel.rename}
                 onConvertKit={() => void submitModelEdit(undefined,
                   'Convert this model to use only available Brickwith parts and colors. Keep every available part unchanged where possible, and preserve the overall shape, size, and colors as closely as possible.', null)}
                 onOrderBarHeightChange={setOrderBarHeight} historyId={historyId}
-                onViewPreviousEdit={(id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
+                onViewPreviousEdit={sharedDraft ? undefined : (id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
               {!welcomeScreen && <BuildBuddyDialogue turns={buddyChat.turns} generations={displayedGenerations} errorMessage={generationError}
                 selectedGenerationId={requestedModelId || landingModel.targetId}
                 model={landingModel.model ? { id: landingModel.model.generation.generation_id,
@@ -1287,7 +1288,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 else { generationAbortRef.current?.abort(); resetToWelcome(); setLoading(false); setActiveGenerationId(null); }
               }}
               onStartNew={createNewModel} /> : null}
-            {!pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
+            {!sharedDraft && !pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
               aria-label={landingModel.model ? "Edit your brick model" : "Create a brick model"}
               className="w-full"
               onBlur={event => {

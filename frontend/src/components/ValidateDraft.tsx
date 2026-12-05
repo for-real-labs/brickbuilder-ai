@@ -3,7 +3,7 @@ import posthog from 'posthog-js';
 import { NovaToBricksApiService } from '../services/novaToBricksApi';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 
-export function ValidateDraft({ id }: { id: string }) {
+export function ValidateDraft({ id, ownerOnly = false }: { id: string; ownerOnly?: boolean }) {
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -25,10 +25,10 @@ export function ValidateDraft({ id }: { id: string }) {
   }
 
   return <span className="relative z-20 inline-flex flex-wrap items-center gap-2">
-    <button type="button" disabled={busy} onClick={validate} className="landing-action-button">
+    <button type="button" disabled={busy || ownerOnly} onClick={validate} className="landing-action-button">
       {busy ? 'Starting…' : 'Validate'}
     </button>
-    <small>20 credits</small>
+    <small>{ownerOnly ? 'Only the build owner can validate' : '20 credits'}</small>
     {error && <span role="alert">{error}</span>}
   </span>;
 }

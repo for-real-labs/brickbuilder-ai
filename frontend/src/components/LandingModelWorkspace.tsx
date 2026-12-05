@@ -65,6 +65,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
   const generation = model?.generation;
   const generationId = generation?.generation_id;
   const unverified = Boolean(generation?.is_unverified_draft);
+  const sharedDraft = Boolean(generation?.is_shared_draft);
   const transfer = useLocalModelTransfer(generationId);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedInstructionsId = searchParams.get('instructions') === '1' ? searchParams.get('id') : null;
@@ -231,7 +232,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     {!model && building && !loadingInstructions && <section className="landing-generation-workspace" aria-label="Build progress workspace">
       <LdrawGenerationAnimation />
     </section>}
-    {unverified && generationId && !pendingEdit && <PipDraftNotice key={generationId} id={generationId} creditsReturned={generation?.credits_returned} failure={generation?.validation_source_id ? generation.error_message || undefined : undefined} />}
+    {unverified && !sharedDraft && generationId && !pendingEdit && <PipDraftNotice key={generationId} id={generationId} creditsReturned={generation?.credits_returned} failure={generation?.validation_source_id ? generation.error_message || undefined : undefined} />}
     {model && generation && <div className={`landing-model-layout${orderable ? ' landing-model-layout--orderable' : ''}`}>
     <dialog open className="landing-model-panel"
       data-expanded={expanded} data-view={showingInstructions ? 'instructions' : 'model'}
@@ -263,7 +264,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
         </div>
         {unverified && !pendingEdit && <span className="landing-unverified-badge">
           <AlertTriangle size={14} aria-hidden="true" />{generation?.validation_source_id ? generation.error_message : 'Unverified build'}
-          <ValidateDraft id={generation!.generation_id} />
+          <ValidateDraft id={generation.generation_id} ownerOnly={sharedDraft} />
         </span>}
         {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}

@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from ..utils.database import execute_query
 from ..utils.pip_drafts import VALIDATION_FAILED, is_pip_draft, read_pip_draft
 from ..utils.generation_mode import GenerationMode, generation_mode
-from ..utils.authorization import require_generation_access
+from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.building_agents import in_process_agent
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
@@ -27,6 +27,7 @@ class GetGenerationResponse(BaseModel):
     building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
     is_unverified_draft: bool = False
+    is_shared_draft: bool = False
     validation_source_id: Optional[str] = None
     credits_returned: bool = False
     mode: GenerationMode = 'basic_bricks'
@@ -40,7 +41,7 @@ class GetGenerationResponse(BaseModel):
     created_at: Optional[str] = None
     generation_duration_seconds: Optional[float] = None
     detail_level: Optional[float] = None
-    ldr_content: Optional[str] = None  # Completed model or owner-only Pip draft
+    ldr_content: Optional[str] = None  # Completed model or saved Pip draft
     mpd_url: Optional[str] = None  # Only available when completed
     glb_url: Optional[str] = None  # Original generated mesh, available when completed
     external_image_url: Optional[str] = None  # Available during processing and completed
@@ -57,7 +58,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
     Get generation status and data by generation ID.
     
     This endpoint is used for polling to check generation progress.
-    Completed model links are public. Unfinished jobs require their owner.
+    Completed models and saved Pip draft geometry can be viewed by link.
+    Unfinished jobs require their owner.
     Reasoning output and ownership operations use separate, private endpoints.
     
     Returns:
@@ -82,14 +84,26 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         if not generation:
             raise HTTPException(status_code=404, detail=f"Generation {request.generation_id} not found")
 
-        # Sharing a finished model must not grant access to its owner's live
-        # output, generation history, or permissions to modify the original. Keep this
-        # exception on the model-read endpoint instead of the shared auth helper.
-        if generation.get("status") != "completed":
+        status = generation.get("status", "started")
+        pip_draft = is_pip_draft(generation)
+        if status != "completed" and not owns_generation(generation, auth_info):
+            if pip_draft and not generation.get("deleted_at"):
+                draft_content = await read_pip_draft(generation_storage, generation)
+                if draft_content:
+                    # Shared viewers receive the model without the owner's inputs, history, or refund details.
+                    return GetGenerationResponse(
+                        generation_id=request.generation_id,
+                        status=status,
+                        endpoint=generation.get("endpoint"),
+                        building_agent=in_process_agent(generation.get("model_used_3d")),
+                        mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
+                        ldr_content=draft_content,
+                        orderable=False,
+                        is_unverified_draft=True,
+                        is_shared_draft=True,
+                    )
             require_generation_access(generation, auth_info)
 
-        # Extract fields
-        status = generation.get("status", "started")
         prompt = generation.get("prompt")
         name = generation.get("name")
         detail_level = generation.get("detail_level")
@@ -111,7 +125,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous = await generation_storage.get_previous_completed_generation(generation)
             previous_id = previous["id"] if previous else None
 
-        draft_content = await read_pip_draft(generation_storage, generation) if is_pip_draft(generation) else None
+        draft_content = await read_pip_draft(generation_storage, generation) if pip_draft else None
 
         # Build response based on status
         response = GetGenerationResponse(
