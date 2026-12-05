@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 from supabase import Client
 from fastapi import HTTPException
 from .database import execute_query
+from .local_db import LocalSupabaseClient
 from .buyer_orders import buyer_order_rows
 from .prompt_parts_limit import tighter_parts_limit
 from .request_limit_analytics import track_request_limit, daily_limit_value
@@ -799,6 +800,23 @@ class GenerationStorage:
             .eq("status", "processing")
         )
 
+    async def record_failure(self, generation_id: str, message: str, reason: str, *, validation: bool = False) -> None:
+        """Save the public message and enqueue the owner's diagnosis atomically."""
+        if isinstance(self.client, LocalSupabaseClient):
+            # The offline adapter has no owner outbox or SQL functions.
+            await self.update_status(generation_id, "failed", message)
+            return
+        try:
+            await execute_query(self.client.rpc("record_generation_failure", {
+                "p_id": generation_id, "p_error_message": message, "p_reason": reason,
+            }))
+        except Exception as exc:
+            from . import owner_alerts
+            await owner_alerts.report("Pip validation failed" if validation else "Generation failed",
+                f"Reason: {' '.join(reason.split())}\n\nFailed to save status for {generation_id} ({type(exc).__name__}).",
+                f"generation-status/{generation_id}")
+            logger.exception("Failed to save generation failure for %s", generation_id)
+
     async def update_status(
         self,
         generation_id: str,
@@ -846,7 +864,8 @@ class GenerationStorage:
             if status == "failed":
                 from . import owner_alerts
                 await owner_alerts.report('Generation failed',
-                    f'Generation {generation_id} failed and its status could not be saved ({type(e).__name__}).',
+                    f'Reason: {" ".join((error_message or "The worker did not record a cause.").split())}\n\n'
+                    f'Failed to save status for {generation_id} ({type(e).__name__}).',
                     f'generation-status/{generation_id}')
             logger.error(f"Failed to update status for generation {generation_id}: {e}")
             # Don't raise - this shouldn't break the main flow

@@ -208,7 +208,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     error = asyncio.run(fable._build("build", request, AGENT, FABLE_AGENTS[AGENT], None, None, "k",
                                      on_progress=AsyncMock()))
     assert error == "Fable ran out of time on this build. Try a simpler request."
-    storage.update_status.assert_awaited_with("build", "failed", error)
+    storage.record_failure.assert_awaited_with("build", error, error, validation=False)
     assert fable._in_flight == before  # the slot is released however the build ends
 
 
@@ -268,7 +268,7 @@ def web_storage(monkeypatch):
     bucket = Mock()
     storage = SimpleNamespace(
         client=SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket)),
-        update_status=AsyncMock(), store_model_file=AsyncMock(), store_parts_list_csv=AsyncMock(),
+        update_status=AsyncMock(), record_failure=AsyncMock(), store_model_file=AsyncMock(), store_parts_list_csv=AsyncMock(),
         store_preview_image=AsyncMock(), store_images=AsyncMock(), heartbeat=AsyncMock())
     monkeypatch.setattr(fable, "generation_storage", storage)
     publish = AsyncMock()
@@ -346,7 +346,7 @@ def test_a_build_that_never_passes_its_checks_fails_with_a_message_for_the_custo
     error = asyncio.run(fable._build("build", request, AGENT, FABLE_AGENTS[AGENT], None, None, "k",
                                      on_progress=AsyncMock()))
     assert "could not finish a model" in error
-    storage.update_status.assert_awaited_with("build", "failed", error)
+    assert "Agent stopped:" in storage.record_failure.await_args.args[2]
     storage.store_model_file.assert_not_awaited()
     publish.assert_not_awaited()
 
@@ -379,7 +379,7 @@ def test_a_build_that_fails_its_checks_leaves_an_unverified_draft_to_download(tm
     error = build()
     # The words the website looks for before it offers the draft download.
     assert "Download the unverified draft" in error
-    storage.update_status.assert_awaited_with("build", "failed", error)
+    assert "overlap:" in storage.record_failure.await_args.args[2]
     storage.store_model_file.assert_not_awaited()
     saved = publish.await_args.kwargs
     assert (saved["path"], saved["content_type"]) == ("build/nova-draft.zip", "application/zip")
@@ -393,7 +393,7 @@ def test_a_build_that_fails_its_checks_leaves_an_unverified_draft_to_download(tm
     publish.side_effect = RuntimeError("storage is down")
     error = build()
     assert "Download" not in error and "could not finish a model" in error
-    storage.update_status.assert_awaited_with("build", "failed", error)
+    assert "draft upload also failed" in storage.record_failure.await_args.args[2]
 
 
 def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_source(monkeypatch):
@@ -931,14 +931,15 @@ def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch,
     gid = generate(db, uid, "pipModelCall")
     assert wallet(db, uid)["monthly_remaining"] == before - 20
 
-    async def update_status(row_id, status, message=None):
-        db.execute("update generations set status=%s where id=%s", (status, row_id))
-    storage.update_status.side_effect = update_status
+    async def record_failure(row_id, message, reason, **kwargs):
+        db.execute("update generations set status='failed' where id=%s", (row_id,))
+    storage.record_failure.side_effect = record_failure
     request = nova.NovaToBricksRequest(prompt="Change the roof", max_parts=400, building_agent=PIP_AGENT)
     error = asyncio.run(fable._build(gid, request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
                                      fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
     assert error == DRAFT_ERROR
-    storage.update_status.assert_awaited_with(gid, "failed", error)
+    assert storage.record_failure.await_args.args[:2] == (gid, error)
+    assert "matches the starting model" in storage.record_failure.await_args.args[2]
     assert wallet(db, uid)["monthly_remaining"] == before
     subject, body, incident = alert.await_args.args
     assert subject == "Pip ran out of rounds" and incident == f"pip-round-limit/{gid}"

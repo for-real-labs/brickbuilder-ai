@@ -22,6 +22,7 @@ import httpx
 from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
 from fable_agent.ldraw import default_library_dir
+from fable_agent.provider import ProviderError
 from fable_agent.render import find_leocad
 from fable_agent.pip_routing import ROUTES, SOL
 from fable_agent.runner import SandboxError, script_account
@@ -88,9 +89,29 @@ class BuildTimedOut(Exception):
 class RejectedDraft(ValueError):
     """No revision passed the checks. The last build stays downloadable, as Nova's rejected drafts do."""
 
-    def __init__(self, archive: bytes):
+    def __init__(self, archive: bytes, reason: str):
         super().__init__(DRAFT_ERROR)
         self.archive = archive
+        self.reason = reason
+
+
+def _rejection_reason(folder: Path, stop_reason: str) -> str:
+    report = folder / "verification.json"
+    try:
+        if report.is_symlink() or report.stat().st_size > MAX_DRAFT_FILE_BYTES:
+            return stop_reason
+        data = json.loads(report.read_bytes())
+    except (OSError, ValueError):
+        return stop_reason
+    if not isinstance(data, dict):
+        return stop_reason
+    reason = str(data.get("stopped") or stop_reason)
+    errors = data.get("errors")
+    if isinstance(errors, list) and errors:
+        examples = [f"{issue['kind']}: {issue['message']}" for issue in errors[:3]
+                    if isinstance(issue, dict) and issue.get("kind") and issue.get("message")]
+        reason += f". Failed checks ({len(errors)}): " + " | ".join(examples)
+    return reason
 
 
 def _draft_archive(folder: Path) -> bytes:
@@ -287,7 +308,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
             if result.status == "refused":
                 raise ValueError("Fable could not build this request.")
             if result.rejected:
-                raise RejectedDraft(_draft_archive(root / "session" / result.rejected))
+                folder = root / "session" / result.rejected
+                raise RejectedDraft(_draft_archive(folder), _rejection_reason(folder, result.reason))
             if verify_edit:
                 raise ValueError(result.reason)
             raise ValueError("Fable could not finish a model that passes its checks. Try a simpler request.")
@@ -328,11 +350,15 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     clock = {"hard_stop": float("inf")}  # set when the build leaves the queue and starts
     calls: list[dict] = []
     exhausted = None
+    stop_reason = None
+    stage = "building the model"
     shown: list[str] = []
 
     def on_event(kind: str, data: dict) -> None:
         """Called on the agent's worker thread for every step it takes."""
-        nonlocal exhausted
+        nonlocal exhausted, stop_reason
+        if kind == "done":
+            stop_reason = data.get("reason")
         if kind == "round_limit" and agent_id in PIP_AGENTS:
             exhausted = data
         if cancelled.is_set():
@@ -373,6 +399,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         await generation_storage.update_status(generation_id, "processing")
         await on_progress("Designing your model")
         built = await loop.run_in_executor(_builds, work)
+        stage = "saving the model and building instructions"
         await on_progress("Saving your model and building instructions")
         bucket = generation_storage.client.storage.from_("generation-output")
         saved = {"agent": agent_id, "model": variant.model, "script": built.script,
@@ -397,18 +424,35 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         raise
     except Exception as exc:
         logger.exception("Fable generation failed for %s", generation_id)
+        reason = None
         if isinstance(exc, RejectedDraft):
+            reason = exc.reason
             try:
                 await upload_artifact(generation_storage.client.storage.from_("generation-output"),
                                       path=f"{generation_id}/{DRAFT_ARCHIVE}", file=exc.archive,
                                       content_type="application/zip")
-            except Exception:  # the draft is a courtesy: without it the build simply failed
+            except Exception as upload_error:  # the draft is a courtesy: without it the build simply failed
                 logger.warning("Fable draft upload failed for %s", generation_id, exc_info=True)
+                reason += f". The draft upload also failed ({type(upload_error).__name__})."
                 exc = ValueError("Fable could not finish a model that passes its checks. Try a simpler request.")
         message = (str(exc) if isinstance(exc, ValueError)
                    else "Fable ran out of time on this build. Try a simpler request."
                    if isinstance(exc, BuildTimedOut) else "Fable could not complete this build.")
-        await generation_storage.update_status(generation_id, "failed", message)
+        if reason is None:
+            if isinstance(exc, (ValueError, BuildTimedOut)):
+                reason = message
+                if stop_reason and stop_reason != "finished" and stop_reason not in reason:
+                    reason += f" Agent stopped: {stop_reason}."
+            elif isinstance(exc, ProviderError):
+                reason = str(exc)
+            else:
+                reason = f"{type(exc).__name__} while {stage}."
+                if isinstance(exc, httpx.HTTPStatusError):
+                    reason += f" HTTP status {exc.response.status_code}."
+        if exhausted:
+            reason += f" Round limit: {exhausted['rounds']}. Last check: {exhausted['check']}"
+        await generation_storage.record_failure(generation_id, message, reason,
+                                                validation=bool(design and design.validation_prompt))
         return message
     finally:
         _in_flight -= 1
@@ -554,8 +598,9 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
             # A worker crash or refusal should still leave the selected model viewable.
             await upload_artifact(bucket, path=f"{job_id}/{DRAFT_ARCHIVE}", file=archive, content_type="application/zip")
         await save_inventory(generation_storage, job_id, request.parts_inventory)
-    except Exception:
-        await generation_storage.update_status(job_id, "failed", "Could not prepare the model for this build.")
+    except Exception as exc:
+        await generation_storage.record_failure(job_id, "Could not prepare the model for this build.",
+                                                f"{type(exc).__name__} while saving the build inputs.", validation=validate)
         if validate:
             return ImageToBricksResponse(generation_id=job_id, message="Validation could not start.")
         raise

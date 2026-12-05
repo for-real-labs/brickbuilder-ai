@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -18,13 +19,26 @@ def production():
     return os.getenv('RAILWAY_ENVIRONMENT_NAME') == 'production' and os.getenv('API_MODE') == 'production'
 
 
+def email_detail(row):
+    detail = row['detail']
+    if row['subject'] not in ('Generation failed', 'Pip validation failed') or not detail.startswith('Reason: '):
+        return detail
+    reason, separator, links = detail.partition('\n\n')
+    # Provider errors can echo credentials or signed storage URLs. Keep the job link below the reason.
+    reason = re.sub(r'https?://\S+', '[URL omitted]', reason)
+    reason = re.sub(r'(?i)\bBearer +[^\s,;]+|\bsk-[\w-]+', '[redacted]', reason)
+    reason = re.sub(r"""(?i)(["']?(?:api[_-]?key|access[_-]?token|password|secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)""",
+                    r'\1[redacted]', reason)
+    return reason[:1608] + separator + links
+
+
 async def send(row):
     key = hashlib.sha256(row['incident'].encode()).hexdigest()
     async with httpx.AsyncClient(timeout=15) as http:
         response = await http.post('https://api.resend.com/emails', headers={
             'Authorization': 'Bearer ' + os.environ['RESEND_API_KEY'], 'Idempotency-Key': 'owner-failure/' + key,
         }, json={'from': 'BrickBuilder <no-reply@info.brickbuilder.ai>', 'to': ['jake@brickbuilder.ai'],
-                 'subject': 'BrickBuilder: ' + row['subject'], 'text': row['detail']})
+                 'subject': 'BrickBuilder: ' + row['subject'], 'text': email_detail(row)})
         response.raise_for_status()
         if not response.json().get('id'):
             raise ValueError('Missing email receipt')
