@@ -106,8 +106,9 @@ async def get_generations_by_image(
         if generations:
             root = source if source["id"] == source["generation_id"] else await generation_storage.get_generation(
                 source["generation_id"], include_deleted=True)
-            if root and root.get("forked_from_id"):
-                original = await generation_storage.get_generation(root["forked_from_id"])
+            original_id = root and (root.get("forked_from_id") or root.get("validation_source_id"))
+            if original_id:
+                original = await generation_storage.get_generation(original_id)
                 if original and original.get("status") == "completed":
                     # Only the exact public revision is visible here. Leave the
                     # creator's identity, job metadata and other history private.
@@ -117,6 +118,13 @@ async def get_generations_by_image(
                         name=original.get("name"), detail_level=original.get("detail_level") or 0,
                         endpoint=original.get("endpoint") or "", created_at=original["created_at"],
                         preview_image_url=original.get("preview_image_url"),
+                    ))
+                elif original and root.get("validation_source_id") == original_id and is_pip_draft(original):
+                    generation_infos.append(GenerationInfo(
+                        id=original["id"], generation_id=original["id"], version=0,
+                        is_fork_source=True, status="failed", is_unverified_draft=True,
+                        prompt="", name="Unverified draft", detail_level=0,
+                        endpoint=original.get("endpoint") or "", created_at=original["created_at"],
                     ))
 
         return GetGenerationsByImageResponse(

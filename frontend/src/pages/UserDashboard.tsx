@@ -367,7 +367,7 @@ export const GenerationCard: React.FC<{
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {edit.is_unverified_draft && <ValidateDraft id={edit.id} />}
+              {edit.is_unverified_draft && <ValidateDraft id={edit.id} fork={edit.is_fork_source} />}
                         {(edit.status === 'completed' || edit.is_unverified_draft) && (
                           <button type="button" onClick={() => navigate(getGeneratedModelPath(edit.id, true), edit.is_fork_source ? { state: { forkHistoryId: g.id } } : undefined)}
                             className={versionActionClass}>

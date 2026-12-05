@@ -32,6 +32,7 @@ from .generation_titles import fallback_title, generate_title_details
 from .generation_previews import render_generation_preview
 from .generation_mode import generation_mode, INHERITED_MODE_ENDPOINTS
 from .generation_attribution import INPUT_TYPES, infer_input_type, normalize_entry_page
+from .pip_drafts import is_pip_draft
 
 logger = logging.getLogger(__name__)
 
@@ -187,8 +188,11 @@ class GenerationStorage:
                 source = await self.get_generation(edit_generation_id)
                 if not source:
                     raise ValueError("Source generation not found")
+                if validation_source_id and not is_pip_draft(source):
+                    raise ValueError("Validation source must be an unverified Pip draft")
                 source_name = (source.get("name") or "").strip()
-                if source.get("user_id") == user_id and source.get("user_type") == user_type:
+                owned_source = (source.get("user_id"), source.get("user_type")) == (user_id, user_type)
+                if owned_source:
                     model_id = source.get("generation_id") or source["id"]
                     generation_data["generation_id"] = model_id
                     if not source_name:
@@ -199,6 +203,10 @@ class GenerationStorage:
                             source_name = titles.get(model_id)
                 elif source.get("status") == "completed":
                     generation_data["forked_from_id"] = source["id"]
+                elif validation_source_id:
+                    # The validation source links this new root to the exact public draft.
+                    # Draft viewers cannot see the creator's title or edit suggestions.
+                    source_name = ""
                 else:
                     raise ValueError("Source generation belongs to another owner")
                 if source.get("max_parts") is not None:
@@ -210,7 +218,7 @@ class GenerationStorage:
                 generation_data["input_format"] = source.get("input_format")
                 if source_name:
                     generation_data["name"] = source_name
-                if source.get("example_edit_prompt"):
+                if source.get("example_edit_prompt") and (not validation_source_id or owned_source):
                     generation_data["example_edit_prompt"] = source["example_edit_prompt"]
 
             # Add model information if provided

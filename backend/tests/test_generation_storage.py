@@ -191,6 +191,30 @@ def test_completed_edit_starts_independent_root_for_editor(endpoint, user_type):
     assert storage.get_generation.return_value['user_id'] == 'owner'
 
 
+def test_shared_validation_creates_a_new_root_without_the_creators_private_fields():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from src.utils.pip_drafts import DRAFT_ERROR
+
+    storage = GenerationStorage.__new__(GenerationStorage)
+    table = Mock()
+    table.insert.return_value.execute.return_value = SimpleNamespace(data=[])
+    storage.client = SimpleNamespace(table=lambda _: table)
+    storage.get_generation = AsyncMock(return_value={
+        'id': 'draft', 'generation_id': 'creator-model', 'user_id': 'creator', 'user_type': 'authenticated',
+        'status': 'failed', 'model_used_3d': 'pip-agent', 'endpoint': 'pipModelCall',
+        'error_message': DRAFT_ERROR, 'name': 'Private title', 'example_edit_prompt': 'Private edit suggestion',
+    })
+    asyncio.run(storage.create_generation('viewer', 'authenticated', 'Validate draft', 40, endpoint='pipModelCall',
+        edit_generation_id='draft', validation_source_id='draft', generation_id='job'))
+    row = table.insert.call_args.args[0]
+    assert row['user_id'] == 'viewer'
+    assert row['id'] == row['generation_id'] == 'job'
+    assert row['validation_source_id'] == 'draft'
+    assert 'name' not in row and 'example_edit_prompt' not in row
+    assert 'forked_from_id' not in row
+
+
 def test_input_attribution_distinguishes_inputs_and_preserves_origin_on_edits():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock

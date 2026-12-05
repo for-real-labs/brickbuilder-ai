@@ -265,7 +265,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
         </div>
         {unverified && !pendingEdit && <span className="landing-unverified-badge">
           <AlertTriangle size={14} aria-hidden="true" />{generation?.validation_source_id ? generation.error_message : 'Unverified build'}
-          <ValidateDraft id={generation.generation_id} ownerOnly={sharedDraft} />
+          <ValidateDraft id={generation.generation_id} fork={sharedDraft} />
         </span>}
         {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}

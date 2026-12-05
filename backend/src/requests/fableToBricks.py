@@ -441,6 +441,11 @@ def _ready(software_rendering: bool = False) -> bool:
 
 async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     owned = bool(source and owns_generation(source, auth_info))
+    if validate and source is None:
+        raise HTTPException(404, "Generation not found")
+    if validate and not is_pip_draft(source):
+        require_generation_access(source, auth_info)
+        raise HTTPException(409, "Validation requires an unverified Pip draft.")
     source_agent = source.get("model_used_3d") if source else None
     use_saved_design = source_agent in FABLE_AGENTS and owned
     agent_id = PIP_AGENT if validate else (source_agent if use_saved_design else request.building_agent)
@@ -454,6 +459,7 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         raise HTTPException(422, "Unknown building agent.")
     auth.require_generation_account(auth_info)
     personal = request.billing_source == "personal"
+    user_type = "anonymous" if auth_info.get("is_anonymous") else "authenticated"
     if request.auth_mode != "api_key" or (personal and agent_id not in PIP_AGENTS):
         raise HTTPException(422, "Personal API keys are available for Pip builds.")
     if request.parts_inventory is not None and agent_id != PIP_AGENT:
@@ -466,15 +472,17 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     validation_id = None
     archive = None
     if validate:
-        require_generation_access(source, auth_info)
-        if not is_pip_draft(source):
-            raise HTTPException(409, "Validation requires an unverified Pip draft.")
-        validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
+        # Preserve existing owner attempts. Each viewer gets their own fork and retry sequence.
+        validation_key = (f"pip-validation:{source['id']}" if owned
+                          else f"pip-validation-fork:{source['id']}:{user_type}:{auth_info['user_id']}")
+        validation_id = str(uuid5(NAMESPACE_URL, validation_key))
         existing = await generation_storage.get_generation(validation_id, include_deleted=True)
-        while existing and (existing.get("deleted_at") or existing.get("status") == "cancelled"):
+        while existing and owns_generation(existing, auth_info) and (
+            existing.get("deleted_at") or existing.get("status") == "cancelled"
+        ):
             validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation-retry:{validation_id}"))
             existing = await generation_storage.get_generation(validation_id, include_deleted=True)
-        if existing and existing.get("validation_source_id") == source["id"]:
+        if existing and owns_generation(existing, auth_info) and existing.get("validation_source_id") == source["id"]:
             return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
         bucket = generation_storage.client.storage.from_("generation-output")
         try:
@@ -484,7 +492,7 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
             script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), MAX_PARTS)
         except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, StorageApiError) as exc:
             raise HTTPException(409, "The saved draft or its verification report is unavailable.") from exc
-        design = Design(script, (), source_ldraw=geometry, name=source.get("name") or "",
+        design = Design(script, (), source_ldraw=geometry, name=(source.get("name") or "") if owned else "",
                         validation_prompt=findings, preserved_sections=preserved)
     elif source:
         if (source_agent in PIP_AGENTS and agent_id in PIP_AGENTS
@@ -527,7 +535,7 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         "is_edit": bool(source)})
     try:
         job_id = await generation_storage.create_generation(
-            user_id=auth_info["user_id"], user_type="anonymous" if auth_info.get("is_anonymous") else "authenticated",
+            user_id=auth_info["user_id"], user_type=user_type,
             guest_ip_hash=auth_info.get("rate_limit_id"), prompt=request.prompt or "Image reference",
             detail_level=request.detail_level, endpoint=endpoint, model_3d=agent_id,
             max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
@@ -538,7 +546,7 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         # Simultaneous clicks race on the deterministic job ID. A rejected insert
         # rolls back its credit reservation together with the generation record.
         existing = await generation_storage.get_generation(validation_id) if validate else None
-        if existing and existing.get("validation_source_id") == source["id"]:
+        if existing and owns_generation(existing, auth_info) and existing.get("validation_source_id") == source["id"]:
             return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
         raise
     try:
