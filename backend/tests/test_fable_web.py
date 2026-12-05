@@ -5,9 +5,11 @@ import threading
 import zipfile
 from dataclasses import replace
 from types import SimpleNamespace
+from uuid import UUID, uuid4
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+import psycopg
 from fable_agent import app as fable_app
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
@@ -433,8 +435,9 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     )
     for module in (model_read, fable, nova):
         monkeypatch.setattr(module, "generation_storage", storage)
-    refund = AsyncMock(return_value=SimpleNamespace(data=[{"id": 1}]))
-    monkeypatch.setattr(model_read, "execute_query", refund)
+    refund = AsyncMock(return_value=not personal_billing)
+    monkeypatch.setattr(model_read, "draft_credit_refunded", refund)
+    monkeypatch.setattr(model_read, "validation_attempt", AsyncMock(return_value=None))
     request = model_read.GetGenerationRequest(generation_id="draft")
     edit = nova.PipModelCallRequest(prompt="Repair the draft", generation_id="draft")
     outsider = {**ACCOUNT, "user_id": "another-builder"}
@@ -457,9 +460,10 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     assert viewed.status == "failed" and viewed.is_unverified_draft and not viewed.orderable
     assert not viewed.is_shared_draft
     assert viewed.ldr_content == model
-    assert viewed.previous_completed_generation_id == "private-revision"
+    assert viewed.previous_completed_generation_id is None
+    storage.get_previous_completed_generation.assert_not_awaited()
     assert viewed.credits_returned == (not personal_billing)
-    assert refund.await_count == int(not personal_billing)
+    refund.assert_awaited_once()
 
     jobs = []
 
@@ -984,7 +988,6 @@ def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch, mode, ex
 
 
 def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_path, monkeypatch):
-    from uuid import uuid4
     from src.api import validate_pip_endpoint
     from src.utils.pip_drafts import VALIDATION_FAILED
 
@@ -999,6 +1002,16 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     storage, upload = web_storage(monkeypatch)
     rows = {str(source_id): source}
     storage.get_generation = AsyncMock(side_effect=lambda key, **kwargs: rows.get(key))
+    async def attempt(_, draft):
+        if draft.get("validation_source_id"):
+            return draft
+        return next((row for row in rows.values() if row.get("validation_source_id") == draft["id"]), None)
+
+    monkeypatch.setattr(fable, "validation_attempt", attempt)
+    monkeypatch.setattr(model_read, "validation_attempt", attempt)
+    monkeypatch.setattr(model_read, "draft_credit_refunded", AsyncMock(return_value=True))
+    monkeypatch.setattr(fable, "draft_credit_refunded", AsyncMock(return_value=True))
+
     async def create(**fields):
         job = fields["generation_id"]
         rows[job] = {**source, "id": job, "user_id": fields["user_id"], "user_type": fields["user_type"],
@@ -1012,8 +1025,9 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args))
     monkeypatch.setattr(fable, "start_generation_task", lambda *args: None)
     result = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
-    retry = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
-    assert result.generation_id == retry.generation_id
+    with pytest.raises(HTTPException) as retry:
+        asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
+    assert retry.value.status_code == 409
     storage.create_generation.assert_awaited_once()
     fields = storage.create_generation.await_args.kwargs
     assert fields["endpoint"] == "pipModelCall" and not fields["personal_billing"]
@@ -1023,28 +1037,27 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     assert "x=1 y=4 z=7 [Mast]" in design.validation_prompt and design.preserved_sections == {"Deck"}
     assert "3001" in design.script and upload.await_args.kwargs["path"].startswith(result.generation_id)
     monkeypatch.setattr(model_read, "generation_storage", storage)
-    monkeypatch.setattr(model_read, "execute_query", AsyncMock(return_value=SimpleNamespace(data=[])))
-    storage.client.table = Mock()
     view = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=result.generation_id), ACCOUNT))
     assert view.error_message == VALIDATION_FAILED and view.is_unverified_draft and not view.orderable
+    assert view.validation_status == "failed" and view.validation_credits_returned
 
     viewer = {**ACCOUNT, "user_id": "other"}
-    fork = asyncio.run(validate_pip_endpoint(source_id, viewer))
-    assert fork.generation_id != result.generation_id
-    assert asyncio.run(validate_pip_endpoint(source_id, viewer)).generation_id == fork.generation_id
-    assert asyncio.run(validate_pip_endpoint(source_id, ACCOUNT)).generation_id == result.generation_id
-    assert storage.create_generation.await_count == 2
-    fork_fields = storage.create_generation.await_args.kwargs
-    assert fork_fields["user_id"] == viewer["user_id"] and not fork_fields["personal_billing"]
-    assert fork_fields["edit_generation_id"] == fork_fields["validation_source_id"] == str(source_id)
-    assert "x=1 y=4 z=7 [Mast]" in jobs[1][5].validation_prompt
-    assert upload.await_args.kwargs["path"] == f"{fork.generation_id}/nova-draft.zip"
-    assert rows[str(source_id)]["user_id"] == ACCOUNT["user_id"]
+    for draft_id, identity in ((source_id, viewer), (source_id, ACCOUNT), (UUID(result.generation_id), ACCOUNT)):
+        with pytest.raises(HTTPException) as denied:
+            asyncio.run(validate_pip_endpoint(draft_id, identity))
+        assert denied.value.status_code == 409
+        assert "within 24 hours" in denied.value.detail["message"]
+        assert ("credits were refunded" in denied.value.detail["message"]) == (identity == ACCOUNT)
+    storage.create_generation.assert_awaited_once()
 
-    rows[fork.generation_id]["status"] = "cancelled"
-    retried_fork = asyncio.run(validate_pip_endpoint(source_id, viewer))
-    assert retried_fork.generation_id not in {fork.generation_id, result.generation_id}
-    assert asyncio.run(validate_pip_endpoint(source_id, ACCOUNT)).generation_id == result.generation_id
+    shared = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=str(source_id)), viewer))
+    assert shared.is_shared_draft and shared.validation_status == "failed"
+    assert not shared.validation_credits_returned and shared.validation_source_id is None
+
+    rows[result.generation_id]["status"] = "cancelled"
+    with pytest.raises(HTTPException) as cancelled:
+        asyncio.run(validate_pip_endpoint(source_id, viewer))
+    assert cancelled.value.detail["validation_status"] == "cancelled"
 
     source["status"] = "processing"
     with pytest.raises(HTTPException) as denied:
@@ -1085,3 +1098,89 @@ def test_validation_rejects_changes_to_unaffected_sections():
         validate_preserved_sections(model, "", set())
     with pytest.raises(ValueError, match="outside the reported sections"):
         validate_preserved_sections(model, model.replace("1 4 ", "1 2 "), {"Mast"})
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_one_validation_and_one_ready_email_per_draft_with_refund(db, server, expired):
+    from concurrent.futures import ThreadPoolExecutor
+    from src.utils.generation_email import email_payload
+
+    migrate_billing(db)
+    db.execute("alter table generations add column validation_source_id uuid, add column name text, add column error_message text")
+    db.execute("alter table auth.users add column if not exists email_confirmed_at timestamptz")
+    for migration in (
+        "20261005010000_generation_notification_email.sql",
+        "20261005140000_generation_email_preview.sql",
+        "20261102000000_automatic_generation_emails.sql",
+        "20261104020000_generation_email_only_for_ai_builds.sql",
+        "20261126020000_pip_model_call.sql",
+        "20261205210000_pip_draft_notifications_and_validation.sql",
+    ):
+        db.execute((MIGRATION.parent / migration).read_text())
+    uid, viewer = owner(db), owner(db)
+    db.execute("update auth.users set email = 'builder@example.test', email_confirmed_at = now() where id = %s", (uid,))
+    source = generate(db, uid, "pipModelCall")
+    plain_failure = generate(db, uid, "pipModelCall")
+    db.execute("update generations set status='failed', error_message='Worker interrupted' where id=%s", (plain_failure,))
+    for _ in range(2):
+        db.execute("update generations set status='failed', error_message=%s where id=%s", (DRAFT_ERROR, source))
+    outbox = db.execute("select * from generation_email_outbox").fetchall()
+    assert len(outbox) == 1 and outbox[0]["unverified_draft"]
+    payload = email_payload({**outbox[0], "generation_id": source})
+    assert f"?id={source}&exact=1" in payload["text"]
+    assert "build issues that need to be validated" in payload["html"]
+    assert "draft needs validation" in payload["subject"]
+
+    def validate(account, draft):
+        job = str(uuid4())
+        with psycopg.connect(server.get_uri(), autocommit=True) as conn:
+            conn.execute("""insert into generations(id,user_id,user_type,endpoint,status,billing_livemode,
+              billing_policy_version,validation_source_id)
+              values(%s,%s,'authenticated','pipModelCall','started',true,2,%s)""", (job, account, draft))
+        return job
+
+    def race(account):
+        try:
+            return account, validate(account, source)
+        except psycopg.errors.UniqueViolation:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        attempts = [attempt for attempt in pool.map(race, (uid, viewer)) if attempt]
+    (validator, job), = attempts
+    assert wallet(db, validator)["monthly_remaining"] == 280
+    other = viewer if validator == uid else uid
+    assert wallet(db, other)["monthly_remaining"] == 300
+    if expired:
+        db.execute("update billing_credit_history set period_start=now()-interval '2 months' where reference=%s", (job,))
+    for _ in range(2):
+        db.execute("update generations set status='failed', error_message=%s where id=%s", (DRAFT_ERROR, job))
+    assert wallet(db, validator)["monthly_remaining"] == (280 if expired else 300)
+    assert wallet(db, validator)["bonus_remaining"] == (20 if expired else 0)
+    refund = db.execute("select amount from billing_credit_history where kind='refund' and reference=%s", (job,)).fetchall()
+    assert refund == [{"amount": 20}]
+    assert db.execute("select count(*) n from generation_email_outbox").fetchone()["n"] == 1
+    for draft in (source, job):
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            validate(other, draft)
+
+
+def test_validation_preserves_its_new_candidate_when_an_unchanged_section_was_modified(monkeypatch):
+    original = "0 // Wing\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    candidate = original.replace("1 4", "1 2")
+
+    def publish_candidate(prompt, folder, options, **kwargs):
+        target = folder / "published"
+        target.mkdir(parents=True)
+        (target / "model.ldr").write_text(candidate)
+        (target / "report.json").write_text(json.dumps({"ok": True, "errors": []}))
+        (target / "bom.csv").write_text("part,count\n3001,1\n")
+        return SimpleNamespace(published={"path": "published"}, status="published")
+
+    monkeypatch.setattr(fable, "start_build", publish_candidate)
+    with pytest.raises(fable.RejectedDraft, match="Download the unverified draft") as rejected:
+        fable._run("Validate model", FABLE_AGENTS[PIP_AGENT], 100, None, "script", "test-key", Mock(),
+                   pip_run=True, edit_source=original, validation_sections=frozenset({"Wing"}))
+    with zipfile.ZipFile(io.BytesIO(rejected.value.archive)) as archive:
+        assert archive.read("model.ldr").decode() == candidate
+        assert "changed geometry" in json.loads(archive.read("verification.json"))["stopped"]

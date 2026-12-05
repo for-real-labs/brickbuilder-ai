@@ -8,6 +8,7 @@ import logging
 import zipfile
 
 from .building_agents import PIP_AGENTS
+from .database import execute_query
 
 DRAFT_ARCHIVE = "nova-draft.zip"
 DRAFT_MODEL = "model.ldr"
@@ -15,8 +16,36 @@ MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
                "Download the unverified draft and its failed checks.")
 
-VALIDATION_FAILED = ("validation has failed for this model, the BrickBuilder AI team will look into this "
-                     "within 24 hours and alert you via email when the fix is live.")
+VALIDATION_FAILED = "Validation failed. The BrickBuilder AI team will review this model within 24 hours."
+VALIDATION_MESSAGES = {
+    "failed": VALIDATION_FAILED,
+    "in_progress": "Validation is already in progress.",
+    "completed": "Validation has already completed for this draft.",
+    "cancelled": "The validation attempt was cancelled.",
+}
+
+
+async def validation_attempt(storage, draft: dict) -> dict | None:
+    if draft.get("validation_source_id"):
+        return draft
+    rows = await execute_query(storage.client.table("generations")
+        .select("id,status,user_id,user_type,billing_livemode")
+        .eq("validation_source_id", draft["id"]).order("created_at").order("id").limit(1))
+    return next(iter(rows.data), None)
+
+
+def validation_status(attempt: dict) -> str:
+    status = attempt["status"]
+    return status if status in {"failed", "completed", "cancelled"} else "in_progress"
+
+
+async def draft_credit_refunded(storage, row: dict) -> bool:
+    if row.get("user_type") != "authenticated" or row.get("personal_billing"):
+        return False
+    result = await execute_query(storage.client.table("billing_credit_history").select("id")
+        .eq("reference", row["id"]).eq("user_id", row["user_id"])
+        .eq("livemode", row.get("billing_livemode", True)).eq("kind", "refund").limit(1))
+    return bool(result.data)
 
 
 def validation_findings(archive: bytes) -> tuple[str, frozenset[str]]:

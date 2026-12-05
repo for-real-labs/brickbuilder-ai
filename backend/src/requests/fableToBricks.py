@@ -40,7 +40,8 @@ from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
-from ..utils.pip_drafts import draft_archive, validation_findings, validate_preserved_sections, _read_model
+from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
+                               validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
 from ..utils.pip_source_model import import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
@@ -274,12 +275,13 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
-         recipe_model_name: str = "", validation: bool = False) -> Built:
+         recipe_model_name: str = "", validation_sections: frozenset[str] | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
     design guidance the app adds to ``prompt``.
     """
+    validation = validation_sections is not None
     with tempfile.TemporaryDirectory(prefix="fable-generation-") as scratch:
         root = Path(scratch)
         pictures = []
@@ -313,13 +315,25 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
             if verify_edit:
                 raise ValueError(result.reason)
             raise ValueError("Fable could not finish a model that passes its checks. Try a simpler request.")
-        if verify_edit and result.status != "published":
-            raise ValueError("Pip could not verify the requested edit.")
         published = root / "session" / result.published["path"]
-        if validation and not json.loads((published / "report.json").read_text())["ok"]:
-            raise ValueError("The repaired model failed its physical checks.")
+        model = (published / "model.ldr").read_text(encoding="utf-8")
+        if verify_edit or validation:
+            report = json.loads((published / "report.json").read_text())
+            try:
+                if result.status != "published":
+                    raise ValueError(result.reason or "Pip could not verify the requested changes.")
+                if validation:
+                    if not report["ok"]:
+                        raise ValueError("The repaired model failed its physical checks.")
+                    validate_preserved_sections(edit_source or "", model, validation_sections)
+            except ValueError as exc:
+                # Keep the model this run produced, even if it cannot replace the original as a verified build.
+                report.update(passed=False, stopped=str(exc))
+                (published / "verification.json").write_text(json.dumps(report), encoding="utf-8")
+                (published / "bom.csv").rename(published / "parts.csv")
+                raise RejectedDraft(_draft_archive(published), _rejection_reason(published, str(exc))) from exc
         preview = published / "preview.png"
-        return Built((published / "model.ldr").read_text(encoding="utf-8"),
+        return Built(model,
                      (published / "build.py").read_text(encoding="utf-8"),
                      preview.read_bytes() if preview.is_file() else None)
 
@@ -387,9 +401,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
-                    **({"validation": True} if design and design.validation_prompt else {}))
-        if design and design.validation_prompt:
-            validate_preserved_sections(design.source_ldraw, built.ldraw, design.preserved_sections)
+                    **({"validation_sections": design.preserved_sections} if design and design.validation_prompt else {}))
         return built
 
     pulse = asyncio.create_task(heartbeat())
@@ -483,6 +495,16 @@ def _ready(software_rendering: bool = False) -> bool:
         return False
 
 
+async def _require_unused_validation(source, auth_info):
+    attempt = await validation_attempt(generation_storage, source)
+    if attempt:
+        status = validation_status(attempt)
+        detail = VALIDATION_MESSAGES[status]
+        if status == "failed" and owns_generation(attempt, auth_info) and await draft_credit_refunded(generation_storage, attempt):
+            detail += " Your validation credits were refunded."
+        raise HTTPException(409, {"message": detail, "validation_status": status})
+
+
 async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     owned = bool(source and owns_generation(source, auth_info))
     if validate and source is None:
@@ -502,6 +524,8 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     if variant is None:
         raise HTTPException(422, "Unknown building agent.")
     auth.require_generation_account(auth_info)
+    if validate:
+        await _require_unused_validation(source, auth_info)
     personal = request.billing_source == "personal"
     user_type = "anonymous" if auth_info.get("is_anonymous") else "authenticated"
     if request.auth_mode != "api_key" or (personal and agent_id not in PIP_AGENTS):
@@ -516,18 +540,7 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     validation_id = None
     archive = None
     if validate:
-        # Preserve existing owner attempts. Each viewer gets their own fork and retry sequence.
-        validation_key = (f"pip-validation:{source['id']}" if owned
-                          else f"pip-validation-fork:{source['id']}:{user_type}:{auth_info['user_id']}")
-        validation_id = str(uuid5(NAMESPACE_URL, validation_key))
-        existing = await generation_storage.get_generation(validation_id, include_deleted=True)
-        while existing and owns_generation(existing, auth_info) and (
-            existing.get("deleted_at") or existing.get("status") == "cancelled"
-        ):
-            validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation-retry:{validation_id}"))
-            existing = await generation_storage.get_generation(validation_id, include_deleted=True)
-        if existing and owns_generation(existing, auth_info) and existing.get("validation_source_id") == source["id"]:
-            return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
+        validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
         bucket = generation_storage.client.storage.from_("generation-output")
         try:
             archive = await draft_archive(generation_storage, source)
@@ -589,9 +602,8 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     except Exception:
         # Simultaneous clicks race on the deterministic job ID. A rejected insert
         # rolls back its credit reservation together with the generation record.
-        existing = await generation_storage.get_generation(validation_id) if validate else None
-        if existing and owns_generation(existing, auth_info) and existing.get("validation_source_id") == source["id"]:
-            return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
+        if validate:
+            await _require_unused_validation(source, auth_info)
         raise
     try:
         if validate:

@@ -17,6 +17,7 @@ export interface GenerationActivity {
   imageUrl?: string;
   errorMessage?: string;
   isUnverifiedDraft?: boolean;
+  isValidation?: boolean;
   previewWaitUntil?: number;
 }
 
@@ -133,6 +134,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
             imageUrl: status.preview_image_url || status.processed_image_url || status.external_image_url || row.imageUrl,
             buildingAgent: status.building_agent ?? row.buildingAgent,
             isUnverifiedDraft: status.is_unverified_draft,
+            isValidation: Boolean(status.validation_source_id),
             errorMessage: status.error_message || undefined };
         }));
         if (signal.aborted) return;
@@ -144,6 +146,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
           imageUrl: row.preview_image_url || row.processed_image_url || row.external_image_url,
           errorMessage: row.error_message,
           isUnverifiedDraft: row.is_unverified_draft,
+          isValidation: Boolean(row.validation_source_id),
         }]));
         for (const result of settled) {
           if (result.status === 'fulfilled') updates.set(result.value.id, result.value);

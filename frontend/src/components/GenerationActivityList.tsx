@@ -1,4 +1,3 @@
-import { ValidateDraft } from './ValidateDraft';
 import React from 'react';
 import { NovaDraftDownload } from './NovaDraftDownload';
 import { Box, CheckCircle2, Loader2, AlertCircle, Square, X } from 'lucide-react';
@@ -92,14 +91,13 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 </p>}
                 {previewPending && <p className="mt-2 text-xs text-slate-500">Preparing preview…</p>}
                 {generation.status === 'completed' && generation.previewWaitUntil && !previewPending && <p className="mt-2 text-xs text-slate-500">Preview unavailable. You can still view your model.</p>}
-                {failed && generation.isUnverifiedDraft && <ValidateDraft id={generation.id} />}
                 {failed && <p className="mt-2 break-words text-xs text-red-600">{generation.errorMessage || 'Please try generating this model again.'}</p>}
                 {failed && isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft') && <NovaDraftDownload generationId={generation.id} />}
                 {active && agentGeneration && !buddyDialogue && <LlmGenerationOutput generationId={generation.id} active />}
                 {generation.status === 'completed' && <GenerationDuration seconds={generation.durationSeconds} />}
                 {active && <GenerationElapsedTime startedAt={generation.createdAt} />}
                 {active && <p className="mt-2 text-xs text-slate-500">{BUILD_DURATION_NOTICE}</p>}
-                {active && (!buddyDialogue || !agentGeneration) && <GetNotifiedButton generationId={generation.id}
+                {active && !generation.isValidation && (!buddyDialogue || !agentGeneration) && <GetNotifiedButton generationId={generation.id}
                   promptOnStart={notificationPromptId === generation.id} onPromptShown={onNotificationPromptShown} showLocalDuration={false} />}
                 {active && <div className="relative z-20 w-fit"><CancelGenerationButton generationId={generation.id} onCancelled={() => onCancelled?.(generation.id)} /></div>}
                 {(failed || cancelled) && generation.endpoint === 'novaToBricks' && !inProcessAgent(generation.buildingAgent) && onResumed &&
