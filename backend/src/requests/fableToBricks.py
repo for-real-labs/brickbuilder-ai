@@ -303,6 +303,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
+                          recipe_query=prompt if validation else None, validation_sections=validation_sections,
+                          budget_usd=0.40 if pip_run and variant.model == SOL and not pip_routing else None,
                           jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
                           pip_routing=pip_routing, recipe_model_name=recipe_model_name)

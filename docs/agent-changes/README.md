@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-05 | Pip agent | [Recipes for diorama repairs and figure detail](2026-12-05-pip-agent-diorama-recipes.md) |
 | 2026-12-05 | Pip agent | [Keep editing available on shared drafts](2026-12-05-pip-agent-edit-shared-drafts.md) |
 | 2026-12-05 | Pip agent | [One validation attempt per unverified draft](2026-12-05-pip-agent-single-draft-validation.md) |
 | 2026-12-05 | Pip agent | [Validate a shared draft in your own model history](2026-12-05-pip-agent-shared-validation.md) |

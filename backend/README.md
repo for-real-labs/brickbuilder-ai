@@ -21,6 +21,10 @@ Keep `requirements.txt` in sync with `pyproject.toml` when changing dependencies
 The direct Python examples below use `.venv/bin/python`; on Windows use
 `.venv\Scripts\python.exe`.
 
+Pip uses worked construction [recipes](fable_agent/recipes/README.md) for
+generation, editing, and draft validation. The recipe guide lists the catalogue,
+search inputs, and how to test a new entry.
+
 ## Endpoints
 Developer API keys are for local curl and server-side callers only. Browser clients should authenticate with Supabase JWT bearer tokens instead of sending `X-API-Key`.
 
