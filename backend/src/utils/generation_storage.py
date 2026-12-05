@@ -204,9 +204,10 @@ class GenerationStorage:
                             source_name = titles.get(model_id)
                 elif source.get("status") == "completed":
                     generation_data["forked_from_id"] = source["id"]
-                elif validation_source_id:
-                    # The validation source links this new root to the exact public draft.
-                    # Draft viewers cannot see the creator's title or edit suggestions.
+                elif endpoint == "pipModelCall" and is_pip_draft(source):
+                    # Only the public geometry follows a draft fork.
+                    if not validation_source_id:
+                        generation_data["forked_from_id"] = source["id"]
                     source_name = ""
                 else:
                     raise ValueError("Source generation belongs to another owner")
@@ -219,7 +220,7 @@ class GenerationStorage:
                 generation_data["input_format"] = source.get("input_format")
                 if source_name:
                     generation_data["name"] = source_name
-                if source.get("example_edit_prompt") and (not validation_source_id or owned_source):
+                if source.get("example_edit_prompt") and (owned_source or source.get("status") == "completed"):
                     generation_data["example_edit_prompt"] = source["example_edit_prompt"]
 
             # Add model information if provided

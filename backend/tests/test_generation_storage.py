@@ -191,7 +191,8 @@ def test_completed_edit_starts_independent_root_for_editor(endpoint, user_type):
     assert storage.get_generation.return_value['user_id'] == 'owner'
 
 
-def test_shared_validation_creates_a_new_root_without_the_creators_private_fields():
+@pytest.mark.parametrize("validate", [True, False])
+def test_shared_draft_creates_a_new_root_without_the_creators_private_fields(validate):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
     from src.utils.pip_drafts import DRAFT_ERROR
@@ -206,13 +207,13 @@ def test_shared_validation_creates_a_new_root_without_the_creators_private_field
         'error_message': DRAFT_ERROR, 'name': 'Private title', 'example_edit_prompt': 'Private edit suggestion',
     })
     asyncio.run(storage.create_generation('viewer', 'authenticated', 'Validate draft', 40, endpoint='pipModelCall',
-        edit_generation_id='draft', validation_source_id='draft', generation_id='job'))
+        edit_generation_id='draft', validation_source_id='draft' if validate else None, generation_id='job'))
     row = table.insert.call_args.args[0]
     assert row['user_id'] == 'viewer'
     assert row['id'] == row['generation_id'] == 'job'
-    assert row['validation_source_id'] == 'draft'
+    assert row['validation_source_id' if validate else 'forked_from_id'] == 'draft'
     assert 'name' not in row and 'example_edit_prompt' not in row
-    assert 'forked_from_id' not in row
+    assert ('forked_from_id' if validate else 'validation_source_id') not in row
 
 
 def test_input_attribution_distinguishes_inputs_and_preserves_origin_on_edits():

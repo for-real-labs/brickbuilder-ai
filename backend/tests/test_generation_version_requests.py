@@ -275,13 +275,13 @@ def test_shared_model_edit_creates_new_record_owned_by_editor(monkeypatch, modul
 
 
 @pytest.mark.parametrize("original_available", [True, False])
-@pytest.mark.parametrize("draft", [True, False])
-def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(monkeypatch, original_available, draft):
+@pytest.mark.parametrize("link,draft", [("validation_source_id", True), ("forked_from_id", True), ("forked_from_id", False)])
+def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(monkeypatch, original_available, link, draft):
     owned = dict(id="edit2", generation_id="edit1", version=2, user_id="editor", user_type="authenticated",
                  status="completed", endpoint="novaToBricks", detail_level=30, prompt="blue roof",
                  created_at="2026-11-19", preview_image_url="edit.png")
     root = {**owned, "id": "edit1", "deleted_at": "2026-11-19",
-            ("validation_source_id" if draft else "forked_from_id"): "shared-v3"}
+            link: "shared-v3"}
     original = {**owned, "id": "shared-v3", "generation_id": "private-family", "version": 3,
                 "user_id": "creator", "preview_image_url": "public.png", "ldr_url": "geometry"}
     if draft:

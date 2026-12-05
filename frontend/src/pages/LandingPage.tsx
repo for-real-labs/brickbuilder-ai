@@ -1240,7 +1240,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 navigate(getGeneratedModelPath(id, true));
               }} />
             </div>}
-            {!ldrawLanding && <div className="landing-model-host relative z-20 w-full" data-shared-draft={sharedDraft || undefined}>
+            {!ldrawLanding && <div className="landing-model-host relative z-20 w-full">
               <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing}
                 loadingModelLink={Boolean(requestedModelId && !landingModel.error && !landingModel.pending)} onRetryModelLink={landingModel.open}
                 pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}

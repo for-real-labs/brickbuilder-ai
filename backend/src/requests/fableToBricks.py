@@ -152,13 +152,14 @@ fable_allowed = astrology_allowed
 
 
 async def _import_geometry(source: dict, auth_info: dict) -> Design:
-    """Import a public completed model or the owner's unverified Pip draft."""
+    """Import only the geometry visible in the model viewer."""
     if source.get("status") != "completed":
-        require_generation_access(source, auth_info)
         if not is_pip_draft(source):
+            require_generation_access(source, auth_info)
             raise HTTPException(409, "Pip needs a saved model to edit.")
         draft = await read_pip_draft(generation_storage, source)
         if draft is None:
+            require_generation_access(source, auth_info)
             raise HTTPException(409, "This draft has no saved geometry to edit.")
         content = draft.encode("utf-8")
     else:
@@ -174,7 +175,8 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
         script, geometry = await asyncio.to_thread(import_source, content, MAX_PARTS)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
+    name = source.get("name") if source.get("status") == "completed" or owns_generation(source, auth_info) else None
+    return Design(script, (), source_ldraw=geometry, name=name or "")
 
 
 async def _read_saved_design(artifact_id: str) -> dict:
