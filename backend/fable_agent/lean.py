@@ -19,7 +19,8 @@ from pathlib import Path
 
 from .agent import Event, RunResult, close_run
 from .edit_review import EditDelta, placements
-from .pip_routing import REQUEST_REDESIGN, PipRouting
+from .pip_routing import REQUEST_REDESIGN, SOL, PipRouting
+from .prompts import PIP_PATCH_SYSTEM
 from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
@@ -114,7 +115,7 @@ class LeanAgent:
 
     # ----- one round's request -------------------------------------------
 
-    def _request(self, number: int, local_repair_target: str = "") -> list[dict]:
+    def _request(self, number: int, local_repair_target: str = "", *, compact: bool = False) -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
         left = self._max_rounds - number
@@ -154,7 +155,7 @@ class LeanAgent:
                     if comparison:
                         lines.append("The before and after detail views show your first construction change. "
                                      "Inspect the joints and proportions before extending it.")
-        if self._recovery and session.meta.get("active_recipes"):
+        if not compact and self._recovery and session.meta.get("active_recipes"):
             lines += ["", "Suggested recipes (worked code is included below):",
                       "On edits, the current user request takes priority over the recipe. Adapt or skip "
                       "its steps to change the requested parts and preserve the surrounding construction."]
@@ -177,7 +178,8 @@ class LeanAgent:
             if number == 1:
                 lines.append(measured["summary"])
             lines.append(measured["target"])
-        pictures = [session.image_block(session.path(view)) for view in state["views"]]
+        views = state["views"][:1] if compact else state["views"]
+        pictures = [session.image_block(session.path(view)) for view in views]
         return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
@@ -350,6 +352,7 @@ class LeanAgent:
         reason = "round limit reached"
         rounds = 0
         last_focus = ""
+        new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
         while rounds < self._max_rounds:
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
@@ -362,18 +365,20 @@ class LeanAgent:
             if target == last_focus and not joint:
                 target = ""
             last_focus = target
-            request = self._request(rounds + 1, target)
+            compact = bool(target and new_sol_build)
+            system = PIP_PATCH_SYSTEM if compact else session.meta["system"]
+            request = self._request(rounds + 1, target, compact=compact)
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
                 allowance = self._budget.output_allowance(
-                    estimate_tokens(request) + estimate_tokens(session.meta["system"]), self._max_tokens,
+                    estimate_tokens(request) + estimate_tokens(system), self._max_tokens,
                     carried_context=False, model=lead.model)
             except BudgetExhausted:
                 reason = "AI budget used up"
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
             tools = self._round_tools(target, rounds + 1)
-            reply = lead.send(session.meta["system"], tools,
+            reply = lead.send(system, tools,
                               [{"role": "user", "content": sent}], max_tokens=allowance,
                               on_delta=lambda kind, text: self._emit(kind, {"text": text}))
             rounds += 1

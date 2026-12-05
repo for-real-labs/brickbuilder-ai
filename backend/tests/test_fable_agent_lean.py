@@ -821,3 +821,75 @@ def test_invalid_target_names_its_file(tmp_path):
     (tmp_path / "braces.target.json").write_text('{"aliases": "supports"}')
     with pytest.raises(ValueError, match=r"braces\.target\.json"):
         recipes.discover_recipes(tmp_path)
+
+
+def test_new_pip_sol_budget_preserves_smaller_limits_and_edit_budget():
+    from fable_agent.pip_routing import SOL
+
+    options = Options(model=SOL, pip_recovery=True)
+    assert options.resolved("lean-v2").budget_usd == 0.40
+    assert Options(model=SOL, pip_recovery=True, budget_usd=0.18).resolved("lean-v2").budget_usd == 0.18
+    assert options.resolved("lean-v2", edit=True).budget_usd == METHODS["lean-v2"]["budget_usd"]
+    assert Options(model=SOL).resolved("lean-v2").budget_usd == METHODS["lean-v2"]["budget_usd"]
+    routed = Options(model=SOL, pip_recovery=True, pip_routing="handoff").resolved("lean-v2")
+    assert routed.budget_usd == METHODS["lean-v2"]["budget_usd"]
+
+
+@pytest.mark.parametrize("editing", [False, True])
+def test_pip_detail_guidance_and_short_examples_apply_to_new_builds(tmp_path, monkeypatch, editing):
+    from fable_agent import app
+    from fable_agent.examples.retrieval import Retrieval
+    from fable_agent.prompts import PIP_NEW_BUILD_DETAIL
+
+    query = "Add a display base with lettering"
+    searches = []
+
+    class Finder:
+        def __init__(self, cache, *, api_key, budget):
+            self.budget = budget
+
+        def find(self, words):
+            searches.append((words, self.budget))
+            return Retrieval()
+
+    monkeypatch.setattr(app, "ExampleFinder", Finder)
+    client = FakeClient([reply(stop_reason="refusal")])
+    options = Options(method="lean-v2", pip_recovery=True, examples=True, jev_key="")
+    start_build(query, tmp_path / "run", options, script=CABIN if editing else None,
+                client=client, workbench=bench(World(tmp_path / "world")))
+    brief = Session.load(tmp_path / "run").meta["lean"]["brief"]
+    assert any(block.get("text") == PIP_NEW_BUILD_DETAIL for block in brief) == (not editing)
+    assert query in brief[-1]["text"]
+    assert searches == [(query, app.PROMPT_BUDGET if editing else app.PIP_EXAMPLE_CHARS)]
+
+
+def test_new_waterline_model_gets_construction_example_without_ranker():
+    prompt = "USCGC Polar Star (WAGB-10) waterline display model"
+    assert recipe_search(prompt, "", "")[0] == ["waterline bow recipe"]
+    assert recipe_search("Change the name on my waterline model", "0 Existing boat", "")[0] == []
+    assert recipe_search("A display model of a cabin", "", "")[0] == []
+
+
+def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_path):
+    from fable_agent.pip_routing import SOL
+    from fable_agent.prompts import PIP_PATCH_SYSTEM
+
+    photo = tmp_path / "reference.png"
+    Image.new("RGB", (64, 48)).save(photo)
+    broken = "place('3001', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 9, 0)"
+    client = FakeClient([
+        reply(tool_use("build", "c1", code=broken, notes="Keep the red cabin.")),
+        reply(tool_use("patch", "c2", edits=[{"old": "0, 9, 0", "new": "0, 3, 0"}], notes="Seated.")),
+        reply(tool_use("finish", "c3", title="Cabin", summary="A red cabin.")),
+    ])
+    client.model = SOL
+    result = start_build("A small red cabin", tmp_path / "run", Options(
+        method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+        client=client, reference=photo, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published"
+    first, patch, final = client.requests
+    assert first["system"] == final["system"] != patch["system"] == PIP_PATCH_SYSTEM
+    assert [tool["name"] for tool in patch["tools"]] == ["patch"]
+    assert len(pictures(patch)) == 2 and pictures(patch)[0] == pictures(first)[0]
+    assert len(pictures(final)) == 4
+    assert "Part origins in LDU" in state_text(patch) and broken in state_text(patch)

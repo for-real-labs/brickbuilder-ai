@@ -701,6 +701,7 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
         reply(tool_use("build", "c4", code=one, notes="Use the single red brick")),
         reply(tool_use("finish", "c5", title="Brick", summary="One red brick")),
     ])
+    client.model = FABLE_AGENTS[PIP_AGENT].model
     monkeypatch.setattr(fable_app, "_client", lambda *_: client)
     storage, publish = web_storage(monkeypatch)
     request = nova.NovaToBricksRequest(prompt="Build a tower", max_parts=100, parts_inventory={

@@ -88,6 +88,9 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     # Explicit catalogue aliases and matching section names also work when the ranker misses a recipe.
     declared = [name for name, recipe in CATALOG.items() if recipe.target
                 and recipe.target.matches_request(request) and recipe.target.sections(labels)]
+    if (not source and "waterline bow recipe" in CATALOG
+            and re.search(r"\b(?:icebreakers?|waterline (?:display )?models?)\b", request, re.I)):
+        declared.append("waterline bow recipe")
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
     if key:
         # Give the ranker model context without sending the customer's build script or full LDraw.

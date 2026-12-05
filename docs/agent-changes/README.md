@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-05 | Pip agent | [Model distinctive shapes and fittings within a 40¢ budget](2026-12-05-pip-agent-model-detail.md) |
 | 2026-12-05 | Pip agent | [Validate a shared draft in your own model history](2026-12-05-pip-agent-shared-validation.md) |
 | 2026-12-05 | Pip agent | [Six rounds and targeted draft validation](2026-12-05-pip-agent-validation.md) |
 | 2026-12-05 | Pip agent | [Keep hosted repairs on Sol by default](2026-12-05-pip-agent-sol-only-default.md) |
