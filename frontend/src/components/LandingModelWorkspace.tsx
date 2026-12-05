@@ -355,9 +355,9 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           posthog.capture('landing_model_order_banner_dismissed', { generation_id: generation.generation_id });
         }} />}
     </div>}
-    {sharedDraft ? validation : <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
+    <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
       {children}
       {validation}
-    </section>}
+    </section>
   </>;
 }

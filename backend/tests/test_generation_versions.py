@@ -342,3 +342,36 @@ def test_deleting_fork_removes_it_from_dashboard_and_preserves_the_original(db):
                       (next_edit,)).fetchone()[0] == {"next_generation_id": None}
     assert db.execute("select id from latest_generations where user_id='editor'").fetchone() is None
     assert db.execute("select is_community, deleted_at from generations where id=%s", (original,)).fetchone() == (True, None)
+
+
+def test_pip_edit_fork_can_reference_failed_draft_geometry(db):
+    from src.utils.pip_drafts import DRAFT_ERROR
+
+    draft = insert(db, owner="creator", status="failed", endpoint="pipModelCall")
+    private = insert(db, owner="creator", status="failed", endpoint="pipModelCall")
+    migrate(db)
+    db.execute(REMOVE_SOURCE)
+    db.execute("alter table generations add column notification_seen boolean not null default false")
+    db.execute(DELETE)
+    db.execute(FORK_HISTORY)
+    db.execute("alter table generations add column validation_source_id uuid, add column if not exists model_used_3d text, add column if not exists error_message text")
+    db.execute("update generations set model_used_3d='pip-agent' where id in (%s,%s)", (draft, private))
+    db.execute("update generations set error_message=%s where id=%s", (DRAFT_ERROR, draft))
+    migration = Path(__file__).resolve().parents[2] / "supabase/migrations/20261205220000_pip_draft_edit_forks.sql"
+    db.execute(migration.read_text())
+
+    def fork(source, endpoint="pipModelCall"):
+        id = uuid4()
+        db.execute("insert into generations (id, user_id, endpoint, forked_from_id) values (%s,'editor',%s,%s)",
+                   (id, endpoint, source))
+        return id
+
+    edit = fork(draft)
+    assert versions(db)[edit] == (edit, 1)
+    assert db.execute("select user_id, status from generations where id=%s", (draft,)).fetchone() == ("creator", "failed")
+    for source, endpoint in ((private, "pipModelCall"), (draft, "resizeModel")):
+        with pytest.raises(psycopg.errors.RaiseException, match="BB_FORK_SOURCE_FORBIDDEN"):
+            fork(source, endpoint)
+    db.execute("update generations set deleted_at=now() where id=%s", (draft,))
+    with pytest.raises(psycopg.errors.RaiseException, match="BB_FORK_SOURCE_FORBIDDEN"):
+        fork(draft)

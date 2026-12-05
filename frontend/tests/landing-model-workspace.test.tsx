@@ -1808,7 +1808,7 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     const warning = container.querySelector('.landing-unverified-badge');
     expect(warning?.textContent).toContain('Unverified build');
     const validation = container.querySelector('[aria-label="Draft validation"]')!;
-    expect(container.querySelector('.landing-model-panel')!.compareDocumentPosition(validation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('form[aria-label="Edit your brick model"]')!.compareDocumentPosition(validation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(warning?.querySelector('button')).toBeNull();
     expect(validation.textContent).toContain('20 credits · Creates your own copy');
     const validate = validation.querySelector('button')!;
@@ -1819,8 +1819,8 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     expect(validateDraft).toHaveBeenCalledWith('shared-draft');
     expect(validation.querySelector('[role="alert"]')?.textContent).toBe('Sign in to generate.');
     expect(container.querySelector('.pip-draft-notice')).toBeNull();
-    expect(container.querySelector('[aria-label="Build dialogue"]')).toBeNull();
-    expect(container.querySelector('[aria-label="Describe changes to your model"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Build dialogue"]')).not.toBeNull();
+    expect(input().getAttribute('aria-label')).toBe('Describe changes to your model');
     expect(container.textContent).not.toContain('Previous edits');
     expect(container.textContent).not.toContain('Order my kit');
   } finally {
@@ -1838,6 +1838,7 @@ it.each([true, false])('shows the same review status to the requester and shared
     validation_credits_returned: !shared, ldr_content: 'last draft ldr', mpd_url: '/older-verified.mpd',
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'last draft geometry' } as never);
+  const edit = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'next-edit', message: 'Started' });
   try {
     await act(async () => root.render(<LandingPage />));
     expect(get.mock.calls.map(([id]) => id)).toEqual(['attempted-draft']);
@@ -1848,8 +1849,14 @@ it.each([true, false])('shows the same review status to the requester and shared
     expect(validation.textContent?.includes('Your validation credits were refunded.')).toBe(!shared);
     expect(validation.querySelector('button')).toBeNull();
     expect(container.querySelector('.pip-draft-notice')?.textContent ?? '').not.toContain('Validate');
+    expect(input().disabled).toBe(false);
+    type('Add a window');
+    await submit();
+    expect(edit.mock.calls[0]?.slice(0, 2)).toEqual(['attempted-draft', 'Add a window']);
+    expect(query.value).toBe('id=next-edit&exact=1');
   } finally {
     get.mockRestore();
     convert.mockRestore();
+    edit.mockRestore();
   }
 });

@@ -119,7 +119,7 @@ async def get_generations_by_image(
                         endpoint=original.get("endpoint") or "", created_at=original["created_at"],
                         preview_image_url=original.get("preview_image_url"),
                     ))
-                elif original and root.get("validation_source_id") == original_id and is_pip_draft(original):
+                elif original and is_pip_draft(original):
                     generation_infos.append(GenerationInfo(
                         id=original["id"], generation_id=original["id"], version=0,
                         is_fork_source=True, status="failed", is_unverified_draft=True,

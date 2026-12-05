@@ -425,7 +425,8 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     row = {"id": "draft", "generation_id": "model", "status": "failed", "endpoint": "pipModelCall",
            "model_used_3d": PIP_AGENT, "user_id": ACCOUNT["user_id"], "user_type": "authenticated",
            "error_message": DRAFT_ERROR, "personal_billing": personal_billing,
-           "prompt": "Private prompt", "reference_images": {"front": "private-reference.jpg"}, "version": 2}
+           "prompt": "Private prompt", "name": "Private title", "reference_images": {"front": "private-reference.jpg"},
+           "version": 2}
     bucket = Mock()
     bucket.download.return_value = fable._draft_archive(tmp_path)
     storage = SimpleNamespace(
@@ -441,11 +442,6 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     request = model_read.GetGenerationRequest(generation_id="draft")
     edit = nova.PipModelCallRequest(prompt="Repair the draft", generation_id="draft")
     outsider = {**ACCOUNT, "user_id": "another-builder"}
-
-    with pytest.raises(HTTPException) as refused:
-        asyncio.run(nova.nova_to_bricks(edit, outsider))
-    assert refused.value.status_code == 404
-    bucket.download.assert_not_called()
 
     for visitor in (outsider, {"is_anonymous": True}):
         shared = asyncio.run(model_read.get_generation(request, visitor))
@@ -477,6 +473,16 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     assert storage.create_generation.await_args.kwargs["edit_generation_id"] == "draft"
     assert "place_ldu('3001', 4" in jobs[0][5].script
 
+    # Editing the failed validation is an ordinary edit on a separate copy.
+    row["validation_source_id"] = "original-draft"
+    assert asyncio.run(nova.nova_to_bricks(edit, outsider)).generation_id == "next"
+    fields = storage.create_generation.await_args.kwargs
+    assert fields["user_id"] == outsider["user_id"] and fields["edit_generation_id"] == "draft"
+    assert not fields.get("validation_source_id")
+    shared_design = jobs[-1][5]
+    assert "place_ldu('3001', 4" in shared_design.script
+    assert not shared_design.name and not shared_design.requests and not shared_design.validation_prompt
+
     (tmp_path / "model.ldr").unlink()
     bucket.download.return_value = fable._draft_archive(tmp_path)
     no_model = asyncio.run(model_read.get_generation(request, ACCOUNT))
@@ -484,6 +490,10 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     with pytest.raises(HTTPException) as refused:
         asyncio.run(model_read.get_generation(request, outsider))
     assert refused.value.status_code == 404
+
+    with pytest.raises(HTTPException) as unviewable:
+        asyncio.run(nova.nova_to_bricks(edit, outsider))
+    assert unviewable.value.status_code == 404
 
     row["deleted_at"] = "2026-12-05T00:00:00Z"
     bucket.download.reset_mock()
