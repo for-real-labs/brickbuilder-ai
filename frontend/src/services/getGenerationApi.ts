@@ -23,6 +23,8 @@ const API_BASE_URL = getApiUrl();
 // Generation status types
 export type GenerationStatus = 'queued' | 'started' | 'processing' | 'ldr_processing' | 'resizing' | 'completed' | 'failed' | 'cancelled';
 
+export type DraftValidationStatus = 'in_progress' | 'failed' | 'completed' | 'cancelled';
+
 // Response type for polling endpoint
 export interface GetGenerationResponse {
   glb_url?: string | null;
@@ -36,6 +38,8 @@ export interface GetGenerationResponse {
   is_unverified_draft?: boolean;
   is_shared_draft?: boolean;
   credits_returned?: boolean;
+  validation_status?: DraftValidationStatus | null;
+  validation_credits_returned?: boolean;
   max_parts?: number | null;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
