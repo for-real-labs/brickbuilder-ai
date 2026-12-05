@@ -29,6 +29,14 @@ The setup prompt also accepts an optional Jev API key. Jev helps Pip find more r
 
 See the [backend setup guide](backend/README.md) for local API details. For explicit Nova testing, see the [Nova setup guide](docs/nova-agent-builder.md).
 
+## Add a Pip recipe
+
+Add a public Python file such as `hinged_jaw.py` to [the recipes folder](backend/fable_agent/recipes/). Start it with a module docstring naming the kind of model, the component the recipe changes, and the problem a customer would describe in their own words. Include a nearby edit it does not address if the distinction is easy to miss. Put the worked build script below it. [The pinned hanger recipe](backend/fable_agent/recipes/pinned_hanger.py) is a complete example.
+
+Pip discovers public recipe files at startup. The filename supplies the lookup name (`hinged_jaw.py` becomes `hinged jaw recipe`), and semantic search uses the docstring to decide when to include the code. Use an underscore prefix for private utilities. On follow-up edits, Pip selects recipes for the latest request and can adapt individual parts or steps.
+
+Test the construction with real parts and the physical checker. Check that an open-ended request gets the recipe in the first builder prompt. Try changing an adjacent component or just its color to check for false matches. The [real-part fitting tests](backend/tests/test_fable_helpers_real.py) and [Pip recipe retrieval tests](backend/tests/test_fable_agent_lean.py) show both checks.
+
 ## Build locally with Astrology
 
 Astrology is an independent image-to-LDraw agent. It designs with physical parts from the Brickwith catalog, renders both sides of its model, and revises the design against the reference and its stud connections. It also accepts a text brief or an edit to a saved Astrology design.

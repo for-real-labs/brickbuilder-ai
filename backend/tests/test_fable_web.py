@@ -3,6 +3,7 @@ import io
 import json
 import threading
 import zipfile
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -21,6 +22,8 @@ from src.utils.building_agents import (FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, 
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
 
+from test_billing_credits import MIGRATION, db, generate, owner, server, wallet
+from test_apple_billing_database import migrate as migrate_billing
 from fable_agent_support import CABIN, FakeClient, FakeRenderer, InlineRunner, World, reply, tool_use
 
 ORIGINAL_READY = fable._ready
@@ -195,7 +198,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     storage, _ = web_storage(monkeypatch)
     monkeypatch.setattr(fable, "HARD_STOP_SECONDS", -1)
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None, recipe_model_name=""):
         on_event("thinking", {"text": "."})  # the first step after the limit raises
         raise AssertionError("the build should have been stopped")
 
@@ -470,7 +473,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
     storage, _ = web_storage(monkeypatch)
     entered, stopped = threading.Event(), threading.Event()
 
-    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False):
+    def run(prompt, variant, max_parts, reference, script, key, on_event, examples=False, example_query=None, inventory=None, jev_key=None, image_example_query=False, pip_run=False, edit_source=None, pip_routing=None, recipe_model_name=""):
         entered.set()
         try:
             while True:
@@ -721,7 +724,7 @@ def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
 def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch, source_agent, source_endpoint, request_type):
     create, _ = start_recorder(monkeypatch)
     source = {"endpoint": source_endpoint, "model_used_3d": source_agent, "user_type": "authenticated", "user_id": "another-builder",
-              "status": "completed", "ldr_url": "geometry", "has_parts_inventory": True}
+              "status": "completed", "ldr_url": "geometry", "name": "Golden Gate Bridge", "has_parts_inventory": True}
     monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
     fable.generation_storage.download_file_from_storage = AsyncMock(return_value=(
@@ -732,6 +735,7 @@ def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch,
     keyword_args = {"building_agent": source_agent} if source_agent else {}
     request = request_type(prompt="Add a tower", source_generation_id="legacy", **keyword_args)
     asyncio.run(nova.nova_to_bricks(request, {**ACCOUNT, "user_email": "other@example.test"}))
+    assert jobs[0][5].name == "Golden Gate Bridge"
     assert jobs[0][5].script == "place_ldu('3005', 4, (2, 0, 2), (0, 0, 1, 0, 1, 0, -1, 0, 0))"
     assert request.parts_inventory is None
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
@@ -740,11 +744,11 @@ def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch,
 
 
 def test_pip_refuses_a_source_with_direct_color_instead_of_dropping_a_placement():
-    from src.utils.pip_source_model import source_script
+    from src.utils.pip_source_model import import_source
     data = (b"1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
             b"1 0x2FF0000 0 8 0 1 0 0 0 1 0 0 0 1 3024.dat")
     with pytest.raises(ValueError, match="standard LDraw colors"):
-        source_script(data, 100)
+        import_source(data, 100)
 
 
 def test_a_busy_pip_inventory_build_never_contacts_nova(monkeypatch):
@@ -794,3 +798,70 @@ def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_
     assert client.post("/pipModelCall", json={"prompt": prompt, "reference_images": photos + photos[:1]}).status_code == 422
     assert client.post("/pipModelCall", json={"reference_images": [{"image_base64": "!"}]}).status_code == 422
     create.assert_awaited_once()
+
+
+def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch, db):
+    world = World(tmp_path / "world")
+    client = FakeClient([reply(tool_use("finish", title="Duplicate", summary="Done"))])
+    def start_build(prompt, folder, options, **kwargs):
+        options = replace(options, max_steps=1)
+        bench = fable_app.Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+        return fable_app.start_build(prompt, folder, options, client=client, workbench=bench, **kwargs)
+    monkeypatch.setattr(fable, "start_build", start_build)
+    storage, publish = web_storage(monkeypatch)
+    alert = AsyncMock()
+    monkeypatch.setattr(fable.owner_alerts, "report", alert)
+    migrate_billing(db)
+    db.execute((MIGRATION.parent / "20261126020000_pip_model_call.sql").read_text())
+    uid = owner(db)
+    before = wallet(db, uid)["monthly_remaining"]
+    gid = generate(db, uid, "pipModelCall")
+    assert wallet(db, uid)["monthly_remaining"] == before - 20
+
+    async def update_status(row_id, status, message=None):
+        db.execute("update generations set status=%s where id=%s", (status, row_id))
+    storage.update_status.side_effect = update_status
+    request = nova.NovaToBricksRequest(prompt="Change the roof", max_parts=400, building_agent=PIP_AGENT)
+    error = asyncio.run(fable._build(gid, request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
+                                     fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
+    assert error == DRAFT_ERROR
+    storage.update_status.assert_awaited_with(gid, "failed", error)
+    assert wallet(db, uid)["monthly_remaining"] == before
+    subject, body, incident = alert.await_args.args
+    assert subject == "Pip ran out of rounds" and incident == f"pip-round-limit/{gid}"
+    assert f"?id={gid}&exact=1" in body and "round limit (1)" in body
+    storage.store_model_file.assert_not_awaited()
+    archive = publish.await_args.kwargs
+    assert archive["path"] == f"{gid}/{fable.DRAFT_ARCHIVE}"
+    with zipfile.ZipFile(io.BytesIO(archive["file"])) as draft:
+        assert b"300" in draft.read("model.ldr")
+        verification = json.loads(draft.read("verification.json"))
+    assert verification["ok"] and not verification["passed"]
+    assert "matches the starting model" in verification["stopped"]
+
+
+def test_review_evidence_is_available_on_the_next_owned_edit(monkeypatch):
+    evidence = "A row of slopes replaced the stepped roof."
+    saved = {"script": CABIN, "requests": ["Replace the roof"], "edit_review": {"evidence": evidence}}
+    storage = Mock()
+    storage.client.storage.from_.return_value.download.return_value = json.dumps(saved).encode()
+    storage.download_file_from_storage = AsyncMock(return_value=b"0 Original roof")
+    monkeypatch.setattr(fable, "generation_storage", storage)
+    source = {"id": "previous", "status": "completed", "model_used_3d": PIP_AGENT,
+              "user_id": "builder", "user_type": "authenticated", "ldr_url": "saved-model"}
+    design = asyncio.run(fable._source_design(source, ACCOUNT))
+    assert evidence in fable._change_request("Try a different roof construction", design)
+    assert design.source_ldraw == "0 Original roof"
+
+
+def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch):
+    monkeypatch.delenv("PIP_ESCALATION_MODE", raising=False)
+    variant = FABLE_AGENTS[PIP_AGENT]
+    request = nova.NovaToBricksRequest(prompt="Build a cabin", building_agent=PIP_AGENT)
+    assert fable._pip_route(PIP_AGENT, variant, request) == "handoff"
+    monkeypatch.setenv("PIP_ESCALATION_MODE", "finish")
+    assert fable._pip_route(PIP_AGENT, variant, request) == "finish"
+    assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"billing_source": "personal"})) is None
+    assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"agent_model": variant.model})) is None
+    assert fable._pip_route(PIP_AGENT, variant.using("gpt-6.2-astra"), request) is None
+    assert fable._pip_route(AGENT, FABLE_AGENTS[AGENT], request) is None

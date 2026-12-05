@@ -352,3 +352,11 @@ def test_original_nova_caddy_refuses_the_unmounted_motor_drive(bench):
     assert report.plan is None
     assert [issue.placements for issue in report.errors if issue.kind == "floating"] == [(232, 233)]
     assert [build.placements[i].part for i in (232, 233)] == ["4716", "4519"]
+
+
+@real_parts
+def test_lookup_uses_the_checkers_clip_and_bar_axes(bench):
+    clip = bench.connectors.seat_description("11090")
+    bar = bench.connectors.seat_description("4095")
+    assert "clip at (0, 0, 0), axis (0, 0, 1)" in clip
+    assert "bar at" in bar and "axis (0, 1, 0)" in bar

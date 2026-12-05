@@ -8,6 +8,16 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-04 | Pip agent | [Join suspension cable segments](2026-12-04-pip-agent-cable-splices.md) |
+| 2026-12-04 | Pip agent | [Discover recipe files automatically](2026-12-04-pip-agent-recipe-discovery.md) |
+| 2026-12-04 | Pip agent | [Include semantically matched recipes in the first builder prompt](2026-12-04-pip-agent-semantic-recipes.md) |
+| 2026-12-04 | Pip agent | [Suggest construction recipes for the current request](2026-12-04-pip-agent-recipe-suggestions.md) |
+| 2026-12-04 | Pip agent | [Carry measured joint results between edit rounds](2026-12-04-pip-agent-fitted-edit-replays.md) |
+| 2026-12-04 | Fable | [Preserve joint precision in LDraw exports](2026-12-04-fable-export-joint-precision.md) |
+| 2026-12-04 | Pip agent | [Fit rigid suspension hangers at both ends](2026-12-04-pip-agent-pinned-hangers.md) |
+| 2026-12-03 | Pip agent | [Finish with deterministic build checks](2026-12-03-pip-agent-deterministic-delivery.md) |
+| 2026-12-03 | Pip agent | [Route difficult construction changes to Astra](2026-12-03-pip-agent-model-routing.md) |
+| 2026-12-03 | Pip agent | [Verify requested edits before completing them](2026-12-03-pip-agent-edit-review.md) |
 | 2026-12-01 | Pip agent | [Keep unverified drafts available for editing and export](2026-12-01-pip-agent-unverified-drafts.md) |
 | 2026-12-01 | Pip agent | [Allow up to 12 build and edit rounds](2026-12-01-pip-agent-twelve-rounds.md) |
 | 2026-12-01 | Pip agent | [Restore prompts and example search from before the Nov 29 update](2026-12-01-pip-agent-revert-design-planning.md) |

@@ -67,6 +67,24 @@ class JevUnavailable(RuntimeError):
     """Jev could not rank this request; the keyword ranking stands in."""
 
 
+def jev_scores(query: str, questions: dict, api_key: str, *, timeout: float) -> tuple[list[float], int]:
+    """Score each question in insertion order using one System One request."""
+    try:
+        response = httpx.post("https://api.typesafe.ai/v1/systemone",
+                              headers={"Authorization": f"Bearer {api_key}"},
+                              json={"model": JEV_MODEL, "state": query, "questions": questions},
+                              timeout=timeout)
+        response.raise_for_status()
+        packet = response.json()
+        scores = [float(packet["answers"][name]["noul"]) for name in questions]
+        tokens = int(packet["usage"]["input_tokens"])
+        if tokens < 0 or any(not math.isfinite(score) or not 0 <= score <= 1 for score in scores):
+            raise ValueError("Invalid ranking")
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, OverflowError):
+        raise JevUnavailable("the reranking API did not return usable results") from None
+    return scores, tokens
+
+
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
@@ -165,19 +183,7 @@ class ExampleFinder:
         questions = {str(index): {"type": "noul", "instructions": [
             "Would this LEGO model or part of it help build the requested design?", descriptions[entry_id],
         ]} for index, entry_id in enumerate(candidates)}
-        try:
-            response = httpx.post("https://api.typesafe.ai/v1/systemone",
-                                  headers={"Authorization": f"Bearer {self._key}"},
-                                  json={"model": JEV_MODEL, "state": query, "questions": questions},
-                                  timeout=TIMEOUT_SECONDS)
-            response.raise_for_status()
-            packet = response.json()
-            scores = [float(packet["answers"][name]["noul"]) for name in questions]
-            tokens = int(packet["usage"]["input_tokens"])
-            if tokens < 0 or any(not math.isfinite(score) or not 0 <= score <= 1 for score in scores):
-                raise ValueError("Invalid ranking")
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, OverflowError):
-            raise JevUnavailable("the reranking API did not return usable results") from None
+        scores, tokens = jev_scores(query, questions, self._key, timeout=TIMEOUT_SECONDS)
         return [candidates[index] for index in sorted(range(len(scores)), key=scores.__getitem__, reverse=True)], tokens
 
     @staticmethod

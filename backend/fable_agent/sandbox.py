@@ -130,7 +130,8 @@ def execute_script(code: str, kit: Kit) -> str:
     scope = {
         "__builtins__": safe, "__name__": "build", **modules,
         "place": kit.place, "place_ldu": kit.place_ldu, "row": kit.row, "fill": kit.fill,
-        "module": kit.module, "step": kit.step, "connect": kit.connect, "part": kit.part, "inset": kit.inset,
+        "module": kit.module, "step": kit.step, "connect": kit.connect, "require_joints": kit.require_joints,
+        "part": kit.part, "inset": kit.inset,
         "color": kit.color, "colour": kit.color, "rect": rect, "ring": ring, **bind_helpers(kit),
     }
     try:
@@ -192,7 +193,7 @@ def main() -> None:
     try:
         kit = build_kit(request["settings"])
         result["output"] = execute_script(request["code"], kit)
-        result.update(ok=True, links=kit.build.links, placements=[
+        result.update(ok=True, links=kit.build.links, required_joints=sorted(kit.build.required_joints), placements=[
             [p.part, p.color, p.position, p.matrix, p.module, p.step, p.allow_overlap]
             for p in kit.build.placements])
     except ScriptError as exc:

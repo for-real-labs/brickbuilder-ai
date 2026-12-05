@@ -146,3 +146,16 @@ def test_many_overlaps_are_summarized_by_module(tmp_path):
     report = world.checker.check(kit.build)
     assert len([i for i in report.errors if i.kind == "overlap"]) == 9
     assert "a / b" in report.errors[8].message
+
+
+def test_cross_section_anchors_come_from_seated_parts(tmp_path):
+    world = World(tmp_path, assembly=True)
+    kit = world.kit()
+    kit.module("tower")
+    base = kit.place("3001", 4, 0, 0, 0)
+    kit.module("roof")
+    roof = kit.place("3001", 4, 0, 3, 0)
+    loose = kit.place("3005", 4, 9, 12, 0)
+    contacts = world.checker.check(kit.build).section_contacts
+    assert (roof, base, "stud") in contacts or (base, roof, "stud") in contacts
+    assert all(loose not in (a, b) for a, b, _kind in contacts)

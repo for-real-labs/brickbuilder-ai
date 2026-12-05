@@ -21,11 +21,12 @@ from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
 from fable_agent.ldraw import default_library_dir
 from fable_agent.render import find_leocad
+from fable_agent.pip_routing import ROUTES, SOL
 from fable_agent.runner import SandboxError, script_account
 from fastapi import HTTPException
 from storage3.exceptions import StorageApiError
 
-from ..utils import auth
+from ..utils import auth, owner_alerts
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
@@ -36,7 +37,7 @@ from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
-from ..utils.pip_source_model import source_script
+from ..utils.pip_source_model import import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
@@ -66,6 +67,7 @@ _in_flight = 0
 PROGRESS = {
     "search_parts": "Choosing parts", "inspect_part": "Choosing parts", "view_parts": "Choosing parts",
     "look_up": "Choosing parts", "write_script": "Building the model", "build": "Building the model",
+    "request_redesign": "Redesigning the section", "install_section": "Building a replacement section",
     "edit_script": "Improving the model", "patch": "Improving the model",
     "render": "Reviewing the rendered model", "finish": "Saving your model and building instructions",
 }
@@ -105,6 +107,9 @@ class Design:
     script: str
     requests: tuple[str, ...]
     model: str | None = None  # the model that built it, for an agent that offers a choice
+    last_change: str = ""
+    source_ldraw: str | None = None
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -135,10 +140,10 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
             raise HTTPException(409, "This model has no saved geometry to edit.")
         content = await generation_storage.download_file_from_storage(source["ldr_url"])
     try:
-        script = await asyncio.to_thread(source_script, content, MAX_PARTS)
+        script, geometry = await asyncio.to_thread(import_source, content, MAX_PARTS)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return Design(script, ())
+    return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
 
 
 async def _source_design(source: dict, auth_info: dict) -> Design:
@@ -157,14 +162,34 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
                 or not all(isinstance(item, str) for item in requests):
             raise ValueError("Invalid saved design")
         model = saved.get("model")
-        return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None)
+        review = saved.get("edit_review")
+        evidence = review.get("evidence") if isinstance(review, dict) else None
+        geometry = None
+        if source.get("model_used_3d") in PIP_AGENTS and source.get("ldr_url"):
+            # Pip exports flat LDraw. Use the visible revision even if its stored script now repairs differently.
+            content = await generation_storage.download_file_from_storage(source["ldr_url"])
+            geometry = content.decode("utf-8")
+        return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
+                      evidence[:800] if isinstance(evidence, str) else "", geometry, source.get("name") or "")
     except (OSError, ValueError, KeyError, TypeError, StorageApiError, httpx.HTTPError):
         raise HTTPException(409, "The saved Fable design is unavailable.") from None
 
 
+def _pip_route(agent_id, variant, request):
+    if (agent_id != PIP_AGENT or variant.model != SOL or request.agent_model is not None
+            or request.billing_source == "personal"):
+        return None
+    mode = os.getenv("PIP_ESCALATION_MODE", "handoff")
+    if mode not in ROUTES:
+        raise ValueError(f"Invalid PIP_ESCALATION_MODE: {mode}")
+    return mode
+
+
 def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
-         inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False) -> Built:
+         inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
+         pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
+         recipe_model_name: str = "") -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -185,19 +210,25 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
             prompt += ("\n\nBuild only with the supplied parts. You may use fewer pieces. "
                        "Each row gives part ID, LDraw color and available quantity. "
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
+        verify_edit = bool(script and pip_run)
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           jev_key=jev_key, image_example_query=image_example_query,
-                          software_rendering=variant.software_rendering)
+                          software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
+                          pip_routing=pip_routing, recipe_model_name=recipe_model_name)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
-                             script=script)
+                             script=script, edit_source=edit_source)
         if result.published is None:
             if result.status == "refused":
                 raise ValueError("Fable could not build this request.")
             if result.rejected:
                 raise RejectedDraft(_draft_archive(root / "session" / result.rejected))
+            if verify_edit:
+                raise ValueError(result.reason)
             raise ValueError("Fable could not finish a model that passes its checks. Try a simpler request.")
+        if verify_edit and result.status != "published":
+            raise ValueError("Pip could not verify the requested edit.")
         published = root / "session" / result.published["path"]
         preview = published / "preview.png"
         return Built((published / "model.ldr").read_text(encoding="utf-8"),
@@ -209,6 +240,8 @@ def _change_request(prompt: str, design: Design | None) -> str:
     if not design or not design.requests:
         return prompt
     earlier = "\n".join(f"- {request}" for request in design.requests)
+    if design.last_change:
+        earlier += f"\nObserved result of the last edit: {design.last_change}"
     return f"{prompt}\n\nWhat was asked for before, for context:\n{earlier}"
 
 
@@ -228,10 +261,14 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     cancelled = threading.Event()
     clock = {"hard_stop": float("inf")}  # set when the build leaves the queue and starts
     calls: list[dict] = []
+    exhausted = None
     shown: list[str] = []
 
     def on_event(kind: str, data: dict) -> None:
         """Called on the agent's worker thread for every step it takes."""
+        nonlocal exhausted
+        if kind == "round_limit" and agent_id in PIP_AGENTS:
+            exhausted = data
         if cancelled.is_set():
             raise BuildCancelled
         if time.monotonic() >= clock["hard_stop"]:
@@ -254,7 +291,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         return _run(_change_request(guided_build_prompt(prompt), design), variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
-                    image_example_query=agent_id in PIP_AGENTS)
+                    image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
+                    edit_source=design.source_ldraw if design else None,
+                    pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "")
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."
@@ -304,6 +343,13 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         _in_flight -= 1
         pulse.cancel()
         await asyncio.gather(pulse, return_exceptions=True)
+        if exhausted:
+            actions = ", ".join(f"{count} {name}" for name, count in exhausted["actions"].items())
+            detail = (f"Pip reached the round limit ({exhausted['rounds']}) on this "
+                      f"{'edit' if design else 'build'}.\nActions: {actions}.\n"
+                      f"Last check: {exhausted['check']}\n"
+                      f"Model: https://brickbuilder.ai/?id={generation_id}&exact=1")
+            await owner_alerts.report("Pip ran out of rounds", detail, f"pip-round-limit/{generation_id}")
 
 
 def _ready(software_rendering: bool = False) -> bool:

@@ -15,10 +15,11 @@ from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .catalog import PartFinder
 from .examples import prompt_section as example_section
-from .examples.retrieval import ExampleFinder
+from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS
 from .checks import ModelChecker
 from .connectors import ConnectorLibrary, ConnectorReview
 from .ldraw import LDrawLibrary
+from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from .palette import load_palette
 from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
@@ -26,9 +27,10 @@ from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, 
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
+from .recipes import RECIPE_GUIDANCE, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
-from .session import Session
+from .session import MODEL_FILE, Session
 from .shape import ShapeLibrary, default_cache_dir
 from .vehicle import vehicle_kind
 from .tools import THOROUGH_V2_TOOLS, TOOL_DEFINITIONS, Toolbox
@@ -72,8 +74,12 @@ class Options:
     example_query: str | None = None  # what to find examples for; the customer's own words, without added guidance
     image_example_query: bool = False
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
+    pip_routing: str | None = None
+    pip_recovery: bool = False
+    verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
+    recipe_model_name: str = ""  # display name of the selected revision, including imported models
 
     def resolved(self, method: str) -> Options:
         if method not in METHODS:
@@ -94,6 +100,7 @@ class Workbench:
     runner: ScriptRunner
     renderer: Renderer
     palette: object
+    connectors: ConnectorLibrary | None = None
 
     @classmethod
     def open(cls, settings: dict, *, runner: ScriptRunner | None = None,
@@ -107,9 +114,10 @@ class Workbench:
                                    bool(settings.get("open_palette")), str(cache),
                                    inventory_csv=settings.get("inventory_csv"))
         # Whether the publication rules apply is fixed when the session starts, like repair.
-        assembly = (AssemblyReview(library, shapes, ConnectorReview(ConnectorLibrary(library.root, cache)),
+        connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
+        assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors),
                                    vehicle=settings.get("vehicle"))
-                    if settings.get("assembly_rules") else None)
+                    if connectors else None)
         if renderer is None:
             if settings.get("software_rendering"):
                 from .software_render import SoftwareRenderer
@@ -120,7 +128,7 @@ class Workbench:
                    ModelChecker(library, shapes, palette, max_parts=int(settings.get("max_parts", 1500)),
                                 assembly=assembly),
                    runner or SubprocessScriptRunner(kit_settings),
-                   renderer, palette)
+                   renderer, palette, connectors)
 
     def toolbox(self, session: Session) -> Toolbox:
         # Whether builds are repaired is fixed when the session starts, so a model is always
@@ -128,7 +136,8 @@ class Workbench:
         repairer = (BuildRepairer(self.library, self.shapes, self.palette, self.finder)
                     if session.meta["settings"].get("repair") else None)
         return Toolbox(session, self.library, self.shapes, self.palette, self.finder, self.checker,
-                       self.runner, self.renderer, repairer)
+                       self.runner, self.renderer, repairer,
+                       connectors=self.connectors if session.meta["settings"].get("pip_recovery") else None)
 
 
 def save_reference(source: Path, session: Session, filename: str = "reference.jpg") -> Path:
@@ -163,8 +172,10 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
     budget = budget or Budget(Decimal(str(options.budget_usd)), client.model)
     deadline = time.monotonic() + options.max_seconds if options.max_seconds else None
     if options.method in LEAN:
+        mode = session.meta["settings"].get("pip_routing")
+        routing = PipRouting(mode, _client(options, ASTRA, options.effort)) if mode else None
         return LeanAgent(session, client, bench.toolbox(session), budget, max_rounds=options.max_steps,
-                         on_event=on_event, deadline=deadline)
+                         on_event=on_event, deadline=deadline, routing=routing)
     return BuildAgent(session, client, bench.toolbox(session), budget, max_steps=options.max_steps,
                       on_event=on_event, deadline=deadline)
 
@@ -172,7 +183,7 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
 def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference: Path | None = None,
                 on_event: Event | None = None, client: ModelClient | None = None,
                 workbench: Workbench | None = None, script: str | None = None,
-                references: list[Path] | None = None) -> RunResult:
+                references: list[Path] | None = None, edit_source: str | None = None) -> RunResult:
     """Create a session in ``run_dir`` and build the request.
 
     ``script`` starts from an existing model's build script, for a change made without the
@@ -181,14 +192,20 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if not prompt.strip():
         raise ValueError("Describe what to build")
     options = options.resolved(options.method)
+    if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
+                                or options.method != "lean-v2" or not options.pip_recovery):
+        raise ValueError("Pip routing requires Sol with lean-v2 recovery and a supported route.")
     settings = {"ldraw_dir": options.ldraw_dir, "catalog_path": options.catalog_path,
                 "open_palette": options.open_palette, "max_parts": options.max_parts, "effort": options.effort,
                 "method": options.method, "repair": options.method in ASSISTED,
                 "assembly_rules": options.method in ASSISTED,
                 "examples": options.examples and options.method in ASSISTED,
-                "software_rendering": options.software_rendering,
+                "software_rendering": options.software_rendering, "verify_edit": options.verify_edit,
+                "pip_recovery": options.pip_recovery, "pip_routing": options.pip_routing,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
+    if options.recipe_model_name:
+        settings["recipe_model_name"] = options.recipe_model_name[:120]
     if options.inventory_csv is not None:
         settings["inventory_csv"] = options.inventory_csv
     bench = workbench or Workbench.open(settings)
@@ -204,6 +221,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                          THOROUGH_V2_TOOLS)
     else:
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
+    if options.method == "lean-v2" and options.pip_recovery:
+        system += "\n" + RECIPE_GUIDANCE
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
     pictures = ([reference] if reference is not None else []) + (references or [])
@@ -220,7 +239,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 query = f"{query[:1200]} {description}".strip()
         _add_examples(session, budget, query, on_event, finder)
     agent = _agent(options, session, client, bench, on_event, budget)
+    if options.verify_edit and edit_source:
+        session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
     existing = agent.load(script) if script and script.strip() else None
+    _add_recipes(session, prompt if options.example_query is None else options.example_query,
+                 options.jev_key, budget, on_event, edit_source)
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
@@ -265,17 +288,39 @@ def _add_examples(session: Session, budget: Budget, request: str, on_event: Even
     and reported like a turn. What was found, how, and at what cost is kept in the session.
     """
     found = (finder or ExampleFinder(default_cache_dir())).find(request)
-    if found.cost_usd:
-        budget.charge(found.cost_usd, {"model": "jev-1.13.0", "input_tokens": found.input_tokens, "output_tokens": 0,
-                                       "cache_read_tokens": 0, "cache_write_tokens": 0,
-                                       "estimated_cost_usd": str(found.cost_usd), "purpose": "example search"})
-        session.meta["usage"] = session.meta.get("usage", []) + budget.calls[-1:]
-        if on_event is not None:
-            on_event("turn", {"step": 0, "spent_usd": str(budget.spent), "usage": budget.calls[-1]})
+    _record_search(session, budget, on_event, found.input_tokens, found.cost_usd, "example search")
     session.meta["settings"]["example_search"] = found.record()
     if found.examples:
         session.meta["system"] += "\n\n" + example_section(found.examples)
     session.save()
+
+
+def _record_search(session: Session, budget: Budget, on_event: Event | None,
+                   tokens: int, cost: Decimal, purpose: str) -> None:
+    if tokens:
+        budget.charge(cost, {"model": JEV_MODEL, "input_tokens": tokens, "output_tokens": 0,
+                             "cache_read_tokens": 0, "cache_write_tokens": 0,
+                             "estimated_cost_usd": str(cost), "purpose": purpose})
+        session.meta["usage"] = session.meta.get("usage", []) + budget.calls[-1:]
+        if on_event is not None:
+            on_event("turn", {"step": 0, "spent_usd": str(budget.spent), "usage": budget.calls[-1]})
+
+
+def _add_recipes(session: Session, request: str, key: str | None, budget: Budget,
+                 on_event: Event | None, source: str | None = None) -> None:
+    settings = session.meta["settings"]
+    if settings.get("method") != "lean-v2" or not settings.get("pip_recovery"):
+        return
+    model = session.path(MODEL_FILE)
+    if not source and model.is_file():
+        source = model.read_text(encoding="utf-8")
+    names, engine, tokens = recipe_search(request, source or "", key, remaining=budget.remaining,
+                                          model_name=settings.get("recipe_model_name", ""))
+    cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000
+    _record_search(session, budget, on_event, tokens, cost, "recipe search")
+    session.meta["recipe_search"] = {"engine": engine, "recipes": names, "input_tokens": tokens,
+                                     "estimated_cost_usd": str(cost)}
+    session.meta["active_recipes"] = list(names)
 
 
 def continue_build(request: str, run_dir: Path | str, options: Options, *, on_event: Event | None = None,
@@ -291,7 +336,15 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
         settings.get("method", "thorough"))
     bench = workbench or Workbench.open(settings)
     client = client or _client(options, session.meta["model"], options.effort)
+    budget = Budget(Decimal(str(options.budget_usd)), client.model)
+    _add_recipes(session, request, options.jev_key, budget, on_event)
     change = f"Change request: {request.strip()}"
     if options.method not in LEAN:
         change += "\n\nUpdate the existing build script, check and render the result, then finish again."
-    return _agent(options, session, client, bench, on_event).run([{"type": "text", "text": change}])
+    agent = _agent(options, session, client, bench, on_event, budget)
+    if settings.get("pip_routing") and session.script and session.path(MODEL_FILE).is_file():
+        # Compare each follow-up to the version actually selected for this request.
+        settings["verify_edit"] = True
+        session.path("edit-source.ldr").write_bytes(session.path(MODEL_FILE).read_bytes())
+        agent.load(session.script)
+    return agent.run([{"type": "text", "text": change}])

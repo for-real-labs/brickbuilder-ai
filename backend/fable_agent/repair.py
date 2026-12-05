@@ -93,7 +93,7 @@ class BuildRepairer:
                     repairs.restocked[(placement.part, stocked)] += 1
                     placement = replace(placement, part=stocked)
             placements.append(placement)
-        return Build(placements, list(build.links))
+        return Build(placements, list(build.links), set(build.required_joints))
 
     # ----- colors ---------------------------------------------------------
 
@@ -106,7 +106,7 @@ class BuildRepairer:
                     repairs.recolored[(placement.part, placement.color, closest)] += 1
                     placement = replace(placement, color=closest)
             placements.append(placement)
-        return Build(placements, list(build.links))
+        return Build(placements, list(build.links), set(build.required_joints))
 
     # ----- overlaps -------------------------------------------------------
 
@@ -133,14 +133,15 @@ class BuildRepairer:
     def _trim(self, build: Build, repairs: Repairs) -> tuple[Build, bool]:
         placements = build.placements
         boxes = self._boxes(build)
+        protected = {part for pair in build.required_joints for part in pair}
         makes_room: dict[int, set[int]] = {}
         for first, second in colliding_pairs(placements, boxes, hash_boxes(boxes)):
             if placements[first].allow_overlap or placements[second].allow_overlap:
                 continue
             # The later of two plain parts gives way; a shaped part never does.
-            if self._can_give_way(placements[second]):
+            if second not in protected and self._can_give_way(placements[second]):
                 makes_room.setdefault(second, set()).add(first)
-            elif self._can_give_way(placements[first]):
+            elif first not in protected and self._can_give_way(placements[first]):
                 makes_room.setdefault(first, set()).add(second)
         if not makes_room:
             return build, False
@@ -162,7 +163,8 @@ class BuildRepairer:
                 moved[index] = len(result)
                 result.append(placement)
         links = [(moved[a], moved[b], note) for a, b, note in build.links if a in moved and b in moved]
-        return Build(result, links), True
+        required = {(moved[a], moved[b]) for a, b in build.required_joints}
+        return Build(result, links, required), True
 
     def _cut_back(self, placement: Placement, own: list, blockers: list) -> list[Placement] | None:
         """The plain parts that cover what is left of ``placement``; None when it cannot be cut."""

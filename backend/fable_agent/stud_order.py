@@ -6,7 +6,9 @@ from math import dist, hypot
 
 
 class BlockedStudPlacement(ValueError):
-    pass
+    def __init__(self, message: str, remaining: tuple[int, ...] = ()):
+        super().__init__(message)
+        self.remaining = remaining
 
 
 class StudMounts:
@@ -151,7 +153,7 @@ class StudMounts:
                     placed.update(group)
                     ground_left.difference_update(group)
             if len(order) == start:
-                raise BlockedStudPlacement("No connected order seats the remaining studded faces")
+                raise BlockedStudPlacement("No connected order seats the remaining studded faces", tuple(pending))
             pending = [part for part in pending if part not in placed]
         bench_starts = set(groups)
         occupied = {pos for start, size in groups.items() for pos in range(start, start + size)}

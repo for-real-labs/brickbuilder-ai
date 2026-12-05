@@ -171,7 +171,7 @@ class SequencePlanner:
                 break
             except BlockedStudPlacement as exc:
                 if clearance is not None:
-                    raise NoSequence(str(exc)) from exc
+                    raise NoSequence(str(exc), exc.remaining) from exc
         inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 

@@ -280,3 +280,61 @@ def test_truck_instructions_install_both_axle_bricks_before_the_wheels(strict, f
         wheels = [steps[i] for i in attached if placements[i].part == "56904"]
         assert len(carriers) == len(wheels) == 2
         assert max(carriers) < min(wheels)
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_pinned_hanger_recipe_measures_every_seat(strict, side):
+    from dataclasses import replace
+    from pathlib import Path
+    from fable_agent import lean
+
+    recipe = (Path(lean.__file__).parent / "recipes/pinned_hanger.py").read_text()
+    # A 12-stud horizontal main axle above a 1x2 studded deck plate.
+    script = recipe + f"""
+c = place_ldu('3708', 0, ({50*side},-192,0), (0,1,0,0,0,1,1,0,0))
+d = place_ldu('3023b', 4, ({60*side},0,0))
+ids = pinned_hanger(c, d, ({50*side},-192,0), (0,1), 12, ({60*side},0,0))
+assert len(ids) == 10
+assert pinned_hanger(c, d, ({50*side},-192,0), (0,1), 12, ({60*side},0,1000)) == []
+"""
+    result = strict.runner.run(script)
+    assert result.build is not None, result.error
+    assert len(result.build.placements) == 10
+    assert len(result.build.required_joints) == 9
+    report = strict.checker.check(result.build)
+    assert report.ok, report.errors
+    assert report.plan and "9 of 9 required joints have measured seats." in report.notes
+
+    # Drop the main cable out of its cross block while the hanger still stands on the deck.
+    cable = result.build.placements[0]
+    x, y, z = cable.position
+    result.build.placements[0] = replace(cable, position=(x, y - 40, z))
+    broken = strict.checker.check(result.build)
+    assert not broken.ok
+    assert [issue.placements for issue in broken.errors if issue.kind == "joint"] == [(0, 2)]
+
+
+@pytest.mark.parametrize("side,slope", [(-1, -0.14), (1, -0.14), (-1, 0.14), (1, 0.14)])
+def test_cable_splice_recipe_seats_both_axles(strict, side, slope):
+    from fable_agent.recipes import recipe_code
+
+    script = recipe_code("cable splice recipe") + f"""
+x = {50*side}
+v = {slope}
+w = math.sqrt(1-v*v)
+a = place_ldu('3737', 4, (x,0,0), (0,1,0,0,0,1,1,0,0))
+center = (x,160*v,100+160*w)
+b = place_ldu('50451', 4, center, (0,1,0,v,0,w,w,0,-v))
+first = (a,(x,0,0),(0,1),10)
+second = (b,center,(v,w),16)
+assert cable_splice(first,(b,(x,center[1],center[2]+60),(v,w),16),{side}) == []
+ids = cable_splice(first,second,{side})
+assert len(ids) == 7
+"""
+    result = strict.runner.run(script)
+    assert result.build is not None, result.error
+    assert len(result.build.placements) == 7
+    assert len(result.build.required_joints) == 6
+    report = strict.checker.check(result.build)
+    assert report.ok, report.errors
+    assert "6 of 6 required joints have measured seats." in report.notes

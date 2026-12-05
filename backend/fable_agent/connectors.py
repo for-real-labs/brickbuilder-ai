@@ -196,6 +196,17 @@ class ConnectorLibrary:
             self._local[part] = self._read(part)
         return self._local[part]
 
+    def seat_description(self, part: str) -> str:
+        """Measured seats in the same part-local coordinates used by place_ldu and the fit checker."""
+        try:
+            local = self.local(part)
+        except Exception:  # Optional lookup details must tolerate an unavailable parts library.
+            return ""
+        if not local or not local[1]:
+            return ""
+        seats = [f"{f.kind.name.lower()} at ({f.position.repr}), axis ({f.axis.repr})" for f in local[1][:8]]
+        return f"{part} connector locations (part-local LDU): " + "; ".join(seats)
+
     def stud_axes(self, part):
         from ldraw.connection_types import ConnectionKind as Kind, CylindricalProfile
         # Include shallow wing cavities and through holes that can accept a stud. A

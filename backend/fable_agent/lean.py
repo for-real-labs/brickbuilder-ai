@@ -12,14 +12,20 @@ wants to remember goes in a short note it writes to itself.
 
 from __future__ import annotations
 
+import shutil
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .agent import Event, RunResult, close_run
+from .edit_review import EditDelta, placements
+from .pip_routing import REQUEST_REDESIGN, PipRouting
 from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
-from .render import VIEW_AZIMUTH
-from .session import Session
+from .recovery import PipRecovery
+from .ldraw import LDrawError
+from .render import RenderError, VIEW_AZIMUTH
+from . import recipes
+from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
 DEFAULT_VIEWS = ("front-left", "front-right", "back-left")
@@ -59,9 +65,9 @@ LEAN_TOOLS = [
         "name": "look_up",
         "description": "Measured facts about parts before you use them: size, which way they face, where "
                        "their studs are and their colors. Give part ids, a search phrase, or both. It costs "
-                       "a round, so ask for everything you need at once.",
+                       "a round, so batch up to 12 part ids and use a short catalog search phrase.",
         "input_schema": _schema({
-            "parts": {"type": "array", "items": {"type": "string"}},
+            "parts": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
             "search": {"type": "string"}, "notes": _NOTES,
         }, []),
     },
@@ -89,7 +95,12 @@ class Outcome:
 class LeanAgent:
     def __init__(self, session: Session, client: ModelClient, toolbox: Toolbox, budget: Budget, *,
                  max_rounds: int = 8, max_tokens: int = 20_000, on_event: Event | None = None,
-                 deadline: float | None = None):
+                 deadline: float | None = None, routing: PipRouting | None = None):
+        self._routing = routing
+        self._recovery = PipRecovery(toolbox) if session.meta["settings"].get("pip_recovery") else None
+        self._baseline = None
+        self._loaded_placements = None
+        self._showed_first_change = False
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
         self._session = session
         self._client = client
@@ -103,13 +114,52 @@ class LeanAgent:
 
     # ----- one round's request -------------------------------------------
 
-    def _request(self, number: int) -> list[dict]:
+    def _request(self, number: int, local_repair_target: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
         left = self._max_rounds - number
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
                                                     "otherwise make the build error-free.")]
+        if local_repair_target:
+            lines += ["Use this round only to repair the section below. Preserve the rest of the build "
+                      "and recheck the result.",
+                      local_repair_target]
+        elif self._recovery:
+            lines.extend(self._recovery.guidance(number))
+        if self._routing:
+            lines.append(self._routing.guidance(self._can_request_redesign(number)))
+        comparison = []
+        if self._baseline is not None:
+            if not local_repair_target:
+                lines.append("For a repeated feature that needs a new construction, trial one representative "
+                             "unit in place first. Identify the fixed attachments and the positions, angles or stock "
+                             "lengths you can vary. Search for a fit before placing parts. Keep the existing "
+                             "attachments the customer wants preserved. Use require_joints(*chain) from one "
+                             "existing anchor to the other for each copy, including any new support plates. "
+                             "Search other eligible anchors in the requested region if one station cannot fit. "
+                             "Refit mirrored units and check counts by region and the piece limit. Use notes for "
+                             "the fixed anchors, tested fit, measured result and remaining copies or failed joint. "
+                             "For a simple edit, change it directly.")
+            built = session.meta.get("built") or {}
+            if not self._showed_first_change and built.get("parts"):
+                delta = EditDelta.compare(self._loaded_placements, placements(session.path(MODEL_FILE)))
+                if delta.geometry_changed():
+                    self._showed_first_change = True
+                    try:
+                        comparison = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds(),
+                                                              views=("front-right",))
+                    except RenderError:
+                        pass  # The current build views below are still available.
+                    if comparison:
+                        lines.append("The before and after detail views show your first construction change. "
+                                     "Inspect the joints and proportions before extending it.")
+        if self._recovery and session.meta.get("active_recipes"):
+            lines += ["", "Suggested recipes (worked code is included below):",
+                      "On edits, the current user request takes priority over the recipe. Adapt or skip "
+                      "its steps to change the requested parts and preserve the surrounding construction."]
+            for name in session.meta["active_recipes"]:
+                lines.extend((name, "```python", recipes.recipe_code(name), "```"))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -123,7 +173,7 @@ class LeanAgent:
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
         pictures = [session.image_block(session.path(view)) for view in state["views"]]
-        return [*state["brief"], {"type": "text", "text": "\n".join(lines)}, *pictures]
+        return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
     def _with_cache_point(content: list[dict], brief_blocks: int) -> list[dict]:
@@ -167,17 +217,36 @@ class LeanAgent:
 
     def _look_up(self, arguments: dict) -> str:
         parts, search = arguments.get("parts") or [], arguments.get("search")
+        truncated = self._recovery and isinstance(parts, list) and len(parts) > 12
+        if truncated:
+            parts = parts[:12]
         if not isinstance(parts, list) or len(parts) > 12 or (not parts and not search):
             raise ToolError("Give up to 12 part ids in 'parts', a 'search' phrase, or both")
         found = [self._toolbox.call("inspect_part", {"part": part}).text for part in parts]
-        if search:
+        name = search.strip().lower() if isinstance(search, str) else ""
+        if self._recovery and name in recipes.CATALOG:
+            active = self._session.meta.setdefault("active_recipes", [])
+            if name not in active:
+                active.append(name)
+        elif search:
             found.append(f"Search '{search}':\n" + self._toolbox.call(
                 "search_parts", {"query": search, "limit": 20}).text)
         facts = self._state["facts"] + found
         while len(facts) > 1 and sum(map(len, facts)) > MAX_FACTS:
             facts.pop(0)
         self._state["facts"] = facts
+        if self._recovery and name in recipes.CATALOG:
+            return "The worked code is in Suggested recipes above."
+        if truncated:
+            return "Inspected the first 12 requested parts. Their facts and any search results are listed above."
         return f"Looked up {len(found)} item{'s' if len(found) != 1 else ''}; the facts are listed above."
+
+    def _check_edit_changed(self) -> None:
+        if self._baseline is None or not (self._session.meta.get("built") or {}).get("ok"):
+            return
+        candidate = placements(self._session.path(MODEL_FILE))
+        if candidate in (self._baseline, self._loaded_placements):
+            raise ToolError("The edited build matches the starting model. Change the requested feature.")
 
     def _act(self, name: str, arguments: dict) -> Outcome:
         """Carry out one action; the outcome is what the model is told at the start of the next round."""
@@ -193,9 +262,13 @@ class LeanAgent:
             if name == "look_up":
                 return Outcome(self._look_up(arguments))
             if name == "finish":
-                done = self._toolbox.call("finish", arguments)
+                self._check_edit_changed()
+                if self._recovery or self._baseline is not None or self._routing:
+                    done = self._toolbox.finish(arguments, require_render=False)
+                else:
+                    done = self._toolbox.call("finish", arguments)
                 return Outcome(done.text, failed=done.is_error, finished=done.finished)
-        except ToolError as exc:
+        except (ToolError, LDrawError, RenderError) as exc:
             return Outcome(f"ERROR: {exc}", failed=True)
         return Outcome(f"ERROR: unknown action {name!r}. Use build, patch, look_up or finish.", failed=True)
 
@@ -204,8 +277,61 @@ class LeanAgent:
     def load(self, script: str) -> str:
         """Start from an existing build script; the first round opens on its report and pictures."""
         outcome = self._rebuild(script, list(DEFAULT_VIEWS))
+        if self._session.meta["settings"].get("verify_edit"):
+            model = self._session.path(MODEL_FILE)
+            if outcome.failed or not model.is_file():
+                raise ValueError("Pip could not load the starting model for comparison.")
+            baseline = self._session.path("edit-source.ldr")
+            if not baseline.exists():
+                shutil.copyfile(model, baseline)
+            self._baseline = placements(baseline)
+            self._loaded_placements = placements(model)
+            outcome = Outcome(outcome.text + "\nIdentify the requested feature and what success looks like. "
+                              "Change that feature early. Use the user's latest feedback to choose a different "
+                              "construction when they rejected an earlier one. Compare the rendered result.")
         self._state["outcome"] = "This is the model as it stands, before your change.\n" + outcome.text
         return outcome.text
+
+    def _can_request_redesign(self, number):
+        return number == 1 and self._baseline is not None and not self._routing.escalated
+
+    def _round_tools(self, target, number):
+        tools = self._session.meta["tools"]
+        if target:
+            tools = [tool for tool in tools if tool["name"] == "patch"]
+        elif self._recovery and self._recovery.pause_lookups:
+            tools = [tool for tool in tools if tool["name"] != "look_up"]
+        route = self._routing
+        if route and route.task and route.mode == "handoff":
+            return [dict(tool, name="install_section",
+                         description="Patch in a working replacement section. Record attachments and replication "
+                                     "instructions in notes. The checker validates the geometry before Sol takes over.")
+                    if tool["name"] == "patch" else tool for tool in tools if tool["name"] in {"patch", "look_up"}]
+        if route and self._can_request_redesign(number):
+            return [*tools, REQUEST_REDESIGN]
+        return tools
+
+    def _routed_action(self, name, args, allowed, joint):
+        route = self._routing
+        if name not in allowed:
+            return Outcome(f"ERROR: {name} is unavailable on this round.", failed=True)
+        if name == "request_redesign":
+            section = args.get("section")
+            if not isinstance(section, str) or not section.strip():
+                return Outcome("Name the rejected section and its attachments.", failed=True)
+            route.escalate(section[:1800], self._session.path(MODEL_FILE))
+            return Outcome("Astra will build the replacement for the rejected section.")
+        if name == "install_section":
+            outcome = self._act("patch", args)
+            if route.accept_section(self._session, args.get("notes"), not outcome.failed):
+                return Outcome(outcome.text + "\nSol now owns replication and finishing.")
+            return Outcome(outcome.text + "\nAstra still owns the replacement. A handoff needs new geometry, "
+                           "a clean physical check and attachment notes.", failed=outcome.failed)
+        outcome = self._act(name, args)
+        if route and not route.task and name == "patch" and joint and not outcome.failed:
+            route.record_patch(joint, self._toolbox.local_joint(), self._toolbox.local_repair_target(),
+                               self._session.path(MODEL_FILE))
+        return outcome
 
     def run(self, content: list[dict]) -> RunResult:
         """Add a request (a new build or a follow-up change) and work on it for a few rounds."""
@@ -213,30 +339,40 @@ class LeanAgent:
         published_before = len(session.meta["published"])
         session.meta["status"] = "running"
         state["brief"] = state["brief"] + content
-        if published_before:
+        if published_before and self._baseline is None:
             state["outcome"] = "A new request was added to the brief above."
         session.save()
         reason = "round limit reached"
         rounds = 0
+        last_focus = ""
         while rounds < self._max_rounds:
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
                 break
-            request = self._request(rounds + 1)
+            # Give a new finding an immediate patch. Allow research if the same repair got nowhere.
+            target = self._toolbox.local_repair_target() if self._recovery else ""
+            routing = self._routing
+            lead = routing.astra if routing and routing.task else self._client
+            joint = self._toolbox.local_joint() if routing and not routing.task else None
+            if target == last_focus and not joint:
+                target = ""
+            last_focus = target
+            request = self._request(rounds + 1, target)
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
                 allowance = self._budget.output_allowance(
                     estimate_tokens(request) + estimate_tokens(session.meta["system"]), self._max_tokens,
-                    carried_context=False)
+                    carried_context=False, model=lead.model)
             except BudgetExhausted:
                 reason = "AI budget used up"
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
-            reply = self._client.send(session.meta["system"], session.meta["tools"],
-                                      [{"role": "user", "content": sent}], max_tokens=allowance,
-                                      on_delta=lambda kind, text: self._emit(kind, {"text": text}))
+            tools = self._round_tools(target, rounds + 1)
+            reply = lead.send(session.meta["system"], tools,
+                              [{"role": "user", "content": sent}], max_tokens=allowance,
+                              on_delta=lambda kind, text: self._emit(kind, {"text": text}))
             rounds += 1
-            self._budget.record(reply)
+            self._budget.record(reply, model=lead.model)
             session.meta["usage"] = session.meta.get("usage", []) + self._budget.calls[-1:]
             self._emit("turn", {"step": rounds, "spent_usd": str(self._budget.spent),
                                 "usage": self._budget.calls[-1]})
@@ -257,12 +393,31 @@ class LeanAgent:
             else:
                 call = calls[0]
                 self._emit("tool_call", {"name": call.get("name"), "input": call.get("input")})
-                outcome = self._act(call.get("name"), call.get("input") or {})
+                outcome = (self._routed_action(call.get("name"), call.get("input") or {},
+                                               {tool["name"] for tool in tools}, joint) if routing else
+                           self._act(call.get("name"), call.get("input") or {}))
                 state["outcome"] = outcome.text
+                if self._recovery:
+                    self._recovery.record(call.get("name"), outcome.failed)
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,
                                            "is_error": outcome.failed, "images": list(state["views"])})
                 if outcome.finished:
                     return close_run(session, self._toolbox, self._budget, self._emit, "published", "finished",
                                      rounds, published_before)
             session.save()
+        if reason == "round limit reached" and self._recovery:
+            self._emit("round_limit", self._recovery.exhaustion(rounds))
+        if self._baseline is not None or (self._routing and self._routing.escalated):
+            if reason == "round limit reached" and (session.meta.get("built") or {}).get("ok"):
+                final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
+                                             "summary": "The model passed the build checks."})
+                if final.finished:
+                    return close_run(session, self._toolbox, self._budget, self._emit, "published",
+                                     "passed build checks at round limit", rounds, published_before)
+                reason = f"{reason}. {final.text}"
+            subject = "edit" if self._baseline is not None else "build"
+            reason = f"Pip could not finish the {subject}. {reason}"
+            result = close_run(session, self._toolbox, self._budget, self._emit, "failed", reason, rounds,
+                               published_before)
+            return replace(result, rejected=self._toolbox.save_rejected(reason, unverified_design=True))
         return close_run(session, self._toolbox, self._budget, self._emit, None, reason, rounds, published_before)

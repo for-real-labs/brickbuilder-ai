@@ -141,3 +141,15 @@ def test_ldraw_output_is_flat_with_steps_modules_and_a_safe_title(tmp_path):
     assert "1 2 40 -8 20 1 0 0 0 1 0 0 0 1 3020.dat" in lines
     assert lines.count("0 STEP") == 2
     assert "0 // base" in lines and "0 // walls" in lines
+
+
+def test_export_keeps_exact_joint_positions_without_declared_joints(tmp_path):
+    from fable_agent.kit import yaw_matrix
+
+    kit = World(tmp_path).kit()
+    center = (10.125678912345, -230.123456789, 73.456789123)
+    rotation = yaw_matrix(17.123456789)
+    kit.place_ldu("3001", 4, center, rotation)
+    row = next(line for line in to_ldraw(kit.build).splitlines() if line.startswith("1 "))
+    checked = kit.build.placements[0]
+    assert tuple(map(float, row.split()[2:14])) == (*checked.position, *checked.matrix)

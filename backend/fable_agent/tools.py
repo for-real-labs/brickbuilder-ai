@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
+from .connectors import ConnectorLibrary
 from .kit import Build, Placement, to_ldraw
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
@@ -173,8 +174,9 @@ def _text(arguments: dict, key: str, *, limit: int = 400_000, required: bool = T
 class Toolbox:
     def __init__(self, session: Session, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette,
                  finder: PartFinder, checker: ModelChecker, runner: ScriptRunner, renderer: Renderer,
-                 repairer: BuildRepairer | None = None):
+                 repairer: BuildRepairer | None = None, *, connectors: ConnectorLibrary | None = None):
         self._repairer = repairer  # None leaves every build exactly as its script made it
+        self._connectors = connectors
         self._session = session
         self._library = library
         self._shapes = shapes
@@ -284,7 +286,9 @@ class Toolbox:
             lines.append(f"{len(studs)} studs on top at (x,z) from the min corner: {shown}"
                          f"{' ...' if len(studs) > 24 else ''}; stud base height {', '.join(f'{h:g}' for h in heights)} plates.")
         else:
-            lines.append("No studs on top: nothing can attach above it.")
+            lines.append("No studs on top." if self._connectors else "No studs on top: nothing can attach above it.")
+        if self._connectors and (seats := self._connectors.seat_description(part_id)):
+            lines.append(seats)
         if shape.side_studs():
             lines.append(f"{shape.side_studs()} studs point sideways or down (for sideways building).")
         colors = self._palette.colors_for(part_id)
@@ -355,6 +359,8 @@ class Toolbox:
         session.path("report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
         session.meta["built"] = {"revision": revision, "ok": report.ok, "parts": report.parts,
                                  "bounds": list(report.bounds), "error": None}
+        if session.meta["settings"].get("verify_edit") and build.placements:
+            session.meta["last_edit_model_revision"] = revision
         if report.ok:
             session.meta["clean_revision"] = revision
         session.save()
@@ -429,6 +435,82 @@ class Toolbox:
         return ToolOutput(f"Revision {built['revision']}{note}, in order: " + ", ".join(v.name for v in rendered)
                           + "." + state, images=[v.path for v in rendered])
 
+    def repair_progress(self) -> tuple[str, int, str]:
+        """Identify the leading unresolved problem and the section involved."""
+        if self._report is None or self._build is None:
+            return "script", 1, ""
+        if not self._report.errors:
+            return "", 0, ""
+        issue = self._report.errors[0]
+        parts = self._build.placements
+        modules = Counter(parts[i].module for error in self._report.errors if error.kind == issue.kind
+                          for i in error.placements)
+        section = modules.most_common(1)[0][0] if modules else ""
+        return issue.kind, len(self._report.errors), section
+
+    def _local_issue(self):
+        if self._report and self._build:
+            groups = [{"floating", "separate", "sequence"}]
+            if self._session.meta["settings"].get("pip_routing"):
+                groups.append({"fit", "joint", "technic"})
+            for kinds in groups:
+                issue = next((item for item in self._report.errors if item.kind in kinds and item.placements), None)
+                if issue:
+                    return issue
+        return None
+
+    def local_joint(self):
+        issue = self._local_issue()
+        if issue:
+            part = self._build.placements[issue.placements[0]]
+            return issue.kind, part.module, part.position
+        return None
+
+    def local_repair_target(self) -> str:
+        if self._report is None or self._build is None:
+            return ""
+        # The checker lists connected floating groups largest first, even when other errors lead.
+        issue = self._local_issue()
+        if issue is None:
+            return ""
+        parts = self._build.placements
+        locations = [f"#{i} {parts[i].part} in {parts[i].module} at {parts[i].position}"
+                     for i in issue.placements[:3]]
+        instruction = ("Work on the reported unplaced pieces and their immediate mounting points. "
+                       "Check insertion direction and whether a subassembly can be attached before closing it in."
+                       if issue.kind == "sequence" else
+                       "Reconnect the flagged section to the supported model. Patch the loose group or its mating support.")
+        if issue.kind in {"joint", "fit", "technic"}:
+            instruction = "Seat the reported joint. Check the mating parts, positions and connector axes."
+        lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
+        if self._connectors:
+            part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
+            lines.extend(filter(None, (self._connectors.seat_description(part) for part in part_ids)))
+        return "\n".join(lines)
+
+    def section_anchors(self, section: str) -> str:
+        if not section or self._report is None or self._build is None:
+            return ""
+        parts = self._build.placements
+        anchors = []
+        for a, b, kind in self._report.section_contacts:
+            left, right = parts[a], parts[b]
+            if section in (left.module, right.module):
+                anchors.append(f"{kind}: {left.part} in {left.module} at {left.position} to "
+                               f"{right.part} in {right.module} at {right.position}")
+            if len(anchors) == 6:
+                break
+        return "Measured attachment examples (part origins in LDU): " + "; ".join(anchors) if anchors else ""
+
+    def edit_views(self, baseline: Path, bounds: tuple, views: tuple[str, ...] = ("front-right", "front-left")) -> list[dict]:
+        pictures = []
+        for label, model in (("Before", baseline), ("After", self._session.path(MODEL_FILE))):
+            stem = self._session.unique_file("renders", "comparison", "").name
+            rendered = self._renderer.render(model, self._session.path("renders"), views, bounds, prefix=stem)
+            pictures.append({"type": "text", "text": label})
+            pictures.extend(self._session.image_block(view.path) for view in rendered)
+        return pictures
+
     # ----- publishing ----------------------------------------------------
 
     def _restore(self) -> None:
@@ -439,13 +521,16 @@ class Toolbox:
                 self._build, self._report = self._checked(outcome.build)
 
     def _tool_finish(self, arguments: dict) -> ToolOutput:
+        return self.finish(arguments, require_render=True)
+
+    def finish(self, arguments: dict, *, require_render: bool) -> ToolOutput:
         title = " ".join(_text(arguments, "title", limit=120).split())
         summary = _text(arguments, "summary", limit=4000).strip()
         built = self._current_build()
         self._restore()
         if self._build is None or self._report is None or not self._report.ok:
             raise ToolError("The build report still has errors. Fix every error, rebuild, then finish.")
-        if self._session.meta.get("rendered_revision") != built["revision"]:
+        if require_render and self._session.meta.get("rendered_revision") != built["revision"]:
             raise ToolError(f"Revision {built['revision']} has not been rendered. Render it, review the "
                             "pictures, then finish.")
         return self.publish(title, summary)
@@ -473,15 +558,24 @@ class Toolbox:
                      status="draft", script=script, revision=revision)
         return True
 
-    def save_rejected(self, reason: str) -> str | None:
-        """Keep the latest build when no revision passed the checks.
-
-        It is not published: the files go to ``rejected/`` with the failed checks beside them, so
-        the customer can still open the model and see what has to be repaired.
-        """
+    def save_rejected(self, reason: str, *, unverified_design: bool = False) -> str | None:
+        """Archive viewable geometry and the reason physical or requested-edit verification failed."""
         session = self._session
-        self._restore()
-        if self._build is None or self._report is None or self._report.ok:
+        edit = session.meta["settings"].get("verify_edit")
+        last_model = session.meta.get("last_edit_model_revision")
+        if edit and last_model and last_model != session.meta["revision"]:
+            # The final script failed or produced no pieces. Recover the latest viewable edit.
+            source = session.path(f"scripts/{last_model:03d}.py").read_text(encoding="utf-8")
+            outcome = self._runner.run(source)
+            if outcome.build is None:
+                return None
+            self._build, self._report = self._checked(outcome.build)
+            reason += f" Showing the last viewable model from revision {last_model}."
+        else:
+            self._restore()
+        if self._build is None or self._report is None or (self._report.ok and not (edit or unverified_design)):
+            return None
+        if edit and not self._build.placements:
             return None
         target = session.path(REJECTED_DIR)
         target.mkdir(parents=True, exist_ok=True)

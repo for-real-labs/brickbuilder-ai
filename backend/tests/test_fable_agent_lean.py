@@ -7,6 +7,7 @@ from fable_agent.app import METHODS, Options, Workbench, continue_build, start_b
 from fable_agent.lean import LEAN_TOOLS
 from fable_agent.catalog import PartEntry
 from fable_agent.prompts import lean_system_prompt, part_facts, system_prompt
+from fable_agent.recipes import RECIPE_GUIDANCE, recipe_search
 from fable_agent.provider import AnthropicClient, Budget, BudgetExhausted, ModelReply
 from fable_agent.session import Session
 from PIL import Image
@@ -275,3 +276,443 @@ def test_a_build_can_start_from_an_existing_script_to_change_it(tmp_path, method
         assert "Current build script (revision 1)" in state_text(client.requests[0])
         assert "before your change" in state_text(client.requests[0]) and len(pictures(client.requests[0])) == 3
     assert Session.load(tmp_path / "run").meta["revision"] == 2
+
+
+def run_edit(tmp_path, prompt, replies, rounds, script=CABIN):
+    world = World(tmp_path / "world")
+    client = FakeClient(replies)
+    opts = Options(max_parts=500, method="lean-v2", verify_edit=True, max_steps=rounds)
+    result = start_build(prompt, tmp_path / "run", opts, client=client,
+                         workbench=bench(world), script=script)
+    return result, client
+
+
+def test_identical_edit_is_saved_only_as_unverified(tmp_path):
+    rebuilt = reply(tool_use("build", code="# renamed only\n" + CABIN, notes="Edited"))
+    finish = reply(tool_use("finish", title="Renamed", summary="Done"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [rebuilt, finish], 2)
+    assert result.status == "failed" and result.published is None
+    assert "matches the starting model" in result.reason
+    assert len(client.requests) == 2 and result.rejected == "rejected"
+
+
+def test_pip_accepts_a_clean_changed_edit_without_a_model_reviewer(tmp_path):
+    recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
+    finish = reply(tool_use("finish", title="Cabin", summary="Changed the wall color"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [recolor, finish], 2)
+
+    assert result.status == "published"
+    assert result.published["summary"] == "Changed the wall color"
+    assert len(client.requests) == 2
+
+
+def test_pip_delivers_a_clean_changed_edit_at_the_round_limit(tmp_path):
+    taller = reply(tool_use("build", code=CABIN.replace("range(2)", "range(3)"), notes="Taller walls"))
+    result, client = run_edit(tmp_path, "Make the walls taller", [taller], 1)
+
+    assert result.status == "published"
+    assert result.reason == "passed build checks at round limit"
+    assert len(client.requests) == 1
+
+
+def test_pip_still_blocks_a_changed_edit_with_a_physical_error(tmp_path):
+    broken = reply(tool_use("build", code=CABIN + '\nplace("3005", 4, 0, 99, 0)', notes="Edited"))
+    finish = reply(tool_use("finish", title="Cabin", summary="Edited"))
+    result, client = run_edit(tmp_path, "Change the cabin", [broken, finish], 2)
+
+    assert result.status == "failed"
+    assert result.published is None and result.rejected == "rejected"
+    report = json.loads((tmp_path / "run" / result.rejected / "verification.json").read_text())
+    assert "floating" in {error["kind"] for error in report["errors"]}
+    assert len(client.requests) == 2
+
+
+def test_pip_can_deliver_a_clean_edit_when_preview_rendering_fails(tmp_path, monkeypatch):
+    from fable_agent.render import RenderError
+
+    def fail_render(*args, **kwargs):
+        raise RenderError("preview unavailable")
+
+    monkeypatch.setattr(FakeRenderer, "render", fail_render)
+    recolor = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red"), notes="Red walls"))
+    finish = reply(tool_use("finish", title="Cabin", summary="Changed the wall color"))
+    result, client = run_edit(tmp_path, "Make the walls red", [recolor, finish], 2)
+
+    assert result.status == "published"
+    assert len(client.requests) == 2
+
+
+def test_edit_comparison_ignores_export_order_metadata_and_number_format(tmp_path):
+    from fable_agent.edit_review import EditDelta, placements
+
+    part = "1 4 10 0 20 1 0 0 0 1 0 0 0 1 3005.dat"
+    second = part.replace("3005.dat", "3024.dat")
+    before, after = tmp_path / "before.ldr", tmp_path / "after.ldr"
+    before.write_text(f"0 Roof\n{part}\n{second}\n{part}")
+    after.write_text(f"0 New title\n{part}\n0 STEP\n{part.replace('10 ', '10.0 ')}\n{second}")
+    original = placements(before)
+    assert original == placements(after)
+    after.write_text(f"{part}\n{second}")
+    change = EditDelta.compare(original, placements(after))
+    assert change.geometry_changed() and change.removed.total() == 1
+
+
+def test_edit_cannot_publish_a_return_to_the_visible_source(tmp_path):
+    world = World(tmp_path / "world")
+    one_part = "place_ldu('3005', 4, (0,0,0), (1,0,0,0,1,0,0,0,1))"
+    client = FakeClient([reply(tool_use("build", code=one_part, notes="Red"))])
+    baseline = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat"
+    result = start_build("Change the color", tmp_path / "run",
+                         Options(method="lean-v2", max_steps=1, verify_edit=True), client=client,
+                         workbench=bench(world), script=one_part.replace(", 4,", ", 2,"), edit_source=baseline)
+    assert result.status == "failed" and result.published is None
+    assert "matches the starting model" in result.reason
+
+
+def test_two_lookups_require_a_model_action_even_early_and_alert_at_real_exhaustion(tmp_path):
+    world = World(tmp_path / "world")
+    lookup = reply(tool_use("look_up", search="plate"))
+    client = FakeClient([lookup, lookup, reply(tool_use("build", code=CABIN)), lookup])
+    events = []
+    result = start_build("Build a tower", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=4),
+                         workbench=bench(world), client=client, on_event=lambda kind, data: events.append((kind, data)))
+    assert result.reason == "round limit reached"
+    assert "consecutive rounds" not in state_text(client.requests[1])
+    assert "consecutive rounds" in state_text(client.requests[2])
+    assert ["look_up" in {tool["name"] for tool in request["tools"]} for request in client.requests] == [
+        True, True, False, True]
+    alerts = [data for kind, data in events if kind == "round_limit"]
+    assert len(alerts) == 1 and alerts[0]["rounds"] == 4 and alerts[0]["actions"] == {"look_up": 3, "build": 1}
+
+
+def test_section_rebuild_nudge_keeps_the_original_measured_attachments():
+    from unittest.mock import Mock
+    from fable_agent.recovery import PipRecovery
+
+    tools = Mock()
+    tools.repair_progress.side_effect = [("floating", 3, "roof"), ("floating", 2, "roof"),
+                                         ("floating", 2, "roof"), ("sequence", 1, "roof"), ("", 0, "")]
+    tools.section_anchors.return_value = "Measured stud between the roof and wall at the corner"
+    recovery = PipRecovery(tools)
+    for _ in range(2):
+        recovery.record("patch", False)
+    assert recovery.guidance(6) == []
+    recovery.record("patch", False)
+    assert "insertion direction" in recovery.guidance(7)[0]
+    assert recovery.guidance(7)[1] == tools.section_anchors.return_value
+    recovery.record("patch", False)
+    assert recovery.guidance(8) == [tools.section_anchors.return_value]
+    recovery.record("patch", False)
+    assert recovery.guidance(9) == []
+
+
+def test_pip_oversized_part_lookup_keeps_the_first_batch(tmp_path):
+    client = FakeClient([reply(tool_use("look_up", parts=["3005"] * 13)), reply(tool_use("build", code=CABIN))])
+    world = World(tmp_path / "world")
+    start_build("Build a cabin", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=2),
+                client=client, workbench=bench(world))
+    assert "Inspected the first 12" in state_text(client.requests[1])
+
+
+@pytest.mark.parametrize("load_source", [False, True])
+def test_pip_sends_a_floating_group_directly_to_a_local_patch(tmp_path, load_source):
+    world = World(tmp_path / "world")
+    source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("cable")\nplace("3005", 4, 0, 9, 0)'
+
+    def move(height, new):
+        return reply(tool_use("patch", edits=[{"old": f", {height}, 0)", "new": f", {new}, 0)"}]))
+
+    replies = [] if load_source else [reply(tool_use("build", code=source))]
+    client = FakeClient([*replies, move(8, 7), reply(tool_use("look_up", parts=["3005"])),
+                         move(9, 3), reply(tool_use("finish", title="Bridge", summary="Mounted the cable"))])
+    result = start_build("Connect the cable", tmp_path / "run", Options(method="lean-v2", pip_recovery=True),
+                         workbench=bench(world), script=source if load_source else None, client=client)
+    assert result.status == "published"
+    first, retry, second, clean = client.requests[len(replies):]
+    for request in (first, second):
+        assert [tool["name"] for tool in request["tools"]] == ["patch"]
+        assert "#1 3005 in cable at" in state_text(request)
+    assert any(tool["name"] == "look_up" for tool in retry["tools"])
+    assert any(tool["name"] == "finish" for tool in clean["tools"])
+    assert "Use this round only to repair" not in state_text(clean)
+
+
+def test_piece_limit_does_not_hide_disconnected_section(tmp_path):
+    world = World(tmp_path / "world")
+    bench = Workbench.open({**world.settings(), "max_parts": 1}, runner=InlineRunner(world), renderer=FakeRenderer())
+    source = 'place("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 12, 0)'
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": ", 12, 0)", "new": ", 3, 0)"}]))])
+    start_build("Repair the bridge", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1),
+                workbench=bench, script=source, client=client)
+    request = client.requests[0]
+    assert "exceeds the limit" in state_text(request)
+    assert "#1 3005 in hanger at" in state_text(request)
+    assert [tool["name"] for tool in request["tools"]] == ["patch"]
+
+
+def test_assembly_order_finding_gives_pip_the_unplaced_part(tmp_path, monkeypatch):
+    from fable_agent.sequence import NoSequence, SequencePlanner
+
+    def blocked(*args, **kwargs):
+        raise NoSequence("No connected order seats the remaining studded faces", (1,))
+
+    monkeypatch.setattr(SequencePlanner, "plan", blocked)
+    world = World(tmp_path / "world", assembly=True)
+    script = 'place("3005", 4, 0, 0, 0)\nmodule("clip")\nplace("3005", 4, 0, 3, 0)'
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": '"clip"', "new": '"cable clip"'}]))])
+    start_build("Repair the mounting order", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1),
+                workbench=bench(world), script=script, client=client)
+    request = client.requests[0]
+    assert [tool["name"] for tool in request["tools"]] == ["patch"]
+    assert "Check insertion direction" in state_text(request)
+    assert "#1 3005 in clip at" in state_text(request)
+
+
+
+def test_failed_last_patch_keeps_the_last_viewable_edit_in_the_draft(tmp_path):
+    taller = reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}]))
+    invalid = reply(tool_use("build", code="this is invalid python ("))
+    result, _ = run_edit(tmp_path, "Add a course", [taller, invalid], 2)
+    assert result.status == "failed" and result.rejected and result.published is None
+    archive = tmp_path / "run" / result.rejected
+    report = json.loads((archive / "verification.json").read_text())
+    assert report["passed"] is False and "revision 2" in report["stopped"]
+    assert sum(line.startswith("1 ") for line in (archive / "model.ldr").read_text().splitlines()) == report["parts"]
+    assert report["parts"] > 0
+
+
+def test_first_changed_section_has_one_matched_detail_before_the_next_action(tmp_path):
+    taller = reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}]))
+    lookup = reply(tool_use("look_up", parts=["3005"]))
+    finish = reply(tool_use("finish", title="Cabin", summary="Raised the walls"))
+    result, client = run_edit(tmp_path, "Redesign the repeated wall sections", [taller, lookup, finish], 3)
+    assert result.status == "published"
+    first, trial, following = client.requests
+    assert "trial one representative unit" in state_text(first)
+    assert "require_joints(*chain)" in state_text(first)
+    assert "counts by region" in state_text(first)
+    assert "tested fit, measured result" in state_text(first)
+    assert [len(pictures(request)) for request in (first, trial, following)] == [3, 5, 3]
+    assert "before and after detail" in state_text(trial)
+    assert "before and after detail" not in state_text(following)
+
+
+def test_measured_connectors_reach_part_lookup_and_the_next_local_repair(tmp_path):
+    from unittest.mock import Mock
+
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    facts = "3005 connector locations (part-local LDU): clip at (0, 8, 0), axis (0, 0, 1)"
+    workbench.connectors = Mock()
+    workbench.connectors.seat_description.return_value = facts
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 9, 0)'
+    client = FakeClient([reply(tool_use("look_up", parts=["3005"])), reply(tool_use("build", code=source)),
+                         reply(tool_use("patch", edits=[{"old": ", 9, 0)", "new": ", 3, 0)"}]))])
+    start_build("Build a mounted part", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=3),
+                workbench=workbench, client=client)
+    assert facts in state_text(client.requests[1])
+    assert facts in state_text(client.requests[2]).split("Parts you looked up:")[0]
+
+
+def routed_clients(monkeypatch, sol_replies, astra_replies):
+    from dataclasses import replace
+    from fable_agent import app as agent_app
+    from fable_agent.pip_routing import ASTRA, SOL
+
+    sol = FakeClient([replace(r, model=SOL) for r in sol_replies])
+    astra = FakeClient([replace(r, model=ASTRA) for r in astra_replies])
+    sol.model, astra.model = SOL, ASTRA
+    monkeypatch.setattr(agent_app, "_client", lambda options, model, effort: {SOL: sol, ASTRA: astra}[model])
+    return sol, astra
+
+
+def move_joint(action, old, new):
+    return reply(tool_use(action, edits=[{"old": f", {old}, 0)", "new": f", {new}, 0)"}],
+                          notes="Mount the hanger on the open deck stud, then mirror it."))
+
+
+@pytest.mark.parametrize("mode", ["handoff", "finish"])
+def test_same_joint_after_two_targeted_sol_patches_escalates_and_passes_the_build_checks(tmp_path, monkeypatch, mode):
+    from fable_agent.pip_routing import ASTRA, SOL
+    source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 10, 0)'
+    finish = reply(tool_use("finish", title="Bridge", summary="Installed hanger"))
+    sol_actions = [reply(tool_use("build", code=source)), move_joint("patch", 10, 11), move_joint("patch", 11, 10)]
+    if mode == "handoff":
+        sol, astra = routed_clients(monkeypatch, [*sol_actions, finish], [move_joint("install_section", 10, 3)])
+    else:
+        sol, astra = routed_clients(monkeypatch, sol_actions, [move_joint("patch", 10, 3), finish])
+    result = start_build("A bridge with a hanger", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing=mode),
+                         workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published" and result.steps == 5
+    assert [tool["name"] for tool in sol.requests[1]["tools"]] == ["patch"]
+    assert "#1 3005 in hanger at" in state_text(astra.requests[0])
+    if mode == "handoff":
+        assert "Installed section and instructions from Astra" in state_text(sol.requests[-1])
+    usage = Session.load(tmp_path / "run").meta["usage"]
+    assert [u["model"] for u in usage] == [SOL, SOL, SOL, ASTRA, SOL if mode == "handoff" else ASTRA]
+    assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in usage)
+
+
+def test_easy_joint_repair_uses_only_sol(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 10, 0)'
+    sol, astra = routed_clients(monkeypatch, [reply(tool_use("build", code=source)), move_joint("patch", 10, 3),
+                                              reply(tool_use("finish", title="Bridge", summary="Connected"))], [])
+    result = start_build("Build a bridge", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff"),
+                         workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published" and len(sol.requests) == 3 and not astra.requests
+
+
+def test_user_rejection_requires_astra_to_install_changed_geometry_before_handoff(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 3, 0)'
+    ask = reply(tool_use("request_redesign", section="Replace the tower on the existing stud"))
+    remove = reply(tool_use("install_section", edits=[{"old": '\nplace("3005", 4, 0, 3, 0)', "new": ""}],
+                            notes="Ready"))
+    install = reply(tool_use("install_section", edits=[{"old": source.splitlines()[0],
+                            "new": source + '\nplace("3005", 4, 0, 6, 0)'}], notes="New three-course tower"))
+    finish = reply(tool_use("finish", title="Tower", summary="Rebuilt"))
+    sol, astra = routed_clients(monkeypatch, [ask, finish], [remove, install])
+    result = start_build("I dislike the tower. Use a different construction.", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff", verify_edit=True),
+                         workbench=bench(World(tmp_path / "world")), script=source)
+    assert result.status == "published" and len(astra.requests) == 2
+    assert "Astra still owns" in state_text(astra.requests[1])
+    assert "New three-course tower" in state_text(sol.requests[1])
+
+
+def test_followup_routes_rejected_section_against_the_selected_revision(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+    source = 'place("3005", 4, 0, 0, 0)'
+    taller = source + '\nplace("3005", 4, 0, 3, 0)'
+    finish = reply(tool_use("finish", title="Tower", summary="Finished"))
+    sol, astra = routed_clients(monkeypatch, [
+        reply(tool_use("build", code=source)), finish, reply(tool_use("request_redesign", section="Tower")),
+        finish,
+    ], [reply(tool_use("install_section", edits=[{"old": source, "new": taller}], notes="Second course on top"))])
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, pip_routing="handoff")
+    folder = tmp_path / "run"
+    workbench = bench(World(tmp_path / "world"))
+    assert start_build("A tower", folder, options, workbench=workbench).status == "published"
+    selected = (folder / "model.ldr").read_bytes()
+    result = continue_build("I dislike the short tower. Rebuild it.", folder, options, workbench=workbench)
+    assert result.status == "published" and len(astra.requests) == 1
+    assert (folder / "edit-source.ldr").read_bytes() == selected != (folder / "model.ldr").read_bytes()
+
+
+def test_pip_can_retrieve_the_pinned_hanger_recipe(tmp_path):
+    lookup = reply(tool_use("look_up", search="pinned hanger recipe"))
+    build = reply(tool_use("build", code=CABIN))
+    options = Options(method="lean-v2", pip_recovery=True, max_steps=2)
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    client = FakeClient([lookup, build])
+    directory = tmp_path / "run"
+    start_build("Attach the bridge rods to the cables.", directory, options, client=client, workbench=workbench)
+    assert RECIPE_GUIDANCE in client.requests[0]["system"]
+    assert "pinned hanger recipe" not in client.requests[0]["system"]
+    assert "def pinned_hanger(" in state_text(client.requests[0])
+    assert "def pinned_hanger(" in state_text(client.requests[1])
+    assert "require_joints(*chain)" in state_text(client.requests[1])
+
+    targeted = FakeClient([reply(tool_use("finish", title="Bridge", summary="Edited the requested part."))])
+    change = "Repair the bridge hangers, but keep my custom deck anchors."
+    continue_build(change, directory, options, client=targeted, workbench=workbench)
+    assert "def pinned_hanger(" in state_text(targeted.requests[0])
+    assert "current user request takes priority" in state_text(targeted.requests[0])
+    assert any(change in block.get("text", "") for block in targeted.requests[0]["messages"][0]["content"])
+
+    edit = FakeClient([reply(tool_use("finish", title="Bridge", summary="Changed color."))])
+    continue_build("Paint the bridge towers blue.", directory, options, client=edit, workbench=workbench)
+    assert "Suggested recipe" not in state_text(edit.requests[0])
+    assert "def pinned_hanger(" not in state_text(edit.requests[0])
+
+
+@pytest.mark.parametrize(("query", "source", "matches"), [
+    ("The rods stop short of the cables.", "0 // Main suspension cables", True),
+    ("Build a suspension bridge.", "", True),
+    ("The rods are loose.", "0 Crane", False),
+    ("Paint the vertical rods yellow.", "0 Suspension bridge", False),
+    ("Paint the loose rods red.", "0 Suspension bridge", False),
+    ("Paint the deck red and connect the loose rods.", "0 Suspension bridge", True),
+    ("Change the towers.", "0 Suspension bridge", False),
+])
+def test_hanger_recipe_matches_current_work(query, source, matches):
+    assert bool(recipe_search(query, source, "")[0]) == matches
+
+
+def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_path, monkeypatch):
+    from fable_agent import recipes
+
+    directory = tmp_path / "recipes"
+    directory.mkdir()
+    for stem, description in [("upright", "Support a vertical rod."),
+                              ("second_fitting", "Join a rod to a cable."),
+                              ("canopy", "Build a leafy treetop.")]:
+        (directory / f"{stem}.py").write_text(f'"""{description}"""\n# {stem} construction\n')
+    # These would fail discovery if imported or treated as public recipes.
+    (directory / "__init__.py").write_text("raise RuntimeError()")
+    (directory / "_utility.py").write_text("raise RuntimeError()")
+    monkeypatch.setattr(recipes, "CATALOG", recipes.discover_recipes(directory))
+
+    def score(query, questions, key, *, timeout):
+        assert "Reconnect the uprights" in query and "Existing model: Golden Gate Bridge" in query and key == "test"
+        scores = {"Support a vertical rod.": 0.8, "Join a rod to a cable.": 0.9, "Build a leafy treetop.": 0.1}
+        assert len(questions) == len(scores)
+        return [scores[q["instructions"][-1]] for q in questions.values()], 200
+
+    monkeypatch.setattr(recipes, "jev_scores", score)
+    workbench = bench(World(tmp_path / "world"))
+    client = FakeClient([reply(tool_use("build", code=CABIN)), reply(tool_use("finish", title="Test", summary="Test"))])
+    result = start_build("Reconnect the uprights", tmp_path / "run", Options(
+        method="lean-v2", pip_recovery=True, max_steps=2, jev_key="test", recipe_model_name="Golden Gate Bridge"),
+        client=client, workbench=workbench)
+    meta = Session.load(tmp_path / "run").meta
+    assert meta["recipe_search"]["recipes"] == ["second fitting recipe", "upright recipe"]
+    prompt = state_text(client.requests[0])
+    assert "# second_fitting construction" in prompt and "# upright construction" in prompt
+    assert "# canopy construction" not in prompt
+    assert len([u for u in meta["usage"] if u.get("purpose") == "recipe search"]) == 1
+    assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in meta["usage"])
+
+
+def test_semantic_recipe_search_falls_back_on_service_failure(monkeypatch):
+    from fable_agent import recipes
+
+    def unavailable(*args, **kwargs):
+        raise recipes.JevUnavailable("timeout")
+
+    monkeypatch.setattr(recipes, "jev_scores", unavailable)
+    assert recipe_search("Connect the rods", "0 Suspension bridge", "test") == (["pinned hanger recipe"], "local", 0)
+
+
+def test_recipe_search_uses_local_match_at_zero_budget(monkeypatch):
+    from fable_agent import recipes
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Search dispatched with an exhausted budget")
+
+    monkeypatch.setattr(recipes, "jev_scores", unexpected)
+    assert recipe_search("Connect the rods", "0 Suspension bridge", "test", remaining=Decimal(0)) == (
+        ["pinned hanger recipe"], "local", 0)
+
+
+@pytest.mark.parametrize("content", ["# A comment alone", '"""   """'])
+def test_recipe_missing_description_names_the_file(tmp_path, content):
+    from fable_agent import recipes
+
+    (tmp_path / "hinged_jaw.py").write_text(content)
+    with pytest.raises(ValueError, match=r"hinged_jaw\.py needs a module docstring"):
+        recipes.discover_recipes(tmp_path)
+
+
+def test_discovery_reads_worked_code_without_executing_it(tmp_path):
+    from fable_agent import recipes
+
+    code = '''"""Support a hinged jaw."""\nraise RuntimeError("recipe code ran during discovery")'''
+    (tmp_path / "hinged_jaw.py").write_text(code)
+    recipe = recipes.discover_recipes(tmp_path)["hinged jaw recipe"]
+    assert recipe.description == "Support a hinged jaw."
+    assert recipe.code == code
