@@ -63,6 +63,7 @@ jobs:
         run: >-
           uv run --group dev pytest -q tests/test_fable_assembly.py tests/test_fable_connectors.py tests/test_pip_recipe_targets.py
           tests/test_fable_helpers_real.py::test_truck_instructions_install_both_axle_bricks_before_the_wheels
+          tests/test_fable_helpers_real.py::test_waterline_hull_keeps_fine_markings_on_both_faces_under_budget
           tests/test_fable_helpers_real.py::test_truck_tyres_clear_the_deck_and_still_fit_the_axle
           tests/test_fable_helpers_real.py::test_every_helper_can_be_built_in_small_connected_steps
 

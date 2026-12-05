@@ -338,3 +338,27 @@ assert len(ids) == 7
     report = strict.checker.check(result.build)
     assert report.ok, report.errors
     assert "6 of 6 required joints have measured seats." in report.notes
+
+
+def test_waterline_hull_keeps_fine_markings_on_both_faces_under_budget(strict):
+    from fable_agent.recipes import recipe_code
+
+    script = recipe_code("waterline hull recipe") + """
+def stripe(station, side, level):
+    column = station-6 if side == -1 else 16-station
+    return 'White' if column == level//2 else 'Red'
+deck_top = waterline_hull(0, 0, 0, [2, 3] + [4]*16 + [3, 2, 1, 0],
+                         3, 'Red', 'Black', 'Dark_Bluish_Grey', stripe)
+assert deck_top == 13
+"""
+    result = strict.runner.run(script)
+    assert result.build is not None, result.error
+    report = strict.checker.check(result.build)
+    assert report.ok, report.errors
+    assert report.plan
+    assert len(result.build.placements) <= 200
+    white = [p.position for p in result.build.placements if p.color == 15]
+    port = sorted((x, y) for x, y, z in white if z < 0)
+    starboard = sorted((23*20-x, y) for x, y, z in white if z > 0)
+    assert len(port) >= 5
+    assert port == starboard
