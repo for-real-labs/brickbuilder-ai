@@ -701,6 +701,7 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
         reply(tool_use("build", "c4", code=one, notes="Use the single red brick")),
         reply(tool_use("finish", "c5", title="Brick", summary="One red brick")),
     ])
+    client.model = FABLE_AGENTS[PIP_AGENT].model
     monkeypatch.setattr(fable_app, "_client", lambda *_: client)
     storage, publish = web_storage(monkeypatch)
     request = nova.NovaToBricksRequest(prompt="Build a tower", max_parts=100, parts_inventory={
@@ -916,6 +917,7 @@ def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_
 def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch, db):
     world = World(tmp_path / "world")
     client = FakeClient([reply(tool_use("finish", title="Duplicate", summary="Done"))])
+    client.model = FABLE_AGENTS[PIP_AGENT].model
     def start_build(prompt, folder, options, **kwargs):
         options = replace(options, max_steps=1)
         bench = fable_app.Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
@@ -1084,3 +1086,19 @@ def test_validation_rejects_changes_to_unaffected_sections():
         validate_preserved_sections(model, "", set())
     with pytest.raises(ValueError, match="outside the reported sections"):
         validate_preserved_sections(model, model.replace("1 4 ", "1 2 "), {"Mast"})
+
+
+@pytest.mark.parametrize(("script", "validation"), [(None, False), ("source", False), ("source", True)])
+def test_pip_run_budget_and_validation_recipe_query(monkeypatch, script, validation):
+    findings = "Repair the draft.\n- floating: #3 feather"
+
+    def start_build(prompt, run_dir, options, **kwargs):
+        assert options.budget_usd == 0.40
+        assert options.recipe_query == (findings if validation else None)
+        assert options.verify_edit == bool(script and not validation)
+        raise ValueError("stop before any model call")
+
+    monkeypatch.setattr(fable, "start_build", start_build)
+    with pytest.raises(ValueError, match="stop before"):
+        fable._run(findings, FABLE_AGENTS[PIP_AGENT], 300, None, script, "key", None,
+                   example_query="Validate and repair this model", pip_run=True, validation=validation)

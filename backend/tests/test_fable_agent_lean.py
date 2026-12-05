@@ -821,3 +821,104 @@ def test_invalid_target_names_its_file(tmp_path):
     (tmp_path / "braces.target.json").write_text('{"aliases": "supports"}')
     with pytest.raises(ValueError, match=r"braces\.target\.json"):
         recipes.discover_recipes(tmp_path)
+
+
+@pytest.mark.parametrize(("brief", "source", "expected"), [
+    ("Build a character diorama with detailed costumes", "", "sculpted diorama figures recipe"),
+    ("The figures are too simplified", "0 // Swept silver hair", "sculpted diorama figures recipe"),
+    ("слишком упрощенно", "0 // Swept silver hair", "sculpted diorama figures recipe"),
+    ("Repair the floating feather tips", "0 // Character wing", "attached diorama details recipe"),
+    ("Paint the floating hair yellow", "0 // Character figure", None),
+    ("Repair the floating river banks", "0 // Bridge landscape", None),
+])
+def test_diorama_recipe_local_lookup(brief, source, expected):
+    names, engine, _ = recipe_search(brief, source, "")
+    assert engine == "local"
+    assert names == ([expected] if expected else [])
+
+
+def test_validation_uses_findings_for_recipe_lookup_and_reseats_loose_details(tmp_path, monkeypatch):
+    from fable_agent import recipes
+    world = World(tmp_path / "world")
+    workbench = Workbench.open({**world.settings(), "assembly_rules": True},
+                                runner=InlineRunner(world), renderer=FakeRenderer())
+    script = """module("Plinth")
+place("3020", 0, 0, 0, 0)
+module("Decorative feathers")
+place("3024", 4, 1, 2, 0)
+"""
+    source = "0 Diorama\n0 // Plinth\n0 // Decorative feathers"
+    findings = "Repair the selected draft.\n- floating: Feather detail sits one plate above its mount."
+
+    def rank(query, questions, key, *, timeout):
+        assert "floating" in query and "Decorative feathers" in query
+        assert "Validate and repair this model" not in query
+        return [float("floating decorative groups" in item["instructions"][-1])
+                for item in questions.values()], 100
+
+    monkeypatch.setattr(recipes, "jev_scores", rank)
+    client = FakeClient([reply(tool_use("finish", title="Diorama", summary="Attached feather."))])
+    directory = tmp_path / "validation"
+    options = Options(method="lean-v2", pip_recovery=True, jev_key="test",
+                      example_query="Validate and repair this model", recipe_query=findings,
+                      validation_sections=frozenset({"Plinth"}))
+    result = start_build(findings, directory, options, client=client, workbench=workbench,
+                         script=script, edit_source=source)
+    assert result.status == "published"
+    session = Session.load(directory)
+    assert session.meta["recipe_search"]["recipes"] == ["attached diorama details recipe"]
+    assert session.meta["reseated_draft_parts"] == 1
+    assert "def arc_seat" in state_text(client.requests[0])
+    assert "Feather detail sits one plate above its mount" not in state_text(client.requests[0])
+    assert len(pictures(client.requests[0])) == 1
+    repaired = workbench.runner.run(session.script).build
+    original = workbench.runner.run(script).build
+    assert repaired.placements[0] == original.placements[0]
+    assert repaired.placements[1].position[1] == -16
+
+
+def test_draft_refit_does_not_move_preserved_parts(tmp_path):
+    from fable_agent.detail_seating import seat_draft_details
+    world = World(tmp_path / "world")
+    workbench = Workbench.open({**world.settings(), "assembly_rules": True},
+                                runner=InlineRunner(world), renderer=FakeRenderer())
+    build = workbench.runner.run('module("Base")\nplace("3020", 0, 0, 0, 0)\n'
+                                  'module("Feathers")\nplace("3024", 4, 1, 2, 0)').build
+    report = workbench.checker.check(build)
+    assert [issue.kind for issue in report.errors] == ["floating"]
+    assert seat_draft_details(build, report, workbench.checker, workbench.shapes, {"Feathers"}) is None
+
+
+def test_photo_only_build_searches_recipe_catalogue_with_caption(tmp_path):
+    picture = tmp_path / "photo.png"
+    Image.new("RGB", (12, 12)).save(picture)
+    client = FakeClient([
+        reply({"type": "text", "text": "Two brick-built figures in a diorama with sculpted hair"}),
+        reply(tool_use("build", code=CABIN)),
+        reply(tool_use("finish", title="Figures", summary="A diorama.")),
+    ])
+    directory = tmp_path / "build"
+    options = Options(method="lean-v2", pip_recovery=True, example_query="", image_example_query=True, jev_key="")
+    result = start_build("Build from the reference image", directory, options, reference=picture,
+                         client=client, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published"
+    assert len(client.requests) == 3
+    assert Session.load(directory).meta["recipe_search"]["recipes"] == ["sculpted diorama figures recipe"]
+    assert "def front_face_detail" in state_text(client.requests[1])
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_edit_budget_stop_uses_same_finish_checks_as_round_limit(tmp_path, changed):
+    client = FakeClient([reply(
+        tool_use("build", code=CABIN.replace("range(2)", "range(3)") if changed else CABIN),
+        usage={"input_tokens": 1000, "output_tokens": 20_000})])
+    result = start_build("Make the walls taller", tmp_path / "run",
+                         Options(method="lean-v2", verify_edit=True, budget_usd=0.95),
+                         client=client, workbench=bench(World(tmp_path / "world")), script=CABIN)
+    assert len(client.requests) == 1
+    if changed:
+        assert result.status == "published"
+        assert result.reason == "passed build checks at AI budget limit"
+    else:
+        assert result.status == "failed"
+        assert "matches the starting model" in result.reason

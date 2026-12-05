@@ -253,7 +253,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
-         recipe_model_name: str = "", validation: bool = False) -> Built:
+         recipe_model_name: str = "", validation: bool = False,
+         validation_sections: frozenset[str] | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -278,6 +279,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
+                          recipe_query=prompt if validation else None, validation_sections=validation_sections,
+                          budget_usd=0.40 if pip_run and variant.model == SOL and not pip_routing else None,
                           jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
                           pip_routing=pip_routing, recipe_model_name=recipe_model_name)
@@ -361,7 +364,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
-                    **({"validation": True} if design and design.validation_prompt else {}))
+                    **({"validation": True, "validation_sections": design.preserved_sections}
+                       if design and design.validation_prompt else {}))
         if design and design.validation_prompt:
             validate_preserved_sections(design.source_ldraw, built.ldraw, design.preserved_sections)
         return built

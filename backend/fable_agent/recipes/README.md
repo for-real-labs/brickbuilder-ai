@@ -8,6 +8,34 @@ Start with a short description someone else can test. For the bridge, a user cal
 | Help choosing a component for a broad edit | `<name>.target.json` beside the recipe, when an existing measurement covers the problem. Pip discovers the matching files at startup. |
 | A new kind of physical evidence | Implement and test the measurement in the physical checker first. For example, verifying that a crane can rotate needs a motion check. Then expose that measurement to catalogue rules and add an example below. |
 
+## How Pip finds recipes
+
+Pip discovers the public Python files in this directory at startup. Each filename
+becomes its catalogue name and the module docstring tells search when to use it.
+
+- A generation searches the user's brief. A photo-only generation also searches
+  a short description of the photo's subject and construction. An edit searches the current request
+  with the selected model's title and section labels.
+- Validation searches the selected draft's archived physical findings with its
+  title and section labels. The builder gets the fresh checker result after
+  loading the geometry. The archived report stays useful for choosing recipes
+  whose repair may already have run during loading.
+- Jev scores the descriptions once per request. Explicit names, matching
+  measurement rules, and local topic and intent matches can work without Jev.
+  The matches and their search usage are recorded in the run's `recipe_search`.
+  Worked code is included in Pip's builder prompt.
+
+| Recipe | Construction |
+| --- | --- |
+| [Cable splice](cable_splice.py) | Join adjacent angled Technic axle runs. |
+| [Pinned hanger](pinned_hanger.py) | Seat a bridge hanger at the deck and cable. |
+| [Attached diorama details](attached_diorama_details.py) | Seat small details and translucent effects on the terrain or figure core. |
+| [Sculpted diorama figures](sculpted_diorama_figures.py) | Add distinguishable silhouettes and surface detail using measured stud mounts. |
+
+Run `pytest -q tests/test_fable_agent_lean.py tests/test_pip_recipe_targets.py` from
+`backend/` to check retrieval and exercise worked examples with the official
+LDraw parts library.
+
 ## Copy a measured fix
 
 The existing measurement finds repeated assemblies attached at one end that miss the other. Copy the [hanger rule](pinned_hanger.target.json) and the [three-file example](../../tests/fixtures/pip_recipe_targets/pinned_hanger/), using your recipe's filename stem for both. For example, a display stand could use this rule.

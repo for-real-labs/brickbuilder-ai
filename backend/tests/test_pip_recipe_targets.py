@@ -57,3 +57,22 @@ def test_measured_recipe_example(stem, bench):
     assert sections and sections[0] == case["expected_section"]
     assert recipes.edit_target([recipe], request, repaired, bench.checker) is None
     assert recipes.edit_target([recipe], case["other_request"], broken, bench.checker) is None
+
+
+@pytest.mark.parametrize(("recipe", "script"), [
+    ("attached diorama details recipe", """
+module('Diorama')
+terrain = place('3020', 0, 0, 0, 0)
+arc_seat(terrain, 3, 1, 0, 4, overhang=True)
+"""),
+    ("sculpted diorama figures recipe", """
+module('Figure')
+front_face_detail(0, 0, 0, 15, 0)
+"""),
+])
+def test_diorama_recipe_example_has_measured_joints(recipe, script, bench):
+    result = bench.runner.run(recipes.recipe_code(recipe) + script)
+    assert result.build, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert result.build.required_joints
