@@ -1,9 +1,13 @@
+import type { DraftValidationStatus } from '../services/getGenerationApi';
 import { ValidateDraft } from './ValidateDraft';
 import React, { useEffect, useId, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import posthog from 'posthog-js';
 
-export function PipDraftNotice({ id, creditsReturned, failure }: { id: string; creditsReturned?: boolean; failure?: string }) {
+export function PipDraftNotice({ id, creditsReturned, validationStatus, validationCreditsReturned }: {
+  id: string; creditsReturned?: boolean; validationStatus?: DraftValidationStatus | null;
+  validationCreditsReturned?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const description = useId();
@@ -31,11 +35,11 @@ export function PipDraftNotice({ id, creditsReturned, failure }: { id: string; c
       Pip had trouble constructing your model.
     </h2>
     <p id={description} className="mt-3 text-sm leading-relaxed text-slate-600">
-      {failure || 'This model failed some checks.'} {creditsReturned && 'Your credits have been returned. '}
+      This model failed some checks. {creditsReturned && !validationStatus && 'Your credits have been returned. '}
       You can keep the model for editing and exporting or restore to a previous edit.
     </p>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-      <ValidateDraft id={id} />
+    <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+      {validationStatus && <ValidateDraft id={id} status={validationStatus} creditsReturned={validationCreditsReturned} />}
       <button type="button" className="landing-action-button" autoFocus onClick={close}>Close</button>
     </div>
   </dialog>;

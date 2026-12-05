@@ -454,15 +454,15 @@ def test_all_parts_edit_cannot_change_basic_mode(monkeypatch):
 
 
 def test_rejected_draft_is_saved_before_failure_without_publication_or_charge(monkeypatch):
-    from src.utils.nova_service import NovaDraftError
+    from src.utils.nova_service import NovaDraftError, NovaInstructionPlanError
     bucket = object()
-    storage = SimpleNamespace(update_status=AsyncMock(),
+    storage = SimpleNamespace(update_status=AsyncMock(), record_failure=AsyncMock(),
         client=SimpleNamespace(storage=SimpleNamespace(from_=lambda name: bucket)))
     class Service:
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         async def run(self, *args, **kwargs):
-            raise NovaDraftError('Download the unverified draft', b'draft archive')
+            raise NovaDraftError('Download the unverified draft', b'draft archive') from NovaInstructionPlanError('Blocked parts')
     charge, upload = AsyncMock(), AsyncMock()
     monkeypatch.setattr(module, 'generation_storage', storage)
     monkeypatch.setattr(module, '_nova_service', lambda *args: Service())
@@ -474,7 +474,7 @@ def test_rejected_draft_is_saved_before_failure_without_publication_or_charge(mo
     upload.assert_awaited_once_with(bucket, path='generation/nova-draft.zip',
                                    file=b'draft archive', content_type='application/zip')
     charge.assert_not_awaited()
-    storage.update_status.assert_awaited_with('generation', 'failed', 'Download the unverified draft')
+    storage.record_failure.assert_awaited_once_with('generation', 'Download the unverified draft', 'Blocked parts')
 
 
 def test_failed_draft_download_checks_owner_and_uses_only_draft_archive(monkeypatch):

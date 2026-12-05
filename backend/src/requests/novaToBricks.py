@@ -303,7 +303,10 @@ async def process_nova_to_bricks_task(generation_id, request, user_info, auth_in
     except Exception as exc:
         logger.exception("Nova generation failed for %s", generation_id)
         message = str(getattr(exc, "detail", None) or exc) or "Nova generation failed"
-        await generation_storage.update_status(generation_id, "failed", message)
+        if isinstance(exc, NovaDraftError) and exc.__cause__:
+            await generation_storage.record_failure(generation_id, message, str(exc.__cause__))
+        else:
+            await generation_storage.update_status(generation_id, "failed", message)
         track_error(error_type=type(exc).__name__, error_message=message, endpoint="/novaToBricks",
                     user_id=user_info.get("user_email", "anonymous"))
         return message

@@ -1,11 +1,11 @@
 import logging
-from typing import Dict, Optional
+from typing import Dict, Literal, Optional
 
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
-from ..utils.database import execute_query
-from ..utils.pip_drafts import VALIDATION_FAILED, is_pip_draft, read_pip_draft
+from ..utils.pip_drafts import (VALIDATION_FAILED, draft_credit_refunded, is_pip_draft, read_pip_draft,
+                               validation_attempt, validation_status)
 from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.building_agents import in_process_agent
@@ -30,6 +30,8 @@ class GetGenerationResponse(BaseModel):
     is_shared_draft: bool = False
     validation_source_id: Optional[str] = None
     credits_returned: bool = False
+    validation_status: Literal["in_progress", "failed", "completed", "cancelled"] | None = None
+    validation_credits_returned: bool = False
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
     input_type: Optional[str] = None
@@ -86,22 +88,24 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
 
         status = generation.get("status", "started")
         pip_draft = is_pip_draft(generation)
+        draft_content = await read_pip_draft(generation_storage, generation) if pip_draft and not generation.get("deleted_at") else None
+        attempt = await validation_attempt(generation_storage, generation) if draft_content else None
+        attempt_status = validation_status(attempt) if attempt else None
         if status != "completed" and not owns_generation(generation, auth_info):
-            if pip_draft and not generation.get("deleted_at"):
-                draft_content = await read_pip_draft(generation_storage, generation)
-                if draft_content:
-                    # Shared viewers receive the model without the owner's inputs, history, or refund details.
-                    return GetGenerationResponse(
-                        generation_id=request.generation_id,
-                        status=status,
-                        endpoint=generation.get("endpoint"),
-                        building_agent=in_process_agent(generation.get("model_used_3d")),
-                        mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
-                        ldr_content=draft_content,
-                        orderable=False,
-                        is_unverified_draft=True,
-                        is_shared_draft=True,
-                    )
+            if draft_content:
+                # Shared viewers receive the draft and public validation status only.
+                return GetGenerationResponse(
+                    generation_id=request.generation_id,
+                    status=status,
+                    endpoint=generation.get("endpoint"),
+                    building_agent=in_process_agent(generation.get("model_used_3d")),
+                    mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
+                    ldr_content=draft_content,
+                    orderable=False,
+                    is_unverified_draft=True,
+                    is_shared_draft=True,
+                    validation_status=attempt_status,
+                )
             require_generation_access(generation, auth_info)
 
         prompt = generation.get("prompt")
@@ -121,11 +125,9 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         # that the generation worker died; durable recovery owns that decision.
 
         previous_id = None
-        if generation.get("version", 1) > 1 and status != "completed":
+        if generation.get("version", 1) > 1 and status != "completed" and not draft_content:
             previous = await generation_storage.get_previous_completed_generation(generation)
             previous_id = previous["id"] if previous else None
-
-        draft_content = await read_pip_draft(generation_storage, generation) if pip_draft else None
 
         # Build response based on status
         response = GetGenerationResponse(
@@ -155,17 +157,18 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             xyzrgb_url=xyzrgb_url,
             problematic_xyzrgb_url=problematic_xyzrgb_url,
             validation_source_id=generation.get("validation_source_id"),
+            validation_status=attempt_status,
             error_message=VALIDATION_FAILED if generation.get("validation_source_id") and status == "failed" else error_message,
             mpd_url=mpd_url,
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )
 
-        if draft_content and generation.get("user_type") == "authenticated" and not generation.get("personal_billing"):
+        if draft_content:
             try:
-                refund = await execute_query(generation_storage.client.table("billing_credit_history")
-                    .select("id").eq("reference", request.generation_id).eq("user_id", generation["user_id"])
-                    .eq("livemode", generation.get("billing_livemode", True)).eq("kind", "refund").limit(1))
-                response.credits_returned = bool(refund.data)
+                response.credits_returned = await draft_credit_refunded(generation_storage, generation)
+                if attempt and attempt_status == "failed" and owns_generation(attempt, auth_info):
+                    response.validation_credits_returned = (response.credits_returned if attempt["id"] == generation["id"]
+                                                            else await draft_credit_refunded(generation_storage, attempt))
             except Exception:
                 logger.warning("Could not verify credit refund for %s", request.generation_id, exc_info=True)
 

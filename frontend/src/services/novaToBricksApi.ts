@@ -7,6 +7,8 @@ import { allPartsAgentEndpoint, DEFAULT_BUILDING_AGENT, isAgentModel, isBuilding
 
 export type { AgentModel, BuildingAgent };
 
+export class DraftValidationConflict extends Error {}
+
 /**
  * What an account may choose: its agents, for an agent with a choice of model those models (default
  * first), and the agents that can read example builds before they start.
@@ -100,6 +102,9 @@ export class NovaToBricksApiService {
   static async validateDraft(id: string): Promise<string> {
     const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, { method: 'POST' });
     const data = await response.json();
+    if (response.status === 409 && data.detail?.validation_status && typeof data.detail.message === 'string') {
+      throw new DraftValidationConflict(data.detail.message);
+    }
     if (!response.ok || !data.generation_id) throw new Error(typeof data.detail === 'string' ? data.detail : 'Unable to start validation.');
     return data.generation_id;
   }
