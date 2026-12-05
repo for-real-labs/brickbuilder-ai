@@ -554,6 +554,22 @@ def test_same_joint_after_two_targeted_sol_patches_escalates_and_passes_the_buil
     assert result.spent_usd == sum(Decimal(u["estimated_cost_usd"]) for u in usage)
 
 
+def test_sol_only_retries_the_same_joint_and_finishes_an_edit(tmp_path, monkeypatch):
+    from fable_agent.pip_routing import SOL
+
+    source = 'module("deck")\nplace("3005", 4, 0, 0, 0)\nmodule("hanger")\nplace("3005", 4, 0, 10, 0)'
+    sol, astra = routed_clients(monkeypatch, [
+        move_joint("patch", 10, 11), move_joint("patch", 11, 10), move_joint("patch", 10, 3),
+        reply(tool_use("finish", title="Bridge", summary="Mounted the hanger")),
+    ], [])
+    result = start_build("Use a different hanger construction", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, verify_edit=True, jev_key=""),
+                         script=source, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published" and len(sol.requests) == 4 and not astra.requests
+    assert all(tool["name"] not in {"install_section", "request_redesign"}
+               for request in sol.requests for tool in request["tools"])
+
+
 def test_easy_joint_repair_uses_only_sol(tmp_path, monkeypatch):
     from fable_agent.pip_routing import SOL
     source = 'place("3005", 4, 0, 0, 0)\nplace("3005", 4, 0, 10, 0)'
