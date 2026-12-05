@@ -940,13 +940,15 @@ def test_review_evidence_is_available_on_the_next_owned_edit(monkeypatch):
     assert design.source_ldraw == "0 Original roof"
 
 
-def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch):
-    monkeypatch.delenv("PIP_ESCALATION_MODE", raising=False)
+@pytest.mark.parametrize(("mode", "expected"), [(None, None), ("off", None), ("handoff", "handoff"), ("finish", "finish")])
+def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch, mode, expected):
+    if mode is None:
+        monkeypatch.delenv("PIP_ESCALATION_MODE", raising=False)
+    else:
+        monkeypatch.setenv("PIP_ESCALATION_MODE", mode)
     variant = FABLE_AGENTS[PIP_AGENT]
     request = nova.NovaToBricksRequest(prompt="Build a cabin", building_agent=PIP_AGENT)
-    assert fable._pip_route(PIP_AGENT, variant, request) == "handoff"
-    monkeypatch.setenv("PIP_ESCALATION_MODE", "finish")
-    assert fable._pip_route(PIP_AGENT, variant, request) == "finish"
+    assert fable._pip_route(PIP_AGENT, variant, request) == expected
     assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"billing_source": "personal"})) is None
     assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"agent_model": variant.model})) is None
     assert fable._pip_route(PIP_AGENT, variant.using("gpt-6.2-astra"), request) is None

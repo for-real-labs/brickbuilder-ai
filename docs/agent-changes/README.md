@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-05 | Pip agent | [Keep hosted repairs on Sol by default](2026-12-05-pip-agent-sol-only-default.md) |
 | 2026-12-04 | Pip agent | [Choose edit targets from measured connections](2026-12-04-pip-agent-measured-edit-targets.md) |
 | 2026-12-04 | Pip agent | [Keep build structure on shared edits](2026-12-04-pip-agent-shared-edits.md) |
 | 2026-12-04 | Pip agent | [Join suspension cable segments](2026-12-04-pip-agent-cable-splices.md) |

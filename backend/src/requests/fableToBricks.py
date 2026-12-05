@@ -237,7 +237,9 @@ def _pip_route(agent_id, variant, request):
     if (agent_id != PIP_AGENT or variant.model != SOL or request.agent_model is not None
             or request.billing_source == "personal"):
         return None
-    mode = os.getenv("PIP_ESCALATION_MODE", "handoff")
+    mode = os.getenv("PIP_ESCALATION_MODE", "off")
+    if mode == "off":
+        return None
     if mode not in ROUTES:
         raise ValueError(f"Invalid PIP_ESCALATION_MODE: {mode}")
     return mode
