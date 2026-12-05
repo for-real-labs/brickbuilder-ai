@@ -1,3 +1,4 @@
+import { ValidateDraft } from '../components/ValidateDraft';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { MfaSettings } from '../components/MfaSettings';
 import { PasskeySettings } from '../components/PasskeySettings';
@@ -283,8 +284,9 @@ export const GenerationCard: React.FC<{
                 Processing...
               </span>
             ) : g.status === 'failed' ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 h-9 text-xs text-red-600">
-                <span>{g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-600">
+                <span>{g.validation_source_id ? g.error_message : g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
+                {g.is_unverified_draft && <ValidateDraft id={g.id} />}
               </div>
             ) : null}
             {canView && (
@@ -365,6 +367,7 @@ export const GenerationCard: React.FC<{
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
+                        {edit.is_unverified_draft && <ValidateDraft id={edit.id} />}
                         {(edit.status === 'completed' || edit.is_unverified_draft) && (
                           <button type="button" onClick={() => navigate(getGeneratedModelPath(edit.id, true), edit.is_fork_source ? { state: { forkHistoryId: g.id } } : undefined)}
                             className={versionActionClass}>

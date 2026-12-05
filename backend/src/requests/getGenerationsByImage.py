@@ -25,6 +25,7 @@ class GenerationInfo(BaseModel):
     user_id: Optional[str] = None
     user_type: Optional[str] = None
     is_fork_source: bool = False
+    validation_source_id: str | None = None
     is_unverified_draft: bool = False
     prompt: str
     name: Optional[str] = None

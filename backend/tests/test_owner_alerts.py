@@ -159,3 +159,27 @@ def test_customer_notice_runs_after_billing_sync_and_webhook_retries_on_delivery
     with pytest.raises(HTTPException) as error:
         asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
     assert error.value.status_code == 500
+
+
+def test_validation_failure_queues_one_specific_email_and_exposes_source_in_list(tmp_path):
+    server = pgserver.get_server(tmp_path / 'postgres', cleanup_mode='delete')
+    try:
+        with psycopg.connect(server.get_uri(), autocommit=True) as db:
+            db.execute('create role authenticated')
+            db.execute('create table generations(id uuid primary key, generation_id uuid, user_id text, user_type text, '
+                       'version int, deleted_at timestamptz, status text, billing_livemode boolean default true)')
+            db.execute('create view latest_generations as select id, status from generations')
+            db.execute('create table owner_failure_alerts(incident text primary key, subject text, detail text)')
+            db.execute((MIGRATIONS / '20261205000000_pip_validation.sql').read_text())
+            db.execute('create trigger failure after insert or update of status on generations '
+                       'for each row execute function alert_generation_failure()')
+            job, source = uuid4(), uuid4()
+            db.execute("insert into generations(id,status,validation_source_id) values (%s,'processing',%s)", (job, source))
+            db.execute("update generations set status='failed' where id=%s", (job,))
+            db.execute("update generations set status='failed' where id=%s", (job,))
+            assert db.execute('select validation_source_id from latest_generations').fetchone() == (source,)
+            [(subject, detail)] = db.execute('select subject,detail from owner_failure_alerts').fetchall()
+            assert subject == 'Pip validation failed'
+            assert str(job) in detail and str(source) in detail and '24 hours' in detail
+    finally:
+        server.cleanup()

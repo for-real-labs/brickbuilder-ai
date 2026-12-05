@@ -32,6 +32,7 @@ from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
+from ..utils.pip_drafts import draft_archive
 from ..utils.storage_upload import upload_artifact
 from ..utils.pack_ldraw_model import LDrawPacker
 from ..utils.posthog_client import track_error, track_image_conversion
@@ -393,7 +394,8 @@ async def get_nova_source(generation_id: str, auth_info: dict = Depends(get_user
     try:
         bucket = generation_storage.client.storage.from_("generation-output")
         artifact_id = generation.get('restored_from_id') or generation_id
-        data = await asyncio.to_thread(bucket.download, f"{artifact_id}/{filename}")
+        data = (await draft_archive(generation_storage, generation) if draft and generation.get("validation_source_id")
+                else await asyncio.to_thread(bucket.download, f"{artifact_id}/{filename}"))
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Nova source archive not found") from exc
     return Response(data, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="nova-draft.zip"' if draft else 'attachment; filename="nova-set-source.zip"',

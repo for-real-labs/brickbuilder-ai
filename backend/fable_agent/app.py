@@ -85,10 +85,11 @@ class Options:
         if method not in METHODS:
             raise ValueError(f"Unknown method {method!r}; choose from {', '.join(METHODS)}")
         defaults = METHODS[method]
-        if edit and method == "lean-v2" and self.pip_recovery:
-            defaults = {**defaults, "max_steps": 6}
-        return replace(self, method=method, **{key: value for key, value in defaults.items()
-                                                 if getattr(self, key) is None})
+        resolved = replace(self, method=method, **{key: value for key, value in defaults.items()
+                                                   if getattr(self, key) is None})
+        if method == "lean-v2" and self.pip_recovery:
+            return replace(resolved, max_steps=min(resolved.max_steps, 6))
+        return resolved
 
 
 @dataclass

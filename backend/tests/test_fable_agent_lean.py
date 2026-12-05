@@ -806,10 +806,11 @@ def test_specific_requests_bypass_the_hanger_target(request_text):
     assert not recipes.CATALOG["pinned hanger recipe"].target.matches_request(request_text)
 
 
-def test_six_round_default_is_scoped_to_pip_edits():
+def test_six_round_default_applies_to_pip_builds_and_edits():
     assert Options(pip_recovery=True).resolved("lean-v2", edit=True).max_steps == 6
-    assert Options(pip_recovery=True).resolved("lean-v2").max_steps == 12
+    assert Options(pip_recovery=True).resolved("lean-v2").max_steps == 6
     assert Options().resolved("lean-v2", edit=True).max_steps == 12
+    assert Options(pip_recovery=True, max_steps=12).resolved("lean-v2").max_steps == 6
     assert Options(pip_recovery=True, max_steps=4).resolved("lean-v2", edit=True).max_steps == 4
 
 

@@ -953,3 +953,62 @@ def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch, mode, ex
     assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"agent_model": variant.model})) is None
     assert fable._pip_route(PIP_AGENT, variant.using("gpt-6.2-astra"), request) is None
     assert fable._pip_route(AGENT, FABLE_AGENTS[AGENT], request) is None
+
+
+def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_path, monkeypatch):
+    from uuid import uuid4
+    from src.api import validate_pip_endpoint
+    from src.utils.pip_drafts import VALIDATION_FAILED
+
+    source_id = uuid4()
+    source = {"id": str(source_id), "status": "failed", "user_id": ACCOUNT["user_id"],
+              "user_type": "authenticated", "model_used_3d": PIP_AGENT, "error_message": DRAFT_ERROR,
+              "endpoint": "pipModelCall", "max_parts": 50}
+    model = "0 Draft\n0 // Mast\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    (tmp_path / "model.ldr").write_text(model)
+    (tmp_path / "verification.json").write_text(json.dumps({"modules": {"Mast": 1, "Deck": 2},
+        "errors": [{"kind": "floating", "message": "#1 3001 at x=1 y=4 z=7 [Mast]"}]}))
+    storage, upload = web_storage(monkeypatch)
+    rows = {str(source_id): source}
+    storage.get_generation = AsyncMock(side_effect=lambda key, **kwargs: rows.get(key))
+    async def create(**fields):
+        job = fields["generation_id"]
+        rows[job] = {**source, "id": job, "validation_source_id": fields["validation_source_id"]}
+        return job
+    storage.create_generation = AsyncMock(side_effect=create)
+    storage.client.storage.from_("generation-output").download.return_value = fable._draft_archive(tmp_path)
+    monkeypatch.setattr(fable, "_ready", lambda *args: True)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    jobs = []
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args))
+    monkeypatch.setattr(fable, "start_generation_task", lambda *args: None)
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(validate_pip_endpoint(source_id, {**ACCOUNT, "user_id": "other"}))
+    assert denied.value.status_code == 404
+    result = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
+    retry = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
+    assert result.generation_id == retry.generation_id
+    storage.create_generation.assert_awaited_once()
+    fields = storage.create_generation.await_args.kwargs
+    assert fields["endpoint"] == "pipModelCall" and not fields["personal_billing"]
+    assert fields["edit_generation_id"] == fields["validation_source_id"] == str(source_id)
+    assert fields["max_parts"] == 50 and len(jobs) == 1
+    design = jobs[0][5]
+    assert "x=1 y=4 z=7 [Mast]" in design.validation_prompt and design.preserved_sections == {"Deck"}
+    assert "3001" in design.script and upload.await_args.kwargs["path"].startswith(result.generation_id)
+    monkeypatch.setattr(model_read, "generation_storage", storage)
+    monkeypatch.setattr(model_read, "execute_query", AsyncMock(return_value=SimpleNamespace(data=[])))
+    storage.client.table = Mock()
+    view = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=result.generation_id), ACCOUNT))
+    assert view.error_message == VALIDATION_FAILED and view.is_unverified_draft and not view.orderable
+
+
+def test_validation_rejects_changes_to_unaffected_sections():
+    from src.utils.pip_drafts import validate_preserved_sections
+
+    model = "0 // Mast\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    validate_preserved_sections(model, model.replace("0 0 0 1", "0.0 0 0 1"), {"Mast"})
+    with pytest.raises(ValueError, match="entire original section"):
+        validate_preserved_sections(model, "", set())
+    with pytest.raises(ValueError, match="outside the reported sections"):
+        validate_preserved_sections(model, model.replace("1 4 ", "1 2 "), {"Mast"})

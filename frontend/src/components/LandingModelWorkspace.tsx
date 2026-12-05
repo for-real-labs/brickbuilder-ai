@@ -1,3 +1,4 @@
+import { ValidateDraft } from './ValidateDraft';
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
@@ -230,7 +231,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     {!model && building && !loadingInstructions && <section className="landing-generation-workspace" aria-label="Build progress workspace">
       <LdrawGenerationAnimation />
     </section>}
-    {unverified && generationId && !pendingEdit && <PipDraftNotice key={generationId} id={generationId} creditsReturned={generation?.credits_returned} />}
+    {unverified && generationId && !pendingEdit && <PipDraftNotice key={generationId} id={generationId} creditsReturned={generation?.credits_returned} failure={generation?.validation_source_id ? generation.error_message || undefined : undefined} />}
     {model && generation && <div className={`landing-model-layout${orderable ? ' landing-model-layout--orderable' : ''}`}>
     <dialog open className="landing-model-panel"
       data-expanded={expanded} data-view={showingInstructions ? 'instructions' : 'model'}
@@ -261,7 +262,8 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </>}
         </div>
         {unverified && !pendingEdit && <span className="landing-unverified-badge">
-          <AlertTriangle size={14} aria-hidden="true" />Unverified build
+          <AlertTriangle size={14} aria-hidden="true" />{generation?.validation_source_id ? generation.error_message : 'Unverified build'}
+          <ValidateDraft id={generation!.generation_id} />
         </span>}
         {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
