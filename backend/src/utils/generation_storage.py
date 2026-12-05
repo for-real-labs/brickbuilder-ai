@@ -58,6 +58,7 @@ GENERATION_LIST_COLUMNS = ",".join(
         "created_at",
         "status",
         "error_message",
+        "validation_source_id",
         "ldr_url",
         "xyzrgb_url",
         "parts_list_csv_url",
@@ -89,6 +90,8 @@ GENERATION_ACTIVITY_COLUMNS = ",".join(
         "created_at",
         "status",
         "error_message",
+        "validation_source_id",
+        "model_used_3d",
         "processed_image_url",
         "preview_image_url",
         "external_image_url",
@@ -118,6 +121,7 @@ class GenerationStorage:
         input_format: Optional[str] = None,
         entry_page: Optional[str] = None,
         guest_ip_hash: Optional[str] = None,
+        validation_source_id: Optional[str] = None,
         personal_billing: bool = False,
         max_parts: Optional[int] = None,
         generation_id: Optional[str] = None,
@@ -166,6 +170,10 @@ class GenerationStorage:
             if user_type == 'authenticated':
                 from .generation_email import notification_origin
                 generation_data['notification_origin'] = notification_origin()
+            if validation_source_id:
+                if validation_source_id != edit_generation_id or endpoint != 'pipModelCall':
+                    raise ValueError('Invalid validation source')
+                generation_data['validation_source_id'] = validation_source_id
             if personal_billing:
                 if user_type != 'authenticated' or endpoint not in {'novaToBricks', 'llmToBricks', 'pipModelCall'}:
                     raise ValueError('Invalid personal billing generation')
@@ -219,6 +227,8 @@ class GenerationStorage:
             return generation_id
             
         except Exception as e:
+            if validation_source_id and getattr(e, "code", "") == "23505":
+                raise  # Concurrent admission is resolved by the validation caller.
             track_request_limit(e, user_id=user_id, user_type=user_type, endpoint=endpoint)
             retry_error = retry_guard_error(e)
             if retry_error is not None:

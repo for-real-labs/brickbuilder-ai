@@ -217,6 +217,22 @@ async def pip_model_call_endpoint(request: PipModelCallRequest, auth_info: dict 
     return await nova_to_bricks(request, auth_info)
 
 
+@app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)
+async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth)):
+    from .requests import fableToBricks as pip
+    if pip.generation_storage is None:
+        raise HTTPException(503, "Generation storage is unavailable")
+    source = await pip.generation_storage.get_generation(str(generation_id))
+    if not source:
+        raise HTTPException(404, "Generation not found")
+    pip.require_generation_access(source, auth_info)
+    if not pip.is_pip_draft(source):
+        raise HTTPException(409, "Validation requires an unverified Pip draft.")
+    request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
+                                  max_parts=source.get("max_parts"), detail_level=source.get("detail_level") or 40)
+    return await pip.fable_to_bricks(request, auth_info, source, validate=True)
+
+
 @app.post("/novaToBricks", response_model=ImageToBricksResponse)
 async def nova_to_bricks_endpoint(
     request: NovaToBricksRequest,

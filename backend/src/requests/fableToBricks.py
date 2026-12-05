@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import zipfile
+from uuid import NAMESPACE_URL, uuid5
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +39,7 @@ from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
+from ..utils.pip_drafts import validation_findings, validate_preserved_sections, _read_model
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
 from ..utils.pip_source_model import import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
@@ -112,6 +114,8 @@ class Design:
     last_change: str = ""
     source_ldraw: str | None = None
     name: str = ""
+    validation_prompt: str = ""
+    preserved_sections: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -249,7 +253,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
-         recipe_model_name: str = "") -> Built:
+         recipe_model_name: str = "", validation: bool = False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -270,7 +274,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
             prompt += ("\n\nBuild only with the supplied parts. You may use fewer pieces. "
                        "Each row gives part ID, LDraw color and available quantity. "
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
-        verify_edit = bool(script and pip_run)
+        verify_edit = bool(script and pip_run and not validation)
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
@@ -290,6 +294,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
         if verify_edit and result.status != "published":
             raise ValueError("Pip could not verify the requested edit.")
         published = root / "session" / result.published["path"]
+        if validation and not json.loads((published / "report.json").read_text())["ok"]:
+            raise ValueError("The repaired model failed its physical checks.")
         preview = published / "preview.png"
         return Built((published / "model.ldr").read_text(encoding="utf-8"),
                      (published / "build.py").read_text(encoding="utf-8"),
@@ -348,12 +354,17 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     def work() -> Built:
         """Runs on a build thread once one is free; time spent waiting for it does not count."""
         clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
-        return _run(_change_request(guided_build_prompt(prompt), design), variant, request.max_parts, references,
+        build_prompt = design.validation_prompt if design and design.validation_prompt else _change_request(guided_build_prompt(prompt), design)
+        built = _run(build_prompt, variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
-                    pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "")
+                    pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"validation": True} if design and design.validation_prompt else {}))
+        if design and design.validation_prompt:
+            validate_preserved_sections(design.source_ldraw, built.ldraw, design.preserved_sections)
+        return built
 
     pulse = asyncio.create_task(heartbeat())
     prompt = request.prompt or "Build the subject in the photo."
@@ -403,7 +414,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         _in_flight -= 1
         pulse.cancel()
         await asyncio.gather(pulse, return_exceptions=True)
-        if exhausted:
+        if exhausted and not (design and design.validation_prompt):
             actions = ", ".join(f"{count} {name}" for name, count in exhausted["actions"].items())
             detail = (f"Pip reached the round limit ({exhausted['rounds']}) on this "
                       f"{'edit' if design else 'build'}.\nActions: {actions}.\n"
@@ -428,11 +439,11 @@ def _ready(software_rendering: bool = False) -> bool:
         return False
 
 
-async def fable_to_bricks(request, auth_info, source=None):
+async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     owned = bool(source and owns_generation(source, auth_info))
     source_agent = source.get("model_used_3d") if source else None
     use_saved_design = source_agent in FABLE_AGENTS and owned
-    agent_id = source_agent if use_saved_design else request.building_agent
+    agent_id = PIP_AGENT if validate else (source_agent if use_saved_design else request.building_agent)
     if source and agent_id in PIP_AGENTS:
         request.use_examples = False
     # An owned revision uses its saved model choice. A fork uses the public Pip default.
@@ -452,7 +463,27 @@ async def fable_to_bricks(request, auth_info, source=None):
     if _in_flight >= MAX_BUILDS + MAX_WAITING:
         raise HTTPException(503, "Fable is busy right now. Try again in a few minutes.")
     design = None
-    if source:
+    validation_id = None
+    archive = None
+    if validate:
+        require_generation_access(source, auth_info)
+        if not is_pip_draft(source):
+            raise HTTPException(409, "Validation requires an unverified Pip draft.")
+        validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
+        existing = await generation_storage.get_generation(validation_id)
+        if existing and existing.get("validation_source_id") == source["id"]:
+            return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
+        bucket = generation_storage.client.storage.from_("generation-output")
+        try:
+            archive = await asyncio.to_thread(bucket.download, f"{source['id']}/{DRAFT_ARCHIVE}")
+            findings, preserved = await asyncio.to_thread(validation_findings, archive)
+            model = await asyncio.to_thread(_read_model, archive)
+            script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), MAX_PARTS)
+        except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, StorageApiError) as exc:
+            raise HTTPException(409, "The saved draft or its verification report is unavailable.") from exc
+        design = Design(script, (), source_ldraw=geometry, name=source.get("name") or "",
+                        validation_prompt=findings, preserved_sections=preserved)
+    elif source:
         if (source_agent in PIP_AGENTS and agent_id in PIP_AGENTS
                 and source.get("status") == "completed" and source.get("ldr_url")):
             design = await _pip_snapshot_design(source, auth_info)
@@ -462,9 +493,9 @@ async def fable_to_bricks(request, auth_info, source=None):
             design = await _import_geometry(source, auth_info)
         else:
             raise HTTPException(409, "Choose Pip to edit this model.")
-        if owned and source.get("has_parts_inventory"):
-            request.parts_inventory = await load_inventory(
-                generation_storage, source.get("restored_from_id") or request.generation_id)
+    if owned and source.get("has_parts_inventory"):
+        request.parts_inventory = await load_inventory(
+            generation_storage, source.get("restored_from_id") or request.generation_id)
     chosen_model = design.model if use_saved_design else request.agent_model
     try:
         variant = variant.using(chosen_model)
@@ -491,14 +522,30 @@ async def fable_to_bricks(request, auth_info, source=None):
         "building_agent": agent_id, "agent_model": variant.model, "has_image": bool(references),
         "use_examples": request.use_examples and variant.method in EXAMPLE_METHODS,
         "is_edit": bool(source)})
-    job_id = await generation_storage.create_generation(
-        user_id=auth_info["user_id"], user_type="anonymous" if auth_info.get("is_anonymous") else "authenticated",
-        guest_ip_hash=auth_info.get("rate_limit_id"), prompt=request.prompt or "Image reference",
-        detail_level=request.detail_level, endpoint=endpoint, model_3d=agent_id,
-        max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
-        input_format=(source or {}).get("input_format"),
-        entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal)
-    await save_inventory(generation_storage, job_id, request.parts_inventory)
+    try:
+        job_id = await generation_storage.create_generation(
+            user_id=auth_info["user_id"], user_type="anonymous" if auth_info.get("is_anonymous") else "authenticated",
+            guest_ip_hash=auth_info.get("rate_limit_id"), prompt=request.prompt or "Image reference",
+            detail_level=request.detail_level, endpoint=endpoint, model_3d=agent_id,
+            max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
+            input_format=(source or {}).get("input_format"),
+            entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal,
+            **({"validation_source_id": source["id"], "generation_id": validation_id} if validate else {}))
+    except Exception:
+        # Simultaneous clicks race on the deterministic job ID. A rejected insert
+        # rolls back its credit reservation together with the generation record.
+        existing = await generation_storage.get_generation(validation_id) if validate else None
+        if existing and existing.get("validation_source_id") == source["id"]:
+            return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
+        raise
+    try:
+        if validate:
+            # A worker crash or refusal should still leave the selected model viewable.
+            await upload_artifact(bucket, path=f"{job_id}/{DRAFT_ARCHIVE}", file=archive, content_type="application/zip")
+        await save_inventory(generation_storage, job_id, request.parts_inventory)
+    except Exception:
+        await generation_storage.update_status(job_id, "failed", "Could not prepare the model for this build.")
+        raise
     start_generation_task(job_id, run_with_output(job_id, _build, request, agent_id, variant, design, references,
                                                   key, jev_key, native_progress=True))
     return ImageToBricksResponse(generation_id=job_id, message="Fable generation started.")

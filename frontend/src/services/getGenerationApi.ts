@@ -32,6 +32,7 @@ export interface GetGenerationResponse {
   endpoint?: string;
   building_agent?: InProcessAgent | null;
   orderable?: boolean;
+  validation_source_id?: string | null;
   is_unverified_draft?: boolean;
   credits_returned?: boolean;
   max_parts?: number | null;

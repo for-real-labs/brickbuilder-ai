@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
 from ..utils.database import execute_query
-from ..utils.pip_drafts import is_pip_draft, read_pip_draft
+from ..utils.pip_drafts import VALIDATION_FAILED, is_pip_draft, read_pip_draft
 from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.authorization import require_generation_access
 from ..utils.building_agents import in_process_agent
@@ -27,6 +27,7 @@ class GetGenerationResponse(BaseModel):
     building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
     is_unverified_draft: bool = False
+    validation_source_id: Optional[str] = None
     credits_returned: bool = False
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
@@ -139,7 +140,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             reference_images=reference_images,
             xyzrgb_url=xyzrgb_url,
             problematic_xyzrgb_url=problematic_xyzrgb_url,
-            error_message=error_message,
+            validation_source_id=generation.get("validation_source_id"),
+            error_message=VALIDATION_FAILED if generation.get("validation_source_id") and status == "failed" else error_message,
             mpd_url=mpd_url,
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )

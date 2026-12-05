@@ -97,6 +97,13 @@ export class NovaToBricksApiService {
     return (await response.json()).allowed === true;
   }
 
+  static async validateDraft(id: string): Promise<string> {
+    const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, { method: 'POST' });
+    const data = await response.json();
+    if (!response.ok || !data.generation_id) throw new Error(typeof data.detail === 'string' ? data.detail : 'Unable to start validation.');
+    return data.generation_id;
+  }
+
   static async downloadSource(generationId: string): Promise<Blob> {
     const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/nova-source`);
     if (!response.ok) {

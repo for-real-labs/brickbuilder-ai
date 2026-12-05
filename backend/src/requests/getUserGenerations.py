@@ -6,7 +6,7 @@ from fastapi import HTTPException, Request
 
 from ..utils.database import execute_query
 from ..utils.generation_mode import GenerationMode, generation_mode
-from ..utils.pip_drafts import is_pip_draft
+from ..utils.pip_drafts import VALIDATION_FAILED, is_pip_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_api_call, track_error
 
@@ -47,6 +47,7 @@ class GenerationWithOrder(BaseModel):
     created_at: str
     status: str
     error_message: Optional[str] = None
+    validation_source_id: str | None = None
     is_unverified_draft: bool = False
     ldr_url: Optional[str] = None
     xyzrgb_url: Optional[str] = None
@@ -213,7 +214,9 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 mode=generation_mode(gen.get("endpoint"), gen.get("mode")),
                 created_at=gen.get("created_at", ""),
                 status=gen.get("status", ""),
-                error_message=gen.get("error_message"),
+                validation_source_id=gen.get("validation_source_id"),
+                error_message=VALIDATION_FAILED if gen.get("validation_source_id") and gen.get("status") == "failed"
+                else gen.get("error_message"),
                 is_unverified_draft=is_pip_draft(gen),
                 ldr_url=gen.get("ldr_url"),
                 xyzrgb_url=gen.get("xyzrgb_url"),

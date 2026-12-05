@@ -1,3 +1,4 @@
+import { ValidateDraft } from './ValidateDraft';
 import React from 'react';
 import { NovaDraftDownload } from './NovaDraftDownload';
 import { Box, CheckCircle2, Loader2, AlertCircle, Square, X } from 'lucide-react';
@@ -91,6 +92,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 </p>}
                 {previewPending && <p className="mt-2 text-xs text-slate-500">Preparing preview…</p>}
                 {generation.status === 'completed' && generation.previewWaitUntil && !previewPending && <p className="mt-2 text-xs text-slate-500">Preview unavailable. You can still view your model.</p>}
+                {failed && generation.isUnverifiedDraft && <ValidateDraft id={generation.id} />}
                 {failed && <p className="mt-2 break-words text-xs text-red-600">{generation.errorMessage || 'Please try generating this model again.'}</p>}
                 {failed && isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft') && <NovaDraftDownload generationId={generation.id} />}
                 {active && agentGeneration && !buddyDialogue && <LlmGenerationOutput generationId={generation.id} active />}

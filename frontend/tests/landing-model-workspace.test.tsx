@@ -1765,7 +1765,10 @@ it('opens a failed Pip revision with a dismissible refund notice and restores it
     expect(notice.textContent).toContain('Your credits have been returned.');
     await click('Close');
     expect(notice.open).toBe(false);
-    expect(container.querySelector('.landing-unverified-badge')?.textContent).toBe('Unverified build');
+    const warning = container.querySelector('.landing-unverified-badge')!;
+    expect(warning.textContent).toContain('Unverified build');
+    expect(warning.querySelector('button')?.textContent).toBe('Validate');
+    expect(warning.textContent).toContain('20 credits');
     expect(container.querySelector('[aria-label="Describe changes to your model"]')).not.toBeNull();
     expect(container.textContent).not.toContain('Show instructions');
     expect(container.textContent).not.toContain('Post to Community');

@@ -2,6 +2,8 @@
 
 import asyncio
 import io
+import json
+from collections import Counter
 import logging
 import zipfile
 
@@ -13,6 +15,58 @@ MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
                "Download the unverified draft and its failed checks.")
 
+VALIDATION_FAILED = ("validation has failed for this model, the BrickBuilder AI team will look into this "
+                     "within 24 hours and alert you via email when the fix is live.")
+
+
+def validation_findings(archive: bytes) -> tuple[str, frozenset[str]]:
+    """Supply the checker messages, including part IDs, coordinates and section names."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as draft:
+        info = draft.getinfo("verification.json")
+        if info.file_size > MAX_DRAFT_FILE_BYTES:
+            raise ValueError("Oversized verification report")
+        report = json.loads(draft.read(info))
+    errors = report["errors"]
+    if not isinstance(errors, list):
+        raise ValueError("Invalid verification report")
+    details = [f"- {issue['kind']}: {issue['message']}" for issue in errors]
+    sections = set(report.get("modules") or {})
+    touched = set()
+    for issue in errors:
+        named = {name for name in sections if f"[{name}]" in issue["message"]}
+        if not named:
+            # A global failure, e.g. a piece limit, can require work across sections.
+            touched = sections
+            break
+        touched.update(named)
+    prompt = ("Use the selected draft as your starting model. Re-run the physical checks. "
+            "Repair only the parts named by the failures and their necessary connections. "
+            "Preserve the other sections, appearance, and piece limit. If the model already "
+            "passes, finish with the existing geometry. Recheck the entire model before finishing.\n"
+            + ("\n".join(details)[:14000] or "The saved report lists no physical errors."))
+
+    return prompt, frozenset(sections - touched)
+
+
+def validate_preserved_sections(before: str, after: str, sections: frozenset[str]) -> None:
+    if not sections:
+        return
+
+    def placements(text):
+        current = "model"
+        result = Counter()
+        for line in text.splitlines():
+            if line.startswith("0 // "):
+                current = line[5:].strip()
+            elif current in sections and line.startswith("1 "):
+                fields = line.split()
+                result[(current, fields[1], *map(float, fields[2:14]), fields[14].lower())] += 1
+        return result
+
+    if placements(before) != placements(after):
+        raise ValueError("The repair changed geometry outside the reported sections.")
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -20,7 +74,7 @@ def is_pip_draft(generation: dict) -> bool:
     # The worker records this message after saving the private archive.
     return (generation.get("status") == "failed"
             and generation.get("model_used_3d") in PIP_AGENTS
-            and generation.get("error_message") == DRAFT_ERROR)
+            and (generation.get("error_message") == DRAFT_ERROR or bool(generation.get("validation_source_id"))))
 
 
 def _read_model(archive: bytes) -> str | None:

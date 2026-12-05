@@ -33,6 +33,7 @@ export interface GenerationIteration {
   created_at: string;
   generation_duration_seconds?: number | null;
   status: string;
+  validation_source_id?: string | null;
   is_unverified_draft?: boolean;
   ldr_url?: string;
   xyzrgb_url?: string;

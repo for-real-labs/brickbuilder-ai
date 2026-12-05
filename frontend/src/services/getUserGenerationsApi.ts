@@ -67,6 +67,7 @@ export interface GenerationWithOrder {
   created_at: string;
   generation_duration_seconds?: number | null;
   status: string;
+  validation_source_id?: string | null;
   is_unverified_draft?: boolean;
   error_message?: string;
   ldr_url?: string;
