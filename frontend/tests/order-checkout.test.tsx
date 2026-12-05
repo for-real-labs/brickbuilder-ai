@@ -159,7 +159,7 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.textContent).not.toContain('Stripe');
   expect(container.textContent).not.toMatch(/regular kit/i);
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('240 pieces');
-  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toBe('8-12 days');
+  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toBe('Estimated 8-12 days');
   expect(container.querySelector('.checkout-summary-benefits svg[aria-hidden="true"]')).not.toBeNull();
   const preview = container.querySelector('[data-testid="model-preview"]')!;
   expect(preview.getAttribute('data-controls')).toBe('false');
@@ -199,19 +199,19 @@ it('requires a state or province only for destinations that require it', async (
   }), 'auth-token');
 });
 
-it('shows the default shipping range until a country is selected, then shows its Brickwith transit days', async () => {
+it('labels default and destination-specific shipping ranges as estimates', async () => {
   await renderOrder();
   const summary = container.querySelector('.checkout-summary-benefits p')!;
 
-  expect(summary.textContent).toBe('8-12 days');
+  expect(summary.textContent).toBe('Estimated 8-12 days');
   await selectCountry('US');
-  expect(summary.textContent).toBe('8-15 days');
-  await selectCountry('AE');
-  expect(summary.textContent).toBe('8-12 days');
+  expect(summary.textContent).toBe('Estimated 8-15 days');
+  await selectCountry('HU');
+  expect(summary.textContent).toBe('Estimated 8-12 days');
   await selectCountry('CN');
-  expect(summary.textContent).toBe('2-5 days');
+  expect(summary.textContent).toBe('Estimated 2-5 days');
   await selectCountry('AR');
-  expect(summary.textContent).toBe('17-25 days');
+  expect(summary.textContent).toBe('Estimated 17-25 days');
   await selectCountry('AQ');
   expect(summary.textContent).toBe('Delivery estimate unavailable for this destination');
 });
