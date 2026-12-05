@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-05 | Pip agent | [Use a raked icebreaker bow and a raised bridge](2026-12-05-pip-agent-ship-detail.md) |
 | 2026-12-05 | Pip agent | [Model distinctive shapes and fittings within a 40¢ budget](2026-12-05-pip-agent-model-detail.md) |
 | 2026-12-05 | Pip agent | [One validation attempt per unverified draft](2026-12-05-pip-agent-single-draft-validation.md) |
 | 2026-12-05 | Pip agent | [Validate a shared draft in your own model history](2026-12-05-pip-agent-shared-validation.md) |

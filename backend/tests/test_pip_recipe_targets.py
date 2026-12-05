@@ -149,3 +149,28 @@ rescue_launch(1, 13, 40)
     assert report.ok, report.errors
     assert len(result.build.placements) < 600
     assert len(result.build.required_joints) == 14
+
+
+@pytest.mark.parametrize("length", [38, 51, 64])
+def test_icebreaker_foredeck_bridge_and_plaque_seats(bench, length):
+    code = f"""# include: waterline bow recipe
+ice_surround(-3, 0, -2, 16, {length+4}, 10, plaque=True)
+working_hull(0, 2, 0, length={length}, bow="icebreaking")
+winged_bridge(1, 13, 14)
+radar_mast(4, 28, 16)
+working_deckhouse(2, 13, 21, 6, 14)
+deck_funnel(3, 21, 22)
+inclined_boom(3, 21, 29)
+"""
+    result = bench.runner.run(recipes.script_with_recipes(code, ["waterline bow recipe"]))
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    parts = result.build.placements
+    stem = [p for p in parts if p.part == "54383" and p.color == 4]
+    assert len(stem) == 9
+    assert stem[0].position[2] - stem[-1].position[2] == 100  # Five studs of stem rake.
+    assert sum(p.part == "3633" and p.color == 15 for p in parts) == 2  # White bridge wings.
+    panels = [p for p in parts if p.part == "3037" and p.color == 0]
+    assert len(panels) == 2
+    assert abs(panels[0].position[2] - panels[1].position[2]) == 80
