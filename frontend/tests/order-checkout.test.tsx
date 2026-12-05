@@ -73,7 +73,17 @@ const fill = (name: string, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
 };
-const submitContact = () => act(async () => container.querySelector('#checkout-step-1 form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+const selectCountry = (value: string) => act(async () => {
+  const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
+  country.value = value;
+  country.dispatchEvent(new Event('change', { bubbles: true }));
+});
+const submitContact = async () => {
+  if (!container.querySelector<HTMLSelectElement>('select[name="country"]')!.value) {
+    await selectCountry('US');
+  }
+  await act(async () => container.querySelector('#checkout-step-1 form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+};
 
 it('handles absent, invalid, and valid pricing without displaying a fake total', () => {
   expect(getOrderPricing(null)).toBeNull();
@@ -148,7 +158,7 @@ it('starts with contact details, keeps the preview visible, and has no shipping 
   expect(container.textContent).not.toContain('Stripe');
   expect(container.textContent).not.toMatch(/regular kit/i);
   expect(container.querySelector('.checkout-summary-model')?.textContent).toContain('240 pieces');
-  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toMatch(/Estimated arrival [A-Z][a-z]{2}/);
+  expect(container.querySelector('.checkout-summary-benefits p[aria-live="polite"]')?.textContent).toBe('8-12 days');
   expect(container.querySelector('.checkout-summary-benefits svg[aria-hidden="true"]')).not.toBeNull();
   const preview = container.querySelector('[data-testid="model-preview"]')!;
   expect(preview.getAttribute('data-controls')).toBe('false');
@@ -165,13 +175,10 @@ it('requires a state or province only for destinations that require it', async (
   await renderOrder();
   const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
   const region = container.querySelector<HTMLInputElement>('input[name="region"]')!;
-  const chooseCountry = (code: string) => act(async () => {
-    country.value = code;
-    country.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  expect(country.value).toBe('US');
+  expect(country.value).toBe('');
+  expect(country.validity.valueMissing).toBe(true);
   for (const code of ['US', 'CA', 'AU', 'JP']) {
-    await chooseCountry(code);
+    await selectCountry(code);
     expect(region.required, code).toBe(true);
     expect(region.validity.valueMissing).toBe(true);
     expect(region.closest('label')?.textContent).toBe('State/Province');
@@ -182,7 +189,7 @@ it('requires a state or province only for destinations that require it', async (
   expect(container.querySelector('.checkout-error')?.textContent).toBe('Enter your state or province.');
   expect(document.activeElement).toBe(region);
 
-  await chooseCountry('GB');
+  await selectCountry('GB');
   expect(region.required).toBe(false);
   expect(region.closest('label')?.textContent).toBe('State/Province (optional)');
   await submitContact();
@@ -191,31 +198,21 @@ it('requires a state or province only for destinations that require it', async (
   }), 'auth-token');
 });
 
-it('shows fast or standard arrival estimates by destination when a quote is available', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-11-19T22:00:00Z'));
-  try {
-    await renderOrder();
-    const summary = container.querySelector('.checkout-summary-benefits')!;
-    const country = container.querySelector<HTMLSelectElement>('select[name="country"]')!;
-    const selectCountry = (value: string) => act(async () => {
-      country.value = value;
-      country.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    const summaryText = () => summary.textContent?.replaceAll(/\s/g, ' ').trim();
+it('shows the default shipping range until a country is selected, then shows its Brickwith transit days', async () => {
+  await renderOrder();
+  const summary = container.querySelector('.checkout-summary-benefits p')!;
 
-    expect(summaryText()).toBe('Estimated arrival Nov 30 – Dec 7');
-    await selectCountry('GB');
-    expect(summaryText()).toBe('Estimated arrival Nov 28 – Dec 5');
-    await selectCountry('CN');
-    expect(summaryText()).toBe('Estimated arrival Nov 25 – Dec 2');
-    await selectCountry('AR');
-    expect(summaryText()).toBe('Estimated arrival Dec 10 – 22');
-    await selectCountry('AQ');
-    expect(summaryText()).toBe('Delivery estimate unavailable for this destination');
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(summary.textContent).toBe('8-12 days');
+  await selectCountry('US');
+  expect(summary.textContent).toBe('8-15 days');
+  await selectCountry('AE');
+  expect(summary.textContent).toBe('8-12 days');
+  await selectCountry('CN');
+  expect(summary.textContent).toBe('2-5 days');
+  await selectCountry('AR');
+  expect(summary.textContent).toBe('17-25 days');
+  await selectCountry('AQ');
+  expect(summary.textContent).toBe('Delivery estimate unavailable for this destination');
 });
 
 it('retains country and optional apartment details when editing after payment', async () => {
@@ -519,7 +516,7 @@ it('matches Brickwith address order and optional fields without collecting a pho
     'email', 'firstName', 'lastName', 'country', 'line1', 'line2', 'region', 'city', 'postalCode', 'shipInstructionsPostcard',
   ]);
   expect(container.querySelector<HTMLInputElement>('[name="line2"]')!.required).toBe(false);
-  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(true);
+  expect(container.querySelector<HTMLInputElement>('[name="region"]')!.required).toBe(false);
   expect(container.querySelector('input[type="tel"], input[name="phone"]')).toBeNull();
   expect(form.textContent).not.toMatch(/phone/i);
 });
@@ -615,9 +612,8 @@ it('offers every verified Brickwith country and sends the selected address to ch
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({ session_id: 'cs', client_secret: 'secret', shipping_address_provided: true });
   await renderOrder();
   const select = container.querySelector<HTMLSelectElement>('[name="country"]')!;
-  expect(Array.from(select.options).map(option => ({ code: option.value, name: option.textContent })))
+  expect(Array.from(select.options).slice(1).map(option => ({ code: option.value, name: option.textContent })))
     .toEqual(shippingCountries.map(({ code, name }) => ({ code, name })));
-  expect(select.options).toHaveLength(249);
   await act(async () => { select.value = 'CX'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
   await submitContact();
