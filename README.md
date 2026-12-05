@@ -39,13 +39,7 @@ Test the construction with real parts and the physical checker. Check that an op
 
 ### Add a measured connection rule
 
-When several parts could answer a broad request like “fix the beams,” a recipe can use the selected model’s geometry to choose a target. Add an optional `<recipe_name>.target.json` beside the public recipe file. Pip reads both at startup. The [pinned hanger rule](backend/fable_agent/recipes/pinned_hanger.target.json) is a working example.
-
-- `aliases` lists everyday names used in requests such as “fix the beams” or “make the supports more realistic.”
-- `members` identifies the named section containing the repeated assemblies. `first_anchor` and `second_anchor` identify the sections those assemblies should join. Use words or phrases from exported section names.
-- `instruction` tells Pip how to repair one assembly and where to repeat the change.
-
-Pip chooses the target when exactly one rule finds that more than half the assemblies touch the first anchor and lack a measured connection to the second. It gives the builder that target every round and checks the latest request afresh on the next edit. A specific location, color, or exclusion bypasses this automatic choice. The [recipe tests](backend/tests/test_fable_agent_lean.py) exercise an independent brace rule, explicit requests, and cases with competing evidence.
+A recipe can use the selected model’s measured joints to choose what to repair when a user says something broad like “fix the beams.” The [contribution guide](backend/fable_agent/recipes/README.md) includes a copyable catalogue entry, an example with broken and repaired geometry, and the test to run for a new fix.
 
 ## Build locally with Astrology
 
