@@ -1,6 +1,6 @@
 # Pip builds more of the detail into the model
 
-December 5, 2026 · Pip agent (`pip-agent`)
+December 5, 2026 · Pip agent (`pip-agent`) · [Pull request #491](https://github.com/for-real-labs/brickbuilder-ai/pull/491)
 
 ## What changed
 
