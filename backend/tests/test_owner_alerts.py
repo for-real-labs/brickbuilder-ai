@@ -220,3 +220,14 @@ def test_validation_status_save_failure_keeps_the_checker_reason_and_validation_
     subject, body, incident = report.await_args.args
     assert subject == 'Pip validation failed' and incident == 'generation-status/job'
     assert body.startswith('Reason: overlap in Deck') and 'ConnectionError' in body
+
+
+def test_offline_generation_failure_still_marks_the_model_failed():
+    from src.utils.generation_storage import GenerationStorage
+    from src.utils.local_db import LocalSupabaseClient
+
+    storage = object.__new__(GenerationStorage)
+    storage.client = Mock(spec=LocalSupabaseClient)
+    storage.update_status = AsyncMock()
+    asyncio.run(storage.record_failure('job', 'Unverified draft', 'overlap in Deck'))
+    storage.update_status.assert_awaited_once_with('job', 'failed', 'Unverified draft')
