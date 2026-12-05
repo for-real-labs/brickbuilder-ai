@@ -165,21 +165,58 @@ def test_validation_failure_queues_one_specific_email_and_exposes_source_in_list
     server = pgserver.get_server(tmp_path / 'postgres', cleanup_mode='delete')
     try:
         with psycopg.connect(server.get_uri(), autocommit=True) as db:
-            db.execute('create role authenticated')
+            for role in ('authenticated', 'anon', 'service_role'):
+                db.execute(f'create role {role}')
             db.execute('create table generations(id uuid primary key, generation_id uuid, user_id text, user_type text, '
-                       'version int, deleted_at timestamptz, status text, billing_livemode boolean default true)')
+                       'version int, deleted_at timestamptz, status text, billing_livemode boolean default true, '
+                       'error_message text, updated_at timestamptz)')
             db.execute('create view latest_generations as select id, status from generations')
             db.execute('create table owner_failure_alerts(incident text primary key, subject text, detail text)')
             db.execute((MIGRATIONS / '20261205000000_pip_validation.sql').read_text())
+            db.execute((MIGRATIONS / '20261205200000_generation_failure_reasons.sql').read_text())
             db.execute('create trigger failure after insert or update of status on generations '
                        'for each row execute function alert_generation_failure()')
             job, source = uuid4(), uuid4()
             db.execute("insert into generations(id,status,validation_source_id) values (%s,'processing',%s)", (job, source))
-            db.execute("update generations set status='failed' where id=%s", (job,))
+            db.execute("select record_generation_failure(%s, 'Unverified draft', 'overlap: deck plates intersect')", (job,))
+            assert db.execute('select error_message from generations where id=%s', (job,)).fetchone() == ('Unverified draft',)
             db.execute("update generations set status='failed' where id=%s", (job,))
             assert db.execute('select validation_source_id from latest_generations').fetchone() == (source,)
             [(subject, detail)] = db.execute('select subject,detail from owner_failure_alerts').fetchall()
-            assert subject == 'Pip validation failed'
+            assert subject == 'Pip validation failed' and detail.startswith('Reason: overlap: deck plates intersect')
             assert str(job) in detail and str(source) in detail and '24 hours' in detail
+            for message in ('Build timed out', None):
+                model = uuid4()
+                db.execute("insert into generations(id,status,error_message) values (%s,'failed',%s)", (model, message))
+                [(detail,)] = db.execute("select detail from owner_failure_alerts where subject='Generation failed' "
+                                         "and incident like %s", (f'generation/{model}/%',)).fetchall()
+                assert detail.startswith('Reason: ' + (message or 'The worker did not record a cause.'))
+                assert str(model) in detail
+            assert not db.execute("select has_function_privilege('authenticated', "
+                                  "'record_generation_failure(uuid,text,text)', 'execute')").fetchone()[0]
     finally:
         server.cleanup()
+
+
+def test_failure_email_omits_secrets_from_provider_error_and_keeps_model_link():
+    detail = ("Reason: HTTP 403 from https://storage.example/signed?token=hidden "
+              "Bearer credential api_key=another-secret sk-test-value\n\nModel: https://brickbuilder.ai/?id=123")
+    text = alerts.email_detail({'subject': 'Generation failed', 'detail': detail})
+    assert 'HTTP 403' in text and 'https://brickbuilder.ai/?id=123' in text
+    assert not any(secret in text for secret in ('hidden', 'credential', 'another-secret', 'sk-test-value'))
+
+
+def test_validation_status_save_failure_keeps_the_checker_reason_and_validation_subject(monkeypatch):
+    from src.utils.generation_storage import GenerationStorage
+
+    storage = object.__new__(GenerationStorage)
+    storage.client = MagicMock()
+    monkeypatch.setattr('src.utils.generation_storage.execute_query', AsyncMock(side_effect=ConnectionError))
+    report = AsyncMock()
+    monkeypatch.setattr(alerts, 'report', report)
+    asyncio.run(storage.record_failure('job', 'Unverified draft', 'overlap in Deck', validation=True))
+    storage.client.rpc.assert_called_once_with('record_generation_failure', {
+        'p_id': 'job', 'p_error_message': 'Unverified draft', 'p_reason': 'overlap in Deck'})
+    subject, body, incident = report.await_args.args
+    assert subject == 'Pip validation failed' and incident == 'generation-status/job'
+    assert body.startswith('Reason: overlap in Deck') and 'ConnectionError' in body
