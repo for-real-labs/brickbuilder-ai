@@ -970,7 +970,7 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
         "errors": [{"kind": "floating", "message": "#1 3001 at x=1 y=4 z=7 [Mast]"}]}))
     storage, upload = web_storage(monkeypatch)
     rows = {str(source_id): source}
-    storage.get_generation = AsyncMock(side_effect=lambda key: rows.get(key))
+    storage.get_generation = AsyncMock(side_effect=lambda key, **kwargs: rows.get(key))
     async def create(**fields):
         job = fields["generation_id"]
         rows[job] = {**source, "id": job, "validation_source_id": fields["validation_source_id"]}
@@ -1008,5 +1008,7 @@ def test_validation_rejects_changes_to_unaffected_sections():
 
     model = "0 // Mast\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     validate_preserved_sections(model, model.replace("0 0 0 1", "0.0 0 0 1"), {"Mast"})
+    with pytest.raises(ValueError, match="entire original section"):
+        validate_preserved_sections(model, "", set())
     with pytest.raises(ValueError, match="outside the reported sections"):
         validate_preserved_sections(model, model.replace("1 4 ", "1 2 "), {"Mast"})

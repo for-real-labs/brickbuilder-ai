@@ -39,7 +39,7 @@ from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
-from ..utils.pip_drafts import validation_findings, validate_preserved_sections, _read_model
+from ..utils.pip_drafts import draft_archive, validation_findings, validate_preserved_sections, _read_model
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
 from ..utils.pip_source_model import import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
@@ -135,7 +135,7 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
         require_generation_access(source, auth_info)
         if not is_pip_draft(source):
             raise HTTPException(409, "Pip needs a saved model to edit.")
-        draft = await read_pip_draft(generation_storage, source["id"])
+        draft = await read_pip_draft(generation_storage, source)
         if draft is None:
             raise HTTPException(409, "This draft has no saved geometry to edit.")
         content = draft.encode("utf-8")
@@ -470,12 +470,15 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         if not is_pip_draft(source):
             raise HTTPException(409, "Validation requires an unverified Pip draft.")
         validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
-        existing = await generation_storage.get_generation(validation_id)
+        existing = await generation_storage.get_generation(validation_id, include_deleted=True)
+        while existing and (existing.get("deleted_at") or existing.get("status") == "cancelled"):
+            validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation-retry:{validation_id}"))
+            existing = await generation_storage.get_generation(validation_id, include_deleted=True)
         if existing and existing.get("validation_source_id") == source["id"]:
             return ImageToBricksResponse(generation_id=validation_id, message="Validation already requested.")
         bucket = generation_storage.client.storage.from_("generation-output")
         try:
-            archive = await asyncio.to_thread(bucket.download, f"{source['id']}/{DRAFT_ARCHIVE}")
+            archive = await draft_archive(generation_storage, source)
             findings, preserved = await asyncio.to_thread(validation_findings, archive)
             model = await asyncio.to_thread(_read_model, archive)
             script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), MAX_PARTS)
@@ -545,6 +548,8 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         await save_inventory(generation_storage, job_id, request.parts_inventory)
     except Exception:
         await generation_storage.update_status(job_id, "failed", "Could not prepare the model for this build.")
+        if validate:
+            return ImageToBricksResponse(generation_id=job_id, message="Validation could not start.")
         raise
     start_generation_task(job_id, run_with_output(job_id, _build, request, agent_id, variant, design, references,
                                                   key, jev_key, native_progress=True))

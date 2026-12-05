@@ -40,7 +40,7 @@ def validation_findings(archive: bytes) -> tuple[str, frozenset[str]]:
             break
         touched.update(named)
     prompt = ("Use the selected draft as your starting model. Re-run the physical checks. "
-            "Repair only the parts named by the failures and their necessary connections. "
+            "Repair the named parts in place or replace them and their necessary connections. Keep each modeled feature. "
             "Preserve the other sections, appearance, and piece limit. If the model already "
             "passes, finish with the existing geometry. Recheck the entire model before finishing.\n"
             + ("\n".join(details)[:14000] or "The saved report lists no physical errors."))
@@ -49,21 +49,22 @@ def validation_findings(archive: bytes) -> tuple[str, frozenset[str]]:
 
 
 def validate_preserved_sections(before: str, after: str, sections: frozenset[str]) -> None:
-    if not sections:
-        return
-
     def placements(text):
         current = "model"
         result = Counter()
         for line in text.splitlines():
             if line.startswith("0 // "):
                 current = line[5:].strip()
-            elif current in sections and line.startswith("1 "):
+            elif line.startswith("1 "):
                 fields = line.split()
                 result[(current, fields[1], *map(float, fields[2:14]), fields[14].lower())] += 1
         return result
 
-    if placements(before) != placements(after):
+    original, repaired = placements(before), placements(after)
+    if {part[0] for part in original} - {part[0] for part in repaired}:
+        raise ValueError("The repair removed an entire original section.")
+    if ({p: n for p, n in original.items() if p[0] in sections}
+            != {p: n for p, n in repaired.items() if p[0] in sections}):
         raise ValueError("The repair changed geometry outside the reported sections.")
 
 
@@ -88,12 +89,28 @@ def _read_model(archive: bytes) -> str | None:
         return None
 
 
-async def read_pip_draft(storage, generation_id: str) -> str | None:
+async def draft_archive(storage, row: dict) -> bytes:
+    """A failed validation can be interrupted before it writes its own archive."""
+    bucket = storage.client.storage.from_("generation-output")
+    seen = set()
+    while row["id"] not in seen:
+        seen.add(row["id"])
+        try:
+            return await asyncio.to_thread(bucket.download, f"{row['id']}/{DRAFT_ARCHIVE}")
+        except Exception:
+            parent = row.get("validation_source_id")
+            previous = await storage.get_generation(parent, include_deleted=True) if parent else None
+            if not previous or any(row.get(k) != previous.get(k) for k in ("user_id", "user_type")):
+                raise
+            row = previous
+    raise ValueError("Invalid validation source chain")
+
+
+async def read_pip_draft(storage, row: dict) -> str | None:
     """Callers must verify ownership before requesting draft content."""
     try:
-        bucket = storage.client.storage.from_("generation-output")
-        archive = await asyncio.to_thread(bucket.download, f"{generation_id}/{DRAFT_ARCHIVE}")
+        archive = await draft_archive(storage, row)
         return await asyncio.to_thread(_read_model, archive)
     except Exception:
-        logger.warning("Could not read Pip draft for %s", generation_id, exc_info=True)
+        logger.warning("Could not read Pip draft for %s", row["id"], exc_info=True)
         return None

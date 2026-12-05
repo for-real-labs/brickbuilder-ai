@@ -111,7 +111,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous = await generation_storage.get_previous_completed_generation(generation)
             previous_id = previous["id"] if previous else None
 
-        draft_content = await read_pip_draft(generation_storage, request.generation_id) if is_pip_draft(generation) else None
+        draft_content = await read_pip_draft(generation_storage, generation) if is_pip_draft(generation) else None
 
         # Build response based on status
         response = GetGenerationResponse(
