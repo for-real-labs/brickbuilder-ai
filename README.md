@@ -37,6 +37,10 @@ Pip discovers public recipe files at startup. The filename supplies the lookup n
 
 Test the construction with real parts and the physical checker. Check that an open-ended request gets the recipe in the first builder prompt. Try changing an adjacent component or just its color to check for false matches. The [real-part fitting tests](backend/tests/test_fable_helpers_real.py) and [Pip recipe retrieval tests](backend/tests/test_fable_agent_lean.py) show both checks.
 
+### Add a measured connection rule
+
+A recipe can use the selected model’s measured joints to choose what to repair when a user says something broad like “fix the beams.” The [contribution guide](backend/fable_agent/recipes/README.md) includes a copyable catalogue entry, an example with broken and repaired geometry, and the test to run for a new fix.
+
 ## Build locally with Astrology
 
 Astrology is an independent image-to-LDraw agent. It designs with physical parts from the Brickwith catalog, renders both sides of its model, and revises the design against the reference and its stud connections. It also accepts a text brief or an edit to a saved Astrology design.

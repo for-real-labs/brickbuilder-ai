@@ -1,0 +1,45 @@
+# Contribute a Pip construction fix
+
+Start with a short description someone else can test. For the bridge, a user calls the uprights “beams.” On the selected revision the hangers touch the roadway but miss the cable. A successful repair seats each hanger at both ends. “Fix the girders underneath the roadway” is a different request.
+
+| What the fix needs | Where it goes |
+| --- | --- |
+| A worked way to build the component | `<name>.py`. Describe the user's problem in the module docstring. Show how to build and check one complete unit before repeating it. Semantic search reads the docstring. |
+| Help choosing a component for a broad edit | `<name>.target.json` beside the recipe, when an existing measurement covers the problem. Pip discovers the matching files at startup. |
+| A new kind of physical evidence | Implement and test the measurement in the physical checker first. For example, verifying that a crane can rotate needs a motion check. Then expose that measurement to catalogue rules and add an example below. |
+
+## Copy a measured fix
+
+The existing measurement finds repeated assemblies attached at one end that miss the other. Copy the [hanger rule](pinned_hanger.target.json) and the [three-file example](../../tests/fixtures/pip_recipe_targets/pinned_hanger/), using your recipe's filename stem for both. For example, a display stand could use this rule.
+
+```json
+{
+  "aliases": ["braces", "supports"],
+  "members": ["braces"],
+  "first_anchor": ["base"],
+  "second_anchor": ["arch"],
+  "instruction": "Fit one brace between the base and the arch, check both ends, then repeat it on the remaining braces."
+}
+```
+
+Use everyday component names for the aliases. The shared matcher accepts broad requests such as “fix the braces” and “make the supports more realistic.” For the other three lists, use words from actual section names in the exported model. Exactly one member section must match. More than half its connected assemblies must touch the first anchor and lack a measured connection to the second. If two rules qualify, Pip leaves the choice open. A fresh edit gets a fresh measurement.
+
+## Show the rule works
+
+Under `backend/tests/fixtures/pip_recipe_targets/<name>/`, add these three files.
+
+| File | What to put in it |
+| --- | --- |
+| `broken.ldr` | A small, flat model with named sections and the actual missing joint. |
+| `repaired.ldr` | The same example with the physical joint repaired. Keep the section names. |
+| `case.json` | The broad `request`, its `expected_section`, and an explicit `other_request` that should bypass this repair. |
+
+The shared test discovers each rule and runs all three cases. It checks that the broken model selects the intended fix from the catalogue, that the repaired model passes the physical checks and stops triggering it, and that the explicit request takes priority. The [real-part construction tests](../../tests/test_fable_helpers_real.py) show how to check that the proposed build seats every required joint. The hanger example uses a ten-piece assembly with the cable moved out of its connector in the broken version.
+
+Run from the backend directory with the official LDraw library installed.
+
+```sh
+uv run --group dev pytest -q tests/test_pip_recipe_targets.py
+```
+
+The pull request's physical regression job runs this same test with the official parts library. This check uses no paid model calls.

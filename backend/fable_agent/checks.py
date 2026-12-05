@@ -365,13 +365,27 @@ class ModelChecker:
             report.notes.append(f"{fitted} overlapping pairs are parts seated in or beside a measured joint "
                                 "(pin, bar, clip, hinge, wheel, pane or door).")
 
+    def measured_joint_pairs(self, placements: list[Placement]) -> set[tuple[int, int]]:
+        """Measure contacts on the visible edit source, without running repairs or changing it."""
+        if self._assembly is None:
+            return set()
+        measured = self._assembly.measure(placements)
+        boxes = {i: _world_boxes(self._shapes.get(p.part), p) for i, p in enumerate(placements)
+                 if _axis_aligned(p.matrix)}
+        contacts = self._stud_contacts(placements, boxes, self._hash(boxes), measured.connectors)
+        return measured.fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
+
+    def _stud_contacts(self, placements, boxes, cells, connectors):
+        contacts = stud_contacts(placements, self._shapes, boxes, cells, free_rotation=self._assembly is not None)
+        if connectors is None:
+            return contacts
+        return [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)]
+
     def _check_connections(self, build: Build, boxes, cells, report: Report,
                            fits: set = frozenset(), connectors=None) -> list[StudContact]:
         placements = build.placements
         groups = _Groups(len(placements))
-        contacts = stud_contacts(placements, self._shapes, boxes, cells, free_rotation=self._assembly is not None)
-        if connectors is not None:
-            contacts = [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)]
+        contacts = self._stud_contacts(placements, boxes, cells, connectors)
         for contact in contacts:
             groups.join(contact.stud, contact.receiver)
         for first, second, _ in build.links:

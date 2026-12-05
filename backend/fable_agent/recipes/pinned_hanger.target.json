@@ -1,0 +1,7 @@
+{
+  "aliases": ["beams", "supports", "bridge beams", "bridge supports"],
+  "members": ["hanger", "hangers", "suspender", "suspenders"],
+  "first_anchor": ["roadway", "deck"],
+  "second_anchor": ["cable", "cables", "catenary"],
+  "instruction": "Repair these vertical members on both sides across the center and end spans, preserving the roadway girders. Fit one complete deck-to-cable connection, repeat it where it fits, then check both ends. Keep successive repairs on this target."
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import base64
 import io
@@ -23,6 +24,7 @@ from fable_agent.ldraw import default_library_dir
 from fable_agent.render import find_leocad
 from fable_agent.pip_routing import ROUTES, SOL
 from fable_agent.runner import SandboxError, script_account
+from fable_agent.sandbox import validate_script
 from fastapi import HTTPException
 from storage3.exceptions import StorageApiError
 
@@ -134,7 +136,10 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
             raise HTTPException(409, "This draft has no saved geometry to edit.")
         content = draft.encode("utf-8")
     else:
-        if source.get("endpoint") not in {*ALL_PARTS_AGENT_ENDPOINTS, "uploadLdraw", "glbToBricks", "objToBricks"}:
+        restored_pip = (source.get("endpoint") == "updateModel" and source.get("model_used_3d") in PIP_AGENTS
+                        and (source.get("restored_from_id") or source.get("saved_from_id")))
+        importable = {*ALL_PARTS_AGENT_ENDPOINTS, "uploadLdraw", "glbToBricks", "objToBricks"}
+        if not restored_pip and source.get("endpoint") not in importable:
             raise HTTPException(409, "Keep the original build mode when editing this model.")
         if not source.get("ldr_url"):
             raise HTTPException(409, "This model has no saved geometry to edit.")
@@ -146,21 +151,74 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
     return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
 
 
+async def _read_saved_design(artifact_id: str) -> dict:
+    bucket = generation_storage.client.storage.from_("generation-output")
+    data = await asyncio.to_thread(bucket.download, f"{artifact_id}/{DESIGN_FILE}")
+    if len(data) > 2 * 1024 * 1024:
+        raise ValueError("Oversized saved design")
+    saved = json.loads(data)
+    if not isinstance(saved, dict) or not isinstance(saved.get("script"), str) or not saved["script"].strip():
+        raise ValueError("Invalid saved design")
+    return saved
+
+
+async def _pip_snapshot_design(source: dict, auth_info: dict) -> Design:
+    """Resolve the selected public geometry to its own script, including saves of restored copies."""
+    snapshot = source
+    own_history = owns_generation(source, auth_info)
+    visited = {source["id"]}
+    while ancestor := snapshot.get("saved_from_id") or snapshot.get("restored_from_id"):
+        if ancestor in visited:
+            return await _import_geometry(source, auth_info)
+        visited.add(ancestor)
+        own_history = own_history and not snapshot.get("saved_from_id")
+        snapshot = await generation_storage.get_generation(ancestor, include_deleted=True)
+        if (not snapshot or snapshot.get("status") != "completed" or snapshot.get("model_used_3d") not in PIP_AGENTS
+                or snapshot.get("ldr_url") != source["ldr_url"]):
+            return await _import_geometry(source, auth_info)
+        own_history = own_history and owns_generation(snapshot, auth_info)
+
+    if own_history:
+        return await _source_design({**snapshot, "name": source.get("name")}, auth_info)
+    if snapshot.get("endpoint") in ALL_PARTS_AGENT_ENDPOINTS:
+        try:
+            saved = await _read_saved_design(snapshot["id"])
+            script = await asyncio.to_thread(_shared_script, saved)
+        except (OSError, ValueError, TypeError, RecursionError, StorageApiError, httpx.HTTPError):
+            return await _import_geometry(source, auth_info)
+        geometry = await generation_storage.download_file_from_storage(source["ldr_url"])
+        return Design(script, (), source_ldraw=geometry.decode("utf-8"), name=source.get("name") or "")
+    return await _import_geometry(source, auth_info)
+
+
+def _shared_script(saved: dict) -> str:
+    # Export executable construction only. Creator notes can appear in comments or docstrings.
+    tree = validate_script(saved["script"])
+    notes = [item for item in (saved.get("requests") or []) if isinstance(item, str) and item.strip()]
+    review = saved.get("edit_review")
+    if isinstance(review, dict) and isinstance(review.get("evidence"), str) and review["evidence"].strip():
+        notes.append(review["evidence"])
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            node.value = ast.Constant(None)
+    # A script can also repeat a request in a print call or another string literal.
+    # In that case the visible, named pieces provide a construction-only fallback.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and any(note in node.value for note in notes):
+            raise ValueError("Saved script contains private edit context")
+    return ast.unparse(tree)
+
+
 async def _source_design(source: dict, auth_info: dict) -> Design:
     require_generation_access(source, auth_info)
     if source.get("model_used_3d") not in FABLE_AGENTS or source.get("status") != "completed":
         raise HTTPException(409, "Choose a completed Fable model or start a new build.")
-    bucket = generation_storage.client.storage.from_("generation-output")
     artifact_id = source.get("restored_from_id") or source["id"]
     try:
-        data = await asyncio.to_thread(bucket.download, f"{artifact_id}/{DESIGN_FILE}")
-        if len(data) > 2 * 1024 * 1024:
-            raise ValueError("Oversized saved design")
-        saved = json.loads(data)
+        saved = await _read_saved_design(artifact_id)
         script, requests = saved["script"], saved["requests"]
-        if not isinstance(script, str) or not script.strip() or not isinstance(requests, list) \
-                or not all(isinstance(item, str) for item in requests):
-            raise ValueError("Invalid saved design")
+        if not isinstance(requests, list) or not all(isinstance(item, str) for item in requests):
+            raise ValueError("Invalid saved request history")
         model = saved.get("model")
         review = saved.get("edit_review")
         evidence = review.get("evidence") if isinstance(review, dict) else None
@@ -393,7 +451,10 @@ async def fable_to_bricks(request, auth_info, source=None):
         raise HTTPException(503, "Fable is busy right now. Try again in a few minutes.")
     design = None
     if source:
-        if use_saved_design and not source.get("saved_from_id") and not is_pip_draft(source):
+        if (source_agent in PIP_AGENTS and agent_id in PIP_AGENTS
+                and source.get("status") == "completed" and source.get("ldr_url")):
+            design = await _pip_snapshot_design(source, auth_info)
+        elif use_saved_design and not source.get("saved_from_id") and not is_pip_draft(source):
             design = await _source_design(source, auth_info)
         elif agent_id in PIP_AGENTS:
             design = await _import_geometry(source, auth_info)

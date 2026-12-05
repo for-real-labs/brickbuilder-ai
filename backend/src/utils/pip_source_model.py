@@ -9,6 +9,24 @@ from .ldraw_upload import normalize_ldraw_upload
 from .parts_catalog import normalize_part_id
 
 
+def _flat_modules(text: str) -> dict[int, str]:
+    """Map the first placement of each named group in a flat Pip export."""
+    changes = {}
+    position = 0
+    previous = name = "model"
+    for line in text.splitlines():
+        if line.startswith("0 // "):
+            label = line[5:].strip()
+            if re.fullmatch(r"[A-Za-z0-9 _.-]{1,40}", label):
+                name = label
+        elif line.split(maxsplit=1)[:1] == ["1"]:
+            if name != previous:
+                changes[position] = name
+                previous = name
+            position += 1
+    return changes
+
+
 def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
     """Return the editable script and the original flattened geometry for edit review."""
     text = normalize_ldraw_upload("model.ldr", content)
@@ -21,12 +39,14 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
     lines = []
     geometry = []
     visited = 0
+    pieces = 0
+    modules = _flat_modules(text) if len(model.sections) == 1 and "0 // " in text else {}
 
     def walk(section, offset, rotation, inherited_color):
-        nonlocal visited
+        nonlocal visited, pieces
         for color, position, matrix, name in model.sections[section].lines:
             visited += 1
-            if visited > max_parts * 8 or len(lines) >= max_parts:
+            if visited > max_parts * 8 or pieces >= max_parts:
                 raise ValueError("The saved model is too large for Pip to edit.")
             position = offset + rotation @ position
             matrix = rotation @ np.reshape(matrix, (3, 3))
@@ -34,6 +54,10 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
                 raise ValueError("The saved model has an invalid placement.")
             color = inherited_color if color == 16 else color
             if name.endswith(".dat"):
+                if pieces in modules:
+                    lines.append(f"module({modules[pieces]!r})")
+                    geometry.append(f"0 // {modules[pieces]}")
+                pieces += 1
                 part = normalize_part_id(name)
                 xyz = ", ".join(format(n, ".9g") for n in position)
                 turn = ", ".join(format(n, ".9g") for n in matrix.flat)

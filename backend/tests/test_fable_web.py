@@ -723,7 +723,9 @@ def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
 ])
 def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch, source_agent, source_endpoint, request_type):
     create, _ = start_recorder(monkeypatch)
-    source = {"endpoint": source_endpoint, "model_used_3d": source_agent, "user_type": "authenticated", "user_id": "another-builder",
+    bucket = Mock(download=Mock(side_effect=FileNotFoundError))
+    fable.generation_storage.client = SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket))
+    source = {"id": "legacy", "endpoint": source_endpoint, "model_used_3d": source_agent, "user_type": "authenticated", "user_id": "another-builder",
               "status": "completed", "ldr_url": "geometry", "name": "Golden Gate Bridge", "has_parts_inventory": True}
     monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
@@ -741,6 +743,90 @@ def test_public_geometry_forks_use_pip_and_keep_submodel_transforms(monkeypatch,
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
     assert create.await_args.kwargs["edit_generation_id"] == "legacy"
     fable.generation_storage.download_file_from_storage.assert_awaited_once_with("geometry")
+
+
+@pytest.mark.parametrize("selection", ["original", "profile", "restored-profile", "saved-restore", "edited-fork"])
+def test_shared_pip_edits_load_only_the_selected_construction(monkeypatch, selection):
+    start_recorder(monkeypatch)
+    ldraw = "0 // Tower cables\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat"
+    script = "def cables():\n    'private builder note'\n    module('Tower cables')\n    place('3005', 4, 0, 0, 0)\ncables()"
+    original = {"id": "original", "status": "completed", "model_used_3d": PIP_AGENT, "endpoint": "pipModelCall",
+                "user_id": "creator", "user_type": "authenticated", "ldr_url": "original.ldr"}
+    profile = {**original, "id": "profile", "name": "My bridge", "user_id": "builder", "saved_from_id": "original"}
+    restore = {**profile, "id": "restored-profile", "endpoint": "updateModel", "restored_from_id": "profile"}
+    del restore["saved_from_id"]
+    rows = {row["id"]: row for row in (original, profile, restore)}
+    rows["saved-restore"] = {**restore, "id": "saved-restore", "saved_from_id": "profile", "restored_from_id": None}
+    rows["edited-fork"] = {**original, "id": "edited-fork", "forked_from_id": "original", "ldr_url": "edit.ldr"}
+    source = rows[selection]
+    artifact = "edited-fork" if selection == "edited-fork" else "original"
+    saved = {"script": script + "\n# private comment", "requests": ["private request"],
+             "edit_review": {"evidence": "private review"}, "model": "claude-opus-5-5"}
+    bucket = Mock(download=Mock(return_value=json.dumps(saved).encode()))
+    storage = fable.generation_storage
+    storage.client = SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket))
+    storage.get_generation = AsyncMock(side_effect=lambda rid, **kw: rows[rid])
+    storage.download_file_from_storage = AsyncMock(return_value=ldraw.encode())
+    monkeypatch.setattr(nova, "generation_storage", storage)
+    run = Mock(side_effect=lambda *args, **kwargs: AsyncMock()())
+    monkeypatch.setattr(fable, "run_with_output", run)
+    request = nova.PipModelCallRequest(source_generation_id=selection, prompt="Fix the beams")
+    asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    design = run.call_args.args[5]
+    assert design.requests == () and design.last_change == "" and design.model is None
+    assert "private" not in design.script and "def cables():" in design.script
+    assert "module('Tower cables')" in design.script and design.source_ldraw == ldraw
+    assert fable._change_request(request.prompt, design) == request.prompt
+    assert run.call_args.args[4].model == "gpt-6.2-sol"
+    bucket.download.assert_called_once_with(f"{artifact}/{fable.DESIGN_FILE}")
+    storage.download_file_from_storage.assert_awaited_once_with(source["ldr_url"])
+
+
+def test_restoring_ones_own_edited_fork_keeps_just_that_edits_history(monkeypatch):
+    original_edit = {"id": "my-edit", "user_id": "builder", "user_type": "authenticated", "status": "completed",
+                     "endpoint": "pipModelCall", "model_used_3d": PIP_AGENT, "ldr_url": "edited.ldr",
+                     "forked_from_id": "someone-elses-bridge"}
+    restore = {**original_edit, "id": "restored", "restored_from_id": "my-edit", "name": "My edited bridge"}
+    storage = Mock()
+    storage.get_generation = AsyncMock(return_value=original_edit)
+    storage.download_file_from_storage = AsyncMock(return_value=b"0 My edit")
+    download = storage.client.storage.from_.return_value.download
+    download.return_value = json.dumps({"script": CABIN, "requests": ["My edit"], "model": "gpt-6.2-astra"}).encode()
+    monkeypatch.setattr(fable, "generation_storage", storage)
+    design = asyncio.run(fable._pip_snapshot_design(restore, ACCOUNT))
+    assert design == fable.Design(CABIN, ("My edit",), "gpt-6.2-astra", source_ldraw="0 My edit", name="My edited bridge")
+    download.assert_called_once_with(f"my-edit/{fable.DESIGN_FILE}")
+
+
+@pytest.mark.parametrize("failure", ["missing", "bad-script", "embedded-request", "different-geometry", "unfinished", "cycle"])
+def test_shared_pip_falls_back_to_the_named_parts_in_the_visible_copy(monkeypatch, failure):
+    ldraw = b"0 // Main cables\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat"
+    copy = {"id": "copy", "status": "completed", "endpoint": "pipModelCall", "model_used_3d": PIP_AGENT,
+            "ldr_url": "visible", "saved_from_id": "snapshot", "user_type": "authenticated", "user_id": "builder"}
+    original = {**copy, "id": "snapshot", "saved_from_id": None, "user_id": "creator"}
+    if failure == "different-geometry":
+        original["ldr_url"] = "later-version"
+    if failure == "unfinished":
+        original["status"] = "failed"
+    if failure == "cycle":
+        original["saved_from_id"] = "copy"
+    storage = Mock()
+    download = storage.client.storage.from_.return_value.download
+    if failure == "missing":
+        download.side_effect = FileNotFoundError
+    elif failure == "embedded-request":
+        download.return_value = json.dumps({"script": 'print("private prompt")',
+                                            "requests": ["private prompt"]}).encode()
+    else:
+        download.return_value = b'{"script":"invalid python code!"}'
+    storage.get_generation = AsyncMock(return_value=original)
+    storage.download_file_from_storage = AsyncMock(return_value=ldraw)
+    monkeypatch.setattr(fable, "generation_storage", storage)
+    design = asyncio.run(fable._pip_snapshot_design(copy, ACCOUNT))
+    assert design.requests == () and design.script.splitlines()[0] == "module('Main cables')"
+    assert "place_ldu('3005'" in design.script and design.source_ldraw == ldraw.decode()
+    if failure in {"different-geometry", "unfinished", "cycle"}:
+        download.assert_not_called()
 
 
 def test_pip_refuses_a_source_with_direct_color_instead_of_dropping_a_placement():

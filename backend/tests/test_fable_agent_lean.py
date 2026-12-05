@@ -716,3 +716,91 @@ def test_discovery_reads_worked_code_without_executing_it(tmp_path):
     recipe = recipes.discover_recipes(tmp_path)["hinged jaw recipe"]
     assert recipe.description == "Support a hinged jaw."
     assert recipe.code == code
+
+
+def _brace_model(arch_heights=(-96, -96)):
+    # Each independent brace is two stacked bricks, attached to its base at the bottom.
+    sections = {"Base": [(0, 0), (80, 0)],
+                "Links": [(x, y) for x in (0, 80) for y in (-24, -48)],
+                "Arch": list(zip((0, 80), arch_heights))}
+    lines = []
+    for name, points in sections.items():
+        lines.append(f"0 // {name}")
+        lines.extend(f"1 4 {x} {y} 0 1 0 0 0 1 0 0 0 1 3005.dat" for x, y in points)
+    return "\n".join(lines)
+
+
+@pytest.fixture
+def brace_catalog(tmp_path, monkeypatch):
+    from fable_agent import recipes
+
+    (tmp_path / "brace.py").write_text('"""Repair display-stand braces."""')
+    rule = {"aliases": ["braces"], "members": ["links"], "first_anchor": ["base"],
+            "second_anchor": ["arch"], "instruction": "Refit the links from the base to the arch."}
+    (tmp_path / "brace.target.json").write_text(json.dumps(rule))
+    monkeypatch.setattr(recipes, "CATALOG", recipes.discover_recipes(tmp_path))
+    return recipes
+
+
+def test_discovered_rule_counts_connected_assemblies_and_requires_a_majority(tmp_path, brace_catalog, monkeypatch):
+    recipes = brace_catalog
+    checker = World(tmp_path / "world", assembly=True).checker
+    query = "Fix the braces"
+    source = _brace_model()
+    names, engine, _ = recipes.recipe_search(query, source, "")
+    assert (names, engine) == (["brace recipe"], "local")
+    monkeypatch.setattr(recipes, "jev_scores", lambda *args, **kw: ([0.0], 23))
+    assert recipes.recipe_search(query, source, "test") == (names, "jev", 23)
+    target = recipes.edit_target(names, query, source, checker)
+    assert "2 of those have no measured contact with Arch" in target["target"]
+    assert "Refit the links" in target["target"]
+    for heights in [(-72, -96), (-72, -72)]:
+        assert recipes.edit_target(names, query, _brace_model(heights), checker) is None
+    assert recipes.edit_target(names, query, source.replace("0 // Base", "0 // Other"), checker) is None
+    assert recipes.edit_target(names, query, source.replace("1 4 0 0", "1 4 nan 0", 1), checker) is None
+    monkeypatch.setitem(recipes.CATALOG, "other method recipe", recipes.CATALOG["brace recipe"])
+    assert recipes.edit_target(list(recipes.CATALOG), query, source, checker) is None
+
+
+def test_measured_target_in_builder_rounds_resets_on_next_edit(tmp_path, brace_catalog):
+    workbench = bench(World(tmp_path / "world", assembly=True))
+    directory = tmp_path / "run"
+    client = FakeClient([reply(tool_use("build", code=CABIN)),
+                         reply(tool_use("finish", title="Stand", summary="Updated."))])
+    options = Options(method="lean-v2", pip_recovery=True, jev_key="")
+    start_build("Make the braces more realistic", directory, options, client=client,
+                workbench=workbench, script=CABIN, edit_source=_brace_model())
+    first, second = map(state_text, client.requests)
+    assert "Round 1. 5 more rounds" in first
+    assert "Starting model, measured connections" in first and "Starting model, measured connections" not in second
+    assert all("Edit target for this request: Links" in text for text in (first, second))
+    followup = FakeClient([reply(tool_use("finish", title="Stand", summary="Updated."))])
+    continue_build("Paint the base blue.", directory, Options(jev_key=""), client=followup, workbench=workbench)
+    text = state_text(followup.requests[0])
+    assert "Round 1. 5 more rounds" in text and "Edit target for this request" not in text
+
+
+@pytest.mark.parametrize("request_text", [
+    "Fix the girders under the roadway.", "Make the tower crossbeams more realistic.", "Make the beams blue.",
+    "Fix the beams but leave the hangers alone.", "Fix the beams and repaint the roadway.",
+])
+def test_specific_requests_bypass_the_hanger_target(request_text):
+    from fable_agent import recipes
+
+    assert not recipes.CATALOG["pinned hanger recipe"].target.matches_request(request_text)
+
+
+def test_six_round_default_is_scoped_to_pip_edits():
+    assert Options(pip_recovery=True).resolved("lean-v2", edit=True).max_steps == 6
+    assert Options(pip_recovery=True).resolved("lean-v2").max_steps == 12
+    assert Options().resolved("lean-v2", edit=True).max_steps == 12
+    assert Options(pip_recovery=True, max_steps=4).resolved("lean-v2", edit=True).max_steps == 4
+
+
+def test_invalid_target_names_its_file(tmp_path):
+    from fable_agent import recipes
+
+    (tmp_path / "braces.py").write_text('"""Join upper and lower supports."""')
+    (tmp_path / "braces.target.json").write_text('{"aliases": "supports"}')
+    with pytest.raises(ValueError, match=r"braces\.target\.json"):
+        recipes.discover_recipes(tmp_path)

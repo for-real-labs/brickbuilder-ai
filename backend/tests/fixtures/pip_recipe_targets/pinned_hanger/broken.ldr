@@ -1,0 +1,28 @@
+0 Hanger connection example
+0 Name: model.ldr
+0 Author: BrickBuilder Fable agent
+0 !LDRAW_ORG Unofficial_Model
+
+0 // Roadway
+1 4 60 0 0 1 0 0 0 1 0 0 0 1 3023b.dat
+0 // Hangers
+1 4 70 -22 0 -1 0 0 0 0 1 0 1 0 32013.dat
+1 0 60 -22 0 1 0 0 0 1 0 0 0 1 4459.dat
+1 4 60 -8 0 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // Hangers
+1 4 50 -32 0 0 0 1 0 1 0 -1 0 0 6541.dat
+0 STEP
+0 // Hangers
+1 0 70 -97 0 0 1 0 1 0 0 0 0 -1 3706.dat
+0 STEP
+0 // Hangers
+1 0 60 -172 0 1 0 0 0 1 0 0 0 1 4459.dat
+1 4 70 -172 0 -1 0 0 0 0 -1 0 -1 0 32013.dat
+0 STEP
+0 // Hangers
+1 4 50 -192 0 0 0 -1 0 1 0 1 0 0 6536.dat
+0 STEP
+0 // Main cable
+1 0 50 -232 0 0 1 0 0 0 1 1 0 0 3708.dat
+0 STEP
