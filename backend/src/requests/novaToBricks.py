@@ -32,7 +32,7 @@ from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
-from ..utils.pip_drafts import draft_archive
+from ..utils.pip_drafts import draft_archive, is_pip_draft
 from ..utils.storage_upload import upload_artifact
 from ..utils.pack_ldraw_model import LDrawPacker
 from ..utils.posthog_client import track_error, track_image_conversion
@@ -320,9 +320,9 @@ async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends
     if generation_storage is None:
         raise HTTPException(status_code=503, detail="Generation storage is unavailable")
     source = await generation_storage.get_generation(request.generation_id) if request.generation_id else None
-    if request.generation_id and not source:
+    if request.generation_id and (not source or source.get("deleted_at")):
         raise HTTPException(404, "Generation not found")
-    if source and source.get("status") != "completed":
+    if source and source.get("status") != "completed" and not is_pip_draft(source):
         require_generation_access(source, auth_info)
     source_agent = in_process_agent(source.get("model_used_3d")) if source else None
     forks_public_agent = source is not None and source_agent is not None and not owns_generation(source, auth_info)

@@ -419,13 +419,14 @@ def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_sour
 
 
 @pytest.mark.parametrize("personal_billing", [False, True])
-def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path, monkeypatch, personal_billing):
+def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, monkeypatch, personal_billing):
     model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     (tmp_path / "model.ldr").write_text(model)
     row = {"id": "draft", "generation_id": "model", "status": "failed", "endpoint": "pipModelCall",
            "model_used_3d": PIP_AGENT, "user_id": ACCOUNT["user_id"], "user_type": "authenticated",
            "error_message": DRAFT_ERROR, "personal_billing": personal_billing,
-           "prompt": "Private prompt", "reference_images": {"front": "private-reference.jpg"}, "version": 2}
+           "prompt": "Private prompt", "name": "Private title", "reference_images": {"front": "private-reference.jpg"},
+           "version": 2}
     bucket = Mock()
     bucket.download.return_value = fable._draft_archive(tmp_path)
     storage = SimpleNamespace(
@@ -441,11 +442,6 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     request = model_read.GetGenerationRequest(generation_id="draft")
     edit = nova.PipModelCallRequest(prompt="Repair the draft", generation_id="draft")
     outsider = {**ACCOUNT, "user_id": "another-builder"}
-
-    with pytest.raises(HTTPException) as refused:
-        asyncio.run(nova.nova_to_bricks(edit, outsider))
-    assert refused.value.status_code == 404
-    bucket.download.assert_not_called()
 
     for visitor in (outsider, {"is_anonymous": True}):
         shared = asyncio.run(model_read.get_generation(request, visitor))
@@ -477,6 +473,16 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     assert storage.create_generation.await_args.kwargs["edit_generation_id"] == "draft"
     assert "place_ldu('3001', 4" in jobs[0][5].script
 
+    # Editing the failed validation is an ordinary edit on a separate copy.
+    row["validation_source_id"] = "original-draft"
+    assert asyncio.run(nova.nova_to_bricks(edit, outsider)).generation_id == "next"
+    fields = storage.create_generation.await_args.kwargs
+    assert fields["user_id"] == outsider["user_id"] and fields["edit_generation_id"] == "draft"
+    assert not fields.get("validation_source_id")
+    shared_design = jobs[-1][5]
+    assert "place_ldu('3001', 4" in shared_design.script
+    assert not shared_design.name and not shared_design.requests and not shared_design.validation_prompt
+
     (tmp_path / "model.ldr").unlink()
     bucket.download.return_value = fable._draft_archive(tmp_path)
     no_model = asyncio.run(model_read.get_generation(request, ACCOUNT))
@@ -484,6 +490,10 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     with pytest.raises(HTTPException) as refused:
         asyncio.run(model_read.get_generation(request, outsider))
     assert refused.value.status_code == 404
+
+    with pytest.raises(HTTPException) as unviewable:
+        asyncio.run(nova.nova_to_bricks(edit, outsider))
+    assert unviewable.value.status_code == 404
 
     row["deleted_at"] = "2026-12-05T00:00:00Z"
     bucket.download.reset_mock()
@@ -493,6 +503,7 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     bucket.download.assert_not_called()
 
     row["deleted_at"] = None
+    row.pop("validation_source_id")
     row["error_message"] = "Generation failed before a draft was saved"
     with pytest.raises(HTTPException) as refused:
         asyncio.run(model_read.get_generation(request, outsider))
@@ -922,6 +933,7 @@ def test_pip_endpoint_accepts_four_photos_and_passes_the_text_and_photos_to_the_
 def test_duplicate_pip_edit_restores_its_reserved_credits(tmp_path, monkeypatch, db):
     world = World(tmp_path / "world")
     client = FakeClient([reply(tool_use("finish", title="Duplicate", summary="Done"))])
+    client.model = FABLE_AGENTS[PIP_AGENT].model
     def start_build(prompt, folder, options, **kwargs):
         options = replace(options, max_steps=1)
         bench = fable_app.Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
@@ -1100,6 +1112,23 @@ def test_validation_rejects_changes_to_unaffected_sections():
         validate_preserved_sections(model, "", set())
     with pytest.raises(ValueError, match="outside the reported sections"):
         validate_preserved_sections(model, model.replace("1 4 ", "1 2 "), {"Mast"})
+
+
+@pytest.mark.parametrize(("script", "validation"), [(None, False), ("source", False), ("source", True)])
+def test_pip_run_budget_and_validation_recipe_query(monkeypatch, script, validation):
+    findings = "Repair the draft.\n- floating: #3 feather"
+
+    def start_build(prompt, run_dir, options, **kwargs):
+        assert options.budget_usd == 0.40
+        assert options.recipe_query == (findings if validation else None)
+        assert options.verify_edit == bool(script and not validation)
+        raise ValueError("stop before any model call")
+
+    monkeypatch.setattr(fable, "start_build", start_build)
+    with pytest.raises(ValueError, match="stop before"):
+        fable._run(findings, FABLE_AGENTS[PIP_AGENT], 300, None, script, "key", None,
+                   example_query="Validate and repair this model", pip_run=True,
+                   validation_sections=frozenset() if validation else None)
 
 
 @pytest.mark.parametrize("expired", [False, True])

@@ -100,6 +100,7 @@ class LeanAgent:
                  deadline: float | None = None, routing: PipRouting | None = None):
         self._routing = routing
         self._recovery = PipRecovery(toolbox) if session.meta["settings"].get("pip_recovery") else None
+        self._validating = session.meta["settings"].get("validate_draft", False)
         self._baseline = None
         self._loaded_placements = None
         self._showed_first_change = False
@@ -236,6 +237,8 @@ class LeanAgent:
         return ""
 
     def _views(self, arguments: dict) -> list[str]:
+        if self._validating:
+            return [DEFAULT_VIEWS[0]]
         views = arguments.get("views")
         if not isinstance(views, list) or not views:
             return list(DEFAULT_VIEWS)
@@ -324,7 +327,7 @@ class LeanAgent:
 
     def load(self, script: str) -> str:
         """Start from an existing build script; the first round opens on its report and pictures."""
-        outcome = self._rebuild(script, list(DEFAULT_VIEWS))
+        outcome = self._rebuild(script, self._views({}))
         if self._session.meta["settings"].get("verify_edit"):
             model = self._session.path(MODEL_FILE)
             if outcome.failed or not model.is_file():
@@ -467,12 +470,13 @@ class LeanAgent:
         if reason == "round limit reached" and self._recovery:
             self._emit("round_limit", self._recovery.exhaustion(rounds))
         if self._baseline is not None or (self._routing and self._routing.escalated):
-            if reason == "round limit reached" and (session.meta.get("built") or {}).get("ok"):
+            if reason in {"round limit reached", "AI budget used up"} and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
                                              "summary": "The model passed the build checks."})
                 if final.finished:
+                    stop = "round limit" if reason == "round limit reached" else "AI budget limit"
                     return close_run(session, self._toolbox, self._budget, self._emit, "published",
-                                     "passed build checks at round limit", rounds, published_before)
+                                     f"passed build checks at {stop}", rounds, published_before)
                 reason = f"{reason}. {final.text}"
             subject = "edit" if self._baseline is not None else "build"
             reason = f"Pip could not finish the {subject}. {reason}"

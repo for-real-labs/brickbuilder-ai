@@ -14,6 +14,12 @@ from ..examples.retrieval import JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailabl
 RECIPE_GUIDANCE = ("Before placing parts, check the suggested recipes. If one addresses the construction "
                    "problem, use it to test one complete connection before repeating it.")
 PINNED_HANGER = "pinned hanger recipe"
+DIORAMA_ATTACHMENTS = "attached diorama details recipe"
+DIORAMA_FIGURES = "sculpted diorama figures recipe"
+_DIORAMA = re.compile(r"\b(?:dioramas?|sculptures?|figures?|figurines?|characters?|hair|pauldrons?|feathers?)\b", re.I)
+_DIORAMA_SEATING = re.compile(r"\b(?:float\w*|unattached|disconnect\w*|loose|seat\w*|attach\w*)\b", re.I)
+_DIORAMA_DESIGN = re.compile(r"\b(?:build|create|design|detailed|more detail|add detail|refin\w*|simplif\w*|likeness|reference)\b|"
+                             r"упрощ[а-яё]*|детал[а-яё]*", re.I)
 MIN_RELEVANCE = 0.35  # System One relevance score, calibrated on bridge repair and unrelated edits.
 
 _BRIDGE = re.compile(r"\b(?:bridges?|viaducts?|suspension cables?)\b", re.I)
@@ -112,6 +118,12 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     if (not source and "waterline bow recipe" in CATALOG
             and re.search(r"\b(?:icebreakers?|waterline (?:display )?models?)\b", request, re.I)):
         declared.append("waterline bow recipe")
+    intent = _PAINT_CLAUSE.sub("", request)
+    if _DIORAMA.search(" ".join((request, model_name, *labels))):
+        if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:
+            declared.append(DIORAMA_ATTACHMENTS)
+        if _DIORAMA_DESIGN.search(intent) and DIORAMA_FIGURES in CATALOG:
+            declared.append(DIORAMA_FIGURES)
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
     if key:
         # Give the ranker model context without sending the customer's build script or full LDraw.
@@ -120,7 +132,8 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
         query = f"Current request: {request[:2000]}\nExisting model: {model_title}\nSections: {', '.join(label[:100] for label in labels)[:600]}"
         questions = {str(i): {"type": "noul", "instructions": [
             "Is this construction recipe a useful option for the component the user is asking to change or build, "
-            "on this kind of model? Both the kind of model and the requested component must fit. Improving its "
+            "on this kind of model? For validation, use the actual checker findings in the request. "
+            "Both the kind of model and the requested component must fit. Improving its "
             "shape or construction can match even if the user has not specified how. For a different component "
             "or a color-only edit, answer no.", recipe.description,
         ]} for i, recipe in enumerate(CATALOG.values())}
