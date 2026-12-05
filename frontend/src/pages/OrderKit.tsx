@@ -21,7 +21,7 @@ import { usePet } from "../contexts/PetContext";
 import { useAuth } from "../contexts/AuthContext";
 import { getOrderReturnModelPath } from "../utils/generationRoutes";
 import { getOrderPricing, formatOrderPrice, getShippingContact, INSTRUCTIONS_POSTCARD_CENTS, type DeliveryDetails, type OrderQuote } from "../utils/orderCheckout";
-import { getEstimatedArrival } from "../utils/orderDelivery";
+import { getShippingDays } from "../utils/orderDelivery";
 import shippingCountries from "../data/shippingCountries.json";
 import "./OrderKit.css";
 
@@ -98,12 +98,10 @@ function OrderCheckout() {
   const totalCents = (pricing?.totalCents ?? 0) + postcardCents;
   const fullTotalCents = (pricing?.fullTotalCents ?? 0) + postcardCents;
   const [step, setStep] = React.useState(0);
-  const [country, setCountry] = React.useState<string>('US');
+  const [country, setCountry] = React.useState('');
+  const quoteCountry = country || 'US';
   const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
-  const estimatedArrival = getEstimatedArrival(country);
-  const deliveryEstimateLabel = estimatedArrival
-    ? `Estimated arrival ${estimatedArrival.dates}`
-    : 'Delivery estimate unavailable for this destination';
+  const shippingDays = getShippingDays(country) ?? 'Delivery estimate unavailable for this destination';
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState<DeliveryDetails>(emptyDelivery);
@@ -148,7 +146,7 @@ function OrderCheckout() {
     void (async () => {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
-        const data = await GetPriceApiService.getPrice(generationId, token, country, quantity, ...(quotedOrderIds ? [quotedOrderIds] : []));
+        const data = await GetPriceApiService.getPrice(generationId, token, quoteCountry, quantity, ...(quotedOrderIds ? [quotedOrderIds] : []));
         if (!getOrderPricing(data)) throw new Error('No valid quote');
         if (!disposed) setQuote(data);
       } catch {
@@ -156,7 +154,7 @@ function OrderCheckout() {
       } finally { if (!disposed) setQuoteLoading(false); }
     })();
     return () => { disposed = true; };
-  }, [generationId, country, authSession?.access_token, quoteAttempt, quantity, quotedOrderIds]);
+  }, [generationId, quoteCountry, authSession?.access_token, quoteAttempt, quantity, quotedOrderIds]);
 
   React.useEffect(() => {
     if (step > 0) {
@@ -247,7 +245,7 @@ function OrderCheckout() {
 
   const startPayment = async (event?: React.FormEvent, forceNew = false) => {
     event?.preventDefault();
-    if (loading || quoteLoading || (missingOnly && !offer) || !pricing || !generationId) return;
+    if (loading || quoteLoading || (missingOnly && !offer) || !pricing || !generationId || !country) return;
     if (country === 'AR' && !argentinaTaxIdFormat.test(argentinaTaxId)) {
       setError('Enter the recipient’s 11-digit CUIT or CUIL.');
       document.getElementById('checkout-argentina-tax-id')?.focus();
@@ -402,7 +400,7 @@ function OrderCheckout() {
             </div>
             <div className="checkout-summary-benefits">
               <p aria-live="polite"><Truck size={16} aria-hidden="true" />
-                {deliveryEstimateLabel}
+                {shippingDays}
               </p>
             </div>
           </div>
@@ -424,7 +422,10 @@ function OrderCheckout() {
                   setTaxIdHelpOpen(false);
                   setError(null);
                   posthog.capture('order_shipping_country_changed', { generation_id: generationId, country: event.target.value });
-                }}>{shippingCountries.map(destination => <option key={destination.code} value={destination.code}>{destination.name}</option>)}</select></label>
+                }}>
+                  <option value="" disabled>Select a country or region</option>
+                  {shippingCountries.map(destination => <option key={destination.code} value={destination.code}>{destination.name}</option>)}
+                </select></label>
                 {country === 'AR' && <div className="checkout-field checkout-field-full">
                   <div className="checkout-field-label">
                     <label htmlFor="checkout-argentina-tax-id">Recipient’s CUIT or CUIL</label>

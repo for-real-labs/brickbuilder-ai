@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import shippingCountries from '../src/data/shippingCountries.json';
 import transitDays from '../src/data/brickwithTransitDays.json';
-import { getEstimatedArrival } from '../src/utils/orderDelivery';
+import { getShippingDays } from '../src/utils/orderDelivery';
 
-const displayRange = (country: string, date: string) =>
-  getEstimatedArrival(country, new Date(date))?.dates.replaceAll(/\s/g, ' ');
-
-describe('estimated kit delivery', () => {
+describe('shipping days', () => {
   it('matches every snapshot entry to a checkout destination and a valid transit window', () => {
     const destinations = new Set(shippingCountries.map(({ code }) => code));
     for (const [code, methods] of Object.entries(transitDays)) {
@@ -19,24 +16,18 @@ describe('estimated kit delivery', () => {
     }
   });
 
-  it('counts warehouse weekdays and carrier calendar days', () => {
-    expect(displayRange('US', '2026-11-19T15:59:00Z')).toBe('Nov 27 – Dec 6');
-    expect(displayRange('US', '2026-11-19T16:00:00Z')).toBe('Nov 30 – Dec 7');
+  it('uses the default range before a country is selected', () => {
+    expect(getShippingDays('')).toBe('8-12 days');
   });
 
-  it('applies the Black Friday extension through the last warehouse day of the period', () => {
-    expect(displayRange('US', '2026-11-27T23:20:55Z')).toBe('Dec 16 – 28');
-    expect(displayRange('US', '2026-12-09T15:59:00Z')).toBe('Dec 28, 2026 – Jan 9, 2027');
-    expect(displayRange('US', '2026-12-09T16:00:00Z')).toBe('Dec 18 – 27');
-  });
-
-  it('includes warehouse holidays and the Christmas and Chinese New Year extensions', () => {
-    expect(displayRange('US', '2026-12-28T10:00:00Z')).toBe('Jan 15 – 29');
-    expect(displayRange('US', '2027-02-01T10:00:00Z')).toBe('Mar 3 – 26');
+  it('uses standard transit days when provided and fast transit days for fast-only destinations', () => {
+    expect(getShippingDays('AE')).toBe('8-12 days');
+    expect(getShippingDays('US')).toBe('8-15 days');
+    expect(getShippingDays('CN')).toBe('2-5 days');
   });
 
   it('leaves the window empty for destinations without a reported quote', () => {
-    expect(getEstimatedArrival('AQ')).toBeNull();
-    expect(getEstimatedArrival('toString')).toBeNull();
+    expect(getShippingDays('AQ')).toBeNull();
+    expect(getShippingDays('toString')).toBeNull();
   });
 });
