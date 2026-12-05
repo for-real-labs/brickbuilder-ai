@@ -29,8 +29,15 @@ def email_payload(row):
     title = ' '.join(row['title'].split())[:120] or 'Your brick model'
     url = row['origin'].rstrip('/') + '/?' + urlencode({'id': row['generation_id'], 'exact': '1'})
     escaped_url = html.escape(url, quote=True)
-    escaped_title = html.escape(title)
-    preview = row.get('preview_image_url')
+    draft = row.get('unverified_draft', False)
+    headline = f'{title} draft needs validation' if draft else f'{title} is ready!'
+    description = (
+        'Your draft is ready to view. We found build issues that need to be validated before you can use building instructions or order parts.'
+        if draft else 'Your idea has turned into a brick model. Take a look and make it your own.'
+    )
+    preheader = description if draft else 'Your model is ready. Open it and bring your build to life.'
+    action = 'View your draft' if draft else 'See your model'
+    preview = None if draft else row.get('preview_image_url')
     # Only embed a public web image; older jobs and unavailable previews still send.
     image = ''
     try:
@@ -45,9 +52,9 @@ def email_payload(row):
                  '</a>')
     email_html = f'''<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{escaped_title} is ready!</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{html.escape(headline)}</title></head>
 <body style="margin:0;padding:0;background-color:#f8fafc;font-family:Arial,sans-serif;color:#1e293b;">
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Your model is ready. Open it and bring your build to life.</div>
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{preheader}</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc;">
     <tr><td align="center" style="padding:32px 12px;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;">
@@ -55,12 +62,12 @@ def email_payload(row):
           <span style="color:#ef4444;">BRICK</span><span style="color:#1e293b;">BUILDER</span>
         </td></tr>
         <tr><td style="background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:28px 20px;">
-          <h1 style="font-size:24px;line-height:1.3;margin:0 0 12px;overflow-wrap:anywhere;">{escaped_title} is ready!</h1>
-          <p style="color:#475569;font-size:16px;line-height:1.6;margin:0 0 24px;">Your idea has turned into a brick model. Take a look and make it your own.</p>
+          <h1 style="font-size:24px;line-height:1.3;margin:0 0 12px;overflow-wrap:anywhere;">{html.escape(headline)}</h1>
+          <p style="color:#475569;font-size:16px;line-height:1.6;margin:0 0 24px;">{description}</p>
           {image}
           <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
             <tr><td bgcolor="#ef4444" style="border-radius:6px;text-align:center;">
-              <a href="{escaped_url}" style="display:inline-block;background-color:#ef4444;color:#ffffff;padding:14px 24px;text-decoration:none;border-radius:6px;font-size:16px;line-height:1.4;font-weight:600;">See your model</a>
+              <a href="{escaped_url}" style="display:inline-block;background-color:#ef4444;color:#ffffff;padding:14px 24px;text-decoration:none;border-radius:6px;font-size:16px;line-height:1.4;font-weight:600;">{action}</a>
             </td></tr>
           </table>
           <p style="color:#475569;font-size:16px;line-height:1.6;margin:0;">Happy building!<br>The BrickBuilder Team</p>
@@ -75,8 +82,8 @@ def email_payload(row):
 </body>
 </html>'''
     return {'from': sender(), 'to': [row['email']], 'reply_to': 'support@brickbuilder.ai',
-            'subject': f'{title} is ready!',
-            'text': f'{title} is ready!\n\nYour idea has turned into a brick model. Take a look and make it your own.\n\nSee your model: {url}\n\nHappy building!\nThe BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\nYou asked us to let you know when this model was ready.',
+            'subject': headline,
+            'text': f'{headline}\n\n{description}\n\n{action}: {url}\n\nHappy building!\nThe BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\nYou asked us to let you know when this model was ready.',
             'html': email_html}
 
 

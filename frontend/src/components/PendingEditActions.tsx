@@ -6,19 +6,20 @@ import { GenerationElapsedTime } from './GenerationElapsedTime';
 import { BUILD_DURATION_NOTICE, CLOSE_WINDOW_NOTICE } from './GetNotifiedButton';
 
 /** Actions while a new build or model edit runs in the background. */
-export function PendingEditActions({ generationId, startedAt, onCancelled, onStartNew, isEdit = true }: {
+export function PendingEditActions({ generationId, startedAt, onCancelled, onStartNew, isEdit = true, isValidation = false }: {
   generationId: string | null;
   startedAt?: string;
   onCancelled: () => void;
   onStartNew: () => void;
   isEdit?: boolean;
+  isValidation?: boolean;
 }) {
   const buttonClass = 'min-h-11 min-w-0 rounded-full border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f44336] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
   return <div className="mb-3 w-full" aria-label="Generation in progress actions">
     {generationId && <GenerationElapsedTime startedAt={startedAt} />}
     <p className="mb-3 text-sm leading-6 text-slate-700">
       {generationId
-        ? (isLocalDevelopment()
+        ? (isLocalDevelopment() || isValidation
           ? `${BUILD_DURATION_NOTICE} ${CLOSE_WINDOW_NOTICE}`
           : "You will receive an email when it's ready. You can safely leave this window")
         : 'Starting your build… Keep this page open until your build starts.'}

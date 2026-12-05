@@ -1821,3 +1821,27 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     validateDraft.mockRestore();
   }
 });
+
+it.each([true, false])('shows the same review status to the requester and shared viewers without another Validate button (%s)', async shared => {
+  query.value = 'id=attempted-draft&exact=1';
+  const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('attempted-draft', 'pipModelCall'), status: 'failed', is_unverified_draft: true,
+    is_shared_draft: shared, orderable: false, validation_status: 'failed',
+    validation_credits_returned: !shared, ldr_content: 'last draft ldr', mpd_url: '/older-verified.mpd',
+  });
+  const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'last draft geometry' } as never);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    expect(get.mock.calls.map(([id]) => id)).toEqual(['attempted-draft']);
+    expect(convert.mock.calls[0][0]).toBe('last draft ldr');
+    expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('last draft geometry');
+    const warning = container.querySelector('.landing-unverified-badge')!;
+    expect(warning.textContent).toContain('The BrickBuilder AI team will review this model within 24 hours.');
+    expect(warning.textContent?.includes('Your validation credits were refunded.')).toBe(!shared);
+    expect(warning.querySelector('button')).toBeNull();
+    expect(container.querySelector('.pip-draft-notice')?.textContent ?? '').not.toContain('Validate');
+  } finally {
+    get.mockRestore();
+    convert.mockRestore();
+  }
+});

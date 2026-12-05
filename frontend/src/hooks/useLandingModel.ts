@@ -16,6 +16,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
   const [loadVersion, setLoadVersion] = useState(0);
   const [model, setModel] = useState<LandingModel | null>(null);
   const [pending, setPending] = useState(false);
+  const [pendingValidation, setPendingValidation] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const revision = useRef(0);
@@ -27,6 +28,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     if (!retainModel) setModel(null);
     setError(null);
     setPending(false);
+    setPendingValidation(false);
     setBusy(true);
     setTargetId(id);
     setLoadVersion(current => current + 1);
@@ -36,6 +38,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     try { sessionStorage.removeItem(storageKey); } catch { /* Keep the reset for this visit. */ }
     revision.current++;
     setPending(false);
+    setPendingValidation(false);
     setTargetId(null);
     setModel(null);
     setBusy(false);
@@ -59,6 +62,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     setTargetId(id);
     setModel(null);
     setPending(false);
+    setPendingValidation(false);
     setBusy(Boolean(id));
     setError(null);
     setLoadVersion(current => current + 1);
@@ -73,7 +77,9 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
       try {
         const generation = await GetGenerationApiService.getGeneration(targetId, signal);
         if (signal.aborted || revision.current !== currentRevision) return;
-        setPending(['queued', 'started', 'processing', 'ldr_processing', 'resizing'].includes(generation.status));
+        const active = ['queued', 'started', 'processing', 'ldr_processing', 'resizing'].includes(generation.status);
+        setPending(active);
+        setPendingValidation(active && Boolean(generation.validation_source_id));
         if ((generation.status === 'failed' && !generation.is_unverified_draft) || generation.status === 'cancelled') {
           settled = true;
           polling.stop();
@@ -108,6 +114,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
           polling.stop();
           setBusy(false);
           setPending(false);
+          setPendingValidation(false);
           setError(error.message);
           return;
         }
@@ -118,5 +125,5 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     return polling.stop;
   }, [targetId, authToken, loadVersion]);
 
-  return { targetId, model, busy, pending, error, open, reset, rename };
+  return { targetId, model, busy, pending, pendingValidation, error, open, reset, rename };
 }

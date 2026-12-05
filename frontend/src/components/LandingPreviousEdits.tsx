@@ -1,4 +1,3 @@
-import { ValidateDraft } from './ValidateDraft';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Eye, History, Package, RotateCcw, Trash2, X } from 'lucide-react';
 import posthog from 'posthog-js';
@@ -76,7 +75,6 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
               </span>
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
-              {edit.is_unverified_draft && <ValidateDraft id={edit.id} fork={edit.is_fork_source} />}
               <button type="button" className={rowAction} aria-label={edit.is_fork_source ? 'View original model' : `View version ${edit.version}`} disabled={busy || (!completed && !edit.is_unverified_draft)}
                 onClick={() => {
                   dialog.current?.close();
