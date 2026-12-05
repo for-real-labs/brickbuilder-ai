@@ -16,10 +16,10 @@ Pip’s earlier example selection included tractor equipment and a sailboat. In 
 
 ## Results
 
-Four independent icebreakers built with the new bow, bridge and plaque options exported models that passed the assembly checks. Three finished normally and one returned a checked draft. They cost 14.7–19.3¢. An oceanographic research vessel returned a checked draft at 13.2¢ and a harbor tug finished at 17.1¢. Geometry and lettering varied between runs. Black plaques provide a face for a label. The stock catalog does not supply the requested inscription.
+Four independent icebreakers built with the new bow, bridge and plaque options exported models that passed the assembly checks. Three finished normally and one returned a checked draft. They cost 14.7–19.3¢. An oceanographic research vessel returned a checked draft at 13.2¢ and a harbor tug finished at 17.1¢. A second series on the integrated branch produced two finished icebreakers, one checked draft and one build-order failure at 15.6–19.8¢. Taken together, seven of eight icebreakers produced a checked export. The second research ship and tug finished at 9.2¢ and 13.4¢. Geometry and lettering varied between runs. Black plaques provide a face for a label. The stock catalog does not supply the requested inscription.
 
 ## Verification
 
-The regression exercises the translated layout, railings, sideways portholes, mast, funnel, crane, foredeck profile and plaque on real parts at three hull lengths. The comparisons used digital builds. Physical assembly was not tested.
+The new hull passed the real-parts checks at all 27 supported lengths, from 38 through 64 studs. The regression exercises the translated layout, railings, sideways portholes, mast, funnel, crane, foredeck profile and plaque on real parts at three hull lengths. The comparisons used digital builds. Physical assembly was not tested.
 
 [Waterline ship constructions](../../backend/fable_agent/recipes/waterline_bow.py) · [Real-parts regressions](../../backend/tests/test_pip_recipe_targets.py)
