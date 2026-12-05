@@ -419,7 +419,7 @@ def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_sour
 
 
 @pytest.mark.parametrize("personal_billing", [False, True])
-def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path, monkeypatch, personal_billing):
+def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, monkeypatch, personal_billing):
     model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     (tmp_path / "model.ldr").write_text(model)
     row = {"id": "draft", "generation_id": "model", "status": "failed", "endpoint": "pipModelCall",
@@ -503,6 +503,7 @@ def test_failed_pip_draft_is_viewable_by_link_and_editable_by_its_owner(tmp_path
     bucket.download.assert_not_called()
 
     row["deleted_at"] = None
+    row.pop("validation_source_id")
     row["error_message"] = "Generation failed before a draft was saved"
     with pytest.raises(HTTPException) as refused:
         asyncio.run(model_read.get_generation(request, outsider))
