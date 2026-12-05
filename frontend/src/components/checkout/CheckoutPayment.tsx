@@ -176,9 +176,12 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     setLoading(true); onBusyChange?.(true); setError(null);
     track('order_checkout_clicked', { generation_id: generationId, total_cents: paymentTotal, currency: 'USD', checkout_mode: 'elements' });
     try {
-      if (!actionsRef.current) throw new Error('Payment unavailable');
-      const result = await actionsRef.current.confirm({
-        ...(!subscriptionPlan ? { email: creditPurchase ? email : details!.email.trim() } : {}),
+      const actions = actionsRef.current;
+      if (!actions) throw new Error('Payment unavailable');
+      // Stripe rejects an email override when the server already set the session email.
+      const confirmationEmail = creditPurchase ? email : !digital && !actions.getSession().email ? details!.email.trim() : undefined;
+      const result = await actions.confirm({
+        ...(confirmationEmail ? { email: confirmationEmail } : {}),
         ...(!digital && !session.shipping_address_provided ? { shippingAddress: getShippingContact(details!, country!) } : {}),
         // Let Stripe handle wallet completion and navigation to the session's return URL.
         redirect: applePay ? 'always' : 'if_required',
