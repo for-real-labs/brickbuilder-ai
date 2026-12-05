@@ -92,17 +92,10 @@
   .landing-page .landing-model-host:has(.landing-model-layout) .landing-model-layout {
     display: contents;
   }
-  .landing-page .landing-model-host[data-shared-draft] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
   .landing-page .landing-model-host:has(.landing-model-layout) .landing-model-panel:not([data-expanded="true"]) {
     grid-column: 1;
     grid-row: 1 / 3;
     height: 100%;
-  }
-  .landing-page .landing-model-host[data-shared-draft] .landing-model-panel:not([data-expanded="true"]) {
-    grid-row: 1;
   }
   .landing-page .landing-model-host:has(.landing-model-layout) .landing-model-conversation--model-card {
     position: relative;
