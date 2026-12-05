@@ -107,7 +107,7 @@ async def draft_archive(storage, row: dict) -> bytes:
 
 
 async def read_pip_draft(storage, row: dict) -> str | None:
-    """Callers must verify ownership before requesting draft content."""
+    """Extract display geometry from a saved draft archive."""
     try:
         archive = await draft_archive(storage, row)
         return await asyncio.to_thread(_read_model, archive)

@@ -34,6 +34,7 @@ export interface GetGenerationResponse {
   orderable?: boolean;
   validation_source_id?: string | null;
   is_unverified_draft?: boolean;
+  is_shared_draft?: boolean;
   credits_returned?: boolean;
   max_parts?: number | null;
   mode?: 'basic_bricks' | 'all_parts';
