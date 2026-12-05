@@ -260,9 +260,10 @@ def test_the_second_versions_keep_their_effort_and_budget_defaults():
     assert LEAN == {"lean", "lean-v2"} and ASSISTED == {"lean-v2", "thorough-v2"}
 
 
-def test_pip_can_publish_on_its_twelfth_round(tmp_path):
+@pytest.mark.parametrize("idle_rounds, finishes", [(4, True), (6, False)])
+def test_pip_can_publish_on_round_six_and_never_starts_round_seven(tmp_path, idle_rounds, finishes):
     world = World(tmp_path / "world", assembly=True)
-    client = FakeClient([reply({"type": "text", "text": "Still working."}) for _ in range(10)] + [
+    client = FakeClient([reply({"type": "text", "text": "Still working."}) for _ in range(idle_rounds)] + [
         reply(tool_use("build", "build", code=CABIN, notes="Walls.")),
         reply(tool_use("finish", "finish", title="Cabin", summary="A cabin.")),
     ])
@@ -271,9 +272,9 @@ def test_pip_can_publish_on_its_twelfth_round(tmp_path):
     result = start_build("A cabin", tmp_path / "run", Options(method="lean-v2", pip_recovery=True),
                          client=client, workbench=bench(world), on_event=lambda kind, data: events.append(kind))
 
-    assert "round_limit" not in events
-    assert result.status == "published"
-    assert result.steps == len(client.requests) == 12
+    assert ("round_limit" not in events) == finishes
+    assert (result.status == "published") == finishes
+    assert result.steps == len(client.requests) == 6
 
 
 def test_the_v2_methods_are_held_to_the_publication_rules_and_the_first_versions_are_not(tmp_path):
