@@ -101,7 +101,7 @@ function OrderCheckout() {
   const [country, setCountry] = React.useState('');
   const quoteCountry = country || 'US';
   const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
-  const shippingDays = getShippingDays(country) ?? 'Delivery estimate unavailable for this destination';
+  const shippingDays = getShippingDays(country);
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState<DeliveryDetails>(emptyDelivery);
@@ -400,7 +400,7 @@ function OrderCheckout() {
             </div>
             <div className="checkout-summary-benefits">
               <p aria-live="polite"><Truck size={16} aria-hidden="true" />
-                {shippingDays}
+                {shippingDays ? `Estimated ${shippingDays}` : 'Delivery estimate unavailable for this destination'}
               </p>
             </div>
           </div>
