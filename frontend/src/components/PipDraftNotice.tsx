@@ -38,8 +38,8 @@ export function PipDraftNotice({ id, creditsReturned, validationStatus, validati
       This model failed some checks. {creditsReturned && !validationStatus && 'Your credits have been returned. '}
       You can keep the model for editing and exporting or restore to a previous edit.
     </p>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-      <ValidateDraft id={id} status={validationStatus} creditsReturned={validationCreditsReturned} />
+    <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+      {validationStatus && <ValidateDraft id={id} status={validationStatus} creditsReturned={validationCreditsReturned} />}
       <button type="button" className="landing-action-button" autoFocus onClick={close}>Close</button>
     </div>
   </dialog>;

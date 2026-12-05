@@ -220,6 +220,11 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     setLinkAttempt(attempt => attempt + 1);
     onRetryModelLink?.(requestedInstructionsId);
   };
+  const validation = unverified && generation && !busy && !pendingEdit && <div className="mt-2" role="group" aria-label="Draft validation">
+    <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
+      status={generation.validation_status} creditsReturned={generation.validation_credits_returned} />
+  </div>;
+
   return <>
     {loadingInstructions && <dialog open className="landing-model-panel" data-expanded="true" data-view="instructions"
       aria-label="Expanded instructions" onCancel={event => { event.preventDefault(); collapse('escape'); }}>
@@ -265,8 +270,6 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
         </div>
         {unverified && !pendingEdit && <span className="landing-unverified-badge">
           <AlertTriangle size={14} aria-hidden="true" />Unverified build
-          <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
-            status={generation.validation_status} creditsReturned={generation.validation_credits_returned} />
         </span>}
         {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
@@ -352,8 +355,9 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           posthog.capture('landing_model_order_banner_dismissed', { generation_id: generation.generation_id });
         }} />}
     </div>}
-    {!sharedDraft && <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
+    {sharedDraft ? validation : <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
       {children}
+      {validation}
     </section>}
   </>;
 }
