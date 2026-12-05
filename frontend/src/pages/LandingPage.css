@@ -92,6 +92,9 @@
   .landing-page .landing-model-host:has(.landing-model-layout) .landing-model-layout {
     display: contents;
   }
+  .landing-page .landing-model-host[data-shared-draft] {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .landing-page .landing-model-host:has(.landing-model-layout) .landing-model-panel:not([data-expanded="true"]) {
     grid-column: 1;
     grid-row: 1 / 3;

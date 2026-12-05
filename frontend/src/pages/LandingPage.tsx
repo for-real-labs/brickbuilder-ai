@@ -1240,7 +1240,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 navigate(getGeneratedModelPath(id, true));
               }} />
             </div>}
-            {!ldrawLanding && <div className="landing-model-host relative z-20 w-full">
+            {!ldrawLanding && <div className="landing-model-host relative z-20 w-full" data-shared-draft={sharedDraft || undefined}>
               <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing}
                 loadingModelLink={Boolean(requestedModelId && !landingModel.error && !landingModel.pending)} onRetryModelLink={landingModel.open}
                 pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
@@ -1288,7 +1288,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 else { generationAbortRef.current?.abort(); resetToWelcome(); setLoading(false); setActiveGenerationId(null); }
               }}
               onStartNew={createNewModel} /> : null}
-            {!sharedDraft && !pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
+            {!pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
               aria-label={landingModel.model ? "Edit your brick model" : "Create a brick model"}
               className="w-full"
               onBlur={event => {

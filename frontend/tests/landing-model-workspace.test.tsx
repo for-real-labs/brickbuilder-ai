@@ -1791,13 +1791,14 @@ it('opens a failed Pip revision with a dismissible refund notice and restores it
 it('opens an exact failed-draft link with a read-only preview and a validation warning for visitors', async () => {
   query.value = 'id=shared-draft&exact=1';
   const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
-    ...generation('shared-draft', 'pipModelCall'), status: 'failed', is_unverified_draft: true,
+    ...generation('shared-draft', 'pipModelCall'), status: 'failed', name: null, prompt: null, is_unverified_draft: true,
     is_shared_draft: true, orderable: false, ldr_content: 'draft ldr', mpd_url: null,
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
   try {
     await act(async () => root.render(<LandingPage />));
     expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('draft geometry');
+    expect(container.querySelector('h2')?.textContent).toContain('Shared draft');
     const warning = container.querySelector('.landing-unverified-badge');
     expect(warning?.textContent).toContain('Unverified build');
     expect(warning?.textContent).toContain('Only the build owner can validate');
@@ -1805,6 +1806,7 @@ it('opens an exact failed-draft link with a read-only preview and a validation w
     expect(validate?.textContent).toBe('Validate');
     expect(validate?.disabled).toBe(true);
     expect(container.querySelector('.pip-draft-notice')).toBeNull();
+    expect(container.querySelector('[aria-label="Build dialogue"]')).toBeNull();
     expect(container.querySelector('[aria-label="Describe changes to your model"]')).toBeNull();
     expect(container.textContent).not.toContain('Previous edits');
     expect(container.textContent).not.toContain('Order my kit');

@@ -66,6 +66,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
   const generationId = generation?.generation_id;
   const unverified = Boolean(generation?.is_unverified_draft);
   const sharedDraft = Boolean(generation?.is_shared_draft);
+  const modelName = generation?.name || generation?.prompt || (sharedDraft ? 'Shared draft' : 'My model');
   const transfer = useLocalModelTransfer(generationId);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedInstructionsId = searchParams.get('instructions') === '1' ? searchParams.get('id') : null;
@@ -242,7 +243,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
       {!editFocused && !showingInstructions && (!pendingEdit || createNew) && <div className="landing-model-title-row">
         {createNew && <div className="landing-model-create-new">{createNew}</div>}
         {!pendingEdit && <GenerationTitle key={generation.generation_id} variant="viewer"
-          name={generation.name || generation.prompt || 'My model'} generationId={generation.generation_id}
+          name={modelName} generationId={generation.generation_id}
           canEdit={canRename && !busy} accessToken={accessToken} onEditRequest={onRenameRequest}
           onSaved={name => onNameSaved?.(generation.generation_id, name)} />}
       </div>}
@@ -252,7 +253,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
             {!showingInstructions && <ThreeLDRViewer key={generation.generation_id} modelContent={model.content}
               onModelLoaded={() => setReadyId(generation.generation_id)}
               onPreviewCaptured={png => { preview.current = { id: generation.generation_id, png }; }}
-              modelName={generation.name || generation.prompt || 'My model'} generationId={generation.generation_id}
+              modelName={modelName} generationId={generation.generation_id}
               animateModelBuild={instructionsId !== generation.generation_id} showModelControls={false} showRuler={!editFocused && showRuler} />}
             {featureAccess === 'allowed' && (showingInstructions || instructionsId === generation.generation_id) &&
               <div className="landing-instructions-view" hidden={!showingInstructions}>
@@ -301,7 +302,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </div>
         </div>}
         {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && generation.endpoint !== 'uploadLdraw' && <div className="landing-model-share landing-model-share-overlay">
-            <ModelShareMenu generationId={generation.generation_id} modelName={generation.name || generation.prompt || 'My model'} placement="above" />
+            <ModelShareMenu generationId={generation.generation_id} modelName={modelName} placement="above" />
           </div>}
       </section>
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
@@ -350,8 +351,8 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           posthog.capture('landing_model_order_banner_dismissed', { generation_id: generation.generation_id });
         }} />}
     </div>}
-    <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
+    {!sharedDraft && <section className={`landing-model-conversation${model ? ' landing-model-conversation--model-card' : ''}`} aria-label="Build dialogue">
       {children}
-    </section>
+    </section>}
   </>;
 }
