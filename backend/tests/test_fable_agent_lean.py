@@ -880,6 +880,7 @@ def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_p
     client = FakeClient([
         reply(tool_use("build", "c1", code=broken, notes="Keep the red cabin.")),
         reply(tool_use("patch", "c2", edits=[{"old": "0, 9, 0", "new": "0, 3, 0"}], notes="Seated.")),
+        reply({"type": "text", "text": "READY"}),
         reply(tool_use("finish", "c3", title="Cabin", summary="A red cabin.")),
     ])
     client.model = SOL
@@ -887,9 +888,35 @@ def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_p
         method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
         client=client, reference=photo, workbench=bench(World(tmp_path / "world")))
     assert result.status == "published"
-    first, patch, final = client.requests
+    first, patch, review, final = client.requests
+    assert not review["tools"] and len(pictures(review)) == 2
     assert first["system"] == final["system"] != patch["system"] == PIP_PATCH_SYSTEM
     assert [tool["name"] for tool in patch["tools"]] == ["patch"]
     assert len(pictures(patch)) == 2 and pictures(patch)[0] == pictures(first)[0]
     assert len(pictures(final)) == 4
     assert "Part origins in LDU" in state_text(patch) and broken in state_text(patch)
+
+
+def test_pip_actually_patches_a_clean_model_after_visual_review(tmp_path):
+    from fable_agent.pip_routing import SOL
+
+    code = "place('3001', 'Red', 0, 0, 0)"
+    client = FakeClient([
+        reply(tool_use("build", "c1", code=code, notes="Base.")),
+        reply({"type": "text", "text": "Add the raised upper course shown on the tower."}),
+        reply(tool_use("patch", "c2", edits=[{"old": code, "new": code+"\nplace('3001', 'Red', 0, 3, 0)"}],
+                       notes="Added the upper course.")),
+        reply(tool_use("finish", "c3", title="Tower", summary="Two courses.")),
+    ])
+    client.model = SOL
+    out = start_build("A two-course red tower", tmp_path / "run",
+                      Options(method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+                      client=client, workbench=bench(World(tmp_path / "world")))
+    assert out.status == "published" and out.published["parts"] == 2
+    _, review, patch, _ = client.requests
+    assert not review["tools"] and len(pictures(review)) == 1
+    assert [t["name"] for t in patch["tools"]] == ["patch"]
+    assert "raised upper course" in state_text(patch)
+    session = Session.load(tmp_path / "run")
+    assert session.meta["design_review"]["revision"] == 1
+    assert len([row for row in session.meta["usage"] if row.get("purpose") == "visual design review"]) == 1

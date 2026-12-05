@@ -1,31 +1,53 @@
 """Build smooth waterline bows for display ships, cutters and icebreakers.
-Choose the bow that fits the requested beam and available parts: compact_bow is 10 studs
+For a 10-stud-beam working ship, begin with working_hull and put the separate deck assemblies on its mounting studs. For a custom hull choose a bow: compact_bow is 10 studs
 wide, waterline_bow is 16. Also included are open working galleries, a lattice mast and an inclined crane.
 Compare the reference broadside: locate the bow sheer, bridge, separate funnels, cranes and
 flight deck along the hull length. Keep a low working deck and walkways around the houses.
 Use open_gallery where the photo shows a row of openings. Run railings where decks are exposed.
 For compact round portholes use 4070 headlight bricks with their hollow side studs facing out.
-Use a narrow plate rim and glazed bridge wings. Fit only features present on the subject.
+Use glazed_wheelhouse for the bridge and working_deckhouse for a separate machinery house or hangar.
+Keep room beside it for rescue_launch and inclined_boom, and mount each funnel on clear roof studs.
+Use the radar_mast for a compact raked mast, lattice_mast for a tall open one. Keep fittings in scale
+and use only the assemblies visible on the requested vessel. On a 50-stud cutter facing −Z,
+a checked arrangement starts with working_hull at (0,0,0), an 8×6 one-brick riser at
+(1,11,15), glazed_wheelhouse at (1,14,15), radar_mast at (4,23,17), working_deckhouse
+at (2,11,25), two deck_funnels on its roof at (3,19,26) and (3,19,34), two inclined_booms
+at (2,11,22) and (6,11,22), and rescue_launch at (1,11,40). Translate all coordinates by
+your plinth height. Use the reference to choose which sections, positions and colors to use;
+reserve the aft deck for any requested aircraft.
 """
 
 
-def compact_bow(x, y, z, shell="Dark_Red", deck="Dark_Bluish_Grey"):
-    # 10 studs wide for ships about 45–55 studs long. The rising stem faces -Z.
-    for level in range(6):
-        tip = z + 2 - level // 2
-        place("50303", shell, x + 2, y + level, tip)
+def compact_bow(x, y, z, shell="Red", deck="Dark_Bluish_Grey", height=9):
+    """10×14-stud red raked forecastle, bow toward −Z. Choose height in plates to meet the main deck. Extend from z+14, bridging the exposed row at z+13, y+height. Includes tiled deck, flanking rails and winch."""
+    if height < 2:
+        raise ValueError("The bow needs at least two plate courses.")
+    for level in range(height):
+        tip = z + 3 - 3 * level // (height-1)
+        place("54383", shell, x + 2, y + level, tip)
+        place("54384", shell, x + 5, y + level, tip)
         place("41769", shell, x, y + level, tip + 5)
         place("41770", shell, x + 8, y + level, tip + 5)
-        inside = rect(x + 2, tip + 7, x + 8, z + 14)
-        shoulders = rect(x, tip + 9, x + 10, z + 14)
-        fill(inside | shoulders, y + level, shell, kind="plate")
-    # Leave the curved nose exposed. This deck crosses the joints between the side and center plates.
-    fill(rect(x + 2, z + 4, x + 8, z + 10), y + 6, deck, kind="plate")
-    fill(rect(x, z + 10, x + 10, z + 13), y + 6, deck, kind="plate")
-    # Extend the next hull section from z+14. Bridge the exposed row at z+13, y+6.
+        inside = rect(x+2, tip+6, x+8, z+14)
+        shoulders = rect(x, tip+9, x+10, z+14)
+        fill(inside | shoulders, y+level, shell, kind="plate")
+
+    # The overlapping foredeck binds the port and starboard laminations.
+    floor = rect(x+4, z+1, x+6, z+4) | rect(x+3, z+4, x+7, z+6)
+    floor |= rect(x+2, z+6, x+8, z+10) | rect(x, z+10, x+10, z+13)
+    fill(floor, y+height, deck, kind="plate")
+    winch = rect(x+4, z+6, x+6, z+8)
+    rails = rect(x+2, z+6, x+3, z+10) | rect(x+7, z+6, x+8, z+10)
+    fill(floor-winch-rails, y+height+1, deck, kind="tile")
+    place("4032a", "Black", x+4, y+height+1, z+6)
+    place("3941", deck, x+4, y+height+2, z+6)
+    place("4032a", "Black", x+4, y+height+5, z+6)
+    for edge in [x+2, x+7]:
+        railing(edge, y+height+1, z+6, 4, style="lattice_low", color=shell, facing="left")
 
 
 def waterline_bow(x, y, z, hull_color="Dark_Red", deck_color="Dark_Bluish_Grey"):
+    """16×17-stud molded bow facing −Z, deck top y+8. Extend midbody at z+17 and bridge seam at y+7."""
     # At the origin, extend the midbody from z=17 and bridge the seam at y=7 on the exposed studs
     # at z=16. The deck top is y=8. Keep it low aft and raise the forecastle if needed.
     # Bow faces -Z. The fractional offset puts 64651's studs exactly on the grid.
@@ -45,6 +67,7 @@ def waterline_bow(x, y, z, hull_color="Dark_Red", deck_color="Dark_Bluish_Grey")
 
 
 def lattice_mast(x, y, z, color="Black"):
+    """2×2 stud foot, open 30-plate tower and wide radar yard. Use only when height suits the brief."""
     # Set the 2x2 foot on deck studs. Keep the 30-plate open tower clear of the bridge.
     # Fit only if the subject has a tall open mast. For a small whip use 3957b on one stud.
     place("95347", color, x, y, z)
@@ -55,6 +78,7 @@ def lattice_mast(x, y, z, color="Black"):
 
 
 def inclined_boom(x, y, z, color="Tan"):
+    """A slender, tan 2×6 boom physically hinged at 45°, rising toward +Z. Plant the 2×1 foot on a studded pedestal. Leave 5 studs of clear space aft."""
     # Two studs across at the foot, six studs along the boom. Raise it 45 degrees toward +Z.
     cosine = math.sqrt(0.5)
     center_x = 20 * x + 20
@@ -73,9 +97,14 @@ def inclined_boom(x, y, z, color="Tan"):
     boom_rotation = (0, 0, 1, cosine, cosine, 0, -cosine, cosine, 0)
     boom = place_ldu("3795", color, boom_origin, boom_rotation)
     connect(hinge, boom, "The first two sockets of the boom are seated on the tilted hinge top.")
+    # Round pulley cap on the outermost stud, rotated in the boom's frame.
+    pulley_origin = (boom_origin[0]-10, boom_origin[1]-58*cosine, boom_origin[2]+42*cosine)
+    pulley = place_ldu("98138", "Dark_Bluish_Grey", pulley_origin, boom_rotation)
+    connect(boom, pulley, "The round pulley cap sits on the last stud of the boom.")
 
 
 def open_gallery(x, y, z, wall="Red", trim="Light_Bluish_Grey"):
+    """One 1×12 hull side, along Z. Three actual open bays with a supported grey railing. Base needs studs. Rail base at y+4."""
     # One 1x12 side section running along Z above a studded hull. Three open bays,
     # pillars and a continuous rail. Keep the space behind it clear for the working deck.
     for offset in [0, 4, 8, 11]:
@@ -83,3 +112,182 @@ def open_gallery(x, y, z, wall="Red", trim="Light_Bluish_Grey"):
     for offset in [0, 6]:
         place("3666", wall, x, y + 3, z + offset, rot=90)
     railing(x, y + 4, z, 12, style="lattice_low", color=trim, facing="left")
+
+
+def porthole_wall(x, y, z, length, side, wall="White", glass="Dark_Bluish_Grey"):
+    """A 1-stud-thick, 3-plate-tall wall along Z with round sideways portholes every three studs. side=-1 points left, +1 right. Leave the outer face clear."""
+    if length < 1 or side not in (-1, 1):
+        raise ValueError("Use a positive wall length and side -1 or +1.")
+    ports = set(range(1, length, 3))
+    cells = {(x, z + k) for k in range(length) if k not in ports}
+    fill(cells, y, wall)
+    turn = (0, 0, -side, 0, 1, 0, side, 0, 0)
+    tile_turn = (0, -side, 0, side, 0, 0, 0, 0, 1)
+    for k in sorted(ports):
+        cx, cy, cz = 20*x + 10, -8*y - 24, 20*(z+k) + 10
+        host = place_ldu("87087", wall, (cx, cy, cz), turn)
+        disk = place_ldu("98138", glass, (cx + 18*side, cy + 10, cz), tile_turn)
+        require_joints(host, disk)
+
+
+def glazed_wheelhouse(x, y, z, width=8, depth=6, wall="White", glass="Black"):
+    """Wheelhouse at least 6×4 studs. Round side portholes below recessed panoramic windows, overhanging roof and tiled perimeter. Mount mast at y+9 on interior studs."""
+    if width < 6 or depth < 4:
+        raise ValueError("The wheelhouse needs at least six studs of width and four of depth.")
+    porthole_wall(x, y, z, depth, -1, wall)
+    porthole_wall(x + width - 1, y, z, depth, 1, wall)
+    fill(rect(x+1, z, x+width-1, z+depth), y, wall)
+    footprint = rect(x, z, x+width, z+depth)
+    fill(footprint, y+3, wall, kind="plate")
+    corners = {(x, z), (x+width-1, z), (x, z+depth-1), (x+width-1, z+depth-1)}
+    fill(corners, y+4, wall)
+    fill(footprint-corners, y+4, glass)
+    roof = rect(x-1, z-1, x+width+1, z+depth+1)
+    fill(roof, y+7, wall, kind="plate")
+    fill(roof-footprint, y+8, wall, kind="tile")
+    fill(footprint, y+8, wall, kind="plate")
+
+
+def deck_funnel(x, y, z, color="Tan"):
+    """A vented, tapered 4×4 ship funnel, 13 plates high. Center it on a clear studded machinery roof; use separate stations for twin stacks."""
+    place("6222", color, x, y, z)
+    place("3943b", color, x, y+3, z)
+    place("3941", "Black", x+1, y+9, z+1)
+    place("4032a", "Black", x+1, y+12, z+1)
+
+
+def ice_surround(x, y, z, width, length, beam):
+    """Low rectangular sea-ice plinth. Set width to beam+6 or more; center the hull over the studded channel at y+2. Smooth irregular ice floes on dark water flank both sides."""
+    if beam < 1 or width < beam+4 or length < 3:
+        raise ValueError("Leave at least two studs of ice on each side of a positive-width channel.")
+    fill(rect(x, z, x+width, z+length), y, "Dark_Blue", kind="plate", layers=2)
+    margin = (width-beam)//2
+    for right in [False, True]:
+        edge = x+width-margin if right else x
+        strip = rect(edge, z, edge+margin, z+length)
+        ice = set()
+        corners = set()
+        for step in range(0, length, 7):
+            start = z+step + ((1 if right else 0) if step else 0)
+            end = min(start+4+(step//7 + (1 if right else 0))%3, z+length)
+            footprint = rect(edge, start, edge+margin, end)
+            if end-start >= 3 and margin >= 2:
+                cut_x = edge if right else edge+margin-2
+                cut = rect(cut_x, end-2, cut_x+2, end)
+                corners |= cut
+                place("35787", "White", cut_x, y+2, end-2, rot=180 if right else 0)
+                footprint -= cut
+            if end-start >= 4:
+                # Four small irregular floe edges expose dark water between real rounded tiles.
+                patch_x = edge+margin-2 if right else edge
+                patch = rect(patch_x, start, patch_x+2, start+2)
+                for dx, dz, tile, rotation in [(0,0,"24246",90), (1,0,"25269",180),
+                                               (0,1,"25269",0), (1,1,"24246",270)]:
+                    tint = "Light_Aqua" if (dx+dz+step)%5 == 0 else "White"
+                    place(tile, tint, patch_x+dx, y+2, start+dz, rot=rotation)
+                footprint -= patch
+                corners |= patch
+            ice |= footprint
+        fill(ice, y+2, "White", kind="tile")
+        fill(strip-ice-corners, y+2, "Medium_Blue", kind="tile")
+
+
+def working_deckhouse(x, y, z, width=6, length=14, wall="White", deck="Dark_Bluish_Grey"):
+    """Low machinery house or hangar with two rows of sideways portholes, a ribbed end door and roof grilles. Needs width≥6, length≥6; mount funnels and cranes on the center roof studs at y+8."""
+    if width < 6 or length < 6:
+        raise ValueError("The working deckhouse needs a footprint of at least 6×6 studs.")
+    shell = ring(x, z, x+width, z+length)
+    door = rect(x+2, z+length-1, x+4, z+length)
+    fill(shell-door, y, wall)
+    place("2877", deck, x+2, y, z+length-1, rot=180)
+    porthole_wall(x, y+3, z, length, -1, wall)
+    porthole_wall(x+width-1, y+3, z, length, 1, wall)
+    ends = rect(x+1, z, x+width-1, z+1) | rect(x+1, z+length-1, x+width-1, z+length)
+    fill(ends, y+3, wall)
+    roof = rect(x, z, x+width, z+length)
+    fill(roof, y+6, wall, kind="plate")
+    center = rect(x+1, z+1, x+width-1, z+length-1)
+    fill(center, y+7, deck, kind="plate")
+    vents = set()
+    for dz in range(1, length-1, 4):
+        for edge in [x, x+width-1]:
+            place("2412b", deck, edge, y+7, z+dz, rot=90)
+            vents |= rect(edge, z+dz, edge+1, z+dz+2)
+    fill(roof-center-vents, y+7, deck, kind="tile")
+
+
+def rescue_launch(x, y, z, color="Orange"):
+    """A 2×6 rescue boat along Z, with curved orange ends, recessed cockpit and white keel. Place on studs beside the machinery house."""
+    place("3795", "White", x, y, z, rot=90)
+    place("15068", color, x, y+1, z, facing="front")
+    place("15068", color, x, y+1, z+4, facing="back")
+    for edge in [x, x+1]:
+        place("3069b", "Light_Bluish_Grey", edge, y+1, z+2, rot=90)
+
+
+def radar_mast(x, y, z, color="Black"):
+    """A compact raked radar mast with a 2×4 foot along Z, signal lights, crossarm and radar antenna. Leave a clear 6×4 envelope above the bridge."""
+    fill(rect(x, z, x+2, z+4), y, color, kind="plate")
+    place("3039", color, x, y+1, z, facing="front")
+    place("3003", color, x, y+1, z+2)
+    place("3020", color, x-1, y+4, z+2)
+    place("4073", "Trans_Red", x-1, y+5, z+2)
+    place("4073", "Trans_Green", x+2, y+5, z+2)
+    place("3039", color, x, y+5, z+2, facing="front")
+    place("3666", color, x-2, y+8, z+3)
+    place("4073", "White", x, y+9, z+3)
+    place("3957b", color, x+1, y+9, z+3)
+
+
+def working_hull(x, y, z, length=50, shell="Red", deck="Dark_Bluish_Grey", stripe=None, markings=None):
+    """Complete 10-stud-beam waterline workboat hull, 38–64 studs long, bow toward −Z. Includes raked forecastle, open aft ports and continuous outer railings. Mount houses on x+1..x+8, z+15..length−4, deck top y+11. Optional stripe=(wide,narrow) sweeps both sides. markings maps (side x=0 or 9, station z, course 0..8) to an inlaid color; mirror lettering on opposite sides."""
+    if not 38 <= length <= 64:
+        raise ValueError("Choose a hull length from 38 to 64 studs, or build a custom hull.")
+    compact_bow(x, y+1, z, shell, deck)
+    # A narrow waterline forward, a wide midbody and two tapered steps at the transom.
+    stern = length-4
+    aft = rect(0,14,10,stern) | rect(1,stern,9,length-2) | rect(2,length-2,8,length)
+    bottom = rect(4,3,6,9) | rect(2,9,8,14) | rect(1,11,9,15) | aft
+    fill({(x+i,z+j) for i,j in bottom}, y, "Black", kind="plate")
+    walls = {(i,j) for i,j in aft if (i-1,j) not in aft or (i+1,j) not in aft
+             or (i,j-1) not in aft or (i,j+1) not in aft}
+    frames = {(i,j) for i,j in aft-walls if i == 4 or j in range(16,length,6)}
+    fill({(x+i,z+j) for i,j in frames}, y+1, shell, layers=3)
+    courses = []
+    for h in range(9):
+        colors = {}
+        for i,j in sorted(walls):
+            # Three-stud open bays cut through the outer hull with a sill, uprights and lintel.
+            if i in (0,9) and 27 <= j < stern-1 and (j-27)%6 < 3 and 4 <= h <= 6:
+                continue
+            color = shell
+            if stripe and i in (0,9):
+                offset = j-(14+h//3)
+                if 0 <= offset < 3:
+                    color = stripe[0]
+                elif offset == 3:
+                    color = stripe[1]
+            if markings and i in (0,9):
+                color = markings.get((i,j,h), color)
+            if color not in colors:
+                colors[color] = set()
+            colors[color].add((x+i,z+j))
+        courses.append(colors)
+    # Use bricks through a uniform three-plate run. Use plates only where a stripe or a port interrupts it.
+    for start in [0, 3, 6]:
+        group = courses[start:start+3]
+        for color in group[0]:
+            common = group[0][color] & group[1].get(color, set()) & group[2].get(color, set())
+            fill(common, y+1+start, color)
+            for course in group:
+                if color in course:
+                    course[color] -= common
+        for level in range(3):
+            for color in group[level]:
+                fill(group[level][color], y+1+start+level, color, kind="plate")
+    # Cross the back lip of the bow with the main deck. Leave interior studs for the builder.
+    top = aft | rect(0,13,10,14)
+    fill({(x+i,z+j) for i,j in top}, y+10, deck, kind="plate")
+    run = 4*((stern-15)//4)
+    for edge in [x,x+9]:
+        railing(edge, y+11, z+15, run, style="lattice_low", color="Light_Bluish_Grey", facing="left")

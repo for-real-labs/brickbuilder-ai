@@ -15,13 +15,14 @@ from __future__ import annotations
 import shutil
 import time
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from pathlib import Path
 
 from .agent import Event, RunResult, close_run
 from .edit_review import EditDelta, placements
 from .pip_routing import REQUEST_REDESIGN, SOL, PipRouting
-from .prompts import PIP_PATCH_SYSTEM
-from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
+from .prompts import PIP_PATCH_SYSTEM, PIP_VISUAL_REVIEW
+from .provider import Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
@@ -115,7 +116,8 @@ class LeanAgent:
 
     # ----- one round's request -------------------------------------------
 
-    def _request(self, number: int, local_repair_target: str = "", *, compact: bool = False) -> list[dict]:
+    def _request(self, number: int, local_repair_target: str = "", *, compact: bool = False,
+                 design_review: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
         left = self._max_rounds - number
@@ -126,6 +128,10 @@ class LeanAgent:
             lines += ["Use this round only to repair the section below. Preserve the rest of the build "
                       "and recheck the result.",
                       local_repair_target]
+        elif design_review:
+            lines += ["The current revision passed its assembly checks. Use this patch to improve the specific "
+                      "visible features below. Start from this script and retain its sound construction.",
+                      design_review]
         elif self._recovery:
             lines.extend(self._recovery.guidance(number))
         if self._routing:
@@ -155,12 +161,22 @@ class LeanAgent:
                     if comparison:
                         lines.append("The before and after detail views show your first construction change. "
                                      "Inspect the joints and proportions before extending it.")
-        if not compact and self._recovery and session.meta.get("active_recipes"):
-            lines += ["", "Suggested recipes (worked code is included below):",
+        active = session.meta.get("active_recipes", [])
+        if (not compact or design_review) and self._recovery and active:
+            lines += ["", "Suggested construction recipes:",
                       "On edits, the current user request takes priority over the recipe. Adapt or skip "
                       "its steps to change the requested parts and preserve the surrounding construction."]
-            for name in session.meta["active_recipes"]:
-                lines.extend((name, "```python", recipes.recipe_code(name), "```"))
+            for name in active:
+                recipe = recipes.CATALOG.get(name)
+                if not recipe:
+                    continue
+                if recipe.interface:
+                    lines += [recipe.description, f"Start your script with the literal line '# include: {name}'. "
+                              "Then call these checked assemblies directly at exposed mounting studs. Their source "
+                              "is saved in the resulting model. Use the matching assemblies for each repeated "
+                              "feature in the reference.", recipe.interface]
+                else:
+                    lines.extend((name, "```python", recipe.code, "```"))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -168,7 +184,7 @@ class LeanAgent:
         script = session.script
         if script:
             lines += ["", f"Current build script (revision {session.meta['revision']}):", "```python",
-                      script.rstrip(), "```"]
+                      recipes.script_with_recipes(script, active, fold=True).rstrip(), "```"]
         else:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
         if state["outcome"]:
@@ -196,6 +212,29 @@ class LeanAgent:
         if isinstance(notes, str) and notes.strip():
             self._state["notes"] = notes.strip()[:MAX_NOTE]
 
+    def _review_shape(self, round_number: int) -> str:
+        session, state = self._session, self._state
+        if not state["views"] or self._budget.remaining < Decimal("0.10"):
+            return ""
+        content = [*state["brief"], {"type": "text", "text": "Generated model for review:"},
+                   session.image_block(session.path(state["views"][0]))]
+        try:
+            limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(PIP_VISUAL_REVIEW),
+                                                  900, carried_context=False)
+            answer = self._client.send(PIP_VISUAL_REVIEW, [], session.inflate([{"role": "user", "content": content}]),
+                                       max_tokens=limit)
+        except (BudgetExhausted, ProviderError):
+            return ""
+        self._budget.record(answer, carried=False)
+        usage = {**self._budget.calls[-1], "purpose": "visual design review"}
+        session.meta["usage"].append(usage)
+        self._emit("turn", {"step": round_number, "spent_usd": str(self._budget.spent), "usage": usage})
+        if answer.stop_reason == "end_turn":
+            note = " ".join(b["text"] for b in answer.content if b.get("type") == "text").strip()
+            if note and note.upper().rstrip(".") != "READY":
+                return note[:850]
+        return ""
+
     def _views(self, arguments: dict) -> list[str]:
         views = arguments.get("views")
         if not isinstance(views, list) or not views:
@@ -205,6 +244,7 @@ class LeanAgent:
     def _rebuild(self, code: str, views: list[str]) -> Outcome:
         """Run and check the script, then look at it: one round shows both."""
         session, state = self._session, self._state
+        code = recipes.script_with_recipes(code, session.meta.get("active_recipes", []))
         built = self._toolbox.call("write_script", {"code": code})
         state["views"] = []
         if built.is_error:
@@ -220,7 +260,8 @@ class LeanAgent:
         script = self._session.script
         if not script:
             raise ToolError("There is no script yet; use build first")
-        return apply_edits(script, edits)
+        return apply_edits(recipes.script_with_recipes(script, self._session.meta.get("active_recipes", []),
+                                                      fold=True), edits)
 
     def _look_up(self, arguments: dict) -> str:
         parts, search = arguments.get("parts") or [], arguments.get("search")
@@ -243,7 +284,7 @@ class LeanAgent:
             facts.pop(0)
         self._state["facts"] = facts
         if self._recovery and name in recipes.CATALOG:
-            return "The worked code is in Suggested recipes above."
+            return "The construction recipe is available above with its mounting instructions."
         if truncated:
             return "Inspected the first 12 requested parts. Their facts and any search results are listed above."
         return f"Looked up {len(found)} item{'s' if len(found) != 1 else ''}; the facts are listed above."
@@ -353,6 +394,8 @@ class LeanAgent:
         rounds = 0
         last_focus = ""
         new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
+        review_pending = new_sol_build and self._recovery is not None
+        design_review = ""
         while rounds < self._max_rounds:
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
@@ -365,9 +408,9 @@ class LeanAgent:
             if target == last_focus and not joint:
                 target = ""
             last_focus = target
-            compact = bool(target and new_sol_build)
+            compact = bool((target or design_review) and new_sol_build)
             system = PIP_PATCH_SYSTEM if compact else session.meta["system"]
-            request = self._request(rounds + 1, target, compact=compact)
+            request = self._request(rounds + 1, target, compact=compact, design_review=design_review)
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
                 allowance = self._budget.output_allowance(
@@ -377,7 +420,8 @@ class LeanAgent:
                 reason = "AI budget used up"
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
-            tools = self._round_tools(target, rounds + 1)
+            tools = self._round_tools(target or design_review, rounds + 1)
+            design_review = ""
             reply = lead.send(system, tools,
                               [{"role": "user", "content": sent}], max_tokens=allowance,
                               on_delta=lambda kind, text: self._emit(kind, {"text": text}))
@@ -407,6 +451,11 @@ class LeanAgent:
                                                {tool["name"] for tool in tools}, joint) if routing else
                            self._act(call.get("name"), call.get("input") or {}))
                 state["outcome"] = outcome.text
+                if (review_pending and rounds < self._max_rounds and not outcome.failed and state["views"]
+                        and call.get("name") in {"build", "patch"} and (session.meta.get("built") or {}).get("ok")):
+                    review_pending = False
+                    design_review = self._review_shape(rounds)
+                    session.meta["design_review"] = {"revision": session.meta["revision"], "feedback": design_review}
                 if self._recovery:
                     self._recovery.record(call.get("name"), outcome.failed)
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,

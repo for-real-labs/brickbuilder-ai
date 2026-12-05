@@ -77,15 +77,16 @@ for x in range(0, 16, 2):
 
 def test_compact_bow_supports_an_angled_crane_without_repair(bench):
     code = recipes.recipe_code("waterline bow recipe") + """
-compact_bow(0, 0, 0)
-inclined_boom(3, 7, 6)
+ice_surround(-3, 0, -2, 16, 25, 10)
+compact_bow(0, 2, 0)
+inclined_boom(3, 2, 16)
 """
     result = bench.runner.run(code)
     assert result.build is not None, result.error
     report = bench.checker.check(result.build)
     assert report.ok, report.errors
     parts = result.build.placements
-    assert {"50303", "41769", "41770", "3937", "3938"} <= {p.part for p in parts}
+    assert {"54383", "54384", "41769", "41770", "3937", "3938"} <= {p.part for p in parts}
     boom = next(p for p in parts if p.part == "3795" and p.color == 19)
     assert abs(boom.matrix[3]) == pytest.approx(2 ** -0.5)
     assert boom.position[1] < next(p.position[1] for p in parts if p.part == "3938")
@@ -103,3 +104,48 @@ open_gallery(1, 2, 0)
     parts = result.build.placements
     assert [p.position[2] for p in parts if p.part == "3005"] == [10, 90, 170, 230]
     assert len([p for p in parts if p.part == "3633"]) == 3
+
+
+def test_wheelhouse_portholes_and_tapered_funnel_use_their_real_seats(bench):
+    script = """# include: waterline bow recipe
+fill(rect(0, 0, 12, 10), 0, "Red", kind="plate", layers=2)
+glazed_wheelhouse(2, 2, 2)
+deck_funnel(3, 11, 3)
+"""
+    names = ["waterline bow recipe"]
+    frozen = recipes.script_with_recipes(script, names)
+    assert recipes.script_with_recipes(frozen, names) == frozen
+    assert recipes.script_with_recipes(frozen, names, fold=True) == script
+    assert recipes.script_with_recipes(script, []) == script
+    result = bench.runner.run(frozen)
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    disks = [p for p in result.build.placements if p.part == "98138"]
+    assert len(disks) == len(result.build.required_joints) == 4
+    assert {p.matrix[1] for p in disks} == {-1, 1}
+    cone = next(p for p in result.build.placements if p.part == "3943b")
+    cap = next(p for p in result.build.placements if p.part == "3941")
+    assert cone.position[1] - cap.position[1] == 24  # The cap's underside is at the cone's top.
+
+
+def test_complete_working_cutter_layout_is_one_assembly_without_repair(bench):
+    code = """# include: waterline bow recipe
+ice_surround(-3, 0, -2, 16, 55, 10)
+working_hull(0, 2, 0, stripe=("White", "Blue"))
+fill(rect(1, 15, 9, 21), 13, "White")
+glazed_wheelhouse(1, 16, 15)
+radar_mast(4, 25, 17)
+working_deckhouse(2, 13, 25, 6, 14)
+deck_funnel(3, 21, 26)
+deck_funnel(3, 21, 34)
+inclined_boom(2, 13, 22)
+inclined_boom(6, 13, 22)
+rescue_launch(1, 13, 40)
+"""
+    result = bench.runner.run(recipes.script_with_recipes(code, ["waterline bow recipe"]))
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert len(result.build.placements) < 600
+    assert len(result.build.required_joints) == 14

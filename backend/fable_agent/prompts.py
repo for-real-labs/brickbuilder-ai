@@ -202,7 +202,7 @@ These go beyond the notes under "What holds together" and cannot be argued away:
 
 
 # On a targeted repair the only action is patch. The report identifies the pieces and their seats.
-PIP_PATCH_SYSTEM = ("Repair the reported mounting points in the current build script. Preserve the requested "
+PIP_PATCH_SYSTEM = ("Patch the reported issues in the current build script. Preserve the requested "
                     "shape, dimensions, parts inventory and surrounding features. Correct related instances "
                     "of the same error in this patch. Use only real seats and supporting parts.\n\n"
                     + SYSTEM[SYSTEM.index("# The grid"):SYSTEM.index("# What holds together")].strip()
@@ -242,6 +242,15 @@ def thorough_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_
     start = guide.index("# The grid")
     return _with_help(f"{guide[:start]}{THOROUGH_V2_ECONOMY}\n\n{guide[start:]}\n\n"
                       f"{_measured_catalog(finder, shapes, palette_name, 'search_parts')}")
+
+
+PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. The last image is the actual
+generated geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
+side faces, material transitions and the shape of the subject's distinctive components. Ignore printed
+lettering, camera angle and lighting. If a substantial visible feature is missing or crudely approximated,
+name the two most valuable feasible changes in under 85 words. For each, identify its location and the
+specific 3D construction to change. Honor the user's inventory, size and style, including simple designs.
+If the model already captures the brief at this scale, answer only READY."""
 
 
 PIP_NEW_BUILD_DETAIL = """Build the subject's distinctive silhouette and small features into the first draft. A display model can sit on its own footprint. Add scenery, lettering or a separate stand only when requested. When a scene or nameplate is requested, size it to keep the subject visible. Build large background areas with a few bonded plates and place small accents at the edges. A waterline hull ends at the waterline.

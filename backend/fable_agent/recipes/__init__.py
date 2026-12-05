@@ -45,6 +45,7 @@ class Recipe:
     description: str
     code: str
     target: ConnectionTarget | None = None
+    interface: str = ""
 
 
 def discover_recipes(directory: Path) -> dict[str, Recipe]:
@@ -54,14 +55,21 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
         if path.name.startswith(("_", ".")) or not path.is_file():
             continue
         code = path.read_text(encoding="utf-8")
-        description = ast.get_docstring(ast.parse(code, filename=str(path)))
+        tree = ast.parse(code, filename=str(path))
+        description = ast.get_docstring(tree)
         if not description or not description.strip():
             raise ValueError(f"{path.name} needs a module docstring describing when to use this recipe")
         name = " ".join(path.stem.lower().replace("_", " ").split()) + " recipe"
         if name in catalog:
             raise ValueError(f"{path.name} has a duplicate recipe name: {name}")
         target = ConnectionTarget.load(path.with_suffix(".target.json"))
-        catalog[name] = Recipe(" ".join(description.split()), code, target)
+        # A definitions-only recipe can be embedded in a saved script without placing any parts.
+        functions = tree.body[1:]
+        interface = ""
+        if functions and all(isinstance(node, ast.FunctionDef) and ast.get_docstring(node) for node in functions):
+            interface = "\n".join(f"{node.name}({ast.unparse(node.args)}): {ast.get_docstring(node)}"
+                                  for node in functions)
+        catalog[name] = Recipe(" ".join(description.split()), code, target, interface)
     return catalog
 
 
@@ -70,6 +78,19 @@ CATALOG = discover_recipes(Path(__file__).parent)
 
 def recipe_code(name: str) -> str:
     return CATALOG[name].code
+
+
+def script_with_recipes(script: str, names: list[str], *, fold: bool = False) -> str:
+    """Expand a leading recipe directive before saving, or abbreviate that exact source for the model."""
+    for name in names:
+        recipe = CATALOG.get(name)
+        if recipe and recipe.interface:
+            directive = f"# include: {name}\n"
+            embedded = recipe.code.rstrip() + "\n\n"
+            source, replacement = (embedded, directive) if fold else (directive, embedded)
+            if script.startswith(source):
+                return replacement + script[len(source):]
+    return script
 
 
 def edit_target(names, request, source, checker):
