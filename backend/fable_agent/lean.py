@@ -172,6 +172,11 @@ class LeanAgent:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
+        measured = session.meta.get("measured_edit_target")
+        if measured:
+            if number == 1:
+                lines.append(measured["summary"])
+            lines.append(measured["target"])
         pictures = [session.image_block(session.path(view)) for view in state["views"]]
         return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 

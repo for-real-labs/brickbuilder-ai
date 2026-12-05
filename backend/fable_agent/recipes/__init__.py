@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from ._targets import ConnectionTarget, measured_target
 from ..examples.retrieval import JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
 
 RECIPE_GUIDANCE = ("Before placing parts, check the suggested recipes. If one addresses the construction "
@@ -43,6 +44,7 @@ def _hanger_matches(request: str, source: str) -> bool:
 class Recipe:
     description: str
     code: str
+    target: ConnectionTarget | None = None
 
 
 def discover_recipes(directory: Path) -> dict[str, Recipe]:
@@ -58,7 +60,8 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
         name = " ".join(path.stem.lower().replace("_", " ").split()) + " recipe"
         if name in catalog:
             raise ValueError(f"{path.name} has a duplicate recipe name: {name}")
-        catalog[name] = Recipe(" ".join(description.split()), code)
+        target = ConnectionTarget.load(path.with_suffix(".target.json"))
+        catalog[name] = Recipe(" ".join(description.split()), code, target)
     return catalog
 
 
@@ -69,20 +72,28 @@ def recipe_code(name: str) -> str:
     return CATALOG[name].code
 
 
+def edit_target(names, request, source, checker):
+    rules = [rule for name in names if (rule := CATALOG[name].target) and rule.matches_request(request)]
+    return measured_target(rules, source, checker) if rules and source else None
+
+
 def recipe_search(request: str, source: str, api_key: str | None, *,
                   remaining: Decimal = Decimal("Infinity"), model_name: str = "") -> tuple[list[str], str, int]:
     request = request.strip()
     if not request or not CATALOG:
         return [], "none", 0
     model_name = " ".join(model_name.split())[:120]
+    lines = source.splitlines()
+    labels = dict.fromkeys(line[5:].strip() for line in lines if line.startswith("0 // "))
+    # Explicit catalogue aliases and matching section names also work when the ranker misses a recipe.
+    declared = [name for name, recipe in CATALOG.items() if recipe.target
+                and recipe.target.matches_request(request) and recipe.target.sections(labels)]
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
     if key:
         # Give the ranker model context without sending the customer's build script or full LDraw.
-        lines = source.splitlines()
-        labels = dict.fromkeys(line[5:][:100] for line in lines if line.startswith("0 // "))
         title = lines[0][2:122] if lines and lines[0].startswith("0 ") else ""
         model_title = " / ".join(dict.fromkeys(t for t in (model_name, title) if t))
-        query = f"Current request: {request[:2000]}\nExisting model: {model_title}\nSections: {', '.join(labels)[:600]}"
+        query = f"Current request: {request[:2000]}\nExisting model: {model_title}\nSections: {', '.join(label[:100] for label in labels)[:600]}"
         questions = {str(i): {"type": "noul", "instructions": [
             "Is this construction recipe a useful option for the component the user is asking to change or build, "
             "on this kind of model? Both the kind of model and the requested component must fit. Improving its "
@@ -95,7 +106,8 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
             try:
                 scores, tokens = jev_scores(query, questions, key, timeout=5)
                 ranked = sorted(zip(CATALOG, scores), key=lambda pair: pair[1], reverse=True)
-                return [name for name, score in ranked if score >= MIN_RELEVANCE], "jev", tokens
+                matches = [name for name, score in ranked if score >= MIN_RELEVANCE or name in declared]
+                return matches, "jev", tokens
             except JevUnavailable:
                 pass
     # The bridge matcher recognizes indirect requests; other recipes can always be requested by name.
@@ -104,4 +116,5 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     subject = f"0 {model_name}\n{source}" if model_name else source
     if PINNED_HANGER in CATALOG and PINNED_HANGER not in matches and _hanger_matches(request, subject):
         matches.append(PINNED_HANGER)
+    matches.extend(name for name in declared if name not in matches)
     return matches, "local", 0

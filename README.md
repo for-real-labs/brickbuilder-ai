@@ -37,6 +37,16 @@ Pip discovers public recipe files at startup. The filename supplies the lookup n
 
 Test the construction with real parts and the physical checker. Check that an open-ended request gets the recipe in the first builder prompt. Try changing an adjacent component or just its color to check for false matches. The [real-part fitting tests](backend/tests/test_fable_helpers_real.py) and [Pip recipe retrieval tests](backend/tests/test_fable_agent_lean.py) show both checks.
 
+### Add a measured connection rule
+
+When several parts could answer a broad request like “fix the beams,” a recipe can use the selected model’s geometry to choose a target. Add an optional `<recipe_name>.target.json` beside the public recipe file. Pip reads both at startup. The [pinned hanger rule](backend/fable_agent/recipes/pinned_hanger.target.json) is a working example.
+
+- `aliases` lists everyday names used in requests such as “fix the beams” or “make the supports more realistic.”
+- `members` identifies the named section containing the repeated assemblies. `first_anchor` and `second_anchor` identify the sections those assemblies should join. Use words or phrases from exported section names.
+- `instruction` tells Pip how to repair one assembly and where to repeat the change.
+
+Pip chooses the target when exactly one rule finds that more than half the assemblies touch the first anchor and lack a measured connection to the second. It gives the builder that target every round and checks the latest request afresh on the next edit. A specific location, color, or exclusion bypasses this automatic choice. The [recipe tests](backend/tests/test_fable_agent_lean.py) exercise an independent brace rule, explicit requests, and cases with competing evidence.
+
 ## Build locally with Astrology
 
 Astrology is an independent image-to-LDraw agent. It designs with physical parts from the Brickwith catalog, renders both sides of its model, and revises the design against the reference and its stud connections. It also accepts a text brief or an edit to a saved Astrology design.

@@ -27,7 +27,7 @@ from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, 
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
-from .recipes import RECIPE_GUIDANCE, recipe_search
+from .recipes import RECIPE_GUIDANCE, edit_target, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -81,10 +81,12 @@ class Options:
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
     recipe_model_name: str = ""  # display name of the selected revision, including imported models
 
-    def resolved(self, method: str) -> Options:
+    def resolved(self, method: str, *, edit: bool = False) -> Options:
         if method not in METHODS:
             raise ValueError(f"Unknown method {method!r}; choose from {', '.join(METHODS)}")
         defaults = METHODS[method]
+        if edit and method == "lean-v2" and self.pip_recovery:
+            defaults = {**defaults, "max_steps": 6}
         return replace(self, method=method, **{key: value for key, value in defaults.items()
                                                  if getattr(self, key) is None})
 
@@ -191,7 +193,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     """
     if not prompt.strip():
         raise ValueError("Describe what to build")
-    options = options.resolved(options.method)
+    options = options.resolved(options.method, edit=bool(script and script.strip()))
     if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
                                 or options.method != "lean-v2" or not options.pip_recovery):
         raise ValueError("Pip routing requires Sol with lean-v2 recovery and a supported route.")
@@ -243,7 +245,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
     existing = agent.load(script) if script and script.strip() else None
     _add_recipes(session, prompt if options.example_query is None else options.example_query,
-                 options.jev_key, budget, on_event, edit_source)
+                 options.jev_key, budget, on_event, bench.checker, edit_source)
     content.append({"type": "text", "text": build_request(prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
@@ -307,7 +309,7 @@ def _record_search(session: Session, budget: Budget, on_event: Event | None,
 
 
 def _add_recipes(session: Session, request: str, key: str | None, budget: Budget,
-                 on_event: Event | None, source: str | None = None) -> None:
+                 on_event: Event | None, checker: ModelChecker, source: str | None = None) -> None:
     settings = session.meta["settings"]
     if settings.get("method") != "lean-v2" or not settings.get("pip_recovery"):
         return
@@ -321,6 +323,7 @@ def _add_recipes(session: Session, request: str, key: str | None, budget: Budget
     session.meta["recipe_search"] = {"engine": engine, "recipes": names, "input_tokens": tokens,
                                      "estimated_cost_usd": str(cost)}
     session.meta["active_recipes"] = list(names)
+    session.meta["measured_edit_target"] = edit_target(names, request, source, checker)
 
 
 def continue_build(request: str, run_dir: Path | str, options: Options, *, on_event: Event | None = None,
@@ -332,12 +335,13 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
     settings = session.meta["settings"]
     # A session continues with the method, model and effort that started it: its prompt, tools and
     # (for the thorough method) earlier reasoning belong to them.
-    options = replace(options, effort=settings.get("effort") or options.effort).resolved(
-        settings.get("method", "thorough"))
+    options = replace(options, effort=settings.get("effort") or options.effort,
+                      pip_recovery=settings.get("pip_recovery", options.pip_recovery)).resolved(
+        settings.get("method", "thorough"), edit=True)
     bench = workbench or Workbench.open(settings)
     client = client or _client(options, session.meta["model"], options.effort)
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
-    _add_recipes(session, request, options.jev_key, budget, on_event)
+    _add_recipes(session, request, options.jev_key, budget, on_event, bench.checker)
     change = f"Change request: {request.strip()}"
     if options.method not in LEAN:
         change += "\n\nUpdate the existing build script, check and render the result, then finish again."
