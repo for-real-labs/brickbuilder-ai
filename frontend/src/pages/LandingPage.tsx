@@ -1249,7 +1249,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 onConvertKit={() => void submitModelEdit(undefined,
                   'Convert this model to use only available Brickwith parts and colors. Keep every available part unchanged where possible, and preserve the overall shape, size, and colors as closely as possible.', null)}
                 onOrderBarHeightChange={setOrderBarHeight} historyId={historyId}
-                onViewPreviousEdit={sharedDraft ? undefined : (id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
+                onViewPreviousEdit={sharedDraft && !historyId ? undefined : (id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
               {!welcomeScreen && <BuildBuddyDialogue turns={buddyChat.turns} generations={displayedGenerations} errorMessage={generationError}
                 selectedGenerationId={requestedModelId || landingModel.targetId}
                 model={landingModel.model ? { id: landingModel.model.generation.generation_id,

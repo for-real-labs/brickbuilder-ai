@@ -1788,23 +1788,28 @@ it('opens a failed Pip revision with a dismissible refund notice and restores it
   }
 });
 
-it('opens an exact failed-draft link with a read-only preview and a validation warning for visitors', async () => {
+it('offers visitors their own validation copy from an exact failed-draft link', async () => {
   query.value = 'id=shared-draft&exact=1';
   const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
     ...generation('shared-draft', 'pipModelCall'), status: 'failed', name: null, prompt: null, is_unverified_draft: true,
     is_shared_draft: true, orderable: false, ldr_content: 'draft ldr', mpd_url: null,
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
+  const validateDraft = vi.spyOn(NovaToBricksApiService, 'validateDraft').mockRejectedValue(new Error('Sign in to generate.'));
   try {
     await act(async () => root.render(<LandingPage />));
     expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('draft geometry');
     expect(container.querySelector('h2')?.textContent).toContain('Shared draft');
     const warning = container.querySelector('.landing-unverified-badge');
     expect(warning?.textContent).toContain('Unverified build');
-    expect(warning?.textContent).toContain('Only the build owner can validate');
-    const validate = warning?.querySelector('button');
-    expect(validate?.textContent).toBe('Validate');
-    expect(validate?.disabled).toBe(true);
+    expect(warning?.textContent).toContain('20 credits · Creates your own copy');
+    const validate = warning!.querySelector('button')!;
+    expect(validate.textContent).toBe('Validate');
+    expect(validate.disabled).toBe(false);
+    await act(async () => validate.click());
+    expect(validateDraft).toHaveBeenCalledOnce();
+    expect(validateDraft).toHaveBeenCalledWith('shared-draft');
+    expect(warning?.querySelector('[role="alert"]')?.textContent).toBe('Sign in to generate.');
     expect(container.querySelector('.pip-draft-notice')).toBeNull();
     expect(container.querySelector('[aria-label="Build dialogue"]')).toBeNull();
     expect(container.querySelector('[aria-label="Describe changes to your model"]')).toBeNull();
@@ -1813,5 +1818,6 @@ it('opens an exact failed-draft link with a read-only preview and a validation w
   } finally {
     get.mockRestore();
     convert.mockRestore();
+    validateDraft.mockRestore();
   }
 });

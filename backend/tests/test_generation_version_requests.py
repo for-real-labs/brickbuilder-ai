@@ -275,13 +275,18 @@ def test_shared_model_edit_creates_new_record_owned_by_editor(monkeypatch, modul
 
 
 @pytest.mark.parametrize("original_available", [True, False])
-def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(monkeypatch, original_available):
+@pytest.mark.parametrize("draft", [True, False])
+def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(monkeypatch, original_available, draft):
     owned = dict(id="edit2", generation_id="edit1", version=2, user_id="editor", user_type="authenticated",
                  status="completed", endpoint="novaToBricks", detail_level=30, prompt="blue roof",
                  created_at="2026-11-19", preview_image_url="edit.png")
-    root = {**owned, "id": "edit1", "deleted_at": "2026-11-19", "forked_from_id": "shared-v3"}
+    root = {**owned, "id": "edit1", "deleted_at": "2026-11-19",
+            ("validation_source_id" if draft else "forked_from_id"): "shared-v3"}
     original = {**owned, "id": "shared-v3", "generation_id": "private-family", "version": 3,
                 "user_id": "creator", "preview_image_url": "public.png", "ldr_url": "geometry"}
+    if draft:
+        from src.utils.pip_drafts import DRAFT_ERROR
+        original.update(status="failed", model_used_3d="pip-agent", error_message=DRAFT_ERROR, prompt="Private prompt")
     lookup = AsyncMock(side_effect=lambda id, **_: {"edit2": owned, "edit1": root,
                        "shared-v3": original if original_available else None}.get(id))
     storage = SimpleNamespace(get_generation=lookup, get_generation_versions=AsyncMock(return_value=[owned]))
@@ -296,7 +301,11 @@ def test_fork_history_includes_only_its_exact_public_source_after_root_deletion(
         source = result.generations[-1]
         assert source.is_fork_source and source.generation_id == "shared-v3"
         assert source.user_id is None and source.user_type is None and source.ldr_url is None
-        assert source.preview_image_url == "public.png"
+        if draft:
+            assert source.is_unverified_draft and source.status == "failed"
+            assert not source.preview_image_url and not source.prompt
+        else:
+            assert source.preview_image_url == "public.png"
     with pytest.raises(HTTPException) as error:
         asyncio.run(history.get_generations_by_image(
             history.GetGenerationsByImageRequest(generation_id="edit2"), {"user_id": "stranger", "authenticated": True}))

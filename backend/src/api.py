@@ -225,9 +225,6 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
     source = await pip.generation_storage.get_generation(str(generation_id))
     if not source:
         raise HTTPException(404, "Generation not found")
-    pip.require_generation_access(source, auth_info)
-    if not pip.is_pip_draft(source):
-        raise HTTPException(409, "Validation requires an unverified Pip draft.")
     request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
                                   max_parts=source.get("max_parts"), detail_level=source.get("detail_level") or 40)
     return await pip.fable_to_bricks(request, auth_info, source, validate=True)

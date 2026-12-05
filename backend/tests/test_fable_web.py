@@ -1000,7 +1000,8 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     storage.get_generation = AsyncMock(side_effect=lambda key, **kwargs: rows.get(key))
     async def create(**fields):
         job = fields["generation_id"]
-        rows[job] = {**source, "id": job, "validation_source_id": fields["validation_source_id"]}
+        rows[job] = {**source, "id": job, "user_id": fields["user_id"], "user_type": fields["user_type"],
+                     "validation_source_id": fields["validation_source_id"]}
         return job
     storage.create_generation = AsyncMock(side_effect=create)
     storage.client.storage.from_("generation-output").download.return_value = fable._draft_archive(tmp_path)
@@ -1009,9 +1010,6 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     jobs = []
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args))
     monkeypatch.setattr(fable, "start_generation_task", lambda *args: None)
-    with pytest.raises(HTTPException) as denied:
-        asyncio.run(validate_pip_endpoint(source_id, {**ACCOUNT, "user_id": "other"}))
-    assert denied.value.status_code == 404
     result = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
     retry = asyncio.run(validate_pip_endpoint(source_id, ACCOUNT))
     assert result.generation_id == retry.generation_id
@@ -1028,6 +1026,53 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     storage.client.table = Mock()
     view = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=result.generation_id), ACCOUNT))
     assert view.error_message == VALIDATION_FAILED and view.is_unverified_draft and not view.orderable
+
+    viewer = {**ACCOUNT, "user_id": "other"}
+    fork = asyncio.run(validate_pip_endpoint(source_id, viewer))
+    assert fork.generation_id != result.generation_id
+    assert asyncio.run(validate_pip_endpoint(source_id, viewer)).generation_id == fork.generation_id
+    assert asyncio.run(validate_pip_endpoint(source_id, ACCOUNT)).generation_id == result.generation_id
+    assert storage.create_generation.await_count == 2
+    fork_fields = storage.create_generation.await_args.kwargs
+    assert fork_fields["user_id"] == viewer["user_id"] and not fork_fields["personal_billing"]
+    assert fork_fields["edit_generation_id"] == fork_fields["validation_source_id"] == str(source_id)
+    assert "x=1 y=4 z=7 [Mast]" in jobs[1][5].validation_prompt
+    assert upload.await_args.kwargs["path"] == f"{fork.generation_id}/nova-draft.zip"
+    assert rows[str(source_id)]["user_id"] == ACCOUNT["user_id"]
+
+    rows[fork.generation_id]["status"] = "cancelled"
+    retried_fork = asyncio.run(validate_pip_endpoint(source_id, viewer))
+    assert retried_fork.generation_id not in {fork.generation_id, result.generation_id}
+    assert asyncio.run(validate_pip_endpoint(source_id, ACCOUNT)).generation_id == result.generation_id
+
+    source["status"] = "processing"
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(validate_pip_endpoint(source_id, viewer))
+    assert denied.value.status_code == 404
+
+
+@pytest.mark.parametrize("source_deleted", [True, False])
+def test_failed_fork_can_recover_geometry_only_from_an_available_shared_draft(source_deleted):
+    from src.utils.pip_drafts import draft_archive
+
+    original = {"id": "original", "user_id": "creator", "user_type": "authenticated", "status": "failed",
+                "model_used_3d": PIP_AGENT, "error_message": DRAFT_ERROR,
+                "deleted_at": "2026-12-05" if source_deleted else None}
+    fork = {"id": "fork", "generation_id": "fork", "user_id": "viewer", "user_type": "authenticated",
+            "validation_source_id": "original"}
+    bucket = Mock()
+    bucket.download.side_effect = [FileNotFoundError(), b"saved draft"]
+    storage = SimpleNamespace(
+        get_generation=AsyncMock(return_value=original),
+        client=SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket)),
+    )
+    if source_deleted:
+        with pytest.raises(FileNotFoundError):
+            asyncio.run(draft_archive(storage, fork))
+        bucket.download.assert_called_once_with("fork/nova-draft.zip")
+    else:
+        assert asyncio.run(draft_archive(storage, fork)) == b"saved draft"
+        assert bucket.download.call_args.args == ("original/nova-draft.zip",)
 
 
 def test_validation_rejects_changes_to_unaffected_sections():

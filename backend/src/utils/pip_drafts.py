@@ -100,8 +100,12 @@ async def draft_archive(storage, row: dict) -> bytes:
         except Exception:
             parent = row.get("validation_source_id")
             previous = await storage.get_generation(parent, include_deleted=True) if parent else None
-            if not previous or any(row.get(k) != previous.get(k) for k in ("user_id", "user_type")):
+            if not previous:
                 raise
+            if any(row.get(key) != previous.get(key) for key in ("user_id", "user_type")):
+                # A fork whose snapshot upload failed can fall back to the exact draft while its link is still live.
+                if row.get("generation_id") != row["id"] or previous.get("deleted_at") or not is_pip_draft(previous):
+                    raise
             row = previous
     raise ValueError("Invalid validation source chain")
 

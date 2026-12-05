@@ -3,7 +3,7 @@ import posthog from 'posthog-js';
 import { NovaToBricksApiService } from '../services/novaToBricksApi';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 
-export function ValidateDraft({ id, ownerOnly = false }: { id: string; ownerOnly?: boolean }) {
+export function ValidateDraft({ id, fork = false }: { id: string; fork?: boolean }) {
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -13,7 +13,7 @@ export function ValidateDraft({ id, ownerOnly = false }: { id: string; ownerOnly
     submitting.current = true;
     setBusy(true);
     setError('');
-    posthog.capture('pip_validation_requested', { generation_id: id });
+    posthog.capture('pip_validation_requested', { generation_id: id, shared_draft: fork });
     try {
       const revision = await NovaToBricksApiService.validateDraft(id);
       window.location.assign(getGeneratedModelPath(revision, true));
@@ -25,10 +25,10 @@ export function ValidateDraft({ id, ownerOnly = false }: { id: string; ownerOnly
   }
 
   return <span className="relative z-20 inline-flex flex-wrap items-center gap-2">
-    <button type="button" disabled={busy || ownerOnly} onClick={validate} className="landing-action-button">
+    <button type="button" disabled={busy} onClick={validate} className="landing-action-button">
       {busy ? 'Starting…' : 'Validate'}
     </button>
-    <small>{ownerOnly ? 'Only the build owner can validate' : '20 credits'}</small>
+    <small>{fork ? '20 credits · Creates your own copy' : '20 credits'}</small>
     {error && <span role="alert">{error}</span>}
   </span>;
 }
