@@ -714,6 +714,7 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
         reply(tool_use("build", "c2", code=one + "\nplace('3005', 4, 0, 3, 0)", notes="Try two")),
         reply(tool_use("finish", "c3", title="Stack", summary="Two bricks")),
         reply(tool_use("build", "c4", code=one, notes="Use the single red brick")),
+        reply({"type": "text", "text": "READY"}),
         reply(tool_use("finish", "c5", title="Brick", summary="One red brick")),
     ])
     client.model = FABLE_AGENTS[PIP_AGENT].model

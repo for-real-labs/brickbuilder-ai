@@ -15,7 +15,7 @@ from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .catalog import PartFinder
 from .detail_seating import draft_script, seat_draft_details
-from .examples import prompt_section as example_section
+from .examples import PROMPT_BUDGET, prompt_section as example_section
 from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS
 from .checks import ModelChecker
 from .connectors import ConnectorLibrary, ConnectorReview
@@ -23,7 +23,7 @@ from .ldraw import LDrawLibrary
 from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from .palette import load_palette
-from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
+from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
                       thorough_v2_system_prompt)
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
@@ -38,6 +38,8 @@ from .tools import THOROUGH_V2_TOOLS, TOOL_DEFINITIONS, Toolbox
 
 MAX_REFERENCE_BYTES = 40 * 1024 * 1024
 REFERENCE_SIDE = 1568
+PIP_NEW_BUILD_USD = 0.40
+PIP_EXAMPLE_CHARS = 6000
 
 
 # Ways to run a build. "thorough" is one growing conversation with free use of every tool, and
@@ -91,6 +93,8 @@ class Options:
         resolved = replace(self, method=method, **{key: value for key, value in defaults.items()
                                                    if getattr(self, key) is None})
         if method == "lean-v2" and self.pip_recovery:
+            if not edit and self.model == SOL and not self.pip_routing:
+                resolved = replace(resolved, budget_usd=min(resolved.budget_usd, PIP_NEW_BUILD_USD))
             return replace(resolved, max_steps=min(resolved.max_steps, 6))
         return resolved
 
@@ -197,7 +201,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     """
     if not prompt.strip():
         raise ValueError("Describe what to build")
-    options = options.resolved(options.method, edit=bool(script and script.strip()))
+    editing = bool(script and script.strip())
+    options = options.resolved(options.method, edit=editing)
     if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
                                 or options.method != "lean-v2" or not options.pip_recovery):
         raise ValueError("Pip routing requires Sol with lean-v2 recovery and a supported route.")
@@ -238,16 +243,18 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         filename = "reference.jpg" if index == 1 else f"reference-{index}.jpg"
         content.append(session.image_block(save_reference(Path(picture), session, filename)))
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
+    new_pip = options.method == "lean-v2" and options.pip_recovery and not editing
     query = prompt if options.example_query is None else options.example_query
     # A photo-only request provides no subject words for catalogue search.
     description = ""
     photo_only = not query.strip() or query.strip().lower() == "image reference"
-    if content and options.image_example_query and not script and (settings["examples"] or photo_only):
+    if content and options.image_example_query and not editing and (settings["examples"] or photo_only):
         description = _describe_example_reference(session, budget, content, query, options, on_event, supplied_client)
         if description:
             query = f"{query[:1200]} {description}".strip()
     if settings["examples"]:
-        finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key)
+        finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
+                               budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET)
         _add_examples(session, budget, query, on_event, finder)
     agent = _agent(options, session, client, bench, on_event, budget)
     if options.verify_edit and edit_source:
@@ -267,13 +274,15 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                     script = draft_script(repaired)
                     session.meta["reseated_draft_parts"] = sum(
                         a != b for a, b in zip(draft.placements, repaired.placements))
-    existing = agent.load(script) if script and script.strip() else None
+    existing = agent.load(script) if editing else None
     if validation_source:
         existing = "Use the current build report below."
     else:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
     # The fresh checked revision is authoritative. Archived findings only choose recipes.
     build_prompt = prompt.split("\n", 1)[0] if validation_source else prompt
+    if new_pip:
+        content.append({"type": "text", "text": PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)

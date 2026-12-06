@@ -106,6 +106,12 @@ def _studded(description: str, width: float, depth: float, height: float, studs=
 # The real shapes are checked by tests/test_fable_helpers_real.py wherever a parts library is installed.
 HELPER_PARTS = {
     **TREE_PARTS,
+    "2412b": _block("Tile 1 x 2 Grille", 2, 1, 8, studs=False),
+    "2877": _block("Brick 1 x 2 Grille", 2, 1, 24),
+    "2432": _block("Tile 1 x 2 with Handle", 2, 1, 32, studs=False),
+    "15535": _block("Tile 2 x 2 Round with Hole", 2, 2, 8, studs=False),
+    "98138": _block("Tile 1 x 1 Round", 1, 1, 8, studs=False),
+    "3069b": _block("Tile 1 x 2", 2, 1, 8, studs=False),
     "3003": _block("Cube  2 x  2 Block", 2, 2, 24),
     "3623": _block("Plate  1 x  3", 3, 1, 8),
     "3710": _block("Plate  1 x  4", 4, 1, 8),

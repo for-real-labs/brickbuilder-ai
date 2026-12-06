@@ -823,6 +823,105 @@ def test_invalid_target_names_its_file(tmp_path):
         recipes.discover_recipes(tmp_path)
 
 
+def test_new_pip_sol_budget_preserves_smaller_limits_and_edit_budget():
+    from fable_agent.pip_routing import SOL
+
+    options = Options(model=SOL, pip_recovery=True)
+    assert options.resolved("lean-v2").budget_usd == 0.40
+    assert Options(model=SOL, pip_recovery=True, budget_usd=0.18).resolved("lean-v2").budget_usd == 0.18
+    assert options.resolved("lean-v2", edit=True).budget_usd == METHODS["lean-v2"]["budget_usd"]
+    assert Options(model=SOL).resolved("lean-v2").budget_usd == METHODS["lean-v2"]["budget_usd"]
+    routed = Options(model=SOL, pip_recovery=True, pip_routing="handoff").resolved("lean-v2")
+    assert routed.budget_usd == METHODS["lean-v2"]["budget_usd"]
+
+
+@pytest.mark.parametrize("editing", [False, True])
+def test_pip_detail_guidance_and_short_examples_apply_to_new_builds(tmp_path, monkeypatch, editing):
+    from fable_agent import app
+    from fable_agent.examples.retrieval import Retrieval
+    from fable_agent.prompts import PIP_NEW_BUILD_DETAIL
+
+    query = "Add a display base with lettering"
+    searches = []
+
+    class Finder:
+        def __init__(self, cache, *, api_key, budget):
+            self.budget = budget
+
+        def find(self, words):
+            searches.append((words, self.budget))
+            return Retrieval()
+
+    monkeypatch.setattr(app, "ExampleFinder", Finder)
+    client = FakeClient([reply(stop_reason="refusal")])
+    options = Options(method="lean-v2", pip_recovery=True, examples=True, jev_key="")
+    start_build(query, tmp_path / "run", options, script=CABIN if editing else None,
+                client=client, workbench=bench(World(tmp_path / "world")))
+    brief = Session.load(tmp_path / "run").meta["lean"]["brief"]
+    assert any(block.get("text") == PIP_NEW_BUILD_DETAIL for block in brief) == (not editing)
+    assert query in brief[-1]["text"]
+    assert searches == [(query, app.PROMPT_BUDGET if editing else app.PIP_EXAMPLE_CHARS)]
+
+
+def test_new_waterline_model_gets_construction_example_without_ranker():
+    prompt = "USCGC Polar Star (WAGB-10) waterline display model"
+    assert set(recipe_search(prompt, "", "")[0]) == {"polar class cutter recipe", "waterline bow recipe"}
+    assert recipe_search("Change the name on my waterline model", "0 Existing boat", "")[0] == []
+    assert recipe_search("A display model of a cabin", "", "")[0] == []
+
+
+def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_path):
+    from fable_agent.pip_routing import SOL
+    from fable_agent.prompts import PIP_PATCH_SYSTEM
+
+    photo = tmp_path / "reference.png"
+    Image.new("RGB", (64, 48)).save(photo)
+    broken = "place('3001', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 9, 0)"
+    client = FakeClient([
+        reply(tool_use("build", "c1", code=broken, notes="Keep the red cabin.")),
+        reply(tool_use("patch", "c2", edits=[{"old": "0, 9, 0", "new": "0, 3, 0"}], notes="Seated.")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", "c3", title="Cabin", summary="A red cabin.")),
+    ])
+    client.model = SOL
+    result = start_build("A small red cabin", tmp_path / "run", Options(
+        method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+        client=client, reference=photo, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published"
+    first, patch, review, final = client.requests
+    assert not review["tools"] and len(pictures(review)) == 2
+    assert first["system"] == final["system"] != patch["system"] == PIP_PATCH_SYSTEM
+    assert [tool["name"] for tool in patch["tools"]] == ["patch"]
+    assert len(pictures(patch)) == 2 and pictures(patch)[0] == pictures(first)[0]
+    assert len(pictures(final)) == 4
+    assert "Part origins in LDU" in state_text(patch) and broken in state_text(patch)
+
+
+def test_pip_actually_patches_a_clean_model_after_visual_review(tmp_path):
+    from fable_agent.pip_routing import SOL
+
+    code = "place('3001', 'Red', 0, 0, 0)"
+    client = FakeClient([
+        reply(tool_use("build", "c1", code=code, notes="Base.")),
+        reply({"type": "text", "text": "Add the raised upper course shown on the tower."}),
+        reply(tool_use("patch", "c2", edits=[{"old": code, "new": code+"\nplace('3001', 'Red', 0, 3, 0)"}],
+                       notes="Added the upper course.")),
+        reply(tool_use("finish", "c3", title="Tower", summary="Two courses.")),
+    ])
+    client.model = SOL
+    out = start_build("A two-course red tower", tmp_path / "run",
+                      Options(method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+                      client=client, workbench=bench(World(tmp_path / "world")))
+    assert out.status == "published" and out.published["parts"] == 2
+    _, review, patch, _ = client.requests
+    assert not review["tools"] and len(pictures(review)) == 1
+    assert [t["name"] for t in patch["tools"]] == ["patch"]
+    assert "raised upper course" in state_text(patch)
+    session = Session.load(tmp_path / "run")
+    assert session.meta["design_review"]["revision"] == 1
+    assert len([row for row in session.meta["usage"] if row.get("purpose") == "visual design review"]) == 1
+
+
 @pytest.mark.parametrize(("brief", "source", "expected"), [
     ("Build a character diorama with detailed costumes", "", "sculpted diorama figures recipe"),
     ("The figures are too simplified", "0 // Swept silver hair", "sculpted diorama figures recipe"),
@@ -922,3 +1021,62 @@ def test_edit_budget_stop_uses_same_finish_checks_as_round_limit(tmp_path, chang
     else:
         assert result.status == "failed"
         assert "matches the starting model" in result.reason
+
+
+def test_semantic_search_offers_named_example_and_its_include_only_for_matching_new_build(monkeypatch):
+    from fable_agent import recipes
+
+    named = "polar class cutter recipe"
+    description = recipes.CATALOG[named].description
+    seen = []
+    def rank(query, questions, key, *, timeout):
+        choices = [q["instructions"][-1] for q in questions.values()]
+        seen.append(description in choices)
+        return [float(d == description) for d in choices], 23
+
+    monkeypatch.setattr(recipes, "jev_scores", rank)
+    assert recipes.recipe_search("A model of the WAGB 10", "", "test")[0] == [named, "waterline bow recipe"]
+    assert named not in recipes.recipe_search("A polar research ship", "", "test")[0]
+    assert named not in recipes.recipe_search("Polar Starfish", "", "test")[0]
+    assert named not in recipes.recipe_search("Repaint Polar Star", "0 Existing ship", "test")[0]
+    assert seen == [True, False, False, False]
+
+
+def test_recipe_rejects_a_worked_example_with_an_unavailable_include(tmp_path):
+    from fable_agent import recipes
+
+    (tmp_path / "layout.py").write_text('# include: missing recipe\n"""A checked arrangement."""\n')
+    with pytest.raises(ValueError, match="definitions-only recipe named missing recipe"):
+        recipes.discover_recipes(tmp_path)
+
+
+def test_large_recipe_catalogue_caps_suggestions_and_keeps_an_exact_blueprint(monkeypatch):
+    from fable_agent import recipes
+
+    named = "polar class cutter recipe"
+    library = {name: recipes.CATALOG[name] for name in (named, "waterline bow recipe")}
+    for i in range(200):
+        library[f"detail {i}"] = recipes.Recipe(f"Detail number {i}", "")
+    monkeypatch.setattr(recipes, "CATALOG", library)
+    def rank(query, questions, key, *, timeout):
+        return [0.9 if q["instructions"][-1].startswith("Detail number") else 0.0
+                for q in questions.values()], 2000
+    monkeypatch.setattr(recipes, "jev_scores", rank)
+    assert recipes.recipe_search("USCGC Polar Star", "", "test")[0] == [
+        named, "detail 0", "detail 1", "detail 2", "waterline bow recipe"]
+    assert recipes.recipe_search("Ocean-going freighter", "", "test")[0] == ["detail 0", "detail 1", "detail 2"]
+
+
+def test_named_blueprint_reaches_builder_as_one_callable_interface(tmp_path):
+    from fable_agent import recipes
+
+    client = FakeClient([reply(stop_reason="refusal")])
+    start_build("USCGC Polar Star in sea ice", tmp_path / "run",
+                Options(method="lean-v2", pip_recovery=True, examples=False, jev_key=""),
+                client=client, workbench=bench(World(tmp_path / "world")))
+    first = state_text(client.requests[0])
+    assert "# include: polar class cutter recipe" in first
+    assert "# include: polar class cutter recipe\npolar_class_display(0, 0, 0," in first
+    assert recipes.CATALOG["polar class cutter recipe"].interface in first
+    assert recipes.CATALOG["waterline bow recipe"].interface not in first
+    assert "number = (" not in first
