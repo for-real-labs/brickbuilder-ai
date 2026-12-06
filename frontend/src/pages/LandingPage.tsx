@@ -55,7 +55,7 @@ import { LocalProviderSettings } from "../components/LocalProviderSettings";
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { NovaProviderLoginModal, type NovaLoginProvider } from '../components/NovaProviderLoginModal';
-import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
+import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
 import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService, type NovaBuilderOptions as NovaOptions } from "../services/novaToBricksApi";
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel, isBuildingAgent,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
@@ -344,7 +344,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const generation = landingModel.model?.generation;
   const sharedDraft = Boolean(generation?.is_shared_draft);
   const displayedMethod = generation
-    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || generation.endpoint === 'uploadLdraw' ? 'nova' : 'llm')
+    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'nova' : 'llm')
     : generationMethod;
   const basicInventory = useBasicPartsInventory(generationMethod === 'llm' ? partsInventory : null);
   useEffect(() => {
@@ -867,7 +867,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
-      const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || model.generation.endpoint === 'uploadLdraw';
+      const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
       const response = nova
         ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
@@ -1253,7 +1253,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               {!welcomeScreen && <BuildBuddyDialogue turns={buddyChat.turns} generations={displayedGenerations} errorMessage={generationError}
                 selectedGenerationId={requestedModelId || landingModel.targetId}
                 model={landingModel.model ? { id: landingModel.model.generation.generation_id,
-                  orderable: landingModel.model.generation.orderable !== false && landingModel.model.generation.endpoint !== 'uploadLdraw' } : null}
+                  orderable: landingModel.model.generation.orderable !== false && !isImportedModel(landingModel.model.generation.endpoint) } : null}
                 reasoningOnly={pendingEdit} currentOnly showGenerationElapsedTime={!pendingEdit && !pendingGeneration} showOpeningMessage={Boolean(linkedModelId && requestedModelId === linkedModelId && !landingModel.model && !pendingGeneration)}
                 welcomeMessage={hasBuildsToday ? 'You have some recent builds, want to see them?' : `Hi! I’m ${pet.name}, your brick building buddy.`}
                 showBuildsScrollHint={Boolean(createNewStage && !landingModel.model && !randomSuggestion)}

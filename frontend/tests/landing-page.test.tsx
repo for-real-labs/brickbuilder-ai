@@ -1244,7 +1244,7 @@ it('orders the hosted header Community Models, Tools, then GitHub', async () => 
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const links = Array.from(nav.querySelectorAll('a[href^="/"]'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/community', '/image-to-lego', '/glb-to-lego', '/obj-to-lego', '/community',
+      '/community', '/image-to-lego', '/glb-to-lego', '/lego-instruction-generator', '/obj-to-lego', '/community',
     ]);
     const capture = (await import('posthog-js')).default.capture;
     expect(capture).toHaveBeenCalledWith('landing_header_tools_opened', expect.objectContaining({ navigation_layout: 'tools_dropdown' }));

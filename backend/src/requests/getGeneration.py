@@ -6,7 +6,7 @@ from fastapi import HTTPException
 
 from ..utils.pip_drafts import (VALIDATION_FAILED, draft_credit_refunded, is_pip_draft, read_pip_draft,
                                validation_attempt, validation_status)
-from ..utils.generation_mode import GenerationMode, generation_mode
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.building_agents import in_process_agent
 from ..utils.generation_storage import generation_storage
@@ -137,7 +137,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
             building_agent=in_process_agent(generation.get("model_used_3d")),
-            orderable=status != "failed" and generation.get("endpoint") != "uploadLdraw",
+            orderable=status != "failed" and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS,
             is_unverified_draft=bool(draft_content),
             ldr_content=draft_content,
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),

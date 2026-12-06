@@ -237,7 +237,7 @@ class GenerationStorage:
             return generation_id
             
         except Exception as e:
-            if validation_source_id and getattr(e, "code", "") == "23505":
+            if (validation_source_id or endpoint == "generateInstructions") and getattr(e, "code", "") == "23505":
                 raise  # Concurrent admission is resolved by the validation caller.
             track_request_limit(e, user_id=user_id, user_type=user_type, endpoint=endpoint)
             retry_error = retry_guard_error(e)

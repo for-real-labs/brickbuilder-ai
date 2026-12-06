@@ -25,6 +25,7 @@ export interface LDrawStep {
   parts: LDrawPart[];
   cumulativeParts: LDrawPart[]; // All parts up to this step
   buildTogether?: boolean;
+  direction?: string;
 }
 
 export interface LDrawModel {
@@ -65,6 +66,8 @@ export const LEGO_COLORS: Record<number, LDrawColor> = {
  * Parse LDraw (.ldr) file content into a structured model with steps
  * This follows the same parsing logic as web_lic but adapted for React
  */
+const DIRECTION_PREFIX = '0 !BRICKBUILDER DIRECTION ';
+
 export class LDrawParser {
   
   /**
@@ -76,6 +79,7 @@ export class LDrawParser {
     const steps: LDrawStep[] = [];
     let currentStepParts: LDrawPart[] = [];
     let buildTogether = false;
+    let direction = '';
     let stepNumber = 1;
     let rootSeen = false;
     
@@ -94,12 +98,16 @@ export class LDrawParser {
             stepNumber,
             parts: [...currentStepParts],
             cumulativeParts,
+            ...(direction && { direction }),
             ...(buildTogether && currentStepParts.length > 1 ? { buildTogether: true } : {}),
           });
           currentStepParts = [];
           stepNumber++;
         }
         buildTogether = false;
+        direction = '';
+      } else if (line.startsWith(DIRECTION_PREFIX)) {
+        direction = line.slice(DIRECTION_PREFIX.length).slice(0, 240);
       } else if (line === '0 !BRICKBUILDER BUILD_TOGETHER') {
         buildTogether = true;
       } else if (line.startsWith('1 ')) {
@@ -151,6 +159,7 @@ export class LDrawParser {
         stepNumber,
         parts: [...currentStepParts],
         cumulativeParts,
+        ...(direction && { direction }),
         ...(buildTogether && currentStepParts.length > 1 ? { buildTogether: true } : {}),
       });
       parts.push(...currentStepParts);

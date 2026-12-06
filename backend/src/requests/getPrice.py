@@ -8,6 +8,7 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.imported_kit import estimated_inventory, imported_inventory
 from ..utils.order_inventory import purchased_inventory
 from ..utils import auth
@@ -210,12 +211,12 @@ async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResp
             try:
                 return await fetch_hosted_local_quote(request, generation)
             except HTTPException as exc:
-                if generation.get("endpoint") != "uploadLdraw" or exc.status_code != 422:
+                if generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS or exc.status_code != 422:
                     raise
                 return GetPriceResponse(generation_id=request.generation_id, total_price=0, total_parts=0,
                     total_weight=0, unique_part_types=0, message="Convert unavailable parts to get a kit price.",
                     conversion_credits=IMPORT_CONVERSION_CREDITS)
-        if generation.get('endpoint') == 'uploadLdraw':
+        if generation.get('endpoint') in IMPORTED_MODEL_ENDPOINTS:
             return await price_imported_kit(request, generation, auth_info)
         url = generation.get("parts_list_csv_url")
         if not url:

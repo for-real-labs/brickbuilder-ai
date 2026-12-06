@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, Validat
 from fastapi import HTTPException
 import stripe
 
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.database import execute_query
@@ -131,7 +132,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if not generation:
             raise HTTPException(status_code=404, detail="Generation not found")
         # Any visitor may buy a completed model; publishing remains owner-only.
-        imported = generation.get("endpoint") == "uploadLdraw"
+        imported = generation.get("endpoint") in IMPORTED_MODEL_ENDPOINTS
         if generation.get("status") != "completed":
             raise HTTPException(status_code=400, detail="Only completed models can be ordered")
         parts_list_csv_url = generation.get("parts_list_csv_url")

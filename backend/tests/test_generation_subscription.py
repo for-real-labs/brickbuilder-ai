@@ -189,3 +189,22 @@ def test_permanent_testers_remain_permanent_and_paid_conversion_preserves_access
     row = wallet(conn, user)
     assert row['plan_key'] == 'builder' and not row['external_tester']
     assert row['monthly_remaining'] == 448  # Existing credits carry over on purchase.
+
+
+def test_instruction_generator_reserves_twenty_and_refunds_a_failed_plan(subscription_db):
+    conn = subscription_db
+    conn.execute("""ALTER TABLE generations ADD COLUMN saved_from_id uuid,
+                 ADD COLUMN entry_page text CONSTRAINT generations_entry_page_valid CHECK (entry_page IN ('/'))""")
+    conn.execute((MIGRATION.parent / '20261206010000_instruction_generator.sql').read_text())
+    user = owner(conn)
+    endpoint = 'generateInstructions'
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_SUBSCRIPTION_REQUIRED'):
+        generate(conn, user, endpoint)
+    paid(conn, user, amount=225)
+    conn.execute('UPDATE billing_accounts SET monthly_remaining=20 WHERE user_id=%s', (user,))
+    job = generate(conn, user, endpoint)
+    assert wallet(conn, user)['monthly_remaining'] == 0
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_CREDITS_EXHAUSTED'):
+        generate(conn, user, endpoint)
+    conn.execute("UPDATE generations SET status='failed' WHERE id=%s", (job,))
+    assert wallet(conn, user)['monthly_remaining'] == 20

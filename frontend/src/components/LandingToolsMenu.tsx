@@ -2,7 +2,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePhotoScannerAccess } from '../hooks/usePhotoScannerAccess';
 import { StudioEditButton } from "./StudioEditButton";
 import React, { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { Box, ChevronDown, Download, Upload, Github, Image, LifeBuoy, MessageSquare, Settings, Users, Wrench } from 'lucide-react';
+import { BookOpen, Box, ChevronDown, Download, Upload, Github, Image, LifeBuoy, MessageSquare, Settings, Users, Wrench } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePet } from '../contexts/PetContext';
 import { BUDDY_TOOL_ROUTES, type BuddyToolIntent } from '../utils/buddyTools';
@@ -21,6 +21,7 @@ import { PaidFeatureLock } from './PaidFeatureDialog';
 const tools = [
   { label: 'Image to LEGO', path: '/image-to-lego', icon: Image, event: 'landing_header_image_to_lego_clicked' },
   { label: 'GLB to LEGO', path: '/glb-to-lego', icon: Box, event: 'landing_header_glb_to_lego_clicked' },
+  { label: 'LEGO Instruction Generator', path: '/lego-instruction-generator', icon: BookOpen, event: 'landing_header_instruction_generator_clicked' },
   { label: 'OBJ to LEGO', path: '/obj-to-lego', icon: Box, event: 'landing_header_obj_to_lego_clicked' },
 ];
 

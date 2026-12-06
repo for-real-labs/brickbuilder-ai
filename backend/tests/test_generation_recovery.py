@@ -64,7 +64,7 @@ def test_heartbeat_updates_only_live_job_and_prevents_recovery(storage):
     assert read(storage, job)['status'] == 'processing'
 
 
-@pytest.mark.parametrize("endpoint,agent", [("novaToBricks", None), ("pipModelCall", "pip-agent")])
+@pytest.mark.parametrize("endpoint,agent", [("novaToBricks", None), ("pipModelCall", "pip-agent"), ("generateInstructions", None)])
 def test_recovery_restores_completed_artifacts_and_original_duration(storage, endpoint, agent):
     job = save(storage, {'status': 'completed'}, ldr_url='model', parts_list_csv_url='parts',
                generation_duration_seconds=425.2, endpoint=endpoint, model_used_3d=agent)

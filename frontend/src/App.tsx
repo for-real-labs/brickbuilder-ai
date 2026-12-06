@@ -28,6 +28,7 @@ import OAuthConsentPage from "./pages/OAuthConsentPage";
 import UserDashboard from "./pages/UserDashboard"; // NEW
 import CommunityPage from "./pages/CommunityPage";
 import CompetitionsPage from "./pages/CompetitionsPage";
+import LegoInstructionGeneratorPage from './pages/LegoInstructionGeneratorPage';
 import GlbToLegoPage from "./pages/GlbToLegoPage";
 import ObjToLegoPage from "./pages/ObjToLegoPage";
 import ModelFormatConverterPage from "./pages/ModelFormatConverterPage";
@@ -91,6 +92,7 @@ function MainApp() {
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/dashboard" element={<UserDashboard />} /> {/* NEW */}
           <Route path="/generated-model" element={<GeneratedModelRedirect />} />
+          <Route path="/lego-instruction-generator" element={<LegoInstructionGeneratorPage />} />
           <Route path="/glb-to-lego" element={<GlbToLegoPage />} />
           <Route path="/obj-to-lego" element={<ObjToLegoPage />} />
           {VOXEL_CONVERTERS.map(({ path, input, output }) => <Route key={path} path={path} element={<ModelToVoxelPage key={path} input={input} output={output} />} />)}

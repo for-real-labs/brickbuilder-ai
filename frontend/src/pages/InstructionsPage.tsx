@@ -682,6 +682,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
 
               {/* Step Navigation */}
               <div className="instructions-navigation bg-slate-50 p-3 sm:p-4 rounded-xl mb-4">
+                {currentStep?.direction && <p className="px-3 py-1 text-center text-sm text-slate-700">{currentStep.direction}</p>}
                 <div className="flex items-center justify-center space-x-2 sm:space-x-4">
                 <button
                   onClick={() => moveStep(-1)}
