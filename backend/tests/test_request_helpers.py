@@ -145,17 +145,19 @@ def test_generation_exposes_original_mesh_only_when_completed(monkeypatch, statu
     assert result.glb_url == expected
 
 
-@pytest.mark.parametrize('path', ['/image-to-3d', '/image-to-glb', '/image-to-obj'])
-def test_image_model_entry_pages_preserve_attribution(path):
+@pytest.mark.parametrize('path', ['/image-to-3d', '/image-to-glb', '/image-to-obj', '/lego-instruction-generator'])
+def test_public_entry_pages_preserve_attribution(path):
     from src.utils.generation_attribution import normalize_entry_page
     assert normalize_entry_page(path) == path
     assert normalize_entry_page(path + '?token=private') is None
 
 
-def test_image_model_migration_matches_the_backend_entry_page_allowlist():
+def test_latest_entry_page_constraint_matches_the_backend_allowlist():
     import re
     from pathlib import Path
     from src.utils.generation_attribution import ENTRY_PAGES
-    migration = (Path(__file__).resolve().parents[2] / 'supabase/migrations/20261017000001_image_model_entry_pages.sql').read_text()
-    constraint = migration.split('check (entry_page in (', 1)[1].split('))', 1)[0]
+    migrations = Path(__file__).resolve().parents[2] / 'supabase/migrations'
+    constraints = [match for path in sorted(migrations.glob('*.sql'))
+                   for match in re.findall(r'check\s*\(\s*entry_page\s+in\s*\(([^)]+)\)', path.read_text(), re.I)]
+    constraint = constraints[-1]
     assert set(re.findall(r"'([^']+)'", constraint)) == ENTRY_PAGES

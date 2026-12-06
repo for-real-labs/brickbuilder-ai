@@ -19,7 +19,7 @@ from .imageToBricks import ImageToBricksResponse
 from .astrologyToBricks import AGENT, astrology_allowed, astrology_to_bricks
 from .fableToBricks import fable_allowed, fable_to_bricks
 from .llmToBricks import LlmToBricksRequest, SUPPORTED_MODELS
-from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
 from ..utils.auth import deduct_credits, get_user_with_optional_auth, handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
@@ -142,7 +142,7 @@ async def _prepare_edit(request: NovaToBricksRequest, auth_info: dict, source=No
             generation_storage, source.get('restored_from_id') or request.generation_id)
     request._nova_input_type = source.get('input_type') or infer_input_type(source.get('endpoint'))
     request._nova_input_format = source.get('input_format')
-    request._nova_uploaded_source = source.get('endpoint') in {'uploadLdraw', 'glbToBricks', 'objToBricks'}
+    request._nova_uploaded_source = source.get('endpoint') in {*IMPORTED_MODEL_ENDPOINTS, 'glbToBricks', 'objToBricks'}
     # Restored geometry starts a fresh chat. The original chat may have since
     # advanced past the restored snapshot.
     if owned and not request._nova_uploaded_source and not source.get('restored_from_id'):

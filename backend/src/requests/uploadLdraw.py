@@ -38,7 +38,7 @@ async def upload_ldraw(file: UploadFile, auth_info: dict, entry_page: str | None
     return await save_imported_ldraw(generation_id, model, name)
 
 
-async def read_ldraw_upload(file: UploadFile) -> tuple[str, str]:
+async def read_ldraw_upload(file: UploadFile, *, inventory_only: bool = False) -> tuple[str, str]:
     try:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
     finally:
@@ -47,7 +47,7 @@ async def read_ldraw_upload(file: UploadFile) -> tuple[str, str]:
         raise HTTPException(413, 'Choose a model smaller than 16 MB.')
     filename = file.filename or 'model.ldr'
     try:
-        return filename, await asyncio.to_thread(normalize_ldraw_upload, filename, data)
+        return filename, await asyncio.to_thread(normalize_ldraw_upload, filename, data, inventory_only=inventory_only)
     except (ValueError, UnicodeError) as exc:
         raise HTTPException(400, str(exc)) from None
 

@@ -1,3 +1,4 @@
+import { isImportedModel } from '../utils/agentGeneration';
 import { ValidateDraft } from './ValidateDraft';
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -192,7 +193,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
       element.removeEventListener('wheel', preventPageScroll);
     };
   }, [generation?.generation_id]);
-  const orderable = !unverified && (generation?.endpoint === 'uploadLdraw' ? Boolean(onConvertKit) : generation?.orderable !== false);
+  const orderable = !unverified && (isImportedModel(generation?.endpoint) ? Boolean(onConvertKit) : generation?.orderable !== false);
   useEffect(() => {
     if (unverified || !generation || readyId !== generation.generation_id || busy) return;
     let cancelled = false;
@@ -305,7 +306,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </button>
           </div>
         </div>}
-        {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && generation.endpoint !== 'uploadLdraw' && <div className="landing-model-share landing-model-share-overlay">
+        {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && !isImportedModel(generation.endpoint) && <div className="landing-model-share landing-model-share-overlay">
             <ModelShareMenu generationId={generation.generation_id} modelName={modelName} placement="above" />
           </div>}
       </section>
@@ -335,7 +336,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
           </button>}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
             historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} />}
-          {!unverified && !historyId && generation.endpoint !== 'uploadLdraw' && <LandingCommunityAction
+          {!unverified && !historyId && !isImportedModel(generation.endpoint) && <LandingCommunityAction
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}
       </div>}

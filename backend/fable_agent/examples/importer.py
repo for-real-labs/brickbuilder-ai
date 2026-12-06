@@ -89,13 +89,13 @@ class ModelFile:
         return next(iter(self.sections))
 
 
-def read_file(text: str, *, licence: str = "") -> ModelFile | None:
+def read_file(text: str, *, licence: str = "", max_bytes: int = MAX_FILE_BYTES) -> ModelFile | None:
     """Parse an LDR or MPD file into its sections. None when it is too large or empty.
 
     ``licence`` is what a section without a ``!LICENSE`` line of its own is under: the licence of
     the collection the file comes from, when it states one for all its files.
     """
-    if len(text) > MAX_FILE_BYTES:
+    if len(text) > max_bytes:
         return None
     found: dict[str, dict] = {}
     current = None

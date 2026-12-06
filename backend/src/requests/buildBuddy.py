@@ -12,6 +12,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.authorization import require_generation_access
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_titles import read_generation_reference_image
@@ -413,7 +414,7 @@ async def buddy_model_greeting(request: BuddyModelGreetingRequest, http_request:
     if not row:
         raise HTTPException(404, 'Generation not found')
     # Match public model reads; imported models and unfinished builds stay private.
-    if row.get('status') != 'completed' or row.get('endpoint') == 'uploadLdraw':
+    if row.get('status') != 'completed' or row.get('endpoint') in IMPORTED_MODEL_ENDPOINTS:
         require_generation_access(row, identity)
     if row.get('status') != 'completed':
         raise HTTPException(409, 'This model is still building')

@@ -46,8 +46,8 @@ async def recover_stale_generations(storage) -> int:
     cutoff = (datetime.now(timezone.utc) - STALE_AFTER).isoformat()
     result = await execute_query(
         storage.client.table("generations").select(
-            "id,status,updated_at,ldr_url,parts_list_csv_url,generation_duration_seconds,ai_usage,model_used_3d"
-        ).in_("endpoint", ALL_PARTS_AGENT_ENDPOINTS).in_("status", ACTIVE)
+            "id,status,updated_at,ldr_url,parts_list_csv_url,generation_duration_seconds,ai_usage,model_used_3d,endpoint"
+        ).in_("endpoint", (*ALL_PARTS_AGENT_ENDPOINTS, "generateInstructions")).in_("status", ACTIVE)
         .lt("updated_at", cutoff).order("updated_at").limit(100)
     )
     recovered = 0
@@ -77,7 +77,7 @@ async def recover_stale_generations(storage) -> int:
                 "error_message": None if complete else (snapshot.get("error") or INTERRUPTED),
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }
-            if not in_process_agent(row.get("model_used_3d")):
+            if row.get("endpoint") != "generateInstructions" and not in_process_agent(row.get("model_used_3d")):
                 values.update(await recovered_usage(storage, row))
             # Compare the exact heartbeat we inspected: another worker, a
             # cancellation, or a finishing build always wins over recovery.

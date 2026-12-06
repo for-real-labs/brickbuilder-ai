@@ -48,3 +48,17 @@ it('exposes both new converters through sitewide crawlable links', () => {
   const doc = new JSDOM(renderPublicDocument(shell, '/glb-to-lego')).window.document;
   for (const href of ['/obj-to-glb', '/glb-to-obj']) expect(doc.querySelector(`footer a[href="${href}"]`)).not.toBeNull();
 });
+
+it('serves the paid instruction generator in the sitemap and prerendered document', () => {
+  const path = '/lego-instruction-generator';
+  const url = 'https://brickbuilder.ai' + path;
+  const doc = new JSDOM(renderPublicDocument(shell, path)).window.document;
+  expect(doc.querySelector('h1')?.textContent).toBe('LEGO Instruction Generator');
+  expect(doc.querySelector('link[rel=canonical]')?.getAttribute('href')).toBe(url);
+  expect(doc.querySelector('main')?.textContent).toContain('20 credits');
+  expect(doc.querySelector('input[type=file]')?.getAttribute('accept')).toBe('.io,.ldr,.mpd');
+  expect(JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!)[0].isAccessibleForFree).toBe(false);
+  expect(config.rewrites).toContainEqual({ source: path, destination: path + '.html' });
+  expect(new RegExp('^' + config.rewrites.at(-1).source + '$').test(path + '.html')).toBe(false);
+  expect(readFileSync('public/sitemap.xml', 'utf8')).toContain('<loc>' + url + '</loc>');
+});

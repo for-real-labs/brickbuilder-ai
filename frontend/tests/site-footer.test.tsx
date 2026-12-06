@@ -20,7 +20,7 @@ it('keeps support and legal links visible and all converter links in a collapsed
     expect(host.querySelector(`a[href="${href}"]`)).not.toBeNull();
     expect(tools.querySelector(`a[href="${href}"]`)).toBeNull();
   }
-  for (const path of ['/use-ai-to-edit-ldraw', '/image-to-lego', '/photo-to-lego', '/glb-to-lego', '/obj-to-lego', '/obj-to-glb', '/glb-to-obj', ...VOXEL_CONVERTERS.map(item => item.path), ...IMAGE_MODEL_PAGES.map(item => item.path)]) {
+  for (const path of ['/use-ai-to-edit-ldraw', '/image-to-lego', '/photo-to-lego', '/glb-to-lego', '/obj-to-lego', '/lego-instruction-generator', '/obj-to-glb', '/glb-to-obj', ...VOXEL_CONVERTERS.map(item => item.path), ...IMAGE_MODEL_PAGES.map(item => item.path)]) {
     expect(tools.querySelector(`a[href="${path}"]`)).not.toBeNull();
   }
 });

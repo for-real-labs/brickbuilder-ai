@@ -1,0 +1,92 @@
+import asyncio
+import io
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException, UploadFile
+from fable_agent.ldraw import default_library_dir
+from src.requests import generateInstructions as endpoint
+from src.utils import instruction_generator as generator
+from src.utils.ldraw_upload import normalize_ldraw_upload
+from src.utils.pip_source_model import read_source_build
+
+BRICK = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3003.dat'
+STACK = ('0 FILE stack.mpd\n1 15 0 -24 0 1 0 0 0 1 0 0 0 1 top.ldr\n' + BRICK +
+         '\n0 FILE top.ldr\n' + BRICK.replace('1 4', '1 16') + '\n')
+IDENTITY = {'user_id': str(uuid4()), 'authenticated': True}
+
+
+@pytest.mark.parametrize('name,expected', [('brick.io', 1), ('stack.MPD', 2), ('brick.LDR', 1)])
+def test_imports_each_format_as_fixed_placements(name, expected):
+    data = ((Path(__file__).parent / 'fixtures/studio-brick.io').read_bytes() if name.endswith('.io')
+            else STACK.encode() if name.endswith('.MPD') else BRICK.encode())
+    build = read_source_build(normalize_ldraw_upload(name, data), 1000, instruction_upload=True)
+    assert len(build.placements) == expected
+    if expected == 2:
+        assert build.placements[0].color == 15
+        assert build.placements[0].position == (0, -24, 0)
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/3003.dat').is_file(), reason='Requires LDraw library')
+def test_planner_reorders_the_uploaded_geometry_and_preserves_it():
+    ldraw, steps = generator.plan_instructions(STACK, 'Stack')
+    assert [step[0]['color'] for step in steps] == ['Red', 'White']
+    with_text = generator.add_directions(ldraw, ['Start with red.', 'Add white.'])
+    assert with_text.count('0 STEP') == 2
+    assert generator.add_directions('0 Model 0 STEP Tower\n' + ldraw, ['One.', 'Two.']).startswith('0 Model 0 STEP Tower')
+    assert [line for line in with_text.splitlines() if line.startswith('1 ')] == [
+        BRICK, BRICK.replace('1 4 0 0', '1 15 0 -24')]
+
+
+def test_caption_count_and_untrusted_text_cannot_change_geometry(monkeypatch):
+    provider = AsyncMock(return_value={'output': [{'content': [{'type': 'output_text',
+        'text': '{"directions":["One.\\n0 STEP"]}'}]}], 'usage': {'input_tokens': 5, 'output_tokens': 4}})
+    monkeypatch.setattr(generator, 'post_json', provider)
+    with pytest.raises(ValueError, match='writing the step directions'):
+        asyncio.run(generator.describe_steps([[{}]], 'test-key', AsyncMock()))
+    with pytest.raises(ValueError, match='match'):
+        generator.add_directions(BRICK + '\n0 STEP\n', [])
+
+
+def test_guests_cannot_submit_and_unsubscribed_users_never_start_work(monkeypatch):
+    read = AsyncMock()
+    monkeypatch.setattr(endpoint, 'read_ldraw_upload', read)
+    monkeypatch.setattr(endpoint.billing, 'require_enabled', AsyncMock())
+    monkeypatch.setattr(endpoint.billing, 'require_generation_subscription', AsyncMock(side_effect=HTTPException(402)))
+    for identity, code in [({}, 401), (IDENTITY, 402)]:
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(endpoint.generate_instructions(None, uuid4(), identity))
+        assert error.value.status_code == code
+    read.assert_not_called()
+
+
+def test_retry_of_accepted_upload_reuses_the_same_billed_job(monkeypatch):
+    storage = AsyncMock()
+    storage.get_generation.side_effect = [None, {'status': 'processing'}]
+    monkeypatch.setattr(endpoint, 'generation_storage', storage)
+    monkeypatch.setattr(endpoint.billing, 'require_generation_subscription', AsyncMock())
+    monkeypatch.setattr(endpoint.billing, 'require_enabled', AsyncMock())
+    monkeypatch.setenv('OPENAI_API_KEY', 'test-key')
+    monkeypatch.setattr(endpoint, 'handle_auth_and_tracking', Mock())
+    work = Mock(side_effect=lambda job_id, coroutine: coroutine.close())
+    monkeypatch.setattr(endpoint, 'start_generation_task', work)
+    request_id = uuid4()
+    def submit():
+        file = UploadFile(filename='model.ldr', file=io.BytesIO(BRICK.encode()))
+        return asyncio.run(endpoint.generate_instructions(file, request_id, IDENTITY))
+    assert submit() == submit()
+    storage.create_generation.assert_awaited_once()
+    assert storage.create_generation.call_args.kwargs['endpoint'] == 'generateInstructions'
+    work.assert_called_once()
+
+
+def test_provider_failure_marks_job_failed_for_refund_without_publishing(monkeypatch):
+    storage = AsyncMock()
+    monkeypatch.setattr(endpoint, 'generation_storage', storage)
+    monkeypatch.setattr(endpoint, 'plan_instructions', Mock(return_value=(BRICK, [[{}]])))
+    monkeypatch.setattr(endpoint, 'describe_steps', AsyncMock(side_effect=RuntimeError('unavailable')))
+    asyncio.run(endpoint._generate('id', STACK, 'Stack', 'test-key', AsyncMock(), AsyncMock()))
+    storage.record_failure.assert_awaited_once()
+    storage.store_model_file.assert_not_awaited()

@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from dotenv import load_dotenv
 
+from .utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from .utils.auth import check_anonymous_short_window_limit, get_anonymous_user_id, get_optional_identity
 from .utils.authorization import require_generation_access
 
@@ -42,6 +43,7 @@ from .utils.owner_alerts import start_owner_alert_worker
 from .utils.mypostcard import start_postcard_worker, start_postage_monitor
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
+from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
 from .requests.astrologyToBricks import astrology_allowed
@@ -178,6 +180,12 @@ async def generation_notification_status(generation_id: UUID, auth_info: dict = 
 async def generation_notification_email(generation_id: UUID, request: NotificationEmailRequest,
                                         auth_info: dict = Depends(get_optional_identity)):
     return await save_notification_email(str(generation_id), request, auth_info)
+
+
+@app.post('/generateInstructions')
+async def generate_instructions_endpoint(file: UploadFile = File(...), request_id: UUID = Form(...),
+                                         auth_info: dict = Depends(get_optional_identity)):
+    return await generate_instructions(file, request_id, auth_info)
 
 
 @app.post('/uploadLdraw', response_model=UploadLdrawResponse)
@@ -653,7 +661,7 @@ async def _shareable_generation(generation_id: str):
     if generation_storage is None:
         raise HTTPException(status_code=404, detail="Model not found")
     generation = await generation_storage.get_generation(generation_id)
-    if not generation or generation.get("status") != "completed" or generation.get("endpoint") == "uploadLdraw":
+    if not generation or generation.get("status") != "completed" or generation.get("endpoint") in IMPORTED_MODEL_ENDPOINTS:
         raise HTTPException(status_code=404, detail="Model not found")
     return generation
 

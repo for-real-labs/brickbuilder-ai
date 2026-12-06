@@ -36,7 +36,7 @@ from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
 from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, FableVariant, open_to_everyone
 from ..utils.generation_budget import current_generation_usage
-from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
+from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
@@ -165,7 +165,7 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
     else:
         restored_pip = (source.get("endpoint") == "updateModel" and source.get("model_used_3d") in PIP_AGENTS
                         and (source.get("restored_from_id") or source.get("saved_from_id")))
-        importable = {*ALL_PARTS_AGENT_ENDPOINTS, "uploadLdraw", "glbToBricks", "objToBricks"}
+        importable = {*ALL_PARTS_AGENT_ENDPOINTS, *IMPORTED_MODEL_ENDPOINTS, "glbToBricks", "objToBricks"}
         if not restored_pip and source.get("endpoint") not in importable:
             raise HTTPException(409, "Keep the original build mode when editing this model.")
         if not source.get("ldr_url"):
