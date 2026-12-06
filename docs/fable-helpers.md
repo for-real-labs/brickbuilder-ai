@@ -35,6 +35,7 @@ Built by the Pip agent with helpers, for $0.09 to $0.16 of AI spend each:
 | `railing()` | A fence, railing or low wall | 22 | spindled, lattice, lattice_low, ornamental, asian, picket, bar, bar_studs, wide, tall, panel, glass, wall, capped, parapet, battlement, hedge, posts, round_posts, balustrade, bollards, palisade |
 | `wheels()` | One axle: two wheels with tyres and what carries them | 20 | small, axle_4, smooth, hubcap, spoked, classic, spoked_axle, classic_axle, outboard_classic, outboard, wagon, medium, sport, street, offroad, truck, big, tall, balloon, caster |
 | `chassis()` | The rolling base of a vehicle: a floor with every axle joined under it | 23 | city, hatchback, sedan, classic, kart, limo, van, buggy, cart, trailer, racer, sports, street, suv, pickup, bus, camper, truck, lorry, wide_truck, monster, tractor, hot_rod |
+| `vehicle_fitting()` | Small wall or deck hardware on exposed studs | 15 | roof_grille, vent_bank, wall_louver, radiator, vented_housing, access_handle, service_hatch, round_cover, exhaust, twin_stacks, filler_cap, beacon, light_bar, bollard, grab_rails |
 | `windscreen()` | A vehicle windscreen or canopy | 22 | classic, inverted, upright, wide, train, panoramic, low, tall, curved, raked, bus, flat, roll_cage, narrow, sport, canopy, coupe, wide_low, wide_curved, wraparound, bubble, cab |
 | `seats()` | Vehicle seats, with a steering wheel for the driver | 16 | single, pair, driver_left, driver_right, front_row_left, front_row_right, sedan_left, sedan_right, cockpit, pilot, tandem, bench, taxi, van, bus, minibus |
 | `furniture()` | A piece of furniture, a kitchen or bathroom fitting, or a container | 33 | table, dining_table, coffee_table, pedestal_table, desk, chair, stool, bench, armchair, sofa, long_sofa, bed, double_bed, cupboard, dresser, wardrobe, chest_of_drawers, bookshelf, counter, stove, fridge, sink, bathtub, toilet, tv, fireplace, crate, barrel, chest, mailbox, nightstand, bin, rug |
@@ -218,3 +219,16 @@ stair step is a column from the ground. Two test files hold that:
 - Furniture is at a fixed size per style. A wider table or a longer counter is built by hand.
 - Flat and stepped roofs span at most 16 studs on their shorter side, the longest plate.
 - The styles look alike from build to build. That is the cost of a helper.
+
+## Fittings on vehicles
+
+In [Ocean Explorer](../backend/fable_agent/examples/library/31045-1/model.py), pairs of 2877 grille bricks expose ribs on vertical machinery faces. The 2412b tiles turn the slats upward on the roof. The [60059 truck](../backend/fable_agent/examples/library/60059-1/60059-truck-ldr.py) also puts grille tiles on the front and steps.
+
+A six-wide truck can reserve the middle four studs of its nose for a `radiator`. The call fills two brick courses, leaving the outer studs for lamps. On a ship, the same kind of detail belongs on the machinery casing. A `vented_housing` needs a bare 2 × 2 patch and adds four plates of height. These calls belong at separate locations:
+
+```python
+vehicle_fitting(x, y, z, "radiator", color="Black", facing="front")
+vehicle_fitting(deck_x, deck_y, deck_z, "vented_housing")
+```
+
+Each call starts at the minimum corner. The helper lists each style's width and depth in studs and height in plates. Turning left or right swaps width and depth. Place the wall styles in an opening supported by studs. Roof styles sit on exposed roof or deck studs.

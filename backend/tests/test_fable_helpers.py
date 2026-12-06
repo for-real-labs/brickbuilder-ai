@@ -54,7 +54,7 @@ def cells(world, kit, ids) -> set:
 
 def test_every_helper_offers_at_least_fifteen_styles_and_reaches_scripts_and_the_prompt(world):
     assert set(HELPERS) == {"tree", "roof", "wall", "window", "door", "arch", "deck", "stairs", "railing", "wheels",
-                            "windscreen", "seats", "chassis", "furniture", "plant", "lamp", "chimney", "column"}
+                            "vehicle_fitting", "windscreen", "seats", "chassis", "furniture", "plant", "lamp", "chimney", "column"}
     section = prompt_section()
     for name, helper in HELPERS.items():
         assert len(helper.styles) >= 15 and len(set(helper.styles)) == len(helper.styles), name
@@ -561,7 +561,7 @@ def test_seats_face_the_way_asked_with_the_steering_wheel_in_front_of_the_driver
     ("plant", "flower", ["4073", "24866"]),
     ("plant", "shrub", ["3941", "30367c"]),
     ("lamp", "street", ["11062", "3062b", "4073"]),
-    ("lamp", "bollard", ["3062b", "4073"]),
+    ("lamp", "bollard", ["3062b", "4073", "98138"]),
     ("chimney", "brick", ["3003", "3003", "3003", "3022"]),
     ("column", "round", ["3062b"] * 6),
     ("column", "doric", ["3022", "3941", "3941", "3941", "3941", "3941", "3941", "3022"]),
@@ -619,7 +619,29 @@ print(len(lamp(-3, 1, 6, style='bollard', color='Black')))
     assert outcome.build is not None, outcome.error
     report = world.checker.check(outcome.build)
     assert report.ok, [issue.message for issue in report.errors][:3]
-    assert outcome.output.strip() == "2" and report.parts > 120
+    assert outcome.output.strip() == "3" and report.parts > 120
     # A script may still define its own function with a helper's name; its own wins.
     own = InlineRunner(world).run("def roof(n):\n    return n + 1\nprint(roof(1))\nplace('3001', 'Red', 0, 0, 0)\n")
     assert own.output.strip() == "2"
+
+
+@pytest.mark.parametrize("facing", FACINGS)
+def test_vehicle_housing_puts_grilles_above_the_louver_course(world, facing):
+    kit, helpers = ground(world)
+    ids = helpers["vehicle_fitting"](4, 1, 6, "vented_housing", "Blue", facing)
+    parts = [kit.build.placements[i] for i in ids]
+    assert [p.part for p in parts] == ["2877", "2877", "2412b", "2412b"]
+    assert all(p.color == 1 for p in parts)
+    footprint = {(4, 6), (5, 6), (4, 7), (5, 7)}
+    assert cells(world, kit, ids[:2]) == cells(world, kit, ids[2:]) == footprint
+    assert clean(world, kit)
+
+
+def test_vehicle_light_bar_needs_stock_for_all_parts_before_placing(world, monkeypatch):
+    kit, helpers = ground(world)
+    has_part = kit.has_part
+    monkeypatch.setattr(kit, "has_part", lambda part: part != "3069b" and has_part(part))
+    count = len(kit.build.placements)
+    with pytest.raises(KitError, match="catalog has no 3069b"):
+        helpers["vehicle_fitting"](0, 1, 0, "light_bar")
+    assert len(kit.build.placements) == count

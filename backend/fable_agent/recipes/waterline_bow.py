@@ -50,7 +50,11 @@ def compact_bow(x, y, z, shell="Red", deck="Dark_Bluish_Grey", height=9, icebrea
         place("3941", deck, x+4, top+1, z+7)
         place("4032a", "Black", x+4, top+4, z+7)
         walk = rect(x+4,z+2,x+6,z+6) | rect(x+2,z+6,x+8,z+9) | rect(x+1,z+9,x+9,z+13)
-        fill(walk-capstan-{(x+3,z+9), (x+6,z+9)}, top+1, deck, kind="tile")
+        # Recess paired grates into the walking surface aft of the winch.
+        grates = rect(x+3,z+10,x+4,z+12) | rect(x+6,z+10,x+7,z+12)
+        for off in (3, 6):
+            place("2412b", "Light_Bluish_Grey", x+off, top+1, z+10, rot=90)
+        fill(walk-capstan-grates-{(x+3,z+9), (x+6,z+9)}, top+1, deck, kind="tile")
         return
 
     # The overlapping foredeck binds the port and starboard laminations.
@@ -261,7 +265,13 @@ def working_deckhouse(x, y, z, width=6, length=14, wall="White", deck="Dark_Blui
         raise ValueError("The working deckhouse needs a footprint of at least 6×6 studs.")
     shell = ring(x, z, x+width, z+length)
     door = rect(x+2, z+length-1, x+4, z+length)
-    fill(shell-door, y, wall)
+    # The end of the machinery space admits air on each side, below the portholes.
+    intakes = set()
+    for edge in (x, x+width-1):
+        for dz in (length-5, length-3):
+            vehicle_fitting(edge, y, z+dz, "wall_louver", wall, facing="left" if edge == x else "right")
+            intakes |= rect(edge, z+dz, edge+1, z+dz+2)
+    fill(shell-door-intakes, y, wall)
     place("2877", deck, x+2, y, z+length-1, rot=180)
     porthole_wall(x, y+3, z, length, -1, wall)
     porthole_wall(x+width-1, y+3, z, length, 1, wall)

@@ -168,6 +168,10 @@ inclined_boom(3, 21, 29)
     assert report.ok, report.errors
     parts = result.build.placements
     stem = [p for p in parts if p.part == "54383" and p.color == 4]
+    grates = [p for p in parts if p.part == "2412b" and p.color == 71 and p.position[2] == 220]
+    assert len(grates) == 2 and abs(grates[0].position[0] - grates[1].position[0]) == 60
+    louvers = [p for p in parts if p.part == "2877" and p.color == 15 and p.position[2] >= 31 * 20]
+    assert len(louvers) == 4
     assert len(stem) == 9
     assert stem[0].position[2] - stem[-1].position[2] == 100  # Five studs of stem rake.
     assert sum(p.part == "3633" and p.color == 15 for p in parts) == 2  # White bridge wings.
