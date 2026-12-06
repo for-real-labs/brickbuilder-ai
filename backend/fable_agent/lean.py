@@ -167,9 +167,10 @@ class LeanAgent:
             lines += ["", "Suggested construction recipes:",
                       "On edits, the current user request takes priority over the recipe. Adapt or skip "
                       "its steps to change the requested parts and preserve the surrounding construction."]
+            bundled = {r.include for name in active if (r := recipes.CATALOG.get(name)) and r.interface}
             for name in active:
                 recipe = recipes.CATALOG.get(name)
-                if not recipe:
+                if not recipe or name in bundled:
                     continue
                 if recipe.interface:
                     lines += [recipe.description, f"Start your script with the literal line '# include: {name}'. "
@@ -188,6 +189,13 @@ class LeanAgent:
                       recipes.script_with_recipes(script, active, fold=True).rstrip(), "```"]
         else:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
+            for name in active:
+                recipe = recipes.CATALOG.get(name)
+                if recipe and recipe.subjects and recipe.starter:
+                    lines += ["For this named subject, use this runnable starting script for your first build "
+                              "when its scale and layout suit the brief. Set the arguments for the requested "
+                              "variant. Inspect that build before adding parts or changing the geometry.",
+                              "```python", f"# include: {name}", recipe.starter, "```"]
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
         measured = session.meta.get("measured_edit_target")

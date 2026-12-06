@@ -865,7 +865,7 @@ def test_pip_detail_guidance_and_short_examples_apply_to_new_builds(tmp_path, mo
 
 def test_new_waterline_model_gets_construction_example_without_ranker():
     prompt = "USCGC Polar Star (WAGB-10) waterline display model"
-    assert recipe_search(prompt, "", "")[0] == ["waterline bow recipe"]
+    assert set(recipe_search(prompt, "", "")[0]) == {"polar class cutter recipe", "waterline bow recipe"}
     assert recipe_search("Change the name on my waterline model", "0 Existing boat", "")[0] == []
     assert recipe_search("A display model of a cabin", "", "")[0] == []
 
@@ -1021,3 +1021,62 @@ def test_edit_budget_stop_uses_same_finish_checks_as_round_limit(tmp_path, chang
     else:
         assert result.status == "failed"
         assert "matches the starting model" in result.reason
+
+
+def test_semantic_search_offers_named_example_and_its_include_only_for_matching_new_build(monkeypatch):
+    from fable_agent import recipes
+
+    named = "polar class cutter recipe"
+    description = recipes.CATALOG[named].description
+    seen = []
+    def rank(query, questions, key, *, timeout):
+        choices = [q["instructions"][-1] for q in questions.values()]
+        seen.append(description in choices)
+        return [float(d == description) for d in choices], 23
+
+    monkeypatch.setattr(recipes, "jev_scores", rank)
+    assert recipes.recipe_search("A model of the WAGB 10", "", "test")[0] == [named, "waterline bow recipe"]
+    assert named not in recipes.recipe_search("A polar research ship", "", "test")[0]
+    assert named not in recipes.recipe_search("Polar Starfish", "", "test")[0]
+    assert named not in recipes.recipe_search("Repaint Polar Star", "0 Existing ship", "test")[0]
+    assert seen == [True, False, False, False]
+
+
+def test_recipe_rejects_a_worked_example_with_an_unavailable_include(tmp_path):
+    from fable_agent import recipes
+
+    (tmp_path / "layout.py").write_text('# include: missing recipe\n"""A checked arrangement."""\n')
+    with pytest.raises(ValueError, match="definitions-only recipe named missing recipe"):
+        recipes.discover_recipes(tmp_path)
+
+
+def test_large_recipe_catalogue_caps_suggestions_and_keeps_an_exact_blueprint(monkeypatch):
+    from fable_agent import recipes
+
+    named = "polar class cutter recipe"
+    library = {name: recipes.CATALOG[name] for name in (named, "waterline bow recipe")}
+    for i in range(200):
+        library[f"detail {i}"] = recipes.Recipe(f"Detail number {i}", "")
+    monkeypatch.setattr(recipes, "CATALOG", library)
+    def rank(query, questions, key, *, timeout):
+        return [0.9 if q["instructions"][-1].startswith("Detail number") else 0.0
+                for q in questions.values()], 2000
+    monkeypatch.setattr(recipes, "jev_scores", rank)
+    assert recipes.recipe_search("USCGC Polar Star", "", "test")[0] == [
+        named, "detail 0", "detail 1", "detail 2", "waterline bow recipe"]
+    assert recipes.recipe_search("Ocean-going freighter", "", "test")[0] == ["detail 0", "detail 1", "detail 2"]
+
+
+def test_named_blueprint_reaches_builder_as_one_callable_interface(tmp_path):
+    from fable_agent import recipes
+
+    client = FakeClient([reply(stop_reason="refusal")])
+    start_build("USCGC Polar Star in sea ice", tmp_path / "run",
+                Options(method="lean-v2", pip_recovery=True, examples=False, jev_key=""),
+                client=client, workbench=bench(World(tmp_path / "world")))
+    first = state_text(client.requests[0])
+    assert "# include: polar class cutter recipe" in first
+    assert "# include: polar class cutter recipe\npolar_class_display(0, 0, 0," in first
+    assert recipes.CATALOG["polar class cutter recipe"].interface in first
+    assert recipes.CATALOG["waterline bow recipe"].interface not in first
+    assert "number = (" not in first

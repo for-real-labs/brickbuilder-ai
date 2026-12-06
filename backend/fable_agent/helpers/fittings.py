@@ -29,6 +29,8 @@ class Fitting:
 GRILLE, LOUVER, PIPE, ROUND, CAP = "2412b", "2877", "3062b", "4073", "98138"
 STYLES = {
     "roof_grille": Fitting(2, 1, 1, (Piece(GRILLE),)),
+    "slatted_skylight": Fitting(2, 2, 2, (Piece("3022", color="Light_Bluish_Grey"),
+                                         Piece(GRILLE, y=1), Piece(GRILLE, y=1, z=1))),
     "vent_bank": Fitting(2, 3, 1, tuple(Piece(GRILLE, z=z) for z in range(3))),
     "wall_louver": Fitting(2, 1, 3, (Piece(LOUVER),)),
     "radiator": Fitting(4, 1, 6, tuple(Piece(LOUVER, x, y) for y in (0, 3) for x in (0, 2))),

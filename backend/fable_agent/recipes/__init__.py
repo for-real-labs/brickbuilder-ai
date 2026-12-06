@@ -20,6 +20,7 @@ _DIORAMA = re.compile(r"\b(?:dioramas?|sculptures?|figures?|figurines?|character
 _DIORAMA_SEATING = re.compile(r"\b(?:float\w*|unattached|disconnect\w*|loose|seat\w*|attach\w*)\b", re.I)
 _DIORAMA_DESIGN = re.compile(r"\b(?:build|create|design|detailed|more detail|add detail|refin\w*|simplif\w*|likeness|reference)\b|"
                              r"упрощ[а-яё]*|детал[а-яё]*", re.I)
+MAX_SUGGESTED = 3  # semantic suggestions, in addition to required named or measured matches
 MIN_RELEVANCE = 0.35  # System One relevance score, calibrated on bridge repair and unrelated edits.
 
 _BRIDGE = re.compile(r"\b(?:bridges?|viaducts?|suspension cables?)\b", re.I)
@@ -52,6 +53,9 @@ class Recipe:
     code: str
     target: ConnectionTarget | None = None
     interface: str = ""
+    include: str = ""
+    subjects: tuple[str, ...] = ()
+    starter: str = ""
 
 
 def discover_recipes(directory: Path) -> dict[str, Recipe]:
@@ -75,11 +79,31 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
         if functions and all(isinstance(node, ast.FunctionDef) and ast.get_docstring(node) for node in functions):
             interface = "\n".join(f"{node.name}({ast.unparse(node.args)}): {ast.get_docstring(node)}"
                                   for node in functions)
-        catalog[name] = Recipe(" ".join(description.split()), code, target, interface)
+        include = re.match(r"^# include: ([^\n]+)\n", code)
+        subjects = re.search(r"^# subjects: (.+)$", code, re.M)
+        starter = re.search(r"^# start: (.+)$", code, re.M)
+        catalog[name] = Recipe(" ".join(description.split()), code, target, interface,
+                               include.group(1) if include else "",
+                               tuple(word.strip() for word in subjects.group(1).split(",")) if subjects else (),
+                               starter.group(1) if starter else "")
+    for name, recipe in catalog.items():
+        if recipe.include and (recipe.include not in catalog or not catalog[recipe.include].interface
+                               or catalog[recipe.include].include):
+            raise ValueError(f"{name} needs a definitions-only recipe named {recipe.include}")
     return catalog
 
 
 CATALOG = discover_recipes(Path(__file__).parent)
+
+
+def _subject_words(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def _with_includes(names: list[str]) -> list[str]:
+    """Offer the callable interface used by a selected worked example."""
+    includes = [CATALOG[name].include for name in names if CATALOG[name].include]
+    return list(dict.fromkeys([*names, *includes]))
 
 
 def recipe_code(name: str) -> str:
@@ -88,15 +112,33 @@ def recipe_code(name: str) -> str:
 
 def script_with_recipes(script: str, names: list[str], *, fold: bool = False) -> str:
     """Expand a leading recipe directive before saving, or abbreviate that exact source for the model."""
+    blocks = {}
     for name in names:
         recipe = CATALOG.get(name)
-        if recipe and recipe.interface:
-            directive = f"# include: {name}\n"
-            embedded = recipe.code.rstrip() + "\n\n"
-            source, replacement = (embedded, directive) if fold else (directive, embedded)
-            if script.startswith(source):
-                return replacement + script[len(source):]
-    return script
+        if not recipe or not recipe.interface:
+            continue
+        source = recipe.code
+        if recipe.include:
+            # Function bodies resolve their callees when invoked. Put the named interface
+            # first so its frozen source is distinguishable from the standalone dependency.
+            source = source.split("\n", 1)[1].rstrip() + "\n\n" + CATALOG[recipe.include].code
+        blocks[name] = source.rstrip() + "\n\n"
+    picked = []
+    rest = script
+    while rest:
+        for name, block in blocks.items():
+            prefix = block if fold else f"# include: {name}\n"
+            if rest.startswith(prefix):
+                picked.append(name)
+                rest = rest[len(prefix):]
+                break
+        else:
+            break
+    if not picked:
+        return script
+    contained = {CATALOG[name].include for name in picked}
+    return "".join(f"# include: {name}\n" if fold else blocks[name]
+                   for name in dict.fromkeys(picked) if name not in contained) + rest
 
 
 def edit_target(names, request, source, checker):
@@ -118,6 +160,12 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     if (not source and "waterline bow recipe" in CATALOG
             and re.search(r"\b(?:icebreakers?|waterline (?:display )?models?)\b", request, re.I)):
         declared.append("waterline bow recipe")
+    # A named blueprint is for a new model of that particular subject. Component recipes
+    # remain eligible across subjects and can be retrieved by semantic similarity.
+    words = " " + _subject_words(request) + " "
+    candidates = {name: recipe for name, recipe in CATALOG.items() if not recipe.subjects or
+                  (not source and any(f" {_subject_words(alias)} " in words for alias in recipe.subjects))}
+    declared.extend(name for name, recipe in candidates.items() if recipe.subjects)
     intent = _PAINT_CLAUSE.sub("", request)
     if _DIORAMA.search(" ".join((request, model_name, *labels))):
         if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:
@@ -125,33 +173,38 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
         if _DIORAMA_DESIGN.search(intent) and DIORAMA_FIGURES in CATALOG:
             declared.append(DIORAMA_FIGURES)
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
-    if key:
+    if key and candidates:
         # Give the ranker model context without sending the customer's build script or full LDraw.
         title = lines[0][2:122] if lines and lines[0].startswith("0 ") else ""
         model_title = " / ".join(dict.fromkeys(t for t in (model_name, title) if t))
         query = f"Current request: {request[:2000]}\nExisting model: {model_title}\nSections: {', '.join(label[:100] for label in labels)[:600]}"
-        questions = {str(i): {"type": "noul", "instructions": [
-            "Is this construction recipe a useful option for the component the user is asking to change or build, "
-            "on this kind of model? For validation, use the actual checker findings in the request. "
-            "Both the kind of model and the requested component must fit. Improving its "
-            "shape or construction can match even if the user has not specified how. For a different component "
-            "or a color-only edit, answer no.", recipe.description,
-        ]} for i, recipe in enumerate(CATALOG.values())}
+        if source:
+            relevance = ("Is this construction recipe a useful option for the component the user is asking to change or build, "
+                         "on this kind of model? For validation, use the actual checker findings in the request. "
+                         "Both the kind of model and the requested component must fit. Improving its "
+                         "shape or construction can match even if the user has not specified how. For a different component "
+                         "or a color-only edit, answer no.")
+        else:
+            relevance = ("Would a designer use this technique for a visible part of the requested model? "
+                         "For a whole model, infer the usual equipment from the subject, even if the user "
+                         "names no components. Respect the requested scale and simplicity. For a narrow change "
+                         "such as repainting, match only that change.")
+        questions = {str(i): {"type": "noul", "instructions": [relevance, recipe.description]}
+                     for i, recipe in enumerate(candidates.values())}
         # Reserve conservatively using serialized bytes and space for the service's prompt wrapper.
         reserve_tokens = len(query.encode()) + len(json.dumps(questions).encode()) + 1024 * len(questions)
         if remaining >= reserve_tokens * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000:
             try:
                 scores, tokens = jev_scores(query, questions, key, timeout=5)
-                ranked = sorted(zip(CATALOG, scores), key=lambda pair: pair[1], reverse=True)
-                matches = [name for name, score in ranked if score >= MIN_RELEVANCE or name in declared]
-                return matches, "jev", tokens
+                ranked = sorted(zip(candidates, scores), key=lambda pair: pair[1], reverse=True)
+                suggested = [name for name, score in ranked if score >= MIN_RELEVANCE and name not in declared]
+                return _with_includes([*declared, *suggested[:MAX_SUGGESTED]]), "jev", tokens
             except JevUnavailable:
                 pass
     # The bridge matcher recognizes indirect requests; other recipes can always be requested by name.
-    words = " ".join(re.findall(r"\w+", request.lower()))
-    matches = [name for name in CATALOG if f" {name} " in f" {words} "]
+    matches = [name for name in candidates if f" {name} " in words]
     subject = f"0 {model_name}\n{source}" if model_name else source
     if PINNED_HANGER in CATALOG and PINNED_HANGER not in matches and _hanger_matches(request, subject):
         matches.append(PINNED_HANGER)
     matches.extend(name for name in declared if name not in matches)
-    return matches, "local", 0
+    return _with_includes(matches), "local", 0

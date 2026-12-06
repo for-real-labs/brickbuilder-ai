@@ -197,3 +197,55 @@ def test_diorama_recipe_example_has_measured_joints(recipe, script, bench):
     report = bench.checker.check(result.build)
     assert report.ok, report.errors
     assert result.build.required_joints
+
+
+def test_named_cutter_example_builds_all_its_equipment_on_stocked_parts(bench):
+    name = "polar class cutter recipe"
+    names = recipes.recipe_search("Build a Polar-class cutter, WAGB-10", "", "")[0]
+    assert set(names) == {name, "waterline bow recipe"}
+    script = f"# include: {name}\npolar_class_display(0,0,0)"
+    code = recipes.script_with_recipes(script, names)
+    assert recipes.script_with_recipes(code, names, fold=True) == script
+    assert recipes.script_with_recipes("# include: waterline bow recipe\n" + script, names) == code
+    result = bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    parts = result.build.placements
+    # The derricks share a longitudinal station, with their two pivots six studs apart.
+    hinges = [p.position for p in parts if p.part == "3937"]
+    assert len(hinges) == 2 and hinges[0][1:] == hinges[1][1:]
+    assert abs(hinges[0][0] - hinges[1][0]) == 120
+    assert sum(p.part == "2449" and p.color == 4 for p in parts) == 2
+    assert sum(p.part in {"6564", "6565"} and p.color == 4 for p in parts) == 18
+    assert any(p.part == "4162" and p.position[0] < 0 for p in parts)
+    assert report.parts < 750
+
+
+def test_polar_sea_option_without_plinth_or_aircraft(bench):
+    name = "polar class cutter recipe"
+    code = recipes.script_with_recipes(
+        f'# include: {name}\npolar_class_display(2,0,-3,pennant="11",plinth=False,aircraft=None)', [name])
+    result = bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert "Ice field and display plaque" not in report.modules
+    assert all(p.part != "15068" or p.color != 0 for p in result.build.placements)
+
+
+@pytest.mark.parametrize("length", (38, 51, 64))
+def test_sloped_hull_is_one_connected_model_without_the_display_base(bench, length):
+    code = recipes.recipe_code("waterline bow recipe") + f'\nworking_hull(3,0,-2,length={length},bow="sloped")'
+    result = bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+
+
+def test_engine_compartment_worked_calls_can_be_placed_as_shown(bench):
+    code = 'fill(rect(0,0,6,8), 0, "Black", kind="plate")\n' + recipes.recipe_code("engine compartment recipe")
+    result = bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors

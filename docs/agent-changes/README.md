@@ -8,6 +8,8 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-05 | Pip agent | [Retrieve vehicle equipment and a Polar-class cutter layout](2026-12-05-pip-agent-ship-recipe-search.md) |
+| 2026-12-05 | Fable Thorough v2 · GPT-6.2 Sol | [Slatted machinery skylight](2026-12-05-fable-thorough-v2-gpt-6.2-sol-slatted-skylight.md) |
 | 2026-12-05 | Pip agent | [Build grouped vehicle fittings on walls and decks](2026-12-05-pip-agent-vehicle-fittings.md) |
 | 2026-12-05 | Fable Thorough v2 · GPT-6.2 Sol | [Build small vehicle fittings](2026-12-05-fable-thorough-v2-gpt-6.2-sol-vehicle-fittings.md) |
 | 2026-12-05 | Pip agent | [Use a raked icebreaker bow and a raised bridge](2026-12-05-pip-agent-ship-detail.md) |
