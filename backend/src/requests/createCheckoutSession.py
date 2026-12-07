@@ -3,7 +3,6 @@ import logging
 import re
 import asyncio
 import json
-import re
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -84,6 +83,8 @@ class CreateCheckoutSessionRequest(BaseModel):
     shipInstructionsPostcard: StrictBool = False
     petId: Optional[Literal["pip", "nib", "clik"]] = None
     shippingAddress: Optional[ShippingContact] = None
+    # Validate in the handler so a 422 response cannot echo the submitted phone number.
+    deliveryPhone: Any = Field(default=None, repr=False, exclude=True)
     # Validate in the handler so a 422 response cannot echo the submitted ID.
     argentinaTaxId: Any = Field(default=None, repr=False, exclude=True)
 
@@ -114,6 +115,15 @@ def argentina_customs_id(request: CreateCheckoutSessionRequest, country: str) ->
     return value.replace('-', '')
 
 
+def uae_delivery_phone(value: Any) -> str:
+    if isinstance(value, str) and len(value) <= 32:
+        digits = re.sub(r'[\s()-]', '', value)
+        match = re.fullmatch(r'(?:\+971|00971|0)?(5[0-9]{8}|[234679][0-9]{7})', digits)
+        if match:
+            return '+971' + match[1]
+    raise HTTPException(400, "Enter a UAE phone number for delivery.")
+
+
 async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_info: dict):
     """Create hosted or on-page Checkout using the same fulfillment webhook."""
     user_email = auth_info.get("user_email", "anonymous")
@@ -128,6 +138,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             raise HTTPException(status_code=400, detail="Generation ID is required")
         country = request.shippingAddress.address.country if request.shippingAddress else "US"
         customs_id = argentina_customs_id(request, country)
+        delivery_phone = uae_delivery_phone(request.deliveryPhone) if country == "AE" else None
         generation = await generation_storage.get_generation(request.generationId)
         if not generation:
             raise HTTPException(status_code=404, detail="Generation not found")
@@ -199,7 +210,10 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         shipping_address_provided = request.shippingAddress is not None
         if shipping_address_provided:
             params.pop('shipping_address_collection')
-            params['payment_intent_data'] = {'shipping': request.shippingAddress.model_dump(exclude_none=True)}
+            shipping = request.shippingAddress.model_dump(exclude_none=True)
+            if delivery_phone:
+                shipping['phone'] = delivery_phone
+            params['payment_intent_data'] = {'shipping': shipping}
             metadata['shippingAddressProvided'] = 'true'
         return_url = f"{site_url.rstrip('/')}/success?session_id={{CHECKOUT_SESSION_ID}}"
         if request.uiMode != "hosted":

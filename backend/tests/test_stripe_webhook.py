@@ -79,11 +79,11 @@ def test_paid_order_saves_postcard_choice_and_instructions_link(monkeypatch, sel
 @pytest.mark.parametrize('mode,key', [('production', 'live-secret'), ('local', 'test-secret')])
 def test_international_payment_intent_shipping_reaches_the_paid_order(monkeypatch, expanded, mode, key):
     monkeypatch.setenv('API_MODE', mode)
-    shipping = {'name': 'Builder', 'address': {'line1': '123 Main', 'city': 'Flying Fish Cove', 'postal_code': '6798', 'country': 'CX'}}
+    shipping = {'name': 'Builder', 'phone': '+971501234567', 'address': {'line1': '123 Main', 'city': 'Abu Dhabi', 'postal_code': '0', 'country': 'AE'}}
     intent = stripe.StripeObject.construct_from({'id': 'pi', 'shipping': shipping}, None)
     session = stripe.StripeObject.construct_from({
         'id': 'cs', 'metadata': {'generationId': 'g', 'shippingAddressProvided': 'true'}, 'payment_status': 'paid', 'amount_total': 2500,
-        'payment_intent': intent if expanded else 'pi', 'customer_details': {'email': 'buyer@example.com'},
+        'payment_intent': intent if expanded else 'pi', 'customer_details': {'email': 'buyer@example.com', 'phone': '+12025550100'},
         'collected_information': None,
     }, None)
     retrieve = Mock(return_value=session)
@@ -102,7 +102,8 @@ def test_international_payment_intent_shipping_reaches_the_paid_order(monkeypatc
     else:
         retrieve_intent.assert_called_once_with('pi', api_key=key)
     assert save.call_args.kwargs['stripe_payment_intent'] == 'pi'
-    assert save.call_args.kwargs['shipping_info']['address']['country'] == 'CX'
+    assert save.call_args.kwargs['shipping_info']['address']['country'] == 'AE'
+    assert save.call_args.kwargs['shipping_info']['phone'] == '+971501234567'
     assert save.call_args.kwargs['shipping_info']['name'] == 'Builder'
     assert send.call_count == 2
     assert send.call_args_list[0].args[0]['to'] == ['buyer@example.com']

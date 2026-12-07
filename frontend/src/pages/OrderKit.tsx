@@ -48,6 +48,7 @@ function restoreOrderState(navigationState: LocationState | null): LocationState
 const emptyDelivery: DeliveryDetails = { email: '', firstName: '', lastName: '', line1: '', line2: '', city: '', region: '', postalCode: '' };
 const stepNames = ['Contact & delivery', 'Payment'];
 const argentinaTaxIdPattern = '[0-9]{11}|[0-9]{2}-[0-9]{8}-[0-9]';
+const uaePhoneFormat = /^(?:\+971|00971|0)?(?:5[0-9]{8}|[234679][0-9]{7})$/;
 const argentinaTaxIdFormat = new RegExp(`^(?:${argentinaTaxIdPattern})$`);
 
 export default function OrderKit() {
@@ -103,6 +104,7 @@ function OrderCheckout() {
   const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
   const shippingDays = getShippingDays(country);
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
+  const [deliveryPhone, setDeliveryPhone] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState<DeliveryDetails>(emptyDelivery);
   const [session, setSession] = React.useState<CreateCheckoutSessionResponse | null>(null);
@@ -251,6 +253,12 @@ function OrderCheckout() {
       document.getElementById('checkout-argentina-tax-id')?.focus();
       return;
     }
+    const compactPhone = deliveryPhone.replace(/[\s()-]/g, '');
+    if (country === 'AE' && !uaePhoneFormat.test(compactPhone)) {
+      setError('Enter a UAE phone number for delivery.');
+      document.getElementById('checkout-delivery-phone')?.focus();
+      return;
+    }
     const shippingAddress = getShippingContact(delivery, country);
     if (regionRequired && !shippingAddress.address.state) {
       setError('Enter your state or province.');
@@ -268,6 +276,7 @@ function OrderCheckout() {
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
         shippingAddress, customerEmail: delivery.email.trim(),
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
+        ...(country === 'AE' ? { deliveryPhone: compactPhone } : {}),
       };
       // Keep both the session and its mounted Stripe fields when merely reviewing delivery.
       // This fingerprint stays in memory and is never logged or persisted.
@@ -293,7 +302,7 @@ function OrderCheckout() {
       }
       setError('We couldn’t start payment. Your details are still here — please try again.');
       posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'session',
-        ...paymentDiagnostics(cause, [...Object.values(delivery), argentinaTaxId, argentinaTaxId.replaceAll('-', '')]) });
+        ...paymentDiagnostics(cause, [...Object.values(delivery), argentinaTaxId, argentinaTaxId.replaceAll('-', ''), deliveryPhone, compactPhone]) });
     } finally { setLoading(false); }
   };
 
@@ -419,6 +428,7 @@ function OrderCheckout() {
                 <label className="checkout-field checkout-field-full"><span>Country/Region</span><select name="country" value={country} autoComplete="shipping country" required disabled={loading} onChange={event => {
                   setCountry(event.target.value);
                   setArgentinaTaxId('');
+                  setDeliveryPhone('');
                   setTaxIdHelpOpen(false);
                   setError(null);
                   posthog.capture('order_shipping_country_changed', { generation_id: generationId, country: event.target.value });
@@ -426,6 +436,15 @@ function OrderCheckout() {
                   <option value="" disabled>Select a country or region</option>
                   {shippingCountries.map(destination => <option key={destination.code} value={destination.code}>{destination.name}</option>)}
                 </select></label>
+                {country === 'AE' && <label className="checkout-field checkout-field-full" htmlFor="checkout-delivery-phone">
+                  <span>UAE delivery phone number</span>
+                  <input id="checkout-delivery-phone" name="deliveryPhone" className="ph-no-capture"
+                    type="tel" autoComplete="shipping tel" maxLength={32} required disabled={loading}
+                    value={deliveryPhone} onChange={event => setDeliveryPhone(event.target.value)}
+                    onBlur={() => posthog.capture('order_delivery_field_completed', {
+                      generation_id: generationId, field: 'deliveryPhone', filled: Boolean(deliveryPhone.trim()),
+                    })} />
+                </label>}
                 {country === 'AR' && <div className="checkout-field checkout-field-full">
                   <div className="checkout-field-label">
                     <label htmlFor="checkout-argentina-tax-id">Recipient’s CUIT or CUIL</label>

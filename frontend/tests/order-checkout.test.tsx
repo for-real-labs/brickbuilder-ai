@@ -577,6 +577,31 @@ it('uses the restored generation’s name and render in the postcard rather than
 });
 
 
+it('requires a UAE delivery phone and includes it in the checkout request only for that destination', async () => {
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cs-uae', client_secret: 'secret', shipping_address_provided: true,
+  });
+  await renderOrder();
+  expect(container.querySelector('[name="deliveryPhone"]')).toBeNull();
+  await selectCountry('AE');
+  const phone = container.querySelector<HTMLInputElement>('[name="deliveryPhone"]')!;
+  expect(phone.required).toBe(true);
+  expect(phone.type).toBe('tel');
+  expect(phone.classList.contains('ph-no-capture')).toBe(true);
+  act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
+  await submitContact();
+  expect(create).not.toHaveBeenCalled();
+  act(() => fill('deliveryPhone', '000000000'));
+  await submitContact();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Enter a UAE phone number');
+  expect(create).not.toHaveBeenCalled();
+  act(() => fill('deliveryPhone', '+971 (50) 123-4567'));
+  await submitContact();
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ deliveryPhone: '+971501234567' }), 'auth-token');
+  expect(localStorage.getItem('orderState')).not.toContain('1234567');
+  expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain('1234567');
+});
+
 it('requires the recipient customs ID only for Argentina and links to the official lookup', async () => {
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
     session_id: 'cs-argentina', client_secret: 'secret', shipping_address_provided: true, argentina_tax_id_saved: true,

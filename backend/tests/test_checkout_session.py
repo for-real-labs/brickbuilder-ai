@@ -195,7 +195,8 @@ def test_every_brickwith_destination_can_be_provided_to_checkout(setup, country)
     _, create, track = setup
     region = 'Test Region' if country in checkout.SHIPPING_COUNTRIES_REQUIRING_REGION else ''
     contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': country.lower(), 'state': region}}
-    result = run(uiMode='elements', shippingAddress=contact, argentinaTaxId='20123456786' if country == 'AR' else None)
+    result = run(uiMode='elements', shippingAddress=contact, argentinaTaxId='20123456786' if country == 'AR' else None,
+                 deliveryPhone='050 123 4567')
     params = create.call_args.kwargs
     assert 'shipping_address_collection' not in params
     shipping = params['payment_intent_data']['shipping']
@@ -203,12 +204,25 @@ def test_every_brickwith_destination_can_be_provided_to_checkout(setup, country)
     assert shipping['name'] == 'Test Builder'
     assert shipping['address']['line1'] == '123 Main'
     assert shipping['address']['state'] == region
-    assert 'phone' not in shipping
+    assert shipping.get('phone') == ('+971501234567' if country == 'AE' else None)
+    assert '050 123 4567' not in str(track.call_args)
+    assert '+971501234567' not in str(params['metadata'])
     assert params['phone_number_collection'] == {'enabled': False}
     assert params['metadata']['shippingAddressProvided'] == 'true'
     assert result.shipping_address_provided is True
     assert '123 Main' not in str(track.call_args)
     assert 'Test Builder' not in str(params['metadata'])
+
+
+@pytest.mark.parametrize('phone', [None, '', '000000000', '+1 202 555 0100', '050 123 4567 ext 5'])
+def test_uae_requires_a_delivery_phone_before_creating_payment(setup, phone):
+    _, create, _ = setup
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AE', 'state': 'Abu Dhabi'}}
+    with pytest.raises(HTTPException) as error:
+        run(uiMode='elements', shippingAddress=contact, deliveryPhone=phone)
+    assert error.value.status_code == 400
+    assert error.value.detail == 'Enter a UAE phone number for delivery.'
+    create.assert_not_called()
 
 
 @pytest.mark.parametrize('value', [None, '2012345678', '2012345678x', 20123456786])
