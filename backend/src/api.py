@@ -26,6 +26,7 @@ from .utils.authorization import require_generation_access
 
 from .requests.imageToBricks import image_to_bricks, image_to_bricks_stream, ImageToBricksRequest, ImageToBricksResponse
 from .requests.glbToBricks import glb_to_bricks, GlbToBricksResponse
+from .requests.voxelWorkspace import process_grid
 from .requests.meshToVoxels import mesh_to_voxels
 from .requests.textToBricks import text_to_bricks, text_to_bricks_stream, TextToBricksRequest
 from .requests.ldrToBrickOwl import ldr_to_brickowl, LdrToBrickOwlRequest, LdrToBrickOwlResponse
@@ -463,6 +464,16 @@ async def generation_output_endpoint(
         output_events(generation_id, auth_info), media_type="text/event-stream",
         headers={"Cache-Control": "private, no-store", "X-Accel-Buffering": "no"},
     )
+
+
+@app.post("/exportVoxelGrid")
+async def export_voxel_grid(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await process_grid(file, auth_info, export_only=True)
+
+
+@app.post("/voxelsToBricks")
+async def voxels_to_bricks(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await process_grid(file, auth_info, export_only=False)
 
 
 @app.post("/meshToVoxels")

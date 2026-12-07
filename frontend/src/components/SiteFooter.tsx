@@ -1,5 +1,6 @@
-import { IMAGE_MODEL_PAGES } from '../imageModelPages';
 import { LegoDesignCallout } from './LegoDesignCallout';
+import { IMAGE_MODEL_PAGES } from '../imageModelPages';
+import { VOXEL_TOOLS } from '../voxelTools';
 import { VOXEL_CONVERTERS, VOXEL_FORMATS } from '../voxelConverters';
 import { isNativeMobileShell } from '../utils/mobileShellAnalytics';
 import { openAiConsentSettings } from '../utils/aiConsent';
@@ -11,13 +12,13 @@ import { AppStoreLink } from './AppStoreLink';
 
 import { TikTokIcon } from "./TikTokIcon";
 
-export function SiteFooter() {
+export function SiteFooter({ designLinkAbove = false }: { designLinkAbove?: boolean } = {}) {
   const { pathname } = useLocation();
-  const showDesignCallout = pathname.includes('-to-') && !VOXEL_CONVERTERS.some(({ path }) => path === pathname);
   return (
     <footer className="w-full px-4 py-6 text-center text-sm text-slate-500">
       <div className="flex flex-col items-center gap-3">
-        {showDesignCallout && <div className="mb-6 w-full max-w-3xl"><LegoDesignCallout page={pathname} /></div>}
+        {!designLinkAbove && pathname.includes('-to-') && !VOXEL_CONVERTERS.some(tool => tool.path === pathname) &&
+          <div className="mb-6 w-full max-w-3xl"><LegoDesignCallout page={pathname} /></div>}
         <AppStoreLink placement="footer" page={pathname} />
         <div className="flex items-center gap-4">
           <a
@@ -115,6 +116,7 @@ export function SiteFooter() {
                 className="hover:text-[#f44336] transition-colors">{name}</Link>)}
             </nav>
             <nav aria-label="Voxel converters" className="flex max-w-3xl flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+              {VOXEL_TOOLS.map(tool => <Link key={tool.path} to={tool.path} onClick={() => posthog.capture('footer_voxel_converter_clicked', { destination: tool.path })} className="hover:text-red-600">{tool.name}</Link>)}
               {VOXEL_CONVERTERS.map(({ path, input, output }) => <Link key={path} to={path}
                 onClick={() => posthog.capture('footer_voxel_converter_clicked', { destination: path })}
                 className="hover:text-[#f44336] transition-colors">{input.toUpperCase()} to {VOXEL_FORMATS[output].name}</Link>)}

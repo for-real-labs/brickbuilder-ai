@@ -68,7 +68,7 @@ async def process_update_model_task(
             
             # Run glb2brick with the xyzrgb file in executor to avoid blocking event loop
             # Use a dummy GLB path inside the temp dir so output files land there too
-            dummy_glb_path = str(Path(temp_dir) / "unused.glb")
+            dummy_glb_path = str(Path(temp_dir) / f"{generation_id}.glb")
             result = await asyncio.get_event_loop().run_in_executor(
                 None,
                 lambda: glb2brick(
@@ -138,14 +138,14 @@ async def process_update_model_task(
             await generation_storage.store_model_file(
                 generation_id=generation_id,
                 file_content=ldr_content,
-                file_type="ldr"
+                file_type="ldr", raise_on_error=True
             )
             
             # Store MPD file
             await generation_storage.store_model_file(
                 generation_id=generation_id,
                 file_content=mpd_content,
-                file_type="mpd"
+                file_type="mpd", raise_on_error=True
             )
             
             # Store parts list CSV

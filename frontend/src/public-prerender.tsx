@@ -1,3 +1,5 @@
+import { VOXEL_TOOLS } from './voxelTools';
+import VoxelToolPage from './pages/VoxelToolPage';
 import ImageToModelPage from './pages/ImageToModelPage';
 import { IMAGE_MODEL_PAGES } from './imageModelPages';
 import ModelToVoxelPage from './pages/ModelToVoxelPage';
@@ -25,6 +27,7 @@ import TermsOfServicePage from './pages/TermsOfServicePage';
 
 const publicPages = [
   ...IMAGE_MODEL_PAGES.map(({ path, output }) => ({ path, element: <ImageToModelPage output={output} /> })),
+  ...VOXEL_TOOLS.map(tool => ({ path: tool.path, element: <VoxelToolPage tool={tool} /> })),
   ...VOXEL_CONVERTERS.map(({ path, input, output }) => ({ path, element: <ModelToVoxelPage input={input} output={output} /> })),
   { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },

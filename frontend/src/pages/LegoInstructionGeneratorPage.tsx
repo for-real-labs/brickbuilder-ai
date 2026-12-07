@@ -1,3 +1,4 @@
+import { LegoDesignCallout } from '../components/LegoDesignCallout';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FileBox, Upload } from 'lucide-react';
@@ -130,6 +131,7 @@ export default function LegoInstructionGeneratorPage() {
           </div>
           <InstructionUpload />
         </div>
+        <LegoDesignCallout page={path} />
         <section aria-label="Example building instructions">
           <h2 className="mb-4 text-2xl font-bold">Inside a set of instructions</h2>
           <ol className="grid gap-3 sm:grid-cols-3">{examples.map((example, index) => <li key={example} className="rounded-2xl bg-[#f3f5f7] p-5">
@@ -141,7 +143,7 @@ export default function LegoInstructionGeneratorPage() {
           {questions.map(([question, answer]) => <article key={question} className="mt-5"><h3 className="font-semibold">{question}</h3><p className="mt-1 leading-relaxed text-slate-600">{answer}</p></article>)}
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter designLinkAbove />
     </div>
   </div>;
 }

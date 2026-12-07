@@ -31,3 +31,17 @@ export async function convertMeshToVoxels(file: File, input: MeshFormat, output:
   if (!blob.size) throw new Error('The converter returned an empty file. Please try again.');
   return blob;
 }
+
+export async function submitVoxelGrid(text: string, name: string, action: 'vox' | 'lego', token?: string) {
+  const body = new FormData();
+  body.append('file', new Blob([text], { type: 'text/plain' }), name + '.xyzrgb');
+  const endpoint = action === 'vox' ? 'exportVoxelGrid' : 'voxelsToBricks';
+  const response = await apiFetch(baseUrl + '/' + endpoint, {
+    method: 'POST', body, headers: token ? { Authorization: 'Bearer ' + token } : {},
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(typeof result?.detail === 'string' ? result.detail : 'Could not process your voxel grid. Please try again.');
+  }
+  return response;
+}

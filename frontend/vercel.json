@@ -22,6 +22,10 @@
     {"source": "/obj-to-lego.html", "destination": "/obj-to-lego", "permanent": true},
     {"source": "/lego-instruction-generator.html", "destination": "/lego-instruction-generator", "permanent": true},
     {"source": "/glb-to-lego.html", "destination": "/glb-to-lego", "permanent": true},
+    {"source": "/glb-to-voxel.html", "destination": "/glb-to-voxel", "permanent": true},
+    {"source": "/obj-to-voxel.html", "destination": "/obj-to-voxel", "permanent": true},
+    {"source": "/voxel-to-lego.html", "destination": "/voxel-to-lego", "permanent": true},
+    {"source": "/voxel.html", "destination": "/voxel", "permanent": true},
     {"source": "/glb-to-vox.html", "destination": "/glb-to-vox", "permanent": true},
     {"source": "/glb-to-qb.html", "destination": "/glb-to-qb", "permanent": true},
     {"source": "/glb-to-binvox.html", "destination": "/glb-to-binvox", "permanent": true},
@@ -51,6 +55,10 @@
     {"source": "/glb-to-lego", "destination": "/glb-to-lego.html"},
     {"source": "/blog", "destination": "/blog.html"},
     {"source": "/blog/:slug", "destination": "/blog/:slug.html"},
+    {"source": "/glb-to-voxel", "destination": "/glb-to-voxel.html"},
+    {"source": "/obj-to-voxel", "destination": "/obj-to-voxel.html"},
+    {"source": "/voxel-to-lego", "destination": "/voxel-to-lego.html"},
+    {"source": "/voxel", "destination": "/voxel.html"},
     {"source": "/glb-to-vox", "destination": "/glb-to-vox.html"},
     {"source": "/glb-to-qb", "destination": "/glb-to-qb.html"},
     {"source": "/glb-to-binvox", "destination": "/glb-to-binvox.html"},
@@ -61,6 +69,6 @@
     {"source": "/obj-to-xyzrgb", "destination": "/obj-to-xyzrgb.html"},
     {"source": "/obj-to-glb", "destination": "/obj-to-glb.html"},
     {"source": "/glb-to-obj", "destination": "/glb-to-obj.html"},
-    {"source": "/((?!\\.well-known/apple-app-site-association|sitemap\\.xml|substack-imports\\.json|robots\\.txt|og-preview\\.html|privacy\\.html|terms\\.html|use-ai-to-edit-ldraw\\.html|image-to-lego\\.html|photo-to-lego\\.html|lego-instruction-generator\\.html|glb-to-lego\\.html|obj-to-lego\\.html|obj-to-glb\\.html|glb-to-obj\\.html|login\\.html|signup\\.html|blog(?:/[^/]+)?\\.html|glb-to-vox\\.html|glb-to-qb\\.html|glb-to-binvox\\.html|glb-to-xyzrgb\\.html|obj-to-vox\\.html|obj-to-qb\\.html|obj-to-binvox\\.html|obj-to-xyzrgb\\.html|image-to-3d\\.html|image-to-glb\\.html|image-to-obj\\.html|assets/).*)", "destination": "/index.html"}
+    {"source": "/((?!\\.well-known/apple-app-site-association|sitemap\\.xml|substack-imports\\.json|robots\\.txt|og-preview\\.html|privacy\\.html|terms\\.html|use-ai-to-edit-ldraw\\.html|image-to-lego\\.html|photo-to-lego\\.html|lego-instruction-generator\\.html|glb-to-lego\\.html|obj-to-lego\\.html|obj-to-glb\\.html|glb-to-obj\\.html|login\\.html|signup\\.html|blog(?:/[^/]+)?\\.html|glb-to-vox\\.html|glb-to-qb\\.html|glb-to-binvox\\.html|glb-to-xyzrgb\\.html|obj-to-vox\\.html|obj-to-qb\\.html|obj-to-binvox\\.html|obj-to-xyzrgb\\.html|image-to-3d\\.html|image-to-glb\\.html|image-to-obj\\.html|glb-to-voxel\\.html|obj-to-voxel\\.html|voxel-to-lego\\.html|voxel\\.html|assets/).*)", "destination": "/index.html"}
   ]
 }

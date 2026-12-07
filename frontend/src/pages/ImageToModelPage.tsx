@@ -68,7 +68,7 @@ export default function ImageToModelPage({ output }: { output: ImageModelOutput 
           </nav>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter designLinkAbove />
     </div>
   </div>;
 }

@@ -1020,6 +1020,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       : 'Tap Upload image below to pick a picture.' });
   };
 
+  const voxelBuild = ['glbToBricks', 'objToBricks', 'voxelsToBricks'].includes(landingModel.model?.generation.endpoint ?? '');
   const handleUserMessage = async () => {
     if (buddyChat.routing || loading || preparingImage || (landingModel.model && modelBusy) || giftReplyPending) return;
     if (!prompt.trim() && !imgFile) {
@@ -1030,7 +1031,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setFocused(false);
     setHasEnteredChat(true);
     // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
-    if (imgFile || (partsInventory && !landingModel.model)) {
+    if (voxelBuild || imgFile || (partsInventory && !landingModel.model)) {
       if (landingModel.model) void submitModelEdit(undefined, text, photos);
       else submitGeneration(text, photos);
       return;
@@ -1351,7 +1352,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                     disabled={loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)}
                   />
                   {!imageLanding && !imgFile && !prompt && !focused && !loading && !buddyChat.routing &&
-                    <span className={`landing-empty-input-hint`} aria-hidden="true">{landingModel.model ? 'edit model' : 'build anything'}<span className="landing-empty-input-caret" /></span>}
+                    <span className={`landing-empty-input-hint`} aria-hidden="true">{voxelBuild ? 'Edit this LEGO build with AI' : landingModel.model ? 'edit model' : 'build anything'}<span className="landing-empty-input-caret" /></span>}
                   <button
                     type="submit" aria-label={sendLabel} title={sendLabel}
                     onPointerDown={event => {
