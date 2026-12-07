@@ -250,7 +250,7 @@ async def handle_checkout_session_completed(session):
     shipping_info = {
         'name': shipping_name,
         'email': customer_details.get('email'),
-        'phone': customer_details.get('phone'),
+        'phone': (shipping_details or {}).get('phone') or customer_details.get('phone'),
         'model_quantity': int(metadata.get('quantity', '1')),
         'instructions_postcard': await purchased_postcard(full_session, stripe_key),
         'address': {

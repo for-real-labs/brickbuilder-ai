@@ -17,6 +17,7 @@ export interface CreateCheckoutSessionRequest {
   petId?: PetId;
   shippingAddress?: ReturnType<typeof getShippingContact>;
   argentinaTaxId?: string;
+  deliveryPhone?: string;
 }
 
 export interface CreateCheckoutSessionResponse {
