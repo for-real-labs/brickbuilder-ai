@@ -8,6 +8,7 @@ import { SEO } from '../components/SEO';
 import { SiteFooter } from '../components/SiteFooter';
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
+import { openGenerationSubscription, openGenerationCreditOffer } from '../utils/generationSubscription';
 import { LDRAW_UPLOAD_ACCEPT, UploadLdrawApiService, validateLdrawFile } from '../services/uploadLdrawApi';
 
 const path = '/lego-instruction-generator';
@@ -16,7 +17,7 @@ const description = 'Generate step-by-step LEGO building instructions from a Bri
 const examples = ['Start with a dark gray 4 × 4 plate.', 'Center the red 2 × 2 brick on the plate.', 'Press the white 2 × 2 tile onto the brick.'];
 const questions = [
   ['Which model files can I upload?', 'Use a BrickLink Studio .io file, an LDraw .ldr file, or a self-contained .mpd with its submodels included. Choose one connected build with up to 1,000 standard parts and a file size of up to 16 MB.'],
-  ['How does the automatic LEGO instruction generator choose the steps?', 'Pip checks how the pieces connect and finds an order you can build from the ground up. AI then writes a short direction for each step. If Pip cannot verify a sequence, the viewer explains which part of the build needs attention.'],
+  ['How does the automatic LEGO instruction generator choose the steps?', 'Pip plans fresh steps from the connections between your pieces, even if your file already contains instructions. AI then writes a short direction for each step. If Pip cannot verify a sequence, the viewer explains which part of the build needs attention.'],
   ['Where can I find my instructions?', 'When the build is ready, the 3D viewer opens the first step. Move forward one step at a time to see the new pieces and their placement. You can reopen the build from your dashboard.'],
 ];
 const schema = [
@@ -31,7 +32,7 @@ const capture = (event: string, properties = {}) => posthog.capture(event, { pag
 
 function InstructionUpload() {
   const { user, session, loading: authLoading } = useAuth();
-  const { account, featureAccess, openUpgrade, retryAccess } = useBilling();
+  const { account, featureAccess, retryAccess } = useBilling();
   const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
@@ -54,8 +55,21 @@ function InstructionUpload() {
       setError(e instanceof Error ? e.message : 'Choose a supported model file.');
     }
   };
+  const subscribed = account?.has_subscription && account.enabled && featureAccess === 'allowed';
+  const availableCredits = (account?.monthly_remaining ?? 0) + (account?.apple_remaining ?? 0);
   const submit = async () => {
-    if (!session || !file || active.current) return;
+    if (active.current || authLoading) return;
+    if (!session || !subscribed) {
+      capture('instruction_generator_subscription_prompted');
+      openGenerationSubscription();
+      return;
+    }
+    if (availableCredits < 20) {
+      capture('instruction_generator_credits_clicked');
+      openGenerationCreditOffer();
+      return;
+    }
+    if (!file) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -77,8 +91,6 @@ function InstructionUpload() {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  const paid = account?.has_subscription && account.enabled && featureAccess === 'allowed';
-  const enoughCredits = account && account.monthly_remaining + (account.apple_remaining ?? 0) >= 20;
   const primary = 'mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#d9382f] px-5 py-3 font-semibold text-white hover:bg-[#bf3029] disabled:cursor-default disabled:opacity-55';
   return <section aria-label="Generate building instructions" className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
     <h2 className="text-xl font-bold">Upload your model</h2>
@@ -94,12 +106,9 @@ function InstructionUpload() {
       <span className="max-w-full break-words font-semibold">{file?.name || 'Choose a file or drop it here'}</span>
       <span className="text-xs text-slate-600">{file ? 'Choose another file' : '.io, .ldr or .mpd · Up to 16 MB'}</span>
     </button>
-    {!user ? <Link className={primary} to={'/login?next=' + path} onClick={() => capture('instruction_generator_sign_in_clicked')}>Sign in to generate</Link>
-      : featureAccess === 'unavailable' ? <button className={primary} onClick={() => { capture('instruction_generator_billing_retry'); void retryAccess(); }}>Retry subscription check</button>
-      : authLoading || featureAccess === 'loading' ? <button className={primary} disabled>Checking subscription…</button>
-      : !paid ? <button className={primary} onClick={() => openUpgrade('instruction_generator')}>View subscription plans</button>
-      : !enoughCredits ? <Link className={primary} to="/billing" onClick={() => capture('instruction_generator_credits_clicked')}>Get credits to generate</Link>
-      : <button type="button" className={primary} onClick={submit} disabled={!file || busy}>{busy ? 'Starting generation…' : 'Generate instructions · 20 credits'}</button>}
+    {authLoading || (user && featureAccess === 'loading') ? <button className={primary} disabled>Checking subscription…</button>
+      : user && featureAccess === 'unavailable' ? <button className={primary} onClick={() => { capture('instruction_generator_billing_retry'); void retryAccess(); }}>Retry subscription check</button>
+      : <button type="button" className={primary} onClick={submit} disabled={busy || (subscribed && availableCredits >= 20 && !file)}>{busy ? 'Starting generation…' : 'Generate instructions · 20 credits'}</button>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
   </section>;
 }

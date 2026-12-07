@@ -1,4 +1,4 @@
-import { GENERATION_SUBSCRIPTION_CODE, openGenerationSubscription } from '../utils/generationSubscription';
+import { GENERATION_SUBSCRIPTION_CODE, openGenerationCreditOffer, openGenerationSubscription } from '../utils/generationSubscription';
 import { ensureAiConsent, requiresAiConsent } from '../utils/aiConsent';
 import { withGenerationEntryPage } from '../utils/generationAttribution';
 import { localizeGenerationLimit } from './generationLimit';
@@ -31,7 +31,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
         openGenerationSubscription();
         throw new Error('Subscribe to generate models with BrickBuilder AI.');
       }
-      window.dispatchEvent(new Event('brickbuilder:credits-required'));
+      openGenerationCreditOffer();
     }
     if (response.ok) window.dispatchEvent(new Event('brickbuilder:credits-changed'));
   }
