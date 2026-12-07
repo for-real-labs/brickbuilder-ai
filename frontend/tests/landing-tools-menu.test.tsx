@@ -27,7 +27,7 @@ const mount = (selected: LandingModel | null = model, busy = false) => act(() =>
 it('puts Import first and Export second, separates groups, and keeps Community/GitHub together above Feedback/Support', () => {
   mount(); act(() => button('Tools').click());
   const rows = [...host.querySelectorAll('ul[aria-label="Tools"] > li')];
-  expect(rows.map(row => row.textContent)).toEqual(['Import', 'Export', 'Edit in BrickBuilder Studio', '', 'Generation settings', '', 'Image to LEGO', 'GLB to LEGO', 'LEGO Instruction Generator', 'OBJ to LEGO', '', 'Build Buddy', '', 'Community', 'GitHub', '', 'Feedback', 'Support']);
+  expect(rows.map(row => row.textContent)).toEqual(['Import', 'Export', 'Edit in BrickBuilder Studio', '', 'Generation settings', '', 'Image to LEGO', 'GLB to LEGO', 'LEGO Instruction Generator', 'OBJ to LEGO', 'GLB to Voxel', 'OBJ to Voxel', 'Voxel to LEGO', 'Voxel', '', 'Build Buddy', '', 'Community', 'GitHub', '', 'Feedback', 'Support']);
   expect(host.querySelectorAll('[role="separator"]')).toHaveLength(5);
   expect(button('Export').querySelector('.lucide-download')).not.toBeNull();
   act(() => button('Import').click());

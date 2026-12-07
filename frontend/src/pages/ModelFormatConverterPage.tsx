@@ -1,3 +1,4 @@
+import { LegoDesignCallout } from '../components/LegoDesignCallout';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import React from 'react';
 import posthog from 'posthog-js';
@@ -83,6 +84,7 @@ export default function ModelFormatConverterPage({ inputFormat }: { inputFormat:
             ? 'Turn your Wavefront OBJ mesh into a GLB 3D file, ready for compatible web viewers and apps. Convert in your browser without using credits.'
             : 'Turn your GLB 3D model into a Wavefront OBJ mesh for compatible modeling and mesh editing tools. Convert in your browser without using credits.'}</p>
           <div className="flex justify-center"><ModelFormatUploadCard key={inputFormat} inputFormat={inputFormat} /></div>
+        <LegoDesignCallout page={path} />
           <p className="mt-4 text-sm text-slate-500">Need the reverse? <Link to={reversePath} onClick={() => trackLink(reversePath)} className="font-medium text-[#f44336] underline">Convert {output} to {input}</Link></p>
 
           <section aria-labelledby="lego-design-heading" className="mt-10 rounded-2xl border border-red-100 bg-gradient-to-br from-red-50 to-white p-5 text-left sm:p-7">
@@ -120,7 +122,7 @@ export default function ModelFormatConverterPage({ inputFormat }: { inputFormat:
           </section>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter designLinkAbove />
     </div>
   </div>;
 }

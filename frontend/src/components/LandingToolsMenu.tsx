@@ -1,3 +1,4 @@
+import { VOXEL_TOOLS } from '../voxelTools';
 import { useAuth } from '../contexts/AuthContext';
 import { usePhotoScannerAccess } from '../hooks/usePhotoScannerAccess';
 import { StudioEditButton } from "./StudioEditButton";
@@ -23,6 +24,7 @@ const tools = [
   { label: 'GLB to LEGO', path: '/glb-to-lego', icon: Box, event: 'landing_header_glb_to_lego_clicked' },
   { label: 'LEGO Instruction Generator', path: '/lego-instruction-generator', icon: BookOpen, event: 'landing_header_instruction_generator_clicked' },
   { label: 'OBJ to LEGO', path: '/obj-to-lego', icon: Box, event: 'landing_header_obj_to_lego_clicked' },
+  ...VOXEL_TOOLS.map(tool => ({ label: tool.name, path: tool.path, icon: Box, event: 'landing_header_voxel_tool_clicked' })),
 ];
 
 export interface GenerationSettingsAction {

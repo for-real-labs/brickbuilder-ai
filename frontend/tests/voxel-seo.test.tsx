@@ -45,3 +45,12 @@ it.each(['/image-to-lego', '/photo-to-lego'])('keeps image landing pages focused
   expect(document.querySelector('[aria-label="Build dialogue"] input[id="landing-build-prompt"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="Build dialogue"] input[type="file"]')).not.toBeNull();
 });
+
+it.each(['glb-to-voxel', 'obj-to-voxel', 'voxel-to-lego', 'voxel'])('publishes an editable workspace at /%s', slug => {
+  const path = '/' + slug;
+  const document = new JSDOM(renderPublicDocument(shell, path)).window.document;
+  expect(document.querySelector('link[rel=canonical]')?.getAttribute('href')).toBe('https://brickbuilder.ai' + path);
+  expect(document.querySelector('main input[type=file]')?.getAttribute('accept')).toBe(slug.startsWith('glb-') ? '.glb' : slug.startsWith('obj-') ? '.obj' : '.vox,.xyzrgb');
+  expect(document.querySelector('main a[href="/#landing-build-prompt"]')?.textContent).toContain('image & prompt');
+  expect(readFileSync('public/sitemap.xml', 'utf8')).toContain('https://brickbuilder.ai' + path + '</loc>');
+});

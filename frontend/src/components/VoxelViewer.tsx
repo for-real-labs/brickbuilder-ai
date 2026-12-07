@@ -31,6 +31,8 @@ interface PaletteColor {
 
 interface VoxelViewerProps {
   xyzrgbContent: string;
+  cubes?: boolean;
+  readGridRef?: React.MutableRefObject<(() => string) | null>;
   problematicXyzrgbContent?: string;
   className?: string;
   generationId?: string;
@@ -287,7 +289,7 @@ function mergeBufferGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
   return merged;
 }
 
-export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className = '', generationId, accessToken, referenceImageUrl, isProcessingSave, onVoxelSelect, onVoxelsChange, onSaveSuccess, onHasChangesChange, saveRef, capturePreviewRef, showResizeScaler, onResize, isResizing, resizeScaler, onResizeScalerChange }: VoxelViewerProps) {
+export function VoxelViewer({ xyzrgbContent, cubes = false, readGridRef, problematicXyzrgbContent, className = '', generationId, accessToken, referenceImageUrl, isProcessingSave, onVoxelSelect, onVoxelsChange, onSaveSuccess, onHasChangesChange, saveRef, capturePreviewRef, showResizeScaler, onResize, isResizing, resizeScaler, onResizeScalerChange }: VoxelViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -299,6 +301,13 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
   const edgeVertCountRef = useRef<number>(0);
   const selectedIndicesRef = useRef<Set<number>>(new Set());
   const voxelsRef = useRef<Voxel[]>([]);
+  const cellHeight = cubes ? 1 : LEGO_HEIGHT;
+  useEffect(() => {
+    if (!readGridRef) return;
+    readGridRef.current = () => voxelsRef.current.map(v => [v.x, v.y, v.z, v.r, v.g, v.b].join(' ')).join('\n');
+    return () => { readGridRef.current = null; };
+  }, [readGridRef]);
+
   const voxelGroupRef = useRef<THREE.Group | null>(null);
   const highlightMeshesRef = useRef<THREE.Mesh[]>([]);
   const problematicHighlightsRef = useRef<THREE.Mesh[]>([]);
@@ -755,7 +764,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
     if (voxels.length === 0) return;
 
     const voxelSize = 1;
-    const geometry = createLegoBrickGeometry(voxelSize);
+    const geometry = cubes ? new THREE.BoxGeometry(voxelSize, voxelSize, voxelSize) : createLegoBrickGeometry(voxelSize);
     const material = new THREE.MeshStandardMaterial(LDRAW_PLASTIC_MATERIAL);
     const instancedMesh = new THREE.InstancedMesh(geometry, material, voxels.length);
     instancedMesh.castShadow = true;
@@ -765,7 +774,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
     const color = new THREE.Color();
 
     // Build merged edges
-    const edgeBoxGeo = new THREE.BoxGeometry(voxelSize, voxelSize, voxelSize * LEGO_HEIGHT);
+    const edgeBoxGeo = new THREE.BoxGeometry(voxelSize, voxelSize, voxelSize * cellHeight);
     const templateEdgeGeo = new THREE.EdgesGeometry(edgeBoxGeo);
     const templatePositions = templateEdgeGeo.getAttribute('position');
     const edgeVertCount = templatePositions.count;
@@ -775,7 +784,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
     const allEdgeColors = new Float32Array(voxels.length * edgeVertCount * 3);
 
     voxels.forEach((voxel, i) => {
-      dummy.position.set(voxel.x, voxel.y, voxel.z * LEGO_HEIGHT);
+      dummy.position.set(voxel.x, voxel.y, voxel.z * cellHeight);
       dummy.updateMatrix();
       instancedMesh.setMatrixAt(i, dummy.matrix);
       instancedMesh.setColorAt(i, setVoxelColorFromRgb(color, voxel.r, voxel.g, voxel.b));
@@ -786,7 +795,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
         const idx = (i * edgeVertCount + j) * 3;
         allEdgePositions[idx] = templatePositions.getX(j) + voxel.x;
         allEdgePositions[idx + 1] = templatePositions.getY(j) + voxel.y;
-        allEdgePositions[idx + 2] = templatePositions.getZ(j) + voxel.z * LEGO_HEIGHT;
+        allEdgePositions[idx + 2] = templatePositions.getZ(j) + voxel.z * cellHeight;
         allEdgeColors[idx] = ec.r;
         allEdgeColors[idx + 1] = ec.g;
         allEdgeColors[idx + 2] = ec.b;
@@ -1094,7 +1103,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
   };
 
   useDirtyAutosave({
-    hasChanges,
+    hasChanges: Boolean(generationId) && hasChanges,
     isSaving: isSaving || Boolean(isProcessingSave),
     onSave: handleSave,
   });
@@ -1230,7 +1239,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
     }
 
     // Create highlight geometry for selections (match LEGO brick dimensions - height along Z)
-    const highlightGeometry = new THREE.BoxGeometry(1.1, 1.1, 1.1 * LEGO_HEIGHT);
+    const highlightGeometry = new THREE.BoxGeometry(1.1, 1.1, 1.1 * cellHeight);
     const highlightMaterial = new THREE.MeshBasicMaterial({ 
       color: 0x00ff00, 
       wireframe: true,
@@ -1263,7 +1272,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
       const voxel = voxelsRef.current[index];
       if (voxelGroupRef.current && voxel) {
         const highlight = new THREE.Mesh(highlightGeometry.clone(), highlightMaterial.clone());
-        highlight.position.set(voxel.x, voxel.y, voxel.z * LEGO_HEIGHT);
+        highlight.position.set(voxel.x, voxel.y, voxel.z * cellHeight);
         highlight.userData.forIndex = index; // Track which voxel index this highlight belongs to
         voxelGroupRef.current.add(highlight);
         highlightMeshesRef.current.push(highlight);
@@ -1395,7 +1404,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
       if (!voxel) return null;
       
       // Get position and apply parent group transformation
-      const worldPos = new THREE.Vector3(voxel.x, voxel.y, voxel.z * LEGO_HEIGHT);
+      const worldPos = new THREE.Vector3(voxel.x, voxel.y, voxel.z * cellHeight);
       worldPos.applyMatrix4(voxelGroupRef.current.matrixWorld);
       
       // Project to screen
@@ -1478,7 +1487,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
               const hitVoxel = voxelsRef.current[intersection.instanceId!];
               
               // Calculate new voxel position in data coordinates (not display coordinates)
-              // nz maps to data z: divide by LEGO_HEIGHT to reverse the display scaling
+              // nz maps to data z: divide by cellHeight to reverse the display scaling
               const newX = hitVoxel.x + nx;
               const newY = hitVoxel.y + ny;
               const newZ = hitVoxel.z + (nz !== 0 ? (nz > 0 ? 1 : -1) : 0);
@@ -1717,7 +1726,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
           
           // Check each voxel - all corners must be within marquee
           voxelsRef.current.forEach((voxel, index) => {
-            const pos = new THREE.Vector3(voxel.x, voxel.y, voxel.z * LEGO_HEIGHT);
+            const pos = new THREE.Vector3(voxel.x, voxel.y, voxel.z * cellHeight);
             const halfSize = 0.5;
             
             // Get all 8 corners of the voxel
@@ -1864,7 +1873,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
         problematicPositions.add(`${pv.x},${pv.y},${pv.z}`);
       });
 
-      const problematicHighlightGeometry = new THREE.BoxGeometry(1.15, 1.15, 1.15 * LEGO_HEIGHT);
+      const problematicHighlightGeometry = new THREE.BoxGeometry(1.15, 1.15, 1.15 * cellHeight);
       const problematicHighlightMaterial = new THREE.MeshBasicMaterial({
         color: 0xff0000,
         wireframe: true,
@@ -1878,7 +1887,7 @@ export function VoxelViewer({ xyzrgbContent, problematicXyzrgbContent, className
             problematicHighlightGeometry.clone(),
             problematicHighlightMaterial.clone()
           );
-          highlight.position.set(voxel.x, voxel.y, voxel.z * LEGO_HEIGHT);
+          highlight.position.set(voxel.x, voxel.y, voxel.z * cellHeight);
           voxelGroup.add(highlight);
           problematicHighlightsRef.current.push(highlight);
         }

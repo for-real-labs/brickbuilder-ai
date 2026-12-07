@@ -1,3 +1,5 @@
+import { VOXEL_TOOLS } from './voxelTools';
+import VoxelToolPage from './pages/VoxelToolPage';
 import PhotoScannerPage from './pages/PhotoScannerPage';
 import { MaintenanceNavigation } from './components/MaintenanceNavigation';
 import ResetPasswordPage from './pages/ResetPasswordPage';
@@ -95,6 +97,7 @@ function MainApp() {
           <Route path="/lego-instruction-generator" element={<LegoInstructionGeneratorPage />} />
           <Route path="/glb-to-lego" element={<GlbToLegoPage />} />
           <Route path="/obj-to-lego" element={<ObjToLegoPage />} />
+          {VOXEL_TOOLS.map(tool => <Route key={tool.path} path={tool.path} element={<VoxelToolPage key={tool.path} tool={tool} />} />)}
           {VOXEL_CONVERTERS.map(({ path, input, output }) => <Route key={path} path={path} element={<ModelToVoxelPage key={path} input={input} output={output} />} />)}
           <Route path="/obj-to-glb" element={<ModelFormatConverterPage inputFormat="obj" />} />
           <Route path="/glb-to-obj" element={<ModelFormatConverterPage inputFormat="glb" />} />

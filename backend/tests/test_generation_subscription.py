@@ -208,3 +208,16 @@ def test_instruction_generator_reserves_twenty_and_refunds_a_failed_plan(subscri
         generate(conn, user, endpoint)
     conn.execute("UPDATE generations SET status='failed' WHERE id=%s", (job,))
     assert wallet(conn, user)['monthly_remaining'] == 20
+
+
+def test_uploaded_voxel_grids_convert_for_free_but_ai_edits_require_subscription(subscription_db):
+    conn = subscription_db
+    conn.execute("ALTER TABLE generations ADD COLUMN saved_from_id uuid")
+    conn.execute((MIGRATION.parent / '20261207010000_voxel_grid_conversion.sql').read_text())
+    user = owner(conn)
+    guest(conn, 'voxelsToBricks')
+    generate(conn, user, 'voxelsToBricks')
+    assert used(conn) == 0
+    assert conn.execute('SELECT count(*) AS n FROM billing_credit_history').fetchone()['n'] == 0
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_SUBSCRIPTION_REQUIRED'):
+        generate(conn, user, 'llmToBricks')

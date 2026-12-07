@@ -1,3 +1,4 @@
+import { LegoDesignCallout } from '../components/LegoDesignCallout';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import posthog from 'posthog-js';
 import { Link } from 'react-router-dom';
@@ -64,6 +65,7 @@ export default function ModelToLegoPage({ format }: { format: MeshFormat }) {
               : 'Turn your GLB 3D model into a LEGO-compatible build. Choose adjustable voxels or an AI redesign with the full LEGO parts catalog.'}
           </p>
           <div className="flex justify-center"><GlbUploadCard format={format} /></div>
+        <LegoDesignCallout page={path} />
           <section className="mt-12 text-left">
             <h2 className="text-2xl font-bold">Convert {label} 3D Models Into Bricks</h2>
             <div className="mt-4 space-y-4 text-sm leading-7 text-slate-600 sm:text-base">
@@ -85,7 +87,7 @@ export default function ModelToLegoPage({ format }: { format: MeshFormat }) {
           </section>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter designLinkAbove />
     </div>
   </div>;
 }
