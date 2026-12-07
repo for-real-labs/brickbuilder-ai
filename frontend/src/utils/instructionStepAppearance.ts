@@ -4,12 +4,17 @@ export function createInstructionStepAppearance(parts: Object3D[], grey: Materia
   const originalMaterials = new Map<Mesh, Material | Material[]>();
   let visibleCount = parts.length;
   let greyCount = 0;
+  let visibleStart = 0;
 
   return {
-    update(nextVisibleCount: number, nextGreyCount: number) {
+    update(nextVisibleCount: number, nextGreyCount: number, nextStart = 0) {
       for (let index = Math.min(visibleCount, nextVisibleCount); index < Math.max(visibleCount, nextVisibleCount); index++) {
-        parts[index].visible = index < nextVisibleCount;
+        parts[index].visible = index >= nextStart && index < nextVisibleCount;
       }
+      for (let index = Math.min(visibleStart, nextStart); index < Math.max(visibleStart, nextStart); index++) {
+        parts[index].visible = index >= nextStart && index < nextVisibleCount;
+      }
+      visibleStart = nextStart;
       visibleCount = nextVisibleCount;
 
       for (let index = Math.min(greyCount, nextGreyCount); index < Math.max(greyCount, nextGreyCount); index++) {

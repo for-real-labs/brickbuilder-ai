@@ -14,7 +14,7 @@ from pathlib import Path
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
 from .connectors import ConnectorLibrary
-from .kit import Build, Placement, to_ldraw
+from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
 from .render import VIEW_AZIMUTH, Renderer, RenderError, contact_sheet
@@ -187,6 +187,7 @@ class Toolbox:
         self._renderer = renderer
         self._build: Build | None = None
         self._report: Report | None = None
+        self._source_guide = None
 
     def call(self, name: str, arguments: dict) -> ToolOutput:
         handler = getattr(self, f"_tool_{name}", None) if isinstance(name, str) and name.isidentifier() else None
@@ -333,6 +334,13 @@ class Toolbox:
         if self._repairer is not None:
             build, repairs = self._repairer.repair(build)
             notes = repairs.notes(self._color_names())
+        if self._session.meta["settings"].get("pip_recovery"):
+            source = self._session.path("source-instructions.mpd")
+            if self._source_guide is None and source.is_file():
+                from src.utils.pip_source_model import read_source_build
+                self._source_guide = read_source_build(source.read_text(encoding="utf-8"), MAX_PLACEMENTS).guide
+            if self._source_guide is not None:
+                build.guide = self._source_guide
         report = self._checker.check(build)
         report.notes[:0] = notes
         return build, report

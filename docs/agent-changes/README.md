@@ -8,6 +8,9 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-07 | Pip agent | [Check supplied bench instructions and an articulated steering joint](2026-12-07-pip-agent-authored-instructions.md) |
+| 2026-12-07 | Pip agent | [Measure part surfaces before trimming a build](2026-12-07-pip-agent-part-clearance.md) |
+| 2026-12-07 | Fable Thorough v2 · GPT-6.2 Sol | [Measure shared axle bushes and tyre bores](2026-12-07-fable-thorough-v2-gpt-6.2-sol-bush-and-tyre-clearance.md) |
 | 2026-12-05 | Pip agent | [Recipes for diorama repairs and figure detail](2026-12-05-pip-agent-diorama-recipes.md) |
 | 2026-12-05 | Pip agent | [Keep editing available on shared drafts](2026-12-05-pip-agent-edit-shared-drafts.md) |
 | 2026-12-05 | Pip agent | [One validation attempt per unverified draft](2026-12-05-pip-agent-single-draft-validation.md) |

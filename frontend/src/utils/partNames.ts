@@ -31,7 +31,7 @@ export function parsePartNames(content: string): Map<string, string> {
     if (!filename || !line.trim()) continue;
     // A library description is the first nonblank line of its FILE section.
     // Never mistake metadata, geometry, or a moved-part redirect for a name.
-    const description = line.trim().match(/^0 ([^!/]+)$/)?.[1].replace(/^~+/, '').trim();
+    const description = line.trim().match(/^0 ([^!/].*)$/)?.[1].replace(/^~+/, '').trim();
     if (description && !/^(?:Name:|Author:|BFC\b|STEP\b|NOFILE\b|Moved to\b)/i.test(description)
         && /[a-z]/i.test(description) && !/\.(?:dat|ldr|mpd)\b/i.test(description)) {
       names.set(filename, description.replace(/\s+/g, ' ').replace(/(\d)\s*x\s*(?=\d)/gi, '$1x'));

@@ -140,7 +140,8 @@ class SoftwareRenderer:
         cameras = [_View(view, self.size, bounds, elevation) for view in views]
         count = 0
         try:
-            for line in model.read_text(encoding="utf-8").splitlines():
+            from src.utils.pip_source_model import flat_view
+            for line in flat_view(model.read_text(encoding="utf-8")).splitlines():
                 fields = line.split(maxsplit=14)
                 if not fields or fields[0] != "1":
                     continue

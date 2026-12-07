@@ -25,6 +25,7 @@ HASH = 40.0  # LDU broad-phase cell
 OVERLAP_TOLERANCE = 1.0  # LDU of penetration ignored on every axis
 STUD_PROBE = 2.0  # LDU along the stud axis where a mating part must be solid
 MAX_LISTED = 8
+MAX_SURFACE_PAIRS = 512  # further coarse overlaps remain on the report
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ class Report:
     warnings: list[Issue] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     section_contacts: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
+    clearance_candidates: int = 0
+    clearance_unresolved: int = 0
     estimated_parts_cost: str | None = None
     plan: Plan | None = None  # the building order, when the build was held to the publication rules
 
@@ -62,7 +65,12 @@ class Report:
             "warnings": [{"kind": i.kind, "message": i.message} for i in self.warnings],
             "notes": self.notes, "estimated_parts_cost": self.estimated_parts_cost,
             "physical_validity": "not_proven",
+            **({"overlap_review": {"candidates": self.clearance_candidates,
+                                   "cleared": self.clearance_candidates - self.clearance_unresolved,
+                                   "unresolved": self.clearance_unresolved}} if self.clearance_candidates else {}),
             **({"instruction_steps": self.plan.step_count} if self.plan else {}),
+            **({"instruction_source": "supplied", "instruction_motions": self.plan.motions}
+               if self.plan and self.plan.source else {}),
         }
 
     def to_text(self, color_names: dict[int, str] | None = None) -> str:
@@ -214,11 +222,15 @@ class _Groups:
 
 class ModelChecker:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, *, max_parts: int = 2000,
-                 assembly: AssemblyReview | None = None):
+                 assembly: AssemblyReview | None = None, review_clearance: bool = False, connectors=None):
         self._library = library
         self._shapes = shapes
         self._palette = palette
         self._max_parts = max_parts
+        self._clearance = None
+        if assembly and review_clearance:
+            from .clearance import SurfaceClearance
+            self._clearance = SurfaceClearance(library, connectors)
         self._assembly = assembly  # the publication rules, for the methods that ask for them
 
     def _label(self, index: int, placement: Placement, boxes: dict[int, list]) -> str:
@@ -296,9 +308,10 @@ class ModelChecker:
             if free_rotation:
                 report.notes.append(f"{len(free_rotation)} placements use a free rotation; only the solid plastic "
                                     "of plain bricks, plates and tiles is checked on them.")
+            limits = ("Strength and balance are not verified." if report.plan and report.plan.source else
+                      "Strength, balance and insertion clearance are not verified.")
             report.notes.append("Checks cover overlaps, solid plastic, stud connections, connector fit, Technic "
-                                "seating, declared joints and the building order. Strength, balance and insertion "
-                                "clearance are not verified.")
+                                f"seating, declared joints and the building order. {limits}")
             return report
         if free_rotation:
             report.notes.append(f"{len(free_rotation)} placements use a free rotation; their overlaps were not "
@@ -350,14 +363,23 @@ class ModelChecker:
                 declared += 1
             else:
                 colliding.append((first, second))
+        if self._clearance and colliding:
+            remaining = [pair for index, pair in enumerate(colliding) if index >= MAX_SURFACE_PAIRS or
+                         not self._clearance.separates(placements[pair[0]], placements[pair[1]])]
+            report.clearance_candidates, report.clearance_unresolved = len(colliding), len(remaining)
+            report.notes.append(f"Part surfaces cleared {len(colliding) - len(remaining)} of {len(colliding)} "
+                                f"possible overlaps. {len(remaining)} still need review.")
+            colliding = remaining
+        description = "has an unresolved clearance with" if self._clearance else "occupies the same space as"
         for first, second in colliding[:MAX_LISTED]:
             report.errors.append(Issue(
-                "overlap", f"{self._label(first, placements[first], boxes)} occupies the same space as "
+                "overlap", f"{self._label(first, placements[first], boxes)} {description} "
                            f"{self._label(second, placements[second], boxes)}.", (first, second)))
         if len(colliding) > MAX_LISTED:
+            pair_label = "pairs with unresolved clearance" if self._clearance else "overlapping pairs"
             by_module = Counter(tuple(sorted({placements[a].module, placements[b].module})) for a, b in colliding)
             summary = ", ".join(f"{' / '.join(pair)} {count}" for pair, count in by_module.most_common(6))
-            report.errors.append(Issue("overlap", f"{len(colliding) - MAX_LISTED} more overlapping pairs "
+            report.errors.append(Issue("overlap", f"{len(colliding) - MAX_LISTED} more {pair_label} "
                                                   f"(by module: {summary})."))
         if declared:
             report.notes.append(f"{declared} overlapping pairs were declared intentional with allow_overlap.")
@@ -379,7 +401,9 @@ class ModelChecker:
         contacts = stud_contacts(placements, self._shapes, boxes, cells, free_rotation=self._assembly is not None)
         if connectors is None:
             return contacts
-        return [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)]
+        return [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)
+                and (self._clearance is None or
+                     self._clearance.possible_stud_contact(placements[c.stud], placements[c.receiver], c.axis))]
 
     def _check_connections(self, build: Build, boxes, cells, report: Report,
                            fits: set = frozenset(), connectors=None) -> list[StudContact]:

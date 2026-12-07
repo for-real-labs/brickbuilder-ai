@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { BookletExport } from '../components/BookletExport';
 import { LDrawParser, LDrawModel } from '../utils/ldrawParser';
+import { instructionSceneContent, assemblyInstruction } from '../utils/instructionAssembly';
 import { InstructionsLoading } from '../components/InstructionsLoading';
 import { ViewerLoading } from '../components/ViewerLoading';
 import { ThreeLDRViewer } from '../components/ThreeLDRViewer';
@@ -469,6 +470,9 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
 
   // Parse MPD structure once when content loads (fast - just finds indices)
   const parsedMpd = useMemo(() => mpdContent ? getMpdPartDefinitions(mpdContent) : null, [mpdContent]);
+  const sceneContent = useMemo(() => mpdContent && model
+    ? instructionSceneContent(mpdContent, model.parts, model.steps.some(step => step.view?.attachments.length))
+    : null, [model, mpdContent]);
   const currentStep = model?.steps[currentStepIndex];
   const stepParts = useMemo(() => currentStep ? LDrawParser.getPartsListForStep(currentStep) : [], [currentStep]);
   const allParts = useMemo(() => model ? LDrawParser.getPartsListForStep({ ...model.steps[0], parts: model.parts }) : [], [model]);
@@ -581,7 +585,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     );
   }
 
-  const exportButton = model && <BookletExport model={model} content={mpdContent} ldrContent={ldrContent} names={partNames} colors={colors}
+  const exportButton = model && <BookletExport model={model} content={sceneContent} ldrContent={ldrContent} names={partNames} colors={colors}
     generationId={generationId} localKey={generationId ? null : progressKey?.slice('brickbuilder:instruction-step:local:'.length) ?? null} embedded={embedded} />;
   const partsListButton = (
     <button type="button" className="instructions-heading-button instructions-parts-toggle" aria-pressed={showPartsList} aria-controls={partsListId}
@@ -593,7 +597,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     </button>
   );
   const hasStepParts = Boolean(currentStep && active);
-  const stepPartsButton = hasStepParts && !showPartsList && (
+  const stepPartsButton = hasStepParts && stepParts.length > 0 && !showPartsList && (
     <button type="button" className="instructions-heading-button instructions-step-parts-toggle"
       aria-expanded={showStepParts} aria-controls={partsListId}
       onClick={() => {
@@ -617,16 +621,21 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
               <div className={embedded ? "instructions-step" : "border border-slate-200 rounded-xl p-6"}>
               <div className="instructions-step-heading flex justify-between items-center mb-4">
                 {mobileBackButton}
-                <h4 className="text-right text-lg font-semibold text-[#f44336]">
-                  Step {currentStep.stepNumber}
-                  {mobileBackButton && ` * Parts added ${currentStep.parts.length}`}
-                </h4>
+                <div className="instructions-step-title">
+                  <h4 className="text-right text-lg font-semibold text-[#f44336]">
+                    Step {currentStep.stepNumber}
+                    {mobileBackButton && currentStep.parts.length > 0 && ` * Parts added ${currentStep.parts.length}`}
+                  </h4>
+                  {currentStep.view && (currentStep.view.scope.name || currentStep.view.attachments.length > 0) && (
+                    <p className="instructions-bench-label">{assemblyInstruction(currentStep.view)}</p>
+                  )}
+                </div>
                 {!mobileBackButton && <div className="instructions-heading-actions">
                   {backToModelButton}
                   {partsListButton}
                   {exportButton}
                 </div>}
-                {!mobileBackButton && <div className="text-sm text-slate-600">
+                {!mobileBackButton && currentStep.parts.length > 0 && <div className="text-sm text-slate-600">
                   Add {currentStep.parts.length} {currentStep.parts.length === 1 ? 'part' : 'parts'}
                 </div>}
               </div>
@@ -635,7 +644,8 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                 {mpdContent && active ? (
                   <>
                     <ThreeLDRViewer
-                    modelContent={mpdContent}
+                    modelContent={sceneContent || undefined}
+                    instructionView={currentStep.view}
                     modelName={``}
                     autoRotate={false}
                     initialCameraState={cameraState || undefined}
@@ -749,7 +759,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
               {hasStepParts && <>
                 {!mobileBackButton && stepPartsButton}
                 <div id={partsListId} className="instructions-parts bg-slate-50 p-4 rounded-xl"
-                  data-step-parts-collapsed={(!showPartsList && !showStepParts) || undefined}
+                  hidden={!showPartsList && !stepParts.length} data-step-parts-collapsed={(!showPartsList && !showStepParts) || undefined}
                   data-all-parts={showPartsList || undefined} data-build-together={(!showPartsList && currentStep.buildTogether) || undefined}>
                   <h5 className="font-medium mb-3 text-slate-900">
                     {showPartsList ? `Parts list · ${model.parts.length} pieces` : currentStep.buildTogether ? 'Assemble first' : 'Parts added in this step:'}

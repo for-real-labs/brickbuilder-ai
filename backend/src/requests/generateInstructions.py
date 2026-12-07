@@ -17,6 +17,7 @@ from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.instruction_generator import add_directions, describe_steps, plan_instructions
 from ..utils.llm_output import run_with_output
+from ..utils.pip_source_model import flat_view
 
 logger = logging.getLogger(__name__)
 _planners = ThreadPoolExecutor(max_workers=2, thread_name_prefix="instruction-planner")
@@ -39,10 +40,9 @@ async def _generate(job_id, model, title, key, on_thinking, on_progress):
             await generation_storage.heartbeat(job_id)
             await on_progress(f"Writing directions for step {step} of {len(steps)}")
 
-        directions = await describe_steps(steps, key, progress)
-        content = add_directions(ldraw, directions)
+        content = ldraw if steps is None else add_directions(ldraw, await describe_steps(steps, key, progress))
         await generation_storage.store_model_file(job_id, content, "ldr", raise_on_error=True)
-        await generation_storage.store_parts_list_csv(job_id, content, raise_on_error=True)
+        await generation_storage.store_parts_list_csv(job_id, flat_view(content) if steps is None else content, raise_on_error=True)
         await generation_storage.update_status(job_id, "completed")
     except Exception as exc:
         logger.exception("Instruction generation failed for %s", job_id)

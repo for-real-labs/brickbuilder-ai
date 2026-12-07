@@ -98,6 +98,7 @@ class LDrawLibrary:
         self._flat: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._descriptions: dict[str, str] = {}
         self._stud_primitive: dict[str, bool] = {}
+        self._incomplete_surfaces: set[str] = set()
         self._surfaces: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._ports: dict[str, tuple[Port, ...]] = {}
         self._cylinders: dict[str, tuple[Cylinder, ...]] = {}
@@ -175,9 +176,12 @@ class LDrawLibrary:
                     inverted = inverted or (tokens[1:2] == ["BFC"] and "INVERTNEXT" in tokens[2:])
                     continue
                 turned, inverted = inverted, False
-                if kind not in {"1", "3", "4"} or len(tokens) < 2:
+                if kind not in {"1", "3", "4"}:
                     continue
                 try:
+                    if len(tokens) < {"1": 15, "3": 11, "4": 14}[kind]:
+                        self._incomplete_surfaces.add(key)
+                        continue
                     color = int(tokens[1], 16 if tokens[1].lower().startswith("0x") else 10)
                     if kind == "1" and len(tokens) >= 15:
                         v = [float(t) for t in tokens[2:14]]
@@ -192,6 +196,7 @@ class LDrawLibrary:
                         triangles.append(v[0:3] + v[6:12])
                         colors.extend((color, color))
                 except ValueError:
+                    self._incomplete_surfaces.add(key)
                     continue
         self._parsed[key] = (references, triangles, colors)
         return self._parsed[key]
@@ -264,13 +269,50 @@ class LDrawLibrary:
                 child = self._resolve(name)
                 if child is not None:
                     triangles, child_colors = self._whole(child, depth + 1)
+                    if str(child) in self._incomplete_surfaces:
+                        self._incomplete_surfaces.add(key)
                     count += len(triangles)
                     if count > MAX_PART_TRIANGLES:
                         raise LDrawError("Part geometry is too large to analyze")
                     parts.append(triangles @ matrix.T + offset)
                     colors.append(np.where(child_colors == 16, color, child_colors))
+                else:
+                    self._incomplete_surfaces.add(key)
             self._surfaces[key] = (np.concatenate(parts), np.concatenate(colors))
         return self._surfaces[key]
+
+    def complete_surface(self, part_id: str) -> np.ndarray:
+        surface = self.surface(part_id)
+        if str(self._part_file(part_id)) in self._incomplete_surfaces:
+            raise LDrawError(f"Incomplete LDraw surface for {part_id}")
+        return surface
+
+    def without_seated_studs(self, part_id: str, seats: tuple) -> np.ndarray:
+        """Keep the entire part except standard stud primitives seated in measured sockets."""
+        self.complete_surface(part_id)  # includes the reference and triangle limits
+        if not seats:
+            return self.surface(part_id)
+        pieces = []
+
+        def visit(path, rotation, at):
+            refs, faces, _ = self._parse(path)
+            if self._is_stud(path):
+                axis = rotation @ np.array([0., -1., 0.])
+                if any(np.linalg.norm(at - seat[:3]) < .01 and np.linalg.norm(axis - seat[3:]) < .001
+                       for seat in seats):
+                    stud = self._whole(path, 0)[0] @ rotation.T
+                    height = stud @ axis
+                    radial = stud - height[..., None] * axis
+                    if (len(stud) and height.min() >= -.01 and height.max() <= 4.01
+                            and np.linalg.norm(radial, axis=2).max() <= 6.01):
+                        return
+            if faces:
+                pieces.append(np.reshape(faces, (-1, 3, 3)) @ rotation.T + at)
+            for transform, offset, name, _, _ in refs:
+                visit(self._resolve(name), rotation @ transform, at + rotation @ offset)
+
+        visit(self._part_file(part_id), np.eye(3), np.zeros(3))
+        return np.concatenate(pieces) if pieces else np.empty((0, 3, 3))
 
     def colored_surface(self, part_id: str) -> tuple[np.ndarray, np.ndarray]:
         """Part-local triangles, including studs, and their LDraw face colors."""

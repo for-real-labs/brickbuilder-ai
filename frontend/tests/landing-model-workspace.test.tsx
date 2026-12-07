@@ -161,9 +161,12 @@ it('starts docked for a generation URL before the model finishes loading', async
 });
 
 it('shows the instructions shell before a linked model has loaded', async () => {
+  const { LocalProvidersApiService } = await import('../src/services/localProvidersApi');
+  const setup = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus');
   query.value = 'id=castle&exact=1&instructions=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockReturnValue(new Promise(() => {}));
   await act(async () => root.render(<LandingPage />));
+  expect(setup).not.toHaveBeenCalled();
   const panel = container.querySelector('[aria-label="Expanded instructions"]')!;
   expect(panel.querySelector('.instructions-step-heading')?.textContent).toContain('Building Instructions');
   expect(panel.querySelector('.instructions-navigation button:disabled')).not.toBeNull();

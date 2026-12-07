@@ -3,6 +3,8 @@
  * Based on web_lic's ld_parse.js with improvements for React integration
  */
 
+import { buildInstructionSteps, type InstructionView } from './instructionAssembly';
+
 export interface LDrawColor {
   name: string;
   color: string;
@@ -16,7 +18,8 @@ export interface LDrawPart {
   x: number;
   y: number;
   z: number;
-  matrix: number[]; // 4x4 transformation matrix as 16 elements
+  matrix: number[]; // Row-major 3x3 LDraw basis
+  inverted?: boolean;
   filename: string;
 }
 
@@ -24,6 +27,7 @@ export interface LDrawStep {
   stepNumber: number;
   parts: LDrawPart[];
   cumulativeParts: LDrawPart[]; // All parts up to this step
+  view?: InstructionView;
   buildTogether?: boolean;
   direction?: string;
 }
@@ -66,7 +70,6 @@ export const LEGO_COLORS: Record<number, LDrawColor> = {
  * Parse LDraw (.ldr) file content into a structured model with steps
  * This follows the same parsing logic as web_lic but adapted for React
  */
-const DIRECTION_PREFIX = '0 !BRICKBUILDER DIRECTION ';
 
 export class LDrawParser {
   
@@ -74,97 +77,8 @@ export class LDrawParser {
    * Parse LDR file content and return structured model with automatic step generation
    */
   static parseLDRContent(content: string, filename: string = 'model.ldr'): LDrawModel {
-    const lines = content.split('\n').map(line => line.trim()).filter(line => line.length > 0);
-    const parts: LDrawPart[] = [];
-    const steps: LDrawStep[] = [];
-    let currentStepParts: LDrawPart[] = [];
-    let buildTogether = false;
-    let direction = '';
-    let stepNumber = 1;
-    let rootSeen = false;
-    
-    for (const line of lines) {
-      if (line.startsWith('0 FILE ')) {
-        if (rootSeen || parts.length || currentStepParts.length) break;
-        rootSeen = true;
-        continue;
-      }
-      if (line.startsWith('0 STEP')) {
-        // End current step and start new one
-        if (currentStepParts.length > 0) {
-          parts.push(...currentStepParts);
-          const cumulativeParts = [...parts]; // All parts including this step
-          steps.push({
-            stepNumber,
-            parts: [...currentStepParts],
-            cumulativeParts,
-            ...(direction && { direction }),
-            ...(buildTogether && currentStepParts.length > 1 ? { buildTogether: true } : {}),
-          });
-          currentStepParts = [];
-          stepNumber++;
-        }
-        buildTogether = false;
-        direction = '';
-      } else if (line.startsWith(DIRECTION_PREFIX)) {
-        direction = line.slice(DIRECTION_PREFIX.length).slice(0, 240);
-      } else if (line === '0 !BRICKBUILDER BUILD_TOGETHER') {
-        buildTogether = true;
-      } else if (line.startsWith('1 ')) {
-        // Parse part line: 1 <color> <x> <y> <z> <a> <b> <c> <d> <e> <f> <g> <h> <i> <file>
-        const tokens = line.split(/\s+/);
-        if (tokens.length >= 15) {
-          const colorCode = parseInt(tokens[1]);
-          const x = parseFloat(tokens[2]);
-          const y = parseFloat(tokens[3]);
-          const z = parseFloat(tokens[4]);
-          
-          // Parse transformation matrix exactly as per LDraw specification
-          // LDraw format: 1 <colour> x y z a b c d e f g h i <file>
-          // The 9 values a b c d e f g h i represent a 3x3 transformation matrix:
-          // | a  b  c |
-          // | d  e  f |
-          // | g  h  i |
-          // Store these 9 values as they appear in the file for exact reconstruction
-          const matrix = [
-            parseFloat(tokens[5]),  // a
-            parseFloat(tokens[6]),  // b
-            parseFloat(tokens[7]),  // c
-            parseFloat(tokens[8]),  // d
-            parseFloat(tokens[9]),  // e
-            parseFloat(tokens[10]), // f
-            parseFloat(tokens[11]), // g
-            parseFloat(tokens[12]), // h
-            parseFloat(tokens[13])  // i
-          ];
-          
-          const partFilename = tokens.slice(14).join(' ');
-          
-          const part: LDrawPart = {
-            colorCode,
-            x, y, z,
-            matrix,
-            filename: partFilename
-          };
-          
-          currentStepParts.push(part);
-        }
-      }
-    }
-    
-    // Add final step if there are remaining parts
-    if (currentStepParts.length > 0) {
-      const cumulativeParts = [...parts, ...currentStepParts];
-      steps.push({
-        stepNumber,
-        parts: [...currentStepParts],
-        cumulativeParts,
-        ...(direction && { direction }),
-        ...(buildTogether && currentStepParts.length > 1 ? { buildTogether: true } : {}),
-      });
-      parts.push(...currentStepParts);
-    }
-    
+    const { parts, steps } = buildInstructionSteps(content);
+
     // Calculate bounding box
     const boundingBox = LDrawParser.calculateBoundingBox(parts);
     

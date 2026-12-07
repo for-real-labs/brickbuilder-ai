@@ -1214,3 +1214,18 @@ def test_validation_preserves_its_new_candidate_when_an_unchanged_section_was_mo
     with zipfile.ZipFile(io.BytesIO(rejected.value.archive)) as archive:
         assert archive.read("model.ldr").decode() == candidate
         assert "changed geometry" in json.loads(archive.read("verification.json"))["stopped"]
+
+
+@pytest.mark.parametrize("requested,expected", [(None, 1001), (900, 900)])
+def test_existing_guide_keeps_its_piece_count_unless_the_request_sets_a_limit(monkeypatch, requested, expected):
+    create, _ = start_recorder(monkeypatch)
+    source = {"id": "imported", "endpoint": "uploadLdraw", "status": "completed", "ldr_url": "geometry",
+              "user_type": "authenticated", "user_id": "another-builder"}
+    monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
+    rows = [f"1 4 0 {-24 * n} 0 1 0 0 0 1 0 0 0 1 3005.dat" for n in range(1001)]
+    model = "0 FILE main.ldr\n" + "\n0 STEP\n0 // Final insertion vector in LDraw axes: 0 1 0\n".join(rows)
+    fable.generation_storage.download_file_from_storage = AsyncMock(return_value=model.encode())
+    request = nova.PipModelCallRequest(prompt="Review the instructions", source_generation_id="imported",
+                                       max_parts=requested)
+    asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    assert create.await_args.kwargs["max_parts"] == expected

@@ -106,3 +106,12 @@
 .local-booklet-source h1 { font-size: 24px; font-weight: 700; margin: 16px 0 8px; }
 .local-booklet-source label { display: grid; gap: 6px; margin-top: 20px; font-weight: 600; }
 .local-booklet-source input { max-width: 100%; }
+
+.instructions-bench-label {
+  margin: .15rem 0 0;
+  color: #334155;
+  font-size: .9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.instructions-step-title { min-width: 0; }

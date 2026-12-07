@@ -45,12 +45,13 @@ class Measured:
 
 class AssemblyReview:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, connectors: ConnectorReview | None = None,
-                 vehicle: str | None = None):
+                 vehicle: str | None = None, *, retry_order: bool = False):
+        self._library = library
         self._material = MaterialReview(library, shapes)
         self._fits = FitFinder(library)
         self._connectors = connectors
         self._joints = JointReview(library, shapes)
-        self._sequence = SequencePlanner(shapes)
+        self._sequence = SequencePlanner(shapes, retry_order=retry_order)
         self._wheels = WheelReview(library)
         self._vehicle = vehicle  # what the request is about (see ``vehicle.vehicle_kind``)
 
@@ -111,8 +112,8 @@ class AssemblyReview:
             (report.errors if finding.error else report.warnings).append(
                 Issue("vehicle", finding.message, finding.placements))
         self._require_one_model(report)
-        if report.ok:
-            self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts)
+        if report.ok or (report.clearance_candidates and all(i.kind == "overlap" for i in report.errors)):
+            self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts, measured)
 
     def _review_material(self, build: Build, report: Report, label: Label) -> None:
         seen = {}
@@ -139,14 +140,15 @@ class AssemblyReview:
     @staticmethod
     def _review_misfits(measured: Measured, studded: set[frozenset[int]], report: Report, label: Label) -> None:
         """Parts that sit where a joint would be, and are held by nothing else, but do not fit."""
-        misfits = dict(measured.refuted)
+        misfits = {**measured.refuted, **measured.connectors.steering_misfits}
         misfits.update({(first, second): reason for first, second, reason in measured.connectors.unseated()})
         wrong = [(pair, reason) for pair, reason in sorted(misfits.items()) if frozenset(pair) not in studded]
         for (first, second), reason in wrong[:MAX_LISTED]:
+            advice = ("Align both lugs with the cup slots and check the shaft angle."
+                      if (first, second) in measured.connectors.steering_misfits else
+                      "Use the part made for it (the right tyre for the rim, the right pane for the frame) or seat it.")
             report.errors.append(Issue(
-                "fit", f"{label(first)} sits on {label(second)} but does not fit it: {reason}. Use the part made "
-                       "for it (the right tyre for the rim, the right pane for the frame) or seat it.",
-                (first, second)))
+                "fit", f"{label(first)} sits on {label(second)} but does not fit it: {reason}. {advice}", (first, second)))
         if len(wrong) > MAX_LISTED:
             report.errors.append(Issue("fit", f"{len(wrong) - MAX_LISTED} more pairs of parts sit on each other "
                                               "without fitting."))
@@ -202,8 +204,15 @@ class AssemblyReview:
                                 + " One connected model is needed for building instructions.", issue.placements)
                           for issue in separate]
 
-    def _plan(self, build: Build, boxes, contacts, fits, report: Report, label: Label, shafts=None) -> None:
+    def _plan(self, build: Build, boxes, contacts, fits, report: Report, label: Label, shafts=None, measured=None) -> None:
         try:
+            if build.guide and measured and build.guide.matches(build.placements):
+                from .guide_reach import GuideReach
+                paths = GuideReach(self._library, build.placements, measured.connectors, contacts)
+                report.plan = build.guide.replay(build, contacts, measured, paths)
+                report.notes.append(f"Supplied instructions verified: {report.plan.motions} motions in "
+                                    f"{report.plan.step_count} steps, including bench assemblies and their mounts.")
+                return
             report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts) if shafts
                            else self._sequence.plan(build, contacts, boxes, fits))
         except NoSequence as exc:
@@ -211,7 +220,8 @@ class AssemblyReview:
             more = f" and {len(exc.remaining) - 4} more" if len(exc.remaining) > 4 else ""
             where = f": {sample}{more}" if sample else ""
             report.errors.append(Issue(
-                "sequence", f"No building order adds every piece ({exc}){where}. Each piece must attach to "
+                "sequence", f"The planner could not verify a connected building order for all {len(build.placements)} pieces "
+                            f"({exc}){where}. Each piece must attach to "
                             "something already built, and must not be closed in between two pieces before it "
                             "is placed.", tuple(exc.remaining[:MAX_LISTED])))
             return

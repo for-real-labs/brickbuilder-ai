@@ -6,6 +6,7 @@
 # Modified by BrickBuilder, 2026-11-26: the structure-contract entry points (contract_check, review_structure) and
 # their imports were left out; review_inspection is unchanged.
 # Modified by BrickBuilder, 2026-11-29: inspect nearby spans and reuse measured contacts.
+# Modified by BrickBuilder, 2026-12-07: distinguish flush pin tips from failed seating.
 """Conservative structural review of curated joints, required mounts and bracing."""
 from __future__ import annotations
 
@@ -95,9 +96,9 @@ def review_inspection(inspection, *, contract=None, seating_only=False, found=No
                     overlap = min(male.length/2, along+hole.length/2)-max(-male.length/2, along-hole.length/2)
                     # A seated grip can end flush with the next beam in a stack.
                     # Its tip adds no joint there. Positive intrusion still needs a valid seat.
-                    if overlap <= 1e-6 and (i, male.feature_id) in male_spans:
+                    if overlap <= 1e-6:
                         continue
-                    if radial <= TOL and abs(male.axis.dot(hole.axis)) > .9999 and overlap >= -TOL:
+                    if radial <= TOL and abs(male.axis.dot(hole.axis)) > .9999:
                         close.append((male.feature_id, hole.feature_id))
                         if male.kind is Kind.AXLE and overlap > TOL and overlap < hole.length - TOL:
                             short_shafts.append(dict(shaft_port=male.feature_id, bore_port=hole.feature_id,

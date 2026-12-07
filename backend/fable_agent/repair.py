@@ -22,6 +22,7 @@ from .catalog import PartFinder
 from .checks import OVERLAP_TOLERANCE, colliding_pairs, hash_boxes, world_boxes
 from .kit import KIND_HEIGHT, Build, Kit, KitError, Placement
 from .ldraw import LDrawError, LDrawLibrary
+from .material import MaterialReview
 from .palette import Palette, nearest_color
 from .shape import PLATE, STUD, ShapeLibrary
 from .stock import StockedParts
@@ -60,11 +61,13 @@ class Repairs:
 
 
 class BuildRepairer:
-    def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, finder: PartFinder):
+    def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, finder: PartFinder, *,
+                 require_material: bool = False):
         self._library = library
         self._shapes = shapes
         self._palette = palette
         self._finder = finder
+        self._material = MaterialReview(library, shapes) if require_material else None
         self._plain: dict[str, str] | None = None
         self._stock = StockedParts(library, shapes, palette)
 
@@ -135,7 +138,11 @@ class BuildRepairer:
         boxes = self._boxes(build)
         protected = {part for pair in build.required_joints for part in pair}
         makes_room: dict[int, set[int]] = {}
-        for first, second in colliding_pairs(placements, boxes, hash_boxes(boxes)):
+        candidates = colliding_pairs(placements, boxes, hash_boxes(boxes))
+        if self._material and candidates:
+            confirmed = {tuple(sorted(pair)) for pair in self._material.collisions(placements)}
+            candidates = [pair for pair in candidates if pair in confirmed]
+        for first, second in candidates:
             if placements[first].allow_overlap or placements[second].allow_overlap:
                 continue
             # The later of two plain parts gives way; a shaped part never does.

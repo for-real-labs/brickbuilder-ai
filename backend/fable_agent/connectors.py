@@ -49,6 +49,9 @@ class ConnectorFindings:
 
     joints: set[tuple[int, int]] = field(default_factory=set)  # lower placement first
     technic: list[TechnicFinding] = field(default_factory=list)
+    seats: dict = field(default_factory=dict, repr=False)
+    insertion_axes: dict = field(default_factory=dict, repr=False)
+    steering_misfits: dict = field(default_factory=dict, repr=False)
     reviewed: int = 0  # placements that have a connector other than a stud
     unreviewed: int = 0  # Technic placements whose geometry is not the one their connectors were measured on
     skipped: str = ""  # why nothing was measured, when nothing was
@@ -77,6 +80,8 @@ class ConnectorFindings:
         the data's cylinders are not exact enough to prove that two of them do not mate.
         """
         pair = (min(first, second), max(first, second))
+        if pair in self.steering_misfits:
+            return self.steering_misfits[pair]
         if pair in self.joints or first not in self._features or second not in self._features:
             return None
         reasons = []
@@ -237,8 +242,9 @@ class ConnectorLibrary:
 
 
 class ConnectorReview:
-    def __init__(self, library: ConnectorLibrary):
+    def __init__(self, library: ConnectorLibrary, *, articulated_steering=False):
         self._library = library
+        self._articulated_steering = articulated_steering
 
     def review(self, placements: list[Placement]) -> ConnectorFindings:
         """Return a diagnostic on a library failure so the publication review can reject the draft."""
@@ -267,9 +273,12 @@ class ConnectorReview:
             if contact.first.kind in studs or contact.second.kind in studs:
                 continue
             a, b = contact.first_occurrence.index, contact.second_occurrence.index
-            findings.joints.add((min(a, b), max(a, b)))
+            pair = (min(a, b), max(a, b))
+            findings.joints.add(pair)
+            findings.seats.setdefault(pair, []).append((contact.first, contact.second))
             if managed(contact.first) and managed(contact.second):
                 male, shaft, receiver, hole = endpoints(contact)
+                findings.insertion_axes[pair] = (shaft.axis.x, shaft.axis.y, shaft.axis.z)
                 if shaft.kind is Kind.AXLE:  # a measured part seated on a measured axle
                     findings.shafts.setdefault(male.index, []).append((_station(hole, shaft),
                                                                         receiver.index))
@@ -278,10 +287,31 @@ class ConnectorReview:
             for axle, other, station in self._on_measured_axles(inspection):
                 findings.joints.add((min(axle, other), max(axle, other)))
                 findings.shafts.setdefault(axle, []).append((station, other))
+        if self._articulated_steering:
+            self._steering(placements, findings)
         findings.unreviewed = sum(
             1 for item in inspection.occurrences
             if canonical(item.local.code) in registry()["parts"] and definition(item.local) is None)
         return findings
+
+    @staticmethod
+    def _steering(placements, findings):
+        from .steering_fit import spindle_seated
+        # Limit this interpretation to the authored spherical nudge1 interface.
+        paired = {"32494": [], "92906": []}
+        for i, p in enumerate(placements):
+            if p.part in paired and any(getattr(f, "group", "") == "nudge1" and _authored(f)
+                                         for f in findings._features.get(i, ())):
+                paired[p.part].append(i)
+        for driver in paired["32494"]:
+            for cup in paired["92906"]:
+                result = spindle_seated(placements[driver], placements[cup])
+                pair = (min(driver, cup), max(driver, cup))
+                if result is True:
+                    findings.joints.add(pair)
+                elif result is False:
+                    findings.joints.discard(pair)
+                    findings.steering_misfits[pair] = "the ball, drive lugs or shaft miss the articulated cup seat"
 
     def _inspection(self, placements: list[Placement]):
         """``pyldraw3``'s inspection of the placements that have a connector other than a stud.
