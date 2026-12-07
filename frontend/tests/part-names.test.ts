@@ -31,3 +31,8 @@ it('never displays metadata or filenames when a description is unavailable', () 
   expect(getPartName('PARTS/3001.DAT', names)).toBe('2x4');
   expect(getPartName('toString.dat', names)).toBe('Custom part');
 });
+
+it('labels the individual bench part when the library description contains slashes', () => {
+  const name = 'Technic Cross Block 1 x 3 (Axle/Pin/Axle)';
+  expect(getPartName('32184.dat', parsePartNames('0 FILE parts/32184.dat\n0 ' + name))).toBe('Technic Cross Block 1x3 (Axle/Pin/Axle)');
+});

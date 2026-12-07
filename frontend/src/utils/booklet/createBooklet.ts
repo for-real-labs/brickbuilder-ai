@@ -1,3 +1,4 @@
+import { assemblyInstruction } from '../instructionAssembly';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import type { LDrawModel, LDrawPart } from '../ldrawParser';
@@ -186,6 +187,7 @@ export async function createBooklet({ model, content, url, names, colors, signal
   const total = 2 + pieces.length + steps.length;
   let completed = 0;
   progress(completed, total);
+  const hasAssemblies = model.steps.some(step => step.view?.attachments.length);
   const art = await createBookletIllustrations(content, model.parts.length, signal);
   try {
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, precision: 3 });
@@ -231,9 +233,13 @@ export async function createBooklet({ model, content, url, names, colors, signal
       }
       qr(pdf, stepUrl(url, index + 1), 172, y - 2, 26);
       text(pdf, 'STEP IN 3D', 185, y + 27, 7.5, true, muted, 'center');
-      if (step.buildTogether) text(pdf, 'Connect these pieces first, then attach them to the model.', 12, y + 29, 9.5, true);
+      const assemblyLabel = step.view && assemblyInstruction(step.view);
+      if (assemblyLabel) text(pdf, pdf.splitTextToSize(assemblyLabel, 150)[0], 12, y + 29, 9.5, true);
+      else if (step.buildTogether) text(pdf, 'Connect these pieces first, then attach them to the model.', 12, y + 29, 9.5, true);
       const plateY = y + 34;
-      pdf.addImage(await art.step(step.parts.length), 'JPEG', 12, plateY, plateWidth, plateHeight);
+      const picture = hasAssemblies && step.view
+        ? await art.step(step.parts.length, step.view) : await art.step(step.parts.length);
+      pdf.addImage(picture, 'JPEG', 12, plateY, plateWidth, plateHeight);
       for (const view of views) {
         const x = 12 + view.x;
         const top = plateY + view.y;

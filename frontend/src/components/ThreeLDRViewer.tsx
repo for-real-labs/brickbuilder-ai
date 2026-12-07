@@ -1,3 +1,4 @@
+import type { InstructionView } from '../utils/instructionAssembly';
 import posthog from 'posthog-js';
 import { loadGenerationCatalog } from '../utils/generationCatalog';
 import { addGenerationWalls, type TableEnclosure } from '../utils/generationEnclosure';
@@ -1386,6 +1387,7 @@ interface ThreeLDRViewerProps {
   softenEdges?: boolean;     // Whether to soften brick edge lines (default true)
   // Step-aware props for instant step navigation
   currentStepIndex?: number;  // 0-indexed, show parts up to and including this step
+  instructionView?: InstructionView;
   onInstructionPartHover?: (part: InstructionPartHover | null) => void;
   showBaseplate?: boolean;    // Whether to show baseplate with studs
   topLeftOverlay?: React.ReactNode;
@@ -1398,27 +1400,6 @@ interface ThreeLDRViewerProps {
   animateModelBuild?: boolean; // Whether to drop parts into place on load
   buildAnimationStyle?: 'drop' | 'fade';
 }
-
-// Parse step boundaries from MPD content - returns array of cumulative part counts per step
-const parseStepBoundaries = (mpdContent: string): number[] => {
-  const lines = mpdContent.split('\n');
-  const stepBoundaries: number[] = [];
-  let partCount = 0;
-  
-  for (const line of lines) {
-    const trimmed = line.trim();
-    // Stop at subfile section
-    if (trimmed.startsWith('0 FILE') && stepBoundaries.length > 0) break;
-    
-    if (trimmed.startsWith('1 ')) {
-      partCount++;
-    } else if (trimmed === '0 STEP') {
-      stepBoundaries.push(partCount); // Total parts up to this step
-    }
-  }
-  
-  return stepBoundaries;
-};
 
 export function ThreeLDRViewer({ 
   modelPath = '/test.ldr_Packed.mpd',
@@ -1440,6 +1421,7 @@ export function ThreeLDRViewer({
   onExportCaptureReady,
   softenEdges = true,
   currentStepIndex,
+  instructionView,
   onInstructionPartHover,
   showBaseplate = false,
   animateModelBuild = false,
@@ -1457,7 +1439,10 @@ export function ThreeLDRViewer({
   
   // Store mesh references for step-based visibility
   const meshesRef = useRef<THREE.Object3D[]>([]);
-  const stepBoundariesRef = useRef<number[]>([]);
+  const framedScope = useRef<InstructionView['scope'] | undefined>(undefined);
+  const instructionPartBounds = useRef(new WeakMap<THREE.Object3D, THREE.Box3>());
+  const instructionBounds = useRef<THREE.Box3 | undefined>(undefined);
+
   const stepAppearance = useRef<ReturnType<typeof createInstructionStepAppearance> | null>(null);
   // Track when meshes are ready to trigger material effect
   const [meshesReady, setMeshesReady] = useState(false);
@@ -1532,6 +1517,8 @@ export function ThreeLDRViewer({
     
     // Reset meshesReady for new model load
     setMeshesReady(false);
+    framedScope.current = undefined;
+    instructionBounds.current = undefined;
     setLoading(true);
     setError(null);
     setInstanced(false);
@@ -1686,7 +1673,7 @@ export function ThreeLDRViewer({
               if (modelContent && currentStepIndex !== undefined) {
                 // Direct children are part groups, not individual meshes
                 const partGroups = model.children.slice();
-                stepBoundariesRef.current = parseStepBoundaries(modelContent);
+
                 meshesRef.current = partGroups;
                 
                 stepAppearance.current = createInstructionStepAppearance(partGroups, new THREE.MeshStandardMaterial({
@@ -2023,7 +2010,7 @@ export function ThreeLDRViewer({
           camera.aspect = newWidth / newHeight;
           camera.updateProjectionMatrix();
           if (modelBounds && !viewAdjusted && presentation === 'room' && !generationDrops) {
-            const distance = getDioramaViewDistance(camera, modelBounds);
+            const distance = getDioramaViewDistance(camera, instructionBounds.current ?? modelBounds);
             camera.position.sub(controls.target).setLength(distance).add(controls.target);
           }
           renderer.setSize(newWidth, newHeight);
@@ -2079,32 +2066,53 @@ export function ThreeLDRViewer({
 
     const visibleCount = currentStepIndex === undefined
       ? meshesRef.current.length || 1
-      : stepBoundariesRef.current[currentStepIndex] ?? meshesRef.current.length;
+      : instructionView?.end ?? meshesRef.current.length;
     rulerGrid.visible = showRulerGrid && visibleCount > 0;
-  }, [showRulerGrid, currentStepIndex, meshesReady, loading]);
+  }, [showRulerGrid, currentStepIndex, instructionView, meshesReady, loading]);
 
   useLayoutEffect(() => {
     if (currentStepIndex === undefined || !meshesReady) return;
     const partCount = meshesRef.current.length;
-    const boundaries = stepBoundariesRef.current;
-    const visibleCount = Math.min(partCount, boundaries[currentStepIndex] ?? partCount);
-    const previousCount = Math.min(visibleCount, boundaries[currentStepIndex - 1] ?? 0);
-    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0);
+    const visibleCount = Math.min(partCount, instructionView?.end ?? partCount);
+    const previousCount = Math.min(visibleCount, instructionView?.firstAdded ?? 0);
+    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0, instructionView?.scope.start);
 
-    const { scene } = sceneRef.current;
+    const { scene, camera, controls } = sceneRef.current;
+    const scope = instructionView?.scope;
+    if (camera && controls && scope && (scope.name || instructionView.attachments.length || instructionBounds.current)) {
+      const bounds = new THREE.Box3();
+      for (const part of meshesRef.current.slice(scope.start, visibleCount)) {
+        let box = instructionPartBounds.current.get(part);
+        if (!box) {
+          box = new THREE.Box3().setFromObject(part);
+          instructionPartBounds.current.set(part, box);
+        }
+        bounds.union(box);
+      }
+      if (!bounds.isEmpty() && (scope !== framedScope.current || !instructionBounds.current?.containsBox(bounds))) {
+        const direction = camera.position.clone().sub(controls.target).normalize();
+        bounds.getCenter(controls.target);
+        const extent = bounds.getSize(new THREE.Vector3());
+        configureModelViewRange(camera, controls, Math.max(extent.x, extent.y, extent.z));
+        bounds.expandByScalar(extent.length() * .12);
+        camera.position.copy(controls.target).addScaledVector(direction, getDioramaViewDistance(camera, bounds));
+        controls.update();
+        instructionBounds.current = bounds;
+      }
+      framedScope.current = scope;
+    }
     const displayRoom = scene?.getObjectByName('display-room');
     const baseplate = scene?.getObjectByName('baseplate');
     if (displayRoom) displayRoom.visible = visibleCount > 0;
     if (baseplate) baseplate.visible = visibleCount > 0;
-  }, [currentStepIndex, meshesReady, highlightNewParts]);
+  }, [currentStepIndex, instructionView, meshesReady, highlightNewParts]);
 
   useEffect(() => {
     const { camera, renderer } = sceneRef.current;
     if (!camera || !renderer || !meshesReady || !interactionEnabled || currentStepIndex === undefined || !onInstructionPartHover) return;
     const canvas = renderer.domElement;
-    const boundaries = stepBoundariesRef.current;
-    const visibleCount = boundaries[currentStepIndex] ?? meshesRef.current.length;
-    const firstCurrentPartIndex = currentStepIndex > 0 ? boundaries[currentStepIndex - 1] ?? visibleCount : 0;
+    const visibleCount = instructionView?.end ?? meshesRef.current.length;
+    const firstCurrentPartIndex = instructionView?.firstAdded ?? 0;
     let pick: ReturnType<typeof createInstructionPartPicker> | undefined;
     let frame = 0;
     let hovered = false;
@@ -2147,7 +2155,7 @@ export function ThreeLDRViewer({
       canvas.removeEventListener('pointerleave', clearHover);
       canvas.removeEventListener('wheel', clearHover);
     };
-  }, [currentStepIndex, meshesReady, interactionEnabled, onInstructionPartHover]);
+  }, [currentStepIndex, instructionView, meshesReady, interactionEnabled, onInstructionPartHover]);
 
   // Always render without Card wrapper (simplified embedded mode)
   return (

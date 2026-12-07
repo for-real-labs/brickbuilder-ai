@@ -1230,7 +1230,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </div>}
           <div className={ldrawLanding ? 'w-full' : 'landing-page-content'}>
           <div className={`landing-page-content-inner mx-auto flex w-full flex-col items-center gap-6 ${landingModel.model ? 'max-w-6xl' : 'max-w-3xl'}`}>
-            {localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT && <LocalOpenAiSetup />}
+            {localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT && !(searchParams.get('id') && searchParams.get('instructions') === '1') && <LocalOpenAiSetup />}
             {ldrawLanding && <div className="w-full landing-fade-in landing-delay-3">
               <PetPromptGreeting mode="upload" state={petState} showPetSwitch={false} />
               <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding?.uploadTitle}</h2>

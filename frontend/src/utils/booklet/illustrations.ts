@@ -1,3 +1,4 @@
+import type { InstructionScope, InstructionView } from '../instructionAssembly';
 import * as THREE from 'three';
 import { LDrawLoader } from 'three/examples/jsm/loaders/LDrawLoader.js';
 import { LDrawConditionalLineMaterial } from 'three/examples/jsm/materials/LDrawConditionalLineMaterial.js';
@@ -44,12 +45,12 @@ export async function createBookletIllustrations(content: string, partCount: num
   const loader = new LDrawLoader().setConditionalLineMaterial(LDrawConditionalLineMaterial);
   const model = await new Promise<THREE.Group>((resolve, reject) => loader.parse(content, resolve, reject));
   let renderer: THREE.WebGLRenderer | undefined;
-  let previous: ReturnType<typeof createPreviousBricks> | undefined;
+  const contexts = new Map<InstructionScope | undefined, ReturnType<typeof createPreviousBricks>>();
   const depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const dispose = () => {
     depth.dispose();
-    previous?.dispose();
+    for (const context of contexts.values()) context.dispose();
     disposeLDrawScene(model);
     renderer?.dispose();
     renderer?.forceContextLoss();
@@ -85,15 +86,14 @@ export async function createBookletIllustrations(content: string, partCount: num
     const bounds = parts.map(part => new THREE.Box3().setFromObject(part));
     if (bounds.some(box => box.isEmpty())) throw new Error('Some pieces are missing their 3D geometry.');
     const completeBounds = bounds.reduce((box, part) => box.union(part), new THREE.Box3());
-    previous = createPreviousBricks(parts);
-    const context = previous;
     const scene = new THREE.Scene();
     const light = new THREE.DirectionalLight(0xffffff, 2.25);
     light.position.set(-5, 9, 1.5);
     const sky = new THREE.HemisphereLight(0xffffff, 0xa7b4c2, 1.8);
     scene.add(model, sky, light);
     const previousScene = new THREE.Scene();
-    previousScene.add(context.group, sky.clone(), light.clone());
+    previousScene.add(sky.clone(), light.clone());
+    let currentContext: ReturnType<typeof createPreviousBricks> | undefined;
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     const gl = renderer;
     gl.setPixelRatio(1);
@@ -160,16 +160,30 @@ export async function createBookletIllustrations(content: string, partCount: num
           model.visible = true;
         }
       },
-      async step(count: number) {
+      async step(count: number, view?: InstructionView) {
         if (visibleEnd === 0) parts.forEach(part => { part.visible = false; });
         for (let i = visibleStart; i < visibleEnd; i++) parts[i].visible = false;
-        context.includeThrough(visibleEnd);
-        visibleStart = visibleEnd;
-        visibleEnd += count;
-        for (let i = visibleStart; i < visibleEnd; i++) {
-          parts[i].visible = true;
-          progressBounds.union(bounds[i]);
+        const start = view?.scope.start ?? 0;
+        const scopeEnd = view?.scope.end ?? parts.length;
+        const key = view?.scope;
+        let context = contexts.get(key);
+        if (!context) {
+          context = createPreviousBricks(parts.slice(start, scopeEnd));
+          contexts.set(key, context);
         }
+        const previousEnd = visibleEnd;
+        visibleStart = view?.firstAdded ?? visibleEnd;
+        visibleEnd = view?.end ?? visibleStart + count;
+        if (currentContext !== context) {
+          if (currentContext) previousScene.remove(currentContext.group);
+          previousScene.add(context.group);
+          currentContext = context;
+          progressBounds.makeEmpty();
+        }
+        const firstBound = progressBounds.isEmpty() ? start : previousEnd;
+        for (let i = firstBound; i < visibleEnd; i++) progressBounds.union(bounds[i]);
+        context.includeThrough(visibleStart - start);
+        for (let i = visibleStart; i < visibleEnd; i++) parts[i].visible = true;
         // All six angles share a single canvas readback and JPEG encoding per step.
         const scale = 6;
         resize(plateWidth * scale, plateHeight * scale, '#ffffff');
@@ -177,7 +191,7 @@ export async function createBookletIllustrations(content: string, partCount: num
           const topMargin = 7;
           const bottomMargin = 2;
           draw(progressBounds, view.direction, view.x * scale, (plateHeight - view.y - view.h + bottomMargin) * scale,
-            view.w * scale, (view.h - topMargin - bottomMargin) * scale, view.name === 'Assembly' ? assemblyPaper : '#ffffff', visibleStart > 0);
+            view.w * scale, (view.h - topMargin - bottomMargin) * scale, view.name === 'Assembly' ? assemblyPaper : '#ffffff', visibleStart > start);
         }
         return image();
       },
