@@ -2,19 +2,25 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import LegoInstructionGeneratorPage from '../src/pages/LegoInstructionGeneratorPage';
 import { UploadLdrawApiService } from '../src/services/uploadLdrawApi';
 import { LDrawParser } from '../src/utils/ldrawParser';
 
 vi.mock('../src/components/ProfileMenu', () => ({ ProfileMenu: () => null }));
-vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' }, session: { access_token: 'token' } }) }));
+const access = vi.hoisted(() => ({ signedIn: true, subscribed: true, credits: 20, purchased: 0 }));
+beforeEach(() => Object.assign(access, { signedIn: true, subscribed: true, credits: 20, purchased: 0 }));
+vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({
+  user: access.signedIn ? { id: 'u' } : null, session: access.signedIn ? { access_token: 'token' } : null,
+}) }));
 vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => ({
-  account: { enabled: true, has_subscription: true, monthly_remaining: 20 }, featureAccess: 'allowed',
+  account: access.signedIn ? { enabled: true, has_subscription: access.subscribed, monthly_remaining: access.credits, apple_remaining: access.purchased } : null,
+  featureAccess: access.signedIn && access.subscribed ? 'allowed' : 'locked',
 }) }));
 function Destination() { return <p>{useLocation().search}</p>; }
 
 it('requires an explicit 20-credit submission and opens the returned instruction job', async () => {
+  Object.assign(access, { credits: 19, purchased: 1 });
   const submit = vi.spyOn(UploadLdrawApiService, 'generateInstructions').mockResolvedValue({ generation_id: 'job' });
   const host = document.createElement('div');
   const root = createRoot(host);
@@ -33,6 +39,34 @@ it('requires an explicit 20-credit submission and opens the returned instruction
     expect(submit).toHaveBeenCalledWith(file, expect.any(String), 'token', expect.any(AbortSignal));
     expect(host.textContent).toContain('?id=job&instructions=1&exact=1');
   } finally { act(() => root.unmount()); vi.restoreAllMocks(); }
+});
+
+it.each([
+  { signedIn: false, subscribed: false, credits: 0, event: 'brickbuilder:generation-subscription-required' },
+  { signedIn: true, subscribed: false, credits: 20, event: 'brickbuilder:generation-subscription-required' },
+  { signedIn: true, subscribed: true, credits: 19, event: 'brickbuilder:credits-required' },
+])('opens $event without submitting or losing the file (signed in: $signedIn)', async scenario => {
+  Object.assign(access, scenario);
+  const prompt = vi.fn();
+  window.addEventListener(scenario.event, prompt);
+  const submit = vi.spyOn(UploadLdrawApiService, 'generateInstructions');
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  try {
+    act(() => root.render(<HelmetProvider><MemoryRouter><LegoInstructionGeneratorPage /></MemoryRouter></HelmetProvider>));
+    const input = host.querySelector('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['geometry'], 'tower.ldr')] });
+    act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+    const button = [...host.querySelectorAll('button')].find(node => node.textContent?.startsWith('Generate instructions'))!;
+    await act(async () => button.click());
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('tower.ldr');
+  } finally {
+    window.removeEventListener(scenario.event, prompt);
+    act(() => root.unmount());
+    vi.restoreAllMocks();
+  }
 });
 
 it('associates each direction only with its own step, including the last step', () => {

@@ -40,6 +40,18 @@ def test_planner_reorders_the_uploaded_geometry_and_preserves_it():
         BRICK, BRICK.replace('1 4 0 0', '1 15 0 -24')]
 
 
+@pytest.mark.skipif(not (default_library_dir() / 'parts/3003.dat').is_file(), reason='Requires LDraw library')
+def test_replans_an_ldr_with_existing_steps_and_directions():
+    middle = BRICK.replace('1 4 0 0', '1 15 0 -24')
+    top = BRICK.replace('1 4 0 0', '1 1 0 -48')
+    source = '\n'.join([top, middle, '0 !BRICKBUILDER DIRECTION Start at the roof.', '0 STEP', BRICK])
+    content = normalize_ldraw_upload('tower.ldr', source.encode())
+    result, steps = generator.plan_instructions(content, 'Tower')
+    assert [line for line in result.splitlines() if line.startswith('1 ')] == [BRICK, middle, top]
+    assert [len(step) for step in steps] == [1, 1, 1]
+    assert 'Start at the roof.' not in result
+
+
 def test_caption_count_and_untrusted_text_cannot_change_geometry(monkeypatch):
     provider = AsyncMock(return_value={'output': [{'content': [{'type': 'output_text',
         'text': '{"directions":["One.\\n0 STEP"]}'}]}], 'usage': {'input_tokens': 5, 'output_tokens': 4}})

@@ -118,7 +118,7 @@ export function BillingOverlays() {
       onCancel={e => { e.preventDefault(); closeUpgrade(); }} onClose={closeUpgrade}>
       <button className="billing-close" type="button" aria-label="Close plans" onClick={closeUpgrade}><X size={20} /></button>
       <h1 id="billing-upgrade-title" className={subscriptionPrompt ? 'pr-10 text-xl font-bold text-slate-900' : 'sr-only'}>{subscriptionPrompt ? 'Subscribe to generate models' : 'Plans & credits'}</h1>
-      {subscriptionPrompt && <p className="mb-4 mt-2 text-sm text-slate-600">Choose a BrickBuilder AI plan to create or edit models with AI.</p>}
+      {subscriptionPrompt && <p className="mb-4 mt-2 text-sm text-slate-600">Choose a BrickBuilder AI plan to generate instructions or create and edit models with AI.</p>}
       {account && account.plan_key !== 'free' && <div className="billing-dialog-heading"><PetAvatar /><div><MonthlyCreditUsage account={account} /></div></div>}
       {error && (enabled || account) && <p role="alert" className="billing-error">{error}</p>}
       {!enabled && <p role="status" className="billing-launch-notice">Subscription checkout is temporarily unavailable. Please try again shortly.</p>}

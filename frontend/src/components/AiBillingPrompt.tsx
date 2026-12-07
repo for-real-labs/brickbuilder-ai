@@ -53,7 +53,7 @@ export function AiBillingPrompt() {
   return mode ? <dialog ref={dialog} aria-label="AI billing" className="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-black/40 sm:p-6"
     onCancel={event => { event.preventDefault(); finish(); }}>
     <PetChatMessage>
-      {mode === 'offer' ? <><p>You’re out of BrickBuilder credits.</p><p className="mt-2">{highest ? 'Buy additional credits to keep building on your current plan.' : paid ? 'Upgrade your plan for more monthly credits, or buy additional credits.' : 'Choose a monthly pricing plan to get more credits and keep building.'}</p></>
+      {mode === 'offer' ? <><p>You don’t have enough BrickBuilder credits for this request.</p><p className="mt-2">{highest ? 'Buy additional credits to keep building on your current plan.' : paid ? 'Upgrade your plan for more monthly credits, or buy additional credits.' : 'Choose a monthly pricing plan to get more credits and keep building.'}</p></>
         : mode === 'confirm' ? <p>You’re using your own AI billing for this generation. Your provider will charge your API account. Want to continue?</p>
           : <p>Add your API key below, then choose “My API keys” to use it for builds.</p>}
     </PetChatMessage>

@@ -63,7 +63,7 @@ it.each([
   account = {plan_key: plan as string, has_subscription: paid as boolean};
   await act(async () => root.render(<AiBillingPrompt />));
   await act(async () => window.dispatchEvent(new Event('brickbuilder:credits-required')));
-  expect(container.textContent).toContain('out of BrickBuilder credits');
+  expect(container.textContent).toContain('don’t have enough BrickBuilder credits');
   expect(container.textContent).not.toContain('API keys');
   await click(label as string);
   expect(navigate).toHaveBeenCalledWith(destination);
