@@ -217,10 +217,11 @@ def test_every_brickwith_destination_can_be_provided_to_checkout(setup, country)
 @pytest.mark.parametrize('phone', [None, '', '000000000', '+1 202 555 0100', '050 123 4567 ext 5'])
 def test_uae_requires_a_delivery_phone_before_creating_payment(setup, phone):
     _, create, _ = setup
-    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AE'}}
-    with pytest.raises(HTTPException, match='Enter a UAE phone number for delivery') as error:
+    contact = {**SHIPPING_CONTACT, 'address': {**SHIPPING_CONTACT['address'], 'country': 'AE', 'state': 'Abu Dhabi'}}
+    with pytest.raises(HTTPException) as error:
         run(uiMode='elements', shippingAddress=contact, deliveryPhone=phone)
     assert error.value.status_code == 400
+    assert error.value.detail == 'Enter a UAE phone number for delivery.'
     create.assert_not_called()
 
 
