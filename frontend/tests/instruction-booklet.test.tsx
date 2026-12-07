@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { BoxGeometry, EdgesGeometry, Group, InstancedMesh, LineSegments, Mesh } from 'three';
 import { BookletExport } from '../src/components/BookletExport';
 import { createPreviousBricks } from '../src/utils/booklet/previousBricks';
@@ -17,6 +17,12 @@ const placement = (color: number) => '1 ' + color + ' 0 0 0 1 0 0 0 1 0 0 0 1 pa
 const content = [placement(4), placement(4), '0 STEP', placement(1), '0 STEP', placement(4),
   '0 FILE pane_with frame.dat', placement(16)].join('\n');
 const model = LDrawParser.parseLDRContent(content, 'House');
+beforeAll(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
+  });
+});
 afterEach(() => { vi.clearAllMocks(); sessionStorage.clear(); });
 
 it('uses root placements, including an unterminated last step, and caches each distinct colored piece once', () => {
@@ -68,9 +74,13 @@ it('reports an estimate, prevents duplicate downloads, and re-enables export on 
     await new Promise<void>(resolve => { finish = resolve; });
   });
   try {
-    await act(async () => root.render(<BookletExport model={model} content={content} names={new Map()} colors={new Map()} generationId={id} localKey={null} embedded />));
+    await act(async () => root.render(<BookletExport model={model} content={content} ldrContent={content} names={new Map()} colors={new Map()} generationId={id} localKey={null} embedded />));
     const button = container.querySelector('button')!;
-    await act(async () => { button.click(); button.click(); });
+    const pdf = Array.from(container.querySelectorAll('dialog button')).find(button => button.textContent?.includes('PDF booklet'))!;
+    await act(async () => button.click());
+    expect(container.querySelector('dialog')?.open).toBe(true);
+    expect(mocks.create).not.toHaveBeenCalled();
+    await act(async () => { pdf.click(); pdf.click(); });
     expect(mocks.create).toHaveBeenCalledTimes(1);
     const url = new URL(mocks.create.mock.calls[0][0].url);
     expect(url.searchParams.get('id')).toBe(id);
@@ -82,9 +92,46 @@ it('reports an estimate, prevents duplicate downloads, and re-enables export on 
     expect(button.disabled).toBe(false);
     expect(document.body.textContent).toContain('Download complete');
     mocks.create.mockRejectedValueOnce(new Error('WebGL unavailable'));
-    await act(async () => button.click());
+    await act(async () => { button.click(); pdf.click(); });
     expect(document.body.querySelector('[role=alert]')?.textContent).toContain('Booklet export failed');
     expect(button.disabled).toBe(false);
     expect(JSON.stringify(mocks.capture.mock.calls)).not.toContain('k'.repeat(43));
   } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it('downloads the editable instruction source with step boundaries and original embedded definitions', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const source = '0 !BRICKBUILDER DIRECTION Add the windows.\n' + content;
+  const createUrl = vi.fn((_blob: Blob) => 'blob:instructions');
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = createUrl; static revokeObjectURL = vi.fn(); });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function(this: HTMLAnchorElement) {
+    expect(this.download).toBe('House.ldr');
+  });
+  try {
+    await act(async () => root.render(<BookletExport model={model} content="packed preview" ldrContent={source}
+      names={new Map()} colors={new Map()} generationId={null} localKey={null} embedded={false} />));
+    await act(async () => container.querySelector('button')!.click());
+    const editable = Array.from(container.querySelectorAll('dialog button')).find(button => button.textContent?.includes('Editable steps'))!;
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    await act(async () => editable.click());
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    expect(click).toHaveBeenCalledOnce();
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    const [blob] = createUrl.mock.calls[0];
+    const exported = await new Promise<string>(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(exported).toContain(source);
+    expect(LDrawParser.parseLDRContent(exported).steps.map(step => step.parts.length)).toEqual([2, 1, 1]);
+    expect(mocks.create).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+    vi.useRealTimers();
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });

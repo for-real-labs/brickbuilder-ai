@@ -513,7 +513,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, dialog'))) return;
 
       event.preventDefault();
       moveStep(event.key === 'ArrowLeft' ? -1 : 1);
@@ -581,7 +581,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     );
   }
 
-  const exportButton = model && <BookletExport model={model} content={mpdContent} names={partNames} colors={colors}
+  const exportButton = model && <BookletExport model={model} content={mpdContent} ldrContent={ldrContent} names={partNames} colors={colors}
     generationId={generationId} localKey={generationId ? null : progressKey?.slice('brickbuilder:instruction-step:local:'.length) ?? null} embedded={embedded} />;
   const partsListButton = (
     <button type="button" className="instructions-heading-button instructions-parts-toggle" aria-pressed={showPartsList} aria-controls={partsListId}
