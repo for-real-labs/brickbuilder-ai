@@ -221,7 +221,7 @@ class _Groups:
 
 
 class ModelChecker:
-    def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, *, max_parts: int = 2000,
+    def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, *, max_parts: int | None = 2000,
                  assembly: AssemblyReview | None = None, review_clearance: bool = False, connectors=None):
         self._library = library
         self._shapes = shapes
@@ -278,7 +278,7 @@ class ModelChecker:
                            round((hi[2] - lo[2]) / STUD, 1))
 
         self._check_inventory(inventory, placements, report)
-        if report.parts > self._max_parts:
+        if self._max_parts is not None and report.parts > self._max_parts:
             report.errors.append(Issue("limit", f"{report.parts} parts exceeds the limit of {self._max_parts}. "
                                                 "Simplify or use larger parts."))
         cells = self._hash(boxes)

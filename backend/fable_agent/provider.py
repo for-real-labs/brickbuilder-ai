@@ -137,6 +137,8 @@ class Budget:
         The input is the conversation so far plus ``new_input_tokens``, or only the latter when the
         caller starts each request afresh (``carried_context=False``).
         """
+        if self.limit == Decimal("Infinity"):
+            return requested
         context = (self._context_tokens if carried_context else 0) + new_input_tokens
         rate_in, rate_out, _, rate_write = rates(model or self.model, context)
         reserve = Decimal(context) * max(rate_in, rate_write) / Decimal(1_000_000)

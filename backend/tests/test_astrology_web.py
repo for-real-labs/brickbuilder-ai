@@ -52,7 +52,8 @@ def test_private_setting_and_direct_api_use_the_same_gate(monkeypatch, identity,
         admission.assert_not_called()
 
 
-def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypatch):
+@pytest.mark.parametrize(("prompt", "limit"), [("A boat", None), ("A boat under 70 pieces", 69)])
+def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypatch, prompt, limit):
     monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", ACCOUNT["user_email"])
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     create = AsyncMock(return_value="generation")
@@ -67,14 +68,14 @@ def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypa
 
     monkeypatch.setattr(astrology, "start_generation_task", start)
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
-    request = nova.NovaToBricksRequest(building_agent="astrology", prompt="A boat under 70 pieces")
+    request = nova.NovaToBricksRequest(building_agent="astrology", prompt=prompt)
     response = asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
     assert response.generation_id == "generation"
     fields = create.await_args.kwargs
     assert fields["endpoint"] == "novaToBricks"
     assert fields["model_3d"] == "astrology"
     assert fields["user_id"] == ACCOUNT["user_id"]
-    assert fields["max_parts"] == 69
+    assert fields["max_parts"] == limit
 
 
 def test_unfinished_astrology_revision_is_private(monkeypatch):

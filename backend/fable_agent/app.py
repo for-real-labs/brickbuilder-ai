@@ -67,7 +67,7 @@ class Options:
     effort: str | None = None
     budget_usd: float | None = None
     max_steps: int | None = None
-    max_parts: int = 1500
+    max_parts: int | None = 1500
     api_key: str | None = None
     method: str = "thorough"
     max_seconds: float | None = None  # stop starting model calls after this long; the best result is kept
@@ -132,7 +132,7 @@ class Workbench:
             else:
                 renderer = LeoCadRenderer(library.root)
         return cls(library, shapes, PartFinder(library, palette),
-                   ModelChecker(library, shapes, palette, max_parts=int(settings.get("max_parts", 1500)),
+                   ModelChecker(library, shapes, palette, max_parts=settings.get("max_parts", 1500),
                                 assembly=assembly, review_clearance=bool(settings.get("pip_recovery")),
                                 connectors=connectors),
                    runner or SubprocessScriptRunner(kit_settings),

@@ -1,6 +1,8 @@
 """Recognize explicit total-piece budgets without a classifier/model call."""
 import re
 
+from .building_agents import IN_PROCESS_AGENTS
+
 _WORDS = {
     'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
     'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11,
@@ -67,3 +69,19 @@ def prompt_parts_limit(prompt: str | None) -> int | None:
                 raise ValueError('The requested piece limit must allow between 1 and 100,000 pieces.')
             limits.append(count)
     return tighter_parts_limit(*limits)
+
+
+def saved_parts_limit(generation: dict | None) -> int | None:
+    if generation is None:
+        return None
+    limit = generation.get("max_parts")
+    if limit != 1000 or generation.get("max_parts_configured"):
+        return limit
+
+    # Older in-process agents saved their fallback as if the customer had chosen it.
+    if generation.get("model_used_3d") not in IN_PROCESS_AGENTS:
+        return limit
+    try:
+        return limit if prompt_parts_limit(generation.get("prompt")) == limit else None
+    except ValueError:
+        return None

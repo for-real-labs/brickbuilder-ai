@@ -125,6 +125,16 @@ def test_the_part_limit_and_empty_builds_are_errors(tmp_path):
     assert "limit" in kinds(world.checker.check(kit.build).errors)
 
 
+def test_unlimited_builds_over_one_thousand_parts_pass_the_part_count_check(tmp_path):
+    world = World(tmp_path, max_parts=None)
+    kit = world.kit()
+    for z in range(31):
+        kit.fill([(x, z) for x in range(33)], 0, 4, kind="tile")
+    report = world.checker.check(kit.build)
+    assert report.parts > 1000
+    assert "limit" not in kinds(report.errors)
+
+
 def test_free_rotations_are_reported_as_unchecked_rather_than_passed(tmp_path):
     world = World(tmp_path)
     kit = world.kit()

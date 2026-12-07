@@ -9,6 +9,7 @@ from ..utils.pip_drafts import (VALIDATION_FAILED, draft_credit_refunded, is_pip
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.building_agents import in_process_agent
+from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
 
@@ -131,7 +132,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
 
         # Build response based on status
         response = GetGenerationResponse(
-            max_parts=generation.get("max_parts"),
+            max_parts=saved_parts_limit(generation),
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),
             previous_completed_generation_id=previous_id,

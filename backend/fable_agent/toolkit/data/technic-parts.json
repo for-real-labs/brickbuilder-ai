@@ -2634,6 +2634,43 @@
       "evidence": "Installed LDraw geometry and authored connhole/axleHole frames; checked for nominal pitch and bore depth. See docs/reports/technic-structure-readiness.md.",
       "geometry_points_sha256": "1a1e419268e966153edfa6dd9f6d8b5c117df01ccd430f444fa3e4e9f821ddf6"
     },
+    "60485": {
+      "description": "Technic Axle 9",
+      "bounds": {
+        "min": [
+          -90.0,
+          -6.0,
+          -6.0
+        ],
+        "max": [
+          90.0,
+          6.0,
+          6.0
+        ]
+      },
+      "geometry_sha256": "324f20e91f2647727998f2e2eb4b81eaac9473daa6f2bb1dd096972fe8de03b9",
+      "ports": [
+        {
+          "id": "shaft",
+          "kind": "axle",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "length": 180,
+          "friction": false
+        }
+      ],
+      "role": "shaft",
+      "evidence": "Official LDraw 60485 axle primitive spans 180 LDU on X. Seating verified in a 6536 cross block.",
+      "geometry_points_sha256": "279f9a6036bcad7ab8c156b0129bca18218fa160757082b68b259513bfbe9541"
+    },
     "3737": {
       "description": "Technic Axle 10",
       "bounds": {

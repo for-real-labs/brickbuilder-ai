@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 # Copy model data only. Orders, publication, job state, usage and notifications
 # belong to their original revisions.
 SNAPSHOT_COLUMNS = (
-    "prompt", "name", "example_edit_prompt", "detail_level", "max_parts", "mode",
+    "prompt", "name", "example_edit_prompt", "detail_level", "max_parts", "max_parts_configured", "mode",
     "input_type", "input_format", "entry_page", "model_used_image", "model_used_3d",
     "nova_build_mode", "has_parts_inventory", "brick_count", "reference_images",
     "ldr_url", "mpd_url", "parts_list_csv_url", "glb_url", "external_glb_url",

@@ -8,6 +8,10 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-07 | Pip agent | [Remove the default Sol spending cap](2026-12-07-pip-agent-sol-spending-limit.md) |
+| 2026-12-07 | Pip agent | [Optional part limit and nine-stud axle seats](2026-12-07-pip-agent-optional-part-limit-and-cable-seats.md) |
+| 2026-12-07 | Fable | [Optional part limit](2026-12-07-fable-optional-part-limit.md) |
+| 2026-12-07 | Astrology | [Optional part limit](2026-12-07-astrology-optional-part-limit.md) |
 | 2026-12-07 | Pip agent | [Check supplied bench instructions and an articulated steering joint](2026-12-07-pip-agent-authored-instructions.md) |
 | 2026-12-07 | Pip agent | [Measure part surfaces before trimming a build](2026-12-07-pip-agent-part-clearance.md) |
 | 2026-12-07 | Fable Thorough v2 · GPT-6.2 Sol | [Measure shared axle bushes and tyre bores](2026-12-07-fable-thorough-v2-gpt-6.2-sol-bush-and-tyre-clearance.md) |

@@ -15,7 +15,7 @@ from pydantic import AliasChoices, Field, PrivateAttr, field_validator, model_va
 
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.parts_limit import enforce_parts_limit
-from ..utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit, PARTS_BUDGET_GUIDANCE
+from ..utils.prompt_parts_limit import prompt_parts_limit, saved_parts_limit, tighter_parts_limit, PARTS_BUDGET_GUIDANCE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.basic_parts_inventory import basic_inventory, validate_inventory_model
 from ..utils.saved_parts_inventory import save_inventory
@@ -666,8 +666,7 @@ async def _load_edit_source(request: LlmToBricksRequest, auth_info: dict) -> Non
         raise HTTPException(status_code=404, detail="Generation not found")
     if generation.get('endpoint') in ALL_PARTS_AGENT_ENDPOINTS:
         raise HTTPException(409, 'This model uses All parts mode. Keep that mode when editing it.')
-    if generation.get('max_parts') is not None:
-        request.max_parts = tighter_parts_limit(request.max_parts, generation['max_parts'])
+    request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(generation))
     # Completed voxel geometry is public and edits save a copy under the caller.
     if generation.get("status") != "completed":
         require_generation_access(generation, auth_info)

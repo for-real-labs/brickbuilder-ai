@@ -127,7 +127,7 @@ def test_all_parts_starts_fable_with_existing_billing_and_ownership(monkeypatch)
 
     request = nova.NovaToBricksRequest(building_agent="fable-lean-claude-fable-5-2", prompt="A boat")
     asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
-    assert create.await_args.kwargs["max_parts"] == 1000  # the default ceiling
+    assert create.await_args.kwargs["max_parts"] is None
 
 
 @pytest.mark.parametrize(("change", "status"), [
@@ -1118,7 +1118,14 @@ def test_pip_run_budget_and_validation_recipe_query(monkeypatch, script, validat
     findings = "Repair the draft.\n- floating: #3 feather"
 
     def start_build(prompt, run_dir, options, **kwargs):
-        assert options.budget_usd == 0.40
+        from decimal import Decimal
+        from fable_agent.provider import Budget
+
+        resolved = options.resolved(options.method)
+        budget = Budget(resolved.budget_usd, resolved.model)
+        budget.charge(Decimal("3"), {"kind": "prior model calls"})
+        assert budget.output_allowance(100_000, 8192) == 8192
+        assert budget.spent == Decimal("3")
         assert options.recipe_query == (findings if validation else None)
         assert options.verify_edit == bool(script and not validation)
         raise ValueError("stop before any model call")
@@ -1216,8 +1223,8 @@ def test_validation_preserves_its_new_candidate_when_an_unchanged_section_was_mo
         assert "changed geometry" in json.loads(archive.read("verification.json"))["stopped"]
 
 
-@pytest.mark.parametrize("requested,expected", [(None, 1001), (900, 900)])
-def test_existing_guide_keeps_its_piece_count_unless_the_request_sets_a_limit(monkeypatch, requested, expected):
+@pytest.mark.parametrize("requested,expected", [(None, None), (900, 900)])
+def test_existing_guide_only_has_a_piece_limit_if_the_request_sets_one(monkeypatch, requested, expected):
     create, _ = start_recorder(monkeypatch)
     source = {"id": "imported", "endpoint": "uploadLdraw", "status": "completed", "ldr_url": "geometry",
               "user_type": "authenticated", "user_id": "another-builder"}
@@ -1229,3 +1236,22 @@ def test_existing_guide_keeps_its_piece_count_unless_the_request_sets_a_limit(mo
                                        max_parts=requested)
     asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
     assert create.await_args.kwargs["max_parts"] == expected
+
+
+@pytest.mark.parametrize(("settings", "requested", "expected"), [
+    ({}, None, None),
+    ({}, 1250, 1250),
+    ({"max_parts_configured": True}, None, 1000),
+    ({"prompt": "Use at most 1000 pieces"}, None, 1000),
+    ({"max_parts": 800}, None, 800),
+])
+def test_pip_edits_only_inherit_requested_limits(monkeypatch, settings, requested, expected):
+    create, _ = start_recorder(monkeypatch)
+    source = {"id": "old", "status": "completed", "endpoint": "pipModelCall",
+              "model_used_3d": PIP_AGENT, "user_id": ACCOUNT["user_id"],
+              "user_type": "authenticated", "max_parts": 1000, **settings}
+    monkeypatch.setattr(nova, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
+    monkeypatch.setattr(fable, "_source_design", AsyncMock(return_value=fable.Design(CABIN, ())))
+    request = nova.PipModelCallRequest(prompt="Add a roof", source_generation_id="old", max_parts=requested)
+    asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    assert request.max_parts == create.await_args.kwargs["max_parts"] == expected
