@@ -121,7 +121,8 @@ class Workbench:
                                    inventory_csv=settings.get("inventory_csv"))
         # Whether the publication rules apply is fixed when the session starts, like repair.
         connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
-        assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors),
+        pip_checks = bool(settings.get("pip_recovery"))
+        assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors, articulated_steering=pip_checks),
                                    vehicle=settings.get("vehicle"), retry_order=bool(settings.get("pip_recovery")))
                     if connectors else None)
         if renderer is None:
@@ -251,6 +252,12 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if settings["examples"]:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key)
         _add_examples(session, budget, query, on_event, finder)
+    if settings.get("pip_recovery") and edit_source:
+        from .authored_guide import has_routes
+        if has_routes(edit_source):
+            from src.utils.pip_source_model import flat_view
+            session.path("source-instructions.mpd").write_text(edit_source, encoding="utf-8")
+            edit_source = flat_view(edit_source)
     agent = _agent(options, session, client, bench, on_event, budget)
     if options.verify_edit and edit_source:
         session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
@@ -345,7 +352,8 @@ def _add_recipes(session: Session, request: str, key: str | None, budget: Budget
         return
     model = session.path(MODEL_FILE)
     if not source and model.is_file():
-        source = model.read_text(encoding="utf-8")
+        from src.utils.pip_source_model import flat_view
+        source = flat_view(model.read_text(encoding="utf-8"))
     names, engine, tokens = recipe_search(request, source or "", key, remaining=budget.remaining,
                                           model_name=settings.get("recipe_model_name", ""))
     cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000

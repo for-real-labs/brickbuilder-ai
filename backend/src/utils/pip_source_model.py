@@ -1,7 +1,9 @@
 """Import saved LDraw placements into a Pip build script, including nested submodels."""
 import re
+from dataclasses import replace
 
 import numpy as np
+from fable_agent.authored_guide import AuthoredGuide, Operation, has_routes, motion_rows
 from fable_agent.examples.importer import MAX_FILE_BYTES, read_file
 from fable_agent.kit import Build, Placement
 from fable_agent.sandbox import MAX_SCRIPT_BYTES
@@ -39,12 +41,23 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
     if not model:
         raise ValueError("The saved model is too large or empty.")
     build = Build()
-    visited = 0
+    visited = scopes = 0
+    rows = motion_rows(text) if has_routes(text) else {}
+    if rows and (any(len(rows[key]) != len(section.lines) for key, section in model.sections.items())
+                 or re.search(r"^[ \t]*([2-5]\s+|0\s+!COLOUR\s+)", text, re.MULTILINE | re.IGNORECASE)):
+        raise ValueError("The supplied guide must contain only standard library parts and submodels.")
+    operations = []
     modules = _flat_modules(text) if len(model.sections) == 1 and "0 // " in text else {}
 
-    def walk(section, offset, rotation, inherited_color):
-        nonlocal visited
-        for color, position, matrix, name in model.sections[section].lines:
+    def walk(section, offset, rotation, inherited_color, ancestry=()):
+        nonlocal visited, scopes
+        if section in ancestry or len(ancestry) >= 64:
+            raise ValueError("The saved model has recursive or overly nested submodels.")
+        scope = scopes
+        scopes += 1
+        for index, (color, position, matrix, name) in enumerate(model.sections[section].lines):
+            start = len(build.placements)
+            child = None
             visited += 1
             if visited > max_parts * 8 or len(build.placements) >= max_parts:
                 raise ValueError("The saved model is too large for Pip to edit.")
@@ -54,23 +67,38 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
                 raise ValueError("The saved model has an invalid placement.")
             color = inherited_color if color == 16 else color
             if name.endswith(".dat"):
-                if instruction_upload and name in model.sections:
+                if (instruction_upload or rows) and name in model.sections:
                     raise ValueError("Export the model using standard library parts. Embedded custom parts are unsupported.")
                 module = modules.get(len(build.placements), build.placements[-1].module if build.placements else "model")
                 build.placements.append(Placement(normalize_part_id(name), color, tuple(position), tuple(matrix.flat), module))
             elif name in model.sections:
-                walk(name, position, matrix, color)
+                child = walk(name, position, matrix, color, (*ancestry, section))
             else:
                 raise ValueError("A submodel is missing from the saved model.")
+
+            if rows:
+                if not np.allclose(matrix.T @ matrix, np.eye(3), atol=0.002, rtol=0):
+                    raise ValueError("The supplied guide contains a scaled or sheared placement.")
+                motion = rows[section][index]
+                # Vectors in the file are expressed in the local axes of the assembly.
+                motion = replace(motion, direction=tuple(rotation @ motion.direction) if motion.direction else None,
+                                 approach=tuple(rotation @ motion.approach) if motion.approach else None)
+                members = tuple(range(start, len(build.placements)))
+                if not members:
+                    raise ValueError("A guide assembly has no physical parts.")
+                operations.append(Operation(scope, model.sections[section].name, motion, members, child))
+        return scope
 
     walk(model.first, np.zeros(3), np.eye(3), 16)
     if not build.placements:
         raise ValueError("The model contains no physical parts.")
+    if rows:
+        build.guide = AuthoredGuide(text, operations, tuple(build.placements))
     return build
 
 
 def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
-    """Return the editable script and the original flattened geometry for edit review."""
+    """Return an editable script plus its routed guide or flat edit geometry."""
     build = read_source_build(normalize_ldraw_upload("model.ldr", content), max_parts)
     lines, geometry = [], []
     module = "model"
@@ -87,4 +115,16 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
     script = "\n".join(lines)
     if not script or len(script.encode()) > MAX_SCRIPT_BYTES:
         raise ValueError("Pip could not import this model within its build limits.")
-    return script, "\n".join(geometry)
+    return script, build.guide.text if build.guide else "\n".join(geometry)
+
+
+def flat_view(text: str) -> str:
+    """Existing image and edit-comparison consumers read physical world-space rows."""
+    if not has_routes(text):
+        return text
+    from fable_agent.kit import MAX_PLACEMENTS
+    build = read_source_build(text, MAX_PLACEMENTS)
+    return "\n".join(
+        "1 {} {} {}.dat".format(p.color, " ".join(format(v, ".12g") for v in (*p.position, *p.matrix)), p.part)
+        for p in build.placements
+    )

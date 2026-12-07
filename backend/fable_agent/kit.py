@@ -15,12 +15,17 @@ import difflib
 import math
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from .catalog import PartFinder
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import RESERVED_COLORS, Palette, nearest_color
 from .seats import seat
 from .shape import PLATE, STUD, PartShape, ShapeLibrary
+
+if TYPE_CHECKING:
+    from .authored_guide import AuthoredGuide
+
 
 MAX_PLACEMENTS = 6000
 MAX_FILL_CELLS = 40_000
@@ -51,6 +56,7 @@ class Build:
     placements: list[Placement] = field(default_factory=list)
     links: list[tuple[int, int, str]] = field(default_factory=list)  # declared connections
     required_joints: set[tuple[int, int]] = field(default_factory=set)  # must be measured after repair
+    guide: AuthoredGuide | None = field(default=None, repr=False, compare=False)
 
 
 def yaw_matrix(degrees: float) -> Matrix:
@@ -496,6 +502,8 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
     sub-assembly that is built before it goes on the model is marked for the viewer. Without one
     the script's own ``step()`` calls are used, or bands of height when it made none.
     """
+    if plan is not None and getattr(plan, "source", ""):
+        return plan.source
     safe_title = " ".join(re.sub(r"[^\w .,'()&+-]", " ", title).split())[:80] or "BrickBuilder model"
     lines = [f"0 {safe_title}", "0 Name: model.ldr", "0 Author: BrickBuilder Fable agent",
              "0 !LDRAW_ORG Unofficial_Model", ""]

@@ -31,9 +31,13 @@ class Plan:
     steps: tuple[int, ...]  # the step each entry of ``order`` belongs to, counting from 1
     together: frozenset[int]  # positions in ``order`` where a small sub-assembly starts
 
+    source: str = ""  # a verified hierarchy that must be exported with its instructions
+    source_steps: int = 0
+    motions: int = 0
+
     @property
     def step_count(self) -> int:
-        return self.steps[-1] if self.steps else 0
+        return self.source_steps or (self.steps[-1] if self.steps else 0)
 
 
 class NoSequence(ValueError):

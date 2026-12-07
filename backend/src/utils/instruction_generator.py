@@ -4,6 +4,7 @@ import json
 import httpx
 import numpy as np
 from fable_agent.app import Workbench
+from fable_agent.authored_guide import has_routes
 from fable_agent.kit import to_ldraw
 
 from .generation_budget import GenerationBudget, input_token_bound
@@ -16,18 +17,22 @@ MODEL = "gpt-6.1-sol"
 
 
 def plan_instructions(model, title):
-    build = read_source_build(model, MAX_PARTS, instruction_upload=True)
+    supplied = has_routes(model)
+    limit = 1500 if supplied else MAX_PARTS
+    build = read_source_build(model, limit, instruction_upload=True)
     for part in build.placements:
         matrix = np.reshape(part.matrix, (3, 3))
         if max(map(abs, part.position)) > 1e6 or not np.allclose(matrix.T @ matrix, np.eye(3), atol=0.01):
             raise ValueError("Use standard, unscaled LEGO parts in your model.")
     bench = Workbench.open({"assembly_rules": True, "open_palette": True,
-                            "software_rendering": True, "max_parts": MAX_PARTS})
+                            "software_rendering": True, "max_parts": limit, "pip_recovery": supplied})
     report = bench.checker.check(build)
     if not report.ok or not report.plan:
         reason = report.errors[0].message if report.errors else "No connected building order was found."
         raise ValueError(f"Pip could not verify these instructions. {reason}")
     plan = report.plan
+    if plan.source:
+        return plan.source, None  # the checked MPD already carries the instructions for each scope
     groups = [[] for _ in range(plan.step_count)]
     for position, (index, step) in enumerate(zip(plan.order, plan.steps)):
         part = build.placements[index]

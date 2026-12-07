@@ -43,7 +43,7 @@ from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
                                validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
-from ..utils.pip_source_model import import_source
+from ..utils.pip_source_model import flat_view, has_routes, import_source, read_source_build
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import tighter_parts_limit
@@ -252,7 +252,7 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
         evidence = review.get("evidence") if isinstance(review, dict) else None
         geometry = None
         if source.get("model_used_3d") in PIP_AGENTS and source.get("ldr_url"):
-            # Pip exports flat LDraw. Use the visible revision even if its stored script now repairs differently.
+            # Use the visible revision and its instructions even if the script now repairs differently.
             content = await generation_storage.download_file_from_storage(source["ldr_url"])
             geometry = content.decode("utf-8")
         return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
@@ -329,7 +329,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                 if validation:
                     if not report["ok"]:
                         raise ValueError("The repaired model failed its physical checks.")
-                    validate_preserved_sections(edit_source or "", model, validation_sections)
+                    validate_preserved_sections(flat_view(edit_source or ""), flat_view(model), validation_sections)
             except ValueError as exc:
                 # Keep the model this run produced, even if it cannot replace the original as a verified build.
                 report.update(passed=False, stopped=str(exc))
@@ -430,7 +430,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             await generation_storage.store_images(generation_id, original_image_url=image,
                                                   processed_image_url=image)
         await generation_storage.store_model_file(generation_id, built.ldraw, "ldr", raise_on_error=True)
-        await generation_storage.store_parts_list_csv(generation_id, built.ldraw, raise_on_error=True,
+        parts_ldraw = flat_view(built.ldraw) if agent_id in PIP_AGENTS else built.ldraw
+        await generation_storage.store_parts_list_csv(generation_id, parts_ldraw, raise_on_error=True,
                                                       supplier_parts=agent_id in PIP_AGENTS)
         if built.preview:
             await generation_storage.store_preview_image(generation_id, built.preview)
@@ -583,8 +584,15 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
             raise HTTPException(400, "I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional "
                                 "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Fable is temporarily unavailable.")
-    request.max_parts = (tighter_parts_limit(request.max_parts, source.get("max_parts") if source else None)
-                         or DEFAULT_PARTS)
+    limit = tighter_parts_limit(request.max_parts, source.get("max_parts") if source else None)
+    if limit is None and design and design.source_ldraw and has_routes(design.source_ldraw):
+        # An imported guide can already exceed the default for a new model.
+        try:
+            original = await asyncio.to_thread(read_source_build, design.source_ldraw, MAX_PARTS)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        limit = max(DEFAULT_PARTS, len(original.placements))
+    request.max_parts = limit or DEFAULT_PARTS
     if request.max_parts > MAX_PARTS:
         raise HTTPException(422, "Fable supports a maximum of 5,000 pieces.")
     references = await prepare_reference_photos(request.image_inputs)

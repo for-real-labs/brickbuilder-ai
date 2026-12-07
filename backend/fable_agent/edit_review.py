@@ -6,7 +6,8 @@ from pathlib import Path
 
 def placements(model: Path) -> Counter:
     result = Counter()
-    for line in model.read_text(encoding="utf-8").splitlines():
+    from src.utils.pip_source_model import flat_view
+    for line in flat_view(model.read_text(encoding="utf-8")).splitlines():
         fields = line.split()
         if fields[:1] == ["1"]:
             transform = tuple(round(float(value), 4) for value in fields[2:14])

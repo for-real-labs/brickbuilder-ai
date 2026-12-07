@@ -69,6 +69,8 @@ class Report:
                                    "cleared": self.clearance_candidates - self.clearance_unresolved,
                                    "unresolved": self.clearance_unresolved}} if self.clearance_candidates else {}),
             **({"instruction_steps": self.plan.step_count} if self.plan else {}),
+            **({"instruction_source": "supplied", "instruction_motions": self.plan.motions}
+               if self.plan and self.plan.source else {}),
         }
 
     def to_text(self, color_names: dict[int, str] | None = None) -> str:
@@ -306,9 +308,10 @@ class ModelChecker:
             if free_rotation:
                 report.notes.append(f"{len(free_rotation)} placements use a free rotation; only the solid plastic "
                                     "of plain bricks, plates and tiles is checked on them.")
+            limits = ("Strength and balance are not verified." if report.plan and report.plan.source else
+                      "Strength, balance and insertion clearance are not verified.")
             report.notes.append("Checks cover overlaps, solid plastic, stud connections, connector fit, Technic "
-                                "seating, declared joints and the building order. Strength, balance and insertion "
-                                "clearance are not verified.")
+                                f"seating, declared joints and the building order. {limits}")
             return report
         if free_rotation:
             report.notes.append(f"{len(free_rotation)} placements use a free rotation; their overlaps were not "

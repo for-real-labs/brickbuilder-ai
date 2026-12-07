@@ -64,8 +64,8 @@ def clipped_columns(triangles, x, y):
 
 
 @njit(cache=True)
-def _depth_order(first, second, second_normal):
-    """Signs of height differences where the two projected triangle interiors overlap."""
+def depth_interval(first, second, second_normal, edge_play=0.0):
+    """Range of first minus second depth over their common projected interior."""
     polygon = np.empty((9, 3))
     dest = np.empty_like(polygon)
     polygon[:3] = first
@@ -90,7 +90,7 @@ def _depth_order(first, second, second_normal):
                 count += 1
             prev, old = point, new
         if count < 3:
-            return 0
+            return np.inf, -np.inf
         polygon, dest = dest, polygon
         n = count
     # Contact on an edge or point alone cannot obstruct a volume.
@@ -101,15 +101,25 @@ def _depth_order(first, second, second_normal):
             polygon[i + 1, 0] - origin[0]
         )
     if abs(area) <= 1e-10:
-        return 0
-    evidence = 0
+        return np.inf, -np.inf
+    if edge_play > 0:
+        # Near-tangent faceted surfaces can share a hairline strip. Measure its
+        # width perpendicular to every polygon edge, independently of area.
+        for i in range(n):
+            dx = polygon[i, 0] - polygon[i-1, 0]
+            dy = polygon[i, 1] - polygon[i-1, 1]
+            length = np.hypot(dx, dy)
+            if length > 1e-9:
+                width = 0.0
+                for j in range(n):
+                    width = max(width, abs(dx*(polygon[j,1]-polygon[i,1])-dy*(polygon[j,0]-polygon[i,0])))
+                if width <= edge_play * length:
+                    return np.inf, -np.inf
+    low, high = np.inf, -np.inf
     for i in range(n):
         gap = np.dot(polygon[i] - second[0], second_normal) / second_normal[2]
-        if gap > FACE_PRECISION:
-            evidence |= 1
-        if gap < -FACE_PRECISION:
-            evidence |= 2
-    return evidence
+        low, high = min(low, gap), max(high, gap)
+    return low, high
 
 
 @njit(cache=True)
@@ -132,7 +142,11 @@ def _ordered(a, a_lo, a_hi, b, b_lo, b_hi, normals):
                 continue
             if evidence == 2 and a_hi[i, 2] <= b_lo[j, 2]:
                 continue
-            evidence |= _depth_order(first, second, normals[j])
+            low, high = depth_interval(first, second, normals[j])
+            if high > FACE_PRECISION:
+                evidence |= 1
+            if low < -FACE_PRECISION:
+                evidence |= 2
             if evidence == 3:
                 return False
     return True

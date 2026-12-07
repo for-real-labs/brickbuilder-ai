@@ -102,3 +102,23 @@ def test_provider_failure_marks_job_failed_for_refund_without_publishing(monkeyp
     asyncio.run(endpoint._generate('id', STACK, 'Stack', 'test-key', AsyncMock(), AsyncMock()))
     storage.record_failure.assert_awaited_once()
     storage.store_model_file.assert_not_awaited()
+
+
+def test_a_verified_bench_guide_keeps_its_text_and_expands_the_parts_list(monkeypatch):
+    source = '\n'.join([
+        '0 FILE build.ldr', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 bench.ldr', '0 STEP',
+        '0 // Final insertion vector in LDraw axes: 0 1 0',
+        '1 15 0 -24 0 1 0 0 0 1 0 0 0 1 bench.ldr', '0 FILE bench.ldr',
+        '1 16 0 0 0 1 0 0 0 1 0 0 0 1 3003.dat', '',
+    ])
+    storage = AsyncMock()
+    writer = AsyncMock(side_effect=AssertionError('A supplied guide already has its directions'))
+    monkeypatch.setattr(endpoint, 'plan_instructions', lambda content, title: (content, None))
+    monkeypatch.setattr(endpoint, 'generation_storage', storage)
+    monkeypatch.setattr(endpoint, 'describe_steps', writer)
+    assert asyncio.run(endpoint._generate('job', source, 'Bench', None, AsyncMock(), AsyncMock())) is None
+    writer.assert_not_awaited()
+    storage.store_model_file.assert_awaited_once_with('job', source, 'ldr', raise_on_error=True)
+    listing = storage.store_parts_list_csv.await_args.args[1]
+    assert [line.split()[1:5] for line in listing.splitlines()] == [['4', '0', '0', '0'], ['15', '0', '-24', '0']]
+    assert listing.count('3003.dat') == 2
