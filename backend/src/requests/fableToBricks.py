@@ -43,10 +43,10 @@ from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
                                validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_pip_draft, read_pip_draft
-from ..utils.pip_source_model import flat_view, has_routes, import_source, read_source_build
+from ..utils.pip_source_model import flat_view, import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
-from ..utils.prompt_parts_limit import tighter_parts_limit
+from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
 from ..utils.reference_photos import prepare_reference_photos
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.storage_upload import upload_artifact
@@ -59,7 +59,6 @@ DESIGN_FILE = "fable-design.json"
 # download serves both.
 DRAFT_FILES = (DRAFT_MODEL, "parts.csv", "verification.json", "README.txt")
 MAX_PARTS = 5000
-DEFAULT_PARTS = 1000
 # Builds are long and each holds a worker thread, so they get their own small pool: a rush of
 # Fable requests waits its turn instead of starving the rest of the API, and is refused past that.
 MAX_BUILDS = max(1, int(os.getenv("FABLE_MAX_CONCURRENT_BUILDS", "3")))
@@ -273,7 +272,7 @@ def _pip_route(agent_id, variant, request):
     return mode
 
 
-def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[bytes] | None, script: str | None,
+def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: list[bytes] | None, script: str | None,
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
@@ -304,7 +303,7 @@ def _run(prompt: str, variant: FableVariant, max_parts: int, references: list[by
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           recipe_query=prompt if validation else None, validation_sections=validation_sections,
-                          budget_usd=0.40 if pip_run and variant.model == SOL and not pip_routing else None,
+                          budget_usd=float("inf") if pip_run and variant.model == SOL and not pip_routing else None,
                           jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
                           pip_routing=pip_routing, recipe_model_name=recipe_model_name)
@@ -584,16 +583,8 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
             raise HTTPException(400, "I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional "
                                 "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Fable is temporarily unavailable.")
-    limit = tighter_parts_limit(request.max_parts, source.get("max_parts") if source else None)
-    if limit is None and design and design.source_ldraw and has_routes(design.source_ldraw):
-        # An imported guide can already exceed the default for a new model.
-        try:
-            original = await asyncio.to_thread(read_source_build, design.source_ldraw, MAX_PARTS)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from None
-        limit = max(DEFAULT_PARTS, len(original.placements))
-    request.max_parts = limit or DEFAULT_PARTS
-    if request.max_parts > MAX_PARTS:
+    request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(source))
+    if request.max_parts is not None and request.max_parts > MAX_PARTS:
         raise HTTPException(422, "Fable supports a maximum of 5,000 pieces.")
     references = await prepare_reference_photos(request.image_inputs)
     # Every All parts engine uses the same admission, credit policy and viewer.

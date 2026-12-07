@@ -13,6 +13,7 @@ from ..examples.retrieval import JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailabl
 
 RECIPE_GUIDANCE = ("Before placing parts, check the suggested recipes. If one addresses the construction "
                    "problem, use it to test one complete connection before repeating it.")
+CABLE_SPLICE = "cable splice recipe"
 PINNED_HANGER = "pinned hanger recipe"
 DIORAMA_ATTACHMENTS = "attached diorama details recipe"
 DIORAMA_FIGURES = "sculpted diorama figures recipe"
@@ -23,6 +24,8 @@ _DIORAMA_DESIGN = re.compile(r"\b(?:build|create|design|detailed|more detail|add
 MIN_RELEVANCE = 0.35  # System One relevance score, calibrated on bridge repair and unrelated edits.
 
 _BRIDGE = re.compile(r"\b(?:bridges?|viaducts?|suspension cables?)\b", re.I)
+_CABLE = re.compile(r"\bcabl(?:es?|ing)\b", re.I)
+_CABLE_ALIGNMENT = re.compile(r"\b(?:straight\w*|continuit\w*|continuous|collinear|overlap\w*)\b", re.I)
 _MEMBER = re.compile(r"\b(?:cabl(?:es?|ing)|hangers?|suspenders?|rods?|wires?|verticals?)\b", re.I)
 _FIT = re.compile(r"\b(?:loos\w*|dangl\w*|float\w*|reach\w*|meet\w*|touch\w*|(?:too|fall|stop) short|stick\w*|attach\w*|"
                   r"(?:dis)?connect\w*|fasten\w*|pin(?:s|ned|ning)?|anchor\w*|gap\w*|fit\w*|"
@@ -100,6 +103,9 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
             declared.append(DIORAMA_ATTACHMENTS)
         if _DIORAMA_DESIGN.search(intent) and DIORAMA_FIGURES in CATALOG:
             declared.append(DIORAMA_FIGURES)
+    if (_BRIDGE.search(" ".join((request, model_name, *labels))) and _CABLE.search(intent)
+            and _CABLE_ALIGNMENT.search(intent)):
+        declared.extend(name for name in (CABLE_SPLICE, PINNED_HANGER) if name in CATALOG and name not in declared)
     key = os.getenv("TYPESAFE_API_KEY", "") if api_key is None else api_key
     if key:
         # Give the ranker model context without sending the customer's build script or full LDraw.

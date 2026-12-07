@@ -235,7 +235,7 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
     if not source:
         raise HTTPException(404, "Generation not found")
     request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
-                                  max_parts=source.get("max_parts"), detail_level=source.get("detail_level") or 40)
+                                  detail_level=source.get("detail_level") or 40)
     return await pip.fable_to_bricks(request, auth_info, source, validate=True)
 
 

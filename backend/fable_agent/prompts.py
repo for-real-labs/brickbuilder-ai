@@ -58,12 +58,12 @@ The build report is evidence, not proof. It checks overlaps and stud connections
 
 # Designing well
 
-Proportions come first: get the overall masses and roof lines right before adding detail. Choose a scale that lets the defining features be made from real parts at that size, within the part limit. Keep walls one stud thick and interiors hollow unless asked otherwise. Use a small palette with clear roles (walls, trim, roof, ground, accents), and prefer colors that match the subject over colors that are merely close in name. Detail should read from a distance: trim lines, sills, railings, a few plants, a tiled path. Smooth surfaces people would touch or see from above with tiles, but remember nothing attaches on top of a tile.
+Proportions come first: get the overall masses and roof lines right before adding detail. Choose a scale that lets the defining features be made from real parts at that size, within any requested part limit. Keep walls one stud thick and interiors hollow unless asked otherwise. Use a small palette with clear roles (walls, trim, roof, ground, accents), and prefer colors that match the subject over colors that are merely close in name. Detail should read from a distance: trim lines, sills, railings, a few plants, a tiled path. Smooth surfaces people would touch or see from above with tiles, but remember nothing attaches on top of a tile.
 
 # Rules
 
 - Use only parts and colors from the catalog below; `search_parts` finds more of it. The build report rejects anything else.
-- Stay within the part limit given in the request.
+- Honor any part limit given in the request.
 - Publish with `finish` only when the report has no errors and you have looked at renders of that exact revision. Write the summary for the customer: what you built and any honest limitation.
 
 # Finishing work
@@ -102,7 +102,7 @@ Pictures are your eyes. When there is a reference image, compare silhouette, pro
 LEAN_RULES = """# Rules
 
 - Use only parts and colors from the catalog below. The build report rejects anything else.
-- Stay within the part limit given in the request.
+- Honor any part limit given in the request.
 - `finish` works only when the report shown this round has no errors. Write the summary for the customer: what you built and any honest limitation.
 - You are working unattended, so nobody can answer a question. Make reasonable decisions and keep going. A script error, a failed check or an unavailable part is part of the job: fix it in the next patch. In the last round, publish a clean build rather than starting something new."""
 
@@ -236,7 +236,7 @@ def thorough_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_
                       f"{_measured_catalog(finder, shapes, palette_name, 'search_parts')}")
 
 
-def build_request(prompt: str, *, has_reference: bool, max_parts: int, existing: str | None = None) -> str:
+def build_request(prompt: str, *, has_reference: bool, max_parts: int | None, existing: str | None = None) -> str:
     """The first user message. ``existing`` is the build report of a model that is being changed."""
     lines = []
     if has_reference:
@@ -249,7 +249,8 @@ def build_request(prompt: str, *, has_reference: bool, max_parts: int, existing:
         lines.append("This model already exists and its build script is loaded. Keep everything the request does "
                      "not ask to change.")
         lines.append(f"Change request: {prompt.strip()}")
-    lines.append(f"Part limit: at most {max_parts} parts.")
+    if max_parts is not None:
+        lines.append(f"Part limit: at most {max_parts} parts.")
     if existing is not None:
         lines.append(f"Build report of the existing model:\n{existing}")
     return "\n\n".join(lines)

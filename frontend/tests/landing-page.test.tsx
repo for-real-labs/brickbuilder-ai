@@ -779,7 +779,7 @@ describe('LandingPage', () => {
       const model = container.querySelector('#landing-render-model') as HTMLSelectElement;
       const maximum = container.querySelector<HTMLInputElement>('#generation-max-parts')!;
       expect(maximum.value).toBe('');
-      expect(maximum.placeholder).toBe('1,000 by default');
+      expect(maximum.placeholder).toBe('No limit');
       expect(mode.querySelector('button[value="llm"] .credit-balance')?.textContent).toBe('2credits');
       expect(mode.querySelector('button[value="nova"] .credit-balance')?.textContent).toBe('20credits');
       expect(mode.querySelectorAll('.credit-balance svg')).toHaveLength(2);

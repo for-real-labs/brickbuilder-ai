@@ -71,6 +71,8 @@ def test_support_requires_an_actual_stud_and_reports_both_locations_and_limit(ca
     assert "exceed the limit" in model.issues[0]
     assert "disconnected stud groups" in model.issues[1]
     assert len(connected_groups(model.pieces)) == 2
+    unlimited = assemble({"top": "part 3069b 0 0 0 0 0\nbox 4 0 1 0 2 3 1"}, catalog, None)
+    assert unlimited.issues == model.issues[1:]
     model = assemble({"edge": "box 4 0 0 0 1 3 1\nbox 15 1 0 0 1 3 1"}, catalog, 20)
     assert model.issues
 

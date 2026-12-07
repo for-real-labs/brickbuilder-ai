@@ -1423,7 +1423,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
                       max={displayedMethod === 'nova' && buildingAgent !== 'nova' ? 5000 : 100000} step="1"
-                      placeholder={displayedMethod === 'nova' && buildingAgent !== 'nova' ? '1,000 by default' : 'No limit'}
+                      placeholder="No limit"
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
                       disabled={Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing || displayedMethod === '3d'}

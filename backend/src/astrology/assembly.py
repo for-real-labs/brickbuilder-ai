@@ -146,7 +146,7 @@ class Assembly:
 
 
 def assemble(program, catalog, limit):
-    if type(limit) is not int or not 1 <= limit <= 5000:
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= 5000):
         raise ValueError("Piece limit must be 1..5,000")
     scene = read_design(program, catalog)
     groups = connected_groups(pack(scene))
@@ -159,7 +159,7 @@ def assemble(program, catalog, limit):
     inventory = Counter((p.shape.part, p.color) for p in pieces)
     catalog.validate(inventory)
     issues = []
-    if len(pieces) > limit:
+    if limit is not None and len(pieces) > limit:
         issues.append(f"{len(pieces)} pieces exceed the limit of {limit}")
     if len(groups) > 1:
         samples = []

@@ -659,6 +659,19 @@ def test_hanger_recipe_matches_current_work(query, source, matches):
     assert bool(recipe_search(query, source, "")[0]) == matches
 
 
+def test_straight_cables_and_hangers_retrieve_both_bridge_recipes(monkeypatch):
+    from fable_agent import recipes
+
+    source = "0 // Upper cables"
+    prompt = "Make the upper cables straight and continuous, with a hanger down to the deck from each joint."
+    expected = [recipes.CABLE_SPLICE, recipes.PINNED_HANGER]
+    assert recipe_search(prompt, source, "", model_name="Suspension bridge")[0] == expected
+    assert recipe_search(prompt, source, "", model_name="Crane")[0] == []
+    assert recipe_search("Paint the straight cables red.", source, "", model_name="Suspension bridge")[0] == []
+    monkeypatch.setattr(recipes, "jev_scores", lambda *args, **kwargs: ([0] * len(recipes.CATALOG), 1))
+    assert recipe_search(prompt, source, "test", model_name="Suspension bridge")[0] == expected
+
+
 def test_semantic_recipe_search_includes_all_relevant_code_and_charges_once(tmp_path, monkeypatch):
     from fable_agent import recipes
 

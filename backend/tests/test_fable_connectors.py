@@ -160,6 +160,20 @@ def test_an_axle_too_short_for_its_hole_is_reported_with_the_length_it_needs(rev
 
 
 @real_parts
+@pytest.mark.parametrize("slope", [-0.46, 0.46])
+def test_nine_stud_axle_seats_the_cross_block_on_a_sloping_run(review, slope):
+    run = (1 - slope**2) ** 0.5
+    shaft = placed("60485", matrix=(0, 1, 0, slope, 0, run, run, 0, -slope))
+    collar = (0, 0, -1, slope, run, 0, run, -slope, 0)
+    seated = placed("6536", (0, 59 * slope, 59 * run), collar)
+    off_axis = placed("6536", (3, 59 * slope, 59 * run), collar)
+    beyond_end = placed("6536", (0, 92 * slope, 92 * run), collar)
+    assert review.review([shaft, seated]).joints == {(0, 1)}
+    assert not review.review([shaft, off_axis]).joints
+    assert not review.review([shaft, beyond_end]).joints
+
+
+@real_parts
 def test_what_sits_along_a_measured_axle_is_recorded_for_the_building_order(review):
     if not recognised(review, "3700", "3705"):
         pytest.skip("this parts library is not the release the Technic axles were measured on")

@@ -27,7 +27,8 @@ def open_client(key):
 class Session:
     def __init__(self, client, prompt, limit, reference):
         self.client = client
-        self.brief = [{"type": "input_text", "text": f"Piece ceiling: {limit}.\nBrief: {prompt}"}]
+        ceiling = f"Piece ceiling: {limit}.\n" if limit is not None else ""
+        self.brief = [{"type": "input_text", "text": f"{ceiling}Brief: {prompt}"}]
         photos = [reference] if isinstance(reference, bytes) else reference or []
         self.brief.extend(picture(photo, "image/jpeg") for photo in photos)
         self.budget = GenerationBudget(MODEL)

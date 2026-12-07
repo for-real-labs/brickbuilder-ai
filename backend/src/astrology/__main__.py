@@ -35,7 +35,7 @@ def load_design(path):
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("Expected an Astrology version 1 design file")
     limit = data.get("max_parts")
-    if type(limit) is not int or not 1 <= limit <= 5000:
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= 5000):
         raise ValueError("Invalid saved piece limit")
     return sections(data.get("sections")), limit
 
@@ -54,7 +54,7 @@ async def run(args):
         raise ValueError("--max-parts must be 1..5,000")
     previous, inherited = load_design(args.edit) if args.edit else (None, None)
     requested = tighter_parts_limit(args.max_parts, inherited, prompt_parts_limit(prompt))
-    limit = min(requested or 1000, 5000)
+    limit = min(requested, 5000) if requested is not None else None
     reference = reference_image(args.image) if args.image else None
     renderer = Renderer()
     catalog = get_supplier_catalog()
@@ -77,7 +77,8 @@ async def run(args):
         session = Session(
             client, prompt or "Build the subject in the photograph.", limit, reference
         )
-        print(f"Starting Astrology with a {limit}-piece limit.", flush=True)
+        ceiling = f" with a {limit}-piece limit" if limit is not None else ""
+        print(f"Starting Astrology{ceiling}.", flush=True)
         build = await design(
             session,
             catalog,
@@ -118,7 +119,7 @@ def main():
     parser.add_argument("--image", type=Path, help="Local reference image")
     parser.add_argument("--edit", type=Path, help="Prior Astrology design.json")
     parser.add_argument("--out", type=Path, required=True, help="New output directory")
-    parser.add_argument("--max-parts", type=int, help="Maximum physical pieces (default 1000)")
+    parser.add_argument("--max-parts", type=int, help="Maximum physical pieces (optional)")
     try:
         asyncio.run(run(parser.parse_args()))
     except (ValueError, OSError, httpx.HTTPError, subprocess.SubprocessError) as error:

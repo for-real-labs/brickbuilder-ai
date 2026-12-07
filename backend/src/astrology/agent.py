@@ -189,7 +189,10 @@ class Designer:
             if self.checkpoint:
                 self.checkpoint(self.program, True)
         issues = " | ".join(self.model.issues) or "One connected stud group. Checks passed."
-        status = f"Revision {self.revision}, {len(self.model.pieces)}/{self.limit} pieces. {issues}"
+        count = str(len(self.model.pieces))
+        if self.limit is not None:
+            count += f"/{self.limit}"
+        status = f"Revision {self.revision}, {count} pieces. {issues}"
         self.report(status)
         return status + " Views show front-left and rear-right."
 

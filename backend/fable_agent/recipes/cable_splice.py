@@ -1,5 +1,5 @@
 """Join the ends of neighboring Technic axle segments in a suspension bridge's main cable.
-Use this when a gap shows between top rods or when building a continuous cable from angled rods.
+Use this for straight or angled upper suspension cables that must read as one continuous line without overlapping rods.
 This fitting connects rod to rod and keeps the existing cable profile and deck hangers.
 """
 import math
@@ -8,7 +8,12 @@ import math
 # Supply two existing cable runs in increasing Z order. Each is
 # (placement_id, (x, y, z) at axle center, (dy, dz) unit direction toward +Z, length in studs).
 # With a bridge along Z, choose side=-1 or +1 to put the link outside the cable.
-# Test one full splice, then mirror only at the requested seams. [] means no fit.
+# For a straight span, place both axle axes on the same line. Compare their projected
+# endpoints first. Leave a small gap for the fitting and keep the rods from overlapping.
+# At a requested joint-to-deck hanger, test one splice and its own hanger together.
+# Keep the collar and hanger clear of the link. Count the seams and match one seated
+# hanger to each before mirroring. Each brace must reach a real deck attachment.
+# [] means no fit. Change the stock lengths or attachment stations before repeating.
 def cable_splice(first, second, side, color=4):
     a, (x, y1, z1), (v1, w1), studs1 = first
     b, (x2, y2, z2), (v2, w2), studs2 = second

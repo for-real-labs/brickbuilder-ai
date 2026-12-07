@@ -270,6 +270,27 @@ def test_maximum_parts_persists_and_cannot_be_relaxed_on_subsequent_revisions():
         assert records[-1]['max_parts'] == (12 if requested_limit == 12 else 25)
 
 
+@pytest.mark.parametrize(("configured", "requested", "expected"), [
+    (None, None, None), (None, 1250, 1250), (None, 1000, 1000), (True, None, 1000),
+])
+def test_pip_storage_distinguishes_the_former_default_from_a_requested_limit(configured, requested, expected):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    source = {"id": "original", "name": "Model", "user_id": "owner", "user_type": "authenticated",
+              "model_used_3d": "pip-agent", "max_parts": 1000, "max_parts_configured": configured}
+    table = Mock()
+    table.insert.return_value.execute.return_value = SimpleNamespace(data=[])
+    storage = GenerationStorage.__new__(GenerationStorage)
+    storage.client = SimpleNamespace(table=lambda _: table)
+    storage.get_generation = AsyncMock(return_value=source)
+    asyncio.run(storage.create_generation("owner", "authenticated", "Edit", 40, endpoint="pipModelCall",
+                                          model_3d="pip-agent", edit_generation_id="original", max_parts=requested))
+    row = table.insert.call_args.args[0]
+    assert row["max_parts"] == expected
+    assert bool(row.get("max_parts_configured")) is (expected == 1000)
+
+
 @pytest.mark.parametrize("part,color,sku", [("4073", 46, "GDS-615-130"), ("3001", 999, None)])
 def test_pip_saves_every_piece_with_or_without_a_supplier_sku(monkeypatch, part, color, sku):
     from unittest.mock import AsyncMock, Mock

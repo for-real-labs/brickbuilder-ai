@@ -23,7 +23,7 @@ from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
 from ..utils.nova_service import INSTRUCTIONS_FILE
 from ..utils.parts_inventory import PartsInventory
-from ..utils.prompt_parts_limit import tighter_parts_limit
+from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
 from ..utils.storage_upload import upload_artifact
 from ..utils.supplier_catalog import get_supplier_catalog
 from .imageToBricks import ImageToBricksResponse
@@ -162,10 +162,8 @@ async def astrology_to_bricks(request, auth_info, source=None):
     program, inventory = (
         await _source_design(source, auth_info) if source else (None, request.parts_inventory)
     )
-    request.max_parts = (
-        tighter_parts_limit(request.max_parts, source.get("max_parts") if source else None) or 1000
-    )
-    if request.max_parts > 5000:
+    request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(source))
+    if request.max_parts is not None and request.max_parts > 5000:
         raise HTTPException(422, "Astrology supports a maximum of 5,000 pieces.")
     try:
         renderer = Renderer()
