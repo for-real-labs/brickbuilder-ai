@@ -135,8 +135,9 @@ def _trapped_on_shaft(index: int, placed: set[int], stacks: dict) -> set[int]:
 
 
 class SequencePlanner:
-    def __init__(self, shapes: ShapeLibrary):
+    def __init__(self, shapes: ShapeLibrary, *, retry_order: bool = False):
         self._shapes = shapes
+        self._retry_order = retry_order
 
     def plan(self, build: Build, contacts, boxes: dict[int, list], fits=frozenset(), shafts=None) -> Plan:
         """``contacts`` are the checker's stud contacts, ``boxes`` its model-space boxes per placement,
@@ -154,7 +155,24 @@ class SequencePlanner:
             joints = replace(joints, stacks=_shaft_stacks(shafts))
         foundation = self._foundation(build, boxes)
         inside = _inside_axle_ends(shafts or {})
-        order = self._order(build, joints, foundation, inside)
+        failures = []
+        for preference in (("height", "source", "reverse") if self._retry_order else ("height",)):
+            try:
+                order = self._order(build, joints, foundation, inside, preference=preference)
+            except NoSequence as exc:
+                failures.append((0, exc))
+                continue
+            try:
+                return self._finish_order(build, order, joints, foundation, inside, contacts, boxes)
+            except NoSequence as exc:
+                # A full connected order reached the insertion replay. Its failure
+                # identifies the next check to fix more precisely than an early dead end.
+                failures.append((1, exc))
+        _, failure = max(failures, key=lambda item: (item[0], -len(item[1].remaining)))
+        raise failure
+
+    def _finish_order(self, build, order, joints, foundation, inside, contacts, boxes):
+        """Each candidate must pass the same independent stack and insertion replay."""
         self._verify(order, joints, foundation)
         studs = [(c.stud, c.receiver, c.axis) for c in contacts]
 
@@ -241,7 +259,7 @@ class SequencePlanner:
         return foundation
 
     @staticmethod
-    def _order(build: Build, joints: _Joints, foundation: set[int], ends=None) -> list[int]:
+    def _order(build: Build, joints: _Joints, foundation: set[int], ends=None, *, preference="height") -> list[int]:
         """Grow one attached assembly, lowest pieces first, without closing in an unplaced piece.
 
         The pieces on the ground are seated first. With none, the lowest piece starts. Among the
@@ -271,6 +289,8 @@ class SequencePlanner:
             # If a wheel is reachable from the body before its axle, leave it until the inner
             # pieces are fitted. An open end is still usable if it is the only way to proceed.
             premature_end = index in ends and not ends[index] <= placed
+            if preference != "height":
+                return (index not in foundation, index if preference == "source" else -index, index)
             return (index not in foundation, premature_end, index not in caps, -heights[index], index)
 
         seeds = foundation or {min(range(count), key=priority)}

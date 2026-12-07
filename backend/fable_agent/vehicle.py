@@ -81,6 +81,7 @@ class WheelReview:
     def __init__(self, library: LDrawLibrary):
         self._library = library
         self._tyres: dict[str, tuple | None] = {}
+        self._bores: dict[str, float] = {}
 
     def review(self, placements: list[Placement], boxes: dict[int, list], fits: set[tuple[int, int]],
                label: Callable[[int], str], kind: str | None = None) -> list[WheelFinding]:
@@ -135,12 +136,7 @@ class WheelReview:
         return findings
 
     def _wheel_space(self, placements, boxes, wheels, mounted, label) -> list[WheelFinding]:
-        """Parts whose real surface is inside the cylinder a tyre sweeps as it turns.
-
-        The toolkit's rule compared the cylinder with each part's outline as a box, which calls a
-        wheel arch an obstacle. The tyre's real shape is already round, so the space it turns in is
-        the cylinder around it; what is tested against it is the other part's own surface.
-        """
+        """Look for surfaces inside the annular space the tyre sweeps as it turns."""
         worst: dict[tuple[int, int], float] = {}
         for wheel in wheels:
             centre, axis = np.array(wheel.centre), np.array(wheel.axis)
@@ -156,7 +152,8 @@ class WheelReview:
                         continue
                 elif np.linalg.norm(np.array(placement.position) - centre) > reach + 80:
                     continue
-                depth = self._intrusion(placement, centre, axis, wheel.radius, wheel.width)
+                depth = self._intrusion(placement, centre, axis, wheel.radius, wheel.width,
+                                        self._bores.get(placements[wheel.instance].part, 0.0))
                 if depth > COARSE:
                     pair = (wheel.instance, index)
                     worst[pair] = max(worst.get(pair, 0.0), depth)
@@ -166,7 +163,7 @@ class WheelReview:
                 label(tyre), label(part), intrusion=depth), (tyre, part)))
         return found
 
-    def _intrusion(self, placement: Placement, centre, axis, radius: float, width: float) -> float:
+    def _intrusion(self, placement: Placement, centre, axis, radius: float, width: float, bore: float) -> float:
         """How far a part's surface reaches into a tyre's cylinder, in LDU; 0 when it stays out."""
         try:
             triangles = self._library.surface(placement.part)
@@ -175,8 +172,16 @@ class WheelReview:
         if not len(triangles):
             return 0.0
         matrix = np.array(placement.matrix, dtype=float).reshape(3, 3)
+        triangles = triangles @ matrix.T + np.subtract(placement.position, centre)
+        if bore:
+            along = triangles @ axis
+            # A cylinder is convex. A triangle with all three vertices inside
+            # the bore cannot touch the turning tyre, at any wheel angle.
+            radial = np.linalg.norm(triangles - along[..., None] * axis, axis=2)
+            triangles = triangles[(radial > bore).any(axis=1)]
+            if not len(triangles):
+                return 0.0
         points = np.concatenate([triangles.reshape(-1, 3), triangles.mean(axis=1)])
-        points = points @ matrix.T + np.array(placement.position, dtype=float) - centre
         along = points @ axis
         radial = np.linalg.norm(points - np.outer(along, axis), axis=1)
         # What the tyre stands on reaches up into the bottom of its circle (a road's studs): that is
@@ -249,10 +254,26 @@ class WheelReview:
                         if abs(first - second) <= 1.5 and first > 4:
                             self._tyres[part] = ((low + high) / 2, np.eye(3)[turning], float(max(first, second)) / 2,
                                                  float(size[turning]))
+                            surface = self._library.complete_surface(part)
+                            self._bores[part] = _bore_radius(surface - (low + high) / 2, turning)
                             break
             except LDrawError:
                 pass
         return self._tyres[part]
+
+
+def _bore_radius(triangles, turning):
+    """Radius of the largest coaxial cylinder clear of every tyre face."""
+    flat = np.delete(triangles, turning, axis=2)
+    end = np.roll(flat, -1, axis=1)
+    edge = end - flat
+    cross = flat[:, :, 0] * end[:, :, 1] - flat[:, :, 1] * end[:, :, 0]
+    interior = ((cross >= 0).all(axis=1) | (cross <= 0).all(axis=1)) & (abs(cross.sum(axis=1)) > 1e-10)
+    if interior.any():
+        return 0.0
+    length2 = (edge * edge).sum(axis=2)
+    fraction = np.clip(-(edge * flat).sum(axis=2) / np.where(length2 > 0, length2, 1), 0, 1)
+    return float(np.linalg.norm(flat + fraction[..., None] * edge, axis=2).min())
 
 
 def _volume(box) -> float:

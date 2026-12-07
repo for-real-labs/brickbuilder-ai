@@ -45,12 +45,12 @@ class Measured:
 
 class AssemblyReview:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, connectors: ConnectorReview | None = None,
-                 vehicle: str | None = None):
+                 vehicle: str | None = None, *, retry_order: bool = False):
         self._material = MaterialReview(library, shapes)
         self._fits = FitFinder(library)
         self._connectors = connectors
         self._joints = JointReview(library, shapes)
-        self._sequence = SequencePlanner(shapes)
+        self._sequence = SequencePlanner(shapes, retry_order=retry_order)
         self._wheels = WheelReview(library)
         self._vehicle = vehicle  # what the request is about (see ``vehicle.vehicle_kind``)
 
@@ -111,7 +111,7 @@ class AssemblyReview:
             (report.errors if finding.error else report.warnings).append(
                 Issue("vehicle", finding.message, finding.placements))
         self._require_one_model(report)
-        if report.ok:
+        if report.ok or (report.clearance_candidates and all(i.kind == "overlap" for i in report.errors)):
             self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts)
 
     def _review_material(self, build: Build, report: Report, label: Label) -> None:
@@ -211,7 +211,8 @@ class AssemblyReview:
             more = f" and {len(exc.remaining) - 4} more" if len(exc.remaining) > 4 else ""
             where = f": {sample}{more}" if sample else ""
             report.errors.append(Issue(
-                "sequence", f"No building order adds every piece ({exc}){where}. Each piece must attach to "
+                "sequence", f"The planner could not verify a connected building order for all {len(build.placements)} pieces "
+                            f"({exc}){where}. Each piece must attach to "
                             "something already built, and must not be closed in between two pieces before it "
                             "is placed.", tuple(exc.remaining[:MAX_LISTED])))
             return

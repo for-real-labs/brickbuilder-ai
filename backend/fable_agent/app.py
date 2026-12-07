@@ -122,7 +122,7 @@ class Workbench:
         # Whether the publication rules apply is fixed when the session starts, like repair.
         connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
         assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors),
-                                   vehicle=settings.get("vehicle"))
+                                   vehicle=settings.get("vehicle"), retry_order=bool(settings.get("pip_recovery")))
                     if connectors else None)
         if renderer is None:
             if settings.get("software_rendering"):
@@ -132,14 +132,16 @@ class Workbench:
                 renderer = LeoCadRenderer(library.root)
         return cls(library, shapes, PartFinder(library, palette),
                    ModelChecker(library, shapes, palette, max_parts=int(settings.get("max_parts", 1500)),
-                                assembly=assembly),
+                                assembly=assembly, review_clearance=bool(settings.get("pip_recovery")),
+                                connectors=connectors),
                    runner or SubprocessScriptRunner(kit_settings),
                    renderer, palette, connectors)
 
     def toolbox(self, session: Session) -> Toolbox:
         # Whether builds are repaired is fixed when the session starts, so a model is always
         # rebuilt the way it was made.
-        repairer = (BuildRepairer(self.library, self.shapes, self.palette, self.finder)
+        repairer = (BuildRepairer(self.library, self.shapes, self.palette, self.finder,
+                                  require_material=bool(session.meta["settings"].get("pip_recovery")))
                     if session.meta["settings"].get("repair") else None)
         return Toolbox(session, self.library, self.shapes, self.palette, self.finder, self.checker,
                        self.runner, self.renderer, repairer,

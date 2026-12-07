@@ -360,3 +360,29 @@ def test_lookup_uses_the_checkers_clip_and_bar_axes(bench):
     bar = bench.connectors.seat_description("4095")
     assert "clip at (0, 0, 0), axis (0, 0, 1)" in clip
     assert "bar at" in bar and "axis (0, 1, 0)" in bar
+
+
+@real_parts
+def test_two_axles_can_share_a_keyed_bush_without_sharing_its_material(review):
+    bush = placed("3713", matrix=X_ONTO_Z)
+    right = placed("4519", (30, 0, 0))
+    left = placed("4519", (-30, 0, 0), (-1, 0, 0, 0, -1, 0, 0, 0, 1))
+    seated = review.review([bush, right, left])
+    assert seated.joints == {(0, 1), (0, 2)}
+    assert not [i for i in seated.technic if i.error]
+
+    overlapping = review.review([bush, placed("4519", (28, 0, 0)), left])
+    assert any(i.code == "technic.occupied_hole" for i in overlapping.technic)
+    shallow = review.review([bush, placed("4519", (33, 0, 0))])
+    assert not shallow.joints
+    assert any(i.code == "technic.invalid_seating" for i in shallow.technic)
+
+
+@real_parts
+def test_free_pin_tip_flush_with_a_bore_neither_joins_nor_penetrates(review):
+    brick = placed("3700", matrix=X_ONTO_Z)
+    # The brick's bore spans x=-10..10. The 2L pin has its near tip at x=10.
+    for x, error in ((30, False), (29, True)):
+        result = review.review([brick, placed("3673", (x, 10, 0))])
+        assert not result.joints
+        assert any(i.code == "technic.invalid_seating" for i in result.technic) == error

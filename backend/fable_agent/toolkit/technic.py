@@ -8,6 +8,7 @@
 # from the measured one when its size and its holes match what was recorded (``data/technic-sizes.json``),
 # so a release of the parts library that redraws a part's outline does not turn its checks off.
 # Modified by BrickBuilder, 2026-11-29: restrict port comparisons to nearby measured spans.
+# Modified by BrickBuilder, 2026-12-07: measure opposite axle ends seated in a keyed bush.
 """Reviewed Technic interfaces and seating, independent of mechanism simulation.
 
 The registry replaces only mechanical features on measured, fingerprinted parts.
@@ -182,7 +183,7 @@ def eligible(first, second):
 
 
 def fit(first, second):
-    """Full receiving-bore containment, keyed roll and positive engagement."""
+    """Measure the occupied shaft span after checking the bore, axis and keyed roll."""
     if not eligible(first, second):
         return None
     male, hole = (first, second) if first.kind in MALE else (second, first)
@@ -193,14 +194,22 @@ def fit(first, second):
         return None
     offset = (hole.position - male.position).dot(male.axis)
     low, high = offset - hole.length/2, offset + hole.length/2
-    if hole.length <= TOL or low < -male.length/2-TOL or high > male.length/2+TOL:
+    if hole.length <= TOL:
         return None
+    inside_low, inside_high = max(low, -male.length/2), min(high, male.length/2)
+    engagement = inside_high - inside_low
+    if engagement < hole.length - TOL:
+        # A full-width keyed bush can couple two axle ends. Each needs at least the
+        # engagement of a half bush. A round bearing still requires a through axle.
+        role = registry()['parts'].get(canonical(hole.owner_code), {}).get('role')
+        if male.kind is not Kind.AXLE or hole.kind is not Kind.AXLE_HOLE or role != 'retainer' or engagement < 10 - TOL:
+            return None
     # Supported thin layers occupy a half-module cell of a standard grip.
     # Two such layers must jointly fill the pin grip before claiming retention.
     if male.kind is Kind.PIN and not (abs(offset) <= TOL and abs(hole.length-male.length) <= TOL or
                                       hole.length == 10 and abs(abs(offset)-5) <= TOL):
         return None
-    return dict(interval=[low, high], engagement=hole.length,
+    return dict(interval=[inside_low, inside_high], engagement=engagement,
                 behavior='bearing' if male.kind is Kind.AXLE and hole.kind is Kind.PIN_HOLE else
                          'keyed' if male.kind is Kind.AXLE else 'pin',
                 friction=male.profile.friction)
@@ -259,7 +268,12 @@ def conflicts(found):
         m, mf, h, hf = endpoints(contact)
         interval = fit(mf, hf)['interval']
         by_male[m.index, mf.feature_id].append((h.index, hf.feature_id, interval))
-        by_hole[h.index, hf.feature_id].append((m.index, mf.feature_id))
+        # Two axle tips can meet inside one bush. Compare the occupied intervals in
+        # the hole's own coordinates, including when one axle is reversed.
+        offset = (mf.position - hf.position).dot(hf.axis)
+        sign = mf.axis.dot(hf.axis)
+        hole_span = sorted(offset + sign * x for x in interval)
+        by_hole[h.index, hf.feature_id].append((m.index, mf.feature_id, hole_span))
     problems = []
     for (owner, port), spans in by_male.items():
         for i, (a, af, (lo, hi)) in enumerate(spans):
@@ -267,8 +281,10 @@ def conflicts(found):
                 if (a, af) != (b, bf) and min(hi, high)-max(lo, low) > TOL:
                     problems.append(dict(code='technic.occupied_span', instances=sorted({owner, a, b}), port=port))
     for (owner, port), males in by_hole.items():
-        if len(set(males)) > 1:
-            problems.append(dict(code='technic.occupied_hole', instances=sorted({owner, *[m[0] for m in males]}), port=port))
+        for i, (a, af, (lo, hi)) in enumerate(males):
+            for b, bf, (low, high) in males[i+1:]:
+                if (a, af) != (b, bf) and min(hi, high) - max(lo, low) > TOL:
+                    problems.append(dict(code='technic.occupied_hole', instances=sorted({owner, a, b}), port=port))
     return problems
 
 
