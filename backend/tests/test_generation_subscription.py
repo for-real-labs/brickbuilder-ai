@@ -221,3 +221,14 @@ def test_uploaded_voxel_grids_convert_for_free_but_ai_edits_require_subscription
     assert conn.execute('SELECT count(*) AS n FROM billing_credit_history').fetchone()['n'] == 0
     with pytest.raises(psycopg.errors.RaiseException, match='BB_SUBSCRIPTION_REQUIRED'):
         generate(conn, user, 'llmToBricks')
+
+
+def test_existing_generations_can_store_the_packed_model_after_migration(subscription_db):
+    conn = subscription_db
+    job = generate(conn, owner(conn), 'glbToBricks')
+    migration = (MIGRATION.parent / '20261207020000_packed_model_url.sql').read_text()
+    conn.execute(migration)
+    conn.execute(migration)
+    url = 'https://example.test/build.mpd'
+    conn.execute('UPDATE generations SET mpd_url=%s WHERE id=%s', (url, job))
+    assert conn.execute('SELECT mpd_url FROM generations WHERE id=%s', (job,)).fetchone()['mpd_url'] == url
