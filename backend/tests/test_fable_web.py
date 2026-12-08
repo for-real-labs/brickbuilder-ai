@@ -927,6 +927,29 @@ def test_a_busy_pip_inventory_build_never_contacts_nova(monkeypatch):
     nova._nova_service.assert_not_called()
 
 
+def test_pip_skips_the_round_limit_alert_when_the_edit_is_saved(monkeypatch):
+    storage, _ = web_storage(monkeypatch)
+    alert = AsyncMock()
+    monkeypatch.setattr(fable.owner_alerts, "report", alert)
+    ldraw = "0 Edited model\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
+
+    def run(prompt, variant, max_parts, references, script, key, on_event, *args, **kwargs):
+        on_event("round_limit", {"rounds": 6, "actions": {"look_up": 2, "build": 1, "patch": 3},
+                                 "check": "No outstanding physical repair was reported."})
+        on_event("done", {"reason": "passed build checks at round limit"})
+        return fable.Built(ldraw=ldraw, script=CABIN, preview=None)
+
+    monkeypatch.setattr(fable, "_run", run)
+    request = nova.NovaToBricksRequest(prompt="Change the roof", building_agent=PIP_AGENT)
+    error = asyncio.run(fable._build("edit", request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT],
+                                     fable.Design(CABIN, ("A cabin",)), None, "test", on_progress=AsyncMock()))
+    assert error is None
+    storage.store_model_file.assert_awaited_once_with("edit", ldraw, "ldr", raise_on_error=True)
+    storage.update_status.assert_awaited_with("edit", "completed")
+    storage.record_failure.assert_not_awaited()
+    alert.assert_not_awaited()
+
+
 def test_pip_keeps_the_storefront_part_id_in_its_default_palette():
     from fable_agent.palette import load_palette
 
