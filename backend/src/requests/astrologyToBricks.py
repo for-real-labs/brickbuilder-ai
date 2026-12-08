@@ -5,7 +5,6 @@ import base64
 import json
 import logging
 import os
-from functools import lru_cache
 
 import httpx
 from fastapi import HTTPException
@@ -18,6 +17,7 @@ from ..utils.reference_photos import prepare_reference_photos
 from ..astrology.session import Session, open_client
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import require_generation_access
+from ..utils.building_agents import can_choose_building_agent
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
@@ -31,22 +31,6 @@ from .imageToBricks import ImageToBricksResponse
 AGENT = "astrology"
 DESIGN_FILE = "astrology-design.json"
 logger = logging.getLogger(__name__)
-
-
-@lru_cache(maxsize=4)
-def allowed_emails(config):
-    return {email.strip().casefold() for email in config.split(",") if email.strip()}
-
-
-def astrology_allowed(identity):
-    email = identity.get("user_email")
-    return (
-        identity.get("authenticated") is True
-        and identity.get("auth_method") == "jwt"
-        and not identity.get("is_anonymous")
-        and isinstance(email, str)
-        and email.casefold() in allowed_emails(os.getenv("ASTROLOGY_ALLOWED_EMAILS", ""))
-    )
 
 
 async def _source_design(source, auth_info):
@@ -149,8 +133,8 @@ async def _build(
         await asyncio.gather(pulse, return_exceptions=True)
 
 
-async def astrology_to_bricks(request, auth_info, source=None):
-    if not astrology_allowed(auth_info):
+async def astrology_to_bricks(request, auth_info, source=None, *, http_request=None):
+    if not can_choose_building_agent(auth_info, http_request):
         raise HTTPException(403, "Astrology is unavailable for this account.")
     if request.auth_mode != "api_key" or request.billing_source == "personal":
         raise HTTPException(
@@ -182,7 +166,8 @@ async def astrology_to_bricks(request, auth_info, source=None):
     )
     job_id = await generation_storage.create_generation(
         user_id=auth_info["user_id"],
-        user_type="authenticated",
+        user_type="anonymous" if auth_info.get("is_anonymous") else "authenticated",
+        guest_ip_hash=auth_info.get("rate_limit_id"),
         prompt=request.prompt or "Image reference",
         detail_level=request.detail_level,
         endpoint="novaToBricks",

@@ -1,7 +1,7 @@
 /**
  * Agents that can build an "All parts" model. The Pip agent is the default for every account. Nova
- * runs in its own service; the others run in the API. Choosing an agent or a model is offered only
- * to accounts on the backend's allowlist (GET /generation-settings/building-agents).
+ * runs in its own service; the others run in the API. Agent and model choices are available locally and to
+ * allowlisted hosted accounts (GET /generation-settings/building-agents).
  */
 export const BUILDING_AGENT_LABELS = {
   nova: 'Nova',

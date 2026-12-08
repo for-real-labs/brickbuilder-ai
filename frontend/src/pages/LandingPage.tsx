@@ -167,39 +167,43 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const landingViewportRef = useLandingViewport(!ldrawLanding);
   const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
   const localDevelopment = isLocalDevelopment();
-  // Both are tied to the account they were loaded or chosen for, so signing in as someone else
-  // never carries over another account's agents or selection.
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
   const [agentChoice, setAgentChoice] = useState<{ account: string; agent: BuildingAgent }>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
-  const accountId = session?.user.id;
+  const settingsOwner = session?.user.id ?? (localDevelopment ? 'local' : undefined);
   const accessToken = session?.access_token;
-  const selectableAgents = accountId && agentChoices?.account === accountId ? agentChoices.agents : [];
+  const choices = agentChoices && agentChoices.account === settingsOwner ? agentChoices : undefined;
+  const selectableAgents = choices?.agents ?? [];
   const canSelectAgent = selectableAgents.length > 1;
-  const buildingAgent: BuildingAgent = canSelectAgent && agentChoice?.account === accountId
-    && selectableAgents.includes(agentChoice.agent) ? agentChoice.agent
-    : DEFAULT_BUILDING_AGENT;
-  // An agent that offers a choice of model (the Pip agent); the first model is its default.
-  const agentModels = (accountId && agentChoices?.account === accountId ? agentChoices.models[buildingAgent] : undefined) ?? [];
-  const agentModel: AgentModel | undefined = modelChoice?.account === accountId && modelChoice?.agent === buildingAgent
-    && agentModels.includes(modelChoice.model) ? modelChoice.model : agentModels[0];
-  // An agent that can read example builds first (the Pip agent). On unless this account turned it off.
-  const examplesOwner = localDevelopment ? 'local' : accountId;
-  const offersExamples = (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT) || Boolean(accountId && agentChoices?.account === accountId
-    && agentChoices.examples.includes(buildingAgent));
-  const useExamples = offersExamples && (examplesChoice && examplesChoice.account === examplesOwner ? examplesChoice.on : true);
+  const buildingAgent = canSelectAgent && agentChoice && agentChoice.account === settingsOwner && selectableAgents.includes(agentChoice.agent)
+    ? agentChoice.agent : DEFAULT_BUILDING_AGENT;
+  const agentModels = choices?.models[buildingAgent] ?? [];
+  const selectedModel = modelChoice && modelChoice.account === settingsOwner && modelChoice.agent === buildingAgent
+    && agentModels.includes(modelChoice.model) ? modelChoice.model : undefined;
+  const agentModel = selectedModel ?? agentModels[0];
+  const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
+  const offersExamples = choices?.examples.includes(buildingAgent) || (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT);
+  const useExamples = offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true);
   useEffect(() => {
-    if (!accessToken || !accountId) return;
+    if (!settingsOwner || (!localDevelopment && !accessToken)) return;
     const controller = new AbortController();
-    NovaToBricksApiService.buildingAgents(accessToken, controller.signal).then(({ agents, models, examples }) => {
-      if (!controller.signal.aborted) setAgentChoices({ account: accountId, agents, models, examples });
-    }).catch(() => {
-      if (!controller.signal.aborted) setAgentChoices(undefined);
-    });
-    return () => controller.abort();
-  }, [accessToken, accountId]);
+    let retry: ReturnType<typeof setTimeout>;
+    const loadChoices = async () => {
+      try {
+        const choices = await NovaToBricksApiService.buildingAgents(accessToken, controller.signal);
+        if (!controller.signal.aborted) setAgentChoices({ account: settingsOwner, ...choices });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setAgentChoices(undefined);
+        // The local API can still be starting when Vite serves the page.
+        if (localDevelopment && error instanceof TypeError) retry = setTimeout(loadChoices, 2000);
+      }
+    };
+    void loadChoices();
+    return () => { controller.abort(); clearTimeout(retry); };
+  }, [accessToken, settingsOwner, localDevelopment]);
   const buddyChat = useBuildBuddyChat(pet.id, session?.access_token, session?.user.id || 'guest');
   const { generations, error: activityError, trackGeneration, dismissGeneration } = useGenerationActivity(
     session?.user.id || "anonymous", session?.access_token, !authLoading,
@@ -656,7 +660,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
 
-    if (localDevelopment && existingTurnId === undefined && generationMethod === 'nova' && buildingAgent === DEFAULT_BUILDING_AGENT &&
+    if (localDevelopment && existingTurnId === undefined && generationMethod === 'nova' && pipUsesOpenAi &&
         await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedImage ?? null)) return;
     setInputValidationMessage(null);
 
@@ -738,7 +742,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           model: llmModel,
           authMode: buildingAgent === 'nova' && localDevelopment ? novaAuthMode : 'api_key',
           buildingAgent,
-          agentModel: agentModel,
+          agentModel: localDevelopment ? selectedModel : agentModel,
           useExamples,
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
@@ -853,8 +857,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     const model = landingModel.model;
     if (!model || modelBusy || preparingImage || editSubmittingRef.current || !requestedPrompt.trim()) return;
     const editAgent = inProcessAgent(model.generation.building_agent) ?? buildingAgent;
-    if (localDevelopment && editAgent === DEFAULT_BUILDING_AGENT && existingTurnId === undefined &&
-        await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedPhotos[0] ?? null)) return;
     if (requireGenerationSignup(requestedPrompt, requestedPhotos, true)) return;
     editSubmittingRef.current = true;
     setCreateNewStage(null);
@@ -1036,8 +1038,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       else submitGeneration(text, photos);
       return;
     }
-    const agent = inProcessAgent(landingModel.model?.generation.building_agent) ?? buildingAgent;
-    if (localDevelopment && agent === DEFAULT_BUILDING_AGENT && await blockWithoutLocalPipKey(text, null)) return;
+    // Edits use the saved design's model. The backend checks its provider key.
+    if (localDevelopment && !landingModel.model && pipUsesOpenAi && await blockWithoutLocalPipKey(text, null)) return;
     const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);
@@ -1230,7 +1232,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </div>}
           <div className={ldrawLanding ? 'w-full' : 'landing-page-content'}>
           <div className={`landing-page-content-inner mx-auto flex w-full flex-col items-center gap-6 ${landingModel.model ? 'max-w-6xl' : 'max-w-3xl'}`}>
-            {localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT && !(searchParams.get('id') && searchParams.get('instructions') === '1') && <LocalOpenAiSetup />}
+            {localDevelopment && !landingModel.model && pipUsesOpenAi && !(searchParams.get('id') && searchParams.get('instructions') === '1') && <LocalOpenAiSetup />}
             {ldrawLanding && <div className="w-full landing-fade-in landing-delay-3">
               <PetPromptGreeting mode="upload" state={petState} showPetSwitch={false} />
               <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding?.uploadTitle}</h2>
@@ -1438,7 +1440,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
                       onChange={event => {
                         const agent = isBuildingAgent(event.target.value) ? event.target.value : DEFAULT_BUILDING_AGENT;
-                        setAgentChoice(accountId ? { account: accountId, agent } : undefined);
+                        setAgentChoice(settingsOwner ? { account: settingsOwner, agent } : undefined);
                         posthog.capture('landing_building_agent_selected', { building_agent: agent });
                       }}>
                       {selectableAgents.map(agent => <option key={agent} value={agent}>{BUILDING_AGENT_LABELS[agent]}</option>)}
@@ -1451,7 +1453,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                           className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
                           onChange={event => {
                             const model = isAgentModel(event.target.value) ? event.target.value : agentModels[0];
-                            setModelChoice(accountId ? { account: accountId, agent: buildingAgent, model } : undefined);
+                            setModelChoice(settingsOwner ? { account: settingsOwner, agent: buildingAgent, model } : undefined);
                             posthog.capture('landing_agent_model_selected', { building_agent: buildingAgent, agent_model: model });
                           }}>
                           {agentModels.map(model => <option key={model} value={model}>{AGENT_MODEL_LABELS[model]}</option>)}
@@ -1467,7 +1469,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
                       onChange={event => {
                         const on = event.target.checked;
-                        setExamplesChoice(examplesOwner ? { account: examplesOwner, on } : undefined);
+                        setExamplesChoice(settingsOwner ? { account: settingsOwner, on } : undefined);
                         posthog.capture('landing_agent_examples_toggled', { building_agent: buildingAgent, enabled: on });
                       }} />
                     <span className="min-w-0">

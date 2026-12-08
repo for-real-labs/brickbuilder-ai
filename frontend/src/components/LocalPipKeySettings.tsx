@@ -5,13 +5,14 @@ import { PipApiKeyLink } from './PipApiKeyLink';
 
 const providers = [
   { id: 'openai', label: 'OpenAI API key' },
+  { id: 'anthropic', label: 'Anthropic API key' },
   { id: 'jev', label: 'Jev API key (optional)' },
 ] as const;
 
 export function LocalPipKeySettings() {
   return <section aria-label="Local Pip API keys" className="my-4 w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-left sm:p-5">
     <h2 className="text-base font-semibold text-slate-900">Local Pip API keys</h2>
-    <p className="mt-2 text-sm leading-6 text-slate-600">Pip uses OpenAI to build. Jev helps Pip find more relevant examples. Without a Jev key, Pip uses keyword search. Keys are saved in <code>backend/.env</code>.</p>
+    <p className="mt-2 text-sm leading-6 text-slate-600">GPT models use an OpenAI key. Claude models use an Anthropic key. Jev helps Pip find more relevant examples. Without a Jev key, Pip uses keyword search. Keys are saved in <code>backend/.env</code>.</p>
     {providers.map(provider => <LocalKeyField key={provider.id} provider={provider} />)}
   </section>;
 }
@@ -54,6 +55,7 @@ function LocalKeyField({ provider: { id: provider, label } }: { provider: typeof
 
   return <form className="ph-no-capture mt-4 rounded-xl bg-slate-50 p-3" onSubmit={event => {
     event.preventDefault();
+    event.stopPropagation();
     if (key.trim() && !saving) void update(false);
   }}>
     <div className="flex flex-wrap items-center justify-between gap-x-3">

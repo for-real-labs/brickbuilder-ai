@@ -72,15 +72,19 @@ def _loopback_url(value: str) -> bool:
         return False
 
 
-def require_local_development(request: Request) -> None:
-    """Do not trust proxy headers: only the TCP peer and browser origin count."""
-    if not local_providers_enabled():
-        raise HTTPException(status_code=404, detail="Local provider connections are disabled")
+def is_loopback_request(request: Request) -> bool:
+    """Check the TCP peer, host and browser origin without trusting proxy headers."""
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
-    if (not request.client or not _loopback(request.client.host)
-            or not _loopback_url(f"http://{host}")
-            or (origin is not None and not _loopback_url(origin))):
+    return (request.client is not None and _loopback(request.client.host)
+            and _loopback_url(f"http://{host}")
+            and (origin is None or _loopback_url(origin)))
+
+
+def require_local_development(request: Request) -> None:
+    if not local_providers_enabled():
+        raise HTTPException(status_code=404, detail="Local provider connections are disabled")
+    if not is_loopback_request(request):
         raise HTTPException(status_code=403, detail="Provider connections require a local browser and backend")
 
 

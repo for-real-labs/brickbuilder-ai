@@ -59,7 +59,7 @@ def start_recorder(monkeypatch):
 
 
 def test_the_agents_are_listed_and_usable_only_on_the_shared_allowlist(monkeypatch):
-    offered = asyncio.run(building_agents(Response(), ACCOUNT))
+    offered = asyncio.run(building_agents(None, Response(), ACCOUNT))
     assert offered["agents"] == ["nova", *OFFERED_AGENTS] and OFFERED_AGENTS[0] == "astrology"
     assert {"fable-claude-fable-5-2", "fable-gpt-6.2-sol", "fable-thorough-v2-gpt-6.2-sol", "fable-gpt-6.1-sol",
             "fable-lean-claude-fable-5-2", "fable-lean-low-claude-fable-5-2", "fable-lean-gpt-6.2-sol", PIP_AGENT,
@@ -76,7 +76,7 @@ def test_the_agents_are_listed_and_usable_only_on_the_shared_allowlist(monkeypat
     # Off the allowlist an account cannot choose an agent or a model; it builds with Pip on its default
     # model, and example builds are offered to it.
     outsider = {**ACCOUNT, "user_email": "outsider@example.test"}
-    assert asyncio.run(building_agents(Response(), outsider)) == {"agents": [PIP_AGENT], "models": {},
+    assert asyncio.run(building_agents(None, Response(), outsider)) == {"agents": [PIP_AGENT], "models": {},
                                                                   "examples": [PIP_AGENT]}
     create, _ = start_recorder(monkeypatch)
     for identity in (outsider, {**ACCOUNT, "auth_method": "api_key"}, {**ACCOUNT, "is_anonymous": True}):
@@ -91,6 +91,34 @@ def test_the_agents_are_listed_and_usable_only_on_the_shared_allowlist(monkeypat
     assert not open_to_everyone(PIP_AGENT, "gpt-6.2-astra") and not open_to_everyone("fable-gpt-6.2-sol")
     with pytest.raises(ValidationError, match="Unknown building agent"):
         nova.NovaToBricksRequest(prompt="A boat", building_agent="fable-mystery")
+
+
+@pytest.mark.parametrize(("enabled", "peer", "origin", "allowed"), [
+    ("true", "127.0.0.1", "http://localhost:5173", True),
+    ("false", "127.0.0.1", "http://localhost:5173", False),
+    ("true", "192.0.2.1", "http://localhost:5173", False),
+    ("true", "127.0.0.1", "https://example.test", False),
+])
+def test_guest_agent_settings_match_generation_access(monkeypatch, enabled, peer, origin, allowed):
+    monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", enabled)
+    monkeypatch.setattr(fable.auth, "LOCAL_DB_ENABLED", True)
+    monkeypatch.setattr(fable.auth, "anonymous_window_calls", {})
+    create, _ = start_recorder(monkeypatch)
+    client = TestClient(app, base_url="http://localhost", client=(peer, 1000),
+                        headers={"Origin": origin, "X-Guest-Session": "a" * 64})
+    response = client.get("/generation-settings/building-agents")
+    assert response.status_code == 200
+    expected = asyncio.run(building_agents(None, Response(), ACCOUNT if allowed else {}))
+    assert response.json() == expected
+    for endpoint, choice in [("/pipModelCall", {"agent_model": "claude-sonnet-5-5"}),
+                             ("/novaToBricks", {"building_agent": AGENT})]:
+        response = client.post(endpoint, json={"prompt": "Build a boat", **choice})
+        assert response.status_code == (200 if allowed else 403), response.text
+    if allowed:
+        assert create.await_count == 2
+        assert create.await_args.kwargs["user_type"] == "anonymous"
+    else:
+        create.assert_not_called()
 
 
 @pytest.mark.parametrize(("agent", "effort"), [
@@ -643,14 +671,15 @@ def test_a_pip_build_without_a_choice_uses_its_default_model(monkeypatch):
     assert jobs[0][4].model == "gpt-6.2-sol"
 
 
-def test_local_pip_with_no_openai_key_explains_required_and_optional_keys(monkeypatch):
+@pytest.mark.parametrize(("model", "provider"), [(None, "OpenAI"), ("claude-sonnet-5-5", "Anthropic")])
+def test_local_pip_explains_the_missing_model_key(monkeypatch, model, provider):
     create, _ = start_recorder(monkeypatch)
     monkeypatch.setattr(fable.auth, "LOCAL_DB_ENABLED", True)
-    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.delenv(f"{provider.upper()}_API_KEY")
     with pytest.raises(HTTPException) as rejected:
-        asyncio.run(fable.fable_to_bricks(nova.NovaToBricksRequest(building_agent=PIP_AGENT, prompt="A boat"), ACCOUNT))
+        asyncio.run(fable.fable_to_bricks(nova.NovaToBricksRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat"), ACCOUNT))
     assert rejected.value.status_code == 400
-    assert "need an OpenAI API key" in rejected.value.detail
+    assert f"need an {provider} API key" in rejected.value.detail
     assert "TypeSafe (Jev) API key is optional" in rejected.value.detail
     create.assert_not_awaited()
 

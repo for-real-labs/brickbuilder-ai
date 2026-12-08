@@ -16,8 +16,8 @@ from fastapi.responses import Response
 from pydantic import Field, PrivateAttr, field_validator, model_validator
 
 from .imageToBricks import ImageToBricksResponse
-from .astrologyToBricks import AGENT, astrology_allowed, astrology_to_bricks
-from .fableToBricks import fable_allowed, fable_to_bricks
+from .astrologyToBricks import AGENT, astrology_to_bricks
+from .fableToBricks import fable_to_bricks
 from .llmToBricks import LlmToBricksRequest, SUPPORTED_MODELS
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
@@ -27,7 +27,8 @@ from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.llm_output import run_with_output
 from ..utils.build_design_guidance import guided_build_prompt
-from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, RETIRED_AGENTS, in_process_agent, open_to_everyone
+from ..utils.building_agents import (FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, RETIRED_AGENTS, can_choose_building_agent,
+                                    in_process_agent, open_to_everyone)
 from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_FILE
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.parts_inventory import PartsInventory
@@ -329,20 +330,17 @@ async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends
     if forks_public_agent:
         request.building_agent = PIP_AGENT
         request.agent_model = None
-    if request.building_agent == "nova" and not astrology_allowed(auth_info):
-        raise HTTPException(403, "Nova is unavailable for this account.")
-    if request.building_agent == AGENT and not astrology_allowed(auth_info):
-        raise HTTPException(403, "Astrology is unavailable for this account.")
-    if (request.building_agent in FABLE_AGENTS and not fable_allowed(auth_info)
-            and not open_to_everyone(request.building_agent, request.agent_model)):
-        raise HTTPException(403, "Fable is unavailable for this account.")
+    if (not open_to_everyone(request.building_agent, request.agent_model)
+            and not can_choose_building_agent(auth_info, http_request)):
+        name = {AGENT: "Astrology", "nova": "Nova"}.get(request.building_agent, "Fable")
+        raise HTTPException(403, f"{name} is unavailable for this account.")
     agent = request.building_agent if forks_public_agent else source_agent or request.building_agent
     if isinstance(request, PipModelCallRequest) and agent not in PIP_AGENTS:
         raise HTTPException(409, "Edit this model with its original building agent.")
     if agent == AGENT:
-        return await astrology_to_bricks(request, auth_info, source)
+        return await astrology_to_bricks(request, auth_info, source, http_request=http_request)
     if agent in FABLE_AGENTS:
-        return await fable_to_bricks(request, auth_info, source)
+        return await fable_to_bricks(request, auth_info, source, http_request=http_request)
     await resolve_provider_key(request, auth_info, SUPPORTED_MODELS[request.model].provider)
     if request.generation_id:
         await _prepare_edit(request, auth_info, source)
