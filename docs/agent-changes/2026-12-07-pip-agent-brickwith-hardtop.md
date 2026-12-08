@@ -1,6 +1,6 @@
 # Pip agent · Start classic Mustang builds from a verified Brickwith hardtop
 
-**December 7, 2026 · Pip agent (`pip-agent`) · Local integration**
+**December 7, 2026 · Pip agent (`pip-agent`)** · [PR #505](https://github.com/for-real-labs/brickbuilder-ai/pull/505)
 
 ## What changed
 
@@ -14,7 +14,7 @@ The earlier path applied supplier and fit repairs while converting the LEGO hard
 
 ## Compatibility
 
-The build uses the existing Pip agent ID, Sol, the 40¢ limit and the PR #502 assembly checker. The classic vehicle year filter still applies. Previously saved convertible exports matched their installed pieces against the new source, including a blue convertible and a two-seat, flush-hood edit.
+The build uses the existing Pip agent ID, Sol and the PR #502 assembly checker. New single-model Sol Mustang requests and catalog vehicle conversions share a 40¢ per-run ceiling across calls. Other web requests keep their configured budgets. The classic vehicle year filter still applies. Previously saved convertible exports matched their installed pieces against the new source, including a blue convertible and a two-seat, flush-hood edit.
 
 ## Results
 
