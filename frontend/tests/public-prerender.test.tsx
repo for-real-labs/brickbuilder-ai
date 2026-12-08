@@ -105,12 +105,21 @@ describe('public page indexing', () => {
     for (const path of publicPagePaths.filter((path) => path !== '/')) {
       expect(fallback.test(`${path}.html`)).toBe(false);
     }
-    for (const path of ['/assets/app.js', '/sitemap.xml', '/robots.txt', '/substack-imports.json', '/og-preview.html']) {
+    for (const path of ['/assets/app.js', '/sitemap.xml', '/robots.txt', '/llms.txt', '/substack-imports.json', '/og-preview.html']) {
       expect(fallback.test(path)).toBe(false);
     }
     expect(config.trailingSlash).toBe(false);
     expect(config.redirects).toContainEqual({ source: '/landing', destination: '/', permanent: true });
     expect(config.redirects).toContainEqual({ source: '/index.html', destination: '/', permanent: true });
+  });
+
+  it('lists canonical sitemap pages in the agent guide', () => {
+    const guide = readFileSync('public/llms.txt', 'utf8');
+    const links = Array.from(guide.matchAll(/\]\(([^)]+)\)/g), ([, url]) => url);
+    const sitemapUrls = Array.from(sitemap.querySelectorAll('loc'), node => node.textContent);
+    expect(guide).toMatch(/^# BrickBuilder AI\n\n> /);
+    expect(links[0]).toBe('https://brickbuilder.ai/');
+    for (const url of links) expect(sitemapUrls).toContain(url);
   });
 
   it('rejects unknown routes, traversal, and incomplete application shells', () => {

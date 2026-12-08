@@ -1,0 +1,22 @@
+# BrickBuilder AI
+
+> BrickBuilder AI is an online AI LEGO builder and model maker. It turns text prompts, photos, and images into 3D models made with LEGO-compatible bricks. Users can preview their designs in 3D and download building instructions when available.
+
+Use the homepage for text-to-LEGO, AI LEGO design, or custom LEGO model generation. Use the dedicated tools below when starting from a photo, a 3D file, or an existing brick model.
+
+## Build a LEGO model
+
+- [AI LEGO builder](https://brickbuilder.ai/): Describe a custom brick build in a text prompt or start with an image.
+- [Photo to LEGO converter](https://brickbuilder.ai/photo-to-lego): Turn a phone or camera photo into a 3D brick model, including photos in iPhone HEIC format.
+- [Image to LEGO converter](https://brickbuilder.ai/image-to-lego): Turn a drawing, sketch, or other image into a 3D brick model and add optional design directions.
+- [GLB to LEGO converter](https://brickbuilder.ai/glb-to-lego): Convert a GLB 3D model into a brick model and review its 3D preview, parts list, and building files.
+- [OBJ to LEGO converter](https://brickbuilder.ai/obj-to-lego): Convert an OBJ 3D model into a brick model using voxel bricks or a wider range of LEGO-compatible parts.
+
+## Edit a model or make instructions
+
+- [AI LDraw and BrickLink Studio editor](https://brickbuilder.ai/use-ai-to-edit-ldraw): Upload an existing Studio .io, LDraw .ldr, or .mpd model and describe the changes you want.
+- [LEGO instruction generator](https://brickbuilder.ai/lego-instruction-generator): Generate step-by-step building instructions from an existing Studio .io, LDraw .ldr, or .mpd model.
+
+## Optional
+
+- [Using AI to design LEGO models](https://brickbuilder.ai/blog/using-ai-to-design-lego-in-2026): A guide to AI-assisted brick design, from choosing a starting point to preparing a physical build.
