@@ -18,7 +18,7 @@ The build uses the existing Pip agent ID, Sol and the PR #502 assembly checker. 
 
 ## Results
 
-The hardtop passed the digital road-vehicle checks and replayed 1,481 motions in 1,463 viewer steps. Reversing its final roof installation was rejected because the studs could not seat along that direction.
+The hardtop passed the digital road-vehicle checks and replayed 1,481 motions in 1,463 viewer steps. Reversing its final roof installation was rejected because the studs could not seat along that direction. The official November 2026 LDraw library represents some axle ends with a separate bevel and cross-profile barrel. Pip measures one-ended shafts from their closed profile root to that bevel. With the updated library the complete hardtop passed again.
 
 Two fresh local app requests for “red convertible Mustang” selected the same catalog MPD. The first removed 55 pieces and finished with 1,326. The second removed 51 and finished with 1,330. Both repainted 339 pieces. The first cost 8.1243¢ and the second cost 6.00851¢. Each cost covers three model calls at the application’s rates using reported tokens, including cache usage. Named-model retrieval, the SKU check and replay run locally.
 

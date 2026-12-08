@@ -2,12 +2,13 @@
 import json
 import os
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from fable_agent.examples.full_vehicle import EXAMPLES, MUSTANG, find_vehicle, load_vehicle
@@ -40,7 +41,7 @@ def physical_rows(mpd):
         if len(fields) == 15 and fields[0] == "1":
             ref = fields[-1].lower().replace("\\", "/")
             rows.append((section, aliases.get(ref, ref), int(fields[1]),
-                         tuple(format(float(v), ".8g") for v in fields[2:14])))
+                         tuple(map(float, fields[2:14]))))
     return Counter(rows)
 
 
@@ -55,7 +56,19 @@ def test_replay_saved_experiment_from_full_nested_donor(monkeypatch):
     assert counts == {"removed": 67, "recolored": 340, "added": 0}
     packed = pack_vehicle_parts(to_ldraw(build))
     assert "0 FILE bbv-10265-1-40.dat" in packed  # wheel assembly, including tyre
-    assert physical_rows(packed) == physical_rows((FIXTURE / "reference.mpd").read_text())
+    def poses_by_part(mpd):
+        grouped = defaultdict(list)
+        for section, part, color, pose in physical_rows(mpd).elements():
+            grouped[section, part, color].append(pose)
+        return {key: np.array(sorted(poses)) for key, poses in grouped.items()}
+
+    actual, expected = poses_by_part(packed), poses_by_part((FIXTURE / "reference.mpd").read_text())
+    assert actual.keys() == expected.keys()
+    for key, poses in actual.items():
+        assert poses.shape == expected[key].shape
+        # LDraw text rounds coordinates after composing the nested source transforms.
+        np.testing.assert_allclose(poses[:, :3], expected[key][:, :3], rtol=0, atol=1.1e-5)
+        np.testing.assert_allclose(poses[:, 3:], expected[key][:, 3:], rtol=0, atol=1e-7)
     assert pack_vehicle_parts(packed) == packed
     from src.utils.pip_source_model import import_source
     script, geometry = import_source(packed.encode(), 5000)
@@ -114,7 +127,8 @@ def test_complete_catalog_hardtop_replays_as_registered():
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road",
                                 max_parts=1500, software_rendering=True))
     report = bench.checker.check(original)
-    assert report.ok and report.plan.source == original.guide.text
+    assert report.ok, report.errors
+    assert report.plan.source == original.guide.text
     assert (report.parts, report.lots, report.plan.step_count, report.plan.motions) == (1381, 338, 1463, 1481)
 
 

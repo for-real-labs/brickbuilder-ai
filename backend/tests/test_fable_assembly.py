@@ -697,6 +697,18 @@ def test_bevelled_axle_is_measured_tip_to_tip_and_an_open_barrel_is_not_an_axle(
     assert world.library.ports("open") == world.library.ports("offset") == ()
 
 
+def test_one_ended_axle_stops_at_profile_root_and_requires_a_matching_bevel(tmp_path):
+    barrel = "1 16 38 0 0 0 -75.5 0 1 0 0 0 0 1 axlehol8.dat"
+    bevel = "1 16 -40 0 0 0 1 0 1 0 0 0 0 -1 axleend2.dat"
+    edges = ["1 16 38 0 0 0 -1 0 1 0 0 0 0 1 " + name for name in ("axlehol2.dat", "axlehol9.dat")]
+    parts = {"shaft": [barrel, bevel, *edges], "incomplete": [barrel, bevel, edges[0]],
+             "misaligned": [barrel, bevel, edges[0], edges[1].replace("38 0 0", "38 2 0")]}
+    world = World(tmp_path, extra={name: "\n".join(["0 Test", *rows]) for name, rows in parts.items()})
+    shaft, = world.library.ports("shaft")
+    assert (shaft.kind, shaft.length, shaft.position, shaft.axis) == ("axle", 78, (38, 0, 0), (-1, 0, 0))
+    assert world.library.ports("incomplete") == world.library.ports("misaligned") == ()
+
+
 def test_shaped_axle_must_reach_the_far_edge_of_a_bearing(tmp_path):
     from fable_agent.fits import FitFinder
     world = World(tmp_path, extra={
