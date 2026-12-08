@@ -109,7 +109,7 @@ def _bridge_group(group, entries, loose, bench, bounds, deadline):
 
 def reseated_details(build, report, bench, preserved, deadline):
     """Reseat only flagged parts. The complete checker must confirm progress."""
-    if not report.errors or any(issue.kind not in {"floating", "overlap", "material"} for issue in report.errors):
+    if not report.errors or any(issue.kind not in {"floating", "overlap", "material", "sequence"} for issue in report.errors):
         return None
     if len(report.floating_groups) > _MAX_GROUPS or len(report.overlap_pairs) > _MAX_GROUPS:
         return None

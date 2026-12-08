@@ -6,9 +6,10 @@ from time import monotonic
 import pytest
 
 from fable_agent.app import Workbench
+from fable_agent.checks import Issue, Report
 from fable_agent.detail_bonding import rebonded_courses
 from fable_agent.detail_seating import draft_script
-from fable_agent.draft_repair import DraftRepair
+from fable_agent.draft_repair import DraftRepair, _improves
 from fable_agent_support import FakeRenderer, InlineRunner, World
 
 
@@ -67,3 +68,27 @@ place("3005", 4, 1, 1, 1)
     assert [(p.part, p.color) for p in fixed.placements] == [(p.part, p.color) for p in original.placements]
     assert fixed.placements[1].matrix != original.placements[1].matrix
     assert bench.checker.check(fixed).bounds == report.bounds
+
+
+@pytest.mark.parametrize(
+    "remaining, improves", [([5, 9], True), ([2, 5, 9], False), ([0, 9], False)],
+)
+def test_partial_repair_may_add_a_loose_connector_only_if_it_seats_original_pieces(remaining, improves):
+    before = Report(parts=9, floating_groups=[[2, 5, 7]], overlap_pairs={(1, 2)})
+    after = Report(parts=10, floating_groups=[remaining])
+    assert _improves(before, after) is improves
+
+
+def test_overlap_reseating_continues_when_the_draft_also_has_a_sequence_error(tmp_path):
+    bench = workbench(tmp_path, 2)
+    model = bench.runner.run(
+        'module("Base")\nplace("3020", 0, 0, 0, 0)\nmodule("Trim")\nplace("3005", 4, 0, 0, 0)'
+    ).build
+    report = bench.checker.check(model)
+    assert report.overlap_pairs
+    report.errors.append(Issue("sequence", "Some pieces cannot be inserted", (1,)))
+
+    repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette)
+    fixed, checked = repair.repair(model, report, {"Base"})
+    assert checked.ok and checked.plan
+    assert fixed.placements[0] == model.placements[0]

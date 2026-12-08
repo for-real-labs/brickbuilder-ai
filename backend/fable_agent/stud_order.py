@@ -5,6 +5,9 @@ from itertools import permutations
 from math import dist, hypot
 
 
+_DOWN = (0, 1, 0)
+
+
 class BlockedStudPlacement(ValueError):
     def __init__(self, message: str, remaining: tuple[int, ...] = ()):
         super().__init__(message)
@@ -12,8 +15,9 @@ class BlockedStudPlacement(ValueError):
 
 
 class StudMounts:
-    def __init__(self, count, studs, underside_clear=None, *, threaded_stops=None):
+    def __init__(self, count, studs, underside_clear=None, *, above_clear=None, threaded_stops=None):
         self.underside_clear = underside_clear
+        self.above_clear = above_clear
         self.threaded_stops = threaded_stops or {}
         self.threaded_neighbors = defaultdict(set)
         for member, stops in self.threaded_stops.items():
@@ -57,6 +61,15 @@ class StudMounts:
 
     def group_for(self, cap, placed, neighbors, foundation, limit):
         loose = self.supports[cap] - placed
+        hanging = set()
+        if self.above_clear is not None:
+            # A trapped backing can travel with the cap on a verified downward insertion.
+            fixed = placed | {cap}
+            hanging = {
+                part for part in self.motion[cap] if part not in placed
+                and cap in self.overhead.get(part, ()) and not self.underside_clear(part, fixed)
+            }
+            loose |= hanging
         if len(loose) >= limit or loose & foundation:
             return None
         # Seat any independently attachable backing first. A loose backing can instead
@@ -66,6 +79,10 @@ class StudMounts:
         # The individual backing pieces must also seat on the loose cover in order.
         if loose and (neighbors[cap] & placed) - self.motion[cap].keys():
             return None
+        if hanging:
+            directions = {axis for other in placed.intersection(self.motion[cap]) for axis in self.motion[cap][other]}
+            if directions != {_DOWN} or any(not self.above_clear(part, placed) for part in hanging):
+                return None
         for backing in permutations(sorted(loose)):
             bench = {cap}
             for part in backing:
