@@ -14,6 +14,8 @@ from pathlib import Path
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
 from .connectors import ConnectorLibrary
+from .detail_seating import draft_script
+from .draft_repair import DraftRepair
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
@@ -374,7 +376,13 @@ class Toolbox:
                     where = f" (line {outcome.line}: {source[outcome.line - 1].strip()[:160]})"
             return ToolOutput(f"SCRIPT FAILED{where}: {outcome.error}{printed}\nNothing was built. Fix the script.",
                               is_error=True)
-        self._build, self._report = build, report = self._checked(outcome.build)
+        build, report = self._checked(outcome.build)
+        self._save_build(revision, build, report)
+        return ToolOutput(f"Revision {revision}. " + report.to_text(self._color_names()) + printed)
+
+    def _save_build(self, revision, build, report):
+        session = self._session
+        self._build, self._report = build, report
         session.path(MODEL_FILE).write_text(to_ldraw(build, session.meta.get("title") or "BrickBuilder model",
                                                      report.plan), encoding="utf-8")
         session.path("report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
@@ -385,7 +393,6 @@ class Toolbox:
         if report.ok:
             session.meta["clean_revision"] = revision
         session.save()
-        return ToolOutput(f"Revision {revision}. " + report.to_text(self._color_names()) + printed)
 
     def _tool_write_script(self, arguments: dict) -> ToolOutput:
         return self._rebuild(_text(arguments, "code"))
@@ -556,10 +563,29 @@ class Toolbox:
                             "pictures, then finish.")
         return self.publish(title, summary)
 
+    def _repair_unfinished_build(self, reason):
+        settings = self._session.meta["settings"]
+        if (reason not in {"round limit reached", "AI budget used up"} or not settings.get("pip_recovery")
+                or settings.get("verify_edit") or settings.get("validate_draft") or self._build is None
+                or self._report is None or self._session.meta.get("clean_revision")):
+            return
+        result = DraftRepair(self._checker, self._shapes, self._finder, self._palette).repair(self._build, self._report)
+        if not result or not result[1].ok:
+            return
+        # Rebuild the saved script before replacing the last viewable revision.
+        script = draft_script(result[0])
+        replayed = self._runner.run(script).build
+        if replayed is not None:
+            build, report = self._checked(replayed)
+            if report.ok:
+                self._save_build(self._session.write_script(script), build, report)
+
     def publish_draft(self, reason: str) -> bool:
         """Save the most recent error-free revision when a run stops before finish."""
         session = self._session
         self._restore()
+        if self._report and not self._report.ok:
+            self._repair_unfinished_build(reason)
         script, revision = session.script, session.meta["revision"]
         if self._report is None or not self._report.ok:
             revision = session.meta.get("clean_revision")

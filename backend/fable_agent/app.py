@@ -15,7 +15,8 @@ from PIL import Image, ImageOps
 from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .catalog import PartFinder
-from .detail_seating import draft_script, seat_draft_details
+from .detail_seating import draft_script
+from .draft_repair import DraftRepair
 from .examples import PROMPT_BUDGET, prompt_section as example_section
 from .examples.vehicle_workshop import match_revision, section_removal_query, workshop
 from .examples.full_vehicle import MUSTANG, find_vehicle, load_vehicle
@@ -32,7 +33,7 @@ from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, l
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
-from .recipes import DIORAMA_ATTACHMENTS, RECIPE_GUIDANCE, edit_target, recipe_search
+from .recipes import RECIPE_GUIDANCE, edit_target, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -314,12 +315,13 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     validation_source = bool(script and edit_source and options.validation_sections is not None)
     if validation_source:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
-        if DIORAMA_ATTACHMENTS in session.meta.get("active_recipes", ()):
+        if options.pip_recovery and not session.path("source-instructions.mpd").is_file():
             draft = bench.runner.run(script).build
             if draft is not None:
-                repaired = seat_draft_details(draft, bench.checker.check(draft), bench.checker, bench.shapes,
-                                              options.validation_sections)
-                if repaired is not None:
+                repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette)
+                result = repair.repair(draft, bench.checker.check(draft), options.validation_sections)
+                if result is not None:
+                    repaired, _ = result
                     script = draft_script(repaired)
                     session.meta["reseated_draft_parts"] = sum(
                         a != b for a, b in zip(draft.placements, repaired.placements))

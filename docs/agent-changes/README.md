@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-07 | Pip agent | [Repair overlapping pieces and unsupported details during validation](2026-12-07-pip-agent-mixed-draft-repair.md) |
 | 2026-12-07 | Pip agent | [Start classic Mustang builds from a verified Brickwith hardtop](2026-12-07-pip-agent-brickwith-hardtop.md) |
 | 2026-12-07 | Pip agent | [Convert the dark-blue Mustang hardtop and edit the seats and hood](2026-12-07-pip-agent-hardtop-conversion.md) |
 | 2026-12-07 | Pip agent | [Generate a stock-checked Mustang with its authored convertible instructions](2026-12-07-pip-agent-authored-mustang.md) |

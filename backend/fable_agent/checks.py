@@ -49,6 +49,9 @@ class Report:
     section_contacts: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
     vehicle_instruction_pairs: set | None = None
     instruction_review: str | None = None
+    overlap_pairs: set[tuple[int, int]] = field(default_factory=set, repr=False)
+    unplaced: tuple[int, ...] = field(default=(), repr=False)
+    floating_groups: list[list[int]] = field(default_factory=list, repr=False)
     clearance_candidates: int = 0
     clearance_unresolved: int = 0
     estimated_parts_cost: str | None = None
@@ -373,6 +376,7 @@ class ModelChecker:
             report.notes.append(f"Part surfaces cleared {len(colliding) - len(remaining)} of {len(colliding)} "
                                 f"possible overlaps. {len(remaining)} still need review.")
             colliding = remaining
+        report.overlap_pairs.update(colliding)
         description = "has an unresolved clearance with" if self._clearance else "occupies the same space as"
         for first, second in colliding[:MAX_LISTED]:
             report.errors.append(Issue(
@@ -436,6 +440,7 @@ class ModelChecker:
             lowest = max((box[4] for i in group for box in boxes.get(i, ())), default=None)
             (grounded if lowest is not None and lowest >= ground - 0.5 else floating).append(group)
         floating.sort(key=len, reverse=True)
+        report.floating_groups = floating
         for group in floating[:MAX_LISTED]:
             sample = "; ".join(self._label(i, placements[i], boxes) for i in group[:3])
             more = f" and {len(group) - 3} more" if len(group) > 3 else ""
