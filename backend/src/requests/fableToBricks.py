@@ -489,11 +489,6 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             reason += f" Round limit: {exhausted['rounds']}. Last check: {exhausted['check']}"
         await generation_storage.record_failure(generation_id, message, reason,
                                                 validation=bool(design and design.validation_prompt))
-        return message
-    finally:
-        _in_flight -= 1
-        pulse.cancel()
-        await asyncio.gather(pulse, return_exceptions=True)
         if exhausted and not (design and design.validation_prompt):
             actions = ", ".join(f"{count} {name}" for name, count in exhausted["actions"].items())
             detail = (f"Pip reached the round limit ({exhausted['rounds']}) on this "
@@ -501,6 +496,11 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                       f"Last check: {exhausted['check']}\n"
                       f"Model: https://brickbuilder.ai/?id={generation_id}&exact=1")
             await owner_alerts.report("Pip ran out of rounds", detail, f"pip-round-limit/{generation_id}")
+        return message
+    finally:
+        _in_flight -= 1
+        pulse.cancel()
+        await asyncio.gather(pulse, return_exceptions=True)
 
 
 def _ready(software_rendering: bool = False) -> bool:
