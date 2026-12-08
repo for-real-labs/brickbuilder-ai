@@ -474,14 +474,14 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
     for visitor in (outsider, {"is_anonymous": True}):
         shared = asyncio.run(model_read.get_generation(request, visitor))
         assert shared.status == "failed" and shared.is_unverified_draft and shared.is_shared_draft
-        assert shared.ldr_content == model and not shared.orderable
+        assert shared.ldr_content == model and shared.orderable
         assert not shared.prompt and not shared.reference_images and not shared.credits_returned
         assert shared.previous_completed_generation_id is None and shared.error_message is None
     refund.assert_not_awaited()
     storage.get_previous_completed_generation.assert_not_awaited()
 
     viewed = asyncio.run(model_read.get_generation(request, ACCOUNT))
-    assert viewed.status == "failed" and viewed.is_unverified_draft and not viewed.orderable
+    assert viewed.status == "failed" and viewed.is_unverified_draft and viewed.orderable
     assert not viewed.is_shared_draft
     assert viewed.ldr_content == model
     assert viewed.previous_completed_generation_id is None
@@ -514,7 +514,7 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
     (tmp_path / "model.ldr").unlink()
     bucket.download.return_value = fable._draft_archive(tmp_path)
     no_model = asyncio.run(model_read.get_generation(request, ACCOUNT))
-    assert no_model.status == "failed" and not no_model.is_unverified_draft and no_model.ldr_content is None
+    assert no_model.status == "failed" and not no_model.is_unverified_draft and not no_model.orderable and no_model.ldr_content is None
     with pytest.raises(HTTPException) as refused:
         asyncio.run(model_read.get_generation(request, outsider))
     assert refused.value.status_code == 404
@@ -523,12 +523,17 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
         asyncio.run(nova.nova_to_bricks(edit, outsider))
     assert unviewable.value.status_code == 404
 
+    (tmp_path / "model.ldr").write_text(model)
+    bucket.download.return_value = fable._draft_archive(tmp_path)
     row["deleted_at"] = "2026-12-05T00:00:00Z"
     bucket.download.reset_mock()
     with pytest.raises(HTTPException) as refused:
-        asyncio.run(model_read.get_generation(request, outsider, instruction_access=True))
+        asyncio.run(model_read.get_generation(request, outsider))
     assert refused.value.status_code == 404
     bucket.download.assert_not_called()
+    paid = asyncio.run(model_read.get_generation(request, outsider, instruction_access=True))
+    assert paid.ldr_content == model and not paid.orderable and not paid.prompt
+    bucket.download.reset_mock()
 
     row["deleted_at"] = None
     row.pop("validation_source_id")
@@ -1081,7 +1086,7 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     assert "3001" in design.script and upload.await_args.kwargs["path"].startswith(result.generation_id)
     monkeypatch.setattr(model_read, "generation_storage", storage)
     view = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=result.generation_id), ACCOUNT))
-    assert view.error_message == VALIDATION_FAILED and view.is_unverified_draft and not view.orderable
+    assert view.error_message == VALIDATION_FAILED and view.is_unverified_draft and view.orderable
     assert view.validation_status == "failed" and view.validation_credits_returned
 
     viewer = {**ACCOUNT, "user_id": "other"}
@@ -1195,8 +1200,8 @@ def test_one_validation_and_one_ready_email_per_draft_with_refund(db, server, ex
     assert len(outbox) == 1 and outbox[0]["unverified_draft"]
     payload = email_payload({**outbox[0], "generation_id": source})
     assert f"?id={source}&exact=1" in payload["text"]
-    assert "build issues that need to be validated" in payload["html"]
-    assert "draft needs validation" in payload["subject"]
+    assert "order its parts as-is, edit the model, or export it" in payload["html"]
+    assert "draft is ready" in payload["subject"]
 
     def validate(account, draft):
         job = str(uuid4())
@@ -1293,3 +1298,39 @@ def test_retired_compact_mustang_revisions_use_the_saved_customer_export():
     assert "vehicle_model" not in script and "place_ldu('3001', 4" in script
     assert geometry == row.decode()
     assert asyncio.run(fable._editable_export("brick()", row)) == ("brick()", row.decode())
+
+
+@pytest.mark.parametrize("agent,message", [
+    ("nova", "Instruction verification failed. Download the unverified draft and its failed checks."),
+    (AGENT, DRAFT_ERROR),
+])
+def test_private_draft_owner_views_and_edits_exact_archived_geometry(monkeypatch, tmp_path, agent, message):
+    model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    (tmp_path / "model.ldr").write_text(model)
+    storage, _ = web_storage(monkeypatch)
+    row = {"id": "draft", "generation_id": "draft", "status": "failed", "endpoint": "novaToBricks",
+           "model_used_3d": agent, "user_id": ACCOUNT["user_id"], "user_type": "authenticated",
+           "error_message": message, "mpd_url": "stale.mpd", "name": "Private draft"}
+    storage.get_generation = AsyncMock(return_value=row)
+    storage.create_generation = AsyncMock(return_value="edit")
+    download = storage.client.storage.from_("generation-output").download
+    download.return_value = fable._draft_archive(tmp_path)
+    monkeypatch.setattr(nova, "generation_storage", storage)
+    monkeypatch.setattr(model_read, "generation_storage", storage)
+    monkeypatch.setattr(model_read, "draft_credit_refunded", AsyncMock(return_value=False))
+    request = model_read.GetGenerationRequest(generation_id="draft")
+    with pytest.raises(HTTPException) as private:
+        asyncio.run(model_read.get_generation(request, {}))
+    assert private.value.status_code == 404
+    download.assert_not_called()
+    owner = asyncio.run(model_read.get_generation(request, ACCOUNT))
+    assert owner.is_unverified_draft and owner.orderable and owner.ldr_content == model and owner.mpd_url is None
+    buyer = asyncio.run(model_read.get_generation(request, {}, instruction_access=True))
+    assert buyer.ldr_content == model and not buyer.orderable and not buyer.name
+    jobs = []
+    monkeypatch.setattr(fable, "_ready", lambda *args: True)
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args))
+    monkeypatch.setattr(fable, "start_generation_task", lambda *args: None)
+    asyncio.run(nova.nova_to_bricks(nova.PipModelCallRequest(prompt="Change its color", generation_id="draft"), ACCOUNT))
+    assert "place_ldu('3001', 4" in jobs[0][5].script
+    assert not storage.create_generation.await_args.kwargs.get("validation_source_id")

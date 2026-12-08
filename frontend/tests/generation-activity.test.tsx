@@ -399,12 +399,15 @@ it('does not dismiss a running generation', async () => {
   expect(activity.generations.some(row => row.id === 'running')).toBe(true);
 });
 
-it('shows recoverable Nova drafts with failed checks and no model link', async () => {
+it('opens recoverable Nova drafts and offers their failed checks', async () => {
   await act(async () => root.render(<GenerationActivityList generations={[
-    { ...job('draft'), status: 'failed', endpoint: 'novaToBricks',
+    { ...job('draft'), status: 'failed', endpoint: 'novaToBricks', isUnverifiedDraft: true,
       errorMessage: 'Instruction verification failed. Download the unverified draft and its failed checks.' },
   ]} error={null} onOpen={open} />));
   expect(container.textContent).toContain('Download draft and failed checks');
-  expect(container.textContent).toContain('Repair is required before instructions or ordering');
-  expect(container.querySelector('article a')).toBeNull();
+  expect(container.textContent).toContain('its parts list, and the checks that failed');
+  const view = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'View model');
+  expect(view).toBeDefined();
+  await act(async () => view!.click());
+  expect(open).toHaveBeenCalledWith('draft');
 });

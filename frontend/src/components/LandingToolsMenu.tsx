@@ -91,10 +91,14 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
       let content = model.content;
       if (format === 'ldraw' || format === 'io') {
         const generation = model.generation;
+        if (generation.ldr_content?.trim()) content = generation.ldr_content;
         if (isAllPartsAgentEndpoint(generation.endpoint) && !generation.is_unverified_draft) {
-          content = await NovaToBricksApiService.instructions(generation.generation_id);
-        } else if (generation.ldr_content?.trim()) {
-          content = generation.ldr_content;
+          try {
+            content = await NovaToBricksApiService.instructions(generation.generation_id);
+          } catch (cause) {
+            if (!generation.ldr_content?.trim()) throw cause;
+            // A legacy model can have usable geometry even when its step planner rejects it.
+          }
         }
       }
       downloadModel(content, model.generation.name || model.generation.prompt || 'model', format);

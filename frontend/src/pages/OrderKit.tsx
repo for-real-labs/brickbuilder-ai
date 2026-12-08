@@ -81,6 +81,7 @@ function OrderCheckout() {
   const name = orderNameOverride || resolvedName || state.name || 'Your Model';
   const canRename = Boolean(generationId && user?.id && authSession?.access_token && owner?.generationId === generationId && owner.userId === user.id);
   const [mpdContent, setMpdContent] = React.useState<string | null>(null);
+  const [draftId, setDraftId] = React.useState<string | null>(null);
   const [modelLoading, setModelLoading] = React.useState(false);
   const [quote, setQuote] = React.useState<OrderQuote | null>(state.priceData || null);
   const [quoteLoading, setQuoteLoading] = React.useState(false);
@@ -186,12 +187,13 @@ function OrderCheckout() {
         if (controller.signal.aborted) return;
         const fetchedName = generationData.name || generationData.prompt || state.name || "Your Model";
         setResolvedName(fetchedName);
+        setDraftId(generationData.is_unverified_draft ? generationId : null);
         if (generationData.preview_image_url) setModelImage(generationData.preview_image_url);
         
         // Get MPD content from URL or convert LDR to MPD (same as GeneratedModel)
         let mpdContent: string | null = null;
         
-        if (generationData.mpd_url) {
+        if (generationData.mpd_url && !generationData.is_unverified_draft) {
           try {
             const mpdResponse = await fetch(generationData.mpd_url, { signal: controller.signal });
             if (mpdResponse.ok) {
@@ -348,6 +350,7 @@ function OrderCheckout() {
                 else setOrderNameOverride(savedName);
               }} />
             <div className="checkout-preview">{modelLoading ? <div role="status" className="checkout-preview-message"><span className="checkout-spinner" />Loading your model…</div> : mpdContent ? <ThreeLDRViewer modelContent={mpdContent} modelName={name} showModelControls={false} onPreviewCaptured={setModelImage} /> : state.screenshots?.angle1 ? <img src={state.screenshots.angle1} alt={name} /> : <div className="checkout-preview-message"><Package size={40} /><span>Your custom brick kit</span></div>}</div>
+            {draftId && draftId === generationId && <p className="mt-2 text-sm leading-relaxed text-amber-900">Unverified build. You’re ordering the parts as-is.</p>}
             <div className="checkout-summary-model">{partsCount ? <p>{partsCount.toLocaleString()} pieces</p> : null}<label className="checkout-quantity">Qty
               <select aria-label="Model quantity" value={quantity} disabled={loading || step > 0} onChange={event => {
                 const next = Number(event.target.value);

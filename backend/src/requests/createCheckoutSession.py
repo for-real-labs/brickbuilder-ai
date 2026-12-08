@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, Validat
 from fastapi import HTTPException
 import stripe
 
+from ..utils.pip_drafts import can_read_draft, is_model_draft
+from ..utils.authorization import owns_generation
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
@@ -142,12 +144,14 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         generation = await generation_storage.get_generation(request.generationId)
         if not generation:
             raise HTTPException(status_code=404, detail="Generation not found")
-        # Any visitor may buy a completed model; publishing remains owner-only.
+        draft = is_model_draft(generation)
+        if draft and not can_read_draft(generation, auth_info):
+            raise HTTPException(404, "Generation not found")
         imported = generation.get("endpoint") in IMPORTED_MODEL_ENDPOINTS
-        if generation.get("status") != "completed":
-            raise HTTPException(status_code=400, detail="Only completed models can be ordered")
+        if generation.get("status") != "completed" and not draft:
+            raise HTTPException(status_code=400, detail="This build has no saved model to order.")
         parts_list_csv_url = generation.get("parts_list_csv_url")
-        if not parts_list_csv_url and not imported:
+        if not parts_list_csv_url and not imported and not draft:
             raise HTTPException(status_code=400, detail="Kit parts list is unavailable")
         quote = await get_price(GetPriceRequest(generation_id=request.generationId, quantity=request.quantity,
             selected_order_ids=request.selectedOrderIds, shipping_country=country, missing_only=request.missingPartsOnly), auth_info)
@@ -185,10 +189,11 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
                          "shippingCountry": pricing.shipping_country})
         if request.brickowlCartId:
             metadata["brickowlCartId"] = request.brickowlCartId
+        name = generation.get('name') if not draft or owns_generation(generation, auth_info) else None
         params = {
             "line_items": [{"price_data": {
                 "currency": "usd",
-                "product_data": {"name": (generation.get('name') or 'Custom brick model') +
+                "product_data": {"name": (name or 'Custom brick model') +
                     (" — missing parts" if request.missingPartsOnly else "") +
                     (f" (×{request.quantity} kits)" if request.quantity > 1 else "")},
                 "unit_amount": pricing.parts_cents,

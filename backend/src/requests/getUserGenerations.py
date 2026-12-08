@@ -6,7 +6,7 @@ from fastapi import HTTPException, Request
 
 from ..utils.database import execute_query
 from ..utils.generation_mode import GenerationMode, generation_mode
-from ..utils.pip_drafts import VALIDATION_FAILED, is_pip_draft
+from ..utils.pip_drafts import VALIDATION_FAILED, is_model_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_api_call, track_error
 
@@ -217,7 +217,7 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 validation_source_id=gen.get("validation_source_id"),
                 error_message=VALIDATION_FAILED if gen.get("validation_source_id") and gen.get("status") == "failed"
                 else gen.get("error_message"),
-                is_unverified_draft=is_pip_draft(gen),
+                is_unverified_draft=is_model_draft(gen),
                 ldr_url=gen.get("ldr_url"),
                 xyzrgb_url=gen.get("xyzrgb_url"),
                 parts_list_csv_url=gen.get("parts_list_csv_url"),

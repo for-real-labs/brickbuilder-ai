@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { PhotoScannerApi } from '../src/services/photoScannerApi';
 import { LandingToolsMenu, type LandingToolsHandle } from '../src/components/LandingToolsMenu';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { NovaInstructionPlanError, NovaToBricksApiService } from '../src/services/novaToBricksApi';
 import { LDrawParser } from '../src/utils/ldrawParser';
 import * as exports from '../src/utils/modelExport';
 import type { LandingModel } from '../src/hooks/useLandingModel';
@@ -207,4 +207,13 @@ it('exports the original LDraw of an unverified Pip draft without requesting ver
   await act(async () => button('Download LDraw').click());
   expect(download).toHaveBeenCalledWith(draft, 'Castle', 'ldraw');
   expect(load).not.toHaveBeenCalled();
+});
+
+it.each([['ldraw', 'Download LDraw'], ['io', 'Download IO']] as const)('exports %s when construction steps fail validation', async (format, label) => {
+  vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
+  const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
+  mount({ ...model, generation: { ...model.generation, endpoint: 'novaToBricks', ldr_content: '0 Original' } });
+  act(() => button('Tools').click()); act(() => button('Export').click());
+  await act(async () => button(label).click());
+  expect(download).toHaveBeenCalledWith('0 Original', 'Castle', format);
 });

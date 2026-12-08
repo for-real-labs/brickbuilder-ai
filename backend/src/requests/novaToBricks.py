@@ -33,7 +33,7 @@ from ..utils.nova_service import NovaService, NovaDraftError, NOVA_INSTRUCTIONS_
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
-from ..utils.pip_drafts import draft_archive, is_pip_draft
+from ..utils.pip_drafts import draft_archive, is_model_draft, is_pip_draft
 from ..utils.storage_upload import upload_artifact
 from ..utils.pack_ldraw_model import LDrawPacker
 from ..utils.posthog_client import track_error, track_image_conversion
@@ -326,6 +326,11 @@ async def nova_to_bricks(request: NovaToBricksRequest, auth_info: dict = Depends
     if source and source.get("status") != "completed" and not is_pip_draft(source):
         require_generation_access(source, auth_info)
     source_agent = in_process_agent(source.get("model_used_3d")) if source else None
+    if source and is_model_draft(source) and not is_pip_draft(source) and request.building_agent != "nova":
+        # An older agent's failed session may lack a saved design. Edit its archived geometry with Pip.
+        request.building_agent = PIP_AGENT
+        request.agent_model = None
+        source_agent = None
     forks_public_agent = source is not None and source_agent is not None and not owns_generation(source, auth_info)
     if forks_public_agent:
         request.building_agent = PIP_AGENT

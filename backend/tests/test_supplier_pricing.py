@@ -134,3 +134,38 @@ def test_missing_part_quote_accounts_for_quantity_color_and_owned_counts(monkeyp
     else:
         assert [(p.part_id, p.color_id, p.quantity) for p in partial.parts_breakdown] == [('3001.dat', 36, 1)]
         assert partial.order_pricing == getPrice.price_order(partial.total_price, partial.total_weight, 'GB', member_discount_percent=20)
+
+
+@pytest.mark.parametrize('validation_source', [None, 'original'])
+def test_draft_quote_uses_selected_geometry_even_with_an_older_csv(monkeypatch, validation_source):
+    from src.utils.pip_drafts import DRAFT_ERROR
+    draft = {'id': 'draft', 'status': 'failed', 'model_used_3d': 'pip-agent', 'error_message': DRAFT_ERROR,
+             'validation_source_id': validation_source, 'parts_list_csv_url': 'stale'}
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=draft)))
+    monkeypatch.setattr(getPrice, 'read_draft_model', AsyncMock(return_value=PLACEMENT))
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    request = getPrice.GetPriceRequest(generation_id='draft', quantity=2)
+    quote = asyncio.run(getPrice.get_price(request, {}))
+    assert [(p.part_id, p.color_id, p.quantity) for p in quote.parts_breakdown] == [('3001.dat', 4, 2)]
+    assert quote.order_pricing is not None
+
+    getPrice.read_draft_model.return_value = None
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(getPrice.get_price(request, {}))
+    assert error.value.status_code == 409
+
+
+def test_private_agent_draft_can_only_be_priced_by_its_owner(monkeypatch):
+    draft = {'id': 'draft', 'status': 'failed', 'endpoint': 'novaToBricks',
+             'user_type': 'authenticated', 'user_id': 'owner',
+             'error_message': 'Instruction verification failed. Download the unverified draft and its failed checks.'}
+    monkeypatch.setattr(getPrice, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=draft)))
+    monkeypatch.setattr(getPrice, 'read_draft_model', AsyncMock(return_value=PLACEMENT))
+    monkeypatch.setattr(getPrice, 'get_supplier_catalog', lambda: PartsCatalog.from_csv(CATALOG))
+    monkeypatch.setattr(getPrice, 'get_member_discount_percent', AsyncMock(return_value=0))
+    request = getPrice.GetPriceRequest(generation_id='draft')
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(getPrice.get_price(request, {}))
+    assert error.value.status_code == 404
+    getPrice.read_draft_model.assert_not_awaited()
+    assert asyncio.run(getPrice.get_price(request, {'authenticated': True, 'user_id': 'owner'})).total_parts == 1
