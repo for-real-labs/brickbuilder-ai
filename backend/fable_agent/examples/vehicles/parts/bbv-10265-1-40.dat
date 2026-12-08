@@ -1,0 +1,16 @@
+0 Complete wheel assembly pairing a 'Torq Thrust' five-spoke rim with a black rubber tyre.
+0 Name: 10265 - 42716c01.dat
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Unofficial_Shortcut
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 BFC CERTIFY CCW
+
+0 // Wheel Rim 20 x 30 "Torq Thrust" with  5 Spokes and External Ribs (main_colour)
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 42716.dat
+0 // Tyre 20/ 48 x 30 (rubber_black)
+1 256 0 0 0 1 0 0 0 1 0 0 0 1 15413.dat
+
+
+
+0 STEP

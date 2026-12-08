@@ -15,6 +15,10 @@ import heapq
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 
+import numpy as np
+
+from .clearance import SurfaceClearance
+from .checks import MAX_SURFACE_PAIRS
 from .kit import Build
 from .ldraw import LDrawError
 from .stud_order import BlockedStudPlacement, StudMounts
@@ -139,11 +143,13 @@ def _trapped_on_shaft(index: int, placed: set[int], stacks: dict) -> set[int]:
 
 
 class SequencePlanner:
-    def __init__(self, shapes: ShapeLibrary, *, retry_order: bool = False):
+    def __init__(self, shapes: ShapeLibrary, *, retry_order: bool = False, clearance: SurfaceClearance | None = None):
+        self._clearance = clearance
         self._shapes = shapes
         self._retry_order = retry_order
 
-    def plan(self, build: Build, contacts, boxes: dict[int, list], fits=frozenset(), shafts=None) -> Plan:
+    def plan(self, build: Build, contacts, boxes: dict[int, list], fits=frozenset(), shafts=None, *,
+             single_root=False, threaded_stops=None) -> Plan:
         """``contacts`` are the checker's stud contacts, ``boxes`` its model-space boxes per placement,
         ``fits`` the pairs joined by a measured peg in a hole, and ``shafts`` what sits where along
         each measured axle (see ``connectors``)."""
@@ -158,6 +164,8 @@ class SequencePlanner:
         if shafts:
             joints = replace(joints, stacks=_shaft_stacks(shafts))
         foundation = self._foundation(build, boxes)
+        if single_root and len(foundation) > 1:
+            foundation = {min(foundation, key=lambda i: (-len(joints.neighbours[i]), i))}
         inside = _inside_axle_ends(shafts or {})
         failures = []
         for preference in (("height", "source", "reverse") if self._retry_order else ("height",)):
@@ -167,7 +175,7 @@ class SequencePlanner:
                 failures.append((0, exc))
                 continue
             try:
-                return self._finish_order(build, order, joints, foundation, inside, contacts, boxes)
+                return self._finish_order(build, order, joints, foundation, inside, contacts, boxes, threaded_stops)
             except NoSequence as exc:
                 # A full connected order reached the insertion replay. Its failure
                 # identifies the next check to fix more precisely than an early dead end.
@@ -175,7 +183,7 @@ class SequencePlanner:
         _, failure = max(failures, key=lambda item: (item[0], -len(item[1].remaining)))
         raise failure
 
-    def _finish_order(self, build, order, joints, foundation, inside, contacts, boxes):
+    def _finish_order(self, build, order, joints, foundation, inside, contacts, boxes, threaded_stops):
         """Each candidate must pass the same independent stack and insertion replay."""
         self._verify(order, joints, foundation)
         studs = [(c.stud, c.receiver, c.axis) for c in contacts]
@@ -185,9 +193,48 @@ class SequencePlanner:
 
         # Prefer all backing first. A long chassis may need its cross plates attached to
         # the underside of an existing beam. Replay that alternative with swept clearance.
-        for clearance in (None, lambda part, placed: self._clear_below(part, placed, boxes)):
+        sweep_boxes = None
+        reviewed_paths = {}
+
+        def clearance_below(part, placed):
+            nonlocal sweep_boxes
+            if sweep_boxes is None:
+                sweep_boxes = dict(boxes)
+                for i, placement in enumerate(build.placements):
+                    if i in sweep_boxes:
+                        continue
+                    # A tilted seat on the far side of the car cannot block an underside plate.
+                    # Bound the entire rotated surface, including studs, before ruling it out.
+                    try:
+                        points = self._shapes.library.surface(placement.part).reshape(-1, 3)
+                    except LDrawError:
+                        continue
+                    if not len(points):
+                        continue
+                    world = points @ np.reshape(placement.matrix, (3, 3)).T + placement.position
+                    sweep_boxes[i] = [(*world.min(axis=0), *world.max(axis=0))]
+            coarse_clear = self._clear_below(part, placed, sweep_boxes)
+            if coarse_clear or self._clearance is None:
+                return coarse_clear
+            # An obstacle inside the coarse column may actually stand beside a hole or a notch.
+            if part not in sweep_boxes or any(i not in sweep_boxes for i in placed):
+                return False
+            for other in placed:
+                if self._clear_below(part, (other,), sweep_boxes):
+                    continue
+                key = part, other
+                if key not in reviewed_paths:
+                    if len(reviewed_paths) >= MAX_SURFACE_PAIRS:
+                        return False
+                    reviewed_paths[key] = self._clearance.clear_from_below(
+                        build.placements[part], build.placements[other])
+                if not reviewed_paths[key]:
+                    return False
+            return True
+
+        for clearance in (None, clearance_below):
             try:
-                mounts = StudMounts(len(order), studs, clearance)
+                mounts = StudMounts(len(order), studs, clearance, threaded_stops=threaded_stops)
                 order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
                                               lambda plan: self._together(plan, joints))
                 break

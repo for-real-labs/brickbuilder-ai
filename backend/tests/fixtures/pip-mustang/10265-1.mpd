@@ -1,0 +1,3335 @@
+0 FILE 10265 - Ford Mustang 1967 Complete.ldr
+0 Complete 1967 Ford Mustang model with dark blue bodywork, tan interior, Technic chassis and drivetrain, chrome wheels, windshield, racing stripes, and all body panels assembled.
+0 Name: 10265 - Ford Mustang 1967 Complete.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Bottom Group.ldr
+1 16 110 -40 -210 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Sill Panel Door Right.ldr
+1 16 140 8 -40 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Rear Fender.ldr
+1 16 140 8 -560 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Front Fender.ldr
+1 16 -140 8 -560 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Front Fender.ldr
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 130 -136 -210 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -130 -136 -210 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Plate  1 x 10 (dark_bluish_grey)
+1 72 -110 -136 -320 0 0 -1 0 1 0 1 0 0 4477.dat
+0 // Plate  1 x 10 (dark_bluish_grey)
+1 72 110 -136 -320 0 0 -1 0 1 0 1 0 0 4477.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 -90 -136 -440 0 0 -1 0 1 0 1 0 0 3069b.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -120 -144 -400 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -120 -144 -320 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -120 -144 -240 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  1 x  1 with Groove (dark_blue)
+1 272 -130 -144 -190 0 0 -1 0 1 0 1 0 0 3070b.dat
+0 // Tile  1 x  1 with Groove (dark_blue)
+1 272 130 -144 -190 0 0 -1 0 1 0 1 0 0 3070b.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 150 -136 -410 0 0 -1 0 1 0 1 0 0 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 -150 -136 -410 0 0 1 0 1 0 -1 0 0 54200.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -220 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -180 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -260 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -300 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -340 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 150 -136 -380 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -340 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -380 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -300 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -260 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -220 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -150 -136 -180 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 120 -144 -400 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 120 -144 -320 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 120 -144 -240 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Wing  2 x  3 Left (dark_blue)
+1 272 -130 -136 -440 0 0 1 0 1 0 -1 0 0 43723.dat
+0 // Wing  2 x  3 Right (dark_blue)
+1 272 130 -136 -440 0 0 -1 0 1 0 1 0 0 43722.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 90 -136 -440 0 0 -1 0 1 0 1 0 0 3069b.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 150 -76 -396 -1 0 0 0 0 -1 0 -1 0 61409.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 -150 -76 -396 -1 0 0 0 0 -1 0 -1 0 61409.dat
+0 // Tile  1 x  3 (dark_blue)
+1 272 150 -128 270 0 0 1 0 1 0 -1 0 0 63864.dat
+0 // Tile  1 x  3 (dark_blue)
+1 272 -150 -128 270 0 0 1 0 1 0 -1 0 0 63864.dat
+0 // Tile  1 x  8 (dark_blue)
+1 272 -150 -128 160 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Tile  1 x  8 (dark_blue)
+1 272 150 -128 160 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Tile  1 x  8 (light_bluish_grey)
+1 71 110 -152 220 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Tile  1 x  8 (light_bluish_grey)
+1 71 -110 -152 220 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Bracket  2 x  2 -  1 x  2 Up Centred (light_bluish_grey)
+1 71 -120 -112 320 -1 0 0 0 1 0 0 0 -1 41682.dat
+0 // Plate  1 x  1 (tan)
+1 19 -110 -152 130 0 0 1 0 1 0 -1 0 0 3024.dat
+0 // Plate  1 x  1 (tan)
+1 19 -110 -200 90 0 0 1 0 1 0 -1 0 0 3024.dat
+0 // Plate  1 x  1 (tan)
+1 19 110 -200 90 0 0 1 0 1 0 -1 0 0 3024.dat
+0 // Brick  1 x  1 x  3 (tan)
+1 19 110 -162 212 0 0 1 -1 0 0 0 -1 0 14716.dat
+0 // Brick  1 x  1 x  3 (tan)
+1 19 -110 -162 212 0 0 1 -1 0 0 0 -1 0 14716.dat
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (tan)
+1 19 -100 -208 130 -1 0 0 0 1 0 0 0 -1 99206.dat
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (tan)
+1 19 100 -208 130 -1 0 0 0 1 0 0 0 -1 99206.dat
+0 // Tile  1 x  2 with Groove (tan)
+1 19 0 -168 190 1 0 0 0 1 0 0 0 1 3069b.dat
+0 // Slope Brick 75  2 x  2 x  3 with Hollow Studs (tan)
+1 19 0 -152 190 1 0 0 0 1 0 0 0 1 3684a.dat
+0 // Brick  1 x  1 x  1.667 with Studs on 1 Side (tan)
+1 19 -110 -192 130 -1 0 0 0 1 0 0 0 -1 32952.dat
+0 // Brick  1 x  1 x  1.667 with Studs on 1 Side (tan)
+1 19 110 -192 130 -1 0 0 0 1 0 0 0 -1 32952.dat
+0 // Brick  1 x  2 (tan)
+1 19 -110 -192 100 0 0 1 0 1 0 -1 0 0 3004.dat
+0 // Brick  1 x  2 with Two Studs on One Side (tan)
+1 19 -110 -168 100 0 0 1 0 1 0 -1 0 0 11211.dat
+0 // Brick  1 x  2 (tan)
+1 19 110 -192 100 0 0 -1 0 1 0 1 0 0 3004.dat
+0 // Brick  1 x  2 with Two Studs on One Side (tan)
+1 19 110 -168 100 0 0 -1 0 1 0 1 0 0 11211.dat
+0 // Plate  1 x  1 (tan)
+1 19 110 -152 130 0 0 1 0 1 0 -1 0 0 3024.dat
+1 16 -140 8 440 -1 0 0 0 1 0 0 0 -1 10265 - Ford Mustang 1967 Rear Fender.ldr
+0 // Plate  1 x  2 (dark_blue)
+1 272 -140 -88 110 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -140 -96 110 -1 0 0 0 1 0 0 0 -1 44728.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 -150 -76 124 -1 0 0 0 0 -1 0 -1 0 61409.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 140 -88 110 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -162 212 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -110 -208 100 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 110 -208 100 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 110 -104 100 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -110 -104 100 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 140 -96 110 -1 0 0 0 1 0 0 0 -1 44728.dat
+0 // Plate  2 x  2 without Corner (dark_blue)
+1 272 140 -104 100 1 0 0 0 1 0 0 0 1 26601.dat
+0 // Plate  2 x  2 without Corner (dark_blue)
+1 272 -140 -104 100 0 0 1 0 1 0 -1 0 0 26601.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 150 -76 124 -1 0 0 0 0 -1 0 -1 0 61409.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 140 -96 290 1 0 0 0 1 0 0 0 1 44728.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 150 -76 276 1 0 0 0 0 -1 0 1 0 61409.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -140 -96 290 1 0 0 0 1 0 0 0 1 44728.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 130 -104 290 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -130 -104 290 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 110 -128 90 1 0 0 0 1 0 0 0 1 2357.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 -110 -128 90 0 0 -1 0 1 0 1 0 0 2357.dat
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 -150 -76 276 1 0 0 0 0 -1 0 1 0 61409.dat
+1 16 -110 -40 -210 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Sill Panel Door Left.ldr
+1 16 0 -40 -420 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Front Spoiler.ldr
+1 16 110 -224 -40 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Roof Truss.ldr
+1 16 0 -208 -20 0 0 -1 0 1 0 1 0 0 10265 - Ford Mustang 1967 Roof.ldr
+1 16 0 -150 -193 1 0 0 0 0.999391 -0.0348995 0 0.0348995 0.999391 10265 - Ford Mustang 1967 Bonnet.ldr
+1 16 -110 -224 -40 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Roof Truss.ldr
+1 16 0 -14 200 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Rear Axle Adjustment.ldr
+0 // Plate  2 x  2 (dark_blue)
+1 272 -120 -132 308 1 0 0 0 0 1 0 -1 0 3022.dat
+1 16 -20 -14 -320 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Front Axle.ldr
+1 16 -20 -54 -320 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Front Axle Upside.ldr
+0 // Technic Steering Link  6L Type 2 (black)
+1 0 -20 -34 -340 0 0 -1 -1 0 0 0 1 0 32005.dat
+0 // Technic Steering Link  6L Type 2 (black)
+1 0 120 -34 -340 0 0 -1 -1 0 0 0 1 0 32005.dat
+0 // Technic Axle  2 Notched (red)
+1 4 -60 -54 -320 0 0 -1 0 -1 0 -1 0 0 32062.dat
+0 // Technic Axle  2 Notched (red)
+1 4 60 -54 -320 0 0 -1 0 -1 0 -1 0 0 32062.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 -60 -64 -290 1 0 0 0 1 0 0 0 1 32000.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 60 -64 -290 1 0 0 0 1 0 0 0 1 32000.dat
+0 // Technic Pin Long with Stop Bush (red)
+1 4 -40 -54 -330 0 0 1 0 -1 0 1 0 0 32054.dat
+0 // Technic Pin Long with Stop Bush (red)
+1 4 40 -54 -330 0 0 1 0 -1 0 1 0 0 32054.dat
+0 // Technic Axle Pin (blue)
+1 1 -40 -54 -360 0 0 1 0 -1 0 1 0 0 3749.dat
+0 // Technic Axle Pin (blue)
+1 1 40 -54 -360 0 0 1 0 -1 0 1 0 0 3749.dat
+0 // Technic Axle  3 with Stop (brown)
+1 6 70 -54 -270 0 0.207912 -0.978148 0 -0.978148 -0.207912 -1 0 0 24316.dat
+0 // Technic Gear 16 Tooth Reinforced (light_bluish_grey)
+1 71 70 -54 -270 0.978148 0.207912 0 0.207912 -0.978148 0 0 0 -1 94925.dat
+1 16 0 -64 200 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Rear Axle.ldr
+0 // Technic Beam  3 x  0.5 Liftarm with Boss and Pin with Closed Central Axle Hole (main_colour)
+1 16 70 -54 160 0 -1 0 0 0 1 -1 0 0 33299a.dat
+0 // Technic Beam  3 x  0.5 Liftarm with Boss and Pin with Closed Central Axle Hole (main_colour)
+1 16 -70 -54 160 0 1 0 0 0 1 1 0 0 33299a.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 110 -40 80 0 0 -1 0 1 0 1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 110 -40 0 0 0 -1 0 1 0 1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 110 -40 -120 0 0 -1 0 1 0 1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 110 -40 -200 0 0 -1 0 1 0 1 0 0 2436b.dat
+0 // Plate  1 x  1 Round (red)
+1 4 110 -40 110 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 110 -40 -90 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -110 -40 110 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -90 -48 130 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -90 -64 130 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -110 -40 -90 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Bracket  1 x  2 -  1 x  2 Down (black)
+1 0 110 -40 -60 0 0 -1 0 1 0 1 0 0 99781.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 -110 -40 -200 0 0 1 0 1 0 -1 0 0 2436b.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 -110 -48 20 0 0 1 0 1 0 -1 0 0 2431.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 110 -48 20 0 0 1 0 1 0 -1 0 0 2431.dat
+0 // Tile  1 x  8 (light_bluish_grey)
+1 71 -110 -48 -100 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Tile  1 x  8 (light_bluish_grey)
+1 71 110 -48 -100 0 0 1 0 1 0 -1 0 0 4162.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 -110 -40 -120 0 0 1 0 1 0 -1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 -110 -40 0 0 0 1 0 1 0 -1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  4 with Rounded Corners (light_bluish_grey)
+1 71 -110 -40 80 0 0 1 0 1 0 -1 0 0 2436b.dat
+0 // Bracket  1 x  2 -  1 x  2 Down (black)
+1 0 -110 -40 -60 0 0 1 0 1 0 -1 0 0 99781.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -110 -40 40 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 110 -40 40 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -110 -40 -160 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 110 -40 -160 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -90 -40 -200 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  3 (black)
+1 0 132 -30 -210 0 -1 0 0 0 1 -1 0 0 3623.dat
+0 // Plate  1 x  3 (black)
+1 0 132 -30 90 0 -1 0 0 0 1 -1 0 0 3623.dat
+0 // Plate  1 x 12 (black)
+1 0 132 -30 -60 0 -1 0 0 0 1 -1 0 0 60479.dat
+0 // Plate  1 x  3 (black)
+1 0 -132 -30 -210 0 1 0 0 0 -1 -1 0 0 3623.dat
+0 // Plate  1 x  3 (black)
+1 0 -132 -30 90 0 1 0 0 0 -1 -1 0 0 3623.dat
+0 // Plate  1 x 12 (black)
+1 0 -132 -30 -60 0 1 0 0 0 -1 -1 0 0 60479.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 90 -40 -200 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 100 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (black)
+1 0 104 -68 130 0 -1 0 -1 0 0 0 0 -1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (black)
+1 0 -104 -68 130 0 1 0 1 0 0 0 0 -1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 60 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 20 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -20 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -60 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -100 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -140 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -180 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 132 -30 -220 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -220 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -180 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -140 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -100 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -60 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 -20 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 20 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 60 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -132 -30 100 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Technic Connector  3 x  1 x  2 with Peghole and Two Pins (Inline Slits) (black)
+1 0 92 -54 240 -1 0 0 0 -1 0 0 0 1 15461.dat
+0 // Technic Connector  3 x  1 x  2 with Peghole and Two Pins (Inline Slits) (black)
+1 0 -92 -54 240 1 0 0 0 -1 0 0 0 -1 15461.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 -90 -56 130 0 0 1 0 1 0 -1 0 0 36840.dat
+0 // Plate  1 x  1 Round (red)
+1 4 90 -48 130 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 90 -64 130 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 90 -56 130 0 0 -1 0 1 0 1 0 0 36840.dat
+0 // Plate  1 x  2 (tan)
+1 19 40 -72 230 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -40 -72 230 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 0 -72 180 1 0 0 0 1 0 0 0 1 3022.dat
+0 // Tile  2 x  4 (tan)
+1 19 -40 -72 280 0 0 1 0 1 0 -1 0 0 87079.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (tan)
+1 19 -80 -64 160 -1 0 0 0 1 0 0 0 -1 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (tan)
+1 19 -40 -64 160 -1 0 0 0 1 0 0 0 -1 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (tan)
+1 19 40 -64 160 -1 0 0 0 1 0 0 0 -1 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (tan)
+1 19 80 -64 160 -1 0 0 0 1 0 0 0 -1 15068.dat
+0 // Tile  2 x  4 (tan)
+1 19 40 -72 280 0 0 1 0 1 0 -1 0 0 87079.dat
+0 // Tile  2 x  4 (tan)
+1 19 60 -80 120 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Tile  2 x  2 with Groove (tan)
+1 19 0 -88 60 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Tile  2 x  4 (tan)
+1 19 0 -88 120 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (tan)
+1 19 -60 -80 120 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Plate  2 x  8 (tan)
+1 19 0 -80 120 0 0 -1 0 1 0 1 0 0 3034.dat
+0 // Plate  6 x  6 (tan)
+1 19 0 -80 280 0 0 -1 0 1 0 1 0 0 3958.dat
+1 19 0 -80 240 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Nitrous Oxide Injection.ldr
+0 // Bracket  1 x  2 -  2 x  4 (dark_bluish_grey)
+1 72 -40 -88 330 -1 0 0 0 1 0 0 0 -1 93274.dat
+0 // Bracket  1 x  2 -  2 x  4 (dark_bluish_grey)
+1 72 40 -88 330 -1 0 0 0 1 0 0 0 -1 93274.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 50 -88 300 0 0 -1 0 1 0 1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -50 -88 300 0 0 1 0 1 0 -1 0 0 44728.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 0 -88 320 0 0 -1 0 1 0 1 0 0 3022.dat
+0 // Plate  2 x  6 x  0.667 with Four Studs On Side and Four Raised (black)
+1 0 -60 -104 330 -1 0 0 0 1 0 0 0 -1 87609.dat
+0 // Plate  2 x  6 x  0.667 with Four Studs On Side and Four Raised (black)
+1 0 60 -104 330 -1 0 0 0 1 0 0 0 -1 87609.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 120 -68 300 0 -1 0 -1 0 0 0 0 -1 3022.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 -120 -68 300 0 1 0 1 0 0 0 0 -1 3022.dat
+0 // Plate  2 x 12 (light_bluish_grey)
+1 71 0 -68 352 1 0 0 0 0 1 0 -1 0 2445.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 50 -48 -20 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -80 -210 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Bracket  5 x  2 x  2.333 with Inside Fillets with Reinforced Bottom (blue)
+1 1 0 -120 -250 -1 0 0 0 1 0 0 0 -1 28964.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 70 -48 -20 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 -50 -48 -20 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Brick  2 x  2 (black)
+1 0 0 -88 -140 0 0 1 0 1 0 -1 0 0 3003.dat
+0 // Brick  2 x  3 (black)
+1 0 88 -68 310 0 -1 0 0 0 1 -1 0 0 3002.dat
+0 // Brick  2 x  2 (black)
+1 0 112 -68 320 0 -1 0 -1 0 0 0 0 -1 3003.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 120 -68 330 0 -1 0 -1 0 0 0 0 -1 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -120 -68 330 0 1 0 1 0 0 0 0 -1 44728.dat
+0 // Brick  1 x  3 (dark_blue)
+1 272 -144 -78 310 0 1 0 0 0 1 1 0 0 3622.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 152 -88 340 0 -1 0 0 0 1 -1 0 0 3022.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 152 -78 310 0 -1 0 -1 0 0 0 0 -1 2420.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 -152 -88 340 0 1 0 0 0 -1 -1 0 0 3022.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -152 -78 310 0 1 0 0 0 -1 -1 0 0 2420.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 -144 -68 290 0 1 0 0 0 -1 -1 0 0 11477.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Left (dark_blue)
+1 272 144 -68 350 0 -1 0 0 0 -1 1 0 0 29120.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Right (dark_blue)
+1 272 -144 -68 350 0 1 0 0 0 -1 -1 0 0 29119.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 -144 -68 320 0 1 0 0 0 -1 -1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 144 -68 290 0 -1 0 0 0 -1 1 0 0 11477.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 144 -68 320 0 -1 0 0 0 -1 1 0 0 15068.dat
+0 // Brick  1 x  3 (dark_blue)
+1 272 144 -78 310 0 -1 0 0 0 -1 1 0 0 3622.dat
+0 // Wedge  4 x  2 Sloped Right (dark_blue)
+1 272 144 -48 320 0 -1 0 -1 0 0 0 0 -1 43720.dat
+0 // Wedge  4 x  2 Sloped Left (dark_blue)
+1 272 -144 -48 320 0 1 0 1 0 0 0 0 -1 43721.dat
+0 // Brick  2 x  3 (black)
+1 0 -88 -68 310 0 1 0 0 0 -1 -1 0 0 3002.dat
+0 // Brick  2 x  2 (black)
+1 0 -112 -68 320 0 1 0 1 0 0 0 0 -1 3003.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 30 -64 -240 0 0 1 0 1 0 -1 0 0 32000.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 -30 -64 -240 0 0 1 0 1 0 -1 0 0 32000.dat
+0 // Slope Plate 45.73  2 x  1 (red)
+1 4 -30 -72 -240 1 0 0 0 1 0 0 0 1 92946.dat
+0 // Slope Plate 45.73  2 x  1 (red)
+1 4 30 -72 -240 1 0 0 0 1 0 0 0 1 92946.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 50 -72 200 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 -50 -72 200 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 -70 -48 -20 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  4 x  8 (black)
+1 0 -40 -72 -360 0 0 1 0 1 0 -1 0 0 3035.dat
+0 // Plate  4 x  8 (black)
+1 0 40 -72 -360 0 0 1 0 1 0 -1 0 0 3035.dat
+0 // Brick  1 x 12 (black)
+1 0 0 -96 -230 -1 0 0 0 1 0 0 0 -1 6112.dat
+0 // Brick  1 x 12 (tan)
+1 19 0 -162 236 -1 0 0 0 0 -1 0 -1 0 6112.dat
+0 // Windscreen  2 x 12 x  4 (trans_brown)
+1 40 0 -192 236 1 0 0 0 0 1 0 -1 0 6267.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -104 -230 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 with Vertical Bar on Long Side and Long Arm (black)
+1 0 -10 -112 -220 0 0 1 0 1 0 -1 0 0 4623.dat
+0 // Plate  1 x  2 with Vertical Bar on Long Side and Long Arm (black)
+1 0 10 -112 -220 0 0 -1 0 1 0 1 0 0 4623.dat
+0 // Plate  1 x  4 (dark_blue)
+1 272 120 -104 -230 -1 0 0 0 1 0 0 0 -1 3710.dat
+0 // Plate  1 x  4 (dark_blue)
+1 272 -120 -104 -230 -1 0 0 0 1 0 0 0 -1 3710.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 -100 -112 -220 -1 0 0 0 1 0 0 0 -1 3020.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 100 -112 -220 -1 0 0 0 1 0 0 0 -1 3020.dat
+0 // Brick  1 x  4 (dark_blue)
+1 272 150 -128 -200 0 0 1 0 1 0 -1 0 0 3010.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 150 -128 -150 0 0 1 0 1 0 -1 0 0 3024.dat
+0 // Brick  1 x  4 (dark_blue)
+1 272 -150 -128 -200 0 0 1 0 1 0 -1 0 0 3010.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -150 -128 -150 0 0 1 0 1 0 -1 0 0 3024.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 130 -128 -230 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 -130 -128 -230 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  1 x  8 (dark_blue)
+1 272 70 -104 -280 0 0 1 0 1 0 -1 0 0 3460.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 130 -120 -220 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Slope Plate 45.73  2 x  1 (light_bluish_grey)
+1 71 100 -120 -230 0 0 1 0 1 0 -1 0 0 92946.dat
+0 // Slope Plate 45.73  2 x  1 (light_bluish_grey)
+1 71 -100 -120 -230 0 0 -1 0 1 0 1 0 0 92946.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -130 -120 -220 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Plate  1 x  2 with Vertical Bar on Long Side and Short Arm (black)
+1 0 70 -112 -300 0 0 -1 0 1 0 1 0 0 88072.dat
+0 // Plate  1 x  2 with Vertical Bar on Long Side and Short Arm (black)
+1 0 -70 -112 -300 0 0 1 0 1 0 -1 0 0 88072.dat
+0 // Plate  1 x  8 (dark_blue)
+1 272 -70 -104 -280 0 0 1 0 1 0 -1 0 0 3460.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 120 -72 90 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -120 -72 90 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  4 x  4 Round with Hole and Snapstud (blue)
+1 1 0 -128 -300 1 0 0 0 1 0 0 0 1 60474.dat
+0 // Tile  2 x  2 Corner Round (blue)
+1 1 -10 -136 -310 0 0 1 0 1 0 -1 0 0 27925.dat
+0 // Tile  2 x  2 Corner Round (blue)
+1 1 -10 -136 -290 -1 0 0 0 1 0 0 0 -1 27925.dat
+0 // Tile  2 x  2 Corner Round (blue)
+1 1 10 -136 -290 0 0 -1 0 1 0 1 0 0 27925.dat
+0 // Tile  2 x  2 Corner Round with Orange and Black "390 High PERFORMANCE" Logo between Checkered Flag Fields Sticker (blue)
+1 1 10 -136 -310 1 0 0 0 1 0 0 0 1 27925dt1.dat
+0 // Plate  1 x  4 (tan)
+1 19 100 -72 110 1 0 0 0 1 0 0 0 1 3710.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 130 -80 100 0 0 -1 0 1 0 1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -130 -80 100 0 0 1 0 1 0 -1 0 0 44728.dat
+0 // Brick  1 x  2 with Grille (black)
+1 0 -110 -96 100 0 0 -1 0 1 0 1 0 0 2877.dat
+0 // Brick  1 x  2 with Grille (black)
+1 0 110 -96 100 0 0 1 0 1 0 -1 0 0 2877.dat
+0 // Plate  1 x  1 Round (black)
+1 0 130 -88 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 130 -96 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 -130 -88 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 -130 -96 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  4 (tan)
+1 19 -100 -72 110 1 0 0 0 1 0 0 0 1 3710.dat
+0 // Plate  1 x  6 (blue)
+1 1 0 -72 330 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Plate  1 x  6 (tan)
+1 19 0 -72 110 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Plate  2 x 10 (black)
+1 0 0 -72 140 1 0 0 0 1 0 0 0 1 3832.dat
+0 // Brick  1 x  2 (tan)
+1 19 60 -64 130 -1 0 0 0 1 0 0 0 -1 3004.dat
+0 // Brick  1 x  2 (tan)
+1 19 -60 -64 130 -1 0 0 0 1 0 0 0 -1 3004.dat
+0 // Brick  1 x  4 (light_bluish_grey)
+1 71 80 -64 110 -1 0 0 0 1 0 0 0 -1 3010.dat
+0 // Brick  1 x  4 (light_bluish_grey)
+1 71 -80 -64 110 -1 0 0 0 1 0 0 0 -1 3010.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 130 -64 90 0 0 -1 0 1 0 1 0 0 2357.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 -130 -64 90 1 0 0 0 1 0 0 0 1 2357.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 10 -72 -70 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Tile  1 x  2 with Groove (light_bluish_grey)
+1 71 0 -72 50 1 0 0 0 1 0 0 0 1 3069b.dat
+0 // Tile  1 x  2 with Groove (light_bluish_grey)
+1 71 0 -72 -10 1 0 0 0 1 0 0 0 1 3069b.dat
+0 // Tile  1 x  2 with Groove (tan)
+1 19 0 -96 -150 1 0 0 0 1 0 0 0 1 3069b.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 0 -72 80 1 0 0 0 1 0 0 0 1 3022.dat
+0 // Hinge Plate  2 x  2 Locking with Single Finger On Top (light_bluish_grey)
+1 71 0 -72 -40 0 0 1 0 1 0 -1 0 0 bbv-10265-1-38.dat
+0 // Hinge Plate  2 x  2 Locking with Single Finger On Top (light_bluish_grey)
+1 71 0 -80 -180 0 0 -1 0 1 0 1 0 0 bbv-10265-1-38.dat
+0 // Plate  2 x  2 (light_bluish_grey)
+1 71 0 -72 -180 0 0 -1 0 1 0 1 0 0 3022.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 -10 -72 -70 0 0 -1 0 1 0 1 0 0 15712.dat
+1 71 0 -24 10 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Center Console Gearshift.ldr
+0 // Technic Pneumatic T-Piece - Type 2 (black)
+1 0 0 -116 -50 0 0 1 0 1 0 -1 0 0 4697b.dat
+0 // Hinge Arm Locking with Dual Finger and Axlehole (black)
+1 0 0 -88 -50 -1 0 0 0 0 -1 0 -1 0 30553.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -104 -290 -1 0 0 0 1 0 0 0 -1 3023.dat
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Engine.ldr
+1 72 0 -72 -370 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Auxiliary Units.ldr
+1 72 -84 -72 -450 -0.970296 0 -0.241922 0 1 0 0.241922 0 -0.970296 10265 - Ford Mustang 1967 Bumper Front Left.ldr
+1 72 84 -72 -450 0.970296 0 -0.241922 0 1 0 0.241922 0 0.970296 10265 - Ford Mustang 1967 Bumper Front Right.ldr
+0 // Bracket  1 x  2 -  2 x  2 Up (dark_blue)
+1 272 140 -64 -410 -1 0 0 0 1 0 0 0 -1 99207.dat
+0 // Wing  2 x  4 Left (dark_blue)
+1 272 -120 -72 -420 0 0 1 0 1 0 -1 0 0 41770.dat
+0 // Wing  2 x  4 Left (dark_blue)
+1 272 -120 -80 -420 0 0 1 0 1 0 -1 0 0 41770.dat
+0 // Wing  2 x  4 Right (dark_blue)
+1 272 120 -72 -420 0 0 -1 0 1 0 1 0 0 41769.dat
+0 // Wing  2 x  4 Right (dark_blue)
+1 272 120 -80 -420 0 0 -1 0 1 0 1 0 0 41769.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (dark_blue)
+1 272 -140 -64 -410 -1 0 0 0 1 0 0 0 -1 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 130 -96 320 0 0 -1 0 1 0 1 0 0 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -130 -96 320 0 0 1 0 1 0 -1 0 0 99207.dat
+0 // Plate  1 x  2 (tan)
+1 19 120 -104 330 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -120 -122 316 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -120 -122 332 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Bracket  2 x  2 -  1 x  2 Up Centred (light_bluish_grey)
+1 71 120 -112 320 -1 0 0 0 1 0 0 0 -1 41682.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 120 -132 308 1 0 0 0 0 1 0 -1 0 3022.dat
+0 // Plate  1 x  2 (tan)
+1 19 120 -122 316 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 120 -122 332 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -120 -104 330 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 10 -104 -200 0 0 1 0 1 0 -1 0 0 32000.dat
+0 // Technic Brick  1 x  2 with Holes (white)
+1 15 -10 -104 -200 0 0 1 0 1 0 -1 0 0 32000.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -96 -130 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Technic Universal Joint Centre Type 2 (green)
+1 2 70 -54 -220 0 1 0 -1 0 0 0 0 1 3326b.dat
+0 // Technic Universal Joint 4L End with Bush End (light_bluish_grey)
+1 71 70 -54 -250 0 -1 0 -1 0 0 0 0 -1 3712.dat
+0 // Technic Axle  3 (yellow)
+1 14 0 -94 -210 1 0 0 0 1 0 0 0 1 4519.dat
+1 14 0 -96 -130 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Radio Console.ldr
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Rear Holder Inner Fender.ldr
+0 // Technic Beam  2 (black)
+1 0 -84 -38 310 0 0 1 1 0 0 0 1 0 43857.dat
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 94 -38 310 0 0 1 0 -1 0 1 0 0 6558.dat
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 -94 -38 310 0 0 1 0 -1 0 1 0 0 6558.dat
+0 // Technic Pin (black)
+1 0 74 -38 320 0 0 1 0 -1 0 1 0 0 3673.dat
+0 // =Technic Pin Joiner Round with Slot (metallic_silver)
+1 80 74 -38 340 0 0 -1 0 1 0 1 0 0 29219.dat
+0 // =Technic Pin Joiner Round with Slot (metallic_silver)
+1 80 94 -38 340 0 0 -1 0 1 0 1 0 0 29219.dat
+0 // =Technic Pin Joiner Round with Slot (metallic_silver)
+1 80 -94 -38 340 0 0 -1 0 1 0 1 0 0 29219.dat
+0 // =Technic Pin Joiner Round with Slot (metallic_silver)
+1 80 -74 -38 340 0 0 -1 0 1 0 1 0 0 29219.dat
+0 // Technic Pin (black)
+1 0 -74 -38 320 0 0 1 0 -1 0 1 0 0 3673.dat
+0 // Technic Beam  2 (black)
+1 0 84 -38 310 0 0 1 1 0 0 0 1 0 43857.dat
+1 14 0 -54 -230 1 0 0 0 0.891007 -0.45399 0 0.45399 0.891007 10265 - Ford Mustang 1967 Steering Column and Dashboard.ldr
+0 // Plate  1 x  2 (dark_blue)
+1 272 -152 -70 100 0 1 0 0 0 -1 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 152 -70 100 0 -1 0 0 0 -1 1 0 0 3023.dat
+1 272 0 -54 -30 1 0 0 0 0.981627 0.190809 0 -0.190809 0.981627 10265 - Ford Mustang 1967 Seats.ldr
+1 272 -118 -78.011 190.142 1 0 0 0 0.990268 0.139173 0 -0.139173 0.990268 10265 - Ford Mustang 1967 Seat Rear.ldr
+1 272 118 -78.011 190.142 -1 0 0 0 0.990268 -0.139173 0 -0.139173 -0.990268 10265 - Ford Mustang 1967 Seat Rear.ldr
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 144 -60 100 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -144 -60 100 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 // Flag  8 x  3 with Rod with Reinforced Base (black)
+1 0 102 -98 270 1 0 0 0 -1 0 0 0 -1 30292a.dat
+0 // Flag  8 x  3 with Rod with Reinforced Base (black)
+1 0 -102 -98 270 1 0 0 0 -1 0 0 0 -1 30292a.dat
+0 // Bar  4L Lightsaber Blade (light_bluish_grey)
+1 71 104 -54 -30 0 -1 0 -0.999391 0 0.0348995 -0.0348995 0 -0.999391 30374.dat
+0 // Bar  4L Lightsaber Blade (light_bluish_grey)
+1 71 -24 -54 -30 0 -1 0 -1 0 0 0 0 -1 30374.dat
+0 // Plate  1 x 10 (dark_bluish_grey)
+1 72 110 -136 200 0 0 1 0 1 0 -1 0 0 4477.dat
+0 // Plate  1 x  1 Round (black)
+1 0 110 -136 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 -110 -136 90 0 0 1 0 1 0 -1 0 0 6141.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 -130 -136 90 0 0 1 0 1 0 -1 0 0 36840.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 130 -136 90 0 0 -1 0 1 0 1 0 0 36840.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 130 -136 120 0 0 -1 0 1 0 1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 130 -136 160 0 0 -1 0 1 0 1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 130 -136 200 0 0 -1 0 1 0 1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 130 -136 240 0 0 -1 0 1 0 1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 0 -160 190 -1 0 0 0 1 0 0 0 -1 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 130 -136 280 0 0 -1 0 1 0 1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -130 -136 280 0 0 1 0 1 0 -1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -130 -136 240 0 0 1 0 1 0 -1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -130 -136 200 0 0 1 0 1 0 -1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -130 -136 160 0 0 1 0 1 0 -1 0 0 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -130 -136 120 0 0 1 0 1 0 -1 0 0 99780.dat
+0 // Plate  1 x 10 (dark_bluish_grey)
+1 72 -110 -136 200 0 0 1 0 1 0 -1 0 0 4477.dat
+0 // Tile  1 x  2 Grille with Groove (light_bluish_grey)
+1 71 120 -144 210 1 0 0 0 1 0 0 0 1 2412b.dat
+0 // Tile  1 x  2 Grille with Groove (light_bluish_grey)
+1 71 0 -162 252 1 0 0 0 0 1 0 -1 0 2412b.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 120 -144 260 0 0 1 0 1 0 -1 0 0 87079.dat
+0 // Tile  1 x  2 Grille with Groove (light_bluish_grey)
+1 71 -120 -144 210 1 0 0 0 1 0 0 0 1 2412b.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -120 -144 260 0 0 1 0 1 0 -1 0 0 87079.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 -120 -144 180 0 0 1 0 1 0 -1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 -120 -144 140 0 0 1 0 1 0 -1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 -120 -144 100 0 0 1 0 1 0 -1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 120 -144 100 0 0 -1 0 1 0 1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 120 -144 140 0 0 -1 0 1 0 1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (black)
+1 0 20 -172 244 1 0 0 0 0 1 0 -1 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (black)
+1 0 60 -172 244 1 0 0 0 0 1 0 -1 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (black)
+1 0 -60 -172 244 1 0 0 0 0 1 0 -1 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (black)
+1 0 -20 -172 244 1 0 0 0 0 1 0 -1 0 33909.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 90 -172 244 0 0 1 -1 0 0 0 -1 0 92280.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 -90 -172 244 0 0 1 -1 0 0 0 -1 0 92280.dat
+1 0 0 -184 250 1 0 0 0 0.93358 0.358368 0 -0.358368 0.93358 10265 - Ford Mustang 1967 Trunk Lid.ldr
+0 // Plate  2 x  2 with 2 Studs on One Edge (tan)
+1 19 120 -144 180 0 0 -1 0 1 0 1 0 0 33909.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 60 -162 252 1 0 0 0 0 1 0 -1 0 2431.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 -60 -162 252 1 0 0 0 0 1 0 -1 0 2431.dat
+0 // Slope Brick 75  2 x  1 x  3 with Hollow Stud (dark_blue)
+1 272 110 -162 308 1 0 0 0 0 1 0 -1 0 4460b.dat
+0 // Slope Brick 65  2 x  1 x  2 with Symmetric Stud Holder (dark_blue)
+1 272 110 -142 356 1 0 0 0 0 1 0 -1 0 60481.dat
+0 // Slope Brick 65  2 x  1 x  2 with Symmetric Stud Holder (dark_blue)
+1 272 -110 -142 356 1 0 0 0 0 1 0 -1 0 60481.dat
+0 // Brick  1 x  1 (dark_blue)
+1 272 130 -142 332 1 0 0 0 0 1 0 -1 0 3005.dat
+0 // Brick  1 x  1 (dark_blue)
+1 272 -130 -142 332 1 0 0 0 0 1 0 -1 0 3005.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -130 -122 340 0 0 1 -1 0 0 0 -1 0 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 130 -122 340 -1 0 0 0 0 -1 0 -1 0 2420.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 130 -142 348 -1 0 0 0 0 -1 0 -1 0 3024.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 130 -142 356 -1 0 0 0 0 -1 0 -1 0 3024.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -130 -142 348 -1 0 0 0 0 -1 0 -1 0 3024.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -130 -142 356 -1 0 0 0 0 -1 0 -1 0 3024.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -120 -142 356 -1 0 0 0 0 -1 0 -1 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 120 -142 356 -1 0 0 0 0 -1 0 -1 0 85984.dat
+1 272 0 -68 360 -1 0 0 0 0 -1 0 -1 0 10265 - Ford Mustang 1967 Rear Bumper.ldr
+1 272 0 -108 340 1 0 0 0 0 1 0 -1 0 10265 - Ford Mustang 1967 Tank Cap Rear Sheet.ldr
+1 272 92 -112 358 0 -1 0 1 0 0 0 0 1 10265 - Ford Mustang 1967 Backlight.ldr
+1 272 -92 -112 358 0 1 0 -1 0 0 0 0 1 10265 - Ford Mustang 1967 Backlight.ldr
+0 // Plate  2 x  4 (dark_blue)
+1 272 152 -128 340 0 -1 0 0 0 1 -1 0 0 3020.dat
+0 // Tile  2 x  2 Corner (dark_blue)
+1 272 159 -118 350 0 -1 0 1 0 0 0 0 1 14719.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 159 -108 320 0 -1 0 1 0 0 0 0 1 3068b.dat
+0 // Tile  2 x  2 Corner (dark_blue)
+1 272 -160 -118 350 0 1 0 0 0 1 1 0 0 14719.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 -160 -108 320 0 1 0 -1 0 0 0 0 1 3068b.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 -152 -128 340 0 1 0 0 0 1 1 0 0 3020.dat
+0 // Slope Brick 33  3 x  1 (dark_blue)
+1 272 -144 -158 90 0 1 0 0 0 1 1 0 0 4286.dat
+0 // Slope Brick 33  3 x  1 (dark_blue)
+1 272 144 -158 90 0 -1 0 0 0 1 -1 0 0 4286.dat
+0 // Wedge 10 x  3 x  1 Double Rounded Right with Louvres Pattern (dark_blue)
+1 272 -144 -158 110 0 1 0 1 0 0 0 0 -1 50956p02.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Left (dark_blue)
+1 272 -144 -148 370 0 1 0 0 0 1 1 0 0 29120.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 -144 -148 340 0 1 0 0 0 1 1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 -144 -148 300 0 1 0 0 0 1 1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 -144 -148 110 0 1 0 0 0 1 1 0 0 11477.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs (dark_blue)
+1 272 -144 -148 160 0 1 0 0 0 1 1 0 0 88930.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs (dark_blue)
+1 272 -144 -148 240 0 1 0 0 0 1 1 0 0 88930.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Right (dark_blue)
+1 272 -144 -148 90 0 1 0 0 0 1 1 0 0 29119.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Left (dark_blue)
+1 272 144 -148 90 0 -1 0 0 0 1 -1 0 0 29120.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs (dark_blue)
+1 272 144 -148 160 0 -1 0 0 0 1 -1 0 0 88930.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 144 -148 110 0 -1 0 0 0 1 -1 0 0 11477.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs (dark_blue)
+1 272 144 -148 240 0 -1 0 0 0 1 -1 0 0 88930.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 144 -148 300 0 -1 0 0 0 1 -1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 144 -148 340 0 -1 0 0 0 1 -1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Right (dark_blue)
+1 272 144 -148 370 0 -1 0 0 0 1 -1 0 0 29119.dat
+0 // Wedge 10 x  3 x  1 Double Rounded Left with Louvres Pattern (dark_blue)
+1 272 144 -158 110 0 -1 0 -1 0 0 0 0 -1 50955p02.dat
+0 // Plate  1 x  1 (light_bluish_grey)
+1 71 -152 -138 290 0 1 0 0 0 1 1 0 0 3024.dat
+0 // Plate  1 x  1 (light_bluish_grey)
+1 71 152 -138 290 0 -1 0 0 0 1 -1 0 0 3024.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 152 -138 100 0 -1 0 0 0 1 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -152 -138 100 0 1 0 0 0 1 1 0 0 3023.dat
+0 // Slope Brick 75  2 x  1 x  3 with Hollow Stud (dark_blue)
+1 272 -110 -162 308 1 0 0 0 0 1 0 -1 0 4460b.dat
+0 // 37 Degrees Snap
+1 272 0 -94 -186 1 0 0 0 0.798636 0.601815 0 -0.601815 0.798636 10265 - Ford Mustang 1967 Windshield.ldr
+0 // Wing  2 x  4 (light_bluish_grey)
+1 71 40 -72 -460 -1 0 0 0 1 0 0 0 -1 51739.dat
+0 // Wing  2 x  4 (light_bluish_grey)
+1 71 -40 -72 -460 -1 0 0 0 1 0 0 0 -1 51739.dat
+0 // Plate  3 x  4 with 4 Studs in Centre (light_bluish_grey)
+1 71 0 -80 -450 -1 0 0 0 1 0 0 0 -1 88646.dat
+0 // Tile  1 x  8 (light_bluish_grey)
+1 71 0 -88 -450 -1 0 0 0 1 0 0 0 -1 4162.dat
+1 71 90 -112 -300 0.587785 0 0.809017 0 1 0 -0.809017 0 0.587785 10265 - Ford Mustang 1967 Stabilizer.ldr
+1 71 -90 -112 -300 -0.587785 0 0.809017 0 1 0 -0.809017 0 -0.587785 10265 - Ford Mustang 1967 Stabilizer.ldr
+1 71 0 -108 -440 1 0 0 0 0 -1 0 1 0 10265 - Ford Mustang 1967 Radiator Grill.ldr
+0 // Wing  2 x  2 Right (dark_blue)
+1 272 160 -108 -420 0 -1 0 0 0 -1 1 0 0 24307.dat
+0 // Wing  2 x  2 Left (dark_blue)
+1 272 -160 -108 -420 0 1 0 0 0 -1 -1 0 0 24299.dat
+1 71 -80 -80 -420 0 0 -1 0 1 0 1 0 0 10265 - Ford Mustang 1967 Battery.ldr
+1 71 0 -80 -420 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Radiator.ldr
+1 71 80 -80 -420 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Water Tank.ldr
+0 // Tile  1 x  1 without Groove (dark_blue)
+1 272 -150 -88 -410 -1 0 0 0 1 0 0 0 -1 3070a.dat
+0 // Tile  1 x  1 without Groove (dark_blue)
+1 272 150 -88 -410 -1 0 0 0 1 0 0 0 -1 3070a.dat
+0 // Plate  1 x  2 with Door Rail (black)
+1 0 -120 -88 -410 1 0 0 0 1 0 0 0 1 32028.dat
+0 // Plate  1 x  2 with Door Rail (black)
+1 0 120 -88 -410 1 0 0 0 1 0 0 0 1 32028.dat
+0 // Brick  1 x  2 (tan)
+1 19 120 -120 -410 1 0 0 0 1 0 0 0 1 3004.dat
+0 // Plate  1 x  1 Round (red)
+1 4 110 -96 -410 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 110 -128 -410 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (light_bluish_grey)
+1 71 130 -128 -410 0 0 -1 0 1 0 1 0 0 36841.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 152 -108 -410 0 -1 0 1 0 0 0 0 1 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -152 -108 -410 0 1 0 -1 0 0 0 0 1 44728.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 130 -96 -410 0 0 -1 0 1 0 1 0 0 36840.dat
+0 // Brick  1 x  2 (tan)
+1 19 -120 -120 -410 -1 0 0 0 1 0 0 0 -1 3004.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -110 -96 -410 -1 0 0 0 1 0 0 0 -1 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -110 -128 -410 -1 0 0 0 1 0 0 0 -1 6141.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (light_bluish_grey)
+1 71 -130 -128 -410 0 0 1 0 1 0 -1 0 0 36841.dat
+0 // Bracket  1 x  1 -  1 x  1 Up (black)
+1 0 -130 -96 -410 0 0 1 0 1 0 -1 0 0 36840.dat
+0 // Tile  1 x  2 Grille without Groove (light_bluish_grey)
+1 71 0 -136 -230 -1 0 0 0 1 0 0 0 -1 2412a.dat
+0 // Tile  1 x  1 without Groove (light_bluish_grey)
+1 71 -130 -88 0 -1 0 0 0 1 0 0 0 -1 3070a.dat
+0 // Wing  2 x  4 Right (light_bluish_grey)
+1 71 60 -80 -440 -1 0 0 0 1 0 0 0 -1 41769.dat
+0 // Wing  2 x  4 Left (light_bluish_grey)
+1 71 -60 -80 -440 -1 0 0 0 1 0 0 0 -1 41770.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -120 -230 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -128 -230 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  2 x  2 Round with  1 Centre Stud (light_bluish_grey)
+1 71 132 -108 -432 0 0 1 1 0 0 0 1 0 18674.dat
+0 // Dish  2 x  2 Inverted (trans_clear)
+1 47 132 -108 -440 0 0 1 1 0 0 0 1 0 4740.dat
+0 // Plate  2 x  2 Round with  1 Centre Stud (light_bluish_grey)
+1 71 -132 -108 -432 0 0 1 1 0 0 0 1 0 18674.dat
+0 // Dish  2 x  2 Inverted (trans_clear)
+1 47 -132 -108 -440 0 0 1 1 0 0 0 1 0 4740.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (metallic_silver)
+1 80 165 -34 -320 0 0 -1 1 0 0 0 -1 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (metallic_silver)
+1 80 -165 -34 -320 0 0 1 1 0 0 0 1 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (metallic_silver)
+1 80 155 -34 200 0 0 -1 1 0 0 0 -1 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (metallic_silver)
+1 80 -155 -34 200 0 0 1 1 0 0 0 1 0 32123b.dat
+0 STEP
+0 // Wheel Rim 20 x 30 "Torq Thrust" with  5 Spokes and External Ribs with Tyre 20/ 48 x 30 (metallic_silver)
+1 80 140 -34 -320 0 0 -1 1 0 0 0 -1 0 bbv-10265-1-40.dat
+0 // Wheel Rim 20 x 30 "Torq Thrust" with  5 Spokes and External Ribs with Tyre 20/ 48 x 30 (metallic_silver)
+1 80 -140 -34 -320 0 0 1 1 0 0 0 1 0 bbv-10265-1-40.dat
+0 // Wheel Rim 20 x 30 "Torq Thrust" with  5 Spokes and External Ribs with Tyre 20/ 48 x 30 (metallic_silver)
+1 80 130 -34 200 0 0 -1 1 0 0 0 -1 0 bbv-10265-1-40.dat
+0 // Wheel Rim 20 x 30 "Torq Thrust" with  5 Spokes and External Ribs with Tyre 20/ 48 x 30 (metallic_silver)
+1 80 -130 -34 200 0 0 1 1 0 0 0 1 0 bbv-10265-1-40.dat
+
+
+
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Bottom Group.ldr
+0 Chassis base built from Technic bricks with open centres, long Technic beams, axle joiners, and support plates forming the structural underbody.
+0 Name: 10265 - Ford Mustang 1967 Bottom Group.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 STEP
+0 // Technic Brick  6 x  8 with Open Centre  4 x  6 with Cross Underside Studs (black)
+1 0 0 -24 -100 0 0 1 0 1 0 -1 0 0 32532.dat
+0 // Technic Brick  6 x  8 with Open Centre  4 x  6 with Cross Underside Studs (black)
+1 0 0 -24 100 0 0 1 0 1 0 -1 0 0 32532.dat
+0 // Brick  2 x  2 with Pins and Axlehole (dark_bluish_grey)
+1 72 -20 -24 0 0 0 -1 0 1 0 1 0 0 30000.dat
+0 // Brick  2 x  2 with Pins and Axlehole (dark_bluish_grey)
+1 72 20 -24 0 0 0 -1 0 1 0 1 0 0 30000.dat
+0 STEP
+0 // Brick  1 x  2 with Pin (black)
+1 0 70 -24 -160 0 0 1 0 1 0 -1 0 0 2458.dat
+0 // Brick  1 x  2 with Pin (black)
+1 0 -70 -24 -160 0 0 -1 0 1 0 1 0 0 2458.dat
+0 STEP
+0 // Technic Pin with Friction and Slots (black)
+1 0 -60 -14 -120 1 0 0 0 1 0 0 0 1 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 -60 -14 -40 1 0 0 0 1 0 0 0 1 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 -60 -14 40 1 0 0 0 1 0 0 0 1 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 60 -14 -120 1 0 0 0 1 0 0 0 1 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 60 -14 -40 1 0 0 0 1 0 0 0 1 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 60 -14 40 1 0 0 0 1 0 0 0 1 2780.dat
+0 STEP
+0 // Technic Brick  1 x 14 with Holes (black)
+1 0 70 -24 0 0 0 -1 0 1 0 1 0 0 32018.dat
+0 // Technic Brick  1 x 14 with Holes (black)
+1 0 -70 -24 0 0 0 -1 0 1 0 1 0 0 32018.dat
+0 STEP
+0 // Technic Axle  5 (light_bluish_grey)
+1 71 60 -14 120 1 0 0 0 1 0 0 0 1 32073.dat
+0 // Technic Connector (Axle/Bush) Type 1 (black)
+1 0 100 -14 140 1 0 0 0 1 0 0 0 1 32039.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 85 -14 120 0 0 -1 1 0 0 0 -1 0 32123b.dat
+0 STEP
+0 // Technic Axle Joiner  3L (red)
+1 4 0 -14 120 0 0 -1 0 1 0 1 0 0 26287.dat
+0 STEP
+0 // Technic Axle  5 (light_bluish_grey)
+1 71 -60 -14 120 1 0 0 0 1 0 0 0 1 32073.dat
+0 // Technic Connector (Axle/Bush) Type 1 (black)
+1 0 -100 -14 140 1 0 0 0 1 0 0 0 1 32039.dat
+0 // Technic Bush  1/2 Smooth with Axle Hole Reduced (yellow)
+1 14 -85 -14 120 0 0 1 0 1 0 -1 0 0 32123a.dat
+0 STEP
+0 // Technic Brick  6 x  8 with Open Centre  4 x  6 with Cross Underside Studs (black)
+1 0 0 -24 -240 1 0 0 0 1 0 0 0 1 32532.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 20 -14 -180 0 0 -1 0 1 0 1 0 0 2780.dat
+0 // Technic Pin with Friction and Slots (black)
+1 0 -20 -14 -180 0 0 -1 0 1 0 1 0 0 2780.dat
+0 STEP
+0 // Technic Axle Joiner Inline Smooth (light_bluish_grey)
+1 71 0 -16 -210 0 0 -1 0 -1 0 -1 0 0 59443.dat
+0 // Technic Axle  3 (yellow)
+1 14 30 -14 -210 1 0 0 0 1 0 0 0 1 4519.dat
+0 // Technic Axle  3 (yellow)
+1 14 -30 -14 -210 1 0 0 0 1 0 0 0 1 4519.dat
+0 STEP
+0 // Technic Beam  5 x  0.5 Liftarm with Axle Holes at Both Ends (black)
+1 0 25 -54 -210 0 1 0 0 0 1 1 0 0 11478.dat
+0 // Technic Beam  5 x  0.5 Liftarm with Axle Holes at Both Ends (black)
+1 0 -25 -54 -210 0 1 0 0 0 1 1 0 0 11478.dat
+0 STEP
+0 // Technic Pin Long with Pin Hole Type 1 (black)
+1 0 40 -14 -210 0 -1 0 0 0 -1 1 0 0 87082.dat
+0 // Technic Pin Long with Pin Hole Type 1 (black)
+1 0 -40 -14 -210 0 -1 0 0 0 -1 1 0 0 87082.dat
+0 STEP
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 55 -14 -210 0 0 -1 1 0 0 0 -1 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 -55 -14 -210 0 0 -1 1 0 0 0 -1 0 32123b.dat
+0 // Technic Brick  1 x  6 with Holes (blue)
+1 1 0 -24 -230 1 0 0 0 1 0 0 0 1 3894.dat
+0 STEP
+0 // Plate  4 x 12 (light_bluish_grey)
+1 71 0 -32 -160 1 0 0 0 1 0 0 0 1 3029.dat
+0 // Plate  1 x  8 (light_bluish_grey)
+1 71 0 -32 -250 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Plate  1 x  8 (light_bluish_grey)
+1 71 0 -40 -250 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Plate  1 x  8 (light_bluish_grey)
+1 71 0 -32 -290 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Plate  1 x  8 (light_bluish_grey)
+1 71 0 -40 -290 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Plate  2 x  4 (black)
+1 0 -80 -32 -220 1 0 0 0 1 0 0 0 1 3020.dat
+0 // Plate  2 x  4 (black)
+1 0 80 -32 -220 1 0 0 0 1 0 0 0 1 3020.dat
+0 // Plate  2 x  4 (black)
+1 0 0 -40 -120 0 0 -1 0 1 0 1 0 0 3020.dat
+0 // Plate  2 x  4 (black)
+1 0 0 -40 20 0 0 -1 0 1 0 1 0 0 3020.dat
+0 // Tile  2 x  2 with Groove (black)
+1 0 0 -40 -60 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Tile  2 x  2 with Groove (black)
+1 0 0 -40 -180 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Tile  2 x  2 with Groove (black)
+1 0 0 -40 80 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 60 -40 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -60 -40 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x 12 (black)
+1 0 0 -40 -230 1 0 0 0 1 0 0 0 1 60479.dat
+0 // Plate  1 x 12 (black)
+1 0 0 -40 -30 1 0 0 0 1 0 0 0 1 60479.dat
+0 // Plate  4 x 12 (light_bluish_grey)
+1 71 0 -32 -80 1 0 0 0 1 0 0 0 1 3029.dat
+0 // Plate  4 x 12 (light_bluish_grey)
+1 71 0 -32 0 1 0 0 0 1 0 0 0 1 3029.dat
+0 // Plate  4 x 12 (light_bluish_grey)
+1 71 0 -32 80 1 0 0 0 1 0 0 0 1 3029.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Front Axle.ldr
+0 Independent front suspension assembly with suspension arms, steering arms, bevel gears, and cross blocks connecting the wheels.
+0 Name: 10265 - Ford Mustang 1967 Front Axle.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Cross Block 1 x 3 (Axle/Pin/Axle) (black)
+1 0 -40 -20 0 0 0 -1 0 1 0 1 0 0 32184.dat
+0 // Technic Suspension Arm  2 x  6 (dark_bluish_grey)
+1 72 0 0 0 0 0 1 0 -1 0 1 0 0 57515.dat
+0 // Technic Axle Pin Long with Friction with  2L Axle (black)
+1 0 -40 0 10 0 0 -1 0 -1 0 -1 0 0 18651.dat
+0 STEP
+0 // Technic Cross Block 1 x 3 (Axle/Pin/Axle) (black)
+1 0 80 -20 0 0 0 1 0 1 0 -1 0 0 32184.dat
+0 // Technic Suspension Arm  2 x  6 (dark_bluish_grey)
+1 72 40 0 0 0 0 -1 0 -1 0 -1 0 0 57515.dat
+0 // Technic Axle Pin Long with Friction with  2L Axle (black)
+1 0 80 0 10 0 0 -1 0 -1 0 -1 0 0 18651.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 20 0 -5 0 0 -1 -1 0 0 0 1 0 32017.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 20 0 5 0 0 -1 -1 0 0 0 1 0 32017.dat
+0 STEP
+0 // Technic Pin Long with Stop Bush (red)
+1 4 -20 0 -10 0 0 1 0 -1 0 1 0 0 32054.dat
+0 // Technic Pin Long with Stop Bush (red)
+1 4 60 0 -10 0 0 1 0 -1 0 1 0 0 32054.dat
+0 STEP
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 40 0 10 0 0 -1 0 -1 0 -1 0 0 6558.dat
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 0 0 10 0 0 -1 0 -1 0 -1 0 0 6558.dat
+0 STEP
+0 // Technic Connector (Axle/Bush) Type 1 (red)
+1 4 -60 -20 0 0 0 1 -1 0 0 0 -1 0 32039.dat
+0 // Technic Axle Pin (blue)
+1 1 -50 -20 0 -1 0 0 0 -1 0 0 0 1 3749.dat
+0 STEP
+0 // Technic Connector (Axle/Bush) Type 1 (red)
+1 4 100 -20 0 0 0 -1 -1 0 0 0 1 0 32039.dat
+0 // Technic Axle Pin (blue)
+1 1 90 -20 0 1 0 0 0 -1 0 0 0 -1 3749.dat
+0 STEP
+0 // Technic Steering Arm with 3 Ball Joints with 1L Arm Side Connection (dark_bluish_grey)
+1 72 -100 -20 0 -1 0 0 0 -1 0 0 0 1 15460.dat
+0 // Technic Steering Arm with 3 Ball Joints with 1L Arm Side Connection (dark_bluish_grey)
+1 72 140 -20 0 -1 0 0 0 -1 0 0 0 1 15460.dat
+0 STEP
+0 // Technic Axle  3 with Stop (brown)
+1 6 160 -20 0 -1 0 0 0 -1 0 0 0 1 24316.dat
+0 // Technic Axle  3 with Stop (brown)
+1 6 -120 -20 0 1 0 0 0 -1 0 0 0 -1 24316.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 -117 -20 0 0 0 -1 0 -1 0 -1 0 0 32198.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 157 -20 0 0 0 1 0 -1 0 1 0 0 32198.dat
+0 STEP
+0 // Technic Axle Pin (blue)
+1 1 60 0 -40 0 0 1 0 -1 0 1 0 0 3749.dat
+0 // Technic Axle Pin (blue)
+1 1 -20 0 -40 0 0 1 0 -1 0 1 0 0 3749.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Front Axle Upside.ldr
+0 Front steering mechanism with a 40-tooth gear, suspension towball pins, and liftarms that link the steering column to the front wheels.
+0 Name: 10265 - Ford Mustang 1967 Front Axle Upside.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Suspension Arm  2 x  6 (dark_bluish_grey)
+1 72 0 0 0 0 0 1 0 1 0 -1 0 0 57515.dat
+0 // Technic Suspension Arm  2 x  6 (dark_bluish_grey)
+1 72 40 0 0 0 0 -1 0 1 0 1 0 0 57515.dat
+0 // Technic Pin Towball with Friction (black)
+1 0 0 20 -10 0 0 -1 0 1 0 1 0 0 6628.dat
+0 // Technic Pin Towball with Friction (black)
+1 0 40 20 -10 0 0 -1 0 1 0 1 0 0 6628.dat
+0 // Technic Beam  2 x  0.5 Liftarm (red)
+1 4 20 20 -15 -1 0 0 0 0 -1 0 -1 0 41677.dat
+0 // Technic Beam  3 (yellow)
+1 14 20 20 0 0 0 -1 -1 0 0 0 1 0 32523.dat
+0 // Technic Brick  1 x  4 with Holes (yellow)
+1 14 20 -10 30 -1 0 0 0 1 0 0 0 -1 3701.dat
+0 // Technic Gear 40 Tooth (light_bluish_grey)
+1 71 20 0 50 -1 0 0 0 1 0 0 0 -1 3649.dat
+0 // Technic Axle  4 (red)
+1 4 20 0 20 0 0 -1 0 1 0 1 0 0 3705.dat
+0 // Technic Axle  2 Notched (red)
+1 4 20 20 0 0 0 -1 0 1 0 1 0 0 32062.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 20 0 -5 0 0 -1 -1 0 0 0 1 0 32017.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 20 0 5 0 0 -1 -1 0 0 0 1 0 32017.dat
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 40 0 10 0 0 -1 0 -1 0 -1 0 0 6558.dat
+0 // Technic Pin Long with Friction and Slot (blue)
+1 1 0 0 10 0 0 -1 0 -1 0 -1 0 0 6558.dat
+0 STEP
+0 // Technic Beam  2 x  0.5 Liftarm (red)
+1 4 20 20 15 -1 0 0 0 0 -1 0 -1 0 41677.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Rear Axle.ldr
+0 Live rear axle assembly with worm gear and differential gearing, long Technic bricks, bevel gears, and a trap-door frame plate.
+0 Name: 10265 - Ford Mustang 1967 Rear Axle.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Cross Block  2 x  2 x  2 Bent 90 Split (Pin/Twin Axle) (blue)
+1 1 0 30 80 -1 0 0 0 -1 0 0 0 1 92907.dat
+0 // Technic Brick  1 x 10 with Holes (light_bluish_grey)
+1 71 -30 0 0 0 0 -1 0 1 0 1 0 0 2730.dat
+0 // Technic Brick  1 x 10 with Holes (light_bluish_grey)
+1 71 30 0 0 0 0 -1 0 1 0 1 0 0 2730.dat
+0 // Technic Brick  1 x 14 with Holes (black)
+1 0 -10 0 -160 0 0 -1 0 1 0 1 0 0 32018.dat
+0 // Technic Brick  1 x 14 with Holes (black)
+1 0 10 0 -320 0 0 -1 0 1 0 1 0 0 32018.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 -50 0 -40 0 0 -1 0 1 0 1 0 0 32064a.dat
+0 // Technic Brick  1 x  8 with Holes (black)
+1 0 -50 0 60 0 0 -1 0 1 0 1 0 0 3702.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 50 0 -40 0 0 -1 0 1 0 1 0 0 32064a.dat
+0 // Technic Brick  1 x  8 with Holes (black)
+1 0 50 0 60 0 0 -1 0 1 0 1 0 0 3702.dat
+0 // Brick  1 x  4 (light_bluish_grey)
+1 71 0 0 130 -1 0 0 0 1 0 0 0 -1 3010.dat
+0 // Technic Beam  2 Liftarm (white)
+1 15 80 10 40 0 -1 0 0 0 -1 1 0 0 60483.dat
+0 // Technic Beam  2 Liftarm (white)
+1 15 -80 10 40 0 -1 0 0 0 -1 1 0 0 60483.dat
+0 // Technic Brick  1 x  8 with Holes (black)
+1 0 -10 0 -380 0 0 -1 0 1 0 1 0 0 3702.dat
+0 // Technic Brick  1 x  8 with Holes (black)
+1 0 10 0 -100 0 0 -1 0 1 0 1 0 0 3702.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 -30 10 80 1 0 0 0 1 0 0 0 1 11214.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 30 10 80 -1 0 0 0 1 0 0 0 -1 11214.dat
+0 // Technic Cross Block  2 x  2 x  2 Bent 90 Split (Pin/Twin Axle) (blue)
+1 1 0 30 20 -1 0 0 0 -1 0 0 0 1 92907.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 30 10 0 -1 0 0 0 1 0 0 0 -1 11214.dat
+0 // Technic Axle  4 with Stop (dark_bluish_grey)
+1 72 -40 10 -40 1 0 0 0 1 0 0 0 1 87083.dat
+0 // Technic Axle  4 with Stop (dark_bluish_grey)
+1 72 40 10 -40 -1 0 0 0 1 0 0 0 -1 87083.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 -30 10 0 1 0 0 0 1 0 0 0 1 11214.dat
+0 // Technic Pin (black)
+1 0 -20 10 -80 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -280 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -240 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -360 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -320 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -440 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -400 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -200 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -160 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 0 10 -120 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -20 10 -60 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 20 10 -80 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 20 10 -60 1 0 0 0 1 0 0 0 1 3673.dat
+0 // Technic Axle  9 (light_bluish_grey)
+1 71 0 10 40 1 0 0 0 1 0 0 0 1 60485.dat
+0 // Technic Axle  5.5 with Stop Type 1 (dark_bluish_grey)
+1 72 0 30 53 0 0 1 0 1 0 -1 0 0 32209.dat
+0 // Brick  2 x  2 Round with Grille (black)
+1 0 0 30 114 1 0 0 0 0 1 0 -1 0 92947.dat
+0 // Technic Worm Gear 2L (light_bluish_grey)
+1 71 0 30 50 1 0 0 0 1 0 0 0 1 4716.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 -15 10 40 0 0 1 0 1 0 -1 0 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 15 10 40 0 0 1 0 1 0 -1 0 0 32123b.dat
+0 // Technic Bush 1/2 Smooth with Axle Hole Semi-Reduced (yellow)
+1 14 0 30 5 1 0 0 0 1 0 0 0 1 32123b.dat
+0 // Technic Gear  8 Tooth (dark_bluish_grey)
+1 72 0 10 40 0 0 1 0 1 0 -1 0 0 3647.dat
+0 // Plate  6 x  8 Trap Door Frame with Flat Clips (black)
+1 0 0 24 60 0 0 1 0 1 0 -1 0 0 92107.dat
+0 // Plate  2 x  6 (black)
+1 0 0 24 -40 -1 0 0 0 1 0 0 0 -1 3795.dat
+0 // Plate  2 x 10 (black)
+1 0 0 24 -80 -1 0 0 0 1 0 0 0 -1 3832.dat
+0 // Plate  2 x  8 (light_bluish_grey)
+1 71 -40 32 0 0 0 -1 0 1 0 1 0 0 3034.dat
+0 // Plate  2 x  8 (light_bluish_grey)
+1 71 40 32 0 0 0 -1 0 1 0 1 0 0 3034.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 80 32 -70 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -80 32 -70 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 -63 10 40 0 0 1 0 -1 0 1 0 0 32198.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 63 10 40 0 0 -1 0 -1 0 -1 0 0 32198.dat
+0 // Slope Brick 33  3 x  2 Inverted without Ribs between Studs (black)
+1 0 -40 40 30 -1 0 0 0 1 0 0 0 -1 3747a.dat
+0 // Slope Brick 33  3 x  2 Inverted without Ribs between Studs (black)
+1 0 40 40 30 -1 0 0 0 1 0 0 0 -1 3747a.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Rear Axle Adjustment.ldr
+0 Rear axle alignment linkage using an 11-stud liftarm, cross blocks, and bevel gears to adjust wheel tracking.
+0 Name: 10265 - Ford Mustang 1967 Rear Axle Adjustment.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Beam 11 (light_bluish_grey)
+1 71 0 0 0 0 0 -1 1 0 0 0 -1 0 32525.dat
+0 // Technic Beam  2 Liftarm (light_bluish_grey)
+1 71 100 0 20 0 0 -1 1 0 0 0 -1 0 60483.dat
+0 // Technic Beam  2 Liftarm (light_bluish_grey)
+1 71 -100 0 20 0 0 1 1 0 0 0 1 0 60483.dat
+0 // Technic Beam  2 Liftarm (light_bluish_grey)
+1 71 100 0 -40 0 0 -1 1 0 0 0 -1 0 60483.dat
+0 // Technic Beam  2 Liftarm (light_bluish_grey)
+1 71 -80 0 -40 0 0 -1 1 0 0 0 -1 0 60483.dat
+0 // Technic Beam  2 Liftarm (white)
+1 15 -120 -20 -20 0 1 0 -1 0 0 0 0 1 60483.dat
+0 // Technic Beam  2 Liftarm (white)
+1 15 120 -20 -20 0 1 0 -1 0 0 0 0 1 60483.dat
+0 // Technic Pin Long with Stop Bush (red)
+1 4 -80 0 0 0 0 -1 0 1 0 1 0 0 32054.dat
+0 // Technic Axle Pin with Friction (blue)
+1 1 -80 0 -30 0 0 -1 0 1 0 1 0 0 43093.dat
+0 // Technic Axle Pin with Friction (blue)
+1 1 80 0 -30 0 0 -1 0 1 0 1 0 0 43093.dat
+0 // Technic Axle  5 (yellow)
+1 14 -100 0 -20 0 0 -1 0 1 0 1 0 0 32073.dat
+0 // Technic Axle  5 (yellow)
+1 14 100 0 -20 0 0 -1 0 1 0 1 0 0 32073.dat
+0 // Technic Pin Long with Stop Bush (red)
+1 4 80 0 0 0 0 -1 0 1 0 1 0 0 32054.dat
+0 // Technic Cross Block 3 x 2 (Axle/Triple Pin) (light_bluish_grey)
+1 71 -100 0 -20 0 0 1 0 -1 0 1 0 0 63869.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 -100 -20 -20 -1 0 0 0 -1 0 0 0 1 11214.dat
+0 // Technic Axle  5.5 with Stop Type 1 (dark_bluish_grey)
+1 72 -107 -20 0 -1 0 0 0 -1 0 0 0 1 32209.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 -85 -20 0 0 -1 0 1 0 0 0 0 1 32017.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 -75 -20 0 0 -1 0 1 0 0 0 0 1 32017.dat
+0 // Technic Axle  5.5 with Stop Type 1 (dark_bluish_grey)
+1 72 107 -20 0 1 0 0 0 1 0 0 0 1 32209.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 85 -20 0 0 1 0 -1 0 0 0 0 1 32017.dat
+0 // Technic Beam  5 x  0.5 (light_bluish_grey)
+1 71 75 -20 0 0 1 0 -1 0 0 0 0 1 32017.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 137 -20 0 0 0 1 -1 0 0 0 -1 0 32198.dat
+0 // Technic Gear 20 Tooth Bevel (tan)
+1 19 -137 -20 0 0 0 -1 -1 0 0 0 1 0 32198.dat
+0 // Technic Axle Pin Long with Friction with  2L Pin (red)
+1 4 100 -20 -20 1 0 0 0 -1 0 0 0 -1 11214.dat
+0 // Technic Pin (black)
+1 0 90 -20 -40 1 0 0 0 -1 0 0 0 -1 3673.dat
+0 // Technic Pin (black)
+1 0 -90 -20 -40 1 0 0 0 -1 0 0 0 -1 3673.dat
+0 // Technic Cross Block 3 x 2 (Axle/Triple Pin) (light_bluish_grey)
+1 71 100 0 -20 0 0 1 0 -1 0 1 0 0 63869.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Front Spoiler.ldr
+0 Front bumper and spoiler with a dark blue plate, California license plate sticker, grille tiles, and mounting brackets.
+0 Name: 10265 - Ford Mustang 1967 Front Spoiler.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  2 x 14 (dark_blue)
+1 272 0 0 0 1 0 0 0 1 0 0 0 1 91988.dat
+0 // Plate  2 x  6 (black)
+1 0 0 0 40 1 0 0 0 1 0 0 0 1 3795.dat
+0 // Plate  2 x  6 (black)
+1 0 0 8 20 1 0 0 0 1 0 0 0 1 3795.dat
+0 // Plate  1 x  6 (blue)
+1 1 0 8 50 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Slope Brick Curved  2 x  2 Inverted (black)
+1 0 0 8 -10 1 0 0 0 1 0 0 0 1 32803.dat
+0 // Slope Brick Curved  2 x  2 Inverted (black)
+1 0 -40 8 -10 1 0 0 0 1 0 0 0 1 32803.dat
+0 // Slope Brick Curved  2 x  2 Inverted (black)
+1 0 40 8 -10 1 0 0 0 1 0 0 0 1 32803.dat
+0 // Plate  2 x  2 with Hole and Complete Underside Rib (black)
+1 0 40 16 40 0 0 -1 0 1 0 1 0 0 10247.dat
+0 // Plate  2 x  2 with Hole and Complete Underside Rib (black)
+1 0 -40 16 40 0 0 -1 0 1 0 1 0 0 10247.dat
+0 // Technic Pin (black)
+1 0 40 -14 20 0 0 -1 0 1 0 1 0 0 3673.dat
+0 // Technic Pin (black)
+1 0 -40 -14 20 0 0 -1 0 1 0 1 0 0 3673.dat
+0 // Brick  2 x  2 Round with Pin Holes (tan)
+1 19 -40 -24 40 0 0 1 0 1 0 -1 0 0 17485.dat
+0 // Brick  2 x  2 Round with Pin Holes (tan)
+1 19 40 -24 40 0 0 1 0 1 0 -1 0 0 17485.dat
+0 // Tile  1 x  4 with Groove (dark_blue)
+1 272 -120 -24 -10 1 0 0 0 1 0 0 0 1 2431.dat
+0 // Tile  1 x  4 with Groove (dark_blue)
+1 272 120 -24 -10 1 0 0 0 1 0 0 0 1 2431.dat
+0 // Technic Brick  1 x 12 with Holes (black)
+1 0 0 -24 10 1 0 0 0 1 0 0 0 1 3895.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (black)
+1 0 70 -8 -10 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (black)
+1 0 50 -8 -10 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (black)
+1 0 -50 -8 -10 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (black)
+1 0 -70 -8 -10 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Brick  1 x  4 with Studs on Side (blue)
+1 1 0 -24 -10 1 0 0 0 1 0 0 0 1 30414.dat
+0 // Plate  2 x  4 (light_bluish_grey)
+1 71 0 -4 -28 1 0 0 0 0 -1 0 1 0 3020.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (dark_bluish_grey)
+1 72 -20 -4 -36 1 0 0 0 0 -1 0 1 0 87580.dat
+0 // Tile  2 x  4 with Dark Blue License Plate and Yellow "CALIFORNIA P51 AK2" Sticker (yellow)
+1 14 0 -4 -44 1 0 0 0 0 -1 0 1 0 87079dt0.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (dark_bluish_grey)
+1 72 20 -4 -36 1 0 0 0 0 -1 0 1 0 87580.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -90 -16 -10 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x  1 Round (red)
+1 4 90 -16 -10 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -100 -8 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 100 -8 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -130 -8 0 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Bracket  1 x  2 -  1 x  2 Down (black)
+1 0 130 -16 0 0 0 -1 0 1 0 1 0 0 99781.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 144 -6 0 0 -1 0 0 0 -1 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -144 -6 0 0 1 0 0 0 -1 -1 0 0 85984.dat
+0 // Brick  1 x  1 with Studs on Two Adjacent Sides (black)
+1 0 -74 -14 -30 0 -1 0 0 0 1 -1 0 0 26604.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -98 -14 -30 0 -1 0 0 0 1 -1 0 0 3024.dat
+0 // Brick  1 x  1 with Handle (dark_blue)
+1 272 -50 -14 -30 0 -1 0 -1 0 0 0 0 -1 2921.dat
+0 // Bracket  1 x  2 -  1 x  2 Down (black)
+1 0 -130 -16 0 0 0 1 0 1 0 -1 0 0 99781.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 130 -8 0 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Plate  1 x  1 with Clip Light Type 2 (black)
+1 0 -110 -16 -10 1 0 0 0 1 0 0 0 1 4081b.dat
+0 // Tile  1 x  1 with Groove (dark_blue)
+1 272 -42 -14 -30 0 -1 0 -1 0 0 0 0 -1 3070b.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (light_bluish_grey)
+1 71 -84 -14 -40 1 0 0 0 0 -1 0 1 0 54200.dat
+0 // Brick  1 x  1 with Stud on 1 Side (dark_blue)
+1 272 -138 -14 -30 0 1 0 -1 0 0 0 0 1 87087.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 -138 -14 -30 0 1 0 0 0 -1 -1 0 0 54200.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 -128 -14 -48 1 0 0 0 0 -1 0 1 0 98138.dat
+0 // Brick  1 x  1 with Studs on Two Adjacent Sides (black)
+1 0 74 -14 -30 0 1 0 -1 0 0 0 0 1 26604.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 98 -14 -30 0 1 0 0 0 -1 -1 0 0 3024.dat
+0 // Brick  1 x  1 with Handle (dark_blue)
+1 272 50 -14 -30 0 1 0 1 0 0 0 0 -1 2921.dat
+0 // Plate  1 x  1 with Clip Light Type 2 (black)
+1 0 110 -16 -10 1 0 0 0 1 0 0 0 1 4081b.dat
+0 // Tile  1 x  1 with Groove (dark_blue)
+1 272 42 -14 -30 0 1 0 1 0 0 0 0 -1 3070b.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (light_bluish_grey)
+1 71 84 -14 -40 1 0 0 0 0 -1 0 1 0 54200.dat
+0 // Brick  1 x  1 with Stud on 1 Side (dark_blue)
+1 272 138 -14 -30 0 -1 0 1 0 0 0 0 1 87087.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 138 -14 -30 0 -1 0 0 0 -1 1 0 0 54200.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 128 -14 -48 -1 0 0 0 0 1 0 1 0 98138.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Center Console Gearshift.ldr
+0 Interior center console with a tan train window piece representing the gearshift housing.
+0 Name: 10265 - Ford Mustang 1967 Center Console Gearshift.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Bracket  2 x  2 -  1 x  2 Up Centred (light_bluish_grey)
+1 71 0 -48 10 -1 0 0 0 1 0 0 0 -1 41682.dat
+0 // Bracket  2 x  2 -  1 x  2 Up Centred (light_bluish_grey)
+1 71 0 -48 -110 -1 0 0 0 1 0 0 0 -1 41682.dat
+0 // Train Window  1 x  2 x  3 (tan)
+1 19 0 -58 -26 1 0 0 0 0 1 0 -1 0 4035.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -58 -122 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -58 -114 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -58 -98 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -58 -18 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -58 22 1 0 0 0 0 1 0 -1 0 3023.dat
+0 // Brick  1 x  2 (tan)
+1 19 0 -58 6 1 0 0 0 0 1 0 -1 0 3004.dat
+0 // Tile  1 x  2 with Groove (tan)
+1 19 0 -58 30 1 0 0 0 0 1 0 -1 0 3069b.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Valve Cover.ldr
+0 Engine valve cover with a blue 'Power by Ford' sticker tile and hinged top pieces.
+0 Name: 10265 - Ford Mustang 1967 Valve Cover.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  6 (blue)
+1 1 0 -18 0 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Tile  1 x  2 with Groove (blue)
+1 1 40 -26 0 1 0 0 0 1 0 0 0 1 3069b.dat
+0 // Tile  1 x  4 with "Power by Ford" Logo Sticker (blue)
+1 1 -20 -26 0 1 0 0 0 1 0 0 0 1 2431dt0.dat
+0 // Hinge  1 x  2 Top (light_bluish_grey)
+1 71 40 0 0 1 0 0 0 1 0 0 0 1 3938.dat
+0 // Hinge  1 x  2 Top (light_bluish_grey)
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 3938.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Valve Cover with Oil Cap.ldr
+0 Engine valve cover variant featuring a 'Power by Ford' sticker, Mustang emblem round tile, and an oil filler cap stud.
+0 Name: 10265 - Ford Mustang 1967 Valve Cover with Oil Cap.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  6 (blue)
+1 1 0 -18 0 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud (blue)
+1 1 40 -26 0 1 0 0 0 1 0 0 0 1 3794b.dat
+0 // Tile  1 x  4 with "Power by Ford" Logo Sticker (blue)
+1 1 -20 -26 0 -1 0 0 0 1 0 0 0 -1 2431dt0.dat
+0 // Tile  1 x  1 Round with Mustang Emblem Pattern (light_bluish_grey)
+1 71 40 -34 0 -1 0 0 0 1 0 0 0 -1 98138p09.dat
+0 // Hinge  1 x  2 Top (light_bluish_grey)
+1 71 40 0 0 1 0 0 0 1 0 0 0 1 3938.dat
+0 // Hinge  1 x  2 Top (light_bluish_grey)
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 3938.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Engine.ldr
+0 V-engine block assembly with blue hinge bases, handle bricks, and sloped pieces forming the cylinder bank shape.
+0 Name: 10265 - Ford Mustang 1967 Engine.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+1 1 -30 -86 -300 0 0.5 0.866025 0 0.866025 -0.5 -1 0 0 10265 - Ford Mustang 1967 Valve Cover.ldr
+1 1 30 -86 -300 0 -0.5 0.866025 0 0.866025 0.5 -1 0 0 10265 - Ford Mustang 1967 Valve Cover with Oil Cap.ldr
+1 0 0 -110 -344 1 0 0 0 1 0 0 0 1 bbv-10265-1-41.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 -30 -96 -340 0 0 1 0 1 0 -1 0 0 3937.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 -30 -96 -300 0 0 1 0 1 0 -1 0 0 3937.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 30 -96 -300 0 0 -1 0 1 0 1 0 0 3937.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 30 -96 -340 0 0 -1 0 1 0 1 0 0 3937.dat
+0 // Brick  1 x  2 with Handle (black)
+1 0 -70 -96 -300 0 0 -1 0 1 0 1 0 0 30236.dat
+0 // Brick  1 x  2 with Handle (black)
+1 0 70 -96 -300 0 0 1 0 1 0 -1 0 0 30236.dat
+0 // Slope Brick 45  2 x  2 (black)
+1 0 70 -96 -340 0 0 1 0 1 0 -1 0 0 3039.dat
+0 // Slope Brick 45  2 x  2 (black)
+1 0 -70 -96 -340 0 0 -1 0 1 0 1 0 0 3039.dat
+0 // Brick  2 x  4 (blue)
+1 1 0 -96 -320 0 0 1 0 1 0 -1 0 0 3001.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 -10 -104 -320 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 with Single Clip on Top (black)
+1 0 10 -104 -320 0 0 1 0 1 0 -1 0 0 92280.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -120 -310 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 with Door Rail (blue)
+1 1 10 -112 -300 0 0 -1 0 1 0 1 0 0 32028.dat
+0 // Plate  1 x  2 with Door Rail (blue)
+1 1 -10 -112 -300 0 0 1 0 1 0 -1 0 0 32028.dat
+
+
+
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Radio Console.ldr
+0 Dashboard radio unit with a car radio sticker tile, headlight bricks as knobs, and a sloped face plate.
+0 Name: 10265 - Ford Mustang 1967 Radio Console.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Tile  1 x  2 with Groove and Car Radio Sticker (tan)
+1 19 0 -10 18 -1 0 0 0 0 -1 0 -1 0 3069bd05.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -10 -14 -1 0 0 0 0 -1 0 -1 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -10 -22 -1 0 0 0 0 -1 0 -1 0 3023.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 0 -10 -30 1 0 0 0 0 1 0 -1 0 48336.dat
+0 // Hinge Plate  1 x  2 Locking 9-Position with Dual Finger on Side (light_bluish_grey)
+1 71 0 -10 -38 -1 0 0 0 0 -1 0 -1 0 60471.dat
+0 // Brick  1 x  1 with Headlight (light_bluish_grey)
+1 71 -10 -10 10 1 0 0 0 0 1 0 -1 0 4070.dat
+0 // Brick  1 x  1 with Headlight (light_bluish_grey)
+1 71 10 -10 10 1 0 0 0 0 1 0 -1 0 4070.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 0 -16 0 1 0 0 0 1 0 0 0 1 85984.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Steering Column and Dashboard.ldr
+0 Steering column with universal joint, small steering wheel, gear axles, and a tan dashboard with round gauge dials.
+0 Name: 10265 - Ford Mustang 1967 Steering Column and Dashboard.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Beam  7 (black)
+1 0 50 0 60 0 1 0 1 0 0 0 0 -1 32524.dat
+0 // Technic Beam  7 (black)
+1 0 -50 0 60 0 1 0 1 0 0 0 0 -1 32524.dat
+0 // Technic Beam  3 (black)
+1 0 30 20 80 0 1 0 0 0 -1 -1 0 0 32523.dat
+0 // Technic Brick  1 x  1 with Hole (tan)
+1 19 30 -10 60 0 0 1 0 1 0 -1 0 0 6541.dat
+0 // Plate  2 x  4 (light_bluish_grey)
+1 71 40 -18 90 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Plate  2 x  4 (light_bluish_grey)
+1 71 -40 -18 90 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Plate  1 x  2 with Offset Peghole on Underside (black)
+1 0 30 -10 110 0 0 1 0 1 0 -1 0 0 18677.dat
+0 // Technic Beam  3 (black)
+1 0 -30 20 80 0 1 0 0 0 -1 -1 0 0 32523.dat
+0 // Technic Brick  1 x  1 with Hole (tan)
+1 19 -30 -10 60 0 0 1 0 1 0 -1 0 0 6541.dat
+0 // Plate  1 x  2 with Offset Peghole on Underside (black)
+1 0 -30 -10 110 0 0 1 0 1 0 -1 0 0 18677.dat
+0 // Technic Pin with Friction with Perpendicular Pin Hole Type 1 (black)
+1 0 70 0 120 -1 0 0 0 -0.0403062 0.999187 0 0.999187 0.0403062 15100.dat
+0 // Technic Pin (black)
+1 0 40 0 100 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 40 0 80 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 20 40 80 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -20 40 80 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 40 0 60 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 40 0 0 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -40 0 100 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -40 0 80 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -40 0 60 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Pin (black)
+1 0 -40 0 0 -1 0 0 0 -1 0 0 0 1 3673.dat
+0 // Technic Axle  9 (light_bluish_grey)
+1 71 70 0.041 119 0 0 1 -0.0403062 -0.999187 0 0.999187 -0.0403062 0 60485.dat
+0 // Technic Steering Wheel Small (light_bluish_grey)
+1 71 70 -4.555 232.908 0 0 1 -0.999187 0.0403062 0 -0.0403062 -0.999187 0 2819.dat
+0 // Technic Universal Joint 4L End with Bush End (light_bluish_grey)
+1 71 70 3.266 39.065 1 0 0 0 0.999187 -0.0403062 0 0.0403062 0.999187 3712.dat
+0 // Plate  1 x 12 (tan)
+1 19 0 -26 120 1 0 0 0 1 0 0 0 1 60479.dat
+0 // Plate  1 x  3 (light_bluish_grey)
+1 71 -90 -18 120 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Plate  1 x  3 (black)
+1 0 -90 -10 120 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (dark_orange)
+1 484 90 -34 120 -1 0 0 0 1 0 0 0 -1 36841.dat
+0 // Plate  1 x  1 (tan)
+1 19 70 -34 120 -1 0 0 0 1 0 0 0 -1 3024.dat
+0 // Plate  1 x  1 (tan)
+1 19 30 -34 120 -1 0 0 0 1 0 0 0 -1 3024.dat
+0 // Tile  1 x  2 with Groove (tan)
+1 19 0 -34 120 -1 0 0 0 1 0 0 0 -1 3069b.dat
+0 // Tile  2 x  2 Corner (black)
+1 0 90 -42 140 0 0 1 0 1 0 -1 0 0 14719.dat
+0 // Tile  2 x  2 Corner (black)
+1 0 -90 -42 140 -1 0 0 0 1 0 0 0 -1 14719.dat
+0 // Tile  2 x  3 (black)
+1 0 -50 -42 130 -1 0 0 0 1 0 0 0 -1 26603.dat
+0 // Tile  2 x  3 (black)
+1 0 50 -42 130 -1 0 0 0 1 0 0 0 -1 26603.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (tan)
+1 19 -110 -26 120 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (tan)
+1 19 110 -26 120 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Plate  1 x  4 (tan)
+1 19 -60 -34 120 -1 0 0 0 1 0 0 0 -1 3710.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (dark_orange)
+1 484 50 -34 120 -1 0 0 0 1 0 0 0 -1 36841.dat
+0 // Plate  1 x  3 (light_bluish_grey)
+1 71 90 -18 120 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Plate  1 x  2 with Door Rail (black)
+1 0 100 -10 120 1 0 0 0 1 0 0 0 1 32028.dat
+0 // Tile  1 x  1 Round with Groove with Gauge with Red Pointer Pattern (metallic_silver)
+1 80 50 -24 142 -1 0 0 0 0 -1 0 -1 0 98138pc1.dat
+0 // Tile  1 x  1 Round with Groove with Gauge with Red Pointer Pattern (metallic_silver)
+1 80 90 -24 142 -1 0 0 0 0 -1 0 -1 0 98138pc1.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Rear Holder Inner Fender.ldr
+0 Inner rear fender liner using tan plates, grille tiles, and clip plates for attachment.
+0 Name: 10265 - Ford Mustang 1967 Rear Holder Inner Fender.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  4 (tan)
+1 19 -96 -88 290 0 1 0 -1 0 0 0 0 1 3710.dat
+0 // Plate  1 x  4 (tan)
+1 19 -112 -88 290 0 1 0 -1 0 0 0 0 1 3710.dat
+0 // Tile  1 x  2 Grille with Groove (light_bluish_grey)
+1 71 -120 -108 290 0 1 0 -1 0 0 0 0 1 2412b.dat
+0 // Tile  1 x  2 Grille with Groove (light_bluish_grey)
+1 71 120 -108 290 0 -1 0 1 0 0 0 0 1 2412b.dat
+0 // Plate  1 x  4 (tan)
+1 19 96 -88 290 0 -1 0 -1 0 0 0 0 -1 3710.dat
+0 // Plate  1 x  4 (tan)
+1 19 112 -88 290 0 -1 0 -1 0 0 0 0 -1 3710.dat
+0 // Plate  1 x  1 with Clip Horizontal (Thick C-Clip) (red)
+1 4 104 -118 290 0 -1 0 1 0 0 0 0 1 61252.dat
+0 // Plate  1 x  1 with Clip Horizontal (Thick C-Clip) (red)
+1 4 -104 -118 290 0 1 0 -1 0 0 0 0 1 61252.dat
+0 // Plate  1 x  2 with  2 Clips Horizontal (Thick C-Clips) (black)
+1 0 -104 -88 290 0 1 0 -1 0 0 0 0 1 60470b.dat
+0 // Plate  1 x  2 with  2 Clips Horizontal (Thick C-Clips) (black)
+1 0 104 -88 290 0 -1 0 1 0 0 0 0 1 60470b.dat
+0 // Plate  1 x  2 with Offset Peghole on Underside (black)
+1 0 104 -48 290 0 -1 0 1 0 0 0 0 1 18677.dat
+0 // Plate  1 x  2 with Offset Peghole on Underside (black)
+1 0 -104 -48 290 0 1 0 1 0 0 0 0 -1 18677.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Seats.ldr
+0 Pair of front bucket seats with tan and dark tan log bricks forming the tufted upholstery.
+0 Name: 10265 - Ford Mustang 1967 Seats.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  1 (dark_tan)
+1 28 70 -120 80 0 -1 0 1 0 0 0 0 1 3024.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  1 (dark_tan)
+1 28 70 -20 0 0 -1 0 1 0 0 0 0 1 3024.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 38 -20 0 0 -1 0 0 0 -1 1 0 0 60897.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 30 -50 80 0 -1 0 1 0 0 0 0 1 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 38 -70 80 0 -1 0 1 0 0 0 0 1 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 30 -20 30 0 -1 0 0 0 1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 38 -20 50 0 -1 0 0 0 1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 102 -20 0 0 -1 0 0 0 -1 1 0 0 60897.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 102 -70 80 0 -1 0 1 0 0 0 0 1 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (tan)
+1 19 102 -20 50 0 -1 0 0 0 1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (dark_tan)
+1 28 70 -70 80 0 -1 0 1 0 0 0 0 1 3710.dat
+0 MLCAD BTG Seat Right
+0 // Plate  1 x  4 (dark_tan)
+1 28 70 -20 50 0 -1 0 0 0 1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Right
+0 // Tile  1 x  4 with Groove (tan)
+1 19 110 -50 80 0 -1 0 1 0 0 0 0 1 2431.dat
+0 MLCAD BTG Seat Right
+0 // Tile  1 x  4 with Groove (tan)
+1 19 110 -20 30 0 -1 0 0 0 1 -1 0 0 2431.dat
+0 MLCAD BTG Seat Right
+0 // Slope Brick Curved  2 x  1 (tan)
+1 19 94 -110 80 0 -1 0 0 0 1 -1 0 0 11477.dat
+0 MLCAD BTG Seat Right
+0 // Slope Brick Curved  2 x  1 Inverted (tan)
+1 19 38 -120 80 0 -1 0 0 0 1 -1 0 0 24201.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 62 -20 10 0 -1 0 0 0 -1 1 0 0 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 62 -20 50 0 -1 0 0 0 -1 1 0 0 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 62 -30 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 62 -70 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 62 -110 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 94 -20 10 0 -1 0 0 0 -1 1 0 0 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 94 -20 50 0 -1 0 0 0 -1 1 0 0 30136.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  1 (dark_tan)
+1 28 -70 -20 0 0 1 0 -1 0 0 0 0 1 3024.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 -38 -20 0 0 1 0 0 0 -1 -1 0 0 60897.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -30 -20 30 0 1 0 0 0 -1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -38 -20 50 0 1 0 0 0 -1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 -102 -20 0 0 1 0 0 0 -1 -1 0 0 60897.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -102 -20 50 0 1 0 0 0 -1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (dark_tan)
+1 28 -70 -20 50 0 1 0 0 0 -1 -1 0 0 3710.dat
+0 MLCAD BTG Seat Left
+0 // Tile  1 x  4 with Groove (tan)
+1 19 -110 -20 30 0 1 0 0 0 -1 -1 0 0 2431.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -62 -20 10 0 1 0 0 0 1 1 0 0 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -62 -20 50 0 1 0 0 0 1 1 0 0 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -94 -20 10 0 1 0 0 0 1 1 0 0 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -94 -20 50 0 1 0 0 0 1 1 0 0 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 94 -30 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 94 -70 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 MLCAD BTG Seat Right
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 94 -110 80 0 -1 0 -1 0 0 0 0 -1 30136.dat
+0 GROUP 26 Seat Right
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  1 (dark_tan)
+1 28 -70 -120 80 0 1 0 1 0 0 0 0 -1 3024.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -30 -50 80 0 1 0 1 0 0 0 0 -1 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -38 -70 80 0 1 0 1 0 0 0 0 -1 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (tan)
+1 19 -102 -70 80 0 1 0 1 0 0 0 0 -1 3710.dat
+0 MLCAD BTG Seat Left
+0 // Plate  1 x  4 (dark_tan)
+1 28 -70 -70 80 0 1 0 1 0 0 0 0 -1 3710.dat
+0 MLCAD BTG Seat Left
+0 // Tile  1 x  4 with Groove (tan)
+1 19 -110 -50 80 0 1 0 1 0 0 0 0 -1 2431.dat
+0 MLCAD BTG Seat Left
+0 // Slope Brick Curved  2 x  1 (tan)
+1 19 -94 -110 80 0 1 0 0 0 1 1 0 0 11477.dat
+0 MLCAD BTG Seat Left
+0 // Slope Brick Curved  2 x  1 Inverted (tan)
+1 19 -38 -120 80 0 1 0 0 0 1 1 0 0 24201.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -62 -30 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -62 -70 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -62 -110 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -94 -30 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -94 -70 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 MLCAD BTG Seat Left
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 -94 -110 80 0 1 0 -1 0 0 0 0 1 30136.dat
+0 GROUP 26 Seat Left
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Sill Panel Door Right.ldr
+0 Right door sill panel with dark blue and tan bodywork, white racing stripe curved slopes, hinge plates, and 'GT' pattern detail.
+0 Name: 10265 - Ford Mustang 1967 Sill Panel Door Right.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  3 x  3 (light_bluish_grey)
+1 71 0 -8 0 0 0 -1 0 1 0 1 0 0 11212.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 20 -8 70 0 0 -1 0 1 0 1 0 0 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 20 -8 110 0 0 -1 0 1 0 1 0 0 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 20 -8 150 0 0 -1 0 1 0 1 0 0 99207.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -16 10 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -10 -40 0 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 0 -32 20 0 0 1 0 1 0 -1 0 0 2420.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs with White Racing Lines and "GT" Pattern (dark_blue)
+1 272 34 -20 10 0 -1 0 0 0 -1 1 0 0 88930p02.dat
+0 // Hinge Plate  1 x  4 Top (tan)
+1 19 -30 -24 30 1 0 0 0 1 0 0 0 1 2430.dat
+0 // Hinge Plate  1 x  4 Base (tan)
+1 19 -30 -24 30 -1 0 0 0 1 0 0 0 -1 2429.dat
+0 // Hinge Plate  1 x  4 Top (dark_blue)
+1 272 50 -56 50 0 0 -1 0 1 0 1 0 0 2430.dat
+0 // Hinge Plate  1 x  4 Base (dark_blue)
+1 272 50 -56 50 0 0 -1 0 1 0 1 0 0 2429.dat
+0 // Hinge Plate  1 x  4 Top (dark_blue)
+1 272 50 -96 50 0 0 -1 0 1 0 1 0 0 2430.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 40 -96 60 0 0 -1 0 1 0 1 0 0 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 40 -96 280 0 0 -1 0 1 0 1 0 0 54200.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 40 -96 250 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 40 -96 210 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 40 -96 170 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 40 -96 130 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 40 -96 90 0 0 -1 0 1 0 1 0 0 85984.dat
+0 // Hinge Plate  1 x  4 Base (dark_blue)
+1 272 50 -96 50 0 0 -1 0 1 0 1 0 0 2429.dat
+0 // Hinge Plate  1 x  4 Top (tan)
+1 19 10 -32 50 -1 0 0 0 1 0 0 0 -1 2430.dat
+0 // Hinge Plate  1 x  4 Base (tan)
+1 19 10 -32 50 0 0 1 0 1 0 -1 0 0 2429.dat
+0 // Tile  1 x  1 with Groove (red)
+1 4 -20 -16 20 0 0 -1 0 1 0 1 0 0 3070b.dat
+0 // Brick  1 x  2 (tan)
+1 19 -20 -32 -10 0 0 -1 0 1 0 1 0 0 3004.dat
+0 // Plate  1 x  6 (tan)
+1 19 20 -16 110 0 0 1 0 1 0 -1 0 0 3666.dat
+0 // Plate  1 x  6 (tan)
+1 19 20 -72 110 0 0 1 0 1 0 -1 0 0 3666.dat
+0 // Panel  1 x  4 x  2 with Hollow Studs (tan)
+1 19 20 -64 130 0 0 1 0 1 0 -1 0 0 14718.dat
+0 // Plate  1 x  2 (tan)
+1 19 20 -24 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 20 -40 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 40 -72 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 30 -56 0 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 40 -64 0 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Plate  2 x  2 Corner (white)
+1 15 42 -30 100 0 -1 0 -1 0 0 0 0 -1 2420.dat
+0 // Plate  2 x  2 Corner (white)
+1 15 42 -50 120 0 -1 0 1 0 0 0 0 1 2420.dat
+0 // Plate  1 x  3 (white)
+1 15 42 -70 120 0 -1 0 0 0 -1 1 0 0 3623.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  3 (dark_blue)
+1 272 26 -10 200 0 -1 0 0 0 -1 1 0 0 3623.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 70 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 110 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 MLCAD BTG Door Right
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 230 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 MLCAD BTG Door Right
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 270 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 MLCAD BTG Door Right
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 150 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 MLCAD BTG Door Right
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 34 -20 190 0 -1 0 0 0 -1 1 0 0 15068p07.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 50 -60 110 0 -1 0 0 0 -1 1 0 0 3068b.dat
+0 MLCAD BTG Door Right
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 18 -20 190 0 -1 0 0 0 1 -1 0 0 11203.dat
+0 MLCAD BTG Door Right
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 10 -60 190 0 -1 0 0 0 1 -1 0 0 11203.dat
+0 MLCAD BTG Door Right
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 10 -60 230 0 -1 0 0 0 1 -1 0 0 11203.dat
+0 // Plate  1 x  1 Round (red)
+1 4 42 -30 60 0 -1 0 1 0 0 0 0 1 6141.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 40 -80 80 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 // Plate  2 x  6 (dark_blue)
+1 272 30 -88 130 0 0 -1 0 1 0 1 0 0 3795.dat
+0 // Plate  1 x  8 (dark_blue)
+1 272 40 -96 170 0 0 -1 0 1 0 1 0 0 3460.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 30 -88 220 0 0 -1 0 1 0 1 0 0 3021.dat
+0 // Plate  2 x  2 without Corner (dark_blue)
+1 272 30 -88 270 0 0 -1 0 1 0 1 0 0 26601.dat
+0 MLCAD BTG Door Right
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 26 -50 220 0 -1 0 1 0 0 0 0 1 2420.dat
+0 MLCAD BTG Door Right
+0 // Plate  2 x  2 (dark_blue)
+1 272 26 -40 190 0 -1 0 0 0 1 -1 0 0 3022.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 20 -72 30 0 0 1 0 1 0 -1 0 0 4865b.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 40 -64 40 1 0 0 0 1 0 0 0 1 3024.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 20 -80 110 0 0 -1 0 1 0 1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 20 -80 150 0 0 -1 0 1 0 1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 30 -56 -20 1 0 0 0 1 0 0 0 1 44728.dat
+0 // Plate  1 x  2 (tan)
+1 19 20 -56 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 30 -48 70 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 30 -64 70 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 20 -32 -20 0 0 -1 0 1 0 1 0 0 2357.dat
+0 // Plate  1 x  1 Round with Open Stud (light_bluish_grey)
+1 71 0 -40 20 0 0 -1 0 1 0 1 0 0 85861.dat
+0 // Plate  1 x  1 Round (red)
+1 4 20 -40 -20 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Bracket  1 x  2 -  2 x  4 (dark_bluish_grey)
+1 72 20 -40 10 0 0 -1 0 1 0 1 0 0 93274.dat
+0 // Brick  1 x  2 with Two Studs on One Side (tan)
+1 19 -10 -64 0 -1 0 0 0 1 0 0 0 -1 11211.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 30 -48 10 0 0 -1 0 1 0 1 0 0 3020.dat
+0 MLCAD BTG Door Right
+0 // Slope Brick Curved  8 x  2 (dark_blue)
+1 272 50 -60 170 0 -1 0 -1 0 0 0 0 -1 42918.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  8 (dark_blue)
+1 272 42 -30 210 0 -1 0 0 0 -1 1 0 0 3460.dat
+0 MLCAD BTG Door Right
+0 // Plate  2 x  4 (dark_blue)
+1 272 34 -20 210 0 -1 0 0 0 -1 1 0 0 3020.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 -10 -54 34 1 0 0 0 0 1 0 -1 0 3937.dat
+0
+0 MLCAD BTG Door Right
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 26 -20 240 0 -1 0 -1 0 0 0 0 -1 99206.dat
+0 MLCAD BTG Door Right
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 26 -70 210 0 -1 0 0 0 1 -1 0 0 99206.dat
+0 MLCAD BTG Door Right
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 26 -70 250 0 -1 0 0 0 1 -1 0 0 99206.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  1 Round (dark_blue)
+1 272 26 -70 180 0 -1 0 0 0 1 -1 0 0 6141.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  1 Round (dark_blue)
+1 272 26 -50 260 0 -1 0 0 0 1 -1 0 0 6141.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  2 (dark_blue)
+1 272 18 -60 180 0 -1 0 -1 0 0 0 0 -1 3023.dat
+0 MLCAD BTG Door Right
+0 // Plate  1 x  2 (dark_blue)
+1 272 20 -20 266 0 0 1 -1 0 0 0 -1 0 3023.dat
+0 MLCAD BTG Door Right
+0 // Bracket  1 x  2 -  2 x  2 Up (dark_blue)
+1 272 20 -20 258 0 0 -1 1 0 0 0 -1 0 99207.dat
+0 MLCAD BTG Door Right
+0 // Brick  1 x  2 with Curved Top (dark_blue)
+1 272 20 -20 290 0 0 1 -1 0 0 0 -1 0 37352.dat
+0 GROUP 22 Door Right
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 40 -36 -34 1 0 0 0 0 -1 0 1 0 61409.dat
+0 // Bar  3L (black)
+1 0 20 -102 90 0.913545 0 -0.406737 -0.406737 0 -0.913545 0 1 0 87994.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 20 -96 100 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 20 -96 120 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 20 -96 140 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (tan)
+1 19 20 -88 80 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Tile  1 x  6 (tan)
+1 19 20 -104 210 0 0 1 0 1 0 -1 0 0 6636.dat
+0 // Plate  1 x  6 (tan)
+1 19 20 -96 210 0 0 1 0 1 0 -1 0 0 3666.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 40 -96 270 0 0 -1 0 1 0 1 0 0 48336.dat
+0 // Tile  1 x  1 Round with Pin and Pin Hole (light_bluish_grey)
+1 71 49.835 -128.419 112 1 0 0 0 0 -1 0 1 0 20482.dat
+0 // Plate  1 x  2 (trans_clear)
+1 47 49.835 -128.419 128 1 0 0 0 0 -1 0 1 0 3023.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (light_bluish_grey)
+1 71 49.835 -128.419 120 1 0 0 0 0 -1 0 1 0 15573.dat
+0 // Minifig Mechanical Arm with Clips Parallel (light_bluish_grey)
+1 71 49.835 -128.419 108 0 -0.913545 -0.406737 0 0.406737 -0.913545 1 0 0 30377.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Sill Panel Door Left.ldr
+0 Left door sill panel mirroring the right, with dark blue and tan bodywork, white racing stripe curved slopes, hinge plates, and 'GT' pattern detail.
+0 Name: 10265 - Ford Mustang 1967 Sill Panel Door Left.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  3 x  3 (light_bluish_grey)
+1 71 0 -8 0 0 0 -1 0 1 0 1 0 0 11212.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -20 -8 70 0 0 1 0 1 0 -1 0 0 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -20 -8 110 0 0 1 0 1 0 -1 0 0 99207.dat
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -20 -8 150 0 0 1 0 1 0 -1 0 0 99207.dat
+0 // Plate  1 x  2 (tan)
+1 19 0 -16 10 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 -20 -40 70 0 0 -1 0 1 0 1 0 0 3023.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 0 -32 20 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 // Slope Brick Curved  2 x  4 with Underside Studs with White Racing Lines and "GT" Pattern (dark_blue)
+1 272 -34 -20 10 0 1 0 0 0 -1 -1 0 0 88930p02.dat
+0 // Hinge Plate  1 x  4 Top (tan)
+1 19 30 -24 30 -1 0 0 0 1 0 0 0 -1 2430.dat
+0 // Hinge Plate  1 x  4 Base (tan)
+1 19 30 -24 30 1 0 0 0 1 0 0 0 1 2429.dat
+0 // Hinge Plate  1 x  4 Top (dark_blue)
+1 272 -50 -56 50 0 0 1 0 1 0 -1 0 0 2430.dat
+0 // Hinge Plate  1 x  4 Base (dark_blue)
+1 272 -50 -56 50 0 0 1 0 1 0 -1 0 0 2429.dat
+0 // Hinge Plate  1 x  4 Top (tan)
+1 19 -10 -32 50 0 0 -1 0 1 0 1 0 0 2430.dat
+0 // Hinge Plate  1 x  4 Base (tan)
+1 19 -10 -32 50 -1 0 0 0 1 0 0 0 -1 2429.dat
+0 // Tile  1 x  1 with Groove (red)
+1 4 20 -16 20 0 0 -1 0 1 0 1 0 0 3070b.dat
+0 // Brick  1 x  2 (tan)
+1 19 20 -32 -10 0 0 -1 0 1 0 1 0 0 3004.dat
+0 // Plate  1 x  6 (tan)
+1 19 -20 -16 110 0 0 -1 0 1 0 1 0 0 3666.dat
+0 // Plate  1 x  6 (tan)
+1 19 -20 -72 110 0 0 1 0 1 0 -1 0 0 3666.dat
+0 // Panel  1 x  4 x  2 with Hollow Studs (tan)
+1 19 -20 -64 130 0 0 -1 0 1 0 1 0 0 14718.dat
+0 // Plate  1 x  2 (tan)
+1 19 -20 -24 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (tan)
+1 19 10 -40 0 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -40 -72 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  1 x  2 (dark_blue)
+1 272 -30 -56 0 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -40 -64 0 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  2 x  2 Corner (white)
+1 15 -42 -30 100 0 1 0 0 0 -1 -1 0 0 2420.dat
+0 // Plate  2 x  2 Corner (white)
+1 15 -42 -50 120 0 1 0 0 0 1 1 0 0 2420.dat
+0 // Plate  1 x  3 (white)
+1 15 -42 -70 120 0 1 0 0 0 -1 -1 0 0 3623.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  3 (dark_blue)
+1 272 -26 -10 200 0 1 0 0 0 1 1 0 0 3623.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 70 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 110 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 MLCAD BTG Door II
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 190 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 MLCAD BTG Door II
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 150 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 MLCAD BTG Door II
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 270 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 MLCAD BTG Door II
+0 // Slope Brick Curved  2 x  2 x  0.667 with White Racing Stripes Pattern (dark_blue)
+1 272 -34 -20 230 0 1 0 0 0 -1 -1 0 0 15068p07.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 -50 -60 110 0 1 0 0 0 -1 -1 0 0 3068b.dat
+0 MLCAD BTG Door II
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 -18 -20 190 0 1 0 1 0 0 0 0 -1 11203.dat
+0 MLCAD BTG Door II
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 -10 -60 190 0 1 0 0 0 -1 -1 0 0 11203.dat
+0 MLCAD BTG Door II
+0 // Tile  2 x  2 Inverted (dark_blue)
+1 272 -10 -60 230 0 1 0 0 0 -1 -1 0 0 11203.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -42 -30 60 0 1 0 1 0 0 0 0 -1 6141.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -40 -80 80 0 0 1 0 1 0 -1 0 0 2420.dat
+0 MLCAD BTG Door II
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -26 -50 220 0 1 0 0 0 1 1 0 0 2420.dat
+0 MLCAD BTG Door II
+0 // Plate  2 x  2 (dark_blue)
+1 272 -26 -40 190 0 1 0 1 0 0 0 0 -1 3022.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 -20 -72 30 0 0 -1 0 1 0 1 0 0 4865b.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -40 -64 40 0 0 -1 0 1 0 1 0 0 3024.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -20 -80 150 0 0 1 0 1 0 -1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -20 -80 110 0 0 1 0 1 0 -1 0 0 44728.dat
+0 // Bracket  1 x  2 -  2 x  2 Down (dark_blue)
+1 272 -30 -56 -20 1 0 0 0 1 0 0 0 1 44728.dat
+0 // Plate  1 x  2 (tan)
+1 19 -20 -56 70 0 0 1 0 1 0 -1 0 0 3023.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 -30 -48 70 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 -30 -64 70 1 0 0 0 1 0 0 0 1 3022.dat
+0 // Brick  2 x  2 Corner (black)
+1 0 -20 -32 -20 1 0 0 0 1 0 0 0 1 2357.dat
+0 // Plate  1 x  1 Round with Open Stud (light_bluish_grey)
+1 71 0 -40 20 0 0 -1 0 1 0 1 0 0 85861.dat
+0 // Plate  1 x  1 Round (red)
+1 4 -20 -40 -20 0 0 -1 0 1 0 1 0 0 6141.dat
+0 // Bracket  1 x  2 -  2 x  4 (dark_bluish_grey)
+1 72 -20 -40 10 0 0 1 0 1 0 -1 0 0 93274.dat
+0 // Brick  1 x  2 with Two Studs on One Side (tan)
+1 19 10 -64 0 -1 0 0 0 1 0 0 0 -1 11211.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 -30 -48 10 0 0 1 0 1 0 -1 0 0 3020.dat
+0 MLCAD BTG Door II
+0 // Slope Brick Curved  8 x  2 (dark_blue)
+1 272 -50 -60 170 0 1 0 1 0 0 0 0 -1 42918.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  8 (dark_blue)
+1 272 -42 -30 210 0 1 0 0 0 1 1 0 0 3460.dat
+0 MLCAD BTG Door II
+0 // Plate  2 x  4 (dark_blue)
+1 272 -34 -20 210 0 1 0 0 0 1 1 0 0 3020.dat
+0 // Hinge  1 x  2 Base (blue)
+1 1 10 -54 34 1 0 0 0 0 1 0 -1 0 3937.dat
+0
+0 MLCAD BTG Door II
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 -26 -20 240 0 1 0 1 0 0 0 0 -1 99206.dat
+0 MLCAD BTG Door II
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 -26 -70 250 0 1 0 0 0 1 1 0 0 99206.dat
+0 MLCAD BTG Door II
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (dark_blue)
+1 272 -26 -70 210 0 1 0 0 0 1 1 0 0 99206.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  1 Round (dark_blue)
+1 272 -26 -50 260 0 1 0 1 0 0 0 0 -1 6141.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  1 Round (dark_blue)
+1 272 -26 -70 180 0 1 0 1 0 0 0 0 -1 6141.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  2 (dark_blue)
+1 272 -18 -60 180 0 1 0 1 0 0 0 0 -1 3023.dat
+0 MLCAD BTG Door II
+0 // Plate  1 x  2 (dark_blue)
+1 272 -20 -20 266 0 0 -1 1 0 0 0 -1 0 3023.dat
+0 MLCAD BTG Door II
+0 // Bracket  1 x  2 -  2 x  2 Up (dark_blue)
+1 272 -20 -20 258 0 0 1 -1 0 0 0 -1 0 99207.dat
+0 MLCAD BTG Door II
+0 // Brick  1 x  2 with Curved Top (dark_blue)
+1 272 -20 -20 290 0 0 -1 1 0 0 0 -1 0 37352.dat
+0 GROUP 22 Door II
+0
+0 // ~Slope Brick 18  2 x  1 x  0.667 Grille (Obsolete) (dark_blue)
+1 272 -40 -36 -34 1 0 0 0 0 -1 0 1 0 61409.dat
+0 // Hinge Plate  1 x  4 Top (dark_blue)
+1 272 -50 -96 50 0 0 1 0 1 0 -1 0 0 2430.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 -40 -96 280 0 0 1 0 1 0 -1 0 0 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 -40 -96 60 0 0 1 0 1 0 -1 0 0 54200.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -40 -96 90 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -40 -96 130 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -40 -96 170 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -40 -96 210 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -40 -96 250 0 0 1 0 1 0 -1 0 0 85984.dat
+0 // Hinge Plate  1 x  4 Base (dark_blue)
+1 272 -50 -96 50 0 0 1 0 1 0 -1 0 0 2429.dat
+0 // Plate  2 x  6 (dark_blue)
+1 272 -30 -88 130 0 0 -1 0 1 0 1 0 0 3795.dat
+0 // Plate  1 x  8 (dark_blue)
+1 272 -40 -96 170 0 0 -1 0 1 0 1 0 0 3460.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 -30 -88 220 0 0 -1 0 1 0 1 0 0 3021.dat
+0 // Plate  2 x  2 without Corner (dark_blue)
+1 272 -30 -88 270 -1 0 0 0 1 0 0 0 -1 26601.dat
+0 // Bar  3L (black)
+1 0 -20 -102 90 0.913545 0 -0.406737 -0.406737 0 -0.913545 0 1 0 87994.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 -20 -96 100 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 -20 -96 120 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (tan)
+1 19 -20 -96 140 1 0 0 0 1 0 0 0 1 15712.dat
+0 // Tile  1 x  6 (tan)
+1 19 -20 -104 210 0 0 1 0 1 0 -1 0 0 6636.dat
+0 // Plate  1 x  6 (tan)
+1 19 -20 -96 210 0 0 1 0 1 0 -1 0 0 3666.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 -40 -96 270 0 0 1 0 1 0 -1 0 0 48336.dat
+0 // Tile  1 x  1 Round with Pin and Pin Hole (light_bluish_grey)
+1 71 -50.165 -128.419 112 1 0 0 0 0 -1 0 1 0 20482.dat
+0 // Plate  1 x  2 (trans_clear)
+1 47 -50.165 -128.419 128 1 0 0 0 0 -1 0 1 0 3023.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (light_bluish_grey)
+1 71 -50.165 -128.419 120 1 0 0 0 0 -1 0 1 0 15573.dat
+0 // Minifig Mechanical Arm with Clips Parallel (light_bluish_grey)
+1 71 -50.165 -128.419 108 0 0.913545 0.406737 0 0.406737 -0.913545 -1 0 0 30377.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Rear Fender.ldr
+0 Rear fender quarter panel formed from curved cutout wedges and dark blue plates.
+0 Name: 10265 - Ford Mustang 1967 Rear Fender.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Wedge  4 x  3 Curved with  2 x  2 Cutout (dark_blue)
+1 272 0 -128 200 1 0 0 0 1 0 0 0 1 47755.dat
+0 // Plate  1 x 10 (dark_bluish_grey)
+1 72 -10 -136 240 0 0 1 0 1 0 -1 0 0 4477.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 0 -120 160 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  2 x  2 (dark_blue)
+1 272 0 -120 320 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -128 180 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -128 300 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Wedge  4 x  3 Curved with  2 x  2 Cutout (dark_blue)
+1 272 0 -128 280 -1 0 0 0 1 0 0 0 -1 47755.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Seat Rear.ldr
+0 Rear bench seat backrest with tan and dark tan log bricks and a lightsaber-blade accent bar.
+0 Name: 10265 - Ford Mustang 1967 Seat Rear.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 90 -20 0 0 1 0 0 0 -1 -1 0 0 60897.dat
+0 // Plate  1 x  1 with Clip Vertical (Thick C-Clip) (tan)
+1 19 26 -20 0 0 1 0 0 0 -1 -1 0 0 60897.dat
+0 // Plate  1 x  3 (tan)
+1 19 90 -60 0 0 1 0 1 0 0 0 0 -1 3623.dat
+0 // Plate  1 x  3 (tan)
+1 19 26 -60 0 0 1 0 1 0 0 0 0 -1 3623.dat
+0 // Plate  1 x  4 (dark_tan)
+1 28 58 -50 0 0 1 0 1 0 0 0 0 -1 3710.dat
+0 // Tile  1 x  4 with Groove (tan)
+1 19 18 -50 0 0 1 0 1 0 0 0 0 -1 2431.dat
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 66 -30 0 0 1 0 -1 0 0 0 0 1 30136.dat
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 66 -70 0 0 1 0 -1 0 0 0 0 1 30136.dat
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 34 -30 0 0 1 0 -1 0 0 0 0 1 30136.dat
+0 // Brick  1 x  2 Log (dark_tan)
+1 28 34 -70 0 0 1 0 -1 0 0 0 0 1 30136.dat
+0 // Bar  4L Lightsaber Blade (light_bluish_grey)
+1 71 18 0 0 0 1 0 -1 0 0 0 0 1 30374.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Rear Bumper.ldr
+0 Rear bumper bar with light bluish grey panels, slope bricks, clear lens tiles, and a California license plate sticker.
+0 Name: 10265 - Ford Mustang 1967 Rear Bumper.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 80 -8 10 1 0 0 0 1 0 0 0 1 3710.dat
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 -80 -8 10 1 0 0 0 1 0 0 0 1 3710.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud (black)
+1 0 -20 -8 -10 1 0 0 0 1 0 0 0 1 3794b.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud (black)
+1 0 20 -8 -10 1 0 0 0 1 0 0 0 1 3794b.dat
+0 // Panel  1 x  4 x  1 with Rounded Corners, Thick Wall (light_bluish_grey)
+1 71 0 -24 10 1 0 0 0 1 0 0 0 1 30413.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 -150 -8 10 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 150 -8 10 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -110 0 10 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 110 0 10 0 0 1 0 1 0 -1 0 0 2420.dat
+0 // Plate  2 x 10 (black)
+1 0 0 0 0 1 0 0 0 1 0 0 0 1 3832.dat
+0 // Plate  1 x  1 Round (black)
+1 0 -90 -8 -10 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 90 -8 -10 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 -120 0 -10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (dark_blue)
+1 272 120 0 -10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 -90 -16 -10 1 0 0 0 1 0 0 0 1 98138.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 90 -16 -10 1 0 0 0 1 0 0 0 1 98138.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 -70 0 -10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (dark_blue)
+1 272 70 0 -10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (white)
+1 15 -50 0 -10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (white)
+1 15 50 0 -10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -120 -8 10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 120 -8 10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 80 -8 10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Slope Brick 31  1 x  2 x  0.667 (light_bluish_grey)
+1 71 -80 -8 10 1 0 0 0 1 0 0 0 1 85984.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (light_bluish_grey)
+1 71 -50 -8 10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick 31  1 x  1 x  0.667 (light_bluish_grey)
+1 71 50 -8 10 1 0 0 0 1 0 0 0 1 54200.dat
+0 // Slope Brick Curved  2 x  1 (light_bluish_grey)
+1 71 -150 -8 20 1 0 0 0 1 0 0 0 1 11477.dat
+0 // Slope Brick Curved  2 x  1 (light_bluish_grey)
+1 71 150 -8 20 1 0 0 0 1 0 0 0 1 11477.dat
+0 // Plate  1 x  1 (light_bluish_grey)
+1 71 -150 -16 30 1 0 0 0 1 0 0 0 1 3024.dat
+0 // Plate  1 x  1 (light_bluish_grey)
+1 71 150 -16 30 1 0 0 0 1 0 0 0 1 3024.dat
+
+0 // Tile  2 x  4 with Dark Blue License Plate and Yellow "CALIFORNIA P51 AK2" Sticker (yellow)
+1 14 0 -16 -10 1 0 0 0 1 0 0 0 1 87079dt0.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Tank Cap Rear Sheet.ldr
+0 Rear deck panel with a gas cap and 'GT' emblem sticker tile, dark blue and white tiles, and mounting brackets.
+0 Name: 10265 - Ford Mustang 1967 Tank Cap Rear Sheet.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  1 x  8 (dark_blue)
+1 272 0 -8 10 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 -70 -16 0 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 70 -16 0 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 90 -8 0 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 -90 -8 0 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 // Tile  2 x  2 Round with Round Underside Stud with Gas Cap and Classic "GT" Emblem Sticker (light_bluish_grey)
+1 71 0 -24 0 1 0 0 0 1 0 0 0 1 14769d01.dat
+0 // Tile  1 x  2 with Groove (light_bluish_grey)
+1 71 0 -10 -32 -1 0 0 0 0 1 0 1 0 3069b.dat
+0 // Plate  2 x  2 (white)
+1 15 0 -16 0 1 0 0 0 1 0 0 0 1 3022.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 -60 -10 -32 -1 0 0 0 0 1 0 1 0 2431.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 60 -10 -32 -1 0 0 0 0 1 0 1 0 2431.dat
+0 // Tile  2 x  2 with Groove (white)
+1 15 -40 -16 0 -1 0 0 0 1 0 0 0 -1 3068b.dat
+0 // Tile  2 x  2 with Groove (white)
+1 15 40 -16 0 -1 0 0 0 1 0 0 0 -1 3068b.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -60 -8 -10 1 0 0 0 1 0 0 0 1 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 -20 -8 -10 1 0 0 0 1 0 0 0 1 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 20 -8 -10 1 0 0 0 1 0 0 0 1 99780.dat
+0 // Bracket  1 x  2 -  1 x  2 Up (light_bluish_grey)
+1 71 60 -8 -10 1 0 0 0 1 0 0 0 1 99780.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Backlight.ldr
+0 Rear tail light assembly with translucent red plates mounted on a light bluish grey bracket frame.
+0 Name: 10265 - Ford Mustang 1967 Backlight.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Tile  1 x  2 with Groove (light_bluish_grey)
+1 71 0 -48 0 -1 0 0 0 1 0 0 0 -1 3069b.dat
+0 // Bracket  2 x  2 -  1 x  2 Up Centred (light_bluish_grey)
+1 71 0 -12 -10 1 0 0 0 0 1 0 -1 0 41682.dat
+0 // Plate  1 x  2 (light_bluish_grey)
+1 71 0 0 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (trans_red)
+1 36 0 -8 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (trans_red)
+1 36 0 -24 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (trans_red)
+1 36 0 -40 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Plate  1 x  2 (light_bluish_grey)
+1 71 0 -32 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Windshield.ldr
+0 Windshield frame supporting a large translucent brown windscreen, with hinge tops and dark blue trim pieces.
+0 Name: 10265 - Ford Mustang 1967 Windshield.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Hinge  2 x  2 Top (blue)
+1 1 100 -10 0 -1 0 0 0 1 0 0 0 -1 6134.dat
+0 // Hinge  2 x  2 Top (blue)
+1 1 -100 -10 0 -1 0 0 0 1 0 0 0 -1 6134.dat
+0 // Brick  1 x 12 (black)
+1 0 0 -34 -20 -1 0 0 0 1 0 0 0 -1 6112.dat
+0 // Brick  1 x  1 x  1.667 with Studs on 1 Side (tan)
+1 19 -110 -50 0 0 0 1 0 1 0 -1 0 0 32952.dat
+0 // Brick  1 x  1 x  1.667 with Studs on 1 Side (tan)
+1 19 110 -50 0 0 0 -1 0 1 0 1 0 0 32952.dat
+0 // Plate  1 x  6 (dark_blue)
+1 272 -128 -70 0 0 1 0 1 0 0 0 0 -1 3666.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 -136 -30 0 0 1 0 1 0 0 0 0 -1 3069b.dat
+0 // Tile  1 x  3 (dark_blue)
+1 272 -136 -80 0 0 1 0 1 0 0 0 0 -1 63864.dat
+0 // Tile  1 x  2 with Groove (dark_blue)
+1 272 136 -30 0 0 -1 0 1 0 0 0 0 1 3069b.dat
+0 // Tile  1 x  3 (dark_blue)
+1 272 136 -80 0 0 -1 0 1 0 0 0 0 1 63864.dat
+0 // Plate  1 x  6 (dark_blue)
+1 272 128 -70 0 0 -1 0 1 0 0 0 0 1 3666.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 120 -130 0 0 -1 0 0 0 1 -1 0 0 11477.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 -120 -130 0 0 1 0 0 0 1 1 0 0 11477.dat
+0 // Plate  1 x  2 with  2 Clips Horizontal (Thick C-Clips) (black)
+1 0 60 -42 -20 1 0 0 0 1 0 0 0 1 60470b.dat
+0 // Plate  1 x  2 with  2 Clips Horizontal (Thick C-Clips) (black)
+1 0 0 -42 -20 -1 0 0 0 1 0 0 0 -1 60470b.dat
+0 // Plate  1 x  2 with  2 Clips Horizontal (Thick C-Clips) (black)
+1 0 -60 -42 -20 1 0 0 0 1 0 0 0 1 60470b.dat
+0 // Plate  1 x  1 Round (black)
+1 0 30 -42 -20 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x  1 Round (black)
+1 0 -30 -42 -20 1 0 0 0 1 0 0 0 1 6141.dat
+0 // Plate  1 x 12 (black)
+1 0 0 -50 -20 1 0 0 0 1 0 0 0 1 60479.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 90 -42 -20 1 0 0 0 1 0 0 0 1 2420.dat
+0 // Plate  2 x  2 Corner (dark_blue)
+1 272 -90 -42 -20 0 0 -1 0 1 0 1 0 0 2420.dat
+0 // Windscreen  2 x 12 x  4 (trans_brown)
+1 40 0 -146 -10 1 0 0 0 1 0 0 0 1 6267.dat
+0 // Tile  1 x  2 with Groove (light_bluish_grey)
+1 71 0 -154 0 -1 0 0 0 1 0 0 0 -1 3069b.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 -60 -154 0 -1 0 0 0 1 0 0 0 -1 2431.dat
+0 // Tile  1 x  4 with Groove (light_bluish_grey)
+1 71 60 -154 0 -1 0 0 0 1 0 0 0 -1 2431.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 110 -154 0 0 0 -1 0 1 0 1 0 0 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 -110 -154 0 0 0 -1 0 1 0 1 0 0 15712.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Roof Truss.ldr
+0 Roof interior support structure using a curved slope-with-plate piece and dark blue connectors.
+0 Name: 10265 - Ford Mustang 1967 Roof Truss.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Slope Brick Curved  1 x  8 with Plate  1 x  2 (dark_blue)
+1 272 0 0 0 -1 0 0 0 1 0 0 0 -1 85970.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 0 8 50 -1 0 0 0 1 0 0 0 -1 3024.dat
+0 // Plate  1 x  1 Round with Horizontal Handle on Side (dark_blue)
+1 272 0 0 -30 1 0 0 0 1 0 0 0 1 26047.dat
+0 // Plate  1 x  4 (dark_blue)
+1 272 0 8 0 0 0 1 0 1 0 -1 0 0 3710.dat
+0 // Tile  1 x  3 (dark_blue)
+1 272 0 -8 -10 0 0 1 0 1 0 -1 0 0 63864.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Auxiliary Units.ldr
+0 Engine accessory drive with rubber belts, wheel rim pulleys, bushes, and axle pins representing the alternator and fan.
+0 Name: 10265 - Ford Mustang 1967 Auxiliary Units.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Brick  1 x  2 with Hole (dark_bluish_grey)
+1 72 0 -24 0 1 0 0 0 1 0 0 0 1 3700.dat
+0 // Rubber Belt Round 15 /  1.6 (Formed for  2 Technic Bushes) (white)
+1 15 -25 -14 -24 1 0 0 0 1 0 0 0 1 bbv-10265-1-45.dat
+0 // Rubber Belt Round 15 /  1.6 (Formed for Technic Bush - Wheel Rim  8 x 11.2 with Centre Groove) (white)
+1 15 0 -14 -20 1 0 0 0 1 0 0 0 1 bbv-10265-1-46.dat
+0 // Technic Brick  1 x  2 with Hole (dark_bluish_grey)
+1 72 50 -40 0 1 0 0 0 1 0 0 0 1 3700.dat
+0 // Technic Pin (light_bluish_grey)
+1 71 50 -30 -10 0 0 -1 0 1 0 1 0 0 3673.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (black)
+1 0 0 -32 0 1 0 0 0 1 0 0 0 1 15573.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (black)
+1 0 50 -48 0 1 0 0 0 1 0 0 0 1 15573.dat
+0 // Plate  1 x  2 with Offset Peghole (black)
+1 0 -40 -8 0 -1 0 0 0 1 0 0 0 -1 11458.dat
+0 // Plate  1 x  3 with  2 Studs Offset (black)
+1 0 50 -8 0 -1 0 0 0 1 0 0 0 -1 34103.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 50 -16 0 -1 0 0 0 1 0 0 0 -1 3023.dat
+0 // Wheel Rim  8 x 11.2 with Centre Groove (light_bluish_grey)
+1 71 50 -30 -20 1 0 0 0 1 0 0 0 1 42610.dat
+0 // Technic Axle Pin (yellow)
+1 14 0 -14 -10 0 0 1 0 1 0 -1 0 0 3749.dat
+0 // Technic Axle Pin (yellow)
+1 14 -50 -14 -10 0 0 1 0 1 0 -1 0 0 3749.dat
+0 // Technic Bush with Two Flanges (light_bluish_grey)
+1 71 0 -14 -20 1 0 0 0 1 0 0 0 1 3713.dat
+0 // Technic Bush with Two Flanges (light_bluish_grey)
+1 71 -50 -14 -20 1 0 0 0 1 0 0 0 1 3713.dat
+0 // Plate  1 x  1 Round with Bar (light_bluish_grey)
+1 71 0 -40 0 -0.707107 0 0.707107 0 1 0 -0.707107 0 -0.707107 32828.dat
+0 // Plate  2 x  2 Round with  1 Centre Stud (black)
+1 0 0 -48 0 0 0 1 0 1 0 -1 0 0 18674.dat
+0 // Dish  2 x  2 Inverted (black)
+1 0 0 -56 0 0 0 1 0 1 0 -1 0 0 4740.dat
+
+
+
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Bumper Front Left.ldr
+0 Left front bumper segment composed of light bluish grey wing and tile pieces.
+0 Name: 10265 - Ford Mustang 1967 Bumper Front Left.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Wing  2 x  4 (light_bluish_grey)
+1 71 50 0 10 -1 0 0 0 1 0 0 0 -1 51739.dat
+0 // Wing  2 x  2 Right (light_bluish_grey)
+1 71 70 -8 10 -1 0 0 0 1 0 0 0 -1 24307.dat
+0 // Wing  2 x  2 Left (light_bluish_grey)
+1 71 10 0 10 1 0 0 0 1 0 0 0 1 24299.dat
+0 // Tile  2 x  3 (light_bluish_grey)
+1 71 20 -8 10 1 0 0 0 1 0 0 0 1 26603.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Bumper Front Right.ldr
+0 Right front bumper segment composed of light bluish grey wing and tile pieces.
+0 Name: 10265 - Ford Mustang 1967 Bumper Front Right.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Wing  2 x  4 (light_bluish_grey)
+1 71 50 0 -10 1 0 0 0 1 0 0 0 1 51739.dat
+0 // Wing  2 x  2 Right (light_bluish_grey)
+1 71 10 0 -10 -1 0 0 0 1 0 0 0 -1 24307.dat
+0 // Wing  2 x  2 Left (light_bluish_grey)
+1 71 70 -8 -10 1 0 0 0 1 0 0 0 1 24299.dat
+0 // Tile  2 x  3 (light_bluish_grey)
+1 71 20 -8 -10 1 0 0 0 1 0 0 0 1 26603.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Battery.ldr
+0 Battery unit represented by a black tile and slope with Technic axlehole bricks as terminals.
+0 Name: 10265 - Ford Mustang 1967 Battery.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Bracket  1 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -10 -16 0 0 0 -1 0 1 0 1 0 0 99207.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (light_bluish_grey)
+1 71 -10 -48 10 -1 0 0 0 1 0 0 0 -1 36841.dat
+0 // Slope Brick 45  2 x  1 (black)
+1 0 -10 -40 10 1 0 0 0 1 0 0 0 1 3040b.dat
+0 // Tile  2 x  2 with Groove (black)
+1 0 60 -28 0 0 -1 0 -1 0 0 0 0 -1 3068b.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 28 -28 -10 0 -1 0 -1 0 0 0 0 -1 32064a.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 28 -28 10 0 -1 0 -1 0 0 0 0 -1 32064a.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 52 -28 -10 0 -1 0 -1 0 0 0 0 -1 32064a.dat
+0 // Technic Brick  1 x  2 with Axlehole with Open Sides and Stud Blocker (black)
+1 0 52 -28 10 0 -1 0 -1 0 0 0 0 -1 32064a.dat
+0 // Technic Axle  2 Notched (red)
+1 4 42 -28 0 0 0 -1 0 1 0 1 0 0 32062.dat
+0 // Technic Axle  2 Notched (black)
+1 0 18 -28 0 0 0 -1 0 1 0 1 0 0 32062.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (dark_blue)
+1 272 0 -8 0 0 0 -1 0 1 0 1 0 0 33909.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Radiator.ldr
+0 Radiator core with black grille bricks, a 'CAUTION FAN' stickered curved slope, and an elbow cylinder connector.
+0 Name: 10265 - Ford Mustang 1967 Radiator.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  2 x  6 (dark_bluish_grey)
+1 72 0 -8 0 1 0 0 0 1 0 0 0 1 3795.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -32 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -40 -24 10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -40 -16 10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 -40 -16 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 40 -16 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (black)
+1 0 0 -40 -10 1 0 0 0 1 0 0 0 1 15573.dat
+0 // Plate  1 x  2 with Offset Peghole (black)
+1 0 -40 -32 10 -1 0 0 0 1 0 0 0 -1 11458.dat
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (light_bluish_grey)
+1 71 0 -24 -10 1 0 0 0 1 0 0 0 1 99206.dat
+0 // Brick  1 x  2 with Grille (black)
+1 0 0 -40 10 -1 0 0 0 1 0 0 0 -1 2877.dat
+0 // Brick  1 x  2 with Grille (black)
+1 0 -40 -40 -10 -1 0 0 0 1 0 0 0 -1 2877.dat
+0 // Brick  1 x  2 with Grille (black)
+1 0 40 -40 -10 -1 0 0 0 1 0 0 0 -1 2877.dat
+0 // Tile  1 x  2 Chamfered with  2 Top Indentations (black)
+1 0 40 -48 -10 -1 0 0 0 1 0 0 0 -1 96910.dat
+0 // Tile  1 x  2 Chamfered with  2 Top Indentations (black)
+1 0 -40 -48 -10 -1 0 0 0 1 0 0 0 -1 96910.dat
+0 // Slope Brick 45  2 x  1 (black)
+1 0 30 -32 10 0 0 -1 0 1 0 1 0 0 3040b.dat
+0 // Slope Brick Curved  4 x  1 Double with Orange and Metallic Silver "CAUTION FAN" Sticker (black)
+1 0 0 -32 10 0 0 -1 0 1 0 1 0 0 93273d02.dat
+0 // Technic Axle Pin (blue)
+1 1 -50 -38 20 0 0 -1 0 1 0 1 0 0 3749.dat
+0 // Tile  1 x  1 Round with Groove (light_bluish_grey)
+1 71 0 -48 -10 1 0 0 0 1 0 0 0 1 98138.dat
+0 // Cylinder  2 x  2 Elbow with Axle Holes (black)
+1 0 -50 -38 50 0 0.707107 0.707107 0 -0.707107 0.707107 1 0 0 25214.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Water Tank.ldr
+0 Coolant overflow tank built from an aqua brick, white centre-stud plate, and a dark blue wing piece.
+0 Name: 10265 - Ford Mustang 1967 Water Tank.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Tile  1 x  1 Round with Groove (light_bluish_grey)
+1 71 10 -56 20 0 0 1 0 1 0 -1 0 0 98138.dat
+0 // Bracket  1 x  1 -  1 x  1 Down (light_bluish_grey)
+1 71 10 -48 -10 0 0 -1 0 1 0 1 0 0 36841.dat
+0 // Slope Brick 45  2 x  1 (black)
+1 0 10 -40 -10 0 0 1 0 1 0 -1 0 0 3040b.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (dark_blue)
+1 272 0 -8 0 -1 0 0 0 1 0 0 0 -1 33909.dat
+0 // Plate  1 x  2 with Groove with 1 Centre Stud, without Understud (white)
+1 15 10 -48 20 0 0 1 0 1 0 -1 0 0 15573.dat
+0 // Brick  1 x  2 (aqua)
+1 118 10 -40 20 0 0 1 0 1 0 -1 0 0 3004.dat
+0 // Wing  2 x  3 Left (dark_blue)
+1 272 0 -16 10 -1 0 0 0 1 0 0 0 -1 43723.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Radiator Grill.ldr
+0 Front radiator grille with a Mustang emblem tile, wing pieces, and curved slope surrounds.
+0 Name: 10265 - Ford Mustang 1967 Radiator Grill.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  2 x  6 (dark_bluish_grey)
+1 72 0 -16 0 1 0 0 0 1 0 0 0 1 3795.dat
+0 // Plate  1 x  2 (dark_bluish_grey)
+1 72 0 -8 -10 1 0 0 0 1 0 0 0 1 3023.dat
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (light_bluish_grey)
+1 71 70 -16 0 0 0 -1 0 1 0 1 0 0 99206.dat
+0 // Plate  2 x  2 x  0.667 with Two Studs On Side and Two Raised with Closed Understud (light_bluish_grey)
+1 71 -70 -16 0 0 0 1 0 1 0 -1 0 0 99206.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (black)
+1 0 -60 -24 0 0 0 1 0 1 0 -1 0 0 87580.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (black)
+1 0 -20 -24 0 0 0 1 0 1 0 -1 0 0 87580.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (black)
+1 0 20 -24 0 0 0 1 0 1 0 -1 0 0 87580.dat
+0 // Plate  2 x  2 with Groove with 1 Centre Stud (black)
+1 0 60 -24 0 0 0 1 0 1 0 -1 0 0 87580.dat
+0 // Plate  1 x  1 Round with Bar (light_bluish_grey)
+1 71 -60 -32 0 1 0 0 0 1 0 0 0 1 32828.dat
+0 // Plate  1 x  1 Round with Bar (light_bluish_grey)
+1 71 60 -32 0 -1 0 0 0 1 0 0 0 -1 32828.dat
+0 // Tile  1 x  3 with Mustang Emblem Pattern (light_bluish_grey)
+1 71 0 -32 0 1 0 0 0 1 0 0 0 1 63864p02.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 60 -40 0 0 0 1 0 1 0 -1 0 0 98138.dat
+0 // Tile  1 x  1 Round with Groove (trans_clear)
+1 47 -60 -40 0 0 0 1 0 1 0 -1 0 0 98138.dat
+0 // Wing  2 x  2 Right (light_bluish_grey)
+1 71 88 -20 0 0 -1 0 1 0 0 0 0 1 24307.dat
+0 // Wing  2 x  2 Right (dark_blue)
+1 272 96 -20 0 0 -1 0 1 0 0 0 0 1 24307.dat
+0 // Wing  2 x  2 Left (light_bluish_grey)
+1 71 -88 -20 0 0 1 0 -1 0 0 0 0 1 24299.dat
+0 // Wing  2 x  2 Left (dark_blue)
+1 272 -96 -20 0 0 1 0 -1 0 0 0 0 1 24299.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 -96 0 0 0 1 0 0 0 1 1 0 0 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (dark_blue)
+1 272 96 0 0 0 -1 0 0 0 1 -1 0 0 15068.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Stabilizer.ldr
+0 Anti-roll bar assembly using perpendicular axle pin holes and inline axle joiners on a notched axle.
+0 Name: 10265 - Ford Mustang 1967 Stabilizer.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Technic Axle  2 Notched (red)
+1 4 -50 -14 0 1 0 0 0 1 0 0 0 1 32062.dat
+0 // Technic Axle with Perpendicular Pin Hole (light_bluish_grey)
+1 71 -100 -14 0 1 0 0 0 1 0 0 0 1 22961.dat
+0 // Technic Axle with Perpendicular Pin Hole (light_bluish_grey)
+1 71 0 -14 0 -1 0 0 0 1 0 0 0 -1 22961.dat
+0 // Technic Pin  1/2 (light_bluish_grey)
+1 71 0 -4 0 0 1 0 1 0 0 0 0 -1 4274.dat
+0 // Technic Pin  1/2 (light_bluish_grey)
+1 71 -100 -4 0 0 1 0 1 0 0 0 0 -1 4274.dat
+0 // Technic Axle Joiner Inline Smooth (light_bluish_grey)
+1 71 -70 -14 0 0 0 -1 1 0 0 0 -1 0 59443.dat
+0 // Technic Axle Joiner Inline Smooth (light_bluish_grey)
+1 71 -30 -14 0 0 0 -1 1 0 0 0 -1 0 59443.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Front Fender.ldr
+0 Front fender panel formed from curved cutout wedges and dark blue plates with inverted slopes.
+0 Name: 10265 - Ford Mustang 1967 Front Fender.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Wedge  4 x  3 Curved with  2 x  2 Cutout (dark_blue)
+1 272 0 -128 200 1 0 0 0 1 0 0 0 1 47755.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -136 240 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -144 300 0 0 1 0 1 0 -1 0 0 3020.dat
+0 // Plate  2 x  6 (dark_blue)
+1 272 0 -144 200 0 0 1 0 1 0 -1 0 0 3795.dat
+0 // Wedge  4 x  3 Curved with  2 x  2 Cutout (dark_blue)
+1 272 0 -128 280 -1 0 0 0 1 0 0 0 -1 47755.dat
+0 // ~Slope Brick 45  2 x  2 Inverted without Inner Stopper Ring (Obsolete) (dark_blue)
+1 272 0 -136 170 -1 0 0 0 1 0 0 0 -1 3660.dat
+0 // ~Slope Brick 45  2 x  2 Inverted without Inner Stopper Ring (Obsolete) (dark_blue)
+1 272 0 -136 310 1 0 0 0 1 0 0 0 1 3660.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Roof.ldr
+0 Car roof panel with white and dark blue curved slopes featuring racing stripes, plus a rear-view mirror sticker tile.
+0 Name: 10265 - Ford Mustang 1967 Roof.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  4 x 10 (main_colour)
+1 16 0 -8 0 0 0 1 0 1 0 -1 0 0 3030.dat
+0 // Slope Brick Curved  8 x  2 with Dark Blue Stripe on Top Surface Pattern (white)
+1 15 40 -24 0 0 0 -1 0 1 0 1 0 0 42918p01.dat
+0 // Slope Brick Curved  8 x  2 (white)
+1 15 40 -24 -40 0 0 -1 0 1 0 1 0 0 42918.dat
+0 // Tile  2 x  4 with Dark Blue Stripe Pattern (white)
+1 15 -40 -24 0 1 0 0 0 1 0 0 0 1 87079p0b.dat
+0 // Tile  2 x  4 (white)
+1 15 -40 -24 -40 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Tile  2 x  4 (white)
+1 15 -40 -24 40 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -40 -24 80 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -40 -24 -80 1 0 0 0 1 0 0 0 1 87079.dat
+0 // Slope Brick Curved  8 x  2 (white)
+1 15 40 -24 40 0 0 -1 0 1 0 1 0 0 42918.dat
+0 // Slope Brick Curved  8 x  2 (dark_blue)
+1 272 40 -24 80 0 0 -1 0 1 0 1 0 0 42918.dat
+0 // Slope Brick Curved  8 x  2 (dark_blue)
+1 272 40 -24 -80 0 0 -1 0 1 0 1 0 0 42918.dat
+0 // Plate  2 x  2 (tan)
+1 19 0 -16 -60 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  2 x  2 (tan)
+1 19 0 -16 0 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Bracket  1 x  2 -  1 x  2 Down (black)
+1 0 -30 -16 0 0 0 1 0 1 0 -1 0 0 99781.dat
+0 // Bracket  1 x  2 -  1 x  4 with Square Corners (light_bluish_grey)
+1 71 -30 -16 -60 0 0 1 0 1 0 -1 0 0 2436a.dat
+0 // Bracket  1 x  2 -  1 x  4 with Square Corners (light_bluish_grey)
+1 71 -30 -16 60 0 0 1 0 1 0 -1 0 0 2436a.dat
+0 // Plate  2 x  2 (tan)
+1 19 0 -16 60 0 0 1 0 1 0 -1 0 0 3022.dat
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 -52 -6 60 0 1 0 0 0 1 1 0 0 3710.dat
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 -52 -6 -60 0 1 0 0 0 1 1 0 0 3710.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 -76 -6 -80 0 1 0 0 0 -1 -1 0 0 4865b.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 -76 -6 -40 0 1 0 0 0 -1 -1 0 0 4865b.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 -76 -6 40 0 1 0 0 0 -1 -1 0 0 4865b.dat
+0 // Panel  1 x  2 x  1 with Rounded Corners (light_bluish_grey)
+1 71 -76 -6 80 0 1 0 0 0 -1 -1 0 0 4865b.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 -52 -6 -10 0 1 0 1 0 0 0 0 -1 15712.dat
+0 // Tile  1 x  1 with Clip (Thick C-Clip) (light_bluish_grey)
+1 71 -52 -6 10 0 1 0 1 0 0 0 0 -1 15712.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 -56 14 0 0 -1 0 0 0 1 -1 0 0 48336.dat
+0 // Tile  1 x  2 with Groove and Simulated Black Car in Rear-Mirror Sticker (light_bluish_grey)
+1 71 -48 14 0 0 -1 0 0 0 -1 1 0 0 3069bd06.dat
+0 // Plate  2 x 10 (black)
+1 0 120 0 0 0 0 1 0 1 0 -1 0 0 3832.dat
+0 // Plate  1 x  3 (tan)
+1 19 -10 -16 -90 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Plate  1 x  3 (tan)
+1 19 -10 -16 -30 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Plate  1 x  3 (tan)
+1 19 -10 -16 90 1 0 0 0 1 0 0 0 1 3623.dat
+0 // Plate  1 x  3 (tan)
+1 19 -10 -16 30 1 0 0 0 1 0 0 0 1 3623.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Trunk Lid.ldr
+0 Trunk lid with white and dark blue tiled surface, racing stripe pattern, and handle plates for opening.
+0 Name: 10265 - Ford Mustang 1967 Trunk Lid.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Tile  2 x  3 with Dark Blue Stripe Pattern (white)
+1 15 0 -10 100 0 0 -1 0 1 0 1 0 0 26603p02.dat
+0 // Tile  2 x  3 (white)
+1 15 40 -10 100 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 (white)
+1 15 -40 -10 100 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 with Dark Blue Stripe Pattern (white)
+1 15 0 -10 40 0 0 -1 0 1 0 1 0 0 26603p02.dat
+0 // Tile  2 x  3 (white)
+1 15 40 -10 40 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 (white)
+1 15 -40 -10 40 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 80 -10 110 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Plate  4 x 10 (light_bluish_grey)
+1 71 0 -2 90 1 0 0 0 1 0 0 0 1 3030.dat
+0 // Plate  3 x  3 without Corner (light_bluish_grey)
+1 71 -70 6 40 0 0 -1 0 1 0 1 0 0 2450.dat
+0 // Plate  3 x  3 without Corner (light_bluish_grey)
+1 71 70 6 40 -1 0 0 0 1 0 0 0 -1 2450.dat
+0 // Plate  1 x  8 (light_bluish_grey)
+1 71 0 -2 40 1 0 0 0 1 0 0 0 1 3460.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 80 -10 50 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  2 with Groove (dark_blue)
+1 272 -80 -10 110 0 0 -1 0 1 0 1 0 0 3068b.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -80 -10 50 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Plate  1 x  8 with Door Rail (black)
+1 0 0 -2 20 1 0 0 0 1 0 0 0 1 4510.dat
+0 // Plate  1 x  2 with Handle on End (black)
+1 0 90 -2 30 0 0 1 0 1 0 -1 0 0 60478.dat
+0 // Plate  1 x  2 with Handle on End (black)
+1 0 -90 -2 30 0 0 1 0 1 0 -1 0 0 60478.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Bonnet.ldr
+0 Hood/bonnet panel with dark blue and white racing-stripe tiles, functional hood scoops, and curved slope contours.
+0 Name: 10265 - Ford Mustang 1967 Bonnet.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Tile  2 x  3 with Dark Blue Stripe Pattern (white)
+1 15 0 -10 -40 0 0 -1 0 1 0 1 0 0 26603p02.dat
+0 // Tile  2 x  3 (white)
+1 15 -40 -10 -40 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 (white)
+1 15 40 -10 -40 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 with Dark Blue Stripe Pattern (white)
+1 15 0 -10 -220 0 0 -1 0 1 0 1 0 0 26603p02.dat
+0 // Tile  2 x  3 (white)
+1 15 -40 -10 -220 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  3 (white)
+1 15 40 -10 -220 0 0 -1 0 1 0 1 0 0 26603.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -80 -10 -50 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Plate  1 x 10 (dark_blue)
+1 272 -90 -2 -130 0 0 -1 0 1 0 1 0 0 4477.dat
+0 // Plate  1 x 10 (dark_blue)
+1 272 90 -2 -130 0 0 -1 0 1 0 1 0 0 4477.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 -70 -2 -80 0 0 1 0 1 0 -1 0 0 2420.dat
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 -70 -2 -150 0 0 1 0 1 0 -1 0 0 3710.dat
+0 // Plate  1 x  4 (light_bluish_grey)
+1 71 70 -2 -150 0 0 1 0 1 0 -1 0 0 3710.dat
+0 // Plate  2 x  2 Corner (light_bluish_grey)
+1 71 70 -2 -80 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 90 -2 -20 0 0 -1 0 1 0 1 0 0 3024.dat
+0 // Plate  1 x  1 (dark_blue)
+1 272 -90 -2 -20 0 0 -1 0 1 0 1 0 0 3024.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 80 -10 -50 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -80 -10 -130 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 80 -10 -130 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 -80 -10 -210 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Tile  2 x  4 (dark_blue)
+1 272 80 -10 -210 0 0 -1 0 1 0 1 0 0 87079.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 60 -2 -20 -1 0 0 0 1 0 0 0 -1 48336.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 20 -2 -20 -1 0 0 0 1 0 0 0 -1 48336.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 -20 -2 -20 -1 0 0 0 1 0 0 0 -1 48336.dat
+0 // Plate  1 x  2 with Handle Type 2 (dark_bluish_grey)
+1 72 -60 -2 -20 -1 0 0 0 1 0 0 0 -1 48336.dat
+0 // Plate  2 x  8 (light_bluish_grey)
+1 71 0 -2 -50 -1 0 0 0 1 0 0 0 -1 3034.dat
+0 // Plate  2 x  8 (light_bluish_grey)
+1 71 0 6 -270 -1 0 0 0 1 0 0 0 -1 3034.dat
+0 // Plate  1 x  8 with Door Rail (black)
+1 0 -70 6 -170 0 0 -1 0 1 0 1 0 0 4510.dat
+0 // Plate  1 x  8 with Door Rail (black)
+1 0 70 6 -170 0 0 1 0 1 0 -1 0 0 4510.dat
+0 // Dish  2 x  2 with Rim (black)
+1 0 80 6 -70 0 0 1 0 1 0 -1 0 0 2654a.dat
+0 // Dish  2 x  2 with Rim (black)
+1 0 -80 6 -70 0 0 1 0 1 0 -1 0 0 2654a.dat
+0 // Dish  2 x  2 with Rim (black)
+1 0 80 6 -30 0 0 1 0 1 0 -1 0 0 2654a.dat
+0 // Dish  2 x  2 with Rim (black)
+1 0 0 6 -30 0 0 1 0 1 0 -1 0 0 2654a.dat
+0 // Dish  2 x  2 with Rim (black)
+1 0 -80 6 -30 0 0 1 0 1 0 -1 0 0 2654a.dat
+0 // Plate  2 x  8 (light_bluish_grey)
+1 71 0 -2 -210 -1 0 0 0 1 0 0 0 -1 3034.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 -70 -2 -250 -1 0 0 0 1 0 0 0 -1 3021.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -2 -250 -1 0 0 0 1 0 0 0 -1 3020.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 -70 6 -270 1 0 0 0 1 0 0 0 1 11477.dat
+0 // Slope Brick Curved  2 x  1 (dark_blue)
+1 272 70 6 -270 1 0 0 0 1 0 0 0 1 11477.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Left (dark_blue)
+1 272 90 6 -270 1 0 0 0 1 0 0 0 1 29120.dat
+0 // Slope Brick Curved  2 x  1 with Cutout Right (dark_blue)
+1 272 -90 6 -270 1 0 0 0 1 0 0 0 1 29119.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with Dark Blue Stripe Pattern (white)
+1 15 0 6 -270 1 0 0 0 1 0 0 0 1 15068p06.dat
+1 15 0 -2 -150 1 0 0 0 1 0 0 0 1 10265 - Ford Mustang 1967 Cowl Hood Air Intake.ldr
+0 // Slope Brick Curved  2 x  2 x  0.667 (white)
+1 15 -40 6 -270 1 0 0 0 1 0 0 0 1 15068.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 (white)
+1 15 40 6 -270 1 0 0 0 1 0 0 0 1 15068.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 70 -2 -250 -1 0 0 0 1 0 0 0 -1 3021.dat
+
+
+
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Cowl Hood Air Intake.ldr
+0 Cowl-induction hood scoop with white panels, dark blue stripe pattern, and rounded thick-wall side panels.
+0 Name: 10265 - Ford Mustang 1967 Cowl Hood Air Intake.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Plate  2 x  6 (dark_blue)
+1 272 0 0 0 1 0 0 0 1 0 0 0 1 3795.dat
+0 // Plate  3 x  6 without Corners (black)
+1 0 0 0 50 -1 0 0 0 1 0 0 0 -1 2419.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 -20 -8 10 0 0 1 0 1 0 -1 0 0 3021.dat
+0 // Plate  2 x  3 (dark_blue)
+1 272 20 -8 10 0 0 1 0 1 0 -1 0 0 3021.dat
+0 // Plate  2 x  4 (dark_blue)
+1 272 0 -16 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 // Plate  2 x  4 (white)
+1 15 0 -16 40 1 0 0 0 1 0 0 0 1 3020.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (white)
+1 15 40 -8 60 0 0 -1 0 1 0 1 0 0 33909.dat
+0 // Plate  2 x  2 with 2 Studs on One Edge (white)
+1 15 -40 -8 60 0 0 1 0 1 0 -1 0 0 33909.dat
+0 // Plate  2 x  2 (tan)
+1 19 0 -8 60 0 0 -1 0 1 0 1 0 0 3022.dat
+0 // Slope Brick Curved  2 x  1 (white)
+1 15 30 -8 60 -1 0 0 0 1 0 0 0 -1 11477.dat
+0 // Slope Brick Curved  2 x  1 (white)
+1 15 -30 -8 60 -1 0 0 0 1 0 0 0 -1 11477.dat
+0 // Slope Brick Curved  2 x  2 x  0.667 with Dark Blue Stripe Pattern (white)
+1 15 0 -8 60 -1 0 0 0 1 0 0 0 -1 15068p06.dat
+0 // Tile  2 x  4 with Dark Blue Stripe Pattern (white)
+1 15 0 -24 0 0 0 -1 0 1 0 1 0 0 87079p0b.dat
+0 // Tile  1 x  4 with Groove (white)
+1 15 30 -24 0 0 0 -1 0 1 0 1 0 0 2431.dat
+0 // Panel  1 x  4 x  1 with Rounded Corners, Thick Wall (white)
+1 15 50 -24 0 0 0 -1 0 1 0 1 0 0 30413.dat
+0 // Panel  1 x  4 x  1 with Rounded Corners, Thick Wall (white)
+1 15 -50 -24 0 0 0 1 0 1 0 -1 0 0 30413.dat
+0 // Tile  1 x  4 with Groove (white)
+1 15 -30 -24 0 0 0 -1 0 1 0 1 0 0 2431.dat
+
+0
+
+
+
+
+0 STEP
+0 FILE 10265 - Ford Mustang 1967 Nitrous Oxide Injection.ldr
+0 Nitrous oxide bottle with a white round cylinder, 'AFK N2O' sticker, red tap, and a pressure gauge dial tile.
+0 Name: 10265 - Ford Mustang 1967 Nitrous Oxide Injection.ldr
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Model
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Brick  2 x  2 Round Reinforced (white)
+1 15 -16 -28 0 0 -1 0 0 0 1 -1 0 0 6143.dat
+0 // Plate  2 x  2 Round with Reduced Axlehole (white)
+1 15 -40 -28 0 0 -1 0 0 0 1 -1 0 0 4032b.dat
+0 // Brick  2 x  2 Round Reinforced with Red Nitrous Oxide Injection Label "AFK N2O" on White Background Sticker (white)
+1 15 16 -28 0 0 -1 0 0 0 1 -1 0 0 bbv-10265-1-44.dat
+0 // Plate  2 x  2 Round with Reduced Axlehole (white)
+1 15 -8 -28 0 0 -1 0 0 0 1 -1 0 0 4032b.dat
+0 // Bracket  2 x  2 -  2 x  2 Up (light_bluish_grey)
+1 71 -4 -8 0 0 0 -1 0 1 0 1 0 0 3956.dat
+0 // Tile  1 x  1 with White and Red Dial, Black Needle and 4 Black Screw Heads Pattern (light_bluish_grey)
+1 71 62 -48 8 -1 0 0 0 0 -1 0 -1 0 3070bp07.dat
+0 // Plate  1 x  1 with Clip Horizontal (Thick C-Clip) (light_bluish_grey)
+1 71 62 -48 0 -1 0 0 0 0 -1 0 -1 0 61252.dat
+0 // Cylinder  2 x  2 with Dome Top with Blocked Stud (white)
+1 15 48 -28 0 0 -1 0 0 0 -1 1 0 0 30367a.dat
+0 // Tap  1 x  1 with Hole in Spout (red)
+1 4 72 -28 0 0 -1 0 0 0 1 -1 0 0 4599a.dat
+
+
+
+
+
+
+
+
+
+0 STEP

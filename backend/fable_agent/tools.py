@@ -15,6 +15,7 @@ from .catalog import PartFinder
 from .checks import ModelChecker, Report
 from .connectors import ConnectorLibrary
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
+from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
 from .render import VIEW_AZIMUTH, Renderer, RenderError, contact_sheet
@@ -345,6 +346,18 @@ class Toolbox:
         report.notes[:0] = notes
         return build, report
 
+    def check_source_edit(self, build: Build, code: str) -> Report:
+        """Measure the Sol edit as drawn, including every retained source part."""
+        session = self._session
+        revision = session.write_script(code)
+        self._build = build
+        self._report = self._checker.check(build)
+        session.path("report.json").write_text(json.dumps(self._report.to_dict(), indent=1), encoding="utf-8")
+        session.meta["built"] = {"revision": revision, "ok": self._report.ok, "parts": self._report.parts,
+                                 "bounds": list(self._report.bounds), "error": None}
+        session.save()
+        return self._report
+
     def _rebuild(self, code: str) -> ToolOutput:
         session = self._session
         revision = session.write_script(code)
@@ -606,9 +619,19 @@ class Toolbox:
         number = len(session.meta["published"]) + 1
         target = session.path(f"published/{number:03d}")
         target.mkdir(parents=True, exist_ok=True)
-        (target / MODEL_FILE).write_text(to_ldraw(self._build, title, self._report.plan), encoding="utf-8")
+        model = to_ldraw(self._build, title, self._report.plan)
+        report = self._report.to_dict()
+        if self._report.vehicle_instruction_pairs is not None:
+            try:
+                replay(model, self._build.placements, self._report.plan.order, self._report.vehicle_instruction_pairs)
+            except InstructionError as exc:
+                raise ToolError(str(exc)) from exc
+            report["vehicle_instructions_replayed"] = True
+            model = model.replace("0 !LDRAW_ORG Unofficial_Model", "0 !LDRAW_ORG Unofficial_Model\r\n"
+                                  "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED", 1)
+        (target / MODEL_FILE).write_text(model, encoding="utf-8")
         (target / "build.py").write_text(session.script if script is None else script, encoding="utf-8")
-        (target / "report.json").write_text(json.dumps(self._report.to_dict(), indent=1), encoding="utf-8")
+        (target / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
         (target / "bom.csv").write_text(self._bill_of_materials(), encoding="utf-8")
         warning = ""
         try:

@@ -27,6 +27,9 @@ becomes its catalogue name and the module docstring tells search when to use it.
 
 | Recipe | Construction |
 | --- | --- |
+| [Engine compartment](engine_compartment.py) | Place visible air intakes on powered vehicles with reserved wall openings and exposed roof studs. |
+| [Waterline bow](waterline_bow.py) | Hulls, deckhouses, paired derricks and marked flight decks. |
+| [Polar-class cutter](polar_class_cutter.py) | A checked station-by-station layout for the named heavy icebreakers. |
 | [Cable splice](cable_splice.py) | Join adjacent angled Technic axle runs. |
 | [Pinned hanger](pinned_hanger.py) | Seat a bridge hanger at the deck and cable. |
 | [Attached diorama details](attached_diorama_details.py) | Seat small details and translucent effects on the terrain or figure core. |
@@ -35,6 +38,8 @@ becomes its catalogue name and the module docstring tells search when to use it.
 Run `pytest -q tests/test_fable_agent_lean.py tests/test_pip_recipe_targets.py` from
 `backend/` to check retrieval and exercise worked examples with the official
 LDraw parts library.
+
+A worked example may start with `# include: <catalogue name>` when it uses another recipe’s callable functions. Retrieving that example also supplies its definitions-only dependency. When the example defines a callable assembly, its include freezes both sources and Pip sees the outer interface. A raw worked example instead shows its short placement script. For a whole-model example that only fits particular named subjects, use a `# subjects:` line listing their names or identifiers, separated by commas. Add a one-line callable example with `# start:` to give a matching new build a runnable starting script. Generic component recipes stay eligible across subjects. Search keeps the top three optional semantic suggestions, along with named blueprints, explicitly identified repairs and the definitions they require.
 
 ## Copy a measured fix
 

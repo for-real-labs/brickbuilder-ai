@@ -314,3 +314,14 @@ def test_a_build_runs_end_to_end_on_an_openai_model_and_replays_reasoning(tmp_pa
     assert later.status == "published" and later.published["title"] == "Red cabin"
     assert bodies[3]["input"][:len(third)] == third
     assert '"Red"' in (tmp_path / "run" / "build.py").read_text()
+
+
+def test_budgeted_single_send_does_not_retry_a_stream_without_a_receipt():
+    attempts = []
+    def missing_receipt(request):
+        attempts.append(request)
+        return httpx.Response(200, content=b"data: [DONE]\n\n")
+
+    with pytest.raises(ProviderError, match="ended early"):
+        client_for(missing_receipt).send_once("review the car", [], [], max_tokens=2048)
+    assert len(attempts) == 1

@@ -743,6 +743,7 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
         reply(tool_use("build", "c2", code=one + "\nplace('3005', 4, 0, 3, 0)", notes="Try two")),
         reply(tool_use("finish", "c3", title="Stack", summary="Two bricks")),
         reply(tool_use("build", "c4", code=one, notes="Use the single red brick")),
+        reply({"type": "text", "text": "READY"}),
         reply(tool_use("finish", "c5", title="Brick", summary="One red brick")),
     ])
     client.model = FABLE_AGENTS[PIP_AGENT].model
@@ -1284,3 +1285,11 @@ def test_pip_edits_only_inherit_requested_limits(monkeypatch, settings, requeste
     request = nova.PipModelCallRequest(prompt="Add a roof", source_generation_id="old", max_parts=requested)
     asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
     assert request.max_parts == create.await_args.kwargs["max_parts"] == expected
+
+
+def test_retired_compact_mustang_revisions_use_the_saved_customer_export():
+    row = b"1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat"
+    script, geometry = asyncio.run(fable._editable_export("vehicle_model('mustang-1967-v1')", row))
+    assert "vehicle_model" not in script and "place_ldu('3001', 4" in script
+    assert geometry == row.decode()
+    assert asyncio.run(fable._editable_export("brick()", row)) == ("brick()", row.decode())

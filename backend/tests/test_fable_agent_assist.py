@@ -79,7 +79,9 @@ def test_repair_swaps_an_unstocked_part_for_its_twin_its_new_number_or_a_part_th
     build = Build([Placement("3001a", 4, (0.0, -24.0, 0.0), identity), Placement("3660", 4, (100.0, -24.0, 0.0), identity),
                    Placement("9944", 4, (200.0, -8.0, 0.0), identity), Placement("9944", 4, (300.0, -8.0, 0.0), identity),
                    Placement("9955", 4, (400.0, -24.0, 0.0), identity)], [(0, 1, "kept")])
+    build.credits.add("Example author")
     fixed, repairs = repairer(world).repair(build)
+    assert fixed.credits == build.credits
     assert [p.part for p in fixed.placements] == ["3001", "3039", "3020", "3020", "9955"]
     assert [p.position for p in fixed.placements] == [p.position for p in build.placements]  # nothing is moved
     assert fixed.links == build.links
@@ -364,3 +366,15 @@ require_joints(top, bottom)
     fixed, repairs = repairer(world).repair(result)
     assert repairs.removed and fixed.required_joints == {(1, 2)}
     assert not any(e.kind == 'joint' for e in world.checker.check(fixed).errors)
+
+
+def test_pip_only_trims_on_material_evidence(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    build = built(world, CLASH)
+    repair = BuildRepairer(world.library, world.shapes, world.palette, world.finder, require_material=True)
+    monkeypatch.setattr(repair._material, "collisions", lambda placements: [])
+    fixed, changes = repair.repair(build)
+    assert fixed.placements == build.placements and not changes.trimmed and not changes.removed
+    monkeypatch.undo()
+    fixed, changes = repair.repair(build)
+    assert changes.trimmed and world.checker.check(fixed).ok

@@ -1,0 +1,24 @@
+0 Rubber belt formed into a loop sized for two Technic bushes, represented by two cylinder rings.
+0 Name: 10265 - 85543-f4.dat
+0 Author: Ulrich Röder [UR]
+0 !LDRAW_ORG Unofficial_Part
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 !HELP 1 71 25 0 3 1 0 0 0 1 0 0 0 1 3713.dat
+0 !HELP 1 71 -25 0 3 1 0 0 0 1 0 0 0 1 3713.dat
+
+0 BFC CERTIFY CCW
+
+0 !CATEGORY Car
+0 !KEYWORDS Set 10265, Ford, Mustang
+
+1 16 25 0 0 0 0 8.5 -8.5 0 0 0 -8.5 0 bbv-10265-1-47.dat
+1 16 -25 0 0 0 0 -8.5 -8.5 0 0 0 -8.5 0 bbv-10265-1-47.dat
+0 // Cylinder 1.0 (main_colour)
+1 16 25 -8.5 0 0 -50 0 -1.5 0 0 0 0 -1.5 4-4cyli.dat
+0 // Cylinder 1.0 (main_colour)
+1 16 -25 8.5 0 0 50 0 1.5 0 0 0 0 -1.5 4-4cyli.dat
+
+
+
+0 STEP

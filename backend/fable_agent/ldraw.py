@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .examples.vehicle_parts import definition
+
 PART_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 MAX_REFERENCE_DEPTH = 24
 MAX_PART_TRIANGLES = 400_000
@@ -110,6 +112,8 @@ class LDrawLibrary:
         name = reference.strip().lower().replace("\\", "/")
         if not name or name.startswith("/") or ".." in name.split("/"):
             return None
+        if name.startswith("bbv-"):
+            return definition(name)
         for folder in ("parts", "p"):
             path = self.root / folder / name
             if path.is_file():
@@ -117,14 +121,14 @@ class LDrawLibrary:
         return None
 
     def has_part(self, part_id: str) -> bool:
-        return (self.root / "parts" / f"{part_id}.dat").is_file()
+        return self._part_path(part_id).is_file()
 
     def part_ids(self) -> list[str]:
         return sorted(p.stem.lower() for p in (self.root / "parts").glob("*.dat"))
 
     def description(self, part_id: str) -> str:
         if part_id not in self._descriptions:
-            path = self.root / "parts" / f"{part_id}.dat"
+            path = self._part_path(part_id)
             text = ""
             if path.is_file():
                 with path.open(encoding="utf-8", errors="replace") as handle:
@@ -248,8 +252,12 @@ class LDrawLibrary:
         self._flat[key] = (triangles, np.concatenate(studs))
         return self._flat[key]
 
+    def _part_path(self, part_id: str) -> Path:
+        name = f"{part_id}.dat"
+        return definition(name) or self.root / "parts" / name
+
     def _part_file(self, part_id: str) -> Path:
-        path = self.root / "parts" / f"{part_id}.dat"
+        path = self._part_path(part_id)
         if not path.is_file():
             raise LDrawError(f"Part {part_id} is not in the LDraw library")
         return path

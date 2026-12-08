@@ -34,6 +34,15 @@ def test_clearance_uses_all_columns_and_keeps_containment_and_thin_penetration()
     assert not check(at("pin"), at("pin"))
 
 
+def test_underneath_path_checks_the_space_between_the_two_endpoints():
+    shapes = {"bar": cuboid((-2, -2, -2), (2, 2, 2))}
+    check = SurfaceClearance(SimpleNamespace(complete_surface=shapes.__getitem__)).separates
+    sweep = SurfaceClearance(SimpleNamespace(complete_surface=shapes.__getitem__)).clear_from_below
+    assert check(at("bar"), at("bar", (0, 20, 0)))
+    assert not sweep(at("bar"), at("bar", (0, 20, 0)))
+    assert sweep(at("bar"), at("bar", (5, 20, 0)))
+
+
 def test_open_face_cannot_clear_a_part_inside_and_unavailable_data_fails_closed():
     mesh = cuboid((-10, -10, -10), (10, 10, 10))
 
@@ -61,9 +70,39 @@ def test_nested_incomplete_ldraw_can_render_but_cannot_clear_a_collision(tmp_pat
         library.complete_surface("model")
 
 
+def test_closed_axle_hole_checks_the_actual_stud_seat_and_allows_a_legal_order():
+    from fable_agent.checks import StudContact
+    from fable_agent.stud_order import BlockedStudPlacement, StudMounts
+    from fable_agent.threaded_seats import threaded_stud_stops
+
+    def feature(kind, axis):
+        return SimpleNamespace(kind=SimpleNamespace(name=kind), position=SimpleNamespace(x=0, y=0, z=0),
+                               axis=SimpleNamespace(x=axis[0], y=axis[1], z=axis[2]),
+                               profile=SimpleNamespace(sections=[SimpleNamespace(radius=6)]))
+
+    x, up = (1, 0, 0), (0, -1, 0)
+    geometry = {"axle": [feature("AXLE", x)], "beam": [feature("AXLE_HOLE", x), feature("STUD_RECEPTACLE", up)],
+                "plate": [feature("STUD", up)]}
+    library = SimpleNamespace(geometry=lambda part: SimpleNamespace(connections=geometry[part]))
+    placements = [at("plate"), at("axle"), at("beam")]
+    contacts = [StudContact(0, 2, up)]
+    stops = threaded_stud_stops(library, placements, {1: [(0, 2)]}, contacts)
+    assert stops == {2: {(1, 0)}}
+    mounted = StudMounts(3, [(0, 2, up)], threaded_stops=stops)
+    neighbors = [{1, 2}, {0, 2}, {0, 1}]
+    with pytest.raises(BlockedStudPlacement):
+        mounted.verify([0, 1, 2], {}, neighbors, {0})
+    mounted.verify([0, 2, 1], {}, neighbors, {0})
+    order, _ = mounted.arrange([0, 1, 2], neighbors, {0}, 5, lambda *_: False, lambda _: {})
+    assert order == [0, 2, 1]
+    # A coarse probe that missed the socket cannot establish an insertion axis.
+    assert not threaded_stud_stops(library, [at("plate", (2, 0, 0)), *placements[1:]], {1: [(0, 2)]}, contacts)
+    geometry["beam"][0] = feature("CLIP", x)
+    assert not threaded_stud_stops(library, placements, {1: [(0, 2)]}, contacts)
+
+
 def test_seam_split_preserves_real_edges_and_cancels_exact_t_junctions():
     from fable_agent.clearance import _split_seams
-
     points = np.array([(0, 0, 0), (2, 0, 0), (1, 0, 0), (0, 1, 0)], float)
     edges = np.array([(0, 1), (0, 2), (1, 2), (0, 3)])
     assert _split_seams(points, edges).tolist() == [[0, 3]]

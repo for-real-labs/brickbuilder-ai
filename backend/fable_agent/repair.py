@@ -96,7 +96,7 @@ class BuildRepairer:
                     repairs.restocked[(placement.part, stocked)] += 1
                     placement = replace(placement, part=stocked)
             placements.append(placement)
-        return Build(placements, list(build.links), set(build.required_joints))
+        return replace(build, placements=placements)
 
     # ----- colors ---------------------------------------------------------
 
@@ -109,7 +109,7 @@ class BuildRepairer:
                     repairs.recolored[(placement.part, placement.color, closest)] += 1
                     placement = replace(placement, color=closest)
             placements.append(placement)
-        return Build(placements, list(build.links), set(build.required_joints))
+        return replace(build, placements=placements)
 
     # ----- overlaps -------------------------------------------------------
 
@@ -171,7 +171,7 @@ class BuildRepairer:
                 result.append(placement)
         links = [(moved[a], moved[b], note) for a, b, note in build.links if a in moved and b in moved]
         required = {(moved[a], moved[b]) for a, b in build.required_joints}
-        return Build(result, links, required), True
+        return replace(build, placements=result, links=links, required_joints=required), True
 
     def _cut_back(self, placement: Placement, own: list, blockers: list) -> list[Placement] | None:
         """The plain parts that cover what is left of ``placement``; None when it cannot be cut."""

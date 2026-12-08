@@ -5,7 +5,7 @@ from dataclasses import replace
 from itertools import product
 
 from .checks import _axis_aligned, _Groups, colliding_pairs, hash_boxes, stud_contacts, world_boxes
-from .kit import IDENTITY, Build, _number
+from .kit import IDENTITY, _number
 from .shape import PLATE, STUD
 
 # Shift by at most one stud in each horizontal direction or one brick vertically.
@@ -86,7 +86,7 @@ def seat_draft_details(build, report, checker, shapes, preserved):
     if updated == parts:
         return None
 
-    candidate = Build(updated, build.links, build.required_joints)
+    candidate = replace(build, placements=updated)
     checked = checker.check(candidate)
     if checked.ok or all(issue.kind == "floating" for issue in checked.errors):
         # Compare the graph, since the text report caps the number of listed groups.

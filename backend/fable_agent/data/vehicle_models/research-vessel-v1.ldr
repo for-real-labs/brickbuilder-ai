@@ -1,0 +1,685 @@
+0 Oceanographic Research Vessel
+0 Name: model.ldr
+0 Author: BrickBuilder Fable agent
+0 !LDRAW_ORG Unofficial_Model
+
+0 // Fine-entry waterline hull and working de
+1 0 100 -8 220 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 60 -8 340 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 140 -8 340 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 30 -8 340 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 170 -8 340 0 0 1 0 1 0 -1 0 0 60479.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 0 10 -8 400 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 190 -8 400 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 100 -8 540 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 30 -8 580 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 170 -8 580 0 0 1 0 1 0 -1 0 0 60479.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 0 60 -8 660 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 140 -8 660 0 0 1 0 1 0 -1 0 0 4282.dat
+1 0 10 -8 640 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 190 -8 640 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 30 -8 820 0 0 1 0 1 0 -1 0 0 60479.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 0 100 -8 840 0 0 1 0 1 0 -1 0 0 91988.dat
+1 0 170 -8 820 0 0 1 0 1 0 -1 0 0 60479.dat
+1 0 10 -8 840 0 0 1 0 1 0 -1 0 0 3460.dat
+1 0 190 -8 840 0 0 1 0 1 0 -1 0 0 3460.dat
+1 0 60 -8 900 0 0 1 0 1 0 -1 0 0 3034.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 0 140 -8 900 0 0 1 0 1 0 -1 0 0 3034.dat
+1 0 30 -8 950 1 0 0 0 1 0 0 0 1 3024.dat
+1 0 170 -8 950 1 0 0 0 1 0 0 0 1 3024.dat
+1 0 100 -8 990 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -16 120 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -16 120 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -16 200 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -16 200 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -16 220 1 0 0 0 1 0 0 0 1 3032.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -16 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 180 -16 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 100 -16 270 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -24 120 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -24 120 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -24 200 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -24 200 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -24 220 1 0 0 0 1 0 0 0 1 3032.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -24 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 180 -24 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 100 -24 270 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -32 120 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -32 120 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -32 200 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -32 200 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -32 220 1 0 0 0 1 0 0 0 1 3032.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -32 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 180 -32 260 1 0 0 0 1 0 0 0 1 3022.dat
+1 272 100 -32 270 1 0 0 0 1 0 0 0 1 3666.dat
+1 272 90 -32 460 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 50 -32 330 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 140 -32 330 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -32 450 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -32 450 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -32 570 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -32 570 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 90 -32 780 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 50 -32 690 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -32 690 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -32 810 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -32 810 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 60 -32 930 1 0 0 0 1 0 0 0 1 3004.dat
+1 272 130 -32 930 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 90 -32 960 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 10 -32 440 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 100 -32 290 1 0 0 0 1 0 0 0 1 3008.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 190 -32 440 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 10 -32 760 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 190 -32 760 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 30 -32 940 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 170 -32 940 0 0 1 0 1 0 -1 0 0 3004.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 50 -32 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 150 -32 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 100 -32 990 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -40 100 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -40 100 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -40 180 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -40 180 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -40 220 1 0 0 0 1 0 0 0 1 3958.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -40 250 0 0 1 0 1 0 -1 0 0 3021.dat
+1 272 180 -40 250 0 0 1 0 1 0 -1 0 0 3021.dat
+1 272 10 -40 570 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -40 570 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -40 690 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 190 -40 690 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -40 810 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -40 810 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -48 100 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -48 100 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -48 180 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -48 180 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -48 220 1 0 0 0 1 0 0 0 1 3958.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -48 250 0 0 1 0 1 0 -1 0 0 3021.dat
+1 272 180 -48 250 0 0 1 0 1 0 -1 0 0 3021.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -56 100 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -56 100 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -56 180 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -56 180 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -56 220 1 0 0 0 1 0 0 0 1 3958.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -56 250 0 0 1 0 1 0 -1 0 0 3021.dat
+1 272 180 -56 250 0 0 1 0 1 0 -1 0 0 3021.dat
+1 272 90 -56 380 0 0 1 0 1 0 -1 0 0 3008.dat
+1 272 50 -56 330 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -56 330 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 50 -56 450 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -56 450 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 90 -56 620 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 50 -56 570 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -56 570 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 50 -56 690 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -56 690 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 90 -56 880 0 0 1 0 1 0 -1 0 0 6111.dat
+1 272 50 -56 810 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -56 810 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 60 -56 930 1 0 0 0 1 0 0 0 1 3004.dat
+1 272 130 -56 930 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 10 -56 360 0 0 1 0 1 0 -1 0 0 3008.dat
+1 272 100 -56 290 1 0 0 0 1 0 0 0 1 3008.dat
+1 272 190 -56 360 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 10 -56 480 0 0 1 0 1 0 -1 0 0 3010.dat
+1 272 190 -56 480 0 0 1 0 1 0 -1 0 0 3010.dat
+1 272 10 -56 530 1 0 0 0 1 0 0 0 1 3005.dat
+1 272 190 -56 530 1 0 0 0 1 0 0 0 1 3005.dat
+1 272 10 -56 630 0 0 1 0 1 0 -1 0 0 3622.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 190 -56 630 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 10 -56 750 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 190 -56 750 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 10 -56 880 0 0 1 0 1 0 -1 0 0 3010.dat
+1 272 190 -56 880 0 0 1 0 1 0 -1 0 0 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 30 -56 940 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 170 -56 940 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 50 -56 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 150 -56 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 100 -56 990 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -64 80 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -64 80 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -64 160 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -64 160 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -64 200 1 0 0 0 1 0 0 0 1 3958.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -64 240 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 180 -64 240 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 100 -64 270 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -72 80 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -72 80 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -72 160 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -72 160 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -72 200 1 0 0 0 1 0 0 0 1 3958.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -72 240 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 180 -72 240 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 100 -72 270 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 70 -80 60 1 0 0 0 1 0 0 0 1 54383.dat
+1 272 130 -80 60 1 0 0 0 1 0 0 0 1 54384.dat
+1 272 20 -80 140 1 0 0 0 1 0 0 0 1 41769.dat
+1 272 180 -80 140 1 0 0 0 1 0 0 0 1 41770.dat
+1 272 100 -80 200 0 0 1 0 1 0 -1 0 0 3036.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 20 -80 220 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 180 -80 220 0 0 1 0 1 0 -1 0 0 3020.dat
+1 272 20 -80 270 1 0 0 0 1 0 0 0 1 3023b.dat
+1 272 180 -80 270 1 0 0 0 1 0 0 0 1 3023b.dat
+1 272 90 -80 460 0 0 1 0 1 0 -1 0 0 2465.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 50 -80 330 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -80 330 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -80 450 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -80 450 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -80 570 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 140 -80 570 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 90 -80 780 0 0 1 0 1 0 -1 0 0 2465.dat
+1 272 50 -80 690 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 140 -80 690 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 50 -80 810 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 140 -80 810 1 0 0 0 1 0 0 0 1 3010.dat
+1 272 60 -80 930 1 0 0 0 1 0 0 0 1 3004.dat
+1 272 130 -80 930 1 0 0 0 1 0 0 0 1 3622.dat
+1 272 90 -80 960 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 10 -80 400 0 0 1 0 1 0 -1 0 0 6112.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 100 -80 290 1 0 0 0 1 0 0 0 1 3008.dat
+1 272 190 -80 400 0 0 1 0 1 0 -1 0 0 6112.dat
+1 272 10 -80 530 1 0 0 0 1 0 0 0 1 3005.dat
+1 272 190 -80 530 1 0 0 0 1 0 0 0 1 3005.dat
+1 272 10 -80 630 0 0 1 0 1 0 -1 0 0 3622.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 190 -80 630 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 10 -80 750 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 190 -80 750 0 0 1 0 1 0 -1 0 0 3622.dat
+1 272 10 -80 880 0 0 1 0 1 0 -1 0 0 3010.dat
+1 272 190 -80 880 0 0 1 0 1 0 -1 0 0 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 30 -80 940 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 170 -80 940 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 50 -80 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 150 -80 980 0 0 1 0 1 0 -1 0 0 3004.dat
+1 272 100 -80 990 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 100 -88 140 0 0 1 0 1 0 -1 0 0 2445.dat
+1 72 70 -88 160 0 0 1 0 1 0 -1 0 0 3460.dat
+1 72 130 -88 160 0 0 1 0 1 0 -1 0 0 3460.dat
+1 72 50 -88 180 0 0 1 0 1 0 -1 0 0 3666.dat
+1 72 150 -88 180 0 0 1 0 1 0 -1 0 0 3666.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 20 -88 230 0 0 1 0 1 0 -1 0 0 3021.dat
+1 72 180 -88 230 0 0 1 0 1 0 -1 0 0 3021.dat
+1 72 60 -88 250 1 0 0 0 1 0 0 0 1 3023b.dat
+1 72 140 -88 250 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 80 -88 420 0 0 1 0 1 0 -1 0 0 92438.dat
+1 272 10 -80 570 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -72 570 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 180 -88 420 0 0 1 0 1 0 -1 0 0 4282.dat
+1 272 190 -80 570 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -72 570 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 80 -88 740 0 0 1 0 1 0 -1 0 0 92438.dat
+1 272 10 -80 690 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -72 690 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -80 810 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 10 -72 810 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 180 -88 740 0 0 1 0 1 0 -1 0 0 4282.dat
+1 272 190 -80 690 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -72 690 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -80 810 0 0 1 0 1 0 -1 0 0 3623.dat
+1 272 190 -72 810 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 100 -88 910 1 0 0 0 1 0 0 0 1 4477.dat
+1 72 100 -88 940 1 0 0 0 1 0 0 0 1 3034.dat
+1 72 100 -88 980 1 0 0 0 1 0 0 0 1 3795.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 100 -96 50 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 90 -96 100 1 0 0 0 1 0 0 0 1 26603.dat
+1 72 130 -96 120 0 0 1 0 1 0 -1 0 0 2431.dat
+1 72 70 -96 180 0 0 1 0 1 0 -1 0 0 6636.dat
+1 72 100 -96 190 0 0 1 0 1 0 -1 0 0 26603.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 130 -96 200 0 0 1 0 1 0 -1 0 0 2431.dat
+1 72 20 -96 230 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 50 -96 230 0 0 1 0 1 0 -1 0 0 63864.dat
+1 72 160 -96 230 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 190 -96 230 0 0 1 0 1 0 -1 0 0 63864.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 100 -96 240 1 0 0 0 1 0 0 0 1 3068b.dat
+1 72 70 -96 250 1 0 0 0 1 0 0 0 1 3070b.dat
+1 72 130 -96 250 1 0 0 0 1 0 0 0 1 3070b.dat
+1 0 100 -96 140 1 0 0 0 1 0 0 0 1 4032a.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 72 40 -96 890 1 0 0 0 1 0 0 0 1 3023b.dat
+1 72 160 -96 890 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 71 140 -96 730 1 0 0 0 1 0 0 0 1 3710.dat
+1 71 140 -96 800 1 0 0 0 1 0 0 0 1 3020.dat
+1 71 50 -96 710 1 0 0 0 1 0 0 0 1 4073.dat
+1 71 50 -96 830 1 0 0 0 1 0 0 0 1 4073.dat
+1 71 150 -96 830 1 0 0 0 1 0 0 0 1 4073.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 72 80 -96 720 1 0 0 0 1 0 0 0 1 3022.dat
+1 72 70 -96 750 1 0 0 0 1 0 0 0 1 4073.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 25 140 -104 760 1 0 0 0 1 0 0 0 1 3031.dat
+1 25 140 -104 810 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 272 50 -112 160 0 0 1 0 1 0 -1 0 0 3633.dat
+1 272 150 -112 160 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 820 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 740 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 660 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 71 10 -112 580 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 500 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 420 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 10 -112 340 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 190 -112 820 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 71 190 -112 740 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 190 -112 660 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 190 -112 580 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 190 -112 500 0 0 1 0 1 0 -1 0 0 3633.dat
+1 71 190 -112 420 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 71 190 -112 340 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -112 400 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 100 -112 330 1 0 0 0 1 0 0 0 1 3009.dat
+1 15 170 -112 400 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 30 -112 560 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 170 -112 560 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 40 -112 650 1 0 0 0 1 0 0 0 1 3004.dat
+1 15 160 -112 650 1 0 0 0 1 0 0 0 1 3004.dat
+1 71 80 -112 650 -1 0 0 0 1 0 0 0 -1 2877.dat
+1 71 120 -112 650 -1 0 0 0 1 0 0 0 -1 2877.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 120 -112 720 1 0 0 0 1 0 0 0 1 24299.dat
+1 25 140 -104 710 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 25 160 -112 720 1 0 0 0 1 0 0 0 1 24307.dat
+1 25 110 -112 770 0 0 1 0 1 0 -1 0 0 3623.dat
+1 25 170 -112 770 0 0 1 0 1 0 -1 0 0 3623.dat
+1 25 140 -112 810 1 0 0 0 1 0 0 0 1 3710.dat
+1 72 140 -112 760 1 0 0 0 1 0 0 0 1 3068b.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 72 140 -112 790 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 72 100 -120 140 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 40 -120 890 1 0 0 0 1 0 0 0 1 3004.dat
+1 14 160 -120 890 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 25 110 -120 760 0 0 1 0 1 0 -1 0 0 3710.dat
+1 25 170 -120 760 0 0 1 0 1 0 -1 0 0 3710.dat
+1 25 140 -120 810 1 0 0 0 1 0 0 0 1 3023b.dat
+1 71 140 -120 790 1 0 0 0 1 0 0 0 1 3069b.dat
+1 72 80 -120 720 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Fine-entry waterline hull and working de
+1 0 100 -128 140 1 0 0 0 1 0 0 0 1 4032a.dat
+0 STEP
+0 // Orange survey launch and tie-down equipm
+1 71 80 -128 720 1 0 0 0 1 0 0 0 1 18674.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 30 -136 400 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 30 -136 460 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 30 -136 520 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 30 -136 580 0 0 1 0 1 0 -1 0 0 3004.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 630 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 30 -136 370 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 12 -126 370 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 430 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 12 -126 430 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 490 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 12 -126 490 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 550 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 12 -126 550 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -136 610 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 12 -126 610 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 170 -136 400 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 170 -136 460 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 170 -136 520 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 170 -136 580 0 0 1 0 1 0 -1 0 0 3004.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 630 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 170 -136 370 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 188 -126 370 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 430 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 188 -126 430 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 490 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 188 -126 490 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 550 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 188 -126 550 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 170 -136 610 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 72 188 -126 610 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 100 -136 330 1 0 0 0 1 0 0 0 1 3008.dat
+1 15 40 -136 650 1 0 0 0 1 0 0 0 1 3004.dat
+1 15 160 -136 650 1 0 0 0 1 0 0 0 1 3004.dat
+1 71 80 -136 650 -1 0 0 0 1 0 0 0 -1 2877.dat
+1 71 120 -136 650 -1 0 0 0 1 0 0 0 -1 2877.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 50 -144 890 0 0 1 0 1 0 -1 0 0 3665a.dat
+1 14 150 -144 890 0 0 -1 0 1 0 1 0 0 3665a.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 30 -160 400 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 100 -160 330 1 0 0 0 1 0 0 0 1 3009.dat
+1 15 170 -160 400 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 30 -160 560 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 170 -160 560 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 100 -160 650 1 0 0 0 1 0 0 0 1 3008.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 100 -168 360 1 0 0 0 1 0 0 0 1 3035.dat
+1 15 100 -168 440 1 0 0 0 1 0 0 0 1 3035.dat
+1 15 100 -168 520 1 0 0 0 1 0 0 0 1 3035.dat
+1 15 100 -168 600 1 0 0 0 1 0 0 0 1 3035.dat
+1 15 100 -168 650 1 0 0 0 1 0 0 0 1 3460.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 70 -168 890 0 0 1 0 1 0 -1 0 0 3665a.dat
+1 14 130 -168 890 0 0 -1 0 1 0 1 0 0 3665a.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 60 -176 330 1 0 0 0 1 0 0 0 1 2431.dat
+1 15 140 -176 330 1 0 0 0 1 0 0 0 1 2431.dat
+1 15 60 -176 510 1 0 0 0 1 0 0 0 1 2431.dat
+1 15 140 -176 510 1 0 0 0 1 0 0 0 1 2431.dat
+1 15 60 -176 650 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // Forward laboratories and aft equipment e
+1 15 140 -176 650 1 0 0 0 1 0 0 0 1 2431.dat
+1 15 30 -176 580 0 0 1 0 1 0 -1 0 0 6636.dat
+1 15 170 -176 580 0 0 1 0 1 0 -1 0 0 6636.dat
+1 72 50 -176 600 0 0 1 0 1 0 -1 0 0 2412b.dat
+1 72 150 -176 600 0 0 1 0 1 0 -1 0 0 2412b.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 30 -192 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 30 -192 400 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 30 -192 460 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 30 -192 370 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 12 -182 370 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 30 -192 430 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 12 -182 430 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 30 -192 490 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 12 -182 490 0 1 0 -1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 170 -192 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 170 -192 400 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 170 -192 460 0 0 1 0 1 0 -1 0 0 3004.dat
+1 15 170 -192 370 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 188 -182 370 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 170 -192 430 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 188 -182 430 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 170 -192 490 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 188 -182 490 0 -1 0 1 0 0 0 0 1 98138.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 50 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 70 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 90 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 110 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+1 15 130 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 150 -192 420 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Laboratory exhaust casing
+1 15 100 -192 580 1 0 0 0 1 0 0 0 1 6222.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 90 -192 890 0 0 1 0 1 0 -1 0 0 3665a.dat
+1 14 110 -192 890 0 0 -1 0 1 0 1 0 0 3665a.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 100 -200 420 1 0 0 0 1 0 0 0 1 41539.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 100 -200 890 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // Open yellow stern recovery A-frame
+1 14 100 -208 890 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 30 -224 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 170 -224 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 30 -224 490 1 0 0 0 1 0 0 0 1 3005.dat
+1 15 170 -224 490 1 0 0 0 1 0 0 0 1 3005.dat
+1 40 60 -224 420 0 0 1 0 1 0 -1 0 0 3007.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 40 100 -224 420 0 0 1 0 1 0 -1 0 0 3007.dat
+1 40 140 -224 420 0 0 1 0 1 0 -1 0 0 3007.dat
+1 40 30 -224 420 0 0 1 0 1 0 -1 0 0 3009.dat
+1 40 170 -224 420 0 0 1 0 1 0 -1 0 0 3009.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 80 -232 400 1 0 0 0 1 0 0 0 1 41539.dat
+1 15 180 -232 420 0 0 1 0 1 0 -1 0 0 3832.dat
+1 15 80 -232 500 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 10 -240 360 0 0 1 0 1 0 -1 0 0 2431.dat
+1 15 100 -240 330 1 0 0 0 1 0 0 0 1 4162.dat
+1 15 190 -240 360 0 0 1 0 1 0 -1 0 0 2431.dat
+1 15 10 -240 460 0 0 1 0 1 0 -1 0 0 6636.dat
+1 15 190 -240 460 0 0 1 0 1 0 -1 0 0 6636.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 100 -240 510 1 0 0 0 1 0 0 0 1 4162.dat
+1 15 100 -240 420 1 0 0 0 1 0 0 0 1 41539.dat
+0 STEP
+0 // Laboratory exhaust casing
+1 15 100 -240 580 1 0 0 0 1 0 0 0 1 3943b.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 100 -248 420 0 0 1 0 1 0 -1 0 0 3020.dat
+0 STEP
+0 // Laboratory exhaust casing
+1 0 100 -264 580 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 100 -272 410 1 0 0 0 1 0 0 0 1 3039.dat
+1 72 100 -272 440 1 0 0 0 1 0 0 0 1 3003.dat
+0 STEP
+0 // Laboratory exhaust casing
+1 0 100 -272 580 1 0 0 0 1 0 0 0 1 4032a.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 100 -280 440 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 36 70 -288 430 1 0 0 0 1 0 0 0 1 4073.dat
+1 34 130 -288 430 1 0 0 0 1 0 0 0 1 4073.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 100 -304 450 1 0 0 0 1 0 0 0 1 3039.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 72 100 -312 450 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Panoramic bridge and radar
+1 15 90 -320 450 1 0 0 0 1 0 0 0 1 4073.dat
+1 72 108 -320 448 1 0 0 0 1 0 0 0 1 3957b.dat
+0 STEP

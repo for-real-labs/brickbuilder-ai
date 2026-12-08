@@ -57,6 +57,7 @@ class Build:
     links: list[tuple[int, int, str]] = field(default_factory=list)  # declared connections
     required_joints: set[tuple[int, int]] = field(default_factory=set)  # must be measured after repair
     guide: AuthoredGuide | None = field(default=None, repr=False, compare=False)
+    credits: set[str] = field(default_factory=set)
 
 
 def yaw_matrix(degrees: float) -> Matrix:
@@ -507,6 +508,9 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
     safe_title = " ".join(re.sub(r"[^\w .,'()&+-]", " ", title).split())[:80] or "BrickBuilder model"
     lines = [f"0 {safe_title}", "0 Name: model.ldr", "0 Author: BrickBuilder Fable agent",
              "0 !LDRAW_ORG Unofficial_Model", ""]
+    if build.credits:
+        lines[2:3] = ["0 Author: " + credit for credit in sorted(build.credits)] + [
+            "0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"]
     if plan is not None:
         keyed = [(step, build.placements[index], position in plan.together)
                  for position, (index, step) in enumerate(zip(plan.order, plan.steps))]
