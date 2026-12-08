@@ -569,6 +569,7 @@ def test_a_model_no_order_can_build_is_reported_with_the_pieces_left_over(tmp_pa
     monkeypatch.setattr(SequencePlanner, "plan", blocked)
     report = world.checker.check(build)
     assert kinds(report.errors) == ["sequence"] and report.plan is None
+    assert report.unplaced == (3, 4)
     assert "blocked placement" in report.errors[0].message and "#3 " in report.errors[0].message
 
 

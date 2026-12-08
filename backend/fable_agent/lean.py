@@ -414,7 +414,15 @@ class LeanAgent:
         new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
         review_pending = new_sol_build and self._recovery is not None
         design_review = ""
-        while rounds < self._max_rounds:
+        while True:
+            if self._validating and self._recovery and not published_before and (session.meta.get("built") or {}).get("ok"):
+                done = self._act("finish", {"title": session.meta.get("title") or "Validated model",
+                                            "summary": "The draft passed the physical and assembly checks."})
+                if done.finished:
+                    return close_run(session, self._toolbox, self._budget, self._emit, "published",
+                                     "draft passed validation", rounds, published_before)
+            if rounds >= self._max_rounds:
+                break
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
                 break

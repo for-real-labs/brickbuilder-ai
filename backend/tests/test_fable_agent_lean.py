@@ -971,7 +971,7 @@ place("3024", 4, 1, 2, 0)
                 for item in questions.values()], 100
 
     monkeypatch.setattr(recipes, "jev_scores", rank)
-    client = FakeClient([reply(tool_use("finish", title="Diorama", summary="Attached feather."))])
+    client = FakeClient([])
     directory = tmp_path / "validation"
     options = Options(method="lean-v2", pip_recovery=True, jev_key="test",
                       example_query="Validate and repair this model", recipe_query=findings,
@@ -982,9 +982,8 @@ place("3024", 4, 1, 2, 0)
     session = Session.load(directory)
     assert session.meta["recipe_search"]["recipes"] == ["attached diorama details recipe"]
     assert session.meta["reseated_draft_parts"] == 1
-    assert "def arc_seat" in state_text(client.requests[0])
-    assert "Feather detail sits one plate above its mount" not in state_text(client.requests[0])
-    assert len(pictures(client.requests[0])) == 1
+    assert not client.requests and result.steps == 0
+    assert len(session.meta["lean"]["views"]) == 1
     repaired = workbench.runner.run(session.script).build
     original = workbench.runner.run(script).build
     assert repaired.placements[0] == original.placements[0]
@@ -992,7 +991,7 @@ place("3024", 4, 1, 2, 0)
 
 
 def test_draft_refit_does_not_move_preserved_parts(tmp_path):
-    from fable_agent.detail_seating import seat_draft_details
+    from fable_agent.draft_repair import DraftRepair
     world = World(tmp_path / "world")
     workbench = Workbench.open({**world.settings(), "assembly_rules": True},
                                 runner=InlineRunner(world), renderer=FakeRenderer())
@@ -1000,7 +999,8 @@ def test_draft_refit_does_not_move_preserved_parts(tmp_path):
                                   'module("Feathers")\nplace("3024", 4, 1, 2, 0)').build
     report = workbench.checker.check(build)
     assert [issue.kind for issue in report.errors] == ["floating"]
-    assert seat_draft_details(build, report, workbench.checker, workbench.shapes, {"Feathers"}) is None
+    repair = DraftRepair(workbench.checker, workbench.shapes, workbench.finder, workbench.palette)
+    assert repair.repair(build, report, {"Feathers"}) is None
 
 
 def test_photo_only_build_searches_recipe_catalogue_with_caption(tmp_path):
@@ -1095,3 +1095,68 @@ def test_named_blueprint_reaches_builder_as_one_callable_interface(tmp_path):
     assert recipes.CATALOG["polar class cutter recipe"].interface in first
     assert recipes.CATALOG["waterline bow recipe"].interface not in first
     assert "number = (" not in first
+
+
+def test_pip_validates_mixed_geometry_without_a_recipe_and_keeps_the_base(tmp_path):
+    from fable_agent.kit import to_ldraw
+    from src.utils.pip_source_model import read_source_build
+
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    script = """module("Base")
+place("3020", 0, 0, 0, 0)
+module("Trim")
+place("3005", 4, 0, 0, 0)
+place("3024", 4, 2, 2, 0)"""
+    original = workbench.runner.run(script).build
+    report = workbench.checker.check(original)
+    assert report.overlap_pairs and report.floating_groups
+    client = FakeClient([])
+    directory = tmp_path / "run"
+    result = start_build("Repair this draft", directory,
+                         Options(method="lean-v2", pip_recovery=True, examples=False, jev_key="",
+                                 validation_sections=frozenset({"Base"})),
+                         client=client, workbench=workbench, script=script, edit_source=to_ldraw(original))
+    assert result.status == "published" and not client.requests
+    session = Session.load(directory)
+    assert "attached diorama details recipe" not in session.meta.get("active_recipes", ())
+    exported = read_source_build((directory / result.published["path"] / "model.ldr").read_text(), 10)
+    assert original.placements[0] in exported.placements
+    assert len(exported.placements) == 3 and workbench.checker.check(exported).plan
+
+
+def test_new_pip_build_checks_a_local_repair_when_its_last_round_was_used(tmp_path):
+    from fable_agent.kit import to_ldraw
+    from src.utils.pip_source_model import read_source_build
+
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 1, 2, 0)'
+    client = FakeClient([reply(tool_use("build", code=script))])
+    directory = tmp_path / "run"
+    result = start_build("Build a pedestal", directory,
+                         Options(method="lean-v2", max_steps=1, pip_recovery=True, examples=False, jev_key=""),
+                         client=client, workbench=workbench)
+    assert result.published and result.steps == 1
+    output = directory / result.published["path"]
+    actual = read_source_build((output / "model.ldr").read_text(), 10)
+    regenerated = workbench.runner.run((output / "build.py").read_text()).build
+    assert to_ldraw(actual) == to_ldraw(regenerated)
+    assert workbench.checker.check(actual).plan and len(actual.placements) == 2
+
+
+def test_validation_publishes_a_passing_patch_on_the_last_round(tmp_path):
+    from fable_agent.kit import to_ldraw
+
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 9, 0, 0)'
+    original = workbench.runner.run(script).build
+    assert [issue.kind for issue in workbench.checker.check(original).errors] == ["separate"]
+    corrected = script.replace("4, 9, 0, 0", "4, 1, 1, 0")
+    client = FakeClient([reply(tool_use("build", code=corrected))])
+    result = start_build("Repair the draft", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True, max_steps=1, examples=False,
+                                 jev_key="", validation_sections=frozenset()), client=client,
+                         workbench=workbench, script=script, edit_source=to_ldraw(original))
+    assert result.status == "published" and result.steps == 1 and len(client.requests) == 1

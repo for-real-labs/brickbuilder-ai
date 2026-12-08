@@ -135,6 +135,7 @@ class AssemblyReview:
         if len(duplicates) > MAX_LISTED:
             report.errors.append(Issue("duplicate", f"{len(duplicates) - MAX_LISTED} more duplicate placements."))
         pairs = self._material.collisions(build.placements)
+        report.overlap_pairs.update(pairs)
         for first, second in pairs[:MAX_LISTED]:
             report.errors.append(Issue(
                 "material", f"{label(first)} and {label(second)} are solid plastic in the same place. "
@@ -237,6 +238,7 @@ class AssemblyReview:
             return
         except NoSequence as exc:
             report.plan = None
+            report.unplaced = exc.remaining
             sample = "; ".join(label(index) for index in exc.remaining[:4])
             more = f" and {len(exc.remaining) - 4} more" if len(exc.remaining) > 4 else ""
             where = f": {sample}{more}" if sample else ""
