@@ -150,3 +150,18 @@ def test_studio_palette_requires_exact_part_and_color_and_prices_verified_aliase
         studio_pairs(palette.rsplit('\n', 1)[0])
     with pytest.raises(ValueError, match='studio_part_id'):
         PartsCatalog.from_csv(CATALOG, id_column="studio_part_id")
+
+
+@pytest.mark.parametrize(("sku", "part"), [("GDS-1314", "3829a"), ("GDS-1315", "3828")])
+def test_separate_steering_components_retain_supplier_identity(sku, part):
+    row = product()
+    row.update(spu_code=sku, main_ldraw_id=None)
+    row["metadata"]["showVariants"][0].update(spu_code=sku, sku_code=sku + "-010")
+    colors = [{"color_id": "010", "ldraw_color_id": "4"}]
+    content, counts = catalog_csv([product(), row], colors, {("3001", 4)})
+    assert counts["unmapped_variants"] == 0
+    assert PartsCatalog.from_csv(content).parts[part, 4].sku == sku + "-010"
+    assert PartsCatalog.load(DEFAULT_CATALOG).parts[part, 4].sku == sku + "-010"
+    row["main_ldraw_id"] = "3001"
+    content, _ = catalog_csv([row], colors, {("3001", 4)})
+    assert ("3001", 4) in PartsCatalog.from_csv(content).parts

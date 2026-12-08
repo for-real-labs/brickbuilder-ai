@@ -348,12 +348,14 @@ class Toolbox:
         report.notes[:0] = notes
         return build, report
 
-    def check_source_edit(self, build: Build, code: str) -> Report:
+    def check_source_edit(self, build: Build, code: str, *, chassis_clearance: bool = False) -> Report:
         """Measure the Sol edit as drawn, including every retained source part."""
         session = self._session
         revision = session.write_script(code)
         self._build = build
         self._report = self._checker.check(build)
+        if chassis_clearance:
+            self._checker.check_chassis_clearance(build, self._report)
         session.path("report.json").write_text(json.dumps(self._report.to_dict(), indent=1), encoding="utf-8")
         session.meta["built"] = {"revision": revision, "ok": self._report.ok, "parts": self._report.parts,
                                  "bounds": list(self._report.bounds), "error": None}

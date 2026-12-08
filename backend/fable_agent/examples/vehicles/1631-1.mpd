@@ -1,0 +1,58 @@
+0 FILE model.ldr
+0 1631-1 - Black Racer
+0 Name: model.ldr
+0 Author: Robert Paciorek [bercik]
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Brickwith parts conversion and generated building order.
+0 !LDRAW_ORG Unofficial_Model
+
+0 // model
+1 0 30 -19 50 0 0 -1 0 1 0 1 0 0 87414.dat
+1 14 30 -19 50 0 0 -1 0 1 0 1 0 0 4624.dat
+0 STEP
+0 // model
+1 0 0 -24 0 1 0 0 0 1 0 0 0 1 2441.dat
+0 STEP
+0 // model
+1 14 -30 -19 50 0 0 1 0 1 0 -1 0 0 4624.dat
+1 0 -30 -19 50 0 0 1 0 1 0 -1 0 0 87414.dat
+1 14 -30 -19 -50 0 0 1 0 1 0 -1 0 0 4624.dat
+1 0 -30 -19 -50 0 0 1 0 1 0 -1 0 0 87414.dat
+1 14 30 -19 -50 0 0 -1 0 -1 0 -1 0 0 4624.dat
+0 STEP
+0 // model
+1 0 30 -19 -50 0 0 -1 0 -1 0 -1 0 0 87414.dat
+0 STEP
+0 // model
+1 14 30 -24 0 0 0 -1 0 1 0 1 0 0 3623.dat
+1 14 -30 -24 0 0 0 -1 0 1 0 1 0 0 3623.dat
+1 14 0 -24 20 -1 0 0 0 1 0 0 0 -1 3829a.dat
+0 STEP
+0 // model
+1 14 0 -32 -50 0 0 -1 0 1 0 1 0 0 3022.dat
+0 STEP
+0 // model
+1 0 0 -40 -60 0 0 -1 0 1 0 1 0 0 3021.dat
+0 STEP
+0 // model
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 0 -48 40 -1 0 0 0 1 0 0 0 -1 3298.dat
+1 14 0 -24 80 1 0 0 0 1 0 0 0 1 3023b.dat
+1 0 0 -16 80 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // model
+1 0 -30 -48 -20 -1 0 0 0 1 0 0 0 -1 4286.dat
+1 0 30 -48 -20 -1 0 0 0 1 0 0 0 -1 4286.dat
+1 71 0 -48 -60 1 0 0 0 1 0 0 0 1 3839b.dat
+1 0 0 -48 -80 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // model
+1 0 0 -50.32 20.24 0 0 -1 -0.8 0.6 0 0.6 0.8 0 3828.dat
+0 STEP
+0 // model
+1 0 0 -56 -80 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // model
+1 14 0 -72 -40 -1 0 0 0 1 0 0 0 -1 2432.dat
+0 STEP
+0 NOFILE

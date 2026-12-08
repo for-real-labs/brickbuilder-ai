@@ -1,6 +1,7 @@
 """Look up complete OMR vehicle examples and edit their original physical placements."""
 from __future__ import annotations
 
+import json
 import os.path
 import re
 from collections import Counter
@@ -30,23 +31,48 @@ class VehicleExample:
 
 MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
                          ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
+def _words(value):
+    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
+
+
+def _fleet():
+    examples = []
+    for row in json.loads((VEHICLES / "cars.json").read_text()):
+        title = row["title"]
+        aliases = tuple(_words(a) for a in [title, *row.get("aliases", [])])
+        examples.append(VehicleExample(row["set_id"], title, aliases, row["pieces"], catalog="Brickwith"))
+    return tuple(examples)
+
+
 EXAMPLES = (
     MUSTANG,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
                    exclusions=("new beetle",)),
+    *_fleet(),
 )
 
 
 def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
-    words = " " + " ".join(re.findall(r"[a-z0-9]+", query.lower())) + " "
+    words = " " + _words(query) + " "
     if re.search(r"\b(garage|showroom|diorama|dealership|parking lot|museum|logo|emblem|horse)\b", words):
         return None
+    eligible = [v for v in EXAMPLES if (limit is None or v.pieces <= limit)
+                and not any(f" {a} " in words for a in v.exclusions)]
+    # Exact set references outrank model names, including the names of combination partners.
+    numbers = re.findall(r"(?<![\w-])(\d{3,5})-1(?!\d)", query)
+    if not numbers:
+        numbers = re.findall(r"\b(?:set|model)\s*#?\s*(\d{3,5})\b", query, re.I)
+    if numbers:
+        return next((v for v in eligible if v.set_id.split("-")[0] == numbers[0]), None)
     years = {int(s) for s in re.findall(r"\b(?:19|20)\d{2}\b", words)}
-    matches = [v for v in EXAMPLES if (limit is None or v.pieces <= limit)
-               and (not years or years == {v.year})
-               and any(f" {a} " in words for a in (*v.aliases, v.set_id.replace("-", " ")))
-               and not any(f" {a} " in words for a in v.exclusions)]
-    return matches[0] if len(matches) == 1 else None
+    matches = [(len(alias), v) for v in eligible if not years or years == {v.year}
+               for alias in v.aliases if alias not in {"racer", "racing car", "race car"}
+               and f" {alias} " in words]
+    if not matches:
+        return None
+    longest = max(size for size, _ in matches)
+    best = {v for size, v in matches if size == longest}
+    return best.pop() if len(best) == 1 else None
 
 
 @dataclass
@@ -108,9 +134,11 @@ class Source:
 
 @lru_cache(maxsize=4)
 def load_vehicle(example: VehicleExample) -> Source:
+    data = None
     if example.catalog:
         from .vehicle_workshop import workshop
         data = workshop(example.set_id)
+    if data:
         pieces = data["model"].placements
         paths = [tuple(data["section_paths"][n]) for n in data["placement_sections"]]
         if len(paths) != len(pieces) or len(pieces) != example.pieces:
@@ -172,7 +200,7 @@ def inventory_text(source: Source, query: str, library: LDrawLibrary, focus=()) 
     lines.append("Indexed placements by section: source ID, LDraw color, part ID, installed extent "
                  "Xmin:Xmax Ytop:Ybottom Zmin:Zmax in LDU (negative Y is up; 20 LDU/stud, 8/plate).")
     ranked = sorted(np.flatnonzero(nearby), key=lambda i: (source.rows[i].module not in selected, coords[i, 1]))
-    visible = set(ranked[:450])
+    visible = set(range(len(coords))) if len(coords) <= 150 else set(ranked[:450])
     parts = {}
     for name, ids in groups.items():
         relevant = visible.intersection(ids)
@@ -186,7 +214,10 @@ def inventory_text(source: Source, query: str, library: LDrawLibrary, focus=()) 
             if not len(vertices):
                 vertices = np.asarray([p.position])
             box = " ".join(f"{round(lo)}:{round(hi)}" for lo, hi in zip(vertices.min(axis=0), vertices.max(axis=0)))
-            lines.append(f"{i} {p.color} {p.part} {box}")
+            pose = ""
+            if source.example.catalog and len(coords) <= 150:
+                pose = f" origin={np.round(p.position, 4).tolist()} mat={np.round(p.matrix, 6).tolist()}"
+            lines.append(f"{i} {p.color} {p.part} {box}{pose}")
     lines.append("Part descriptions:")
     lines.extend(f"{part} {library.description(part)[:72]}" for part in parts)
     return "\n".join(lines)

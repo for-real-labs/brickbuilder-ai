@@ -109,6 +109,10 @@ def studio_pairs(content: str) -> set[tuple[str, int]]:
 STUDIO_IDS = {"GDS-615": "6141", "GDS-618": "60481"}
 
 
+# Separate wheel and stand molds identified from the supplier product images.
+STEERING_PARTS = {"GDS-1314": "3829a", "GDS-1315": "3828"}
+
+
 def flight_chunks(html: str):
     for raw in re.findall(r"self\.__next_f\.push\((.*?)\)</script>", html):
         value = json.loads(raw)
@@ -130,7 +134,7 @@ def catalog_csv(products: list[dict], colors: list[dict], palette: set[tuple[str
         rows = metadata["showVariants"]
         if len(rows) != int(metadata["variantCount"]):
             raise ValueError("Brickwith truncated a product's color variants")
-        part_id = normalize_part_id(product["main_ldraw_id"]) if product.get("main_ldraw_id") else ""
+        part_id = normalize_part_id(product["main_ldraw_id"]) if product.get("main_ldraw_id") else STEERING_PARTS.get(product["spu_code"], "")
         for row in sorted(rows, key=lambda row: row["color_id"]):
             sku = row["sku_code"]
             if sku in seen_skus or row["spu_code"] != product["spu_code"]:

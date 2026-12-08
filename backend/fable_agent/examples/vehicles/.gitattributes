@@ -1,0 +1,2 @@
+# The workshop indexes bind to the exact bytes of each LDraw donor.
+*.mpd -text whitespace=cr-at-eol

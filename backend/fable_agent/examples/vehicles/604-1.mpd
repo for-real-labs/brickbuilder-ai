@@ -1,0 +1,61 @@
+0 FILE model.ldr
+0 604-1 - Shell Service Car
+0 Name: model.ldr
+0 Author: Takeshi Takahashi [RainbowDolphin]
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Brickwith parts conversion and generated building order.
+0 !LDRAW_ORG Unofficial_Model
+
+0 // model
+1 0 -60 14 -30 1 0 0 0 1 0 0 0 1 87414.dat
+0 STEP
+0 // model
+1 4 -60 13 -30 1 0 0 0 1 0 0 0 1 4624.dat
+0 STEP
+0 // model
+1 71 -60 8 0 0 0 1 0 1 0 -1 0 0 4600.dat
+0 STEP
+0 // model
+1 4 -60 13 30 -1 0 0 0 1 0 0 0 -1 4624.dat
+0 STEP
+0 // model
+1 0 -60 14 30 1 0 0 0 1 0 0 0 1 87414.dat
+0 STEP
+0 // model
+0 !BRICKBUILDER BUILD_TOGETHER
+1 71 40 8 0 0 0 1 0 1 0 -1 0 0 4600.dat
+1 14 -10 8 -20 1 0 0 0 1 0 0 0 1 3021.dat
+1 14 -10 8 20 1 0 0 0 1 0 0 0 1 3021.dat
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // model
+1 4 40 13 30 -1 0 0 0 1 0 0 0 -1 4624.dat
+0 STEP
+0 // model
+1 0 40 14 30 1 0 0 0 1 0 0 0 1 87414.dat
+0 STEP
+0 // model
+1 4 40 13 -30 1 0 0 0 1 0 0 0 1 4624.dat
+0 STEP
+0 // model
+1 0 40 14 -30 1 0 0 0 1 0 0 0 1 87414.dat
+0 STEP
+0 // model
+1 14 -10 -8 0 1 0 0 0 1 0 0 0 1 3021.dat
+1 14 70 -8 0 0 0 1 0 1 0 -1 0 0 3023b.dat
+0 STEP
+0 // model
+1 226 -60 -16 0 0 0 1 0 1 0 -1 0 0 3787.dat
+1 226 40 -16 0 0 0 1 0 1 0 -1 0 0 3787.dat
+0 STEP
+0 // model
+1 4 0 -16 0 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // model
+1 15 50 -40 0 1 0 0 0 1 0 0 0 1 3002.dat
+1 47 10 -40 0 0 0 1 0 1 0 -1 0 0 3039.dat
+0 STEP
+0 // model
+1 15 40 -48 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+0 NOFILE
