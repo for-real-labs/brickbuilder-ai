@@ -198,3 +198,121 @@ def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(promp
     build = read_source_build(result.ldraw, 5000)
     assert build.guide and len(build.placements) > 1250
     get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))
+
+
+def test_complete_brickwith_fleet_retrieval_and_inventory():
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    cars = [e for e in EXAMPLES if e.catalog == "Brickwith"]
+    assert len({e.set_id for e in cars}) == 44
+    catalog = get_supplier_catalog()
+    for car in cars:
+        assert find_vehicle(f"Customize set {car.set_id.split('-')[0]}", car.pieces) == car
+        assert find_vehicle(f"Customize {car.title} {car.set_id}", car.pieces) == car
+        assert find_vehicle(f"Customize set {car.set_id}", car.pieces - 1) is None
+        source = load_vehicle(car)
+        assert len(source.rows) == car.pieces
+        catalog.validate(Counter((p.part, p.color) for p in source.rows))
+    assert find_vehicle("Reshape a Le Mans prototype for endurance racing", None).set_id == "7802-1"
+    assert find_vehicle("a dune buggy with a light bar", None).set_id == "1096-1"
+    assert find_vehicle("a Go-Kart", None) is None  # three catalog entries share that title
+    assert find_vehicle("a police car dealership", None) is None
+
+
+def test_structural_edit_intent_accepts_explicit_paint_only():
+    from fable_agent.vehicle_edit import _structural_request
+
+    assert _structural_request("Make a custom support vehicle with a storage box")
+    assert _structural_request("Paint it and add a rear wing")
+    assert _structural_request("Remove the old wheels")
+    assert not _structural_request("Repaint the wing blue")
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_fleet_fittings_use_real_donor_studs_and_stock_parts():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.vehicle_accessories import workshop_options
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    bench = Workbench.open(dict(software_rendering=True))
+    catalog = get_supplier_catalog()
+    for car in EXAMPLES[2:]:
+        source = load_vehicle(car)
+        fittings = workshop_options(source, bench)
+        assert fittings, car.set_id
+        for fitting in fittings.values():
+            plan = dict(reason="Fit vehicle bodywork", remove_sections=[], remove_ids=[], colors={}, add=[])
+            build, changes = source.edit(fitting.apply(source, plan), bench.library, None)
+            catalog.validate(Counter((p.part, p.color) for p in build.placements))
+            assert changes["added"] >= 2 and changes["recolored"] == 0
+            with pytest.raises(ValueError, match="support was removed"):
+                fitting.apply(source, {**plan, "remove_ids": [fitting.support]})
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_centered_wing_and_raked_body_clearance():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.vehicle_accessories import workshop_options
+    from fable_agent.kit import Build
+
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
+    source = load_vehicle(find_vehicle("8149-1", None))
+    fit = next(f for f in workshop_options(source, bench).values() if f.jumper)
+    plan = dict(reason="Centered race wing", colors={}, remove_sections=[], remove_ids=[], add=[])
+    build, _ = source.edit(fit.apply(source, plan), bench.library, None)
+    assert any(p.part == "15573" for p in build.placements)
+    assert abs(build.placements[-1].position[0]) < .01
+    assert bench.checker.check(build).ok
+
+    source = load_vehicle(find_vehicle("4309-1", None))
+    raked = Build(source.rows)
+    good = bench.checker.check(raked)
+    bench.checker.check_chassis_clearance(raked, good)
+    assert good.ok and good.size[1] > 0
+    assert any("chassis-aligned" in n for n in good.notes)
+    # Two identical body plates occupy the same volume even when the entire car is pitched.
+    plate = next(p for p in source.rows if p.part == "3022")
+    bad = Build([*source.rows, plate])
+    report = bench.checker.check(bad)
+    bench.checker.check_chassis_clearance(bad, report)
+    assert any(e.kind == "overlap" for e in report.errors)
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_freeform_slope_feedback_measures_underside_from_part_origin():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.vehicle_accessories import seating_feedback
+    from fable_agent.kit import IDENTITY
+
+    source = load_vehicle(find_vehicle("dune buggy", None))
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
+    slope = dict(part="15068", c=14, xyz=[0, -32, 40], mat=IDENTITY)
+    plan = dict(reason="Lower the rear body", colors={}, remove_ids=[15, 16, 18], remove_sections=[], add=[slope])
+    floating, _ = source.edit(plan, bench.library, None)
+    assert not bench.checker.check(floating).ok
+    feedback = seating_feedback(floating, bench)
+    assert "underside Y=0" in feedback and "XYZ [0.0, -16.0, 40.0]" in feedback
+    seated, _ = source.edit({**plan, "add": [{**slope, "xyz": [0, -16, 40]}]}, bench.library, None)
+    assert bench.checker.check(seated).ok
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_last_physical_correction_gets_a_separate_visual_review(tmp_path):
+    from fable_agent.app import Options, Workbench, start_build
+    from fable_agent.pip_routing import SOL
+    from fable_agent_support import FakeClient, FakeRenderer, reply
+
+    def response(value):
+        return reply({"type": "text", "text": json.dumps(value)})
+
+    proposal = dict(reason="Mount a raised wing", remove_sections=[], remove_ids=[], colors={}, add=[])
+    client = FakeClient([response(proposal) for _ in range(4)] +
+                        [response({**proposal, "fitting": "0"}), response({"confirm": True})])
+    client.model = SOL
+    prompt = "Give the dune buggy a custom race wing"
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True,
+                      max_parts=None, example_query=prompt)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
+    run = start_build(prompt, tmp_path / "run", options, client=client, workbench=bench)
+    assert run.status == "published" and run.published["vehicle_edit"]["reviewed"]
+    assert run.steps == 6

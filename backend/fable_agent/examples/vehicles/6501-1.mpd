@@ -1,0 +1,60 @@
+0 FILE model.ldr
+0 6501-1 - Sport Convertible
+0 Name: model.ldr
+0 Author: Robert Paciorek [bercik]
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 // Brickwith parts conversion and generated building order.
+0 !LDRAW_ORG Unofficial_Model
+
+0 // model
+1 0 -90 -19 23 -1 0 0 0 1 0 0 0 -1 87414.dat
+1 71 -90 -19 23 -1 0 0 0 1 0 0 0 -1 4624.dat
+0 STEP
+0 // model
+1 0 -40 -24 -10 0 0 -1 0 1 0 1 0 0 2441.dat
+0 STEP
+0 // model
+1 71 10 -20 -45 1 0 0 0 1 0 0 0 1 4624.dat
+1 0 10 -20 -45 1 0 0 0 1 0 0 0 1 87414.dat
+1 71 -90 -20 -45 1 0 0 0 1 0 0 0 1 4624.dat
+1 0 -90 -20 -45 1 0 0 0 1 0 0 0 1 87414.dat
+1 71 11 -20 23 -1 0 0 0 1 0 0 0 -1 4624.dat
+0 STEP
+0 // model
+1 0 11 -20 23 -1 0 0 0 1 0 0 0 -1 87414.dat
+0 STEP
+0 // model
+1 71 -40 -24 -40 1 0 0 0 1 0 0 0 1 3623.dat
+1 71 -40 -24 20 1 0 0 0 1 0 0 0 1 3623.dat
+1 71 -60 -24 -10 0 0 1 0 1 0 -1 0 0 3829a.dat
+0 STEP
+0 // model
+1 0 -90 -32 -10 1 0 0 0 1 0 0 0 1 3022.dat
+1 0 10 -32 -10 1 0 0 0 1 0 0 0 1 3022.dat
+0 STEP
+0 // model
+1 0 -90 -48 -10 0 0 -1 0 1 0 1 0 0 60212.dat
+1 0 10 -48 -10 0 0 -1 0 1 0 1 0 0 60212.dat
+1 0 -60 -48 -40 0 0 1 0 1 0 -1 0 0 3822.dat
+1 0 -60 -48 20 0 0 1 0 1 0 -1 0 0 3821.dat
+0 STEP
+0 // model
+1 0 -80 -48 -10 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 -100 -48 -10 0 0 1 0 1 0 -1 0 0 2436b.dat
+0 STEP
+0 // model
+1 71 -121 -38 -10 0 1 0 0 0 -1 -1 0 0 2412b.dat
+1 46 -122 -38 20 0 1 0 0 0 -1 -1 0 0 3024.dat
+1 46 -122 -38 -40 0 1 0 0 0 -1 -1 0 0 3024.dat
+0 STEP
+0 // model
+1 0 -60.24 -50.32 -10 -0.6 -0.8 0 -0.8 0.6 0 0 0 -1 3828.dat
+0 STEP
+0 // model
+1 47 -60 -96 -10 0 0 1 0 1 0 -1 0 0 3823.dat
+1 0 0 -96 -10 0 0 1 0 1 0 -1 0 0 4083.dat
+0 STEP
+0 // model
+1 0 -60 -104 -10 0 0 1 0 1 0 -1 0 0 2431.dat
+0 STEP
+0 NOFILE

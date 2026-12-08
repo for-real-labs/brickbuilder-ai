@@ -8,9 +8,11 @@ report says so instead of implying a guarantee.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from .kit import Build, Placement
 from .ldraw import LDrawError, LDrawLibrary
@@ -275,8 +277,18 @@ class ModelChecker:
                 boxes[index] = _world_boxes(shape, placement)
             else:
                 free_rotation.append(index)
-        if boxes:
-            every = [box for own in boxes.values() for box in own]
+        every = [box for own in boxes.values() for box in own]
+        for index in free_rotation:
+            p = placements[index]
+            shape = self._shapes.get(p.part)
+            # Project all eight corners. Two opposite corners suffice only on grid rotations.
+            mid = (np.array(shape.lo) + shape.hi) / 2
+            half = (np.array(shape.hi) - shape.lo) / 2
+            rotation = np.reshape(p.matrix, (3, 3))
+            center = rotation @ mid + p.position
+            radius = np.abs(rotation) @ half
+            every.append((*center - radius, *center + radius))
+        if every:
             lo = [min(b[i] for b in every) for i in range(3)]
             hi = [max(b[i + 3] for b in every) for i in range(3)]
             report.bounds = (*lo, *hi)
@@ -393,6 +405,24 @@ class ModelChecker:
         if fitted:
             report.notes.append(f"{fitted} overlapping pairs are parts seated in or beside a measured joint "
                                 "(pin, bar, clip, hinge, wheel, pane or door).")
+
+    def check_chassis_clearance(self, build: Build, report: Report) -> None:
+        """Check a raked car's body collisions on its own grid, keeping its authored road pose."""
+        if self._assembly is None or any(_axis_aligned(p.matrix) for p in build.placements):
+            return
+        frames = Counter(p.matrix for p in build.placements if p.matrix[4] > .9)
+        if not frames:
+            return
+        frame = np.reshape(frames.most_common(1)[0][0], (3, 3))
+        u, _, vt = np.linalg.svd(frame)
+        inverse = (u @ vt).T
+        rows = [replace(p, position=tuple(inverse @ p.position),
+                        matrix=tuple((inverse @ np.reshape(p.matrix, (3, 3))).ravel()))
+                for p in build.placements]
+        boxes = {i: _world_boxes(self._shapes.get(p.part), p) for i, p in enumerate(rows) if _axis_aligned(p.matrix)}
+        measured = self._assembly.measure(rows)
+        self._check_overlaps(rows, boxes, self._hash(boxes), report, self._assembly.seated(measured.fits))
+        report.notes.append(f"Checked {len(boxes)} chassis-aligned placements for body collisions at the authored road pitch.")
 
     def measured_joint_pairs(self, placements: list[Placement]) -> set[tuple[int, int]]:
         """Measure contacts on the visible edit source, without running repairs or changing it."""
