@@ -27,6 +27,7 @@ from pathlib import Path
 from .catalog import PartFinder
 from .helpers import bind as bind_helpers
 from .kit import Build, Kit, KitError, rect, ring
+from .vehicle_models import place_model
 from .ldraw import LDrawError, LDrawLibrary
 from .palette import load_palette
 from .shape import ShapeLibrary
@@ -132,6 +133,7 @@ def execute_script(code: str, kit: Kit) -> str:
         "place": kit.place, "place_ldu": kit.place_ldu, "row": kit.row, "fill": kit.fill,
         "module": kit.module, "step": kit.step, "connect": kit.connect, "require_joints": kit.require_joints,
         "part": kit.part, "inset": kit.inset,
+        "vehicle_model": lambda identity, **kwargs: place_model(kit, identity, **kwargs),
         "color": kit.color, "colour": kit.color, "rect": rect, "ring": ring, **bind_helpers(kit),
     }
     try:
@@ -193,7 +195,7 @@ def main() -> None:
     try:
         kit = build_kit(request["settings"])
         result["output"] = execute_script(request["code"], kit)
-        result.update(ok=True, links=kit.build.links, required_joints=sorted(kit.build.required_joints), placements=[
+        result.update(ok=True, credits=sorted(kit.build.credits), links=kit.build.links, required_joints=sorted(kit.build.required_joints), placements=[
             [p.part, p.color, p.position, p.matrix, p.module, p.step, p.allow_overlap]
             for p in kit.build.placements])
     except ScriptError as exc:

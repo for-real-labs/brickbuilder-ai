@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
@@ -15,15 +16,18 @@ from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .catalog import PartFinder
 from .detail_seating import draft_script, seat_draft_details
-from .examples import prompt_section as example_section
-from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS
+from .examples import PROMPT_BUDGET, prompt_section as example_section
+from .examples.vehicle_workshop import match_revision, section_removal_query, workshop
+from .examples.full_vehicle import MUSTANG, find_vehicle, load_vehicle
+from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
 from .checks import ModelChecker
+from .clearance import SurfaceClearance
 from .connectors import ConnectorLibrary, ConnectorReview
 from .ldraw import LDrawLibrary
 from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from .palette import load_palette
-from .prompts import (build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
+from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
                       thorough_v2_system_prompt)
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
@@ -33,11 +37,15 @@ from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
 from .shape import ShapeLibrary, default_cache_dir
+from .vehicle_models import select_model, starting_script
+from .vehicle_edit import run_vehicle_edit
 from .vehicle import vehicle_kind
 from .tools import THOROUGH_V2_TOOLS, TOOL_DEFINITIONS, Toolbox
 
 MAX_REFERENCE_BYTES = 40 * 1024 * 1024
 REFERENCE_SIDE = 1568
+PIP_NEW_BUILD_USD = 0.40
+PIP_EXAMPLE_CHARS = 6000
 
 
 # Ways to run a build. "thorough" is one growing conversation with free use of every tool, and
@@ -91,6 +99,11 @@ class Options:
         resolved = replace(self, method=method, **{key: value for key, value in defaults.items()
                                                    if getattr(self, key) is None})
         if method == "lean-v2" and self.pip_recovery:
+            # The web service supplies its run budget explicitly. Mustang trials also
+            # cover modern cars that use ordinary generation without a classic donor.
+            mustang_request = re.search(r"\bmustang\b", self.example_query or "", re.I)
+            if not edit and self.model == SOL and not self.pip_routing and (self.budget_usd is None or mustang_request):
+                resolved = replace(resolved, budget_usd=min(resolved.budget_usd, PIP_NEW_BUILD_USD))
             return replace(resolved, max_steps=min(resolved.max_steps, 6))
         return resolved
 
@@ -123,7 +136,8 @@ class Workbench:
         connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
         pip_checks = bool(settings.get("pip_recovery"))
         assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors, articulated_steering=pip_checks),
-                                   vehicle=settings.get("vehicle"), retry_order=bool(settings.get("pip_recovery")))
+                                   vehicle=settings.get("vehicle"), retry_order=pip_checks,
+                                   clearance=SurfaceClearance(library, connectors) if pip_checks else None)
                     if connectors else None)
         if renderer is None:
             if settings.get("software_rendering"):
@@ -200,7 +214,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     """
     if not prompt.strip():
         raise ValueError("Describe what to build")
-    options = options.resolved(options.method, edit=bool(script and script.strip()))
+    editing = bool(script and script.strip())
+    options = options.resolved(options.method, edit=editing)
     if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
                                 or options.method != "lean-v2" or not options.pip_recovery):
         raise ValueError("Pip routing requires Sol with lean-v2 recovery and a supported route.")
@@ -241,16 +256,48 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         filename = "reference.jpg" if index == 1 else f"reference-{index}.jpg"
         content.append(session.image_block(save_reference(Path(picture), session, filename)))
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
+    new_pip = options.method == "lean-v2" and options.pip_recovery and not editing
     query = prompt if options.example_query is None else options.example_query
     # A photo-only request provides no subject words for catalogue search.
     description = ""
     photo_only = not query.strip() or query.strip().lower() == "image reference"
-    if content and options.image_example_query and not script and (settings["examples"] or photo_only):
+    if content and options.image_example_query and not editing and (settings["examples"] or photo_only):
         description = _describe_example_reference(session, budget, content, query, options, on_event, supplied_client)
         if description:
             query = f"{query[:1200]} {description}".strip()
-    if settings["examples"]:
-        finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key)
+    original = revision = None
+    if options.model == SOL and options.inventory_csv is None:
+        if new_pip and settings["examples"]:
+            original = find_vehicle(query, options.max_parts)
+        elif editing and options.verify_edit and edit_source and options.validation_sections is None:
+            # Existing designs are identified from the user's actual exported parts and poses.
+            # Other edits keep their ordinary script-based workflow.
+            if "10265" in edit_source[:1500] and section_removal_query(query):
+                revision = match_revision(edit_source, load_vehicle(MUSTANG), workshop(MUSTANG.set_id))
+                if revision:
+                    original = MUSTANG
+    if original:
+        if settings["vehicle"] != "road":
+            session.meta["settings"]["vehicle"] = "road"
+            bench = workbench or Workbench.open(session.meta["settings"])
+        budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
+        return run_vehicle_edit(original, query, session, client, bench, budget, content, on_event,
+                                max_seconds=options.max_seconds, revision=revision)
+    starter = None
+    if new_pip and settings["examples"] and options.inventory_csv is None:
+        starter = _vehicle_start(query, options, budget, session, on_event)
+    if starter:
+        script = starting_script(starter)
+        session.meta["vehicle_start"] = starter.id
+        settings = session.meta["settings"]
+        settings["verify_edit"] = True
+        if settings.get("vehicle") != starter.kind:
+            settings["vehicle"] = starter.kind
+            bench = workbench or Workbench.open(settings)
+        session.save()
+    elif settings["examples"]:
+        finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
+                               budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET)
         _add_examples(session, budget, query, on_event, finder)
     if settings.get("pip_recovery") and edit_source:
         from .authored_guide import has_routes
@@ -276,13 +323,23 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                     script = draft_script(repaired)
                     session.meta["reseated_draft_parts"] = sum(
                         a != b for a, b in zip(draft.placements, repaired.placements))
-    existing = agent.load(script) if script and script.strip() else None
+    existing = agent.load(script, vehicle_start=True) if starter else agent.load(script) if editing else None
     if validation_source:
         existing = "Use the current build report below."
     else:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
     # The fresh checked revision is authoritative. Archived findings only choose recipes.
     build_prompt = prompt.split("\n", 1)[0] if validation_source else prompt
+    if starter:
+        content.append({"type": "text", "text": (
+            "Compare the loaded vehicle to the request. If it already matches completely, finish after inspecting its render. "
+            "Otherwise identify the requested changes, then patch the affected sections. "
+            "vehicle_model(id, paint={section: {old_ldraw_color: new_ldraw_color}}, omit=(section,)) "
+            "retains all other sections. Omit a section to replace it with ordinary build calls. "
+            "Use the exact section names in the script. Preserve recognizable features and measured mounts. "
+            "Render and check the edited result.")})
+    elif new_pip:
+        content.append({"type": "text", "text": PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     return agent.run(content)
@@ -316,6 +373,23 @@ def _describe_example_reference(session: Session, budget: Budget, images: list[d
         return ""
     text = " ".join(block.get("text", "") for block in reply.content if block.get("type") == "text")
     return " ".join(text.split())[:240]
+
+
+def _vehicle_start(query, options, budget, session, on_event):
+    key = options.jev_key if options.jev_key is not None else os.getenv("TYPESAFE_API_KEY")
+    def rerank(questions):
+        text = query[:2000]
+        reserve = len(text.encode()) + sum(sum(len(s.encode()) for s in q["instructions"]) + 1024 for q in questions.values())
+        if reserve * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000 > budget.remaining:
+            return []
+        try:
+            scores, tokens = jev_scores(text, questions, key, timeout=5)
+        except JevUnavailable:
+            return []
+        cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000
+        _record_search(session, budget, on_event, tokens, cost, "vehicle model search")
+        return scores
+    return select_model(query, options.max_parts or 5000, vehicle_kind(query), rerank=rerank if key else None)
 
 
 def _add_examples(session: Session, budget: Budget, request: str, on_event: Event | None,

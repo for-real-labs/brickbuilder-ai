@@ -201,6 +201,14 @@ These go beyond the notes under "What holds together" and cannot be argued away:
 - Building order. The instructions are made for you, from the ground up, in steps of at most five connected pieces. Every piece must attach to something built before it, and must not be closed in between two pieces before it can be placed. `step()` and `module()` only suggest where steps break."""
 
 
+# On a targeted repair the only action is patch. The report identifies the pieces and their seats.
+PIP_PATCH_SYSTEM = ("Patch the reported issues in the current build script. Preserve the requested "
+                    "shape, dimensions, parts inventory and surrounding features. Correct related instances "
+                    "of the same error in this patch. Use only real seats and supporting parts.\n\n"
+                    + SYSTEM[SYSTEM.index("# The grid"):SYSTEM.index("# What holds together")].strip()
+                    + "\n\n" + ASSEMBLY)
+
+
 def _with_help(guide: str) -> str:
     """Add the v2 kit help just before the section on what holds together."""
     start = guide.index("# What holds together")
@@ -234,6 +242,22 @@ def thorough_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_
     start = guide.index("# The grid")
     return _with_help(f"{guide[:start]}{THOROUGH_V2_ECONOMY}\n\n{guide[start:]}\n\n"
                       f"{_measured_catalog(finder, shapes, palette_name, 'search_parts')}")
+
+
+PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. The last image is the actual
+generated geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
+side faces, material transitions and the shape of the subject's distinctive components. Ignore printed
+lettering, camera angle and lighting. If a substantial visible feature is missing or crudely approximated,
+name the two most valuable feasible changes in under 85 words. For each, identify its location and the
+specific 3D construction to change. Honor the user's inventory, size and style, including simple designs.
+If the model already captures the brief at this scale, answer only READY."""
+
+
+PIP_NEW_BUILD_DETAIL = """Build the subject's distinctive silhouette and small features into the first draft. A display model can sit on its own footprint. Add scenery, lettering or a separate stand only when requested. When a scene or nameplate is requested, size it to keep the subject visible. Build large background areas with a few bonded plates and place small accents at the edges. A waterline hull ends at the waterline.
+
+Read the reference from end to end. Count and position repeated landmarks and preserve the gaps between them. Give exposed sides the same attention as the roof or deck. For openings visible in the reference, build the sill, uprights and lintel around empty space. Choose a scale that gives the subject's landmarks room. Choose stocked shaped parts for the most visible contours, then size the bonded core around them. Vary width and height along an outline. Use paired wedges or curves for a taper, recessed glazing and side-facing fittings on vertical surfaces, and hinges or angled elements where the real silhouette has diagonals. Keep requested bracing and leave visible attachment points. Tile exposed panels selectively around fittings. Repeat fittings with a short loop where the subject actually has them. Leave naturally plain areas quiet. Follow the user's scale, simplicity, inventory and part limit.
+
+Use the retrieved recipes for the subject's visible equipment. Reserve mounting studs and wall openings before filling or tiling the surrounding panels."""
 
 
 def build_request(prompt: str, *, has_reference: bool, max_parts: int | None, existing: str | None = None) -> str:

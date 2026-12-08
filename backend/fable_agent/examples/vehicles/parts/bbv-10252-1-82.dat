@@ -1,0 +1,64 @@
+0 A textured towel element modelled from yellow and white cylinders and rings.
+0 Name: 10252 - 10252_towel.dat
+0 Author: Roland Dahl
+
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 -52.6 14 0 0 0 0 14 0 -7.4 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 -44 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 -36.5 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 -27.9 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 -20.4 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 -11.8 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 -4.3 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 0 14 0 0 0 0 14 0 -4.3 0 4-4cyli.dat
+0 Mitte
+0 // Cylinder 1.0 (white)
+1 15 0 0 4.3 14 0 0 0 0 14 0 -4.3 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 11.8 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 20.4 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 27.9 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 36.5 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 44 14 0 0 0 0 14 0 -7.5 0 4-4cyli.dat
+0 // Cylinder 1.0 (white)
+1 15 0 0 52.6 14 0 0 0 0 14 0 -8.6 0 4-4cyli.dat
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 60 14 0 0 0 0 14 0 -7.4 0 4-4cyli.dat
+
+
+
+0 // ~Ring 13 x 1.0 (Obsolete) (yellow)
+1 14 0 0 -60 -1 0 0 0 0 1 0 1 0 4-4rin13.dat
+0 // ~Ring 12 x 1.0 (Obsolete) (yellow)
+1 14 0 0 -60 -1 0 0 0 0 1 0 1 0 4-4rin12.dat
+
+
+0 // ~Ring 13 x 1.0 (Obsolete) (yellow)
+1 14 0 0 60 1 0 0 0 0 1 0 -1 0 4-4rin13.dat
+0 // ~Ring 12 x 1.0 (Obsolete) (yellow)
+1 14 0 0 60 1 0 0 0 0 1 0 -1 0 4-4rin12.dat
+
+0 Innen
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 -60 12 0 0 0 0 12 0 60 0 4-4cyli.dat
+0 Mitte
+0 // Cylinder 1.0 (yellow)
+1 14 0 0 0 12 0 0 0 0 12 0 60 0 4-4cyli.dat
+
+
+
+
+0 STEP

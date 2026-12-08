@@ -8,6 +8,9 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-07 | Pip agent | [Start classic Mustang builds from a verified Brickwith hardtop](2026-12-07-pip-agent-brickwith-hardtop.md) |
+| 2026-12-07 | Pip agent | [Convert the dark-blue Mustang hardtop and edit the seats and hood](2026-12-07-pip-agent-hardtop-conversion.md) |
+| 2026-12-07 | Pip agent | [Generate a stock-checked Mustang with its authored convertible instructions](2026-12-07-pip-agent-authored-mustang.md) |
 | 2026-12-07 | Pip agent | [Remove the default Sol spending cap](2026-12-07-pip-agent-sol-spending-limit.md) |
 | 2026-12-07 | Pip agent | [Optional part limit and nine-stud axle seats](2026-12-07-pip-agent-optional-part-limit-and-cable-seats.md) |
 | 2026-12-07 | Fable | [Optional part limit](2026-12-07-fable-optional-part-limit.md) |
@@ -15,6 +18,14 @@ New documents are written with the `agent-change-log` skill
 | 2026-12-07 | Pip agent | [Check supplied bench instructions and an articulated steering joint](2026-12-07-pip-agent-authored-instructions.md) |
 | 2026-12-07 | Pip agent | [Measure part surfaces before trimming a build](2026-12-07-pip-agent-part-clearance.md) |
 | 2026-12-07 | Fable Thorough v2 · GPT-6.2 Sol | [Measure shared axle bushes and tyre bores](2026-12-07-fable-thorough-v2-gpt-6.2-sol-bush-and-tyre-clearance.md) |
+| 2026-12-07 | Pip agent | [Edit a complete vehicle example](2026-12-07-pip-agent-full-vehicle-examples.md) |
+| 2026-12-07 | Pip agent | [Check vehicle clearance and insertion separately](2026-12-07-pip-agent-vehicle-clearance.md) |
+| 2026-12-05 | Pip agent | [Retrieve vehicle equipment and a Polar-class cutter layout](2026-12-05-pip-agent-ship-recipe-search.md) |
+| 2026-12-05 | Fable Thorough v2 · GPT-6.2 Sol | [Slatted machinery skylight](2026-12-05-fable-thorough-v2-gpt-6.2-sol-slatted-skylight.md) |
+| 2026-12-05 | Pip agent | [Build grouped vehicle fittings on walls and decks](2026-12-05-pip-agent-vehicle-fittings.md) |
+| 2026-12-05 | Fable Thorough v2 · GPT-6.2 Sol | [Build small vehicle fittings](2026-12-05-fable-thorough-v2-gpt-6.2-sol-vehicle-fittings.md) |
+| 2026-12-05 | Pip agent | [Use a raked icebreaker bow and a raised bridge](2026-12-05-pip-agent-ship-detail.md) |
+| 2026-12-05 | Pip agent | [Model distinctive shapes and fittings within a 40¢ budget](2026-12-05-pip-agent-model-detail.md) |
 | 2026-12-05 | Pip agent | [Recipes for diorama repairs and figure detail](2026-12-05-pip-agent-diorama-recipes.md) |
 | 2026-12-05 | Pip agent | [Keep editing available on shared drafts](2026-12-05-pip-agent-edit-shared-drafts.md) |
 | 2026-12-05 | Pip agent | [One validation attempt per unverified draft](2026-12-05-pip-agent-single-draft-validation.md) |

@@ -1,0 +1,24 @@
+0 Cylinder junction primitive with intersection edge lines and sloped segments for smooth pipe connections.
+0 Name: 10265 - 4-4cylj1x1e.dat
+0 Author: Magnus Forsberg [MagFors]
+0 !LDRAW_ORG Unofficial_Primitive
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 BFC CERTIFY CCW
+
+0 // Cylinder 0.5 Junction with Edge Lines (main_colour)
+1 16 0 -1 0 1 0 0 0 1 0 0 0 1 2-4cylj1x1e.dat
+0 // Cylinder 0.5 Junction with Edge Lines (main_colour)
+1 16 0 -1 0 -1 0 0 0 1 0 0 0 -1 2-4cylj1x1e.dat
+0 // Cylinder Sloped 0.25 (main_colour)
+1 16 1 0 0 0 -1 0 -1 0 0 0 0 -1 1-4cyls.dat
+0 // Cylinder Sloped 0.25 (main_colour)
+1 16 1 0 0 0 -1 0 -1 0 0 0 0 1 1-4cyls.dat
+0 // Cylinder Sloped 0.25 (main_colour)
+1 16 -1 0 0 0 1 0 -1 0 0 0 0 -1 1-4cyls.dat
+0 // Cylinder Sloped 0.25 (main_colour)
+1 16 -1 0 0 0 1 0 -1 0 0 0 0 1 1-4cyls.dat
+
+
+
+0 STEP

@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .examples.vehicle_parts import definition
+
 PART_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 MAX_REFERENCE_DEPTH = 24
 MAX_PART_TRIANGLES = 400_000
@@ -69,6 +71,30 @@ PORT_KINDS = (
 )
 
 
+def _bevelled_axle(start, span, tips, base_edges):
+    """Measure the working shaft between two bevels or from a stop to its single bevel."""
+    length = float(np.linalg.norm(span))
+    if length == 0 or len(tips) not in (1, 2):
+        return None
+    axis = span / length
+    end = start + span + 2.5 * axis
+    far = any(np.linalg.norm(at - end) < 0.01 and np.linalg.norm(inward + axis) < 0.01 for at, inward in tips)
+    if not far:
+        return None
+    if len(tips) == 2:
+        start = start - 2.5 * axis
+        if not any(np.linalg.norm(at - start) < 0.01 and np.linalg.norm(inward - axis) < 0.01 for at, inward in tips):
+            return None
+    else:
+        # One-ended shafts include both cross-profile edge primitives at the root.
+        # A lone barrel and bevel do not establish a usable shaft.
+        for edges in base_edges.values():
+            if not any(np.linalg.norm(at - start) < 0.01 and abs(abs(normal @ axis) - 1) < 0.01
+                       for at, normal in edges):
+                return None
+    return Port("axle", tuple(start), tuple(axis), float(np.linalg.norm(end - start)))
+
+
 def normalize_part_id(value: str) -> str:
     text = str(value).strip().lower().replace("\\", "/")
     if text.startswith("parts/"):
@@ -110,6 +136,8 @@ class LDrawLibrary:
         name = reference.strip().lower().replace("\\", "/")
         if not name or name.startswith("/") or ".." in name.split("/"):
             return None
+        if name.startswith("bbv-"):
+            return definition(name)
         for folder in ("parts", "p"):
             path = self.root / folder / name
             if path.is_file():
@@ -117,14 +145,14 @@ class LDrawLibrary:
         return None
 
     def has_part(self, part_id: str) -> bool:
-        return (self.root / "parts" / f"{part_id}.dat").is_file()
+        return self._part_path(part_id).is_file()
 
     def part_ids(self) -> list[str]:
         return sorted(p.stem.lower() for p in (self.root / "parts").glob("*.dat"))
 
     def description(self, part_id: str) -> str:
         if part_id not in self._descriptions:
-            path = self.root / "parts" / f"{part_id}.dat"
+            path = self._part_path(part_id)
             text = ""
             if path.is_file():
                 with path.open(encoding="utf-8", errors="replace") as handle:
@@ -248,8 +276,12 @@ class LDrawLibrary:
         self._flat[key] = (triangles, np.concatenate(studs))
         return self._flat[key]
 
+    def _part_path(self, part_id: str) -> Path:
+        name = f"{part_id}.dat"
+        return definition(name) or self.root / "parts" / name
+
     def _part_file(self, part_id: str) -> Path:
-        path = self.root / "parts" / f"{part_id}.dat"
+        path = self._part_path(part_id)
         if not path.is_file():
             raise LDrawError(f"Part {part_id} is not in the LDraw library")
         return path
@@ -329,12 +361,15 @@ class LDrawLibrary:
                 raise LDrawError("LDraw reference nesting is too deep")
             found: list[Port] = []
             tips, barrels = [], []
+            base_edges = {"axlehol2": [], "axlehol9": []}
             for matrix, offset, name, _, _ in self._parse(path)[0]:
                 stem = name.strip().lower().replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".dat")
                 if stem == "axleend2":
-                    tips.append(offset)
+                    tips.append((offset, matrix[:, 1]))
                 elif stem == "axlehol8":
                     barrels.append((offset, matrix[:, 1]))
+                elif stem in base_edges:
+                    base_edges[stem].append((offset, matrix[:, 1]))
                 kind = next((kind for kind, pattern in PORT_KINDS if pattern.fullmatch(stem)), None)
                 if kind:
                     axis = matrix @ np.array([0.0, 1.0, 0.0])
@@ -351,18 +386,10 @@ class LDrawLibrary:
                         if length > 1e-9:
                             found.append(Port(port.kind, tuple(float(v) for v in matrix @ np.array(port.position) + offset),
                                               tuple(float(v) for v in axis / length), length))
-            # A bevelled straight axle has a cross-profile barrel with a tip 2.5 LDU
-            # beyond each end. The same barrel primitive alone can also describe a socket.
-            if len(tips) == 2 and len(barrels) == 1:
-                start, span = barrels[0]
-                length = float(np.linalg.norm(span))
-                if length > 0:
-                    axis = span / length
-                    tip = start - axis * 2.5
-                    end = start + span + axis * 2.5
-                    if any(np.linalg.norm(tip - a) < 0.01 and np.linalg.norm(end - b) < 0.01
-                           for a, b in (tips, reversed(tips))):
-                        found.append(Port("axle", tuple(tip), tuple(axis), length + 5))
+            if len(barrels) == 1:
+                shaft = _bevelled_axle(*barrels[0], tips, base_edges)
+                if shaft is not None:
+                    found.append(shaft)
             self._ports[key] = tuple(found)
         return self._ports[key]
 

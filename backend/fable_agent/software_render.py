@@ -15,10 +15,12 @@ from .render import FIELD_OF_VIEW, RenderError, RenderedView, _finish, camera
 
 _MAX_TRIANGLES = 4_000_000
 _KEY_LIGHT = np.array([-0.45, 0.69, -0.56])
+_HALFWAY = _KEY_LIGHT + np.array([0.0, 0.0, -1.0])
+_HALFWAY /= np.linalg.norm(_HALFWAY)
 
 
 @njit(nogil=True)
-def _draw_triangles(points, colors, depth, pixels):
+def _draw_triangles(points, colors, depth, pixels, owners, part_index):
     height, width = depth.shape
     for index, triangle in enumerate(points):
         ax, ay, az = triangle[0]
@@ -43,6 +45,44 @@ def _draw_triangles(points, colors, depth, pixels):
                 if inverse_depth > depth[y, x]:
                     depth[y, x] = inverse_depth
                     pixels[y, x] = colors[index]
+                    if part_index:
+                        owners[y, x] = part_index
+
+
+@njit(nogil=True)
+def _contact_shading(depth, owners, pixels, focal):
+    """Subtle seams and nearby occlusion between distinct physical pieces in the depth buffer."""
+    height, width = depth.shape
+    for y in range(1, height - 1):
+        for x in range(1, width - 1):
+            owner = owners[y, x]
+            if owner == 0:
+                continue
+            distance = 1.0 / depth[y, x]
+            # Estimate this surface's depth gradient to avoid shading two flush, sloping plates.
+            dx = dy = 0.0
+            if owners[y, x-1] == owner:
+                dx = distance - 1.0 / depth[y, x-1]
+            elif owners[y, x+1] == owner:
+                dx = 1.0 / depth[y, x+1] - distance
+            if owners[y-1, x] == owner:
+                dy = distance - 1.0 / depth[y-1, x]
+            elif owners[y+1, x] == owner:
+                dy = 1.0 / depth[y+1, x] - distance
+            radius = max(2, min(12, round(focal * 12 / distance)))
+            occlusion = 0.0
+            for sx, sy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (1, -1), (-1, 1)):
+                nx, ny = x + sx*radius, y + sy*radius
+                if 0 <= nx < width and 0 <= ny < height and owners[ny, nx] != 0 and owners[ny, nx] != owner:
+                    separation = distance + radius*(sx*dx + sy*dy) - 1.0 / depth[ny, nx]
+                    if 2 < separation < 48:
+                        occlusion += min(1.0, separation / 12) * (1 - separation / 48)
+            # Shade one side of a joint once, irrespective of triangle boundaries inside a part.
+            seam = ((owners[y, x-1] != 0 and owners[y, x-1] != owner and abs(distance - dx - 1.0/depth[y, x-1]) < 5)
+                    or (owners[y-1, x] != 0 and owners[y-1, x] != owner and abs(distance - dy - 1.0/depth[y-1, x]) < 5))
+            factor = 1.0 - 0.032*occlusion - (0.17 if seam else 0)
+            for channel in range(3):
+                pixels[y, x, channel] = round(pixels[y, x, channel]*factor)
 
 
 @dataclass
@@ -57,6 +97,7 @@ class _View:
     pixels: np.ndarray = field(init=False)
     transparent_depth: np.ndarray = field(init=False)
     transparent_pixels: np.ndarray = field(init=False)
+    owners: np.ndarray = field(init=False)
 
     def __post_init__(self):
         eye, target = camera(self.bounds, self.name, self.elevation)
@@ -72,8 +113,9 @@ class _View:
         self.pixels = np.zeros((height, width, 4), dtype=np.uint8)
         self.transparent_depth = np.zeros_like(self.depth)
         self.transparent_pixels = np.zeros_like(self.pixels)
+        self.owners = np.zeros((height, width), dtype=np.int32)
 
-    def draw(self, triangles: np.ndarray, materials: np.ndarray):
+    def draw(self, triangles: np.ndarray, materials: np.ndarray, part_index: int):
         projected = (triangles - self.eye) @ self.frame
         visible = np.isfinite(projected).all(axis=(1, 2)) & (projected[:, :, 2] > 0.01).all(axis=1)
         if not visible.any():
@@ -86,18 +128,25 @@ class _View:
         normals *= np.where((normals * projected[:, 0]).sum(axis=1) > 0, -1, 1)[:, None]
         light = (normals * _KEY_LIGHT).sum(axis=1).clip(0, 1)
         shaded = materials.copy()
-        shaded[:, :3] = np.rint(materials[:, :3] * (0.55 + 0.45 * light[:, None]))
+        # Bright fill light keeps white brickwork readable. A broad reflection picks out curved fittings.
+        highlight = np.maximum(normals @ _HALFWAY, 0) ** 18
+        rgb = materials[:, :3]
+        shaded[:, :3] = np.clip(np.rint(rgb * (0.76 + 0.24 * light[:, None])
+                                        + np.sqrt(rgb) * 1.6 * highlight[:, None]), 0, 255)
         width, height = self.size
         focal = min(width, height) / (2 * math.tan(math.radians(FIELD_OF_VIEW) / 2))
         projected[:, :, 2] = 1 / projected[:, :, 2]
         projected[:, :, 0] = width / 2 + focal * projected[:, :, 0] * projected[:, :, 2]
         projected[:, :, 1] = height / 2 - focal * projected[:, :, 1] * projected[:, :, 2]
         opaque = shaded[:, 3] == 255
-        _draw_triangles(projected[opaque], shaded[opaque], self.depth, self.pixels)
+        _draw_triangles(projected[opaque], shaded[opaque], self.depth, self.pixels, self.owners, part_index)
         if not opaque.all():
-            _draw_triangles(projected[~opaque], shaded[~opaque], self.transparent_depth, self.transparent_pixels)
+            _draw_triangles(projected[~opaque], shaded[~opaque], self.transparent_depth, self.transparent_pixels,
+                            self.owners, 0)
 
     def save(self, path: Path):
+        focal = min(self.size) / (2 * math.tan(math.radians(FIELD_OF_VIEW) / 2))
+        _contact_shading(self.depth, self.owners, self.pixels, focal)
         front = np.where((self.transparent_depth > self.depth)[:, :, None], self.transparent_pixels, 0)
         picture = Image.alpha_composite(Image.fromarray(self.pixels), Image.fromarray(front))
         if not picture.getbbox():
@@ -141,7 +190,7 @@ class SoftwareRenderer:
         count = 0
         try:
             from src.utils.pip_source_model import flat_view
-            for line in flat_view(model.read_text(encoding="utf-8")).splitlines():
+            for part_index, line in enumerate(flat_view(model.read_text(encoding="utf-8")).splitlines(), start=1):
                 fields = line.split(maxsplit=14)
                 if not fields or fields[0] != "1":
                     continue
@@ -160,7 +209,7 @@ class SoftwareRenderer:
                 world = triangles @ transform[3:].reshape(3, 3).T + transform[:3]
                 materials = self._face_materials(part, color, colors)
                 for observer in cameras:
-                    observer.draw(world, materials)
+                    observer.draw(world, materials, part_index)
         except (OSError, ValueError):
             raise RenderError("Could not read the model geometry for rendering") from None
 

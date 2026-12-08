@@ -8,7 +8,7 @@ from ..utils.pip_drafts import (VALIDATION_FAILED, draft_credit_refunded, is_pip
                                validation_attempt, validation_status)
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.authorization import owns_generation, require_generation_access
-from ..utils.building_agents import in_process_agent
+from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
@@ -27,6 +27,7 @@ class GetGenerationResponse(BaseModel):
     endpoint: Optional[str] = None
     building_agent: str | None = None  # set when an agent other than Nova built it
     orderable: bool = True
+    vehicle_instructions_checked: bool = False
     is_unverified_draft: bool = False
     is_shared_draft: bool = False
     validation_source_id: Optional[str] = None
@@ -178,6 +179,9 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             try:
                 ldr_content_bytes = await generation_storage.download_file_from_storage(ldr_url)
                 response.ldr_content = ldr_content_bytes.decode('utf-8')
+                if generation.get("endpoint") == PIP_ENDPOINT:
+                    header = response.ldr_content.partition("\n1 ")[0].splitlines()
+                    response.vehicle_instructions_checked = "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED" in header
             except Exception as e:
                 logger.error(f"Failed to download LDR file from {ldr_url}: {e}")
                 # Don't fail the request, just leave ldr_content as None

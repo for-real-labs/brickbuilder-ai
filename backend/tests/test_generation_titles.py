@@ -304,3 +304,13 @@ def test_preview_reader_uses_the_saved_preview_instead_of_the_input_image():
     image = asyncio.run(titles.read_generation_reference_image(row, client, prefer_preview=True))
     bucket.download.assert_called_once_with('generations/g/preview.png')
     assert image
+
+
+def test_registry_title_completes_a_budgeted_vehicle_without_another_provider_call(monkeypatch):
+    storage = make_storage({'id': 'g', 'status': 'processing'})
+    generator = AsyncMock()
+    monkeypatch.setattr(storage_module, 'generate_title_details', generator)
+    asyncio.run(storage.update_status('g', 'completed', model_title='1967 Ford Mustang convertible'))
+    generator.assert_not_awaited()
+    assert storage.client.writes[0][0]['name'] == '1967 Ford Mustang convertible'
+    assert storage.client.writes[1][0]['status'] == 'completed'

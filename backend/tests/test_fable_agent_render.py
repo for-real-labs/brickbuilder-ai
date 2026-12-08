@@ -107,3 +107,16 @@ def test_software_renderer_projects_colored_parts_and_depth_without_a_display(tm
             assert picture.mode == "RGB"
             assert pixel[expected_channel] > 100
             assert pixel[2 - expected_channel] == 0
+
+
+def test_contact_shading_marks_only_boundaries_between_visible_pieces():
+    import numpy as np
+    from fable_agent.software_render import _contact_shading
+
+    depth = np.full((15, 20), 0.01, dtype=np.float32)
+    ids = np.ones(depth.shape, dtype=np.int32)
+    ids[:, 10:] = 2
+    rgba = np.full((*depth.shape, 4), 240, dtype=np.uint8)
+    _contact_shading(depth, ids, rgba, 100.0)
+    assert rgba[7, 10, 0] < rgba[7, 8, 0] == rgba[7, 12, 0] == 240
+    assert np.all(rgba[:, :, 3] == 240)

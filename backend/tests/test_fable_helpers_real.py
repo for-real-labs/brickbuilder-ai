@@ -338,3 +338,22 @@ assert len(ids) == 7
     report = strict.checker.check(result.build)
     assert report.ok, report.errors
     assert "6 of 6 required joints have measured seats." in report.notes
+
+
+@pytest.mark.parametrize("facing", FACINGS)
+@pytest.mark.parametrize("style", HELPERS["vehicle_fitting"].styles)
+def test_vehicle_fitting_occupies_the_advertised_space(strict, style, facing):
+    from fable_agent.helpers.fittings import STYLES
+
+    kit = fresh(strict, ground=False)
+    kit.place("3031", "Black", 4, 1, 6)
+    ids = bind(kit)["vehicle_fitting"](4, 2, 6, style=style, facing=facing)
+    report = strict.checker.check(kit.build)
+    assert report.ok, report.errors
+    low, high = extent(strict, kit, ids)
+    look = STYLES[style]
+    w, d = (look.depth, look.width) if facing in ("left", "right") else (look.width, look.depth)
+    # Rounded parts and handles have a small inset within their occupied stud cells.
+    assert [low[0], low[2], high[0], high[2]] == pytest.approx([80, 120, 80 + 20 * w, 120 + 20 * d], abs=3)
+    assert high[1] == pytest.approx(-16, abs=1)
+    assert -low[1] / 8 == pytest.approx(2 + look.height, abs=0.55)

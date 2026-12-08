@@ -383,6 +383,15 @@ it('loads the linked model instead of the saved workspace or newest dashboard ge
   expect(sessionStorage.getItem('brickbuilder.landing-model:guest')).toBe('linked & model');
 });
 
+it.each([true, false])('shows instruction verification only for a checked vehicle (%s)', async checked => {
+  query.value = 'id=mustang&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('mustang'), vehicle_instructions_checked: checked,
+  });
+  await act(async () => root.render(<LandingPage />));
+  expect(container.textContent?.includes('Instruction steps connected')).toBe(checked);
+});
+
 it('loads a different model when the landing link changes and clears the link when creating a new model', async () => {
   query.value = 'id=first&exact=1&campaign=share';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => ({ ...generation(id), name: id }));

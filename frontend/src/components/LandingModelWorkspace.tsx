@@ -310,6 +310,8 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
             <ModelShareMenu generationId={generation.generation_id} modelName={modelName} placement="above" />
           </div>}
       </section>
+      {generation.vehicle_instructions_checked && !transfer.local && !unverified && !pendingEdit && !busy && !expanded &&
+          <p className="landing-vehicle-checks">Assembly checks passed · Instruction steps connected</p>}
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
           {!unverified && !showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
             aria-controls={stageId} onClick={() => {

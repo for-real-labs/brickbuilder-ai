@@ -35,6 +35,7 @@ export interface GetGenerationResponse {
   building_agent?: InProcessAgent | null;
   orderable?: boolean;
   validation_source_id?: string | null;
+  vehicle_instructions_checked?: boolean;
   is_unverified_draft?: boolean;
   is_shared_draft?: boolean;
   credits_returned?: boolean;

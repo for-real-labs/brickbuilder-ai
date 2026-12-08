@@ -47,6 +47,8 @@ class Report:
     warnings: list[Issue] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     section_contacts: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
+    vehicle_instruction_pairs: set | None = None
+    instruction_review: str | None = None
     clearance_candidates: int = 0
     clearance_unresolved: int = 0
     estimated_parts_cost: str | None = None
@@ -65,6 +67,7 @@ class Report:
             "warnings": [{"kind": i.kind, "message": i.message} for i in self.warnings],
             "notes": self.notes, "estimated_parts_cost": self.estimated_parts_cost,
             "physical_validity": "not_proven",
+            **({"instruction_review": self.instruction_review} if self.instruction_review else {}),
             **({"overlap_review": {"candidates": self.clearance_candidates,
                                    "cleared": self.clearance_candidates - self.clearance_unresolved,
                                    "unresolved": self.clearance_unresolved}} if self.clearance_candidates else {}),

@@ -208,8 +208,12 @@ class OpenAIClient:
 
     def send(self, system: str, tools: list[dict], messages: list[dict], *, max_tokens: int,
              on_delta: Callable[[str, str], None] | None = None) -> ModelReply:
-        body = self._body(system, tools, messages, max_tokens)
-        return with_retries(lambda: self._stream(body, on_delta), max_retries=self._max_retries, sleep=self._sleep)
+        return with_retries(lambda: self.send_once(system, tools, messages, max_tokens=max_tokens, on_delta=on_delta),
+                            max_retries=self._max_retries, sleep=self._sleep)
+
+    def send_once(self, system, tools, messages, *, max_tokens, on_delta=None) -> ModelReply:
+        """A budgeted job must stop if the provider loses a receipt mid-stream."""
+        return self._stream(self._body(system, tools, messages, max_tokens), on_delta)
 
     def _stream(self, body: dict, on_delta) -> ModelReply:
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}

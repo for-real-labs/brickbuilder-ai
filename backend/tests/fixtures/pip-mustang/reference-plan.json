@@ -1,0 +1,38 @@
+{
+  "reason": "Recolor the body bright red and remove the hardtop, rear glass, fastback pillars, and leftover roof-mount hardware. Keep the windshield and its header trim, the striped hood and trunk lid, and the tan interior. Leave the trunk hinge intact and add no unverified trim.",
+  "colors": {
+    "272": 4
+  },
+  "remove_sections": [
+    "roof",
+    "roof truss"
+  ],
+  "remove_ids": [
+    208,
+    209,
+    210,
+    213,
+    214,
+    217,
+    218,
+    219,
+    220,
+    221,
+    222,
+    223,
+    236,
+    237,
+    765,
+    1091,
+    1092,
+    1093,
+    1094,
+    1197,
+    1198,
+    1199,
+    1214,
+    1245,
+    1246
+  ],
+  "add": []
+}

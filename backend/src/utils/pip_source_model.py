@@ -47,7 +47,8 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
                  or re.search(r"^[ \t]*([2-5]\s+|0\s+!COLOUR\s+)", text, re.MULTILINE | re.IGNORECASE)):
         raise ValueError("The supplied guide must contain only standard library parts and submodels.")
     operations = []
-    modules = _flat_modules(text) if len(model.sections) == 1 and "0 // " in text else {}
+    flat = all(name == model.first or name.endswith(".dat") for name in model.sections)
+    modules = _flat_modules(text) if flat and "0 // " in text else {}
 
     def walk(section, offset, rotation, inherited_color, ancestry=()):
         nonlocal visited, scopes

@@ -23,7 +23,8 @@ from .checks import MAX_LISTED, Issue, Report, StudContact
 from .connectors import ConnectorFindings, ConnectorReview
 from .fits import FitFinder, around_a_fit
 from .joints import JointReview
-from .kit import Build
+from .instruction_replay import InstructionError, replay
+from .kit import Build, to_ldraw
 from .ldraw import LDrawLibrary
 from .material import MaterialReview
 from .sequence import NoSequence, SequencePlanner
@@ -45,13 +46,14 @@ class Measured:
 
 class AssemblyReview:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, connectors: ConnectorReview | None = None,
-                 vehicle: str | None = None, *, retry_order: bool = False):
+                 vehicle: str | None = None, *, retry_order: bool = False, clearance=None):
         self._library = library
         self._material = MaterialReview(library, shapes)
         self._fits = FitFinder(library)
         self._connectors = connectors
         self._joints = JointReview(library, shapes)
-        self._sequence = SequencePlanner(shapes, retry_order=retry_order)
+        self._review_clearance = clearance is not None
+        self._sequence = SequencePlanner(shapes, retry_order=retry_order, clearance=clearance)
         self._wheels = WheelReview(library)
         self._vehicle = vehicle  # what the request is about (see ``vehicle.vehicle_kind``)
 
@@ -114,6 +116,10 @@ class AssemblyReview:
         self._require_one_model(report)
         if report.ok or (report.clearance_candidates and all(i.kind == "overlap" for i in report.errors)):
             self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts, measured)
+            if self._review_clearance:
+                report.instruction_review = "order_found" if report.plan else "order_unresolved"
+            if not report.ok:
+                report.plan = report.vehicle_instruction_pairs = None
 
     def _review_material(self, build: Build, report: Report, label: Label) -> None:
         seen = {}
@@ -213,9 +219,24 @@ class AssemblyReview:
                 report.notes.append(f"Supplied instructions verified: {report.plan.motions} motions in "
                                     f"{report.plan.step_count} steps, including bench assemblies and their mounts.")
                 return
-            report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts) if shafts
+            stops = measured.connectors.threaded_stops(build.placements, contacts) if self._review_clearance and measured else {}
+            options = {"threaded_stops": stops} if stops else {}
+            report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts, **options) if shafts
                            else self._sequence.plan(build, contacts, boxes, fits))
+            if self._vehicle:
+                pairs = fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
+                try:
+                    replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
+                except InstructionError:
+                    report.plan = self._sequence.plan(build, contacts, boxes, fits, shafts, single_root=True, **options)
+                    replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
+                report.vehicle_instruction_pairs = pairs
+        except InstructionError as exc:
+            report.plan = None
+            report.errors.append(Issue("sequence", str(exc)))
+            return
         except NoSequence as exc:
+            report.plan = None
             sample = "; ".join(label(index) for index in exc.remaining[:4])
             more = f" and {len(exc.remaining) - 4} more" if len(exc.remaining) > 4 else ""
             where = f": {sample}{more}" if sample else ""

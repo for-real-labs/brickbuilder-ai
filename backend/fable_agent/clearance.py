@@ -238,6 +238,28 @@ class SurfaceClearance:
         # Some official parts simplify internal geometry and explicitly describe the socket.
         return any(np.linalg.norm(turn @ np.asarray(seat[3:]) - axis) < 0.001 for seat in self._seats(stud, receiver))
 
+    def clear_from_below(self, first, second):
+        """Every shared X/Z column must leave the moving part clear from beneath."""
+        try:
+            a = self._part(first.part, SEAM_PRECISION, ())
+            b = self._part(second.part, SEAM_PRECISION, ())
+        except (LDrawError, OSError):
+            return False
+        if a is None or b is None:
+            return False
+        moving = a @ np.reshape(first.matrix, (3, 3)).T
+        fixed = b @ np.reshape(second.matrix, (3, 3)).T + np.subtract(second.position, first.position)
+        cuts = []
+        for axis in (0, 2):
+            low = max(moving[..., axis].min(), fixed[..., axis].min())
+            high = min(moving[..., axis].max(), fixed[..., axis].max())
+            if low >= high:
+                return True
+            cuts.append(np.linspace(low, high, MAX_CUTS + 1))
+        moving_low, _ = clipped_columns(np.ascontiguousarray(moving[:, :, (0, 2, 1)]), *cuts)
+        _, fixed_high = clipped_columns(np.ascontiguousarray(fixed[:, :, (0, 2, 1)]), *cuts)
+        return bool(np.all(fixed_high <= moving_low))
+
     def separates(self, first, second):
         delta = np.subtract(second.position, first.position)
         for precision, allow_seats in ((SEAM_PRECISION, False), (1e-7, False), (SEAM_PRECISION, True)):

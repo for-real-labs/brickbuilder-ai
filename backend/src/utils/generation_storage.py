@@ -29,7 +29,7 @@ from .parts_catalog import flat_model_inventory
 from .community_likes import is_community_likes_schema_error
 from .image_processing import convert_base64_to_png
 from .brickowl_utils import parse_ldr_file, generate_parts_list_csv
-from .generation_titles import fallback_title, generate_title_details
+from .generation_titles import fallback_edit_prompt, fallback_title, generate_title_details
 from .generation_previews import render_generation_preview
 from .generation_mode import generation_mode, INHERITED_MODE_ENDPOINTS
 from .generation_attribution import INPUT_TYPES, infer_input_type, normalize_entry_page
@@ -825,7 +825,8 @@ class GenerationStorage:
         status: str,
         error_message: Optional[str] = None,
         external_image_url: Optional[str] = None,
-        prompt_enhancement: Optional[str] = None
+        prompt_enhancement: Optional[str] = None,
+        *, model_title: str | None = None
     ) -> None:
         """
         Update the status of a generation
@@ -842,7 +843,7 @@ class GenerationStorage:
                 row = await self.get_generation(generation_id)
                 if row:
                     await self.ensure_generation_preview(row)
-                    await self.ensure_generation_name(generation_id, row=row)
+                    await self.ensure_generation_name(generation_id, row=row, model_title=model_title)
             update_data = {
                 "status": status,
                 "updated_at": datetime.utcnow().isoformat()
@@ -872,14 +873,19 @@ class GenerationStorage:
             logger.error(f"Failed to update status for generation {generation_id}: {e}")
             # Don't raise - this shouldn't break the main flow
 
-    async def ensure_generation_name(self, generation_id: str, *, row: Optional[dict] = None) -> None:
+    async def ensure_generation_name(self, generation_id: str, *, row: Optional[dict] = None,
+                                     model_title: str | None = None) -> None:
         """Save an automatic title before publishing completion; never replace an owner name."""
         try:
             if row is None:
                 row = await self.get_generation(generation_id)
             if not row or (row.get("name") and row.get("example_edit_prompt")) or row.get("status") == "cancelled":
                 return
-            details = await generate_title_details(row, self.client.storage)
+            if model_title:
+                title = row.get("name") or model_title
+                details = {"name": title, "example_edit_prompt": fallback_edit_prompt(title)}
+            else:
+                details = await generate_title_details(row, self.client.storage)
             if not row.get('name'):
                 (
                     (

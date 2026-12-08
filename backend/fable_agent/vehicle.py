@@ -29,13 +29,13 @@ MIRROR_PLAY = 6.0  # LDU a part may be off the mirror image of another and still
 UNMATCHED = 0.2  # of a plane or boat's volume that may have no mirror image before it is reported
 KINDS = {  # what a request is about, by the first of these words it uses
     "road": r"cars?|trucks?|jeeps?|vans?|bus|buses|pickups?|tractors?|lorr(?:y|ies)|taxis?|ambulances?|limos?|"
-            r"limousines?|buggy|buggies|karts?|race ?cars?|fire ?engines?|fire ?trucks?|suvs?|sedans?|coupes?|"
+            r"convertibles?|limousines?|buggy|buggies|karts?|race ?cars?|fire ?engines?|fire ?trucks?|suvs?|sedans?|coupes?|"
             r"trailers?|bulldozers?|excavators?|diggers?|forklifts?|campers?|caravans?|rovers?|wagons?",
     "motorcycle": r"motorcycles?|motorbikes?|scooters?|mopeds?|dirt ?bikes?|bicycles?|bikes?",
     "aircraft": r"planes?|airplanes?|aeroplanes?|aircraft|jets?|airliners?|biplanes?|seaplanes?|gliders?|"
                 r"fighter ?jets?|bombers?|drones?",
     "boat": r"boats?|ships?|yachts?|tugs?|tugboats?|ferr(?:y|ies)|sailboats?|canoes?|kayaks?|submarines?|"
-            r"steamboats?|galleons?|catamarans?|speedboats?|rafts?",
+            r"icebreakers?|vessels?|steamboats?|galleons?|catamarans?|speedboats?|rafts?",
 }
 STRICT = {"vehicle.ground_contact", "vehicle.below_road"}  # errors when the request is a wheeled vehicle
 MESSAGES = {

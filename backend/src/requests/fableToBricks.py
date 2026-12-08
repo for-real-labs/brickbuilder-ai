@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
+from fable_agent.examples.vehicle_parts import pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.provider import ProviderError
 from fable_agent.render import find_leocad
@@ -121,7 +122,10 @@ def _draft_archive(folder: Path) -> bytes:
         for name in DRAFT_FILES:
             source = folder / name
             if source.is_file() and not source.is_symlink() and source.stat().st_size <= MAX_DRAFT_FILE_BYTES:
-                archive.write(source, name)
+                if name == DRAFT_MODEL:
+                    archive.writestr(name, pack_vehicle_parts(source.read_text(encoding="utf-8")))
+                else:
+                    archive.write(source, name)
     return buffer.getvalue()
 
 
@@ -144,6 +148,8 @@ class Built:
     ldraw: str
     script: str
     preview: bytes | None
+    vehicle_title: str | None = None
+    vehicle_edit: dict | None = None
 
 
 async def _import_geometry(source: dict, auth_info: dict) -> Design:
@@ -210,7 +216,8 @@ async def _pip_snapshot_design(source: dict, auth_info: dict) -> Design:
         except (OSError, ValueError, TypeError, RecursionError, StorageApiError, httpx.HTTPError):
             return await _import_geometry(source, auth_info)
         geometry = await generation_storage.download_file_from_storage(source["ldr_url"])
-        return Design(script, (), source_ldraw=geometry.decode("utf-8"), name=source.get("name") or "")
+        script, geometry = await _editable_export(script, geometry)
+        return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
     return await _import_geometry(source, auth_info)
 
 
@@ -232,6 +239,14 @@ def _shared_script(saved: dict) -> str:
     return ast.unparse(tree)
 
 
+async def _editable_export(script: str, content: bytes) -> tuple[str, str]:
+    # Previously saved compact builds can call a retired sandbox asset. The customer's export
+    # already has every placement, so import it just as an uploaded model would be imported.
+    if "vehicle_model" in script and "mustang-1967-v1" in script:
+        return await asyncio.to_thread(import_source, content, MAX_PARTS)
+    return script, content.decode("utf-8")
+
+
 async def _source_design(source: dict, auth_info: dict) -> Design:
     require_generation_access(source, auth_info)
     if source.get("model_used_3d") not in FABLE_AGENTS or source.get("status") != "completed":
@@ -249,7 +264,7 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
         if source.get("model_used_3d") in PIP_AGENTS and source.get("ldr_url"):
             # Use the visible revision and its instructions even if the script now repairs differently.
             content = await generation_storage.download_file_from_storage(source["ldr_url"])
-            geometry = content.decode("utf-8")
+            script, geometry = await _editable_export(script, content)
         return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
                       evidence[:800] if isinstance(evidence, str) else "", geometry, source.get("name") or "")
     except (OSError, ValueError, KeyError, TypeError, StorageApiError, httpx.HTTPError):
@@ -332,9 +347,11 @@ def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: 
                 (published / "bom.csv").rename(published / "parts.csv")
                 raise RejectedDraft(_draft_archive(published), _rejection_reason(published, str(exc))) from exc
         preview = published / "preview.png"
-        return Built(model,
+        return Built(pack_vehicle_parts(model),
                      (published / "build.py").read_text(encoding="utf-8"),
-                     preview.read_bytes() if preview.is_file() else None)
+                     preview.read_bytes() if preview.is_file() else None,
+                     result.published.get("title") if result.published.get("vehicle_start") else None,
+                     result.published.get("vehicle_edit"))
 
 
 def _change_request(prompt: str, design: Design | None) -> str:
@@ -415,6 +432,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         bucket = generation_storage.client.storage.from_("generation-output")
         saved = {"agent": agent_id, "model": variant.model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
+        if built.vehicle_edit:
+            saved["vehicle_edit"] = built.vehicle_edit
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
                               content_type="application/json")
         if agent_id not in PIP_AGENTS:
@@ -430,7 +449,11 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                                                       supplier_parts=agent_id in PIP_AGENTS)
         if built.preview:
             await generation_storage.store_preview_image(generation_id, built.preview)
-        await generation_storage.update_status(generation_id, "completed")
+        # Vehicle generation already has a registry title and a hard end-to-end spending ceiling.
+        if built.vehicle_title:
+            await generation_storage.update_status(generation_id, "completed", model_title=built.vehicle_title)
+        else:
+            await generation_storage.update_status(generation_id, "completed")
     except asyncio.CancelledError:
         cancelled.set()  # the worker thread stops at the agent's next step, so no more is spent
         raise

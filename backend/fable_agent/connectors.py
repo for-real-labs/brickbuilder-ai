@@ -160,6 +160,12 @@ class ConnectorFindings:
                     found.append((first, second, reason))
         return found
 
+    def threaded_stops(self, placements, contacts):
+        from .threaded_seats import threaded_stud_stops
+        if self._library is None or not self.shafts:
+            return {}
+        return threaded_stud_stops(self._library.parts, placements, self.shafts, contacts)
+
     def is_measured_technic(self, index: int) -> bool:
         """Whether a placement is a Technic part whose connectors come from the registry."""
         from .toolkit.technic import managed

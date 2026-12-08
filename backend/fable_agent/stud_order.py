@@ -12,8 +12,14 @@ class BlockedStudPlacement(ValueError):
 
 
 class StudMounts:
-    def __init__(self, count, studs, underside_clear=None):
+    def __init__(self, count, studs, underside_clear=None, *, threaded_stops=None):
         self.underside_clear = underside_clear
+        self.threaded_stops = threaded_stops or {}
+        self.threaded_neighbors = defaultdict(set)
+        for member, stops in self.threaded_stops.items():
+            for shaft, neighbor in stops:
+                self.threaded_neighbors[shaft].add(member)
+                self.threaded_neighbors[neighbor].add(member)
         self.overhead = defaultdict(set)
         self.motion = [defaultdict(set) for _ in range(count)]
         self.supports = [set() for _ in range(count)]
@@ -36,6 +42,9 @@ class StudMounts:
 
     def can_seat(self, group, placed, incoming=()):
         """All engaged studs across the moving assembly's boundary must slide the same way."""
+        if any((a in placed or a in incoming) and (b in placed or b in incoming)
+               for part in group for a, b in self.threaded_stops.get(part, ())):
+            return False
         if self.underside_clear is not None:
             fixed = placed.union(incoming)
             if any(fixed.intersection(self.overhead.get(part, ())) for part in group):
@@ -72,6 +81,8 @@ class StudMounts:
         # A loose backing may also need a bracket that mounts in another direction.
         # Leave it loose until the bracket is seated if this move would trap the bracket.
         adjacent = {other for part in bench for other in self.motion[part] if other not in bench and other not in placed}
+        adjacent.update(other for part in bench for other in self.threaded_neighbors.get(part, ())
+                        if other not in bench and other not in placed)
         if any(not self.can_seat((other,), placed, bench) for other in adjacent):
             return None
         if self.underside_clear is not None:
@@ -102,7 +113,7 @@ class StudMounts:
                     or placed and not group <= foundation and not any(neighbors[i] & placed for i in members)):
                 raise BlockedStudPlacement("The assembly has no available mounting point")
             if not self.can_seat(members, placed):
-                raise BlockedStudPlacement("Studs engage the assembly from incompatible directions")
+                raise BlockedStudPlacement("The engaged joints require incompatible insertion directions")
             if size > 1:
                 # A bench cover is listed after the backing it spans. It holds the loose
                 # pieces together while the builder connects this group off the model.

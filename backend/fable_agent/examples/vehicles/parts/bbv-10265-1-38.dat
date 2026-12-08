@@ -1,0 +1,31 @@
+0 Hinge plate locking mechanism with a single finger on top, built from geometric primitive boxes.
+0 Name: 10265 - 92582.dat
+0 Author: Magnus Forsberg [MagFors]
+0 !LDRAW_ORG Unofficial_Part
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+
+0 BFC CERTIFY CCW
+
+
+1 16 0 4 0 1 0 0 0 -1 0 0 0 1 stud4.dat
+0 BFC INVERTNEXT
+0 // Box with 5 Faces and All Edges (main_colour)
+1 16 0 8 0 16 0 0 0 -4 0 0 0 16 box5.dat
+4 16 20 8 20 16 8 16 -16 8 16 -20 8 20
+4 16 20 8 -20 16 8 -16 16 8 16 20 8 20
+4 16 -20 8 -20 -16 8 -16 16 8 -16 20 8 -20
+4 16 -20 8 20 -16 8 16 -16 8 -16 -20 8 -20
+0 // Box with  4 Faces without  4 Adjacent Edges (main_colour)
+1 16 -10 8 0 0 0 -10 0 -8 0 20 0 0 box4-4a.dat
+1 16 10 1 0 0 0 -1 0 1 0 1 0 0 bbv-10265-1-39.dat
+0 // Rectangle with 3 Edges (main_colour)
+1 16 20 0.5 0 0 -1 0 0 0 -0.5 20 0 0 rect3.dat
+0 // Box with 3 Faces without 7 Adjacent Edges (main_colour)
+1 16 0 4.5 0 0 20 0 -3.5 0 0 0 0 -20 box3u7a.dat
+1 16 -10 0 10 -1 0 0 0 1 0 0 0 -1 stud.dat
+1 16 -10 0 -10 -1 0 0 0 1 0 0 0 -1 stud.dat
+
+
+
+
+0 STEP

@@ -1,0 +1,449 @@
+0 Draft model
+0 Name: model.ldr
+0 Author: BrickBuilder Fable agent
+0 !LDRAW_ORG Unofficial_Model
+
+0 // Molded waterline bow
+1 0 40 -8 100 0 0 1 0 1 0 -1 0 0 30565.dat
+1 0 160 -8 100 1 0 0 0 1 0 0 0 1 30565.dat
+1 0 100 -8 110 0 0 1 0 1 0 -1 0 0 3021.dat
+1 0 100 -8 160 1 0 0 0 1 0 0 0 1 3832.dat
+1 0 100 -8 200 1 0 0 0 1 0 0 0 1 3832.dat
+0 STEP
+0 // Molded waterline bow
+1 0 100 -8 240 1 0 0 0 1 0 0 0 1 3832.dat
+1 0 100 -8 270 1 0 0 0 1 0 0 0 1 4477.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 80 -8 400 0 0 1 0 1 0 -1 0 0 3028.dat
+1 0 80 -8 530 1 0 0 0 1 0 0 0 1 3666.dat
+1 0 160 -8 400 0 0 1 0 1 0 -1 0 0 2445.dat
+1 0 160 -8 530 1 0 0 0 1 0 0 0 1 3023b.dat
+1 0 100 -8 550 1 0 0 0 1 0 0 0 1 3460.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -8 580 1 0 0 0 1 0 0 0 1 3795.dat
+1 0 100 -8 610 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -16 340 1 0 0 0 1 0 0 0 1 3036.dat
+1 0 100 -16 410 1 0 0 0 1 0 0 0 1 3460.dat
+1 0 100 -16 480 1 0 0 0 1 0 0 0 1 3036.dat
+1 0 80 -16 550 1 0 0 0 1 0 0 0 1 3666.dat
+1 0 150 -16 570 0 0 1 0 1 0 -1 0 0 3623.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 170 -16 550 1 0 0 0 1 0 0 0 1 3024.dat
+1 0 80 -16 580 1 0 0 0 1 0 0 0 1 3020.dat
+1 0 130 -16 590 0 0 1 0 1 0 -1 0 0 3623.dat
+1 0 90 -16 610 1 0 0 0 1 0 0 0 1 3623.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 60 -24 420 0 0 1 0 1 0 -1 0 0 3456.dat
+1 0 140 -24 420 0 0 1 0 1 0 -1 0 0 91988.dat
+1 0 80 -24 570 1 0 0 0 1 0 0 0 1 3460.dat
+1 0 180 -24 420 0 0 1 0 1 0 -1 0 0 91988.dat
+1 0 100 -24 600 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // Molded waterline bow
+1 0 80 -32 140 0 0 1 0 1 0 -1 0 0 2577.dat
+1 0 120 -32 140 1 0 0 0 1 0 0 0 1 2577.dat
+1 0 100 -32 90 1 0 0 0 1 0 0 0 1 3660.dat
+1 0 100 -32 180 0 0 1 0 1 0 -1 0 0 3007.dat
+1 0 20 -32 200 0 0 1 0 1 0 -1 0 0 2456.dat
+0 STEP
+0 // Molded waterline bow
+1 0 60 -32 200 0 0 1 0 1 0 -1 0 0 2456.dat
+1 0 140 -32 200 0 0 1 0 1 0 -1 0 0 2456.dat
+1 0 180 -32 200 0 0 1 0 1 0 -1 0 0 2456.dat
+1 0 100 -32 270 1 0 0 0 1 0 0 0 1 6111.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 80 -32 340 1 0 0 0 1 0 0 0 1 3036.dat
+1 0 80 -32 410 1 0 0 0 1 0 0 0 1 3460.dat
+1 0 180 -32 340 0 0 1 0 1 0 -1 0 0 3795.dat
+1 0 180 -32 410 1 0 0 0 1 0 0 0 1 3023b.dat
+1 0 80 -32 500 1 0 0 0 1 0 0 0 1 41539.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 180 -24 570 1 0 0 0 1 0 0 0 1 3023b.dat
+1 0 180 -32 500 0 0 1 0 1 0 -1 0 0 3034.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -32 600 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // Molded waterline bow
+1 0 80 -56 120 0 0 1 0 1 0 -1 0 0 2577.dat
+1 0 120 -56 120 1 0 0 0 1 0 0 0 1 2577.dat
+1 0 90 -56 160 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 110 -56 160 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 10 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Molded waterline bow
+1 0 30 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 50 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 70 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 130 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 150 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+0 STEP
+0 // Molded waterline bow
+1 0 170 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 190 -56 200 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 100 -56 260 1 0 0 0 1 0 0 0 1 3003.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 10 -56 340 0 0 1 0 1 0 -1 0 0 3009.dat
+1 0 10 -56 410 1 0 0 0 1 0 0 0 1 3005.dat
+1 0 100 -56 290 1 0 0 0 1 0 0 0 1 3008.dat
+1 0 190 -56 340 0 0 1 0 1 0 -1 0 0 3009.dat
+1 0 190 -56 410 1 0 0 0 1 0 0 0 1 3005.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 60 -56 400 0 0 1 0 1 0 -1 0 0 6212.dat
+1 0 140 -56 400 0 0 1 0 1 0 -1 0 0 6212.dat
+1 0 10 -56 500 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 190 -56 500 0 0 1 0 1 0 -1 0 0 3008.dat
+1 0 100 -56 520 1 0 0 0 1 0 0 0 1 3007.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -56 560 1 0 0 0 1 0 0 0 1 3007.dat
+1 0 100 -56 590 1 0 0 0 1 0 0 0 1 3008.dat
+1 0 100 -56 610 1 0 0 0 1 0 0 0 1 3008.dat
+0 STEP
+0 // Molded waterline bow
+1 0 80 -80 100 0 0 1 0 1 0 -1 0 0 2577.dat
+1 0 120 -80 100 1 0 0 0 1 0 0 0 1 2577.dat
+0 STEP
+0 // Molded waterline bow
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 100 -56 70 1 0 0 0 1 0 0 0 1 3660.dat
+1 0 100 -80 160 0 0 1 0 1 0 -1 0 0 3006.dat
+0 STEP
+0 // Molded waterline bow
+1 0 20 -80 180 0 0 1 0 1 0 -1 0 0 3007.dat
+1 0 60 -80 180 0 0 1 0 1 0 -1 0 0 3007.dat
+1 0 140 -80 180 0 0 1 0 1 0 -1 0 0 3007.dat
+1 0 180 -80 180 0 0 1 0 1 0 -1 0 0 3007.dat
+1 0 100 -80 270 1 0 0 0 1 0 0 0 1 6111.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -80 290 1 0 0 0 1 0 0 0 1 6111.dat
+1 0 60 -80 400 0 0 1 0 1 0 -1 0 0 6212.dat
+1 0 140 -80 400 0 0 1 0 1 0 -1 0 0 6212.dat
+1 0 10 -80 360 0 0 1 0 1 0 -1 0 0 3010.dat
+1 0 190 -80 360 0 0 1 0 1 0 -1 0 0 3010.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 10 -80 460 0 0 1 0 1 0 -1 0 0 3010.dat
+1 0 190 -80 460 0 0 1 0 1 0 -1 0 0 3010.dat
+1 0 100 -80 520 1 0 0 0 1 0 0 0 1 3007.dat
+1 0 10 -80 540 0 0 1 0 1 0 -1 0 0 3004.dat
+1 0 190 -80 540 0 0 1 0 1 0 -1 0 0 3004.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -80 560 1 0 0 0 1 0 0 0 1 3007.dat
+1 0 100 -80 600 1 0 0 0 1 0 0 0 1 3007.dat
+1 0 10 -80 310 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 -8 -70 310 0 1 0 0 0 -1 -1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 190 -80 310 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 208 -70 310 0 -1 0 0 0 -1 1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 10 -80 410 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 -8 -70 410 0 1 0 0 0 -1 -1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 190 -80 410 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 208 -70 410 0 -1 0 0 0 -1 1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 10 -80 510 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 -8 -70 510 0 1 0 0 0 -1 -1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 190 -80 510 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 208 -70 510 0 -1 0 0 0 -1 1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 10 -80 570 0 0 1 0 1 0 -1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 -8 -70 570 0 1 0 0 0 -1 -1 0 0 4740.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 190 -80 570 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 208 -70 570 0 -1 0 0 0 -1 1 0 0 4740.dat
+0 STEP
+0 // Molded waterline bow
+1 72 40 -88 60 0 0 1 0 1 0 -1 0 0 30565.dat
+1 72 160 -88 60 1 0 0 0 1 0 0 0 1 30565.dat
+1 72 100 -88 120 1 0 0 0 1 0 0 0 1 3832.dat
+1 72 100 -88 160 1 0 0 0 1 0 0 0 1 3832.dat
+1 72 100 -88 200 1 0 0 0 1 0 0 0 1 3832.dat
+0 STEP
+0 // Molded waterline bow
+1 72 100 -88 240 1 0 0 0 1 0 0 0 1 3832.dat
+0 STEP
+0 // Molded waterline bow
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 100 -80 50 1 0 0 0 1 0 0 0 1 3660.dat
+1 72 100 -88 60 0 0 1 0 1 0 -1 0 0 3020.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 72 80 -88 420 0 0 1 0 1 0 -1 0 0 92438.dat
+1 72 180 -88 420 0 0 1 0 1 0 -1 0 0 4282.dat
+1 72 100 -88 600 1 0 0 0 1 0 0 0 1 3034.dat
+0 STEP
+0 // Molded waterline bow
+1 72 80 -96 100 0 0 1 0 1 0 -1 0 0 27507.dat
+1 72 120 -96 100 1 0 0 0 1 0 0 0 1 27507.dat
+1 72 100 -96 50 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 20 -96 130 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 60 -96 130 0 0 1 0 1 0 -1 0 0 26603.dat
+0 STEP
+0 // Molded waterline bow
+1 72 140 -96 130 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 180 -96 130 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 100 -96 170 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 40 -96 200 0 0 1 0 1 0 -1 0 0 87079.dat
+1 72 70 -96 200 0 0 1 0 1 0 -1 0 0 2431.dat
+0 STEP
+0 // Molded waterline bow
+1 72 140 -96 200 0 0 1 0 1 0 -1 0 0 87079.dat
+1 72 170 -96 200 0 0 1 0 1 0 -1 0 0 2431.dat
+1 72 100 -96 230 0 0 1 0 1 0 -1 0 0 26603.dat
+1 72 40 -96 250 1 0 0 0 1 0 0 0 1 2431.dat
+1 72 160 -96 250 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // Molded waterline bow
+1 0 100 -96 120 1 0 0 0 1 0 0 0 1 4032a.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 72 100 -96 460 1 0 0 0 1 0 0 0 1 3795.dat
+1 72 100 -96 490 1 0 0 0 1 0 0 0 1 3666.dat
+1 72 60 -96 580 1 0 0 0 1 0 0 0 1 3020.dat
+1 72 140 -96 580 1 0 0 0 1 0 0 0 1 3020.dat
+1 72 60 -96 530 0 0 1 0 1 0 -1 0 0 26603.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 72 120 -96 520 1 0 0 0 1 0 0 0 1 87079.dat
+1 72 120 -96 550 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 100 -88 630 1 0 0 0 1 0 0 0 1 3666.dat
+0 // Towing winch fairleads and clear aft dec
+1 72 90 -96 620 1 0 0 0 1 0 0 0 1 26603.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -80 630 1 0 0 0 1 0 0 0 1 3009.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -56 630 1 0 0 0 1 0 0 0 1 3009.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -32 630 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Bonded aft hull and rounded counter
+1 0 100 -24 630 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 72 130 -96 620 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 72 100 -104 460 1 0 0 0 1 0 0 0 1 3022.dat
+0 STEP
+0 // Molded waterline bow
+1 72 10 -112 200 0 0 1 0 1 0 -1 0 0 3633.dat
+1 72 190 -112 200 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -112 300 0 0 1 0 1 0 -1 0 0 3010.dat
+1 25 30 -112 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -112 300 0 0 1 0 1 0 -1 0 0 3010.dat
+1 25 170 -112 350 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 100 -112 370 1 0 0 0 1 0 0 0 1 3008.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 25 100 -112 400 1 0 0 0 1 0 0 0 1 3001.dat
+1 25 100 -112 430 1 0 0 0 1 0 0 0 1 3010.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 71 90 -112 460 0 0 1 0 1 0 -1 0 0 3023b.dat
+1 71 110 -112 460 0 0 1 0 1 0 -1 0 0 3023b.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 0 100 -112 460 -1 0 0 0 1 0 0 0 -1 15068.dat
+1 0 10 -112 540 0 0 1 0 1 0 -1 0 0 3633.dat
+1 0 10 -112 460 0 0 1 0 1 0 -1 0 0 3633.dat
+1 0 10 -112 380 0 0 1 0 1 0 -1 0 0 3633.dat
+1 0 190 -112 540 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 0 190 -112 460 0 0 1 0 1 0 -1 0 0 3633.dat
+1 0 190 -112 380 0 0 1 0 1 0 -1 0 0 3633.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 25 100 -120 400 1 0 0 0 1 0 0 0 1 3020.dat
+1 25 100 -120 430 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 25 60 -120 460 1 0 0 0 1 0 0 0 1 3003.dat
+1 25 140 -120 460 1 0 0 0 1 0 0 0 1 3003.dat
+1 0 50 -120 590 1 0 0 0 1 0 0 0 1 3062b.dat
+1 0 130 -120 590 1 0 0 0 1 0 0 0 1 3062b.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 72 70 -128 420 0 0 1 0 1 0 -1 0 0 2412b.dat
+1 72 130 -128 420 0 0 1 0 1 0 -1 0 0 2412b.dat
+0 STEP
+0 // Towing winch fairleads and clear aft dec
+1 25 60 -128 460 1 0 0 0 1 0 0 0 1 3068b.dat
+1 25 140 -128 460 1 0 0 0 1 0 0 0 1 3068b.dat
+1 71 50 -128 590 1 0 0 0 1 0 0 0 1 4073.dat
+1 71 130 -128 590 1 0 0 0 1 0 0 0 1 4073.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -136 300 0 0 1 0 1 0 -1 0 0 3008.dat
+1 25 170 -136 300 0 0 1 0 1 0 -1 0 0 3008.dat
+1 25 100 -136 370 1 0 0 0 1 0 0 0 1 3009.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 100 -136 210 1 0 0 0 1 0 0 0 1 3008.dat
+1 25 30 -144 260 0 0 1 0 1 0 -1 0 0 3666.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 100 -144 210 1 0 0 0 1 0 0 0 1 3666.dat
+1 25 170 -144 260 0 0 1 0 1 0 -1 0 0 3666.dat
+1 25 30 -144 350 0 0 1 0 1 0 -1 0 0 3623.dat
+1 25 170 -144 350 0 0 1 0 1 0 -1 0 0 3623.dat
+1 25 100 -144 370 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 25 100 -144 400 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -168 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -168 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 30 -168 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -168 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 40 -168 370 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 150 -168 370 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 25 100 -168 400 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -192 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -192 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 30 -192 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -192 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 40 -192 370 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 150 -192 370 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Compact exhaust and machinery casing
+1 0 100 -192 400 1 0 0 0 1 0 0 0 1 98100.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 70 -216 210 1 0 0 0 1 0 0 0 1 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 70 -211.75 215 1 0 0 0 1 0 0 0 1 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 130 -216 210 1 0 0 0 1 0 0 0 1 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 130 -211.75 215 1 0 0 0 1 0 0 0 1 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -216 250 0 0 1 0 1 0 -1 0 0 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 35 -211.75 250 0 0 1 0 1 0 -1 0 0 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -216 330 0 0 1 0 1 0 -1 0 0 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 35 -211.75 330 0 0 1 0 1 0 -1 0 0 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 170 -216 250 0 0 -1 0 1 0 1 0 0 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 165 -211.75 250 0 0 -1 0 1 0 1 0 0 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 170 -216 330 0 0 -1 0 1 0 1 0 0 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 165 -211.75 330 0 0 -1 0 1 0 1 0 0 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 90 -216 370 -1 0 0 0 1 0 0 0 -1 51239.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 40 90 -211.75 365 -1 0 0 0 1 0 0 0 -1 51266.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 30 -216 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -216 210 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 30 -216 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 170 -216 290 1 0 0 0 1 0 0 0 1 3005.dat
+1 25 40 -216 370 1 0 0 0 1 0 0 0 1 3004.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 25 150 -216 370 1 0 0 0 1 0 0 0 1 3622.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 15 100 -224 200 1 0 0 0 1 0 0 0 1 3832.dat
+1 15 100 -224 240 1 0 0 0 1 0 0 0 1 3832.dat
+1 15 100 -224 280 1 0 0 0 1 0 0 0 1 3832.dat
+1 15 100 -224 320 1 0 0 0 1 0 0 0 1 3832.dat
+1 15 100 -224 360 1 0 0 0 1 0 0 0 1 3832.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 15 40 -232 220 1 0 0 0 1 0 0 0 1 1751.dat
+1 15 120 -232 220 1 0 0 0 1 0 0 0 1 1751.dat
+1 15 180 -232 240 0 0 1 0 1 0 -1 0 0 69729.dat
+1 15 40 -232 300 1 0 0 0 1 0 0 0 1 1751.dat
+1 15 140 -232 320 0 0 1 0 1 0 -1 0 0 69729.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 15 100 -232 340 0 0 1 0 1 0 -1 0 0 87079.dat
+1 15 180 -232 340 0 0 1 0 1 0 -1 0 0 87079.dat
+1 15 40 -232 360 1 0 0 0 1 0 0 0 1 87079.dat
+1 15 100 -232 280 1 0 0 0 1 0 0 0 1 3022.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 0 100 -256 280 1 0 0 0 1 0 0 0 1 3941.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 15 100 -264 270 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // Orange forecastle and panoramic wheelhou
+1 15 100 -272 270 1 0 0 0 1 0 0 0 1 6636.dat
+0 STEP

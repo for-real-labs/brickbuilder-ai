@@ -15,12 +15,14 @@ from __future__ import annotations
 import shutil
 import time
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from pathlib import Path
 
 from .agent import Event, RunResult, close_run
 from .edit_review import EditDelta, placements
-from .pip_routing import REQUEST_REDESIGN, PipRouting
-from .provider import Budget, BudgetExhausted, ModelClient, estimate_tokens
+from .pip_routing import REQUEST_REDESIGN, SOL, PipRouting
+from .prompts import PIP_PATCH_SYSTEM, PIP_VISUAL_REVIEW
+from .provider import Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
@@ -101,6 +103,7 @@ class LeanAgent:
         self._validating = session.meta["settings"].get("validate_draft", False)
         self._baseline = None
         self._loaded_placements = None
+        self._vehicle_start_revision = None
         self._showed_first_change = False
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
         self._session = session
@@ -115,7 +118,8 @@ class LeanAgent:
 
     # ----- one round's request -------------------------------------------
 
-    def _request(self, number: int, local_repair_target: str = "") -> list[dict]:
+    def _request(self, number: int, local_repair_target: str = "", *, compact: bool = False,
+                 design_review: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
         left = self._max_rounds - number
@@ -126,6 +130,10 @@ class LeanAgent:
             lines += ["Use this round only to repair the section below. Preserve the rest of the build "
                       "and recheck the result.",
                       local_repair_target]
+        elif design_review:
+            lines += ["The current revision passed its assembly checks. Use this patch to improve the specific "
+                      "visible features below. Start from this script and retain its sound construction.",
+                      design_review]
         elif self._recovery:
             lines.extend(self._recovery.guidance(number))
         if self._routing:
@@ -155,12 +163,23 @@ class LeanAgent:
                     if comparison:
                         lines.append("The before and after detail views show your first construction change. "
                                      "Inspect the joints and proportions before extending it.")
-        if self._recovery and session.meta.get("active_recipes"):
-            lines += ["", "Suggested recipes (worked code is included below):",
+        active = session.meta.get("active_recipes", [])
+        if (not compact or design_review) and self._recovery and active:
+            lines += ["", "Suggested construction recipes:",
                       "On edits, the current user request takes priority over the recipe. Adapt or skip "
                       "its steps to change the requested parts and preserve the surrounding construction."]
-            for name in session.meta["active_recipes"]:
-                lines.extend((name, "```python", recipes.recipe_code(name), "```"))
+            bundled = {r.include for name in active if (r := recipes.CATALOG.get(name)) and r.interface}
+            for name in active:
+                recipe = recipes.CATALOG.get(name)
+                if not recipe or name in bundled:
+                    continue
+                if recipe.interface:
+                    lines += [recipe.description, f"Start your script with the literal line '# include: {name}'. "
+                              "Then call these checked assemblies directly at exposed mounting studs. Their source "
+                              "is saved in the resulting model. Use the matching assemblies for each repeated "
+                              "feature in the reference.", recipe.interface]
+                else:
+                    lines.extend((name, "```python", recipe.code, "```"))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -168,9 +187,16 @@ class LeanAgent:
         script = session.script
         if script:
             lines += ["", f"Current build script (revision {session.meta['revision']}):", "```python",
-                      script.rstrip(), "```"]
+                      recipes.script_with_recipes(script, active, fold=True).rstrip(), "```"]
         else:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
+            for name in active:
+                recipe = recipes.CATALOG.get(name)
+                if recipe and recipe.subjects and recipe.starter:
+                    lines += ["For this named subject, use this runnable starting script for your first build "
+                              "when its scale and layout suit the brief. Set the arguments for the requested "
+                              "variant. Inspect that build before adding parts or changing the geometry.",
+                              "```python", f"# include: {name}", recipe.starter, "```"]
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
         measured = session.meta.get("measured_edit_target")
@@ -178,7 +204,8 @@ class LeanAgent:
             if number == 1:
                 lines.append(measured["summary"])
             lines.append(measured["target"])
-        pictures = [session.image_block(session.path(view)) for view in state["views"]]
+        views = state["views"][:1] if compact else state["views"]
+        pictures = [session.image_block(session.path(view)) for view in views]
         return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
@@ -195,6 +222,29 @@ class LeanAgent:
         if isinstance(notes, str) and notes.strip():
             self._state["notes"] = notes.strip()[:MAX_NOTE]
 
+    def _review_shape(self, round_number: int) -> str:
+        session, state = self._session, self._state
+        if not state["views"] or self._budget.remaining < Decimal("0.10"):
+            return ""
+        content = [*state["brief"], {"type": "text", "text": "Generated model for review:"},
+                   session.image_block(session.path(state["views"][0]))]
+        try:
+            limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(PIP_VISUAL_REVIEW),
+                                                  900, carried_context=False)
+            answer = self._client.send(PIP_VISUAL_REVIEW, [], session.inflate([{"role": "user", "content": content}]),
+                                       max_tokens=limit)
+        except (BudgetExhausted, ProviderError):
+            return ""
+        self._budget.record(answer, carried=False)
+        usage = {**self._budget.calls[-1], "purpose": "visual design review"}
+        session.meta["usage"].append(usage)
+        self._emit("turn", {"step": round_number, "spent_usd": str(self._budget.spent), "usage": usage})
+        if answer.stop_reason == "end_turn":
+            note = " ".join(b["text"] for b in answer.content if b.get("type") == "text").strip()
+            if note and note.upper().rstrip(".") != "READY":
+                return note[:850]
+        return ""
+
     def _views(self, arguments: dict) -> list[str]:
         if self._validating:
             return [DEFAULT_VIEWS[0]]
@@ -206,6 +256,7 @@ class LeanAgent:
     def _rebuild(self, code: str, views: list[str]) -> Outcome:
         """Run and check the script, then look at it: one round shows both."""
         session, state = self._session, self._state
+        code = recipes.script_with_recipes(code, session.meta.get("active_recipes", []))
         built = self._toolbox.call("write_script", {"code": code})
         state["views"] = []
         if built.is_error:
@@ -221,7 +272,8 @@ class LeanAgent:
         script = self._session.script
         if not script:
             raise ToolError("There is no script yet; use build first")
-        return apply_edits(script, edits)
+        return apply_edits(recipes.script_with_recipes(script, self._session.meta.get("active_recipes", []),
+                                                      fold=True), edits)
 
     def _look_up(self, arguments: dict) -> str:
         parts, search = arguments.get("parts") or [], arguments.get("search")
@@ -244,7 +296,7 @@ class LeanAgent:
             facts.pop(0)
         self._state["facts"] = facts
         if self._recovery and name in recipes.CATALOG:
-            return "The worked code is in Suggested recipes above."
+            return "The construction recipe is available above with its mounting instructions."
         if truncated:
             return "Inspected the first 12 requested parts. Their facts and any search results are listed above."
         return f"Looked up {len(found)} item{'s' if len(found) != 1 else ''}; the facts are listed above."
@@ -256,7 +308,7 @@ class LeanAgent:
         if candidate in (self._baseline, self._loaded_placements):
             raise ToolError("The edited build matches the starting model. Change the requested feature.")
 
-    def _act(self, name: str, arguments: dict) -> Outcome:
+    def _act(self, name: str, arguments: dict, *, automatic_finish: bool = False) -> Outcome:
         """Carry out one action; the outcome is what the model is told at the start of the next round."""
         self._remember(arguments)
         try:
@@ -270,7 +322,11 @@ class LeanAgent:
             if name == "look_up":
                 return Outcome(self._look_up(arguments))
             if name == "finish":
-                self._check_edit_changed()
+                reviewed_start = (self._vehicle_start_revision is not None
+                                  and self._vehicle_start_revision == self._session.meta["rendered_revision"]
+                                  and self._vehicle_start_revision == self._session.meta["revision"])
+                if automatic_finish or not reviewed_start:
+                    self._check_edit_changed()
                 if self._recovery or self._baseline is not None or self._routing:
                     done = self._toolbox.finish(arguments, require_render=False)
                 else:
@@ -282,9 +338,10 @@ class LeanAgent:
 
     # ----- the loop -------------------------------------------------------
 
-    def load(self, script: str) -> str:
+    def load(self, script: str, *, vehicle_start: bool = False) -> str:
         """Start from an existing build script; the first round opens on its report and pictures."""
         outcome = self._rebuild(script, self._views({}))
+        self._vehicle_start_revision = self._session.meta["revision"] if vehicle_start else None
         if self._session.meta["settings"].get("verify_edit"):
             model = self._session.path(MODEL_FILE)
             if outcome.failed or not model.is_file():
@@ -294,6 +351,7 @@ class LeanAgent:
                 shutil.copyfile(model, baseline)
             self._baseline = placements(baseline)
             self._loaded_placements = placements(model)
+        if self._baseline is not None and not vehicle_start:
             outcome = Outcome(outcome.text + "\nIdentify the requested feature and what success looks like. "
                               "Change that feature early. Use the user's latest feedback to choose a different "
                               "construction when they rejected an earlier one. Compare the rendered result.")
@@ -353,6 +411,9 @@ class LeanAgent:
         reason = "round limit reached"
         rounds = 0
         last_focus = ""
+        new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
+        review_pending = new_sol_build and self._recovery is not None
+        design_review = ""
         while rounds < self._max_rounds:
             if self._deadline is not None and time.monotonic() >= self._deadline:
                 reason = "time limit reached"
@@ -365,18 +426,21 @@ class LeanAgent:
             if target == last_focus and not joint:
                 target = ""
             last_focus = target
-            request = self._request(rounds + 1, target)
+            compact = bool((target or design_review) and new_sol_build)
+            system = PIP_PATCH_SYSTEM if compact else session.meta["system"]
+            request = self._request(rounds + 1, target, compact=compact, design_review=design_review)
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
                 allowance = self._budget.output_allowance(
-                    estimate_tokens(request) + estimate_tokens(session.meta["system"]), self._max_tokens,
+                    estimate_tokens(request) + estimate_tokens(system), self._max_tokens,
                     carried_context=False, model=lead.model)
             except BudgetExhausted:
                 reason = "AI budget used up"
                 break
             sent = session.inflate(self._with_cache_point(request, len(state["brief"])))
-            tools = self._round_tools(target, rounds + 1)
-            reply = lead.send(session.meta["system"], tools,
+            tools = self._round_tools(target or design_review, rounds + 1)
+            design_review = ""
+            reply = lead.send(system, tools,
                               [{"role": "user", "content": sent}], max_tokens=allowance,
                               on_delta=lambda kind, text: self._emit(kind, {"text": text}))
             rounds += 1
@@ -405,6 +469,11 @@ class LeanAgent:
                                                {tool["name"] for tool in tools}, joint) if routing else
                            self._act(call.get("name"), call.get("input") or {}))
                 state["outcome"] = outcome.text
+                if (review_pending and rounds < self._max_rounds and not outcome.failed and state["views"]
+                        and call.get("name") in {"build", "patch"} and (session.meta.get("built") or {}).get("ok")):
+                    review_pending = False
+                    design_review = self._review_shape(rounds)
+                    session.meta["design_review"] = {"revision": session.meta["revision"], "feedback": design_review}
                 if self._recovery:
                     self._recovery.record(call.get("name"), outcome.failed)
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,
@@ -418,7 +487,7 @@ class LeanAgent:
         if self._baseline is not None or (self._routing and self._routing.escalated):
             if reason in {"round limit reached", "AI budget used up"} and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
-                                             "summary": "The model passed the build checks."})
+                                             "summary": "The model passed the build checks."}, automatic_finish=True)
                 if final.finished:
                     stop = "round limit" if reason == "round limit reached" else "AI budget limit"
                     return close_run(session, self._toolbox, self._budget, self._emit, "published",
