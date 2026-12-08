@@ -413,3 +413,16 @@ def test_elements_checkout_keeps_buyer_email_before_the_first_payment_attempt(se
     run(uiMode='elements', shippingAddress=SHIPPING_CONTACT, customerEmail='buyer@example.com')
     assert create.call_args.kwargs['customer_email'] == 'buyer@example.com'
     assert 'buyer@example.com' not in str(track.call_args)
+
+
+@pytest.mark.parametrize('source', [None, 'original'])
+def test_order_draft_without_public_csv_snapshots_quoted_parts(setup, source):
+    from src.utils.pip_drafts import DRAFT_ERROR
+    storage, create, _ = setup
+    storage.return_value.update(status='failed', model_used_3d='pip-agent', validation_source_id=source,
+                                error_message=DRAFT_ERROR, parts_list_csv_url=None)
+    result = asyncio.run(checkout.create_checkout_session(checkout.CreateCheckoutSessionRequest(generationId='g'), {}))
+    assert result.session_id == 'cs'
+    assert create.call_args.kwargs['metadata']['partsListCsvUrl'] == 'https://example.com/snapshot.csv'
+    assert create.call_args.kwargs['line_items'][0]['price_data']['product_data']['name'] == 'Custom brick model'
+    assert '3001.dat,4,240' in checkout.generation_storage.store_order_parts_snapshot.await_args.args[2]

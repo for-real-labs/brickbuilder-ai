@@ -30,9 +30,9 @@ def email_payload(row):
     url = row['origin'].rstrip('/') + '/?' + urlencode({'id': row['generation_id'], 'exact': '1'})
     escaped_url = html.escape(url, quote=True)
     draft = row.get('unverified_draft', False)
-    headline = f'{title} draft needs validation' if draft else f'{title} is ready!'
+    headline = f'{title} draft is ready' if draft else f'{title} is ready!'
     description = (
-        'Your draft is ready to view. We found build issues that need to be validated before you can use building instructions or order parts.'
+        'Your draft failed some build checks. You can order its parts as-is, edit the model, or export it.'
         if draft else 'Your idea has turned into a brick model. Take a look and make it your own.'
     )
     preheader = description if draft else 'Your model is ready. Open it and bring your build to life.'

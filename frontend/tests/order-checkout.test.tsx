@@ -932,3 +932,12 @@ it('shows purchased orders only for missing parts and sends the selection throug
   await submitContact();
   expect(create.mock.lastCall?.[0]).toMatchObject({ selectedOrderIds: [8], missingPartsOnly: true, priceCents: 1200 });
 });
+
+it('offers checkout for the exact unverified parts and identifies them as-is', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    generation_id: 'g', status: 'failed', is_unverified_draft: true, ldr_content: '0 Draft',
+  } as never);
+  await renderOrder();
+  expect(container.querySelector('[aria-label="Order summary"]')?.textContent).toContain('ordering the parts as-is');
+  expect(container.querySelector<HTMLInputElement>('[name="firstName"]')?.disabled).toBe(false);
+});

@@ -328,6 +328,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
   const generationPrompt = generation?.prompt;
   const generationName = generation?.name;
   const generationLdr = generation?.ldr_content;
+  const unverifiedDraft = generation?.is_unverified_draft;
 
   // Get LDR content from navigation state, URL params, or localStorage
   useEffect(() => {
@@ -354,11 +355,11 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           setError(null);
           
           const generationData = providedGenerationId === generationId
-            ? { endpoint: generationEndpoint, prompt: generationPrompt, name: generationName, ldr_content: generationLdr }
+            ? { endpoint: generationEndpoint, prompt: generationPrompt, name: generationName, ldr_content: generationLdr, is_unverified_draft: unverifiedDraft }
             : await GetGenerationApiService.getGeneration(generationId, request.signal);
           if (disposed || request.signal.aborted) return;
           const { prompt } = generationData;
-          const ldr_content = isAllPartsAgentEndpoint(generationData.endpoint)
+          const ldr_content = isAllPartsAgentEndpoint(generationData.endpoint) && !generationData.is_unverified_draft
             ? await NovaToBricksApiService.instructions(generationId, request.signal)
             : generationData.ldr_content;
           
@@ -466,7 +467,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
       request.abort();
       window.clearTimeout(timeout);
     };
-  }, [generationId, providedGenerationId, generationEndpoint, generationPrompt, generationName, generationLdr, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
+  }, [generationId, providedGenerationId, generationEndpoint, generationPrompt, generationName, generationLdr, unverifiedDraft, navigationLdr, navigationModelName, navigationMpd, loadAttempt]);
 
   // Parse MPD structure once when content loads (fast - just finds indices)
   const parsedMpd = useMemo(() => mpdContent ? getMpdPartDefinitions(mpdContent) : null, [mpdContent]);

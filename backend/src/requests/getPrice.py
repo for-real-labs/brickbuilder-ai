@@ -13,6 +13,7 @@ from ..utils.imported_kit import estimated_inventory, imported_inventory
 from ..utils.order_inventory import purchased_inventory
 from ..utils import auth
 from ..utils.generation_storage import generation_storage
+from ..utils.pip_drafts import can_read_draft, is_model_draft, read_draft_model
 from ..utils.parts_catalog import PartsUnavailable, normalize_part_id, parts_csv_inventory
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.supplier_catalog import get_supplier_catalog
@@ -114,7 +115,12 @@ def calculate_price(inventory, catalog=None) -> tuple[float, list[PartPriceDetai
     return float(price), details, float(weight)
 
 
-async def load_imported_inventory(storage, generation) -> dict:
+async def load_model_inventory(storage, generation) -> dict:
+    if is_model_draft(generation):
+        model = await read_draft_model(storage, generation)
+        if not model:
+            raise HTTPException(409, 'This draft has no saved parts to price.')
+        return imported_inventory(model)
     url = generation.get('ldr_url')
     if not url or generation.get('status') != 'completed':
         raise HTTPException(409, 'Your imported model is not ready to price.')
@@ -158,7 +164,7 @@ async def local_order_quote(request: LocalOrderQuoteRequest) -> GetPriceResponse
 
 async def fetch_hosted_local_quote(request: GetPriceRequest, generation: dict) -> GetPriceResponse:
     try:
-        inventory = await load_imported_inventory(generation_storage, generation)
+        inventory = await load_model_inventory(generation_storage, generation)
         payload = {**request.model_dump(exclude={"compare_owned", "missing_only", "selected_order_ids"}), "parts": [
             {"part_id": part, "color": color, "quantity": quantity}
             for (part, color), quantity in inventory.items()
@@ -180,7 +186,7 @@ async def price_imported_kit(request, generation, auth_info):
     conversion_credits = None
     inventory = {}
     try:
-        inventory = await load_imported_inventory(generation_storage, generation)
+        inventory = await load_model_inventory(generation_storage, generation)
         inventory = {part: count * request.quantity for part, count in inventory.items()}
         total, breakdown, weight = calculate_price(inventory, catalog)
     except (PartsUnavailable, ValueError):
@@ -207,6 +213,9 @@ async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResp
         generation = await generation_storage.get_generation(request.generation_id)
         if not generation:
             raise HTTPException(404, "Generation not found")
+        draft = is_model_draft(generation)
+        if draft and not can_read_draft(generation, auth_info):
+            raise HTTPException(404, "Generation not found")
         if auth.LOCAL_DB_ENABLED:
             try:
                 return await fetch_hosted_local_quote(request, generation)
@@ -218,6 +227,12 @@ async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResp
                     conversion_credits=IMPORT_CONVERSION_CREDITS)
         if generation.get('endpoint') in IMPORTED_MODEL_ENDPOINTS:
             return await price_imported_kit(request, generation, auth_info)
+        if draft:
+            try:
+                inventory = await load_model_inventory(generation_storage, generation)
+                return await quote_inventory(request, inventory, auth_info)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
         url = generation.get("parts_list_csv_url")
         if not url:
             raise HTTPException(400, "Parts list CSV not found")

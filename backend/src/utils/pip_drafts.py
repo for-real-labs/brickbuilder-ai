@@ -1,4 +1,4 @@
-"""Read the model from Pip's private archive of a rejected build."""
+"""Read saved build drafts and track Pip validation attempts."""
 
 import asyncio
 import io
@@ -7,6 +7,7 @@ from collections import Counter
 import logging
 import zipfile
 
+from .authorization import owns_generation
 from .building_agents import PIP_AGENTS
 from .database import execute_query
 
@@ -15,6 +16,8 @@ DRAFT_MODEL = "model.ldr"
 MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
                "Download the unverified draft and its failed checks.")
+
+NOVA_DRAFT_ERROR = "Instruction verification failed. Download the unverified draft and its failed checks."
 
 VALIDATION_FAILED = "Validation failed. The BrickBuilder AI team will review this model within 24 hours."
 VALIDATION_MESSAGES = {
@@ -107,6 +110,18 @@ def is_pip_draft(generation: dict) -> bool:
             and (generation.get("error_message") == DRAFT_ERROR or bool(generation.get("validation_source_id"))))
 
 
+def is_model_draft(row: dict) -> bool:
+    return is_pip_draft(row) or (
+        row.get("endpoint") == "novaToBricks" and row.get("status") == "failed"
+        and row.get("error_message") in (DRAFT_ERROR, NOVA_DRAFT_ERROR)
+    )
+
+
+def can_read_draft(row: dict, auth_info: dict) -> bool:
+    # Pip geometry is shared by link. Other agents' draft archives are owner-only.
+    return is_pip_draft(row) or (is_model_draft(row) and owns_generation(row, auth_info))
+
+
 def _read_model(archive: bytes) -> str | None:
     with zipfile.ZipFile(io.BytesIO(archive)) as draft:
         model = draft.getinfo(DRAFT_MODEL)
@@ -139,11 +154,11 @@ async def draft_archive(storage, row: dict) -> bytes:
     raise ValueError("Invalid validation source chain")
 
 
-async def read_pip_draft(storage, row: dict) -> str | None:
+async def read_draft_model(storage, row: dict) -> str | None:
     """Extract display geometry from a saved draft archive."""
     try:
         archive = await draft_archive(storage, row)
         return await asyncio.to_thread(_read_model, archive)
     except Exception:
-        logger.warning("Could not read Pip draft for %s", row["id"], exc_info=True)
+        logger.warning("Could not read draft for %s", row["id"], exc_info=True)
         return None

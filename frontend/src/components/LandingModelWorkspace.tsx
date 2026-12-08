@@ -1,3 +1,4 @@
+import { allPartsAgentEndpoint } from '../utils/buildingAgents';
 import { isImportedModel } from '../utils/agentGeneration';
 import { ValidateDraft } from './ValidateDraft';
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -66,6 +67,8 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
   const generation = model?.generation;
   const generationId = generation?.generation_id;
   const unverified = Boolean(generation?.is_unverified_draft);
+  const pipDraft = unverified && (generation?.endpoint === 'pipModelCall'
+    || (generation?.building_agent && allPartsAgentEndpoint(generation.building_agent) === 'pipModelCall'));
   const sharedDraft = Boolean(generation?.is_shared_draft);
   const modelName = generation?.name || generation?.prompt || (sharedDraft ? 'Shared draft' : 'My model');
   const transfer = useLocalModelTransfer(generationId);
@@ -91,7 +94,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
   const backButton = useRef<HTMLButtonElement>(null);
   const focusMobileBack = useCallback((button: HTMLButtonElement | null) => button?.focus({ preventScroll: true }), []);
   const collapseRef = useRef<(source: ViewerCollapseSource) => void>(() => {});
-  const showingInstructions = !unverified && !editFocused && featureAccess === 'allowed' && !pendingEdit && generationId === requestedInstructionsId;
+  const showingInstructions = !editFocused && featureAccess === 'allowed' && !pendingEdit && generationId === requestedInstructionsId;
   const loadingInstructions = !model && loadingModelLink && Boolean(requestedInstructionsId) && featureAccess === 'allowed';
   const [linkAttempt, setLinkAttempt] = useState(0);
   const [linkTimedOut, setLinkTimedOut] = useState(false);
@@ -141,12 +144,12 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     setInstructionUrl(step);
   }, [generationId, showingInstructions, setInstructionUrl]);
   useEffect(() => {
-    if (!unverified && generation && requestedInstructionsId === generation.generation_id && featureAccess !== 'allowed'
+    if (generation && requestedInstructionsId === generation.generation_id && featureAccess !== 'allowed'
       && featureAccess !== 'loading' && promptedInstructions.current !== generation.generation_id) {
       promptedInstructions.current = generation.generation_id;
       requireFeature('instructions', 'instructions_link', generation.generation_id);
     }
-  }, [generation?.generation_id, requestedInstructionsId, featureAccess, requireFeature, unverified]);
+  }, [generation?.generation_id, requestedInstructionsId, featureAccess, requireFeature]);
   useEffect(() => {
     if (!expanded) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -193,7 +196,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
       element.removeEventListener('wheel', preventPageScroll);
     };
   }, [generation?.generation_id]);
-  const orderable = !unverified && (isImportedModel(generation?.endpoint) ? Boolean(onConvertKit) : generation?.orderable !== false);
+  const orderable = isImportedModel(generation?.endpoint) ? Boolean(onConvertKit) : generation?.orderable !== false;
   useEffect(() => {
     if (unverified || !generation || readyId !== generation.generation_id || busy) return;
     let cancelled = false;
@@ -221,7 +224,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
     setLinkAttempt(attempt => attempt + 1);
     onRetryModelLink?.(requestedInstructionsId);
   };
-  const validation = unverified && generation && !busy && !pendingEdit && <div className="mt-2" role="group" aria-label="Draft validation">
+  const validation = pipDraft && generation && !busy && !pendingEdit && <div className="mt-2" role="group" aria-label="Draft validation">
     <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
       status={generation.validation_status} creditsReturned={generation.validation_credits_returned} />
   </div>;
@@ -313,7 +316,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
       {generation.vehicle_instructions_checked && !transfer.local && !unverified && !pendingEdit && !busy && !expanded &&
           <p className="landing-vehicle-checks">Assembly checks passed · Instruction steps connected</p>}
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
-          {!unverified && !showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
+          {!showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
             aria-controls={stageId} onClick={() => {
               if (!requireFeature('instructions', 'viewer_footer', generation.generation_id)) return;
               posthog.capture('landing_model_instructions_clicked', {
@@ -327,7 +330,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
               setInstructionUrl(lastStep?.id === generation.generation_id ? lastStep.step : undefined);
             }}>
             <BookOpen size={16} aria-hidden="true" />
-            <span>Show instructions</span>
+            <span>{unverified ? 'Show draft steps' : 'Show instructions'}</span>
             {featureAccess !== 'allowed' && <PaidFeatureLock />}
           </button>}
           {!unverified && transfer.local && !showingInstructions && <button type="button" className="landing-action-button"

@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from .generation_budget import BUDGET_ERROR, PROVIDER_BILLING_ERROR, current_generation_usage
+from .pip_drafts import NOVA_DRAFT_ERROR
 from .prompt_parts_limit import PARTS_BUDGET_GUIDANCE
 
 logger = logging.getLogger(__name__)
@@ -341,7 +342,7 @@ class NovaService:
                 except ValueError:
                     pass
                 else:
-                    raise NovaDraftError('Instruction verification failed. Download the unverified draft and its failed checks.', draft.archive)
+                    raise NovaDraftError(NOVA_DRAFT_ERROR, draft.archive)
                 raise ValueError('Nova finished this turn without publishing a model. The session and source files have been retained.')
             if any(m.get('_error') and m.get('id', 0) > max((item.get('id', 0) for item in before.get('messages', [])), default=0) for m in after.get('messages', [])):
                 raise ValueError('Nova reported an error after publication. Its session is retained for continuation.')
@@ -368,7 +369,7 @@ class NovaService:
                     archive.writestr('model.ldr', result.ldr)
                     archive.writestr('parts.csv', generate_parts_list_csv(result.ldr.split('\n0 FILE ', 1)[0]))
                     archive.writestr('verification.json', json.dumps(dict(exc.report, passed=False)))
-                raise NovaDraftError('Instruction verification failed. Download the unverified draft and its failed checks.', buffer.getvalue()) from exc
+                raise NovaDraftError(NOVA_DRAFT_ERROR, buffer.getvalue()) from exc
             return replace(result, instructions=instructions)
         except BaseException:
             # Includes timeout and user cancellation. Never cancel someone else's turn

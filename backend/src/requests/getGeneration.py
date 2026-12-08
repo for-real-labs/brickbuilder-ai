@@ -4,7 +4,7 @@ from typing import Dict, Literal, Optional
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
-from ..utils.pip_drafts import (VALIDATION_FAILED, draft_credit_refunded, is_pip_draft, read_pip_draft,
+from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.authorization import owns_generation, require_generation_access
@@ -85,13 +85,16 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         # Get the generation record
         generation = await (generation_storage.get_generation(request.generation_id, include_deleted=True)
                             if instruction_access else generation_storage.get_generation(request.generation_id))
-        if not generation:
+        if not generation or (generation.get("deleted_at") and not instruction_access):
             raise HTTPException(status_code=404, detail=f"Generation {request.generation_id} not found")
 
         status = generation.get("status", "started")
         pip_draft = is_pip_draft(generation)
-        draft_content = await read_pip_draft(generation_storage, generation) if pip_draft and not generation.get("deleted_at") else None
-        attempt = await validation_attempt(generation_storage, generation) if draft_content else None
+        draft_content = None
+        readable_draft = can_read_draft(generation, auth_info)
+        if readable_draft or (instruction_access and is_model_draft(generation)):
+            draft_content = await read_draft_model(generation_storage, generation)
+        attempt = await validation_attempt(generation_storage, generation) if pip_draft and draft_content else None
         attempt_status = validation_status(attempt) if attempt else None
         if status != "completed" and not owns_generation(generation, auth_info):
             if draft_content:
@@ -103,7 +106,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
                     building_agent=in_process_agent(generation.get("model_used_3d")),
                     mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
                     ldr_content=draft_content,
-                    orderable=False,
+                    orderable=readable_draft and not generation.get("deleted_at"),
                     is_unverified_draft=True,
                     is_shared_draft=True,
                     validation_status=attempt_status,
@@ -139,7 +142,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
             building_agent=in_process_agent(generation.get("model_used_3d")),
-            orderable=status != "failed" and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS,
+            orderable=not generation.get("deleted_at") and (bool(draft_content) or (
+                status == "completed" and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS)),
             is_unverified_draft=bool(draft_content),
             ldr_content=draft_content,
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
@@ -161,7 +165,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             validation_source_id=generation.get("validation_source_id"),
             validation_status=attempt_status,
             error_message=VALIDATION_FAILED if generation.get("validation_source_id") and status == "failed" else error_message,
-            mpd_url=mpd_url,
+            mpd_url=None if draft_content else mpd_url,
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )
 

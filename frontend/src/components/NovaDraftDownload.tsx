@@ -25,7 +25,7 @@ export function NovaDraftDownload({ generationId }: { generationId: string }) {
     }
   }
   return <div className="mt-3 min-w-0">
-    <p className="text-xs text-slate-600">Unverified draft with model, parts list and failed checks. Repair is required before instructions or ordering.</p>
+    <p className="text-xs text-slate-600">The download includes your model, its parts list, and the checks that failed.</p>
     <button type="button" disabled={busy} onClick={download}
       className="mt-2 min-h-11 w-full rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
       {busy ? 'Downloading…' : 'Download draft and failed checks'}

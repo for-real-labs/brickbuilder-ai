@@ -32,11 +32,11 @@ export function PipDraftNotice({ id, creditsReturned, validationStatus, validati
     onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}>
     <h2 id={title} className="flex items-start gap-2 text-lg font-semibold text-slate-900">
       <AlertTriangle aria-hidden="true" className="mt-1 size-5 shrink-0 text-red-600" />
-      Pip had trouble constructing your model.
+      This build has unverified connections.
     </h2>
     <p id={description} className="mt-3 text-sm leading-relaxed text-slate-600">
       This model failed some checks. {creditsReturned && !validationStatus && 'Your credits have been returned. '}
-      You can keep the model for editing and exporting or restore to a previous edit.
+      You can order the parts as-is, edit the model, or export it.
     </p>
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
       {validationStatus && <ValidateDraft id={id} status={validationStatus} creditsReturned={validationCreditsReturned} />}

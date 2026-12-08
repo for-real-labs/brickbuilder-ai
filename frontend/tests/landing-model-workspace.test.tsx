@@ -1773,7 +1773,7 @@ it('opens a failed Pip revision with a dismissible refund notice and restores it
     expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('draft geometry');
     const notice = container.querySelector<HTMLDialogElement>('.pip-draft-notice')!;
     expect(notice.open).toBe(true);
-    expect(notice.textContent).toContain('Pip had trouble constructing your model.');
+    expect(notice.textContent).toContain('This build has unverified connections.');
     expect(notice.textContent).toContain('Your credits have been returned.');
     await click('Close');
     expect(notice.open).toBe(false);
@@ -1789,7 +1789,7 @@ it('opens a failed Pip revision with a dismissible refund notice and restores it
     expect([...container.querySelectorAll('button')].filter(button => button.textContent === 'Validate')).toHaveLength(1);
     expect(container.textContent).not.toContain('Show instructions');
     expect(container.textContent).not.toContain('Post to Community');
-    expect(container.textContent).not.toContain('Order my kit');
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Order my kit"]')?.disabled).toBe(false);
 
     await click('Previous edits');
     const viewDraft = container.querySelector<HTMLButtonElement>('button[aria-label="View version 2"]')!;
@@ -1809,7 +1809,7 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
   query.value = 'id=shared-draft&exact=1';
   const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
     ...generation('shared-draft', 'pipModelCall'), status: 'failed', name: null, prompt: null, is_unverified_draft: true,
-    is_shared_draft: true, orderable: false, ldr_content: 'draft ldr', mpd_url: null,
+    is_shared_draft: true, orderable: true, ldr_content: 'draft ldr', mpd_url: null,
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
   const validateDraft = vi.spyOn(NovaToBricksApiService, 'validateDraft').mockRejectedValue(new Error('Sign in to generate.'));
@@ -1834,7 +1834,7 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     expect(container.querySelector('[aria-label="Build dialogue"]')).not.toBeNull();
     expect(input().getAttribute('aria-label')).toBe('Describe changes to your model');
     expect(container.textContent).not.toContain('Previous edits');
-    expect(container.textContent).not.toContain('Order my kit');
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Order my kit"]')?.disabled).toBe(false);
   } finally {
     get.mockRestore();
     convert.mockRestore();
@@ -1846,7 +1846,7 @@ it.each([true, false])('shows the same review status to the requester and shared
   query.value = 'id=attempted-draft&exact=1';
   const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
     ...generation('attempted-draft', 'pipModelCall'), status: 'failed', is_unverified_draft: true,
-    is_shared_draft: shared, orderable: false, validation_status: 'failed',
+    is_shared_draft: shared, orderable: true, validation_status: 'failed',
     validation_credits_returned: !shared, ldr_content: 'last draft ldr', mpd_url: '/older-verified.mpd',
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'last draft geometry' } as never);
@@ -1861,6 +1861,7 @@ it.each([true, false])('shows the same review status to the requester and shared
     expect(validation.textContent?.includes('Your validation credits were refunded.')).toBe(!shared);
     expect(validation.querySelector('button')).toBeNull();
     expect(container.querySelector('.pip-draft-notice')?.textContent ?? '').not.toContain('Validate');
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Order my kit"]')?.disabled).toBe(false);
     expect(input().disabled).toBe(false);
     type('Add a window');
     await submit();

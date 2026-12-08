@@ -728,3 +728,20 @@ it('opens a printed local model link at the requested step and asks for the orig
     expect(container.querySelector('.booklet-export-button')).not.toBeNull();
   } finally { act(() => root.unmount()); container.remove(); localStorage.clear(); }
 });
+
+it('reads the selected draft steps for a kit instruction link', async () => {
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...landingModel('draft').generation, status: 'failed', is_unverified_draft: true, ldr_content: chimneyInstructions,
+  });
+  const published = vi.spyOn(NovaToBricksApiService, 'instructions');
+  const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={['/instructions?id=draft']}><InstructionsPage /></MemoryRouter>));
+    expect(published).not.toHaveBeenCalled();
+    expect(convert.mock.calls[0][0]).toBe(chimneyInstructions);
+    expect(container.querySelector('[data-testid="instructions-viewer"]')).not.toBeNull();
+  } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
