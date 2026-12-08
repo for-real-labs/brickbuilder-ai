@@ -1,24 +1,44 @@
-"""Historical OMR control and normal retrieval of the catalog-only hardtop."""
+"""Production vehicle lookup and isolated physical regressions against historical examples."""
 import json
-import os
 import re
 from collections import Counter, defaultdict
 from dataclasses import replace
-from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import EXAMPLES, MUSTANG, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import VehicleExample, find_vehicle, load_vehicle
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pip-mustang"
+MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang",), 1381, catalog="Brickwith")
+BUGGY = VehicleExample("1096-1", "Race Buggy", ("dune buggy",), 19, catalog="Brickwith")
+BLUE_RACER = VehicleExample("4309-1", "Blue Racer", (), 31, catalog="Brickwith")
+MIDNIGHT = VehicleExample("8149-1", "Midnight Streak", (), 42, catalog="Brickwith")
 PROMPTS = ("red convertible Mustang", "make me a red 1967 Ford Mustang convertible",
            "blue 1967 Mustang convertible with white stripes")
+
+
+@pytest.fixture
+def vehicle_fixtures(monkeypatch):
+    from fable_agent import vehicle_edit
+    from fable_agent.examples import full_vehicle, vehicle_accessories, vehicle_workshop
+
+    cars = FIXTURE.parent / "pip-car-regressions"
+    monkeypatch.setattr(full_vehicle, "VEHICLES", cars)
+    monkeypatch.setattr(vehicle_accessories, "VEHICLES", cars)
+    monkeypatch.setattr(vehicle_edit, "VEHICLES", cars)
+    monkeypatch.setattr(vehicle_workshop, "VEHICLES", FIXTURE)
+    caches = (full_vehicle.load_vehicle, vehicle_accessories._catalog, vehicle_workshop.workshop)
+    for cache in caches:
+        cache.cache_clear()
+    yield
+    for cache in caches:
+        cache.cache_clear()
 
 
 def physical_rows(mpd):
@@ -78,21 +98,18 @@ def test_replay_saved_experiment_from_full_nested_donor(monkeypatch):
 
 
 def test_lookup_and_actual_source_honor_request_and_limits():
-    assert all(find_vehicle(prompt, None) == EXAMPLES[0] for prompt in PROMPTS)
-    assert MUSTANG.catalog == "Brickwith"
-    assert find_vehicle("blue 10265-1", MUSTANG.pieces) == MUSTANG
-    assert find_vehicle("red convertible Mustang", MUSTANG.pieces - 1) is None
-    assert find_vehicle("red 2020 Mustang", None) is None
-    assert find_vehicle("a P-51 Mustang fighter", None) is None
-    assert find_vehicle("a garage with a Mustang", None) is None
+    assert all(find_vehicle(prompt, None) is None for prompt in PROMPTS)
+    assert find_vehicle("blue 10265-1", None) is None
+    assert find_vehicle("a yellow VW Beetle", 100) is None
+    assert find_vehicle("a garage with a VW Beetle", None) is None
     beetle = find_vehicle("a yellow VW Beetle", None)
     assert len(load_vehicle(beetle).rows) == beetle.pieces
     assert "Part limit" not in build_request("car", has_reference=False, max_parts=None)
     assert "70 parts" in build_request("car", has_reference=False, max_parts=70)
 
 
-def test_edits_use_original_ids_and_descendants():
-    donor = load_vehicle(EXAMPLES[0])
+def test_edits_use_original_ids_and_descendants(vehicle_fixtures):
+    donor = load_vehicle(MUSTANG)
     palette = SimpleNamespace(colors=lambda: {1, 4})
     base = {"reason": "Paint the body blue", "colors": {"272": 1}, "remove_sections": [], "remove_ids": []}
     build, counts = donor.edit(base, palette, None)
@@ -107,7 +124,7 @@ def test_edits_use_original_ids_and_descendants():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_complete_catalog_hardtop_replays_as_registered():
+def test_complete_catalog_hardtop_replays_as_registered(vehicle_fixtures):
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_workshop import workshop
     from fable_agent.vehicle_models import MODELS
@@ -133,14 +150,14 @@ def test_complete_catalog_hardtop_replays_as_registered():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_current_revision_edit_and_stocked_body_colors():
+def test_current_revision_edit_and_stocked_body_colors(vehicle_fixtures):
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_workshop import apply_workshop_plan, match_revision, section_removal_query, workshop
     from src.utils.supplier_catalog import get_supplier_catalog
 
     assert not section_removal_query("remove the rear seat and install a roll bar")
     assert section_removal_query("make it a two seater and remove the raised hood scoop")
-    donor = load_vehicle(EXAMPLES[0])
+    donor = load_vehicle(MUSTANG)
     rules = workshop(donor.example.set_id)
     bench = Workbench.open(dict(pip_recovery=True, vehicle="road", max_parts=5000, software_rendering=True))
     mount = next(iter(rules["required_mounts"].values()))
@@ -176,47 +193,37 @@ def test_current_revision_edit_and_stocked_body_colors():
     assert edited.guide.matches(edited.placements) and len(edited.guide.operations) < len(blue.guide.operations)
 
 
-@pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
-@pytest.mark.parametrize("prompt", PROMPTS)
-def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(prompt):
-    from src.requests.fableToBricks import _run
-    from src.utils.build_design_guidance import guided_build_prompt
-    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
-    from src.utils.pip_source_model import read_source_build
-    from src.utils.supplier_catalog import get_supplier_catalog
-    calls = []
-    def event(kind, data):
-        if kind in ("turn", "example_query"):
-            calls.append(data["usage"])
-    result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
-                  os.environ["OPENAI_API_KEY"], event, examples=True, example_query=prompt,
-                  pip_run=True, image_example_query=True)
-    assert 0 < sum(Decimal(c["estimated_cost_usd"]) for c in calls) <= Decimal(".40")
-    assert result.vehicle_edit["source"] == "Brickwith hardtop"
-    assert result.vehicle_edit["set"] == MUSTANG.set_id and result.vehicle_edit["source_parts"] == MUSTANG.pieces
-    assert "roof" in result.vehicle_edit["plan"]["remove_sections"]
-    build = read_source_build(result.ldraw, 5000)
-    assert build.guide and len(build.placements) > 1250
-    get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))
+def test_experiment_sources_are_absent_from_both_production_libraries():
+    from fable_agent.examples import LIBRARY, entries
+    from fable_agent.examples.full_vehicle import VEHICLES
+
+    exclusions = Path(__file__).resolve().parents[1] / "scripts/omr-excluded-examples.txt"
+    folders = set(exclusions.read_text().splitlines())
+    ids = {folder.split("-1", 1)[0] + "-1" for folder in folders}
+    assert len(ids) == 44
+    assert all(find_vehicle(f"Customize set {set_id}", None) is None for set_id in ids)
+    assert folders.isdisjoint(entry.set for entry in entries())
+    assert not any((LIBRARY / folder).exists() for folder in folders)
+    assert not any(p.name.split("-1", 1)[0] + "-1" in ids for p in VEHICLES.glob("*.mpd"))
+    assert find_vehicle("a dune buggy with a light bar", None) is None
+    assert find_vehicle("a Le Mans prototype", None) is None
 
 
-def test_complete_brickwith_fleet_retrieval_and_inventory():
-    from src.utils.supplier_catalog import get_supplier_catalog
+def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp_path):
+    import sqlite3
+    from scripts.build_fable_examples import records
 
-    cars = [e for e in EXAMPLES if e.catalog == "Brickwith"]
-    assert len({e.set_id for e in cars}) == 44
-    catalog = get_supplier_catalog()
-    for car in cars:
-        assert find_vehicle(f"Customize set {car.set_id.split('-')[0]}", car.pieces) == car
-        assert find_vehicle(f"Customize {car.title} {car.set_id}", car.pieces) == car
-        assert find_vehicle(f"Customize set {car.set_id}", car.pieces - 1) is None
-        source = load_vehicle(car)
-        assert len(source.rows) == car.pieces
-        catalog.validate(Counter((p.part, p.color) for p in source.rows))
-    assert find_vehicle("Reshape a Le Mans prototype for endurance racing", None).set_id == "7802-1"
-    assert find_vehicle("a dune buggy with a light bar", None).set_id == "1096-1"
-    assert find_vehicle("a Go-Kart", None) is None  # three catalog entries share that title
-    assert find_vehicle("a police car dealership", None) is None
+    data = tmp_path / "data"
+    models = data / "models-annotated"
+    models.mkdir(parents=True)
+    names = ("31027-1_Kart.mpd", "31027-1_Snow-Groomer.mpd", "10265-1.mpd")
+    with sqlite3.connect(data / "ldraw-info.db") as db:
+        for table in ("MODELS_DESCRIPTIONS_JEV", "SUBMODELS_DESCRIPTIONS_JEV"):
+            db.execute(f"CREATE TABLE {table}(full_description TEXT)")
+        for name in names:
+            (models / name).touch()
+            db.execute("INSERT INTO MODELS_DESCRIPTIONS_JEV VALUES (?)", (name + "|Model",))
+    assert set(records(tmp_path)) == {models / "31027-1_Snow-Groomer.mpd"}
 
 
 def test_structural_edit_intent_accepts_explicit_paint_only():
@@ -229,14 +236,14 @@ def test_structural_edit_intent_accepts_explicit_paint_only():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_fleet_fittings_use_real_donor_studs_and_stock_parts():
+def test_fleet_fittings_use_real_donor_studs_and_stock_parts(vehicle_fixtures):
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_accessories import workshop_options
     from src.utils.supplier_catalog import get_supplier_catalog
 
     bench = Workbench.open(dict(software_rendering=True))
     catalog = get_supplier_catalog()
-    for car in EXAMPLES[2:]:
+    for car in (BUGGY, MIDNIGHT, BLUE_RACER):
         source = load_vehicle(car)
         fittings = workshop_options(source, bench)
         assert fittings, car.set_id
@@ -250,13 +257,13 @@ def test_fleet_fittings_use_real_donor_studs_and_stock_parts():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_centered_wing_and_raked_body_clearance():
+def test_centered_wing_and_raked_body_clearance(vehicle_fixtures):
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_accessories import workshop_options
     from fable_agent.kit import Build
 
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
-    source = load_vehicle(find_vehicle("8149-1", None))
+    source = load_vehicle(MIDNIGHT)
     fit = next(f for f in workshop_options(source, bench).values() if f.jumper)
     plan = dict(reason="Centered race wing", colors={}, remove_sections=[], remove_ids=[], add=[])
     build, _ = source.edit(fit.apply(source, plan), bench.library, None)
@@ -264,7 +271,7 @@ def test_centered_wing_and_raked_body_clearance():
     assert abs(build.placements[-1].position[0]) < .01
     assert bench.checker.check(build).ok
 
-    source = load_vehicle(find_vehicle("4309-1", None))
+    source = load_vehicle(BLUE_RACER)
     raked = Build(source.rows)
     good = bench.checker.check(raked)
     bench.checker.check_chassis_clearance(raked, good)
@@ -279,12 +286,12 @@ def test_centered_wing_and_raked_body_clearance():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_freeform_slope_feedback_measures_underside_from_part_origin():
+def test_freeform_slope_feedback_measures_underside_from_part_origin(vehicle_fixtures):
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_accessories import seating_feedback
     from fable_agent.kit import IDENTITY
 
-    source = load_vehicle(find_vehicle("dune buggy", None))
+    source = load_vehicle(BUGGY)
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
     slope = dict(part="15068", c=14, xyz=[0, -32, 40], mat=IDENTITY)
     plan = dict(reason="Lower the rear body", colors={}, remove_ids=[15, 16, 18], remove_sections=[], add=[slope])
@@ -297,7 +304,8 @@ def test_freeform_slope_feedback_measures_underside_from_part_origin():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_last_physical_correction_gets_a_separate_visual_review(tmp_path):
+def test_last_physical_correction_gets_a_separate_visual_review(tmp_path, vehicle_fixtures, monkeypatch):
+    monkeypatch.setattr("fable_agent.examples.full_vehicle.EXAMPLES", (BUGGY,))
     from fable_agent.app import Options, Workbench, start_build
     from fable_agent.pip_routing import SOL
     from fable_agent_support import FakeClient, FakeRenderer, reply

@@ -1,0 +1,267 @@
+{
+  "1096-1": {
+    "sha256": "90cf2e50ce850f372e7cb91e2bf8716102fbc4f974c3d10fc005c151149821d3",
+    "options": [
+      {
+        "kind": "race wing",
+        "support": 15,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      },
+      {
+        "kind": "race wing",
+        "support": 14,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "warning light bar",
+        "support": 15,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      },
+      {
+        "kind": "warning light bar",
+        "support": 14,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "vented intake",
+        "support": 15,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      },
+      {
+        "kind": "vented intake",
+        "support": 14,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "equipment box",
+        "support": 15,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      },
+      {
+        "kind": "equipment box",
+        "support": 14,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "race wing",
+        "support": 14,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b",
+        "jumper": 10
+      }
+    ]
+  },
+  "8149-1": {
+    "sha256": "7d056d31cf0c05746d91d7f7c646e2ca0a578546178c9237d230fda64d39cbb5",
+    "options": [
+      {
+        "kind": "race wing",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "race wing",
+        "support": 40,
+        "stud": [
+          30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "warning light bar",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "warning light bar",
+        "support": 40,
+        "stud": [
+          30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "vented intake",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "vented intake",
+        "support": 34,
+        "stud": [
+          30.0,
+          0.0,
+          10.0
+        ],
+        "yaw": 90
+      },
+      {
+        "kind": "equipment box",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      },
+      {
+        "kind": "equipment box",
+        "support": 34,
+        "stud": [
+          30.0,
+          0.0,
+          10.0
+        ],
+        "yaw": 90
+      },
+      {
+        "kind": "race wing",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710",
+        "jumper": 10
+      }
+    ]
+  },
+  "4309-1": {
+    "sha256": "8a5fb2da79cc14d58f6a055867d51e627402832e6b5d52c55d5cebde493e5872",
+    "options": [
+      {
+        "kind": "race wing",
+        "support": 28,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "warning light bar",
+        "support": 28,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "vented intake",
+        "support": 28,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "equipment box",
+        "support": 28,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b"
+      },
+      {
+        "kind": "race wing",
+        "support": 28,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3023b",
+        "jumper": 10
+      }
+    ]
+  }
+}

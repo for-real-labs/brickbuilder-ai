@@ -1,7 +1,6 @@
 """Look up complete OMR vehicle examples and edit their original physical placements."""
 from __future__ import annotations
 
-import json
 import os.path
 import re
 from collections import Counter
@@ -29,26 +28,13 @@ class VehicleExample:
     catalog: str | None = None
 
 
-MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
-                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
 def _words(value):
     return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
 
-def _fleet():
-    examples = []
-    for row in json.loads((VEHICLES / "cars.json").read_text()):
-        title = row["title"]
-        aliases = tuple(_words(a) for a in [title, *row.get("aliases", [])])
-        examples.append(VehicleExample(row["set_id"], title, aliases, row["pieces"], catalog="Brickwith"))
-    return tuple(examples)
-
-
 EXAMPLES = (
-    MUSTANG,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
                    exclusions=("new beetle",)),
-    *_fleet(),
 )
 
 

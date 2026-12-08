@@ -19,6 +19,7 @@ ldr-viewer/
 
 # Test and development files
 tests/fixtures/pip-mustang/
+tests/fixtures/pip-car-regressions/
 test_payload.json
 car_base64.txt
 *_model.mpd

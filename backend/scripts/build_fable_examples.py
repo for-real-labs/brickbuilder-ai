@@ -49,7 +49,9 @@ def records(source: Path) -> dict[Path, list[tuple[str | None, str]]]:
             found[models / name].append((section.strip(), description.strip()))
     for path in sorted((source / "examples").rglob("*.mpd")):
         found[path].append(("*", ""))  # an atlas file: every section, described by its own title
-    return {path: wanted for path, wanted in found.items() if path.is_file()}
+    excluded = set(Path(__file__).with_name("omr-excluded-examples.txt").read_text().splitlines())
+    return {path: wanted for path, wanted in found.items()
+            if path.is_file() and (path.parent != models or slug(path.stem) not in excluded)}
 
 
 def _open() -> SetImporter:

@@ -2131,71 +2131,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `10264-1/10264-truck29-ldr.py` | 10264-1.mpd | Jaco van der Molen [Jaco van der Molen] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
 | `10264-1/10264-truck34-ldr.py` | 10264-1.mpd | Jaco van der Molen [Jaco van der Molen] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `10264-1/10264-truck37-ldr.py` | 10264-1.mpd | Jaco van der Molen [Jaco van der Molen] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
-| `10265-1/10265-ford-mustang-1967-auxiliary-units-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 16 of 16 |
-| `10265-1/10265-ford-mustang-1967-backlight-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1/10265-ford-mustang-1967-battery-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 11 of 11 |
-| `10265-1/10265-ford-mustang-1967-bonnet-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 61 of 61 |
-| `10265-1/10265-ford-mustang-1967-bottom-group-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 53 of 53 |
-| `10265-1/10265-ford-mustang-1967-bumper-front-left-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
-| `10265-1/10265-ford-mustang-1967-bumper-front-right-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
-| `10265-1/10265-ford-mustang-1967-center-console-gearshift-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 10 of 10 |
-| `10265-1/10265-ford-mustang-1967-cowl-hood-air-intake-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 17 of 17 |
-| `10265-1/10265-ford-mustang-1967-engine-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 25 of 25 |
-| `10265-1/10265-ford-mustang-1967-front-axle-upside-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 15 of 15 |
-| `10265-1/10265-ford-mustang-1967-front-axle-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 24 of 24 |
-| `10265-1/10265-ford-mustang-1967-front-fender-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1/10265-ford-mustang-1967-front-spoiler-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 53 of 53 |
-| `10265-1/10265-ford-mustang-1967-nitrous-oxide-injection-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
-| `10265-1/10265-ford-mustang-1967-radiator-grill-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
-| `10265-1/10265-ford-mustang-1967-radiator-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
-| `10265-1/10265-ford-mustang-1967-radio-console-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
-| `10265-1/10265-ford-mustang-1967-rear-axle-adjustment-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
-| `10265-1/10265-ford-mustang-1967-rear-axle-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 53 of 53 |
-| `10265-1/10265-ford-mustang-1967-rear-bumper-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 31 of 31 |
-| `10265-1/10265-ford-mustang-1967-rear-fender-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1/10265-ford-mustang-1967-rear-holder-inner-fender-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 12 of 12 |
-| `10265-1/10265-ford-mustang-1967-roof-truss-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
-| `10265-1/10265-ford-mustang-1967-seat-rear-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 11 of 11 |
-| `10265-1/10265-ford-mustang-1967-seats-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 52 of 52 |
-| `10265-1/10265-ford-mustang-1967-sill-panel-door-left-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 93 of 93 |
-| `10265-1/10265-ford-mustang-1967-sill-panel-door-right-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 94 of 94 |
-| `10265-1/10265-ford-mustang-1967-stabilizer-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1/10265-ford-mustang-1967-steering-column-and-dashboard-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 43 of 43 |
-| `10265-1/10265-ford-mustang-1967-tank-cap-rear-sheet-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 16 of 16 |
-| `10265-1/10265-ford-mustang-1967-trunk-lid-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 17 of 17 |
-| `10265-1/10265-ford-mustang-1967-valve-cover-with-oil-cap-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
-| `10265-1/10265-ford-mustang-1967-valve-cover-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
-| `10265-1/10265-ford-mustang-1967-water-tank-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1/10265-ford-mustang-1967-windshield-ldr.py` | 10265-1.mpd | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
-| `10265-1-b-model/10265-auxiliary-units-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 16 of 16 |
-| `10265-1-b-model/10265-bonnet-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 44 of 44 |
-| `10265-1-b-model/10265-bottom-group-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 53 of 53 |
-| `10265-1-b-model/10265-engine-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
-| `10265-1-b-model/10265-exhaust-l-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 10 of 10 |
-| `10265-1-b-model/10265-exhaust-r-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 10 of 10 |
-| `10265-1-b-model/10265-exhaust-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
-| `10265-1-b-model/10265-filter-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
-| `10265-1-b-model/10265-front-axle-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 24 of 24 |
-| `10265-1-b-model/10265-front-spoiler-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 54 of 54 |
-| `10265-1-b-model/10265-nitrous-oxide-injection-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 10 of 10 |
-| `10265-1-b-model/10265-radiator-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 20 of 20 |
-| `10265-1-b-model/10265-radio-console-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 9 of 9 |
-| `10265-1-b-model/10265-rear-axle-adjustment-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
-| `10265-1-b-model/10265-rear-axle-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 57 of 57 |
-| `10265-1-b-model/10265-rear-bumper-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 32 of 32 |
-| `10265-1-b-model/10265-roof-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 33 of 33 |
-| `10265-1-b-model/10265-sill-panel-door-left-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 94 of 94 |
-| `10265-1-b-model/10265-sill-panel-door-right-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 94 of 94 |
-| `10265-1-b-model/10265-splitter-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 21 of 21 |
-| `10265-1-b-model/10265-spoiler-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
-| `10265-1-b-model/10265-steering-column-and-dashboard-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 43 of 43 |
-| `10265-1-b-model/10265-supercharger-top-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 13 of 13 |
-| `10265-1-b-model/10265-supercharger-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 44 of 44 |
-| `10265-1-b-model/10265-tank-cap-rear-sheet-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 17 of 17 |
-| `10265-1-b-model/10265-trunk-lid-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 36 of 36 |
-| `10265-1-b-model/10265-valve-cover-with-oil-cap-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `10265-1-b-model/10265-valve-cover-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
-| `10265-1-b-model/10265-water-tank-ldr.py` | 10265-1_B-Model.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
 | `10267-1/10267-blue-present-ldr.py` | 10267-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
 | `10267-1/10267-chest-ldr.py` | 10267-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
 | `10267-1/10267-christmas-tree-step11-16-ldr.py` | 10267-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 12 of 12 |
@@ -3267,7 +3202,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `107-2/107-2-m-1a-ldr.py` | 107-2.mpd | Michael Heidemann [mikeheide] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 68 of 68 |
 | `107-2/107-2-m-1b-ldr.py` | 107-2.mpd | Michael Heidemann [mikeheide] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 65 of 65 |
 | `107-2/107-2-m-1ba-ldr.py` | 107-2.mpd | Michael Heidemann [mikeheide] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 26 of 26 |
-| `1096-1/model.py` | 1096-1.mpd | Tomas Kralicek [RabbiT_CZ] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 17 of 17 |
 | `1097-1/model.py` | 1097-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 11 of 11 |
 | `112-2/model.py` | 112-2.mpd | Michael Heidemann [mikeheide] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 72 of 72 |
 | `1180-1/model.py` | 1180-1.mpd | Tomas Kralicek [RabbiT_CZ] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 20 of 20 |
@@ -3302,7 +3236,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `1490-1/model.py` | 1490-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 164 of 164 |
 | `1490-1/1490-buildning-barrier-ldr.py` | 1490-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `1499-1/model.py` | 1499-1.mpd | Willy Tschager [Holly Wood] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 77 of 77 |
-| `1517-1/model.py` | 1517-1.mpd | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
 | `1572-1/model.py` | 1572-1.mpd | Bruno Altmann [Bruno_Altmann] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 76 of 76 |
 | `158-1/model.py` | 158-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
 | `1591-1/model.py` | 1591-1.mpd | Victor Di Rienzo [tatubias] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 40 of 40 |
@@ -3319,7 +3252,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `1621-1/1621-vehicle-wheel-1-minifig-ldr.py` | 1621-1.mpd | Damien Roux [Darats] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 15 of 15 |
 | `1621-1/1621-vehicle-wheel-2-ldr.py` | 1621-1.mpd | Damien Roux [Darats] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
 | `1621-1/1621-vehicle-ldr.py` | 1621-1.mpd | Damien Roux [Darats] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 79 of 79 |
-| `1631-1/model.py` | 1631-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 23 of 23 |
 | `1632-1/model.py` | 1632-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 28 of 28 |
 | `1633-1/model.py` | 1633-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 23 of 23 |
 | `164-1/model.py` | 164-1.mpd | N. W. Perry [Plastikean] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 89 of 89 |
@@ -4965,7 +4897,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `30029-1/30029-arm-ldr.py` | 30029-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `30029-1/30029-ear-ldr.py` | 30029-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `30029-1/30029-leg-ldr.py` | 30029-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
-| `30030-1/model.py` | 30030-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 29 of 29 |
 | `30033-1/model.py` | 30033-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 40 of 40 |
 | `30034-1/model.py` | 30034-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 34 of 34 |
 | `30034-1/30034-30034-a-ldr.py` | 30034-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 31 of 31 |
@@ -5058,7 +4989,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `30542-1-koala/30542-head-ldr.py` | 30542-1_Koala.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 17 of 17 |
 | `30542-1-turkey/model.py` | 30542-1_Turkey.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 28 of 28 |
 | `30542-1-turkey/30542-head-ldr.py` | 30542-1_Turkey.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 11 of 11 |
-| `3056-1/model.py` | 3056-1.mpd | Tomas Kralicek [RabbiT_CZ] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
 | `30571-1/model.py` | 30571-1.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 62 of 62 |
 | `30571-1/30571-head-ldr.py` | 30571-1.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
 | `30571-1/30571-jaw-ldr.py` | 30571-1.mpd | Lasse Deleuran [Lasse Deleuran] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
@@ -5134,8 +5064,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `31027-1/model.py` | 31027-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 67 of 67 |
 | `31027-1/31027-racecar-ldr.py` | 31027-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 59 of 59 |
 | `31027-1/31027-rear-ldr.py` | 31027-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 12 of 12 |
-| `31027-1-kart/model.py` | 31027-1_Kart.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 45 of 45 |
-| `31027-1-kart/31027-racecar-ldr.py` | 31027-1_Kart.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 37 of 37 |
 | `31027-1-snow-groomer/model.py` | 31027-1_Snow-Groomer.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 57 of 57 |
 | `31027-1-snow-groomer/31027-front-ldr.py` | 31027-1_Snow-Groomer.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `31027-1-snow-groomer/31027-racecar-ldr.py` | 31027-1_Snow-Groomer.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 49 of 49 |
@@ -6110,7 +6038,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `40148-1/40148-leg-right-ldr.py` | 40148-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
 | `4015-1/model.py` | 4015-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 71 of 71 |
 | `4015-1/4015-ship-ldr.py` | 4015-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 69 of 69 |
-| `4016-1/model.py` | 4016-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
 | `4017-1/model.py` | 4017-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 13 of 13 |
 | `4018-1/model.py` | 4018-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 12 of 12 |
 | `40180-1/model.py` | 40180-1.mpd | Christian Maglekær | Redistributable under CCAL version 2.0 : see CAreadme.txt | 163 of 163 |
@@ -9636,8 +9563,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `4838-1/model.py` | 4838-1.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 79 of 79 |
 | `4838-1/4838-car-ldr.py` | 4838-1.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
 | `4838-1/4838-front-assembly-ldr.py` | 4838-1.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
-| `4838-1-car/model.py` | 4838-1_Car.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 56 of 56 |
-| `4838-1-car/4838-front-assembly-ldr.py` | 4838-1_Car.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `4838-1-wrecker/model.py` | 4838-1_Wrecker.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 66 of 66 |
 | `4838-1-wrecker/4838-front-assembly-ldr.py` | 4838-1_Wrecker.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
 | `4838-1-wrecker/4838-primary-arm-segment-ldr.py` | 4838-1_Wrecker.mpd | Ken Drew [Ken] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
@@ -9810,13 +9735,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `4939-1/4939-car-s28-ldr.py` | 4939-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 13 of 13 |
 | `4939-1/4939-car-s29-s4-ldr.py` | 4939-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
 | `4939-1/4939-car-s29-ldr.py` | 4939-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 13 of 13 |
-| `4939-1-formula-1/model.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 131 of 131 |
-| `4939-1-formula-1/4939-formula-1-s04-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `4939-1-formula-1/4939-formula-1-s05-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
-| `4939-1-formula-1/4939-formula-1-s10-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
-| `4939-1-formula-1/4939-formula-1-s13-l-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `4939-1-formula-1/4939-formula-1-s13-r-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `4939-1-formula-1/4939-formula-1-s23-ldr.py` | 4939-1_Formula-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `4939-1-truck/model.py` | 4939-1_Truck.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 188 of 188 |
 | `4939-1-truck/4939-truck-s06-ldr.py` | 4939-1_Truck.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `4939-1-truck/4939-truck-s07-ldr.py` | 4939-1_Truck.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
@@ -10723,7 +10641,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `6034-1/6034-horse-ldr.py` | 6034-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `6034-1/6034-wall-ldr.py` | 6034-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 25 of 25 |
 | `6035-1/6035-building-ldr.py` | 6035-1.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 32 of 32 |
-| `604-1/model.py` | 604-1.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
 | `6040-1/model.py` | 6040-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 77 of 77 |
 | `6040-1/6040-chimney-ldr.py` | 6040-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
 | `6040-1/6040-horse-ldr.py` | 6040-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
@@ -10796,7 +10713,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `6085-1/6085-horse4-ldr.py` | 6085-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `6085-1/6085-sarrasin-ldr.py` | 6085-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 13 of 13 |
 | `610-1/model.py` | 610-1.mpd | Michael Heidemann [mikeheide] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 39 of 39 |
-| `620-1/model.py` | 620-1.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 29 of 29 |
 | `6208-1/model.py` | 6208-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 422 of 422 |
 | `6208-1/6208-b-wing-ldr.py` | 6208-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 331 of 331 |
 | `6208-1/6208-center-front-ldr.py` | 6208-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 51 of 51 |
@@ -11003,8 +10919,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `6484-1/6484-car-1-ldr.py` | 6484-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 196 of 196 |
 | `6484-1/6484-car-2-ldr.py` | 6484-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 35 of 35 |
 | `6484-1/6484-service-point-ldr.py` | 6484-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
-| `6501-1/model.py` | 6501-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 26 of 26 |
-| `6503-1/model.py` | 6503-1.mpd | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 27 of 27 |
 | `6504-1/model.py` | 6504-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 20 of 20 |
 | `6505-1/model.py` | 6505-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 25 of 25 |
 | `6506-1/model.py` | 6506-1.mpd | Robert Paciorek [bercik] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 28 of 28 |
@@ -11219,9 +11133,7 @@ See `NOTICE.md` for the licences and what was changed.
 | `6741-1-shuttle/model.py` | 6741-1_Shuttle.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 56 of 56 |
 | `6741-1-speedboat/model.py` | 6741-1_Speedboat.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 57 of 57 |
 | `6742-1-heavy-forklift/model.py` | 6742-1_Heavy-Forklift.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 59 of 59 |
-| `6742-1-pickup/model.py` | 6742-1_Pickup.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 63 of 63 |
 | `6742-1-tractor/model.py` | 6742-1_Tractor.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 57 of 57 |
-| `6743-1/model.py` | 6743-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 165 of 165 |
 | `6743-1-hot-rod/6743-exhaust-ldr.py` | 6743-1_Hot-Rod.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `6743-1-hot-rod/6743-front-lh-ldr.py` | 6743-1_Hot-Rod.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `6743-1-hot-rod/6743-front-rh-ldr.py` | 6743-1_Hot-Rod.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
@@ -12584,8 +12496,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `744-1-windmill/744-1-rotor-ldr.py` | 744-1_Windmill.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 24 of 24 |
 | `744-1-windmill/744-1-support-ldr.py` | 744-1_Windmill.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 9 of 9 |
 | `744-1-windmill/744-1-turbine-ldr.py` | 744-1_Windmill.mpd | Takeshi Takahashi [RainbowDolphin] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 143 of 143 |
-| `7452-1/model.py` | 7452-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 34 of 34 |
-| `7453-1/model.py` | 7453-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 26 of 26 |
 | `75010-1/model.py` | 75010-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 69 of 69 |
 | `75010-1/75010-b-wing-ldr.py` | 75010-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 54 of 54 |
 | `75010-1/75010-planet-endor-ldr.py` | 75010-1.mpd | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
@@ -13091,7 +13001,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `75980-1/75980-flames-ldr.py` | 75980-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 9 of 9 |
 | `75980-1/75980-inclined-top-ldr.py` | 75980-1.mpd | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 326 of 326 |
 | `7601-1/model.py` | 7601-1.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 41 of 41 |
-| `7602-1/model.py` | 7602-1.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 46 of 46 |
 | `7603-1/model.py` | 7603-1.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 33 of 33 |
 | `76042-1/76042-aircraft-a-ldr.py` | 76042-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
 | `76042-1/76042-aircraft-b-s11-ldr.py` | 76042-1.mpd | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
@@ -13207,9 +13116,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `7608-1/7608-tail-ldr.py` | 7608-1.mpd | Merlijn Wissink [legolijntje] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 7 of 7 |
 | `7609-1/model.py` | 7609-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 28 of 28 |
 | `7610-1/model.py` | 7610-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
-| `7611-1/model.py` | 7611-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 35 of 35 |
-| `7612-1/model.py` | 7612-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 36 of 36 |
-| `7613-1/model.py` | 7613-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 34 of 34 |
 | `76139-1/76139-1989-batmobile-base-ldr.py` | 76139-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 51 of 51 |
 | `76139-1/76139-1989-batmobile-stand-5-ldr.py` | 76139-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
 | `76139-1/76139-1989-batmobile-stand-ldr.py` | 76139-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 29 of 29 |
@@ -13567,8 +13473,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `77904-1/77904-step87-121-ldr.py` | 77904-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 147 of 147 |
 | `77904-1/77904-step9-ldr.py` | 77904-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
 | `7796-1/model.py` | 7796-1.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 56 of 56 |
-| `7801-1/model.py` | 7801-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 41 of 41 |
-| `7802-1/model.py` | 7802-1.mpd | Massimo Maso | Redistributable under CCAL version 2.0 : see CAreadme.txt | 28 of 28 |
 | `7803-1/model.py` | 7803-1.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 38 of 38 |
 | `7808-1/model.py` | 7808-1.mpd | Johann Eisner [technicbasics] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 34 of 34 |
 | `7810-1/model.py` | 7810-1.mpd | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 90 of 90 |
@@ -14131,17 +14035,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `8120-1/model.py` | 8120-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 46 of 46 |
 | `8120-1-combinaton-with-8121/model.py` | 8120-1_Combinaton-with-8121.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 81 of 81 |
 | `8121-1/model.py` | 8121-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 47 of 47 |
-| `8123-1/model.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 136 of 136 |
-| `8123-1/8123-1-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 41 of 41 |
-| `8123-1/8123-2-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 41 of 41 |
-| `8123-1/8123-3-a-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 19 of 19 |
-| `8123-1/8123-3-b-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
-| `8123-1/8123-3-c-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `8123-1/8123-3-d-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `8123-1/8123-3-e-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
-| `8123-1/8123-3-f-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
-| `8123-1/8123-3-g-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 6 of 6 |
-| `8123-1/8123-3-ldr.py` | 8123-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 54 of 54 |
 | `8124-1/model.py` | 8124-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 167 of 167 |
 | `8124-1/8124-1-ldr.py` | 8124-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 38 of 38 |
 | `8124-1/8124-2-ldr.py` | 8124-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 59 of 59 |
@@ -14179,7 +14072,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `8126-1/8126-8126-3-ldr.py` | 8126-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 60 of 60 |
 | `8130-1/model.py` | 8130-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 41 of 41 |
 | `8130-1-combination-with-8131/model.py` | 8130-1_Combination-with-8131.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 84 of 84 |
-| `8131-1/model.py` | 8131-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 50 of 50 |
 | `8132-1/model.py` | 8132-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 40 of 40 |
 | `8132-1-combination-with-8133/model.py` | 8132-1_Combination-with-8133.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 87 of 87 |
 | `8133-1/model.py` | 8133-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 50 of 50 |
@@ -14244,7 +14136,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `8147-1/8147-8147-9-ldr.py` | 8147-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 117 of 117 |
 | `8148-1/model.py` | 8148-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 44 of 44 |
 | `8148-1-combination-with-8151/model.py` | 8148-1_Combination-with-8151.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 91 of 91 |
-| `8149-1/model.py` | 8149-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 42 of 42 |
 | `8149-1-combination-with-8150/model.py` | 8149-1_Combination-with-8150.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 91 of 91 |
 | `8150-1/model.py` | 8150-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 54 of 54 |
 | `8151-1/model.py` | 8151-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 51 of 51 |
@@ -14386,7 +14277,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `8186-1/8186-8186-8-ldr.py` | 8186-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 371 of 371 |
 | `8192-1/model.py` | 8192-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 43 of 43 |
 | `8192-1-combination-with-8194/model.py` | 8192-1_Combination-with-8194.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 79 of 79 |
-| `8193-1/model.py` | 8193-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 49 of 49 |
 | `8193-1-combination-with-8195/model.py` | 8193-1_Combination-with-8195.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 77 of 77 |
 | `8193-1-combination-with-8195/8193-8193-8195-a-ldr.py` | 8193-1_Combination-with-8195.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 73 of 73 |
 | `8193-1-combination-with-8195/8193-8193-8195-b-ldr.py` | 8193-1_Combination-with-8195.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
@@ -15427,7 +15317,6 @@ See `NOTICE.md` for the licences and what was changed.
 | `8301-1/model.py` | 8301-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 44 of 44 |
 | `8301-1-combination-with-8304/model.py` | 8301-1_Combination-with-8304.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 72 of 72 |
 | `8302-1-combination-with-8303/model.py` | 8302-1_Combination-with-8303.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 73 of 73 |
-| `8304-1/model.py` | 8304-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 43 of 43 |
 | `8399-1/model.py` | 8399-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 9 of 9 |
 | `8399-1/8399-8399-a-ldr.py` | 8399-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `8399-1/8399-8399-b-ldr.py` | 8399-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 4 of 4 |
@@ -15824,11 +15713,7 @@ See `NOTICE.md` for the licences and what was changed.
 | `854-1/854-angled-hinge-plate-ldr.py` | 854-1.mpd | Stefan Frenz | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `854-1/854-angled-universal-joint-ldr.py` | 854-1.mpd | Stefan Frenz | Redistributable under CCAL version 2.0 : see CAreadme.txt | 3 of 3 |
 | `854-1/854-seat-ldr.py` | 854-1.mpd | Stefan Frenz | Redistributable under CCAL version 2.0 : see CAreadme.txt | 18 of 18 |
-| `8641-1-combination-with-8642/model.py` | 8641-1_Combination-with-8642.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 68 of 68 |
-| `8641-1-combination-with-8642/8641-8641-8642-a-ldr.py` | 8641-1_Combination-with-8642.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 56 of 56 |
-| `8641-1-combination-with-8642/8641-8641-8642-b-ldr.py` | 8641-1_Combination-with-8642.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 12 of 12 |
 | `8643-1-combination-with-8644/model.py` | 8643-1_Combination-with-8644.mpd | - | Redistributable under CCAL version 2.0 : see CAreadme.txt | 61 of 61 |
-| `8644-1/model.py` | 8644-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 35 of 35 |
 | `8655-1/model.py` | 8655-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 57 of 57 |
 | `8655-1-combination-with-8658/model.py` | 8655-1_Combination-with-8658.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 81 of 81 |
 | `8656-1/model.py` | 8656-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 46 of 46 |
@@ -15837,12 +15722,8 @@ See `NOTICE.md` for the licences and what was changed.
 | `8656-1-combination-with-8657/model.py` | 8656-1_Combination-with-8657.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 78 of 78 |
 | `8656-1-combination-with-8657/8656-8656-8657-a-ldr.py` | 8656-1_Combination-with-8657.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 70 of 70 |
 | `8656-1-combination-with-8657/8656-8656-8657-b-ldr.py` | 8656-1_Combination-with-8657.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 8 of 8 |
-| `8658-1/model.py` | 8658-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 31 of 31 |
-| `8661-1/model.py` | 8661-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 43 of 43 |
 | `8661-1-combination-with-8666/model.py` | 8661-1_Combination-with-8666.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 90 of 90 |
-| `8662-1/model.py` | 8662-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 48 of 48 |
 | `8662-1-combination-with-8665/model.py` | 8662-1_Combination-with-8665.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 93 of 93 |
-| `8664-1/model.py` | 8664-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 54 of 54 |
 | `8665-1/model.py` | 8665-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 52 of 52 |
 | `8666-1/model.py` | 8666-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 59 of 59 |
 | `8681-1/model.py` | 8681-1.mpd | Massimo Maso [Sirio] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 636 of 636 |
