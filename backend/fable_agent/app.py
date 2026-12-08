@@ -18,8 +18,7 @@ from .catalog import PartFinder
 from .detail_seating import draft_script
 from .draft_repair import DraftRepair
 from .examples import PROMPT_BUDGET, prompt_section as example_section
-from .examples.vehicle_workshop import match_revision, section_removal_query, workshop
-from .examples.full_vehicle import MUSTANG, find_vehicle, load_vehicle
+from .examples.full_vehicle import find_vehicle
 from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
 from .checks import ModelChecker
 from .clearance import SurfaceClearance
@@ -266,24 +265,16 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         description = _describe_example_reference(session, budget, content, query, options, on_event, supplied_client)
         if description:
             query = f"{query[:1200]} {description}".strip()
-    original = revision = None
-    if options.model == SOL and options.inventory_csv is None:
-        if new_pip and settings["examples"]:
-            original = find_vehicle(query, options.max_parts)
-        elif editing and options.verify_edit and edit_source and options.validation_sections is None:
-            # Existing designs are identified from the user's actual exported parts and poses.
-            # Other edits keep their ordinary script-based workflow.
-            if "10265" in edit_source[:1500] and section_removal_query(query):
-                revision = match_revision(edit_source, load_vehicle(MUSTANG), workshop(MUSTANG.set_id))
-                if revision:
-                    original = MUSTANG
+    original = None
+    if new_pip and settings["examples"] and options.model == SOL and options.inventory_csv is None:
+        original = find_vehicle(query, options.max_parts)
     if original:
         if settings["vehicle"] != "road":
             session.meta["settings"]["vehicle"] = "road"
             bench = workbench or Workbench.open(session.meta["settings"])
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
         return run_vehicle_edit(original, query, session, client, bench, budget, content, on_event,
-                                max_seconds=options.max_seconds, revision=revision)
+                                max_seconds=options.max_seconds)
     starter = None
     if new_pip and settings["examples"] and options.inventory_csv is None:
         starter = _vehicle_start(query, options, budget, session, on_event)
