@@ -234,10 +234,15 @@ describe('LandingPage', () => {
     }
   });
 
-  it('lets an approved account pick the Pip agent and its model', async () => {
-    const approved = { id: 'approved' };
-    authSettings.session = { user: approved, access_token: 'approved-token' };
-    authSettings.user = approved;
+  it.each(['production', 'local'])('selects and submits the Pip model in %s settings', async mode => {
+    vi.stubEnv('VITE_API_MODE', mode);
+    if (mode === 'production') {
+      authSettings.user = { id: 'approved' };
+      authSettings.session = { user: authSettings.user, access_token: 'approved-token' };
+    } else {
+      vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockImplementation(
+        async provider => ({ api_key_configured: provider !== 'openai' }));
+    }
     const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({
       agents: ['nova', 'pip-agent', 'fable-gpt-6.1-sol'],
       models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
@@ -255,6 +260,7 @@ describe('LandingPage', () => {
     });
     try {
       await act(async () => root.render(<LandingPage />));
+      expect(access).toHaveBeenCalledWith(authSettings.session?.access_token, expect.any(AbortSignal));
       act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
       expect(container.querySelector<HTMLSelectElement>('#landing-building-agent')!.value).toBe('pip-agent');
       const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
@@ -287,7 +293,7 @@ describe('LandingPage', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({
         buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-5', useExamples: true, prompt: 'A red boat',
-      }), 'approved-token');
+      }), authSettings.session?.access_token);
     } finally {
       act(() => root.unmount());
       container.remove();

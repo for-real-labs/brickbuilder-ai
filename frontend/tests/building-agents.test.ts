@@ -44,6 +44,8 @@ describe('building agents', () => {
 
     reply({ agents: ['fable-gpt-6.2-sol'] });
     expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['fable-gpt-6.2-sol'], models: {}, examples: [] });
+    await NovaToBricksApiService.buildingAgents(undefined, signal);
+    expect(new Headers(vi.mocked(fetch).mock.lastCall?.[1]?.headers).has('Authorization')).toBe(false);
     reply({ agents: 'nova' });
     expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
     reply({}, false);

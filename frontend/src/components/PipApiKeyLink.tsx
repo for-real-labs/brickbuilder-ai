@@ -3,6 +3,7 @@ import posthog from 'posthog-js';
 
 const keyPages = {
   openai: { label: 'Get an OpenAI key', url: 'https://platform.openai.com/api-keys' },
+  anthropic: { label: 'Get an Anthropic key', url: 'https://console.anthropic.com/settings/keys' },
   jev: { label: 'Get a Jev key', url: 'https://console.typesafe.ai/api-keys' },
 };
 

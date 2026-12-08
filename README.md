@@ -23,9 +23,9 @@ npm install
 npm start
 ```
 
-`npm install` downloads the official LDraw parts library to `~/ldraw` if needed. To use a different library folder, set `LDRAW_DIR`. Open the local URL printed by the frontend server. The app saves models on your computer and runs without a BrickBuilder account by default. If Pip needs an OpenAI project key, the app prompts you to save one locally in `backend/.env`. You can also set `OPENAI_API_KEY` in that file yourself and then restart the app. Describe a model and press **Create** to build with Pip on GPT-6.2 Sol.
+`npm install` downloads the official LDraw parts library to `~/ldraw` if needed. To use a different library folder, set `LDRAW_DIR`. Open the local URL printed by the frontend server. The app saves models on your computer and runs without a BrickBuilder account by default. If Pip needs an OpenAI project key, the app prompts you to save one locally in `backend/.env`. You can also set `OPENAI_API_KEY` in that file yourself and then restart the app. Describe a model and press **Create** to build with Pip on GPT-6.2 Sol. To choose another building agent or Pip model, open **Generation settings**. The local app offers the full selection without signing in. GPT models use an OpenAI API key and Claude models use an Anthropic API key. Text-only chat requests also use Jev or OpenAI for message routing.
 
-The setup prompt also accepts an optional Jev API key. Jev helps Pip find more relevant build examples. Pip uses keyword search when you skip it. Add or change either key in **Settings**, or set `TYPESAFE_API_KEY` in `backend/.env` for Jev. [Get an OpenAI key](https://platform.openai.com/api-keys) · [Get a Jev key](https://console.typesafe.ai/api-keys)
+The setup prompt also accepts an optional Jev API key. Jev helps Pip find more relevant build examples. Pip uses keyword search when you skip it. Add or change your keys in **Generation settings**, or set `TYPESAFE_API_KEY` in `backend/.env` for Jev. [Get an OpenAI key](https://platform.openai.com/api-keys) · [Get a Jev key](https://console.typesafe.ai/api-keys)
 
 See the [backend setup guide](backend/README.md) for local API details. For explicit Nova testing, see the [Nova setup guide](docs/nova-agent-builder.md).
 
@@ -45,7 +45,7 @@ A recipe can use the selected model’s measured joints to choose what to repair
 
 Astrology is an independent image-to-LDraw agent. It designs with physical parts from the Brickwith catalog, renders both sides of its model, and revises the design against the reference and its stud connections. It also accepts a text brief or an edit to a saved Astrology design.
 
-On the website, approved accounts can choose **Astrology** in **Generation settings → Building agent** with **All parts** selected. The backend reads the comma-separated `ASTROLOGY_ALLOWED_EMAILS` setting and defaults to Nova when there is no allowlist.
+On the website, approved accounts can choose **Astrology** in **Generation settings → Building agent** with **All parts** selected. Hosted accounts can choose agents and models when their email is in `ASTROLOGY_ALLOWED_EMAILS`. Other accounts build with Pip on its default model.
 
 Install the backend dependencies with `npm run install:backend`, install LeoCAD, and set `OPENAI_API_KEY` in your environment or `backend/.env`. LeoCAD can use its bundled parts library. Set `LDRAW_DIR` for a separate LDraw installation. On a headless Linux host, run the command under a virtual display such as `xvfb-run -a`.
 

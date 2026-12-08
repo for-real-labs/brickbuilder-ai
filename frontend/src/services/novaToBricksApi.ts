@@ -61,9 +61,9 @@ export class NovaInstructionPlanError extends Error {
 
 export class NovaToBricksApiService {
   /** The agents this account may choose, in the order to offer them. */
-  static async buildingAgents(authToken: string, signal: AbortSignal): Promise<BuildingAgentChoices> {
+  static async buildingAgents(authToken: string | undefined, signal: AbortSignal): Promise<BuildingAgentChoices> {
     const response = await apiFetch(`${NOVA_API_BASE_URL}/generation-settings/building-agents`, {
-      headers: { Authorization: `Bearer ${authToken}` }, signal, cache: 'no-store',
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined, signal, cache: 'no-store',
     });
     if (!response.ok) return { agents: [DEFAULT_BUILDING_AGENT], models: {}, examples: [] };
     const data = await response.json();

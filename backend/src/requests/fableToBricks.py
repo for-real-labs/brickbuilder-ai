@@ -34,7 +34,8 @@ from ..utils import auth, owner_alerts
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
-from ..utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, FableVariant, open_to_everyone
+from ..utils.building_agents import (FABLE_AGENTS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, FableVariant,
+                                    can_choose_building_agent, open_to_everyone)
 from ..utils.generation_budget import current_generation_usage
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
@@ -51,7 +52,6 @@ from ..utils.reference_photos import prepare_reference_photos
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.storage_upload import upload_artifact
 from ..utils.provider_keys import pip_keys
-from .astrologyToBricks import astrology_allowed
 from .imageToBricks import ImageToBricksResponse
 
 DESIGN_FILE = "fable-design.json"
@@ -144,10 +144,6 @@ class Built:
     ldraw: str
     script: str
     preview: bytes | None
-
-
-# Fable is offered to the accounts that may use Astrology: one allowlist for the experimental agents.
-fable_allowed = astrology_allowed
 
 
 async def _import_geometry(source: dict, auth_info: dict) -> Design:
@@ -509,7 +505,7 @@ async def _require_unused_validation(source, auth_info):
         raise HTTPException(409, {"message": detail, "validation_status": status})
 
 
-async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
+async def fable_to_bricks(request, auth_info, source=None, *, validate=False, http_request=None):
     owned = bool(source and owns_generation(source, auth_info))
     if validate and source is None:
         raise HTTPException(404, "Generation not found")
@@ -522,7 +518,8 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
     if source and agent_id in PIP_AGENTS:
         request.use_examples = False
     # An owned revision uses its saved model choice. A fork uses the public Pip default.
-    if not fable_allowed(auth_info) and not open_to_everyone(agent_id, None if source else request.agent_model):
+    if (not open_to_everyone(agent_id, None if source else request.agent_model)
+            and not can_choose_building_agent(auth_info, http_request)):
         raise HTTPException(403, "Fable is unavailable for this account.")
     variant = FABLE_AGENTS.get(agent_id)
     if variant is None:
@@ -579,8 +576,9 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False):
         raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
     key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)
     if not key:
-        if auth.LOCAL_DB_ENABLED and agent_id in PIP_AGENTS and variant.key_env == "OPENAI_API_KEY":
-            raise HTTPException(400, "I need an OpenAI API key to build. A TypeSafe (Jev) API key is optional "
+        if auth.LOCAL_DB_ENABLED and agent_id in PIP_AGENTS:
+            provider = "OpenAI" if variant.key_env == "OPENAI_API_KEY" else "Anthropic"
+            raise HTTPException(400, f"I need an {provider} API key to build. A TypeSafe (Jev) API key is optional "
                                 "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Fable is temporarily unavailable.")
     request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(source))

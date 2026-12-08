@@ -2,12 +2,18 @@
 
 Nova runs in its own service. Astrology and the Fable variants run here. The Pip agent on its
 default model is every account's default All parts agent. Choosing another agent or model is
-offered only to the accounts on the allowlist.
+available locally and to allowlisted accounts on hosted deployments.
 """
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
+from functools import lru_cache
+
+from fastapi import Request
+
+from .local_provider_connections import is_loopback_request, local_providers_enabled
 
 ASTROLOGY = "astrology"
 PIP_AGENT = "pip-agent"
@@ -73,6 +79,24 @@ OFFERED_AGENTS = tuple(agent for agent in IN_PROCESS_AGENTS if agent not in RETI
 # how to use the example builds found for a request.
 EXAMPLE_AGENTS = tuple(agent for agent in OFFERED_AGENTS
                        if agent in FABLE_AGENTS and FABLE_AGENTS[agent].method.endswith("-v2"))
+
+
+@lru_cache(maxsize=4)
+def allowed_emails(config):
+    return {email.strip().casefold() for email in config.split(",") if email.strip()}
+
+
+def can_choose_building_agent(identity: dict, request: Request | None = None) -> bool:
+    if request is not None and local_providers_enabled() and is_loopback_request(request):
+        return True
+    email = identity.get("user_email")
+    return (
+        identity.get("authenticated") is True
+        and identity.get("auth_method") == "jwt"
+        and not identity.get("is_anonymous")
+        and isinstance(email, str)
+        and email.casefold() in allowed_emails(os.getenv("ASTROLOGY_ALLOWED_EMAILS", ""))
+    )
 
 
 def open_to_everyone(agent: str | None, model: str | None = None) -> bool:

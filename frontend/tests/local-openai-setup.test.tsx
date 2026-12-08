@@ -45,30 +45,31 @@ it.each([false, true])('saves the OpenAI key with Jev supplied: %s', async withJ
   } finally { act(() => root.unmount()); }
 });
 
-it('exposes both local keys in Settings and saves Jev independently of OpenAI', async () => {
+it.each(['jev', 'anthropic'] as const)('saves the local %s key independently of OpenAI', async provider => {
   vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockImplementation(async provider => ({ api_key_configured: provider === 'openai' }));
   const save = vi.spyOn(LocalProvidersApiService, 'saveApiKey').mockResolvedValue({
-    id: 'jev', label: 'Jev', api_key_configured: true, cli_available: false,
+    id: provider, label: provider, api_key_configured: true, cli_available: false,
     cli_connected: false, login: { status: 'disconnected' }, capabilities: ['api_key'],
   });
   const container = document.createElement('div');
   const root = createRoot(container);
   try {
     await act(async () => root.render(<LocalPipKeySettings />));
-    expect([...container.querySelectorAll('label')].map(label => label.textContent)).toEqual(['OpenAI API key', 'Jev API key (optional)']);
+    expect([...container.querySelectorAll('label')].map(label => label.textContent)).toEqual(['OpenAI API key', 'Anthropic API key', 'Jev API key (optional)']);
     expect([...container.querySelectorAll('a')].map(link => link.href)).toEqual([
-      'https://platform.openai.com/api-keys', 'https://console.typesafe.ai/api-keys',
+      'https://platform.openai.com/api-keys', 'https://console.anthropic.com/settings/keys', 'https://console.typesafe.ai/api-keys',
     ]);
-    const [openai, jev] = container.querySelectorAll<HTMLInputElement>('input');
+    const [openai, anthropic, jev] = container.querySelectorAll<HTMLInputElement>('input');
+    const input = provider === 'jev' ? jev : anthropic;
     expect(openai.placeholder).toBe('Saved on this computer');
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(jev, 'jev-test-private-key');
-      jev.dispatchEvent(new Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'test-private-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => jev.form!.dispatchEvent(new Event('submit', { bubbles: true })));
-    expect(save).toHaveBeenCalledExactlyOnceWith('jev', 'jev-test-private-key', false);
-    expect(jev.value).toBe('');
-    expect(jev.placeholder).toBe('Saved on this computer');
+    await act(async () => input.form!.dispatchEvent(new Event('submit', { bubbles: true })));
+    expect(save).toHaveBeenCalledExactlyOnceWith(provider, 'test-private-key', false);
+    expect(input.value).toBe('');
+    expect(input.placeholder).toBe('Saved on this computer');
   } finally { act(() => root.unmount()); }
 });
 

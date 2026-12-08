@@ -44,7 +44,7 @@ def test_source_and_sessions_recheck_owner_before_accessing_runtime_or_storage(m
 
 
 def test_resume_cannot_bypass_native_loopback_guard(monkeypatch):
-    monkeypatch.setattr(module, 'astrology_allowed', lambda _: True)
+    monkeypatch.setattr(module, 'can_choose_building_agent', lambda *_: True)
     monkeypatch.setattr(module, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value={
         'user_id': 'owner', 'user_type': 'anonymous'})))
     monkeypatch.setattr(module, '_owned_session', AsyncMock(return_value={
@@ -56,7 +56,7 @@ def test_resume_cannot_bypass_native_loopback_guard(monkeypatch):
 
 
 def test_runtime_without_publication_checks_is_rejected_before_creating_generation(monkeypatch):
-    monkeypatch.setattr(module, 'astrology_allowed', lambda _: True)
+    monkeypatch.setattr(module, 'can_choose_building_agent', lambda *_: True)
     create = AsyncMock()
     storage = SimpleNamespace(create_generation=create)
     class Service:
@@ -204,7 +204,7 @@ def test_foreign_edit_copies_only_public_geometry_and_keeps_callers_provider(mon
 
 
 def test_foreign_edit_creates_callers_independent_generation(monkeypatch):
-    monkeypatch.setattr(module, 'astrology_allowed', lambda _: True)
+    monkeypatch.setattr(module, 'can_choose_building_agent', lambda *_: True)
     storage = SimpleNamespace(
         get_generation=AsyncMock(return_value={'user_id': 'other', 'user_type': 'authenticated',
             'status': 'completed', 'endpoint': 'novaToBricks', 'ldr_url': 'public-model',
@@ -410,7 +410,7 @@ def test_generation_persists_private_inventory_before_starting_agent(monkeypatch
         future = asyncio.get_running_loop().create_future(); future.set_result(None); return future
     monkeypatch.setattr(module, 'generation_storage', storage)
     monkeypatch.setattr(module, '_nova_service', lambda *args: Service())
-    monkeypatch.setattr(module, 'astrology_allowed', lambda _: True)
+    monkeypatch.setattr(module, 'can_choose_building_agent', lambda *_: True)
     monkeypatch.setattr('src.utils.saved_parts_inventory.upload_artifact', upload)
     monkeypatch.setattr(module, 'start_generation_task', start)
     monkeypatch.setattr(module, 'handle_auth_and_tracking', lambda **kwargs: {'user_email': 'caller', 'is_anonymous': False})

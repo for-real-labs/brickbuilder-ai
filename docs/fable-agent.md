@@ -231,8 +231,8 @@ The options are defined once in `backend/src/utils/building_agents.py`, with the
 labels in `frontend/src/utils/buildingAgents.ts`. A change to any agent is recorded
 in [docs/agent-changes](agent-changes/README.md).
 
-- **Access** defaults to Pip on its standard model. The Astrology allowlist, `ASTROLOGY_ALLOWED_EMAILS`,
-  controls who can select a different agent or model in Generation settings.
+- **Access** defaults to Pip on its standard model. Local users can select any offered agent or model in Generation settings.
+  On the hosted app, `ASTROLOGY_ALLOWED_EMAILS` controls who can make that selection.
 - **Billing** follows the other All parts engines: BrickBuilder credits and
   BrickBuilder's own `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Personal provider keys
   and local provider connections are refused. Each model call is reported to the

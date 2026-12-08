@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import HTTPException, Request, Response
 from src.api import building_agents
 from src.requests import astrologyToBricks as astrology
 from src.requests import novaToBricks as nova
@@ -32,7 +32,7 @@ ACCOUNT = {
 def test_private_setting_and_direct_api_use_the_same_gate(monkeypatch, identity, allowed):
     monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", " builder@example.test, alternate@example.test ")
     response = Response()
-    agents = asyncio.run(building_agents(response, identity))["agents"]
+    agents = asyncio.run(building_agents(None, response, identity))["agents"]
     assert agents[:2] == (["nova", "astrology"] if allowed else ["pip-agent"])
     assert len(agents) > 2 if allowed else agents == ["pip-agent"]  # the Fable variants share the allowlist
     assert response.headers["Cache-Control"] == "private, no-store"
@@ -53,7 +53,8 @@ def test_private_setting_and_direct_api_use_the_same_gate(monkeypatch, identity,
 
 
 @pytest.mark.parametrize(("prompt", "limit"), [("A boat", None), ("A boat under 70 pieces", 69)])
-def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypatch, prompt, limit):
+@pytest.mark.parametrize("local_guest", [False, True])
+def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypatch, prompt, limit, local_guest):
     monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", ACCOUNT["user_email"])
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     create = AsyncMock(return_value="generation")
@@ -69,12 +70,20 @@ def test_all_parts_starts_astrology_with_existing_billing_and_ownership(monkeypa
     monkeypatch.setattr(astrology, "start_generation_task", start)
     monkeypatch.setattr(nova, "_nova_service", Mock(side_effect=AssertionError("Wrong agent")))
     request = nova.NovaToBricksRequest(building_agent="astrology", prompt=prompt)
-    response = asyncio.run(nova.nova_to_bricks(request, ACCOUNT))
+    identity = ACCOUNT
+    http_request = None
+    if local_guest:
+        monkeypatch.setenv("BRICKBUILDER_LOCAL_PROVIDERS", "true")
+        identity = {"is_anonymous": True, "user_id": "guest_one", "rate_limit_id": "ip_one"}
+        http_request = Request({"type": "http", "client": ("127.0.0.1", 1000), "headers": [(b"host", b"localhost")]})
+    response = asyncio.run(nova.nova_to_bricks(request, identity, http_request))
     assert response.generation_id == "generation"
     fields = create.await_args.kwargs
     assert fields["endpoint"] == "novaToBricks"
     assert fields["model_3d"] == "astrology"
-    assert fields["user_id"] == ACCOUNT["user_id"]
+    assert fields["user_id"] == identity["user_id"]
+    assert fields["user_type"] == ("anonymous" if local_guest else "authenticated")
+    assert fields["guest_ip_hash"] == identity.get("rate_limit_id")
     assert fields["max_parts"] == limit
 
 

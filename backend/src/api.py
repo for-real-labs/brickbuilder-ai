@@ -47,8 +47,7 @@ from .utils.generation_recovery import start_recovery_worker
 from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
-from .requests.astrologyToBricks import astrology_allowed
-from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT
+from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, can_choose_building_agent
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
 from .requests.supportEmail import router as support_email_router
@@ -209,11 +208,9 @@ async def local_order_model_endpoint(request: Request, file: UploadFile = File(.
 
 
 @app.get("/generation-settings/building-agents")
-async def building_agents(response: Response, auth_info: dict = Depends(get_optional_identity)):
+async def building_agents(http_request: Request, response: Response, auth_info: dict = Depends(get_optional_identity)):
     response.headers["Cache-Control"] = "private, no-store"
-    # One allowlist covers choosing an agent or a model. Everyone else builds with the Pip agent on its
-    # default model, and may still turn example builds on or off.
-    if not astrology_allowed(auth_info):
+    if not can_choose_building_agent(auth_info, http_request):
         return {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
     # Agents that offer a choice of model list it; the first model is the default.
     models = {agent: [FABLE_AGENTS[agent].model, *(m for m in FABLE_AGENTS[agent].models if m != FABLE_AGENTS[agent].model)]
@@ -222,8 +219,8 @@ async def building_agents(response: Response, auth_info: dict = Depends(get_opti
 
 
 @app.post("/pipModelCall", response_model=ImageToBricksResponse)
-async def pip_model_call_endpoint(request: PipModelCallRequest, auth_info: dict = Depends(get_user_with_optional_auth)):
-    return await nova_to_bricks(request, auth_info)
+async def pip_model_call_endpoint(request: PipModelCallRequest, http_request: Request, auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await nova_to_bricks(request, auth_info, http_request)
 
 
 @app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)
