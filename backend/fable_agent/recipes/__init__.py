@@ -59,6 +59,7 @@ class Recipe:
     include: str = ""
     subjects: tuple[str, ...] = ()
     starter: str = ""
+    starter_cues: tuple[str, ...] = ()
 
 
 def discover_recipes(directory: Path) -> dict[str, Recipe]:
@@ -85,10 +86,12 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
         include = re.match(r"^# include: ([^\n]+)\n", code)
         subjects = re.search(r"^# subjects: (.+)$", code, re.M)
         starter = re.search(r"^# start: (.+)$", code, re.M)
+        cues = re.search(r"^# starter cues: (.+)$", code, re.M)
         catalog[name] = Recipe(" ".join(description.split()), code, target, interface,
                                include.group(1) if include else "",
                                tuple(word.strip() for word in subjects.group(1).split(",")) if subjects else (),
-                               starter.group(1) if starter else "")
+                               starter.group(1) if starter else "",
+                               tuple(word.strip() for word in cues.group(1).split(",")) if cues else ())
     for name, recipe in catalog.items():
         if recipe.include and (recipe.include not in catalog or not catalog[recipe.include].interface
                                or catalog[recipe.include].include):
@@ -101,6 +104,17 @@ CATALOG = discover_recipes(Path(__file__).parent)
 
 def _subject_words(text: str) -> str:
     return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def matched_starter(names: list[str], query: str) -> str | None:
+    """Prebuild a named default only when the brief also identifies its particular variant."""
+    words = " " + _subject_words(query) + " "
+    matches = [name for name in names if (recipe := CATALOG[name]).subjects and recipe.starter
+               and recipe.starter_cues and all(f" {_subject_words(cue)} " in words for cue in recipe.starter_cues)]
+    if len(matches) == 1:
+        name = matches[0]
+        return f"# include: {name}\n{CATALOG[name].starter}"
+    return None
 
 
 def _with_includes(names: list[str]) -> list[str]:
@@ -169,6 +183,10 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     candidates = {name: recipe for name, recipe in CATALOG.items() if not recipe.subjects or
                   (not source and any(f" {_subject_words(alias)} " in words for alias in recipe.subjects))}
     declared.extend(name for name, recipe in candidates.items() if recipe.subjects)
+    if (not source and "open cockpit recipe" in candidates
+            and re.search(r"\b(?:supercars?|roadsters?|sports cars?|convertibles?)\b", request, re.I)
+            and re.search(r"\b(?:drivers?|driving|cockpit)\b", request, re.I)):
+        declared.append("open cockpit recipe")
     intent = _PAINT_CLAUSE.sub("", request)
     if _DIORAMA.search(" ".join((request, model_name, *labels))):
         if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:

@@ -34,7 +34,7 @@ from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, l
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
-from .recipes import RECIPE_GUIDANCE, edit_target, recipe_search
+from .recipes import RECIPE_GUIDANCE, edit_target, matched_starter, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -362,6 +362,12 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         existing = "Use the current build report below."
     else:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
+    blueprint = None
+    if new_pip and not starter and not pictures and options.inventory_csv is None and options.max_parts is None:
+        blueprint = matched_starter(session.meta.get("active_recipes", []), query)
+        if blueprint:
+            agent.load(blueprint)
+            session.meta["named_blueprint_revision"] = session.meta["revision"]
     # The fresh checked revision is authoritative. Archived findings only choose recipes.
     build_prompt = prompt.split("\n", 1)[0] if validation_source else prompt
     if starter:
@@ -372,7 +378,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             "retains all other sections. Omit a section to replace it with ordinary build calls. "
             "Use the exact section names in the script. Preserve recognizable features and measured mounts. "
             "Render and check the edited result.")})
-    elif new_pip:
+    elif new_pip and not blueprint:
         content.append({"type": "text", "text": PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})

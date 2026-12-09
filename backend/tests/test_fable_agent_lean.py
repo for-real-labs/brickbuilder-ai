@@ -1162,6 +1162,46 @@ def test_validation_publishes_a_passing_patch_on_the_last_round(tmp_path):
     assert result.status == "published" and result.steps == 1 and len(client.requests) == 1
 
 
+def test_named_starter_remains_available_after_a_failed_first_construction(tmp_path):
+    from fable_agent import recipes
+
+    broken = "place('3001', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 9, 0)"
+    client = FakeClient([reply(tool_use("build", code=broken)), reply(stop_reason="refusal")])
+    start_build("A grey pigeon driving a supercar", tmp_path / "run",
+                Options(method="lean-v2", pip_recovery=True, max_steps=2, jev_key=""),
+                client=client, workbench=bench(World(tmp_path / "world")))
+    starter = recipes.CATALOG["bird driver recipe"].starter
+    assert all(starter in state_text(request) for request in client.requests)
+    assert broken in state_text(client.requests[1])
+
+
+def test_new_pip_checks_the_matching_named_variant_before_its_first_round(tmp_path, monkeypatch):
+    from fable_agent import recipes
+    world = World(tmp_path / "world")
+    name = "test cabin recipe"
+    monkeypatch.setattr(recipes, "CATALOG", {name: recipes.Recipe(
+        "Build a named cabin", 'def cabin():\n    ' + CABIN.replace('\n', '\n    '),
+        interface="cabin()", subjects=("alpine cabin",), starter="cabin()", starter_cues=("red roof",))})
+    client = FakeClient([
+        reply({"type": "text", "text": "Change the upper course from blue to the requested red."}),
+        reply(tool_use("patch", edits=[{"old": '"Sand_Blue"', "new": '"Red"'}])),
+        reply(tool_use("finish", title="Alpine cabin", summary="Red roof cabin.")),
+    ])
+    result = start_build("Alpine cabin with a red roof", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True, max_parts=None, max_steps=1, jev_key=""),
+                         client=client, workbench=bench(world))
+    first, patch, final = client.requests
+    assert "Current build script" in state_text(patch) and '"Sand_Blue"' in state_text(patch)
+    assert '"Red"' in Session.load(tmp_path / "run").script
+    assert "upper course" in state_text(final)
+    assert pictures(final) and "Review the rendered" in final["system"]
+    assert [tool["name"] for tool in final["tools"]] == ["finish"]
+    assert [tool["name"] for tool in patch["tools"]] == ["patch"]
+    assert "upper course" in state_text(patch)
+    assert result.status == "published" and result.reason == "finished"
+    assert recipes.matched_starter([name], "Alpine cabin with a blue roof") is None
+
+
 def test_inventory_sessions_protect_request_and_reference_colors(tmp_path):
     world = World(tmp_path / "world")
     workbench = bench(world)

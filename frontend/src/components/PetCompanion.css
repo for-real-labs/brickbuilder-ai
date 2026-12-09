@@ -85,7 +85,6 @@
 .pet-chat-message--user .pet-chat-bubble { background: #fff1ef; border-color: #fddbd6; border-radius: 18px 18px 5px 18px; color: #7f332c; }
 .pet-chat-reference { display: block; width: min(220px, 100%); max-height: 180px; object-fit: contain; border-radius: 10px; margin-bottom: 8px; }
 .pet-chat-actions, .pet-chat-email { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pet-random-build-loading-actions { padding-left: calc(var(--buddy-width) + var(--buddy-gap)); }
 .pet-chat-action { position: relative; z-index: 20; display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 8px; padding: 8px 14px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 500; color: #475569; cursor: pointer; }
 .pet-chat-actions .pet-chat-action, .pet-chat-email .pet-chat-action { margin-top: 0; }
 .pet-more-builds { align-items: center; }

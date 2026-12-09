@@ -336,7 +336,7 @@ describe('LandingPage', () => {
     try {
       await act(async () => root.render(<MemoryRouter><PetProvider><LandingPage /><PetCompanion /></PetProvider></MemoryRouter>));
       expect(container.querySelector('.pet-greeting [aria-label^="Change Build Buddy"]')).toBeNull();
-      expect(container.querySelector('.landing-random-idea')?.textContent).toContain('Try something random');
+      expect(container.textContent).not.toContain('Try something random');
       const panel = container.querySelector<HTMLDivElement>('#landing-generation-settings')!;
       const tools = container.querySelector<HTMLButtonElement>('header nav button[aria-controls]')!;
       act(() => tools.click());
@@ -621,40 +621,6 @@ describe('LandingPage', () => {
     } finally { act(() => root.unmount()); }
   });
 
-  it.each([true, false])('attributes a random suggestion only after the generation API accepts it (success=%s)', async success => {
-    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-    vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
-    vi.spyOn(BuildBuddyApi, 'randomIdea').mockResolvedValue('A tiny lighthouse');
-    let resolveStart!: (value: { generation_id: string; message: string }) => void;
-    let rejectStart!: (reason: Error) => void;
-    const start = vi.spyOn(NovaToBricksApiService, 'generate').mockImplementation(() => new Promise((resolve, reject) => {
-      resolveStart = resolve; rejectStart = reject;
-    }));
-    const capture = (await import('posthog-js')).default.capture;
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    try {
-      await act(async () => root.render(<LandingPage />));
-      await act(async () => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
-      expect(capture).toHaveBeenCalledWith('landing_random_build_requested', { source: 'initial' });
-      expect(container.textContent).toContain('A tiny lighthouse');
-      await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-      expect(start).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'A tiny lighthouse' }), undefined);
-      expect(capture).not.toHaveBeenCalledWith('landing_random_build_started', expect.anything());
-      await act(async () => {
-        if (success) resolveStart({ generation_id: 'random-one', message: 'Started' });
-        else rejectStart(new Error('Generation unavailable'));
-      });
-      if (success) {
-        expect(capture).toHaveBeenCalledWith('landing_random_build_started', { generation_id: 'random-one', generation_method: 'nova' });
-        expect(capture).toHaveBeenCalledWith('generation_started', expect.objectContaining({ generation_id: 'random-one', generation_source: 'random_suggestion' }));
-      } else {
-        expect(capture).not.toHaveBeenCalledWith('landing_random_build_started', expect.anything());
-      }
-    } finally { act(() => root.unmount()); container.remove(); }
-  });
-
   it('starts LLM jobs in the background and allows another submission while they run', async () => {
     vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
@@ -711,7 +677,7 @@ describe('LandingPage', () => {
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBeNull();
       expect(container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')?.value).toBe('');
-      expect(container.querySelector('.landing-random-idea')).not.toBeNull();
+      expect(container.textContent).not.toContain('Try something random');
       expect(container.querySelector('footer')).not.toBeNull();
       expect(container.querySelector('[aria-label="Build progress workspace"]')).toBeNull();
     } finally {
@@ -1009,7 +975,7 @@ describe('LandingPage', () => {
     expect(markup).not.toContain('credit-nudge');
     expect(markup).toContain('landing-header-brand');
     expect(markup).toContain('BRICK</span><span class="text-slate-900">BUILDER</span> <span class="text-[#ff4b4b]">AI</span>');
-    expect(markup).toContain('Try something random');
+    expect(markup).not.toContain('Try something random');
     expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes');
     expect(markup).toContain('Upload an image');
     expect(markup).toContain('Describe your idea');

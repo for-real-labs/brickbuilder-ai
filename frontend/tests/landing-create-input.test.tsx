@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   props = { prompt: '', onChange: vi.fn(), onFocus: vi.fn(), onBlur: vi.fn(), inputRef: createRef(), previewUrl: null,
-    generationSettings: { open: false, controls: 'settings', onOpen: vi.fn() }, onPick: vi.fn(), onRemove: vi.fn(), onRandom: vi.fn(), busy: false, submitDisabled: false, random: false };
+    generationSettings: { open: false, controls: 'settings', onOpen: vi.fn() }, onPick: vi.fn(), onRemove: vi.fn(), busy: false };
   vi.mocked(posthog.capture).mockClear();
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
@@ -48,9 +48,9 @@ it('respects reduced motion when expanding', () => {
   expect(card.classList.contains('landing-upload-prompt--text-first')).toBe(true);
 });
 
-it('opens settings from the gear without submitting, including with a random idea', () => {
+it('opens settings from the gear without submitting', () => {
   const submit = vi.fn(event => event.preventDefault());
-  act(() => root.render(<form onSubmit={submit}><LandingCreateInput {...props} random /></form>));
+  act(() => root.render(<form onSubmit={submit}><LandingCreateInput {...props} /></form>));
   const gear = host.querySelector<HTMLButtonElement>('[aria-label="Generation settings"]')!;
   expect(gear.previousElementSibling?.getAttribute('aria-label')).toBe('Generate');
   expect(gear.getAttribute('aria-controls')).toBe('settings');

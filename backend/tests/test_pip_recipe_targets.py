@@ -249,3 +249,57 @@ def test_engine_compartment_worked_calls_can_be_placed_as_shown(bench):
     assert result.build is not None, result.error
     report = bench.checker.check(result.build)
     assert report.ok, report.errors
+
+
+@pytest.fixture(scope="module")
+def road_bench(bench):
+    return Workbench.open({"assembly_rules": True, "pip_recovery": True, "vehicle": "road"})
+
+
+def test_open_roadster_leaves_a_supported_driver_pad(road_bench):
+    code = recipes.script_with_recipes(
+        '# include: open cockpit recipe\nx, y, z = open_roadster(3, 0, 2)\n'
+        'module("Driver")\nplace("3001", "Light_Bluish_Grey", x, y, z)',
+        ["open cockpit recipe"])
+    result = road_bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = road_bench.checker.check(result.build)
+    assert report.ok, report.errors
+
+
+def test_open_cockpit_recipe_matches_driver_briefs_without_search_service():
+    name = "open cockpit recipe"
+    brief = "A character driving a bright red supercar"
+    assert name in recipes.recipe_search(brief, "", "")[0]
+    assert name not in recipes.recipe_search("A parked supercar", "", "")[0]
+    assert name not in recipes.recipe_search(brief, "0 Existing model", "")[0]
+
+
+@pytest.mark.parametrize("surveillance", [False, True])
+def test_pigeon_driver_scene_has_a_verified_build_order(road_bench, surveillance):
+    names, _, _ = recipes.recipe_search("A grey pigeon driving a red supercar", "", "")
+    assert {"bird driver recipe", "open cockpit recipe"} <= set(names)
+    script = f"# include: bird driver recipe\nbird_driver_scene(1, 0, 3, surveillance={surveillance})"
+    result = road_bench.runner.run(recipes.script_with_recipes(script, names))
+    assert result.build is not None, result.error
+    report = road_bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert len(report.plan.order) == report.parts
+    assert ("Head cameras and radar" in report.modules) == surveillance
+    assert ("Low-profile surveillance dashboard" in report.modules) == surveillance
+    parts = result.build.placements
+
+    def origins(module):
+        return [p.position for p in parts if p.module.startswith(module)]
+
+    # LDraw Y decreases upwards. The belly sits inside the sill and the beak
+    # and tail extend past opposite ends of the wings along the length of the car.
+    belly = origins("Low breast")
+    sill = origins("Cockpit sill")
+    head = origins("Domed head")
+    tail = origins("Tapered tail")
+    wings = origins("Barred wings")
+    assert min(s[1] for s in sill) < max(b[1] for b in belly)
+    assert min(h[2] for h in head) < min(b[2] for b in belly)
+    assert max(t[2] for t in tail) > max(w[2] for w in wings)
+    assert len({p.color for p in parts if p.module.startswith("Barred wings")}) >= 3
