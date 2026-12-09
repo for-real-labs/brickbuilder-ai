@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os.path
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -26,16 +27,23 @@ class VehicleExample:
     year: int | None = None
     exclusions: tuple[str, ...] = ()
     catalog: str | None = None
+    flat_export: bool = False
 
 
 def _words(value):
-    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
+    folded = unicodedata.normalize("NFKD", value.casefold())
+    plain = "".join(char for char in folded if not unicodedata.combining(char))
+    return " ".join(re.findall(r"[a-z0-9]+", plain))
 
 
 MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
                          ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
+SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
+                      ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2096, 2019,
+                      catalog="Brickwith", flat_export=True)
 EXAMPLES = (
     MUSTANG,
+    SIAN,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
                    exclusions=("new beetle",)),
 )
@@ -134,7 +142,19 @@ def load_vehicle(example: VehicleExample) -> Source:
             raise ValueError("The catalog vehicle and section index disagree")
         rows = [replace(p, module=path[-1]) for p, path in zip(pieces, paths)]
         return Source(example, rows, paths, data["credit"])
-    model = read_file((VEHICLES / f"{example.set_id}.mpd").read_text(encoding="utf-8"))
+    text = (VEHICLES / f"{example.set_id}.mpd").read_text(encoding="utf-8")
+    model = read_file(text)
+    if example.flat_export:
+        # Flat Pip exports keep their editable section names in placement comments.
+        from src.utils.pip_source_model import read_source_build
+
+        if model is None or len(model.sections) != 1:
+            raise ValueError("Expected a single exported vehicle with named placement groups")
+        rows = read_source_build(text, 5000, instruction_upload=True).placements
+        if len(rows) != example.pieces:
+            raise ValueError(f"Incorrect placement count for {example.set_id}: {len(rows)}")
+        root = model.first.removesuffix(".ldr")
+        return Source(example, rows, [(root, row.module) for row in rows], model.sections[model.first].author)
     prefix = os.path.commonprefix(list(model.sections)).rsplit(" ", 1)[0] + " "
     names = {key: key.removeprefix(prefix).rsplit(".", 1)[0] for key in model.sections}
     rows, paths = [], []
