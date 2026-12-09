@@ -252,8 +252,6 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
 .landing-input-divider > span { height: 1px; flex: 1; background: #edf0f3; }
 .landing-upload-prompt > input { width: 100%; min-height: 66px; padding: 16px 24px 22px; color: #334155; text-align: center; font-size: 16px; background: transparent; border: 0; outline: none; }
 .landing-upload-prompt > input::placeholder { color: #919aaa; }
-.landing-random-idea { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; margin: 4px auto; padding: 8px 16px; color: #778194; font-size: 13px; cursor: pointer; }
-.landing-random-idea:hover { color: #df443c; }
 .landing-generate-button { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 16px; background: linear-gradient(110deg, #ff7462, #f0443b 60%, #df293d); color: #fff; font-size: 16px; font-weight: 650; cursor: pointer; box-shadow: 0 6px 16px #ed4b3926; transition: filter .2s, box-shadow .2s; }
 .landing-generate-button:hover:enabled { filter: brightness(1.04); box-shadow: 0 8px 22px #ed4b3936; }
 .landing-create-input button:focus-visible { outline: 2px solid #ed5c50; outline-offset: 3px; }
