@@ -169,6 +169,10 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     candidates = {name: recipe for name, recipe in CATALOG.items() if not recipe.subjects or
                   (not source and any(f" {_subject_words(alias)} " in words for alias in recipe.subjects))}
     declared.extend(name for name, recipe in candidates.items() if recipe.subjects)
+    if (not source and "open cockpit recipe" in candidates
+            and re.search(r"\b(?:supercars?|roadsters?|sports cars?|convertibles?)\b", request, re.I)
+            and re.search(r"\b(?:drivers?|driving|cockpit)\b", request, re.I)):
+        declared.append("open cockpit recipe")
     intent = _PAINT_CLAUSE.sub("", request)
     if _DIORAMA.search(" ".join((request, model_name, *labels))):
         if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:

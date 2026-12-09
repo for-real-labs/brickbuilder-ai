@@ -249,3 +249,40 @@ def test_engine_compartment_worked_calls_can_be_placed_as_shown(bench):
     assert result.build is not None, result.error
     report = bench.checker.check(result.build)
     assert report.ok, report.errors
+
+
+@pytest.fixture(scope="module")
+def road_bench(bench):
+    return Workbench.open({"assembly_rules": True, "pip_recovery": True, "vehicle": "road"})
+
+
+def test_open_roadster_leaves_a_supported_driver_pad(road_bench):
+    code = recipes.script_with_recipes(
+        '# include: open cockpit recipe\nx, y, z = open_roadster(3, 0, 2)\n'
+        'module("Driver")\nplace("3001", "Light_Bluish_Grey", x, y, z)',
+        ["open cockpit recipe"])
+    result = road_bench.runner.run(code)
+    assert result.build is not None, result.error
+    report = road_bench.checker.check(result.build)
+    assert report.ok, report.errors
+
+
+def test_open_cockpit_recipe_matches_driver_briefs_without_search_service():
+    name = "open cockpit recipe"
+    brief = "A character driving a bright red supercar"
+    assert name in recipes.recipe_search(brief, "", "")[0]
+    assert name not in recipes.recipe_search("A parked supercar", "", "")[0]
+    assert name not in recipes.recipe_search(brief, "0 Existing model", "")[0]
+
+
+@pytest.mark.parametrize("surveillance", [False, True])
+def test_pigeon_driver_scene_has_a_verified_build_order(road_bench, surveillance):
+    names, _, _ = recipes.recipe_search("A grey pigeon driving a red supercar", "", "")
+    assert {"bird driver recipe", "open cockpit recipe"} <= set(names)
+    script = f"# include: bird driver recipe\nbird_driver_scene(1, 0, 3, surveillance={surveillance})"
+    result = road_bench.runner.run(recipes.script_with_recipes(script, names))
+    assert result.build is not None, result.error
+    report = road_bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert len(report.plan.order) == report.parts
+    assert ("Head cameras and radar" in report.modules) == surveillance
