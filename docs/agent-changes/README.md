@@ -8,6 +8,9 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-08 | Pip agent | [Allow every copy in a selected set from the first placement](2026-12-08-pip-agent-full-set-inventory.md) |
+| 2026-12-07 | Pip agent | [Plan with 70% of common set lots, rounded down](2026-12-07-pip-agent-set-planning-70-percent.md) |
+| 2026-12-07 | Pip agent | [Build a width-constrained car from the selected set](2026-12-07-pip-agent-set-car-chassis.md) |
 | 2026-12-07 | Pip agent | [Repair overlapping pieces and unsupported details during validation](2026-12-07-pip-agent-mixed-draft-repair.md) |
 | 2026-12-07 | Pip agent | [Start classic Mustang builds from a verified Brickwith hardtop](2026-12-07-pip-agent-brickwith-hardtop.md) |
 | 2026-12-07 | Pip agent | [Convert the dark-blue Mustang hardtop and edit the seats and hood](2026-12-07-pip-agent-hardtop-conversion.md) |

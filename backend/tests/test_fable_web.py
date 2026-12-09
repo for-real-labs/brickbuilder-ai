@@ -762,6 +762,8 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
                                      on_progress=AsyncMock()))
     assert error is None
     observed = json.dumps(client.requests, ensure_ascii=False)
+    assert "From the first placement, you may use every copy of each part and color" in observed
+    assert "span the same supports with smaller in-set plates" in observed
     assert "4073 46 20" in observed
     assert "3005 4 1" in observed and "2 used, 1 available" in observed
     assert "Red (4) × 1" in observed and "1 colors" in observed
@@ -771,6 +773,30 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
     preview = storage.store_preview_image.await_args.args[1]
     assert preview.startswith(b"\x89PNG\r\n\x1a\n")
     assert [call.kwargs["path"] for call in publish.await_args_list] == [f"build/{fable.DESIGN_FILE}"]
+
+
+@pytest.mark.parametrize(("part", "color", "copies", "available", "accepted"), [
+    ("3004", 4, 1, 1, False), ("3005", 1, 1, 1, False), ("3005", 4, 2, 1, False),
+    ("3005", 4, 5, 5, True), ("3005", 4, 6, 5, False),
+])
+def test_pip_reconciles_the_export_with_the_set_before_saving(monkeypatch, part, color, copies, available, accepted):
+    storage, publish = web_storage(monkeypatch)
+    rows = [f"1 {color} 0 {-24 * i} 0 1 0 0 0 1 0 0 0 1 {part}.dat" for i in range(copies)]
+    model = "\n".join(rows)
+    monkeypatch.setattr(fable, "_run", lambda *args, **kwargs: fable.Built(model, "", None))
+    request = nova.NovaToBricksRequest(prompt="Use my set", parts_inventory={
+        "name": "Small set", "source": "set", "parts": [{"part_id": "3005", "color_id": 4, "quantity": available}]})
+    error = asyncio.run(fable._build("build", request, PIP_AGENT, FABLE_AGENTS[PIP_AGENT], None, None, "test",
+                                     on_progress=AsyncMock()))
+    if accepted:
+        assert error is None
+        assert storage.store_model_file.await_args.args[1] == model
+        return
+    assert "unavailable" in error.lower()
+    storage.store_model_file.assert_not_awaited()
+    storage.store_parts_list_csv.assert_not_awaited()
+    publish.assert_not_awaited()
+    storage.record_failure.assert_awaited_once()
 
 
 def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
@@ -1357,3 +1383,17 @@ def test_private_draft_owner_views_and_edits_exact_archived_geometry(monkeypatch
     asyncio.run(nova.nova_to_bricks(nova.PipModelCallRequest(prompt="Change its color", generation_id="draft"), ACCOUNT))
     assert "place_ldu('3001', 4" in jobs[0][5].script
     assert not storage.create_generation.await_args.kwargs.get("validation_source_id")
+
+
+def test_set_chassis_uses_the_request_title_inside_the_generation_budget(monkeypatch):
+    def publish(prompt, folder, options, **kwargs):
+        target = folder / "published" / "001"
+        target.mkdir(parents=True)
+        (target / "model.ldr").write_text("0 Test car\n")
+        (target / "build.py").write_text("# Test body\n")
+        return SimpleNamespace(published={"path": "published/001", "set_chassis": True})
+
+    monkeypatch.setattr(fable, "start_build", publish)
+    built = fable._run("Build guidance", FABLE_AGENTS[PIP_AGENT], None, None, None, "key", lambda *_: None,
+                       pip_run=True, example_query="Create a 20cm wide off road car")
+    assert built.vehicle_title == "Off road car"

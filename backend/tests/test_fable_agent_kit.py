@@ -153,3 +153,81 @@ def test_export_keeps_exact_joint_positions_without_declared_joints(tmp_path):
     row = next(line for line in to_ldraw(kit.build).splitlines() if line.startswith("1 "))
     checked = kit.build.placements[0]
     assert tuple(map(float, row.split()[2:14])) == (*checked.position, *checked.matrix)
+
+
+def test_fill_plans_with_the_copies_left_in_the_set(tmp_path):
+    from fable_agent.sandbox import build_kit, execute_script
+
+    world = World(tmp_path)
+    inventory = "part_id,color_id,max_quantity\n3004,4,2\n3005,4,2\n"
+    kit = build_kit({**world.settings(), "inventory_csv": inventory})
+    script = '''place("3004", "Red", 0, 0, 0)
+assert parts_left("3004", "Red") == 1
+assert parts_left("3004", "White") == 0
+assert parts_left("3001", "Red") == 0
+fill(rect(0, 1, 4, 2), 0, "Red")
+assert parts_left("3004", "Red") == 0
+assert parts_left("3005", "Red") == 0
+'''
+    execute_script(script, kit)
+    assert [p.part for p in kit.build.placements] == ["3004", "3004", "3005", "3005"]
+    with pytest.raises(KitError, match="remaining pieces"):
+        kit.fill(rect(0, 2, 1, 3), 0, "Red")
+
+
+def test_fill_can_use_an_exact_set_without_a_one_stud_brick(tmp_path):
+    from fable_agent.sandbox import build_kit
+
+    world = World(tmp_path)
+    kit = build_kit({**world.settings(), "inventory_csv": "part_id,color_id,max_quantity\n3004,4,5\n"})
+    kit.fill(rect(0, 0, 2, 1), 0, "Red", layers=5)
+    assert [p.part for p in kit.build.placements] == ["3004"] * 5
+    assert kit.parts_left("3004", "Red") == 0
+
+
+def test_stack_on_studs_uses_available_colors_and_the_exposed_surface(tmp_path):
+    from fable_agent.sandbox import build_kit
+
+    from fable_agent_support import PARTS
+
+    # Include the socket wall beside the first stud. Stand-in bricks are otherwise solid boxes.
+    wall = "4 16 -13 20 6 -7 20 6 -7 24 6 -13 24 6\n"
+    world = World(tmp_path, extra={"3004": PARTS["3004"] + wall})
+    kit = build_kit({**world.settings(), "inventory_csv":
+                     "part_id,color_id,max_quantity\n3001,4,1\n3004,4,1\n3004,2,1\n"})
+    kit.place("3001", 4, 0, 0, 0)
+    assert kit.stack_on_studs("3004", [4, 2], 15, 10) is None
+    first = kit.stack_on_studs("3004", [4, 2], 0, 0)
+    second = kit.stack_on_studs("3004", [4, 2], 0, 0)
+    assert (first, second) == (1, 2)
+    assert [p.color for p in kit.build.placements] == [4, 4, 2]
+    assert [p.position[1] for p in kit.build.placements] == [-24, -48, -72]
+    assert kit.stack_on_studs("3004", None, 0, 0) is None
+    assert len(kit.build.placements) == 3
+
+
+def test_stack_on_studs_leaves_smooth_unsupported_footprints_empty(tmp_path):
+    from fable_agent.sandbox import build_kit
+
+    world = World(tmp_path)
+    kit = build_kit({**world.settings(), "inventory_csv":
+                     "part_id,color_id,max_quantity\n3001,4,1\n3070b,4,2\n3004,4,1\n"})
+    kit.place("3001", 4, 0, 0, 0)
+    kit.place("3070b", 4, 0, 3, 0)
+    kit.place("3070b", 4, 1, 3, 0)
+    assert kit.stack_on_studs("3004", 4, 0, 0) is None
+    assert kit.parts_left("3004", 4) == 1
+
+
+def test_stacking_rejects_a_neighboring_side_stud_that_enters_the_plate():
+    from fable_agent.ldraw import default_library_dir
+    from fable_agent.sandbox import build_kit
+
+    if not (default_library_dir() / "LDConfig.ldr").is_file():
+        pytest.skip("requires official LDraw geometry")
+    kit = build_kit({"ldraw_dir": str(default_library_dir()), "inventory_csv":
+                     "part_id,color_id,max_quantity\n22885,71,1\n3021,0,2\n"})
+    kit.place_ldu("22885", 71, (-40, -120, 50))
+    kit.place_ldu("3021", 0, (-30, -80, 20))
+    assert kit.stack_on_studs("3021", 0, -3, 0) is None
+    assert kit.parts_left("3021", 0) == 1

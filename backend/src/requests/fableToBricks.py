@@ -28,6 +28,7 @@ from fable_agent.render import find_leocad
 from fable_agent.pip_routing import ROUTES, SOL
 from fable_agent.runner import SandboxError, script_account
 from fable_agent.sandbox import validate_script
+from fable_agent.set_vehicle import vehicle_subject
 from fastapi import HTTPException
 from storage3.exceptions import StorageApiError
 
@@ -41,12 +42,14 @@ from ..utils.generation_budget import current_generation_usage
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
+from ..utils.generation_titles import fallback_title
 from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
                                validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_model_draft, is_pip_draft, read_draft_model
 from ..utils.pip_source_model import flat_view, import_source
 from ..utils.nova_service import INSTRUCTIONS_FILE
+from ..utils.parts_catalog import flat_model_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
 from ..utils.reference_photos import prepare_reference_photos
@@ -308,7 +311,11 @@ def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: 
             # Keep the brief bounded on large sets. Every row is also accessible through lookup.
             rows = [f"{p.part_id} {p.color_id} {p.quantity}" for p in inventory.parts[:150]]
             prompt += ("\n\nBuild only with the supplied parts. You may use fewer pieces. "
-                       "Each row gives part ID, LDraw color and available quantity. "
+                       "Each row gives part ID, LDraw color and available quantity. From the first placement, "
+                       "you may use every copy of each part and color. Plan repeated features within those quantities. "
+                       "In your script, parts_left(part, color) returns the copies still "
+                       "unused, including zero for a missing lot. If a plate runs short, span the same supports with smaller "
+                       "in-set plates. Check the new seams, clearance and attachments, including details above the repair. "
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
         verify_edit = bool(script and pip_run and not validation)
         options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
@@ -348,10 +355,13 @@ def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: 
                 (published / "bom.csv").rename(published / "parts.csv")
                 raise RejectedDraft(_draft_archive(published), _rejection_reason(published, str(exc))) from exc
         preview = published / "preview.png"
+        title = result.published.get("title") if result.published.get("vehicle_start") else None
+        if result.published.get("set_chassis"):
+            title = fallback_title(vehicle_subject(example_query or prompt))
         return Built(pack_vehicle_parts(model),
                      (published / "build.py").read_text(encoding="utf-8"),
                      preview.read_bytes() if preview.is_file() else None,
-                     result.published.get("title") if result.published.get("vehicle_start") else None,
+                     title,
                      result.published.get("vehicle_edit"))
 
 
@@ -430,6 +440,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         built = await loop.run_in_executor(_builds, work)
         stage = "saving the model and building instructions"
         await on_progress("Saving your model and building instructions")
+        parts_ldraw = flat_view(built.ldraw) if agent_id in PIP_AGENTS else built.ldraw
+        if request.parts_inventory is not None:
+            request.parts_inventory.catalog().validate(flat_model_inventory(parts_ldraw))
         bucket = generation_storage.client.storage.from_("generation-output")
         saved = {"agent": agent_id, "model": variant.model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
@@ -445,7 +458,6 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             await generation_storage.store_images(generation_id, original_image_url=image,
                                                   processed_image_url=image)
         await generation_storage.store_model_file(generation_id, built.ldraw, "ldr", raise_on_error=True)
-        parts_ldraw = flat_view(built.ldraw) if agent_id in PIP_AGENTS else built.ldraw
         await generation_storage.store_parts_list_csv(generation_id, parts_ldraw, raise_on_error=True,
                                                       supplier_parts=agent_id in PIP_AGENTS)
         if built.preview:

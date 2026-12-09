@@ -378,3 +378,22 @@ def test_pip_only_trims_on_material_evidence(tmp_path, monkeypatch):
     monkeypatch.undo()
     fixed, changes = repair.repair(build)
     assert changes.trimmed and world.checker.check(fixed).ok
+
+
+def test_inventory_repair_reserves_requested_lots_and_preserves_named_colors(tmp_path, monkeypatch):
+    from fable_agent.kit import Build, Placement, IDENTITY
+
+    world = World(tmp_path / "world")
+    limits = {0: 20, 4: 1, 15: 1, 71: 2}
+    monkeypatch.setattr(world.palette, "quantity_limit", lambda part, color: limits.get(color, 0))
+    build = Build([Placement("3024", c, (20 * i, 0, 0), IDENTITY) for i, c in enumerate([4, 4, 15, 4, 71])])
+    repair = BuildRepairer(world.library, world.shapes, world.palette, world.finder, limited_inventory=True)
+    fixed, changes = repair.repair(build)
+    assert [p.color for p in fixed.placements] == [4, 4, 15, 71, 71]
+    assert changes.inventory_swaps == {("3024", 4, 71): 1}
+    assert [p.position for p in fixed.placements] == [p.position for p in build.placements]
+    for configured in ({"limited_inventory": False}, {"limited_inventory": True, "protected_colors": {4}},
+                       {"limited_inventory": True, "protected_colors": {71}}):
+        other = BuildRepairer(world.library, world.shapes, world.palette, world.finder, **configured)
+        kept, changes = other.repair(build)
+        assert kept.placements == build.placements and not changes.inventory_swaps

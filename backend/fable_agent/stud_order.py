@@ -12,7 +12,7 @@ class BlockedStudPlacement(ValueError):
 
 
 class StudMounts:
-    def __init__(self, count, studs, underside_clear=None, *, threaded_stops=None):
+    def __init__(self, count, studs, underside_clear=None, *, threaded_stops=None, underside_receivers=None):
         self.underside_clear = underside_clear
         self.threaded_stops = threaded_stops or {}
         self.threaded_neighbors = defaultdict(set)
@@ -34,7 +34,8 @@ class StudMounts:
             faces[receiver, direction].add(stud)
         for (receiver, axis), backing in faces.items():
             if len(backing) > 1:
-                if underside_clear is not None and axis == (0, -1, 0):
+                if (underside_clear is not None and axis == (0, -1, 0) and
+                        (underside_receivers is None or receiver in underside_receivers)):
                     for part in backing:
                         self.overhead[part].add(receiver)
                 else:
