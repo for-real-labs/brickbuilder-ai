@@ -84,9 +84,15 @@ def _improves(before, after):
         return False
     old_loose = {i for group in before.floating_groups for i in group}
     new_loose = {i for group in after.floating_groups for i in group}
-    if not (after.overlap_pairs <= before.overlap_pairs and new_loose <= old_loose):
+    if not after.overlap_pairs <= before.overlap_pairs:
         return False
-    if after.overlap_pairs < before.overlap_pairs or new_loose < old_loose:
+    # A newly added connector can remain loose until its group is braced. Keep
+    # the candidate only if it reduces the loose count and keeps seated pieces seated.
+    if any(i < before.parts and i not in old_loose for i in new_loose):
+        return False
+    if new_loose - old_loose and len(new_loose) >= len(old_loose):
+        return False
+    if after.overlap_pairs < before.overlap_pairs or len(new_loose) < len(old_loose):
         return True
     # The newly added supports must themselves fit into the verified build order.
     return bool(before.unplaced and after.unplaced and len(after.unplaced) < len(before.unplaced))

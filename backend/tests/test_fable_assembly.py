@@ -819,6 +819,36 @@ def test_a_recessed_backing_plate_can_be_seated_at_the_bench_before_the_mudguard
     assert order == [0, 2, 1, 3] and groups == {1: 3}
 
 
+@pytest.mark.parametrize(
+    "mount, clear_from_above", [((0, -1, 0), False), ((0, 0, -1), True), ((0, -1, 0), True)],
+)
+def test_trapped_backing_needs_a_clear_downward_bench_mount(mount, clear_from_above):
+    from fable_agent.stud_order import BlockedStudPlacement, StudMounts
+
+    up = (0, -1, 0)
+    # One cap (2) can take its backing (1) from below. The other cap (4) must
+    # bring its backing (3) along because the finished model blocks its underside.
+    studs = [(0, 2, up), (1, 2, up), (0, 4, mount), (3, 4, up)]
+    # Only a shared upward-facing stud seat requires the new vertical fallback.
+    if mount != up:
+        studs.append((2, 4, up))
+    above_checks = []
+
+    def above(part, placed):
+        above_checks.append((part, frozenset(placed)))
+        return clear_from_above
+
+    mounts = StudMounts(5, studs, lambda part, fixed: part == 1 or 0 not in fixed, above_clear=above)
+    neighbors = [set(contacts) for contacts in mounts.motion]
+    if mount != up or not clear_from_above:
+        with pytest.raises(BlockedStudPlacement):
+            mounts.arrange([0, 2, 1, 4, 3], neighbors, {0}, 5, lambda *_: set(), lambda _: {})
+        return
+    order, groups = mounts.arrange([0, 2, 1, 4, 3], neighbors, {0}, 5, lambda *_: set(), lambda _: {})
+    assert order == [0, 2, 1, 3, 4]
+    assert groups == {3: 2} and above_checks == [(3, {0, 1, 2})]
+
+
 def test_blocked_stud_order_identifies_only_the_unplaced_parts():
     from fable_agent.stud_order import BlockedStudPlacement, StudMounts
 
