@@ -39,7 +39,7 @@ def _words(value):
 MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
                          ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
 SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
-                      ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2096, 2019,
+                      ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2572, 2019,
                       catalog="Brickwith", flat_export=True)
 EXAMPLES = (
     MUSTANG,

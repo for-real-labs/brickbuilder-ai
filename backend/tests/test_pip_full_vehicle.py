@@ -392,8 +392,11 @@ def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(promp
 
 SIAN_REQUESTS = (
     ("Build a Lamborghini Sián FKP 37 in its original lime finish with gold rims.", {}, ()),
+    ("For set 42115, switch the four gold rims to light bluish gray and keep the original lime body.",
+     {297: 71}, ()),
     ("Make me a red Lamborghini Sian with the original gold wheels.", {27: 4}, ()),
-    ("For set 42115, give the Sián black seats and keep the lime bodywork.", {484: 0}, ()),
+    ("Build a Sián FKP 37 with the engine cover removed. Keep the rear deck and lime body in place.",
+     {}, ("engine cover",)),
     ("Build a Lamborghini Sián FKP 37 without the two side mirrors. Keep the rest of the car stock.",
      {}, ("mirrors",)),
     ("A blue FKP 37 with light bluish gray wheel rims, please.", {27: 1, 297: 71}, ()),
@@ -413,6 +416,15 @@ def test_sian_lookup_and_brickwith_inventory():
     source = load_vehicle(SIAN)
     assert {"bonnet", "dashboard", "engine cover", "mirrors", "seats", "wheels"} <= source.sections
     assert len(source.rows) == SIAN.pieces
+    # The four OMR wheel arches and the paired bonnet fairings locate the original exterior.
+    arches = {p.position for p in source.rows if p.part == "24118" and p.color == 27}
+    assert arches == {(x, -120, z) for x in (-300, 300) for z in (-800, -20)}
+    bonnet = sorted((p.part, p.position) for p in source.rows if p.part in {"67142", "68196"})
+    assert [p for p, _ in bonnet] == ["67142", "67142", "68196", "68196"]
+    np.testing.assert_allclose([pos for _, pos in bonnet], [
+        (-100, -146.88, -1015.32), (120, -146.88, -1015.32),
+        (-120, -146.97, -1015.38), (100, -146.97, -1015.38),
+    ], atol=0.01)
     get_supplier_catalog().validate(Counter((p.part, p.color) for p in source.rows))
 
 
@@ -436,7 +448,7 @@ def test_registered_sian_passes_road_checks_and_replays_stored_steps():
 
 
 @pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
-def test_five_consecutive_sian_worker_variations():
+def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variations():
     from fable_agent.examples.full_vehicle import VEHICLES
     from src.requests.fableToBricks import _run
     from src.utils.build_design_guidance import guided_build_prompt
@@ -446,6 +458,7 @@ def test_five_consecutive_sian_worker_variations():
 
     source = load_vehicle(SIAN)
     digest = sha256((VEHICLES / (SIAN.set_id + ".mpd")).read_bytes()).hexdigest()
+    stock = Counter((p.part, p.color, p.position, p.matrix) for p in source.rows)
     for prompt, paint, omit in SIAN_REQUESTS:
         result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
                       os.environ["OPENAI_API_KEY"], None, examples=True, example_query=prompt,
@@ -456,5 +469,7 @@ def test_five_consecutive_sian_worker_variations():
         rows = read_source_build(result.ldraw, 5000, instruction_upload=True).placements
         expected = Counter((p.part, paint.get(p.color, p.color), p.position, p.matrix)
                            for p in source.rows if p.module not in omit)
-        assert Counter((p.part, p.color, p.position, p.matrix) for p in rows) == expected, prompt
+        exported = Counter((p.part, p.color, p.position, p.matrix) for p in rows)
+        assert exported == expected, prompt
+        assert (exported != stock) == bool(paint or omit), prompt
         get_supplier_catalog().validate(Counter((p.part, p.color) for p in rows))

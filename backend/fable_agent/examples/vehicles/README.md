@@ -5,7 +5,7 @@ Pip looks up full vehicles by name, year and piece limit. Each registered MPD co
 | Registered example | Model | Source | Placements |
 | --- | --- | --- | ---: |
 | 10265-1-brickwith | Dark-blue 1967 Ford Mustang hardtop | BrickBuilder adaptation of Ulrich Röder’s 10265-1 | 1,381 |
-| 42115-1-brickwith | Lamborghini Sián FKP 37 | BrickBuilder adaptation of Jens Brühl’s 42115-1 | 2,096 |
+| 42115-1-brickwith | Lamborghini Sián FKP 37 | BrickBuilder adaptation of Jens Brühl’s 42115-1 | 2,572 |
 | 10252-1 | Volkswagen Beetle | LDraw OMR by Roland Dahl [RolandD] | 1,166 |
 
 ## Mustang hardtop
@@ -18,7 +18,9 @@ The historical LEGO donor is preserved in the test fixtures. The registered hard
 
 ## Lamborghini Sián display model
 
-The full-size display car has a studded chassis, four axle-mounted wheels, a hinged bonnet, an open windshield frame, and two seats. The bonnet, fenders, engine cover and roof insert use geometry from Jens Brühl’s OMR model. The body follows the source silhouette. The redesign replaces the original gearbox and suspension. The MPD contains only standard parts with Brickwith SKUs and includes its replayed building order. Pip reads the named placement groups to edit features such as mirrors, seats and body paint. [LDraw OMR source](https://library.ldraw.org/omr/sets/1434)
+The 2,572-piece car retains the OMR bonnet and fairings, all four wheel arches, the roof, seats, lights, mirrors, and rear fins in their original positions. Stocked Technic fairings fill gaps where Brickwith lacks the original mold. The fixed chassis supports the body and the four gold rims on straight axles. The conversion omits the original working transmission and suspension. [LDraw OMR source by Jens Brühl](https://library.ldraw.org/omr/sets/1434)
+
+All 212 part-and-color combinations have Brickwith SKUs. The MPD contains 1,586 replayed instruction steps. Its named groups let Pip remove the mirrors or engine cover, and apply changes to the body and rim colors.
 
 ## Other licensed vehicles
 
