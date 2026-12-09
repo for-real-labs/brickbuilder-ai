@@ -20,7 +20,7 @@ from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
-from .render import VIEW_AZIMUTH, Renderer, RenderError, contact_sheet
+from .render import VIEW_AZIMUTH, Renderer, RenderError, contact_sheet, render_published_model
 from .repair import BuildRepairer
 from .runner import ScriptRunner
 from .session import MODEL_FILE, Session
@@ -663,7 +663,7 @@ class Toolbox:
         (target / "bom.csv").write_text(self._bill_of_materials(), encoding="utf-8")
         warning = ""
         try:
-            views = self._renderer.render(target / MODEL_FILE, target, PUBLISH_VIEWS, self._report.bounds, prefix="view")
+            views = render_published_model(self._renderer, target / MODEL_FILE, PUBLISH_VIEWS, self._report.bounds)
             shutil.copyfile(views[0].path, target / "preview.png")
         except RenderError as exc:
             warning = f" Preview rendering failed: {exc}"

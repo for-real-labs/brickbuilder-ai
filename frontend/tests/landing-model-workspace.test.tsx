@@ -421,6 +421,20 @@ it('keeps a linked pending model selected until its geometry is ready', async ()
   expect(container.querySelector('[aria-label="Loading your model"]')).toBeNull();
 });
 
+it('opens the exact suggested Sián and carries the typed request into the edit field', async () => {
+  const id = '79949ae4-8294-4fe1-91d8-3216ad97f7e9';
+  const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation(id, 'uploadLdraw'));
+  const generate = vi.spyOn(NovaToBricksApiService, 'generate');
+  await act(async () => root.render(<LandingPage />));
+  type('make a red Aventador');
+  await act(async () => container.querySelector<HTMLButtonElement>('.landing-example-match')!.click());
+  expect(get).toHaveBeenCalledWith(id, expect.anything());
+  expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
+  expect(input().getAttribute('aria-label')).toBe('Describe changes to your model');
+  expect(input().value).toBe('make a red Aventador');
+  expect(generate).not.toHaveBeenCalled();
+});
+
 it('shows a completed build without suggestions and resets from the page header', async () => {
   vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'castle', message: 'Started' });
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));

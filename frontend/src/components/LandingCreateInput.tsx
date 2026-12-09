@@ -2,21 +2,25 @@ import { AdditionalPhotoPreviews } from './AdditionalPhotoPreviews';
 import type { PhotoPreview } from '../utils/referencePhotos';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import posthog from 'posthog-js';
-import { ImagePlus, Settings, X } from 'lucide-react';
+import { ArrowUpRight, ImagePlus, Settings, X } from 'lucide-react';
 
+import { matchesLamborghiniExample, SIAN_GENERATION_ID } from '../utils/lamborghiniExample';
 import type { GenerationSettingsAction } from './LandingToolsMenu';
 
 /** Upload-first entry point; the parent form owns submission and generation state. */
 export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef, previewUrl, fileName, extraPhotos = [], photoLimitReached = false, onRemoveExtra,
-  onPick, onRemove, busy, validationId, generationSettings }: {
+  onPick, onRemove, onOpenExample, busy, validationId, generationSettings }: {
   prompt: string; onChange: (value: string) => void; onFocus: () => void; onBlur: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>; previewUrl: string | null; fileName?: string;
   extraPhotos?: PhotoPreview[]; photoLimitReached?: boolean; onRemoveExtra?: (index: number) => void;
   onPick: () => void; onRemove: () => void;
+  onOpenExample: (id: string) => void;
   generationSettings: GenerationSettingsAction;
   busy: boolean; validationId?: string;
 }) {
   const [textFirst, setTextFirst] = useState(Boolean(prompt));
+  const [suggesting, setSuggesting] = useState(false);
+  const showExample = suggesting && !busy && matchesLamborghiniExample(prompt);
   const cardRef = useRef<HTMLDivElement>(null);
   const previousLayout = useRef<{ height: number; children: Map<Element, DOMRect> } | null>(null);
 
@@ -47,10 +51,19 @@ export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef
       setTextFirst(true);
       posthog.capture('landing_text_entry_expanded');
     }
+    setSuggesting(true);
     onFocus();
   };
 
-  return <div className="landing-create-input">
+  return <div className="landing-create-input" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setSuggesting(false);
+  }} onKeyDown={event => {
+    if (event.key === 'Escape' && showExample) {
+      inputRef.current?.focus();
+      setSuggesting(false);
+      event.stopPropagation();
+    }
+  }}>
     <div ref={cardRef} className={`landing-upload-prompt${textFirst ? ' landing-upload-prompt--text-first' : ''}`}>
       <button type="button" className="landing-upload-target" data-photo-limit={photoLimitReached || undefined} aria-label="Upload image" onClick={onPick} disabled={busy || photoLimitReached}>
         {previewUrl ? <img src={previewUrl} alt="Uploaded preview" /> : <ImagePlus size={30} strokeWidth={1.5} aria-hidden="true" />}
@@ -60,13 +73,22 @@ export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef
       <div className="landing-input-divider" aria-hidden="true"><span />or<span /></div>
       <input id="landing-build-prompt" ref={inputRef} aria-label="Describe your model" aria-describedby={validationId}
         value={prompt} maxLength={2000} placeholder={previewUrl ? 'Add optional image instructions' : 'Describe your idea'}
-        onChange={event => onChange(event.target.value)} onFocus={focusPrompt} onBlur={onBlur} disabled={busy}
+        onChange={event => { setSuggesting(true); onChange(event.target.value); }} onFocus={focusPrompt} onBlur={onBlur} disabled={busy}
         onKeyDown={event => {
           if (event.key !== 'Enter') return;
           event.preventDefault();
           if (event.repeat || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           event.currentTarget.form?.requestSubmit();
         }} />
+      {showExample && <button type="button" className="landing-example-match" onClick={() => {
+        setSuggesting(false);
+        posthog.capture('landing_example_opened', { set_id: '42115-1', source: 'prompt' });
+        onOpenExample(SIAN_GENERATION_ID);
+      }}>
+        <img src="/examples/lamborghini-sian.webp" alt="" width="72" height="48" />
+        <span><strong>Lamborghini Sián FKP 37</strong><small>Use this example · 2,572 pieces</small></span>
+        <ArrowUpRight size={18} aria-hidden="true" />
+      </button>}
     </div>
     {onRemoveExtra && <AdditionalPhotoPreviews photos={extraPhotos} busy={busy} onRemove={onRemoveExtra} />}
     <div className="landing-generate-actions">

@@ -1,6 +1,7 @@
 """Production vehicle lookup and isolated physical regressions against historical examples."""
 import os
 from decimal import Decimal
+from hashlib import sha256
 
 import json
 import re
@@ -12,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import MUSTANG, VehicleExample, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, find_vehicle, load_vehicle
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
@@ -387,3 +388,88 @@ def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(promp
     build = read_source_build(result.ldraw, 5000)
     assert build.guide and len(build.placements) > 1250
     get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))
+
+
+SIAN_REQUESTS = (
+    ("Build a Lamborghini Sián FKP 37 in its original lime finish with gold rims.", {}, ()),
+    ("For set 42115, switch the four gold rims to light bluish gray and keep the original lime body.",
+     {297: 71}, ()),
+    ("Make me a red Lamborghini Sian with the original gold wheels.", {27: 4}, ()),
+    ("Build a Sián FKP 37 with the engine cover removed. Keep the rear deck and lime body in place.",
+     {}, ("engine cover",)),
+    ("Build a Lamborghini Sián FKP 37 without the two side mirrors. Keep the rest of the car stock.",
+     {}, ("mirrors",)),
+    ("A blue FKP 37 with light bluish gray wheel rims, please.", {27: 1, 297: 71}, ()),
+)
+
+
+def test_sian_lookup_and_brickwith_inventory():
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    for prompt, _, _ in SIAN_REQUESTS:
+        assert find_vehicle(prompt, SIAN.pieces) == SIAN
+    assert find_vehicle("Build set 42115", None) == SIAN
+    assert find_vehicle("Lamborghini Sián", SIAN.pieces - 1) is None
+    assert find_vehicle("Lamborghini Countach", None) is None
+    assert find_vehicle("A showroom for a Sián", None) is None
+    assert find_vehicle("1967 Ford Mustang", None) == MUSTANG
+    source = load_vehicle(SIAN)
+    assert {"bonnet", "dashboard", "engine cover", "mirrors", "seats", "wheels"} <= source.sections
+    assert len(source.rows) == SIAN.pieces
+    # The four OMR wheel arches and the paired bonnet fairings locate the original exterior.
+    arches = {p.position for p in source.rows if p.part == "24118" and p.color == 27}
+    assert arches == {(x, -120, z) for x in (-300, 300) for z in (-800, -20)}
+    bonnet = sorted((p.part, p.position) for p in source.rows if p.part in {"67142", "68196"})
+    assert [p for p, _ in bonnet] == ["67142", "67142", "68196", "68196"]
+    np.testing.assert_allclose([pos for _, pos in bonnet], [
+        (-100, -146.88, -1015.32), (120, -146.88, -1015.32),
+        (-120, -146.97, -1015.38), (100, -146.97, -1015.38),
+    ], atol=0.01)
+    get_supplier_catalog().validate(Counter((p.part, p.color) for p in source.rows))
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_registered_sian_passes_road_checks_and_replays_stored_steps():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.full_vehicle import VEHICLES
+    from fable_agent.instruction_replay import replay
+    from fable_agent.kit import Build
+
+    rows = load_vehicle(SIAN).rows
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, software_rendering=True,
+                                vehicle="road", max_parts=None))
+    build = Build(rows)
+    report = bench.checker.check(build)
+    bench.checker.check_chassis_clearance(build, report)
+    assert report.ok, report.errors
+    assert report.clearance_unresolved == 0
+    asset = (VEHICLES / (SIAN.set_id + ".mpd")).read_text(encoding="utf-8")
+    assert replay(asset, rows, range(len(rows)), bench.checker.measured_joint_pairs(rows)) == asset.count("0 STEP")
+
+
+@pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
+def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variations():
+    from fable_agent.examples.full_vehicle import VEHICLES
+    from src.requests.fableToBricks import _run
+    from src.utils.build_design_guidance import guided_build_prompt
+    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
+    from src.utils.pip_source_model import read_source_build
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    source = load_vehicle(SIAN)
+    digest = sha256((VEHICLES / (SIAN.set_id + ".mpd")).read_bytes()).hexdigest()
+    stock = Counter((p.part, p.color, p.position, p.matrix) for p in source.rows)
+    for prompt, paint, omit in SIAN_REQUESTS:
+        result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
+                      os.environ["OPENAI_API_KEY"], None, examples=True, example_query=prompt,
+                      pip_run=True, image_example_query=True)
+        edit = result.vehicle_edit
+        assert edit["set"] == SIAN.set_id and edit["starter_sha256"] == digest and edit["reviewed"], prompt
+        assert "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED" in result.ldraw
+        rows = read_source_build(result.ldraw, 5000, instruction_upload=True).placements
+        expected = Counter((p.part, paint.get(p.color, p.color), p.position, p.matrix)
+                           for p in source.rows if p.module not in omit)
+        exported = Counter((p.part, p.color, p.position, p.matrix) for p in rows)
+        assert exported == expected, prompt
+        assert (exported != stock) == bool(paint or omit), prompt
+        get_supplier_catalog().validate(Counter((p.part, p.color) for p in rows))

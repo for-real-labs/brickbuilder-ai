@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Callable, Protocol, Sequence
 
 from PIL import Image, ImageDraw
@@ -113,6 +115,21 @@ class LeoCadRenderer:
             for job in jobs:
                 job.result()
         return results
+
+
+def render_published_model(renderer: Renderer, model: Path, views: Sequence[str],
+                           bounds: Sequence[float]) -> list[RenderedView]:
+    if not isinstance(renderer, LeoCadRenderer):
+        return renderer.render(model, model.parent, views, bounds, prefix="view")
+
+    # LeoCAD can stop displaying parts partway through long guides, even with --to set to the last step.
+    # Give it the complete MPD in one step, including every submodel and its original references.
+    text = model.read_bytes()
+    scene = re.sub(rb"(?im)^[ \t]*0[ \t]+(?:ROTSTEP|STEP)\b[^\r\n]*(?:\r?\n|$)", b"", text)
+    with TemporaryDirectory(dir=model.parent) as scratch:
+        snapshot = Path(scratch) / model.name
+        snapshot.write_bytes(scene)
+        return renderer.render(snapshot, model.parent, views, bounds, prefix="view")
 
 
 def contact_sheet(tiles: Sequence[tuple[str, Path]], target: Path, columns: int = 4) -> Path:

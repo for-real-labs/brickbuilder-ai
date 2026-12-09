@@ -1,7 +1,8 @@
 import subprocess
+from pathlib import Path
 
 import pytest
-from fable_agent.render import LeoCadRenderer, RenderError, camera, contact_sheet
+from fable_agent.render import LeoCadRenderer, RenderError, camera, contact_sheet, render_published_model
 from PIL import Image
 
 BOUNDS = (0, -80, 0, 200, 0, 100)  # LDU: x 0..200, y -80..0 (up is negative), z 0..100
@@ -49,6 +50,26 @@ def test_leocad_is_called_per_view_and_images_are_flattened_and_trimmed(tmp_path
     position = command.index("--camera-position-ldraw")
     assert command[position + 7:position + 10] == ["0", "-1", "0"]
     assert all(isinstance(argument, str) for argument in command)
+
+
+def test_leocad_publication_preview_includes_late_parts_and_preserves_the_instruction_file(tmp_path):
+    model = tmp_path / "model.mpd"
+    bricks = [f"1 4 0 {-24 * step} 0 1 0 0 0 1 0 0 0 1 3001.dat".encode() for step in range(300)]
+    detail = b"1 1 0 -7200 0 1 0 0 0 1 0 0 0 1 detail.ldr"
+    end = [b"0 FILE detail.ldr", bricks[0], b"0 NOFILE"]
+    geometry = [b"0 FILE model.ldr", *bricks, detail, *end]
+    steps = [line for brick in bricks for line in (brick, b"0 STEP")]
+    model.write_bytes(b"\r\n".join([geometry[0], *steps, detail, b"0 ROTSTEP 0 90 0 REL", *end]))
+    instructions = model.read_bytes()
+
+    def capture(command, **options):
+        assert Path(command[-1]).read_bytes().splitlines() == geometry
+        return fake_leocad([])(command, **options)
+
+    renderer = LeoCadRenderer(tmp_path, "/opt/leocad", run=capture)
+    preview, = render_published_model(renderer, model, ["front"], BOUNDS)
+    assert preview.path.is_file()
+    assert model.read_bytes() == instructions
 
 
 def test_render_failures_are_reported_without_leaking_details(tmp_path):
