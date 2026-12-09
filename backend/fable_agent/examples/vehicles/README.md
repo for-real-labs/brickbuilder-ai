@@ -20,7 +20,7 @@ The historical LEGO donor is preserved in the test fixtures. The registered hard
 
 The 2,572-piece car retains the OMR bonnet and fairings, all four wheel arches, the roof, seats, lights, mirrors, and rear fins in their original positions. Stocked Technic fairings fill gaps where Brickwith lacks the original mold. The fixed chassis supports the body and the four gold rims on straight axles. The conversion omits the original working transmission and suspension. [LDraw OMR source by Jens Brühl](https://library.ldraw.org/omr/sets/1434)
 
-All 212 part-and-color combinations have Brickwith SKUs. The MPD contains 1,586 replayed instruction steps. Its named groups let Pip remove the mirrors or engine cover, and apply changes to the body and rim colors.
+All 212 part-and-color combinations have Brickwith SKUs. The MPD contains 1,586 replayed instruction steps. Its named groups let Pip remove the mirrors or engine cover, and apply changes to the body and rim colors. [Compare the original and converted exterior](../../../../docs/assets/fable-agent/sian-exterior-comparison.webp).
 
 ## Other licensed vehicles
 
