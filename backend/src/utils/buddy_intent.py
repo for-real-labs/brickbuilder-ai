@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 from typing import Literal
 
 import httpx
@@ -13,6 +14,8 @@ from .llm_tool_conversation import OPENAI_URL, post_json
 logger = logging.getLogger(__name__)
 
 TOOL_CRITERIA = {
+    'preview_model': 'The user only wants to see a picture or render of the current model as it is. Point to its existing viewer. '
+                     'If the user also requests a design change, choose generate for that edit.',
     'export': 'Show download/export format choices when no specific format was requested, including a parts list without a format.',
     'export_ldraw': 'Download or export the current model as LDraw (.ldr or .mpd).',
     'export_io': 'Download or export the current model as a Studio .io file.',
@@ -33,7 +36,7 @@ TOOL_CRITERIA = {
 }
 
 BuddyIntent = Literal['generate', 'continue_build', 'upload', 'question', 'chat', 'gift', 'clarify',
-    'export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml',
+    'preview_model', 'export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml',
     'import', 'import_ldraw', 'import_io', 'convert_image', 'convert_glb', 'convert_obj',
     'generation_settings', 'buddy_settings', 'community', 'github', 'feedback', 'support']
 
@@ -115,8 +118,19 @@ async def classify_with_chat(state: dict) -> IntentDecision:
     return IntentDecision.model_validate(json.loads(text))
 
 
+# Only a complete read request can bypass the classifier. New subjects and modifiers
+# (for example, "with a red roof") still need the normal design decision.
+_CURRENT_PREVIEW = re.compile(
+    r'(?:(?:can|could|would) you |(?:can|could|may) i )?(?:please )?'
+    r'(?:show(?: me)?|see|view|display) (?:a |an |the )?(?:picture|image|photo|render|preview)'
+    r'(?: of (?:it|(?:this|the|my|our|your) (?:current |finished )?(?:model|set|build|design)))?'
+    r'(?:[,]? please)?[?!.]*', re.IGNORECASE)
+
+
 async def classify_buddy_message(prompt: str, history: list[dict], has_image: bool,
                                  model_name: str | None, gift_planning: bool = False) -> IntentDecision:
+    if not has_image and _CURRENT_PREVIEW.fullmatch(' '.join(prompt.split())):
+        return IntentDecision(intent='preview_model', confidence=1.0)
     key = os.getenv('TYPESAFE_API_KEY')
     state = {'message': prompt.strip(), 'has_image': has_image,
              'current_model': model_name, 'gift_planning': gift_planning, 'recent_messages': history[-4:]}

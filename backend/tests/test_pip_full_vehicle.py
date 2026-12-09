@@ -1,4 +1,7 @@
 """Production vehicle lookup and isolated physical regressions against historical examples."""
+import os
+from decimal import Decimal
+
 import json
 import re
 from collections import Counter, defaultdict
@@ -9,13 +12,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import VehicleExample, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import MUSTANG, VehicleExample, find_vehicle, load_vehicle
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pip-mustang"
-MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang",), 1381, catalog="Brickwith")
 BUGGY = VehicleExample("1096-1", "Race Buggy", ("dune buggy",), 19, catalog="Brickwith")
 BLUE_RACER = VehicleExample("4309-1", "Blue Racer", (), 31, catalog="Brickwith")
 MIDNIGHT = VehicleExample("8149-1", "Midnight Streak", (), 42, catalog="Brickwith")
@@ -98,8 +100,13 @@ def test_replay_saved_experiment_from_full_nested_donor(monkeypatch):
 
 
 def test_lookup_and_actual_source_honor_request_and_limits():
-    assert all(find_vehicle(prompt, None) is None for prompt in PROMPTS)
-    assert find_vehicle("blue 10265-1", None) is None
+    assert all(find_vehicle(prompt, None) == MUSTANG for prompt in PROMPTS)
+    assert MUSTANG.catalog == "Brickwith"
+    assert find_vehicle("blue 10265-1", MUSTANG.pieces) == MUSTANG
+    assert find_vehicle("red convertible Mustang", MUSTANG.pieces - 1) is None
+    assert find_vehicle("red 2020 Mustang", None) is None
+    assert find_vehicle("a P-51 Mustang fighter", None) is None
+    assert find_vehicle("a garage with a Mustang", None) is None
     assert find_vehicle("a yellow VW Beetle", 100) is None
     assert find_vehicle("a garage with a VW Beetle", None) is None
     beetle = find_vehicle("a yellow VW Beetle", None)
@@ -124,7 +131,7 @@ def test_edits_use_original_ids_and_descendants(vehicle_fixtures):
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_complete_catalog_hardtop_replays_as_registered(vehicle_fixtures):
+def test_complete_catalog_hardtop_replays_as_registered():
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_workshop import workshop
     from fable_agent.vehicle_models import MODELS
@@ -132,7 +139,9 @@ def test_complete_catalog_hardtop_replays_as_registered(vehicle_fixtures):
 
     assert all("mustang" not in model.title.lower() for model in MODELS)
     donor = load_vehicle(MUSTANG)
-    original = workshop(MUSTANG.set_id)["model"]
+    rules = workshop(MUSTANG.set_id)
+    assert rules["convertible_trim"] == [890, 893, 894, 897, 898, 1113]
+    original = rules["model"]
     assert [(p.part, p.color, p.position, p.matrix) for p in donor.rows] == [
         (p.part, p.color, p.position, p.matrix) for p in original.placements]
     detachable = donor.removals({"remove_ids": [], "remove_sections": ["roof"]})
@@ -150,7 +159,7 @@ def test_complete_catalog_hardtop_replays_as_registered(vehicle_fixtures):
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_current_revision_edit_and_stocked_body_colors(vehicle_fixtures):
+def test_current_revision_edit_and_stocked_body_colors():
     from fable_agent.app import Workbench
     from fable_agent.examples.vehicle_workshop import apply_workshop_plan, match_revision, section_removal_query, workshop
     from src.utils.supplier_catalog import get_supplier_catalog
@@ -160,7 +169,7 @@ def test_current_revision_edit_and_stocked_body_colors(vehicle_fixtures):
     donor = load_vehicle(MUSTANG)
     rules = workshop(donor.example.set_id)
     bench = Workbench.open(dict(pip_recovery=True, vehicle="road", max_parts=5000, software_rendering=True))
-    mount = next(iter(rules["required_mounts"].values()))
+    mount, = rules["required_mounts"]["1113"]
     base = {"reason": "Red convertible", "colors": {"272": 4},
             "remove_sections": ["roof"], "remove_ids": [mount], "add": []}
     blueplan = {**base, "colors": {"272": 1}}
@@ -201,10 +210,11 @@ def test_experiment_sources_are_absent_from_both_production_libraries():
     folders = set(exclusions.read_text().splitlines())
     ids = {folder.split("-1", 1)[0] + "-1" for folder in folders}
     assert len(ids) == 44
-    assert all(find_vehicle(f"Customize set {set_id}", None) is None for set_id in ids)
+    assert find_vehicle("Customize set 10265-1", None) == MUSTANG
+    assert all(find_vehicle(f"Customize set {set_id}", None) is None for set_id in ids - {"10265-1"})
     assert folders.isdisjoint(entry.set for entry in entries())
     assert not any((LIBRARY / folder).exists() for folder in folders)
-    assert not any(p.name.split("-1", 1)[0] + "-1" in ids for p in VEHICLES.glob("*.mpd"))
+    assert {p.name for p in VEHICLES.glob("*.mpd") if p.name.split("-1", 1)[0] + "-1" in ids} == {MUSTANG.set_id + ".mpd"}
     assert find_vehicle("a dune buggy with a light bar", None) is None
     assert find_vehicle("a Le Mans prototype", None) is None
 
@@ -324,3 +334,56 @@ def test_last_physical_correction_gets_a_separate_visual_review(tmp_path, vehicl
     run = start_build(prompt, tmp_path / "run", options, client=client, workbench=bench)
     assert run.status == "published" and run.published["vehicle_edit"]["reviewed"]
     assert run.steps == 6
+
+
+def test_retained_mounts_prefer_an_installed_bracket_and_ignore_removed_members():
+    from fable_agent.examples.vehicle_workshop import retained_mounts
+
+    mounts = {"1": [2, 3], "2": [4]}
+    assert retained_mounts(mounts, {2, 4}) == set()  # bracket 3 is installed
+    assert retained_mounts(mounts, {1, 2, 3, 4}) == set()
+    assert retained_mounts(mounts, {2, 3, 4}) == {2, 4}
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_convertible_trim_cut_preserves_rear_brick_installation():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.vehicle_workshop import apply_workshop_plan, workshop
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    source = load_vehicle(MUSTANG)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
+    plan = {"reason": "Remove the roof and exposed catches", "colors": {"272": 4},
+            "remove_sections": ["roof"], "remove_ids": [859, 860, 862, 890, 1095, 1113], "add": []}
+    car, edits, rows = apply_workshop_plan(source, workshop(MUSTANG.set_id), plan, None, bench, None,
+                                           "A red Mustang convertible")
+    assert edits["retained_stock_mounts"] == [859, 862]
+    assert len(car.placements) == 1328 and all("roof" not in source.paths[i] for i in rows)
+    get_supplier_catalog().validate(Counter((p.part, p.color) for p in car.placements))
+    report = bench.checker.check(car)
+    assert report.ok, report.errors
+    assert report.plan.source == car.guide.text
+
+
+@pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
+@pytest.mark.parametrize("prompt", PROMPTS)
+def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(prompt):
+    from src.requests.fableToBricks import _run
+    from src.utils.build_design_guidance import guided_build_prompt
+    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
+    from src.utils.pip_source_model import read_source_build
+    from src.utils.supplier_catalog import get_supplier_catalog
+    calls = []
+    def event(kind, data):
+        if kind in ("turn", "example_query"):
+            calls.append(data["usage"])
+    result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
+                  os.environ["OPENAI_API_KEY"], event, examples=True, example_query=prompt,
+                  pip_run=True, image_example_query=True)
+    assert 0 < sum(Decimal(c["estimated_cost_usd"]) for c in calls) <= Decimal(".40")
+    assert result.vehicle_edit["source"] == "Brickwith hardtop"
+    assert result.vehicle_edit["set"] == MUSTANG.set_id and result.vehicle_edit["source_parts"] == MUSTANG.pieces
+    assert "roof" in result.vehicle_edit["plan"]["remove_sections"]
+    build = read_source_build(result.ldraw, 5000)
+    assert build.guide and len(build.placements) > 1250
+    get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))

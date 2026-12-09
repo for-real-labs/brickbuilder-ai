@@ -132,7 +132,7 @@ def execute_script(code: str, kit: Kit) -> str:
         "__builtins__": safe, "__name__": "build", **modules,
         "place": kit.place, "place_ldu": kit.place_ldu, "row": kit.row, "fill": kit.fill,
         "module": kit.module, "step": kit.step, "connect": kit.connect, "require_joints": kit.require_joints,
-        "part": kit.part, "inset": kit.inset,
+        "part": kit.part, "inset": kit.inset, "parts_left": kit.parts_left, "stack_on_studs": kit.stack_on_studs,
         "vehicle_model": lambda identity, **kwargs: place_model(kit, identity, **kwargs),
         "color": kit.color, "colour": kit.color, "rect": rect, "ring": ring, **bind_helpers(kit),
     }
@@ -159,7 +159,8 @@ def build_kit(settings: dict) -> Kit:
     palette = load_palette(library, settings.get("catalog_path"), open_palette=bool(settings.get("open_palette")),
                            inventory_csv=settings.get("inventory_csv"))
     return Kit(library, shapes, palette, PartFinder(library, palette),
-               max_placements=int(settings.get("max_placements", 6000)))
+               max_placements=int(settings.get("max_placements", 6000)),
+               finite_inventory=settings.get("inventory_csv") is not None)
 
 
 def confine(limits: dict) -> None:

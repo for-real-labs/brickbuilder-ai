@@ -1200,3 +1200,83 @@ def test_new_pip_checks_the_matching_named_variant_before_its_first_round(tmp_pa
     assert "upper course" in state_text(patch)
     assert result.status == "published" and result.reason == "finished"
     assert recipes.matched_starter([name], "Alpine cabin with a blue roof") is None
+
+
+def test_inventory_sessions_protect_request_and_reference_colors(tmp_path):
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    inventory = "part_id,color_id,max_quantity\n3024,4,10\n3024,71,10\n"
+    options = Options(method="lean-v2", pip_recovery=True, inventory_csv=inventory, jev_key="")
+
+    def client():
+        return FakeClient([reply(stop_reason="refusal")])
+
+    run = tmp_path / "run"
+    start_build("A red box", run, options, client=client(), workbench=workbench)
+    assert Session.load(run).meta["settings"]["inventory_protected_colors"] == [4]
+    continue_build("Give it a gray handle", run, options, client=client(), workbench=workbench)
+    assert {4, 71} <= set(Session.load(run).meta["settings"]["inventory_protected_colors"])
+
+    photo = tmp_path / "box.png"
+    Image.new("RGB", (8, 8), "red").save(photo)
+    start_build("A box like this", tmp_path / "photo", options, reference=photo, client=client(), workbench=workbench)
+    protected = Session.load(tmp_path / "photo").meta["settings"]["inventory_protected_colors"]
+    assert set(protected) == set(world.library.colors())
+
+
+def test_new_set_car_cannot_finish_with_just_its_starting_chassis(tmp_path, monkeypatch):
+    from fable_agent import app
+    from fable_agent.set_vehicle import SetChassis
+
+    monkeypatch.setattr(app, "set_chassis", lambda *_: SetChassis(CABIN, "Complete this chassis.", 25))
+    client = FakeClient([reply(tool_use("finish", title="Car", summary="Done."))])
+    client.model = app.SOL
+    options = Options(model=app.SOL, method="lean-v2", max_steps=1, pip_recovery=True, jev_key="",
+                      inventory_csv="part_id,color_id,max_quantity\n3001,4,50\n")
+    result = start_build("20 cm wide off road car", tmp_path / "run", options,
+                         client=client, workbench=bench(World(tmp_path / "world")))
+    assert result.published is None
+    assert result.status == "failed"
+    session = Session.load(tmp_path / "run")
+    assert session.meta["set_chassis_width_studs"] == 25
+    assert any("Complete this chassis." in b.get("text", "") for b in session.meta["lean"]["brief"])
+
+
+def test_set_car_rechecks_last_complete_body_after_failed_polish(tmp_path, monkeypatch):
+    from fable_agent import app
+    from fable_agent.set_vehicle import SetChassis
+
+    floor = 'place("3001", 4, 0, 0, 0)'
+    body = floor + '\nfor y in (3, 6, 9):\n    place("3001", 4, 0, y, 0)'
+    monkeypatch.setattr(app, "set_chassis", lambda *_: SetChassis(floor, "Add the car body", 4))
+    client = FakeClient([reply(tool_use("build", code=body)), reply({"type": "text", "text": "Add a grille."}),
+                         reply(tool_use("patch", edits=[{"old": floor, "new": "bad("}]))])
+    client.model = app.SOL
+    settings = Options(model=app.SOL, method="lean-v2", max_steps=2, pip_recovery=True, jev_key="",
+                       inventory_csv="part_id,color_id,max_quantity\n3001,4,10\n")
+    result = start_build("20 cm wide off road car", tmp_path / "run", settings,
+                         client=client, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published"
+    folder = tmp_path / "run" / result.published["path"]
+    assert (folder / "build.py").read_text().strip() == body
+    assert json.loads((folder / "report.json").read_text())["parts"] == 4
+
+
+def test_visual_confirmation_publishes_checked_set_car_and_records_its_cost(tmp_path, monkeypatch):
+    from fable_agent import app
+    from fable_agent.set_vehicle import SetChassis
+
+    floor = 'place("3001", 4, 0, 0, 0)'
+    body = floor + '\nfor y in (3, 6, 9):\n    place("3001", 4, 0, y, 0)'
+    monkeypatch.setattr(app, "set_chassis", lambda *_: SetChassis(floor, "Add the body", 4))
+    client = FakeClient([reply(tool_use("build", code=body)), reply({"type": "text", "text": "READY"})])
+    client.model = app.SOL
+    options = Options(model=app.SOL, method="lean-v2", max_steps=3, pip_recovery=True, jev_key="",
+                      inventory_csv="part_id,color_id,max_quantity\n3001,4,10\n")
+    query = "Build a 20 cm wide rock crawler"
+    result = start_build(query, tmp_path / "run", options, client=client, workbench=bench(World(tmp_path / "world")))
+    assert result.status == "published"
+    assert result.published["set_chassis"]
+    session = Session.load(tmp_path / "run")
+    assert [u.get("purpose") for u in session.meta["usage"]] == [None, "visual design review"]
+    assert session.meta["set_chassis_request"] == query

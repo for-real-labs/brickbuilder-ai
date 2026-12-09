@@ -165,7 +165,7 @@ class SequencePlanner:
             joints = replace(joints, stacks=_shaft_stacks(shafts))
         foundation = self._foundation(build, boxes)
         if single_root and len(foundation) > 1:
-            foundation = {min(foundation, key=lambda i: (-len(joints.neighbours[i]), i))}
+            foundation = self._single_root(foundation, joints)
         inside = _inside_axle_ends(shafts or {})
         failures = []
         for preference in (("height", "source", "reverse") if self._retry_order else ("height",)):
@@ -183,6 +183,10 @@ class SequencePlanner:
         _, failure = max(failures, key=lambda item: (item[0], -len(item[1].remaining)))
         raise failure
 
+    @staticmethod
+    def _single_root(foundation, joints):
+        return {min(foundation, key=lambda i: (-len(joints.neighbours[i]), i))}
+
     def _finish_order(self, build, order, joints, foundation, inside, contacts, boxes, threaded_stops):
         """Each candidate must pass the same independent stack and insertion replay."""
         self._verify(order, joints, foundation)
@@ -196,7 +200,7 @@ class SequencePlanner:
         sweep_boxes = None
         reviewed_paths = {}
 
-        def clearance_below(part, placed):
+        def vertical_clearance(part, placed, *, from_below):
             nonlocal sweep_boxes
             if sweep_boxes is None:
                 sweep_boxes = dict(boxes)
@@ -213,34 +217,78 @@ class SequencePlanner:
                         continue
                     world = points @ np.reshape(placement.matrix, (3, 3)).T + placement.position
                     sweep_boxes[i] = [(*world.min(axis=0), *world.max(axis=0))]
-            coarse_clear = self._clear_below(part, placed, sweep_boxes)
+
+            def relation(other):
+                # Moving down past a fixed part has the same relative path as that part moving up.
+                return (part, other) if from_below else (other, part)
+
+            def coarse_pair(other):
+                moving, fixed = relation(other)
+                return self._clear_below(moving, (fixed,), sweep_boxes)
+
+            coarse_clear = (self._clear_below(part, placed, sweep_boxes) if from_below
+                            else part in sweep_boxes and all(coarse_pair(other) for other in placed))
             if coarse_clear or self._clearance is None:
                 return coarse_clear
             # An obstacle inside the coarse column may actually stand beside a hole or a notch.
             if part not in sweep_boxes or any(i not in sweep_boxes for i in placed):
                 return False
             for other in placed:
-                if self._clear_below(part, (other,), sweep_boxes):
+                if coarse_pair(other):
                     continue
-                key = part, other
+                key = relation(other)
                 if key not in reviewed_paths:
                     if len(reviewed_paths) >= MAX_SURFACE_PAIRS:
                         return False
                     reviewed_paths[key] = self._clearance.clear_from_below(
-                        build.placements[part], build.placements[other])
+                        build.placements[key[0]], build.placements[key[1]])
                 if not reviewed_paths[key]:
                     return False
             return True
 
-        for clearance in (None, clearance_below):
-            try:
-                mounts = StudMounts(len(order), studs, clearance, threaded_stops=threaded_stops)
-                order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
-                                              lambda plan: self._together(plan, joints))
-                break
-            except BlockedStudPlacement as exc:
-                if clearance is not None:
-                    raise NoSequence(str(exc), exc.remaining) from exc
+        def clearance_below(part, placed):
+            return vertical_clearance(part, placed, from_below=True)
+
+        def clearance_above(part, placed):
+            return vertical_clearance(part, placed, from_below=False)
+
+        def arrange(clearance, receivers=None, above=None):
+            mounts = StudMounts(len(order), studs, clearance, above_clear=above, threaded_stops=threaded_stops,
+                                underside_receivers=receivers)
+            arranged, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
+                                             lambda plan: self._together(plan, joints))
+            return mounts, arranged, groups
+
+        try:
+            mounts, order, groups = arrange(None)
+        except BlockedStudPlacement as first:
+            # A few unreachable backing plates may hang under an otherwise buildable model.
+            # Keep ordinary support-first seating everywhere the first pass already reached.
+            attempts = [(None, None)]
+            if self._retry_order:
+                if 0 < len(first.remaining) < len(order):
+                    attempts.insert(0, (frozenset(first.remaining), None))
+                attempts.append((None, clearance_above))
+            best = first
+            for receivers, above in attempts:
+                try:
+                    mounts, order, groups = arrange(clearance_below, receivers, above)
+                    break
+                except BlockedStudPlacement as exc:
+                    if (not self._retry_order or
+                            (exc.remaining and (not best.remaining or len(exc.remaining) < len(best.remaining)))):
+                        best = exc
+            else:
+                raise NoSequence(str(best), best.remaining) from best
+            if receivers is not None and len(foundation) > 1:
+                # Prefer starting the recovered guide with one connected assembly.
+                # A single root bounds this extra attempt to one pass through the planner.
+                root = self._single_root(foundation, joints)
+                try:
+                    connected = self._order(build, joints, root, inside)
+                    return self._finish_order(build, connected, joints, root, inside, contacts, boxes, threaded_stops)
+                except NoSequence:
+                    pass  # the checked multi-piece foundation is still buildable
         inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 

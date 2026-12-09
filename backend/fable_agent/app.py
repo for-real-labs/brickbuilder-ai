@@ -14,16 +14,18 @@ from PIL import Image, ImageOps
 
 from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
+from .authored_guide import has_routes
 from .catalog import PartFinder
 from .detail_seating import draft_script
 from .draft_repair import DraftRepair
 from .examples import PROMPT_BUDGET, prompt_section as example_section
-from .examples.full_vehicle import find_vehicle
+from .examples.vehicle_workshop import match_revision, section_removal_query, workshop
+from .examples.full_vehicle import MUSTANG, find_vehicle, load_vehicle
 from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
 from .checks import ModelChecker
 from .clearance import SurfaceClearance
 from .connectors import ConnectorLibrary, ConnectorReview
-from .ldraw import LDrawLibrary
+from .ldraw import Color, LDrawLibrary
 from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from .palette import load_palette
@@ -36,6 +38,7 @@ from .recipes import RECIPE_GUIDANCE, edit_target, matched_starter, recipe_searc
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
+from .set_vehicle import requested_width, set_chassis
 from .shape import ShapeLibrary, default_cache_dir
 from .vehicle_models import select_model, starting_script
 from .vehicle_edit import run_vehicle_edit
@@ -155,12 +158,18 @@ class Workbench:
     def toolbox(self, session: Session) -> Toolbox:
         # Whether builds are repaired is fixed when the session starts, so a model is always
         # rebuilt the way it was made.
+        settings = session.meta["settings"]
+        pip_recovery = bool(settings.get("pip_recovery"))
+        allow_spares = (pip_recovery and bool(settings.get("inventory_csv")) and
+                        "inventory_protected_colors" in settings and not settings.get("validate_draft") and
+                        not session.path("source-instructions.mpd").is_file())
         repairer = (BuildRepairer(self.library, self.shapes, self.palette, self.finder,
-                                  require_material=bool(session.meta["settings"].get("pip_recovery")))
-                    if session.meta["settings"].get("repair") else None)
+                                  require_material=pip_recovery, limited_inventory=allow_spares,
+                                  protected_colors=settings.get("inventory_protected_colors", ()))
+                    if settings.get("repair") else None)
         return Toolbox(session, self.library, self.shapes, self.palette, self.finder, self.checker,
                        self.runner, self.renderer, repairer,
-                       connectors=self.connectors if session.meta["settings"].get("pip_recovery") else None)
+                       connectors=self.connectors if pip_recovery else None)
 
 
 def save_reference(source: Path, session: Session, filename: str = "reference.jpg") -> Path:
@@ -203,6 +212,12 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
                       on_event=on_event, deadline=deadline)
 
 
+def _requested_colors(colors: dict[int, Color], request: str) -> set[int]:
+    words = set(re.findall(r"[a-z]+", request.casefold().replace("gray", "grey")))
+    return {code for code, color in colors.items()
+            if re.split(r"[_ ]+", color.name.casefold().replace("gray", "grey"))[-1] in words}
+
+
 def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference: Path | None = None,
                 on_event: Event | None = None, client: ModelClient | None = None,
                 workbench: Workbench | None = None, script: str | None = None,
@@ -235,6 +250,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if options.inventory_csv is not None:
         settings["inventory_csv"] = options.inventory_csv
     bench = workbench or Workbench.open(settings)
+    if options.pip_recovery and options.inventory_csv is not None:
+        colors = bench.library.colors()
+        query = prompt if options.example_query is None else options.example_query
+        settings["inventory_protected_colors"] = sorted(
+            colors if reference is not None or references else _requested_colors(colors, query))
     settings["ldraw_dir"] = str(bench.library.root)
     supplied_client = client
     client = client or _client(options, options.model, options.effort)
@@ -265,16 +285,35 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         description = _describe_example_reference(session, budget, content, query, options, on_event, supplied_client)
         if description:
             query = f"{query[:1200]} {description}".strip()
-    original = None
-    if new_pip and settings["examples"] and options.model == SOL and options.inventory_csv is None:
-        original = find_vehicle(query, options.max_parts)
+    original = revision = None
+    if options.model == SOL and options.inventory_csv is None:
+        if new_pip and settings["examples"]:
+            original = find_vehicle(query, options.max_parts)
+        elif editing and options.verify_edit and edit_source and options.validation_sections is None:
+            # Existing designs are identified from the user's actual exported parts and poses.
+            # Other edits keep their ordinary script-based workflow.
+            if "10265" in edit_source[:1500] and section_removal_query(query):
+                revision = match_revision(edit_source, load_vehicle(MUSTANG), workshop(MUSTANG.set_id))
+                if revision:
+                    original = MUSTANG
     if original:
         if settings["vehicle"] != "road":
             session.meta["settings"]["vehicle"] = "road"
             bench = workbench or Workbench.open(session.meta["settings"])
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
         return run_vehicle_edit(original, query, session, client, bench, budget, content, on_event,
-                                max_seconds=options.max_seconds)
+                                max_seconds=options.max_seconds, revision=revision)
+    frame = None
+    if new_pip and options.model == SOL and options.inventory_csv is not None and settings["vehicle"] == "road":
+        width = requested_width(query)
+        if width is not None:
+            frame = set_chassis(bench, width, options.max_parts)
+    if frame:
+        budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
+        session.meta["settings"]["verify_edit"] = True
+        session.meta["set_chassis_width_studs"] = frame.width
+        session.meta["set_chassis_request"] = query
+        session.save()
     starter = None
     if new_pip and settings["examples"] and options.inventory_csv is None:
         starter = _vehicle_start(query, options, budget, session, on_event)
@@ -287,12 +326,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             settings["vehicle"] = starter.kind
             bench = workbench or Workbench.open(settings)
         session.save()
-    elif settings["examples"]:
+    elif settings["examples"] and not frame:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
                                budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET)
         _add_examples(session, budget, query, on_event, finder)
     if settings.get("pip_recovery") and edit_source:
-        from .authored_guide import has_routes
         if has_routes(edit_source):
             from src.utils.pip_source_model import flat_view
             session.path("source-instructions.mpd").write_text(edit_source, encoding="utf-8")
@@ -317,6 +355,9 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                     session.meta["reseated_draft_parts"] = sum(
                         a != b for a, b in zip(draft.placements, repaired.placements))
     existing = agent.load(script, vehicle_start=True) if starter else agent.load(script) if editing else None
+    if frame:
+        existing = agent.load(frame.script)
+        content.append({"type": "text", "text": frame.brief})
     if validation_source:
         existing = "Use the current build report below."
     else:
@@ -341,7 +382,10 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         content.append({"type": "text", "text": PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
-    return agent.run(content)
+    result = agent.run(content)
+    if frame and result.published:
+        return replace(result, published={**result.published, "set_chassis": True})
+    return result
 
 
 def _describe_example_reference(session: Session, budget: Budget, images: list[dict], query: str, options: Options,
@@ -450,6 +494,10 @@ def continue_build(request: str, run_dir: Path | str, options: Options, *, on_ev
                       pip_recovery=settings.get("pip_recovery", options.pip_recovery)).resolved(
         settings.get("method", "thorough"), edit=True)
     bench = workbench or Workbench.open(settings)
+    if "inventory_protected_colors" in settings:
+        protected = set(settings["inventory_protected_colors"])
+        settings["inventory_protected_colors"] = sorted(protected | _requested_colors(bench.library.colors(), request))
+        session.save()
     client = client or _client(options, session.meta["model"], options.effort)
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
     _add_recipes(session, request, options.jev_key, budget, on_event, bench.checker)

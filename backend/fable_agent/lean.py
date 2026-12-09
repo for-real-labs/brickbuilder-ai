@@ -127,6 +127,9 @@ class LeanAgent:
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
                                                     "otherwise make the build error-free.")]
+        if session.meta.get("set_chassis_width_studs") and (session.meta.get("built") or {}).get("ok") and number > 1:
+            lines.append("Inspect the current car in the renders. Finish now if the requested vehicle and its "
+                         "body are present and physically checked. Patch only a visible missing or misplaced feature.")
         if local_repair_target:
             lines += ["Use this round only to repair the section below. Preserve the rest of the build "
                       "and recheck the result.",
@@ -140,7 +143,7 @@ class LeanAgent:
         if self._routing:
             lines.append(self._routing.guidance(self._can_request_redesign(number)))
         comparison = []
-        if self._baseline is not None:
+        if self._baseline is not None and not session.meta.get("set_chassis_width_studs"):
             if not local_repair_target:
                 lines.append("For a repeated feature that needs a new construction, trial one representative "
                              "unit in place first. Identify the fixed attachments and the positions, angles or stock "
@@ -225,28 +228,40 @@ class LeanAgent:
         if isinstance(notes, str) and notes.strip():
             self._state["notes"] = notes.strip()[:MAX_NOTE]
 
-    def _review_shape(self, round_number: int) -> str:
+    def _review_shape(self, round_number: int, *, set_car=False) -> str | None:
+        """An empty verdict means READY. A missing verdict leaves the usual build loop in control."""
         session, state = self._session, self._state
-        if not state["views"] or self._budget.remaining < Decimal("0.10"):
-            return ""
-        content = [*state["brief"], {"type": "text", "text": "Generated model for review:"},
-                   session.image_block(session.path(state["views"][0]))]
+        if not state["views"] or self._budget.remaining < Decimal("0.01" if set_car else "0.10"):
+            return None
+        system = PIP_VISUAL_REVIEW
+        if set_car:
+            system = ("Review the actual model against the customer's request. The physical width, connections "
+                      "and parts inventory already passed. If this is a recognizable finished vehicle with the "
+                      "requested features, answer READY. Otherwise give one concrete necessary correction in "
+                      "one sentence. Account for the limited set of bricks.")
+            # The reviewer only needs the original request, reference photos and the current vehicle.
+            content = [{"type": "text", "text": session.meta["set_chassis_request"]},
+                       *(block for block in state["brief"] if block.get("type") == "image")]
+        else:
+            content = list(state["brief"])
+        content.append({"type": "text", "text": "Generated model for review:"})
+        content.extend(session.image_block(session.path(v)) for v in state["views"][:2 if set_car else 1])
         try:
-            limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(PIP_VISUAL_REVIEW),
-                                                  900, carried_context=False)
-            answer = self._client.send(PIP_VISUAL_REVIEW, [], session.inflate([{"role": "user", "content": content}]),
+            limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(system),
+                                                  300 if set_car else 900, carried_context=False)
+            answer = self._client.send(system, [], session.inflate([{"role": "user", "content": content}]),
                                        max_tokens=limit)
         except (BudgetExhausted, ProviderError):
-            return ""
+            return None
         self._budget.record(answer, carried=False)
         usage = {**self._budget.calls[-1], "purpose": "visual design review"}
         session.meta["usage"].append(usage)
         self._emit("turn", {"step": round_number, "spent_usd": str(self._budget.spent), "usage": usage})
         if answer.stop_reason == "end_turn":
             note = " ".join(b["text"] for b in answer.content if b.get("type") == "text").strip()
-            if note and note.upper().rstrip(".") != "READY":
-                return note[:850]
-        return ""
+            if note:
+                return "" if note.upper().rstrip(".") == "READY" else note[:850]
+        return None
 
     def _views(self, arguments: dict) -> list[str]:
         if self._validating:
@@ -315,6 +330,17 @@ class LeanAgent:
         if self._baseline is None or not (self._session.meta.get("built") or {}).get("ok"):
             return
         candidate = placements(self._session.path(MODEL_FILE))
+        width = self._session.meta.get("set_chassis_width_studs")
+        if width is not None:
+            bounds = self._session.meta["built"]["bounds"]
+            if abs(bounds[3] - bounds[0] - width * 20) > 1:
+                raise ToolError(f"Keep the requested {width}-stud width across the tyres. Check side protrusions.")
+            # The optional wheel arches themselves rise above the deck. Count new
+            # geometry in the body, between the outboard wheels, before accepting.
+            additions = candidate - self._loaded_placements
+            if not any(bounds[0] + width * 2.5 < pose[0] < bounds[3] - width * 2.5 and pose[1] <= -64
+                       for _, pose, _ in additions):
+                raise ToolError("The rolling chassis still needs a raised vehicle body. Build it on the deck.")
         if candidate in (self._baseline, self._loaded_placements):
             raise ToolError("The edited build matches the starting model. Change the requested feature.")
 
@@ -419,6 +445,7 @@ class LeanAgent:
             state["outcome"] = "A new request was added to the brief above."
         session.save()
         reason = "round limit reached"
+        checked_car_script = None
         rounds = 0
         last_focus = ""
         new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
@@ -450,10 +477,17 @@ class LeanAgent:
             if target == last_focus and not joint:
                 target = ""
             last_focus = target
-            compact = bool((target or design_review) and new_sol_build)
+            car_review = bool(checked_car_script and checked_car_script == session.script)
+            compact = bool((target or design_review) and new_sol_build) or car_review
             system = PIP_PATCH_SYSTEM if compact else session.meta["system"]
+            if car_review:
+                system = ("Inspect the rendered car against the user's request. Its inventory, dimensions and "
+                          "assembly checks passed. Call finish when it matches. If a substantial visible feature "
+                          "is missing, use patch to improve it while preserving the checked chassis.")
             request = self._request(rounds + 1, target, compact=compact, design_review=design_review)
-            tools = self._round_tools(target or design_review, rounds + 1)
+            tools = self._round_tools("" if car_review else target or design_review, rounds + 1)
+            if car_review:
+                tools = [tool for tool in tools if tool["name"] in ("finish", "patch")]
             if reviewing:
                 reviewed_revision = session.meta["revision"]
                 system = ("Review the rendered LEGO model for delivery against the customer brief. Inspect shape, "
@@ -521,8 +555,24 @@ class LeanAgent:
                 if (review_pending and rounds < self._max_rounds and not outcome.failed and state["views"]
                         and call.get("name") in {"build", "patch"} and (session.meta.get("built") or {}).get("ok")):
                     review_pending = False
-                    design_review = self._review_shape(rounds)
+                    design_review = self._review_shape(rounds) or ""
                     session.meta["design_review"] = {"revision": session.meta["revision"], "feedback": design_review}
+                if (session.meta.get("set_chassis_width_studs") and not outcome.failed
+                        and call.get("name") in {"build", "patch"} and (session.meta.get("built") or {}).get("ok")):
+                    try:
+                        self._check_edit_changed()
+                    except ToolError:
+                        pass
+                    else:
+                        checked_car_script = session.script
+                        if rounds < self._max_rounds:
+                            verdict = self._review_shape(rounds, set_car=True)
+                            if verdict == "":
+                                outcome = self._act("finish", {"title": "Set-built vehicle",
+                                                    "summary": "The finished vehicle passed the build and visual checks."},
+                                                    automatic_finish=True)
+                            elif verdict:
+                                design_review = verdict
                 if self._recovery:
                     self._recovery.record(call.get("name"), outcome.failed)
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,
@@ -533,6 +583,9 @@ class LeanAgent:
             session.save()
         if reason == "round limit reached" and self._recovery:
             self._emit("round_limit", self._recovery.exhaustion(rounds))
+        if checked_car_script and session.script != checked_car_script and reason in {"round limit reached", "AI budget used up"}:
+            # A later styling pass may fail. Rebuild the last checked body and run the normal finish checks.
+            self._rebuild(checked_car_script, self._views({}))
         if self._baseline is not None or (self._routing and self._routing.escalated):
             if reason in {"round limit reached", "AI budget used up"} and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",

@@ -30,7 +30,7 @@ UNMATCHED = 0.2  # of a plane or boat's volume that may have no mirror image bef
 KINDS = {  # what a request is about, by the first of these words it uses
     "road": r"cars?|trucks?|jeeps?|vans?|bus|buses|pickups?|tractors?|lorr(?:y|ies)|taxis?|ambulances?|limos?|"
             r"convertibles?|limousines?|buggy|buggies|karts?|race ?cars?|fire ?engines?|fire ?trucks?|suvs?|sedans?|coupes?|"
-            r"trailers?|bulldozers?|excavators?|diggers?|forklifts?|campers?|caravans?|rovers?|wagons?",
+            r"(?:rock|off[ -]?road) crawlers?|trailers?|bulldozers?|excavators?|diggers?|forklifts?|campers?|caravans?|rovers?|wagons?",
     "motorcycle": r"motorcycles?|motorbikes?|scooters?|mopeds?|dirt ?bikes?|bicycles?|bikes?",
     "aircraft": r"planes?|airplanes?|aeroplanes?|aircraft|jets?|airliners?|biplanes?|seaplanes?|gliders?|"
                 r"fighter ?jets?|bombers?|drones?",
