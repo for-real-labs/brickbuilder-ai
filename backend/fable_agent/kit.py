@@ -14,6 +14,7 @@ from __future__ import annotations
 import difflib
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -93,12 +94,15 @@ class Kit:
     """Collects placements. One instance builds one model."""
 
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, finder: PartFinder,
-                 *, max_placements: int = MAX_PLACEMENTS):
+                 *, max_placements: int = MAX_PLACEMENTS, finite_inventory: bool = False):
         self._library = library
         self._shapes = shapes
         self._palette = palette
         self._finder = finder
         self._max = max_placements
+        self._used = Counter() if finite_inventory else None
+        self._stack_clearance = None
+        self._stack_material = None
         self._module = "model"
         self._step = 0
         self._families: dict[str, dict[tuple[int, int], list[str]]] = {}
@@ -151,6 +155,15 @@ class Kit:
         """``color`` if the part comes in it, else the closest color it does come in; None if it is not stocked."""
         part_id, _ = self._shape(part)
         return nearest_color(self._library, self._palette, part_id, self.color(color))
+
+    def parts_left(self, part, color) -> int:
+        """Unplaced copies of this exact mold and color in the selected set."""
+        if self._used is None:
+            raise KitError("parts_left requires a selected parts inventory")
+        part_id = normalize_part_id(part)
+        code = self.color(color)
+        limit = self._palette.quantity_limit(part_id, code) or 0
+        return max(0, limit - self._used[part_id, code])
 
     def plain_part(self, kind: str, short: int, long: int, color) -> tuple[str, int] | None:
         """A plain ``short`` x ``long`` brick, plate or tile and the stocked color closest to ``color``."""
@@ -301,6 +314,8 @@ class Kit:
         self.build.placements.append(Placement(
             part_id, color, tuple(round(float(v), 4) for v in position),
             tuple(round(float(v), 6) for v in matrix), self._module, self._step, bool(allow_overlap)))
+        if self._used is not None:
+            self._used[part_id, color] += 1
         return len(self.build.placements) - 1
 
     def _yaw_for(self, shape: PartShape, rot, facing) -> float:
@@ -316,11 +331,14 @@ class Kit:
 
     def place(self, part, color, x, y, z, rot=0, facing=None, allow_overlap=False) -> int:
         """Place a part with its footprint's min corner at (x, z) studs and its base at y plates."""
+        part_id, position, matrix = self._grid_pose(part, x, y, z, rot, facing)
+        return self._add(part_id, self.color(color), position, matrix, allow_overlap)
+
+    def _grid_pose(self, part, x, y, z, rot, facing):
         for value in (x, y, z):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise KitError("place() coordinates must be numbers")
         part_id, shape = self._shape(part)
-        code = self.color(color)
         matrix = yaw_matrix(self._yaw_for(shape, rot, facing))
         cos, sin = matrix[0], matrix[2]
         xs = [cos * px + sin * pz for px in (shape.lo[0], shape.hi[0]) for pz in (shape.lo[2], shape.hi[2])]
@@ -338,7 +356,34 @@ class Kit:
                 delta = (round((value - 10) / STUD) * STUD + 10) - value
                 if 0.01 < abs(delta) < 4.99:
                     tx, tz = (tx + delta, tz) if axis == "x" else (tx, tz + delta)
-        return self._add(part_id, code, (tx, ty, tz), matrix, allow_overlap)
+        return part_id, (tx, ty, tz), matrix
+
+    def stack_on_studs(self, part, colors, x, z, rot=0, facing=None):
+        """Place a remaining set piece on exposed studs at this footprint, or return None."""
+        if self._used is None:
+            raise KitError("stack_on_studs requires a parts inventory")
+        from .stud_stack import upper_seat
+        from .material import MaterialReview
+        from .clearance import SurfaceClearance
+        from .connectors import ConnectorLibrary
+        from .shape import default_cache_dir
+
+        part_id = normalize_part_id(part)
+        choices = self._palette.colors_for(part_id) if colors is None else (
+            colors if isinstance(colors, (tuple, list)) else [colors])
+        code = next((self.color(c) for c in choices if self.parts_left(part_id, c)), None)
+        if code is None:
+            return None
+        part_id, origin, matrix = self._grid_pose(part_id, x, 0, z, rot, facing)
+        if self._stack_clearance is None:
+            connectors = ConnectorLibrary(self._library.root, default_cache_dir())
+            self._stack_clearance = SurfaceClearance(self._library, connectors)
+            self._stack_material = MaterialReview(self._library, self._shapes)
+        position = upper_seat(Placement(part_id, code, origin, matrix), self.build.placements,
+                              self._shapes, self._stack_clearance, self._stack_material)
+        if position is None:
+            return None
+        return self._add(part_id, code, position, matrix, False)
 
     def place_ldu(self, part, color, position, matrix=None, allow_overlap=False) -> int:
         """Place by LDraw origin (LDU, Y down) and an optional 3x3 row-major rotation matrix."""
@@ -429,10 +474,12 @@ class Kit:
         code = self.color(color)
         pieces = []
         for (short, long), part_ids in self._family(kind).items():
-            part_id = next((p for p in part_ids if self._palette.allows(p, code)), None)
-            if part_id is not None:
-                pieces.append((short, long, part_id))
-        if not any(short == 1 and long == 1 for short, long, _ in pieces):
+            for part_id in part_ids:
+                if self._palette.allows(part_id, code):
+                    pieces.append((short, long, part_id))
+                    if self._used is None:
+                        break
+        if self._used is None and not any(short == 1 and long == 1 for short, long, _ in pieces):
             names = self._library.colors()
             raise KitError(f"No 1 x 1 {kind} is available in color {code} "
                            f"({names[code].name if code in names else '?'}); choose another color or kind")
@@ -459,7 +506,10 @@ class Kit:
         for x, z in sorted(cells, key=lambda cell: (cell[1], cell[0])):
             if (x, z) not in remaining:
                 continue
+            choice = None
             for width, depth, part_id in candidates:
+                if self._used is not None and not self.parts_left(part_id, color):
+                    continue
                 if not all((x + i, z + j) in remaining for j in range(depth) for i in range(width)):
                     continue
                 if bond and parity and max(width, depth) > 1:
@@ -472,10 +522,20 @@ class Kit:
                         while ((x + run, z) if along_x else (x, z + run)) in remaining:
                             run += 1
                         if run > half:
+                            # If this is the last size in a finite set, a full piece can still fit.
+                            if self._used is not None and choice is None:
+                                choice = width, depth, part_id
                             continue
-                placed.append(self._place_footprint(part_id, color, x, level, z, width, depth))
-                remaining.difference_update((x + i, z + j) for j in range(depth) for i in range(width))
+                choice = width, depth, part_id
                 break
+            if choice is None:
+                if self._used is not None:
+                    raise KitError(f"fill could not cover cell ({x}, {z}) at level {level:g} with the remaining "
+                                   f"pieces in color {color}. Change the layout or choose another color from the set.")
+                continue
+            width, depth, part_id = choice
+            placed.append(self._place_footprint(part_id, color, x, level, z, width, depth))
+            remaining.difference_update((x + i, z + j) for j in range(depth) for i in range(width))
         return placed
 
     def _place_footprint(self, part_id: str, color: int, x: int, level: float, z: int, width: int, depth: int) -> int:

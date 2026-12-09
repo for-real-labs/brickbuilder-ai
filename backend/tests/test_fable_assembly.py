@@ -826,3 +826,37 @@ def test_blocked_stud_order_identifies_only_the_unplaced_parts():
     with pytest.raises(BlockedStudPlacement) as error:
         mounts.arrange([0, 1, 2], [{1}, {0}, set()], {0}, 5, lambda *_: set(), lambda _: {})
     assert error.value.remaining == (2,)
+
+
+def test_retry_can_seat_one_hanging_plate_while_keeping_the_other_backing_on_the_bench():
+    from fable_agent.checks import StudContact
+    from fable_agent.instruction_replay import replay
+    from fable_agent.kit import IDENTITY
+
+    # Two covers (3 and 5) share backing 4. The base at 0 blocks an upward insertion
+    # of 4. The outboard plate 1 has room to reach the underside of cover 3.
+    levels = [0, 2, 1, 3, 2, 3, 2, 0]
+    across = [0, 40, 80, 120, 0, 200, 240, 300]
+    build = Build([Placement("3005", 4, (x, -24 * level, 0), IDENTITY) for x, level in zip(across, levels)])
+    boxes = {}
+    for i, p in enumerate(build.placements):
+        x, y, z = p.position
+        boxes[i] = [(x, y, z, x + 20, y + 24, z + 20)]
+    studs = [(0, 2), (2, 6), (6, 5), (4, 5), (4, 3), (1, 3)]
+    contacts = [StudContact(a, b, (0, -1, 0)) for a, b in studs]
+    fits = {(3, 5), (2, 7)}
+    joints = SequencePlanner._joints(build, contacts, fits)
+    baseline = [0, 7, 2, 6, 5, 3, 1, 4]  # two loose foundation pieces first
+
+    def plan(retry):
+        return SequencePlanner(None, retry_order=retry)._finish_order(
+            build, baseline, joints, {0, 7}, {}, contacts, boxes, {})
+
+    with pytest.raises(NoSequence):
+        plan(False)
+    repaired = plan(True)
+    assert repaired.order[:3] == (0, 2, 7)  # the second foot now attaches when it is placed
+    assert replay(to_ldraw(build, plan=repaired), build.placements, repaired.order, set(studs) | fits) == 7
+    boxes[1] = boxes[4]  # the base now obstructs both underside paths
+    with pytest.raises(NoSequence):
+        plan(True)

@@ -165,7 +165,7 @@ class SequencePlanner:
             joints = replace(joints, stacks=_shaft_stacks(shafts))
         foundation = self._foundation(build, boxes)
         if single_root and len(foundation) > 1:
-            foundation = {min(foundation, key=lambda i: (-len(joints.neighbours[i]), i))}
+            foundation = self._single_root(foundation, joints)
         inside = _inside_axle_ends(shafts or {})
         failures = []
         for preference in (("height", "source", "reverse") if self._retry_order else ("height",)):
@@ -182,6 +182,10 @@ class SequencePlanner:
                 failures.append((1, exc))
         _, failure = max(failures, key=lambda item: (item[0], -len(item[1].remaining)))
         raise failure
+
+    @staticmethod
+    def _single_root(foundation, joints):
+        return {min(foundation, key=lambda i: (-len(joints.neighbours[i]), i))}
 
     def _finish_order(self, build, order, joints, foundation, inside, contacts, boxes, threaded_stops):
         """Each candidate must pass the same independent stack and insertion replay."""
@@ -232,15 +236,41 @@ class SequencePlanner:
                     return False
             return True
 
-        for clearance in (None, clearance_below):
-            try:
-                mounts = StudMounts(len(order), studs, clearance, threaded_stops=threaded_stops)
-                order, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
-                                              lambda plan: self._together(plan, joints))
-                break
-            except BlockedStudPlacement as exc:
-                if clearance is not None:
-                    raise NoSequence(str(exc), exc.remaining) from exc
+        def arrange(clearance, receivers=None):
+            mounts = StudMounts(len(order), studs, clearance, threaded_stops=threaded_stops,
+                                underside_receivers=receivers)
+            arranged, groups = mounts.arrange(order, joints.neighbours, foundation, MAX_PARTS_PER_STEP, blocked,
+                                             lambda plan: self._together(plan, joints))
+            return mounts, arranged, groups
+
+        try:
+            mounts, order, groups = arrange(None)
+        except BlockedStudPlacement as first:
+            # A few unreachable backing plates may hang under an otherwise buildable model.
+            # Keep ordinary support-first seating everywhere the first pass already reached.
+            attempts = [None]
+            if self._retry_order and 0 < len(first.remaining) < len(order):
+                attempts.insert(0, frozenset(first.remaining))
+            best = first
+            for receivers in attempts:
+                try:
+                    mounts, order, groups = arrange(clearance_below, receivers)
+                    break
+                except BlockedStudPlacement as exc:
+                    if (not self._retry_order or
+                            (exc.remaining and (not best.remaining or len(exc.remaining) < len(best.remaining)))):
+                        best = exc
+            else:
+                raise NoSequence(str(best), best.remaining) from best
+            if receivers is not None and len(foundation) > 1:
+                # Prefer starting the recovered guide with one connected assembly.
+                # A single root bounds this extra attempt to one pass through the planner.
+                root = self._single_root(foundation, joints)
+                try:
+                    connected = self._order(build, joints, root, inside)
+                    return self._finish_order(build, connected, joints, root, inside, contacts, boxes, threaded_stops)
+                except NoSequence:
+                    pass  # the checked multi-piece foundation is still buildable
         inside = {i: inside.get(i, set()) | set(mounts.motion[i]) for i in range(len(order))}
         return Plan(tuple(order), self._steps(build, order, groups, inside), frozenset(groups))
 
