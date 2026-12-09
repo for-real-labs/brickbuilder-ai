@@ -22,6 +22,14 @@ The 2,572-piece car retains the OMR bonnet and fairings, all four wheel arches, 
 
 All 212 part-and-color combinations have Brickwith SKUs. The MPD contains 1,586 replayed instruction steps. Its named groups let Pip remove the mirrors or engine cover, and apply changes to the body and rim colors. [Compare the original and converted exterior](../../../../docs/assets/fable-agent/sian-exterior-comparison.webp).
 
+### Experimental Sián chassis
+
+Ask for a “Lamborghini Sián with a reinforced chassis” to select the 2,691-piece experimental MPD. It keeps the 2,572 published placements and adds 119 Brickwith parts at OMR chassis locations. Each added off-center piece has a matching mold at the reflected position. The centerline admits continuous crossmembers. The measured assembly graph shows 28 previous single-link connections now have an alternate path. Physical load capacity was not tested. [Compare the rigid underframes](../../../../docs/assets/fable-agent/sian-chassis/underframes.webp).
+
+On the stock or reinforced Sián, “make it smaller, less than 1000 pieces” selects a Sián-specific rebuild. Pip samples the full car’s part geometry onto a smaller stud grid, lays interlocking courses, installs four wheels and a molded windscreen, and reviews the result. This recipe targets 30 studs long and 14 studs wide. It accepts an exact saved source or a named Sián build with an explicit piece budget. The checked stock compact output has 393 pieces. [Compact preview](../../../../docs/assets/fable-agent/sian-chassis/compact.webp) · [LDraw model with steps](../../../../docs/assets/fable-agent/sian-chassis/compact.ldr).
+
+To repeat the two live streaks, run `PIP_LIVE_VEHICLE=1 python -m pytest tests/test_pip_sian_chassis.py -k live_worker` from the backend directory with the LDraw library and an OpenAI API key configured. Each parameterized case makes five sequential billed worker calls and stops at its first failed assertion.
+
 ## Other licensed vehicles
 
 To register an OMR model, run `PYTHONPATH=backend python backend/scripts/import_pip_vehicle.py SOURCE.mpd SET-ID`, then add its title, aliases and piece count to `EXAMPLES` in `full_vehicle.py`. These models retain the source submodels, placement transforms and inherited colors. The files in `parts/` retain embedded part definitions under set-scoped IDs.

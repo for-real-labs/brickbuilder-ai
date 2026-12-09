@@ -13,7 +13,7 @@ from .agent import RunResult
 from .examples.vehicle_workshop import apply_workshop_plan, workshop
 from .detail_seating import draft_script
 from .examples.vehicle_accessories import seating_feedback, workshop_options
-from .examples.full_vehicle import VEHICLES, cut_review, inventory_text, load_vehicle
+from .examples.full_vehicle import VEHICLES, Source, cut_review, inventory_text, load_vehicle
 from .examples.vehicle_parts import pack_vehicle_parts
 from .kit import Build, to_ldraw
 from .openai_provider import OpenAIClient
@@ -76,7 +76,7 @@ class VehicleEditRefused(Exception):
     pass
 
 
-def run_vehicle_edit(example, query, session, client, bench, budget, references, on_event, *, max_seconds=None, revision=None):
+def run_vehicle_edit(example, query, session, client, bench, budget, references, on_event, *, max_seconds=None, revision=None, reduce_scale=False):
     source = load_vehicle(example)
     rules = workshop(example.set_id) if example.catalog else None
     fleet = bool(example.catalog and not rules)
@@ -87,7 +87,14 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
     if rules:
         source_label = "current export" if revision else f"{example.catalog} hardtop"
     starter = {"asset": identity + ".mpd", "starter_sha256": rules["donor_sha256"]} if rules else {}
-    fittings = workshop_options(source, bench) if fleet else {}
+    donor_count = len(source.rows)
+    if reduce_scale:
+        from .examples.sian_scale import compact_sian
+        compact = compact_sian(source, bench)
+        source = Source(example, compact.placements, [("compact car", p.module) for p in compact.placements],
+                        source.credit)
+        title = "Compact Lamborghini Sián FKP 37"
+    fittings = workshop_options(source, bench) if fleet and not reduce_scale else {}
     if fleet:
         starter = {"asset": identity + ".mpd", "starter_sha256": sha256((VEHICLES / (identity + ".mpd")).read_bytes()).hexdigest()}
     emit = on_event or (lambda kind, data: None)
@@ -152,6 +159,10 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
         return json.loads(answer)
 
     brief = f"User request: {query}\nSelected source: {title} ({identity}, {source_label}).\n{info}"
+    if reduce_scale:
+        brief += (f"\nThe {donor_count}-piece donor has been rebuilt from its measured body at two-fifths scale. "
+                  f"The current compact design has {len(source.rows)} pieces, four wheels, a sloped bonnet "
+                  "and a molded windscreen. Keep the reduction and apply any further requested edits.")
     if fittings:
         brief += "\nChecked fittings (ID | kind | source support | section | installed XYZ in LDU):"
         brief += "\n" + "\n".join(f"{key} | {choice.describe()}" for key, choice in fittings.items())
@@ -292,7 +303,8 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
             published["vehicle_start"] = identity
             published["vehicle_edit"] = {
                 "source": source_label, "set": identity, **starter,
-                "source_parts": len(origin.placements), "output_parts": len(build.placements),
+                "source_parts": donor_count if reduce_scale else len(origin.placements),
+                **({"scale": 0.4, "rebuilt_parts": len(source.rows)} if reduce_scale else {}), "output_parts": len(build.placements),
                 "plan": plan, "changes": stats, "reviewed": reviewed,
             }
             reason = "Reviewed vehicle edit passed physical checks"
