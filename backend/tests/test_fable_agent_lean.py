@@ -1173,3 +1173,19 @@ def test_named_starter_remains_available_after_a_failed_first_construction(tmp_p
     starter = recipes.CATALOG["bird driver recipe"].starter
     assert all(starter in state_text(request) for request in client.requests)
     assert broken in state_text(client.requests[1])
+
+
+def test_new_pip_checks_the_matching_named_variant_before_its_first_round(tmp_path, monkeypatch):
+    from fable_agent import recipes
+    world = World(tmp_path / "world")
+    name = "test cabin recipe"
+    monkeypatch.setattr(recipes, "CATALOG", {name: recipes.Recipe(
+        "Build a named cabin", 'def cabin():\n    ' + CABIN.replace('\n', '\n    '),
+        interface="cabin()", subjects=("alpine cabin",), starter="cabin()", starter_cues=("red roof",))})
+    client = FakeClient([reply(tool_use("finish", title="Alpine cabin", summary="Red roof cabin."))])
+    result = start_build("Alpine cabin with a red roof", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True, max_parts=None, jev_key=""),
+                         client=client, workbench=bench(world))
+    assert "Current build script" in state_text(client.requests[0])
+    assert result.status == "published"
+    assert recipes.matched_starter([name], "Alpine cabin with a blue roof") is None

@@ -1,4 +1,5 @@
 # include: open cockpit recipe
+# starter cues: red ferrari, supercar, sunglasses, surveillance
 # subjects: pigeon driving, pigeon driver, driving pigeon
 # start: bird_driver_scene(0, 0, 0, paint="Red", surveillance=True)
 """A pigeon at the wheel of an open sports car. A stud-mounted bird has tapered wings, a
