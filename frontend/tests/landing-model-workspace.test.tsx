@@ -496,59 +496,12 @@ it('pages recent builds in the pet dialogue and offers more after the first five
   expect(posthog.capture).toHaveBeenCalledWith('landing_recent_builds_more_clicked', { page: 1, completed_count: 7 });
 });
 
-it('suggests random builds before starting one and offers a new idea or a way back', async () => {
-  const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'random', message: 'Started' });
-  const suggest = vi.spyOn(BuildBuddyApi, 'randomIdea')
-    .mockResolvedValueOnce('a Pikachu riding a skateboard')
-    .mockResolvedValueOnce('the Millennium Falcon')
-    .mockResolvedValueOnce('a tiny Hogwarts greenhouse');
+it('offers upload and text entry without a random build action on the welcome screen', async () => {
   await act(async () => root.render(<LandingPage />));
-  expect(container.querySelectorAll('.pet-greeting .pet-chat-action')).toHaveLength(0);
-  await act(async () => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
-  const firstIdea = container.querySelector('.pet-dialogue p')?.textContent;
-  expect(firstIdea).toBe('How about a Pikachu riding a skateboard?');
-  expect(suggest).toHaveBeenCalledWith([], undefined, expect.any(AbortSignal));
-  expect(generate).not.toHaveBeenCalled();
-  expect(container.querySelector<HTMLButtonElement>('.landing-generate-button')?.disabled).toBe(false);
-  expect([...container.querySelectorAll('.pet-dialogue button')].map(button => button.textContent)).toEqual(['Try again', 'Go back']);
-  expect(container.querySelector('#landing-build-prompt')).toBeNull();
-  await act(async () => Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).find(button => button.textContent === 'Try again')!.click());
-  expect(container.querySelector('.pet-dialogue p')?.textContent).toBe('How about the Millennium Falcon?');
-  expect(suggest).toHaveBeenLastCalledWith(['a Pikachu riding a skateboard'], undefined, expect.any(AbortSignal));
-  act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).find(button => button.textContent === 'Go back')!.click());
-  expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
-  await act(async () => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
-  await act(async () => container.querySelector<HTMLButtonElement>('.landing-generate-button')!.click());
-  expect(generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'a tiny Hogwarts greenhouse' }), undefined);
-  expect(posthog.capture).toHaveBeenCalledWith('landing_random_build_clicked', { prompt: 'a tiny Hogwarts greenhouse' });
-});
-
-it('shows loading and retry states without using an old or failed random suggestion', async () => {
-  let resolve!: (idea: string) => void;
-  const suggest = vi.spyOn(BuildBuddyApi, 'randomIdea')
-    .mockImplementationOnce(() => new Promise(done => { resolve = done; }))
-    .mockRejectedValueOnce(new Error('private upstream response'))
-    .mockResolvedValueOnce('a dancing R2-D2');
-  await act(async () => root.render(<LandingPage />));
-  act(() => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
-  expect(container.querySelector('.pet-dialogue [role="status"][aria-label="Build buddy is typing"]')?.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(3);
-  expect(container.querySelector('.pet-dialogue .pet-avatar--listening')).not.toBeNull();
-  expect(container.querySelector('.pet-dialogue')?.textContent || '').not.toContain('I’m thinking of something fun to build');
-  expect(container.querySelector('.pet-dialogue')?.textContent || '').not.toContain('Yes');
-  expect(container.querySelector<HTMLButtonElement>('.landing-generate-button')?.disabled).toBe(true);
-  const firstSignal = suggest.mock.calls[0][2];
-  act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).find(button => button.textContent === 'Go back')!.click());
-  expect(firstSignal.aborted).toBe(true);
-  await act(async () => resolve('a stale dragon'));
-  expect(container.querySelector('.pet-dialogue')?.textContent || '').not.toContain('stale dragon');
-  await act(async () => container.querySelector<HTMLButtonElement>('.landing-random-idea')!.click());
-  expect(container.querySelector('.pet-dialogue')?.textContent).toContain('Want me to try again?');
-  expect(container.querySelector('.pet-dialogue')?.textContent || '').not.toContain('private upstream');
-  expect(container.querySelector<HTMLButtonElement>('.landing-generate-button')?.disabled).toBe(true);
-  await act(async () => Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).find(button => button.textContent === 'Try again')!.click());
-  expect(container.querySelector('.pet-dialogue')?.textContent).toContain('How about a dancing R2-D2?');
-  expect(container.querySelector('.pet-dialogue [aria-label="Build buddy is typing"]')).toBeNull();
-  expect(suggest).toHaveBeenCalledTimes(3);
+  const form = container.querySelector('form[aria-label="Create a brick model"]')!;
+  expect(form.querySelector('[aria-label="Upload image"]')).not.toBeNull();
+  expect(form.querySelector('[aria-label="Describe your model"]')).not.toBeNull();
+  expect(form.textContent).not.toContain('Try something random');
 });
 
 it('does not offer a build list without builds from today', async () => {

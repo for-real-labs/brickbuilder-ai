@@ -30,7 +30,6 @@ import { useLandingModel, type LandingModel } from '../hooks/useLandingModel';
 import { LandingModelWorkspace } from '../components/LandingModelWorkspace';
 import { PendingEditActions } from '../components/PendingEditActions';
 import { CreateNewBuildsPrompt } from '../components/CreateNewBuildsPrompt';
-import { RandomBuildPrompt } from '../components/RandomBuildPrompt';
 import { useRecentCompletedBuilds } from '../hooks/useRecentCompletedBuilds';
 import { useGenerationNotifications } from '../contexts/GenerationNotificationsContext';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
@@ -102,7 +101,6 @@ const BUILD_MODES = [
   { value: 'llm', label: 'Basic bricks', credits: 2 },
   { value: 'nova', label: 'All parts', credits: 20 },
 ] as const;
-type RandomBuildSuggestion = { status: 'loading' | 'ready' | 'error'; idea: string | null; previousIdeas: string[] };
 export const DEFAULT_GENERATION_METHOD: GenerationMethod = "nova";
 export type ThreeDModel = "sam3d" | "trellis";
 export const DEFAULT_THREE_D_MODEL: ThreeDModel = "sam3d";
@@ -210,8 +208,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   );
   const { active: notificationActive, notifications } = useGenerationNotifications();
   const [createNewStage, setCreateNewStage] = useState<'list' | null>(null);
-  const [randomSuggestion, setRandomSuggestion] = useState<RandomBuildSuggestion | null>(null);
-  const randomRequestRef = useRef<AbortController | null>(null);
   const [recentBuildPage, setRecentBuildPage] = useState(0);
   const [recentBuildRefresh, setRecentBuildRefresh] = useState(0);
   const completedBuilds = useRecentCompletedBuilds(session?.access_token, session?.user.id, `${recentBuildRefresh}:${notifications.map(row => `${row.id}:${row.status}`).join(',')}`);
@@ -222,12 +218,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [giftPlanning, setGiftPlanning] = useState(false);
   const giftReplyPending = buddyChat.turns.some(turn => turn.kind === 'gift' && !turn.reply);
   useEffect(() => {
-    randomRequestRef.current?.abort();
-    setRandomSuggestion(null);
     setGiftPlanning(false);
     setHasEnteredChat(false);
   }, [session?.user.id]);
-  useEffect(() => () => randomRequestRef.current?.abort(), []);
   useEffect(() => {
     if (hasEnteredChat) posthog.capture('build_buddy_contextual_suggestion_shown');
   }, [hasEnteredChat]);
@@ -643,7 +636,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     }
   };
 
-  const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+  const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number) => {
     const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
     if (loading || preparingImage || checkingProviderRef.current || providerLogin) return;
@@ -802,10 +795,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       buddyChat.updateTurn(turnId, { generationId, method: generationMethod });
       setPrompt('');
       posthog.capture('generation_started', { generation_id: generationId, page: window.location.pathname,
-        input_type: requestedImage ? 'image' : 'text', generation_method: generationMethod, generation_source: generationSource });
-      if (generationSource === 'random_suggestion') {
-        posthog.capture('landing_random_build_started', { generation_id: generationId, generation_method: generationMethod });
-      }
+        input_type: requestedImage ? 'image' : 'text', generation_method: generationMethod, generation_source: 'composer' });
       clearPhotos();
       setActiveGenerationId(generationId);
       console.log('Generation started, polling for status:', generationId);
@@ -925,8 +915,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setHasEnteredChat(false);
     setRecentBuildPage(0);
     setRecentBuildRefresh(current => current + 1);
-    randomRequestRef.current?.abort();
-    setRandomSuggestion(null);
     setCreateNewStage(null);
   };
   const createNewModel = () => {
@@ -934,7 +922,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     resetToWelcome();
   };
 
-  const submitGeneration = (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number, generationSource: 'composer' | 'random_suggestion' = 'composer') => {
+  const submitGeneration = (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number) => {
     if (loading) return;
     posthog.capture('landing_generate_clicked', {
       page: window.location.pathname,
@@ -947,44 +935,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       size,
       is_authenticated: Boolean(session),
     });
-    void onGenerate(requestedPrompt, requestedPhotos, existingTurnId, generationSource);
-  };
-  const requestRandomIdea = (previousIdeas: string[] = []) => {
-    randomRequestRef.current?.abort();
-    const controller = new AbortController();
-    randomRequestRef.current = controller;
-    setRandomSuggestion({ status: 'loading', idea: null, previousIdeas });
-    posthog.capture('landing_random_build_requested', { source: previousIdeas.length ? 'something_else' : 'initial' });
-    void BuildBuddyApi.randomIdea(previousIdeas, session?.access_token, controller.signal)
-      .then(idea => {
-        if (controller.signal.aborted) return;
-        setRandomSuggestion({ status: 'ready', idea, previousIdeas: [...previousIdeas, idea].slice(-8) });
-        posthog.capture('landing_random_build_suggested', { prompt: idea });
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setRandomSuggestion({ status: 'error', idea: null, previousIdeas });
-        posthog.capture('landing_random_build_failed');
-      });
-  };
-  const dismissRandomIdea = () => {
-    randomRequestRef.current?.abort();
-    setRandomSuggestion(null);
-  };
-  const buildSomethingRandom = () => requestRandomIdea();
-  const tryAnotherRandomIdea = () => requestRandomIdea(randomSuggestion?.previousIdeas || []);
-  const buildSuggestedIdea = () => {
-    if (randomSuggestion?.status !== 'ready' || !randomSuggestion.idea) return;
-    const idea = randomSuggestion.idea;
-    posthog.capture('landing_random_build_clicked', { prompt: idea });
-    setHasEnteredChat(true);
-    dismissRandomIdea();
-    setCreateNewStage(null);
-    submitGeneration(idea, [], undefined, 'random_suggestion');
+    void onGenerate(requestedPrompt, requestedPhotos, existingTurnId);
   };
   const showBuilds = () => {
     posthog.capture('landing_builds_opened', { surface: 'pet_dialogue', processing_count: processingBuilds.length, completed_count: completedBuilds.length });
-    dismissRandomIdea();
     setRecentBuildPage(0);
     setRecentBuildRefresh(current => current + 1);
     setCreateNewStage('list');
@@ -1113,9 +1067,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const canReturnToWelcome = Boolean(latestChatTurn?.reply || latestChatTurn?.error)
     && !buddyChat.turns.some(turn => turn.generationId)
     && !landingModel.model && !pendingGeneration && !pendingEdit && !loading && !buddyChat.routing
-    && !createNewStage && !randomSuggestion;
+    && !createNewStage;
   const nextConversationStarted = !ldrawLanding
-    && (hasEnteredChat || buddyChat.turns.length > 0 || Boolean(requestedModelId) || Boolean(landingModel.model) || Boolean(createNewStage) || Boolean(randomSuggestion));
+    && (hasEnteredChat || buddyChat.turns.length > 0 || Boolean(requestedModelId) || Boolean(landingModel.model) || Boolean(createNewStage));
   // Preserve the composer stage while routing or uploading; a loading flag is
   // not evidence that the server has accepted a background generation.
   const previousConversationStage = useRef(false);
@@ -1140,7 +1094,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     return () => document.removeEventListener('pointerdown', onOutsidePointerDown, true);
   }, [modelEditFocused]);
   const footerEnabled = !ldrawLanding && !conversationStarted && !pendingGeneration && !inventoryOpen;
-  const uploadFirstComposer = (welcomeScreen || Boolean(randomSuggestion)) && !landingModel.model;
+  const uploadFirstComposer = welcomeScreen && !landingModel.model;
   const createNew = (requestedModelId || landingModel.model) ? <button type="button" className="landing-create-new landing-action-button"
     disabled={editSubmitting || buddyChat.routing} onClick={createNewModel}>
     <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Create new</span>
@@ -1229,7 +1183,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         </div>}
         {inventoryOpen ? <ExistingPartsDesigner onLogin={() => setShowLoginModal(true)} onSelect={inventory => {
           setPartsInventory(inventory); if (generationMethod === '3d') setGenerationMethod(basicBricksEnabled ? 'llm' : DEFAULT_GENERATION_METHOD); setInventoryOpen(false);
-          setGiftPlanning(false); setCreateNewStage(null); dismissRandomIdea();
+          setGiftPlanning(false); setCreateNewStage(null);
         }} /> : <main className={`${partsInventory ? 'landing-inventory-return ' : ''}flex flex-1 flex-col items-center text-center w-full ${ldrawLanding ? '' : 'landing-page-main'}`}>
           {ldrawLanding ? <h1 className="sr-only">{imageLanding?.uploadTitle || 'Build a custom brick model with BrickBuilder'}</h1>
             : <div className={`landing-page-intro${conversationStarted ? ' landing-page-intro--hidden' : ''}`} aria-hidden={conversationStarted}>
@@ -1280,12 +1234,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   orderable: landingModel.model.generation.orderable !== false && !isImportedModel(landingModel.model.generation.endpoint) } : null}
                 reasoningOnly={pendingEdit} currentOnly showGenerationElapsedTime={!pendingEdit && !pendingGeneration} showOpeningMessage={Boolean(linkedModelId && requestedModelId === linkedModelId && !landingModel.model && !pendingGeneration)}
                 welcomeMessage={hasBuildsToday ? 'You have some recent builds, want to see them?' : `Hi! I’m ${pet.name}, your brick building buddy.`}
-                showBuildsScrollHint={Boolean(createNewStage && !landingModel.model && !randomSuggestion)}
-                currentMessage={randomSuggestion && !landingModel.model ? <RandomBuildPrompt suggestion={randomSuggestion}
-                  onElse={tryAnotherRandomIdea} onBack={() => {
-                    posthog.capture('landing_random_build_back_clicked');
-                    dismissRandomIdea();
-                  }} /> : createNewStage && !landingModel.model ? <CreateNewBuildsPrompt
+                showBuildsScrollHint={Boolean(createNewStage && !landingModel.model)}
+                currentMessage={createNewStage && !landingModel.model ? <CreateNewBuildsPrompt
                   processing={processingBuilds} completed={completedBuilds} page={recentBuildPage} pageSize={5}
                   onBack={() => { posthog.capture('landing_builds_back_clicked', { surface: 'pet_dialogue' }); setCreateNewStage(null); }}
                   onMore={() => setRecentBuildPage(current => current + 1)}
@@ -1321,8 +1271,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               onSubmit={event => {
                 event.preventDefault();
                 if (settingsOpen) toggleSettings(false);
-                if (randomSuggestion) buildSuggestedIdea();
-                else void handleUserMessage();
+                void handleUserMessage();
               }}
             >
               {imageLanding && !landingModel.model && <>
@@ -1339,9 +1288,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)}
                 photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)}
                 onPick={() => { setGiftPlanning(false); onPickImage('landing_upload_card'); }} onRemove={() => removePhoto(0)}
-                onRandom={buildSomethingRandom} random={Boolean(randomSuggestion)} generationSettings={generationSettings}
+                generationSettings={generationSettings}
                 busy={loading || buddyChat.routing || preparingImage}
-                submitDisabled={loading || buddyChat.routing || preparingImage || Boolean(randomSuggestion && randomSuggestion.status !== 'ready')}
                 validationId={inputValidationMessage ? 'generation-input-help' : undefined} /> : <>
               <div className="flex w-full items-center gap-2">
                 <div className="relative min-w-0 flex-1">
