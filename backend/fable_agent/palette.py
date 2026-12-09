@@ -97,13 +97,15 @@ class CatalogPalette:
         return entry.unit_price if entry is not None else None
 
 
-def nearest_color(library: LDrawLibrary, palette: Palette, part_id: str, color: int) -> int | None:
+def nearest_color(library: LDrawLibrary, palette: Palette, part_id: str, color: int, *,
+                  candidates: list[int] | None = None) -> int | None:
     """The color ``part_id`` is available in that looks most like ``color``; None if it comes in none.
 
     A transparent color is matched with transparent ones first, so glass stays glass.
     """
     known = library.colors()
-    choices = [code for code in palette.colors_for(part_id) if code in known]
+    available = palette.colors_for(part_id) if candidates is None else candidates
+    choices = [code for code in available if code in known]
     if not choices or color not in known:
         return choices[0] if choices else None
     if color in choices:

@@ -8,14 +8,14 @@ Two kinds of mistake cost a model a whole turn although fixing them takes no jud
   by a stocked part that measures the same, when there is one;
 * a part asked for in a color it is not sold in. It gets the closest color it is sold in.
 
-Nothing else is touched. Shaped parts (slopes, windows, fences, plants) are never cut, parts are
-never moved, and unattached parts are left for the model: those need a design decision. The
-repaired build still goes through every check, so a repair can never make an invalid model pass.
+Pip can use a spare of the same mold and transparency for an overdrawn lot in a finite
+inventory. The repaired build goes through the normal checker before publication.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from .catalog import PartFinder
@@ -35,12 +35,13 @@ class Repairs:
     """What was changed, in words the model and the customer's record can use."""
 
     recolored: Counter = field(default_factory=Counter)  # (part, from color, to color) -> parts
+    inventory_swaps: Counter = field(default_factory=Counter)  # (part, requested color, spare color)
     trimmed: Counter = field(default_factory=Counter)  # module -> plain parts cut back
     removed: Counter = field(default_factory=Counter)  # module -> plain parts wholly inside another part
     restocked: Counter = field(default_factory=Counter)  # (part, stocked part used instead) -> parts
 
     def __bool__(self) -> bool:
-        return bool(self.recolored or self.trimmed or self.removed or self.restocked)
+        return bool(self.recolored or self.inventory_swaps or self.trimmed or self.removed or self.restocked)
 
     def notes(self, color_names: dict[int, str]) -> list[str]:
         notes = []
@@ -57,12 +58,17 @@ class Repairs:
         for (part, old, new), count in sorted(self.recolored.items()):
             notes.append(f"Automatic repair: {part} does not come in {color_names.get(old, old)}; {count} placed in "
                          f"{color_names.get(new, new)} instead.")
+        for (part, old, new), count in sorted(self.inventory_swaps.items()):
+            notes.append(f"Inventory repair: used {count} spare {part} in {color_names.get(new, new)} "
+                         f"after the {color_names.get(old, old)} supply ran out.")
         return notes
 
 
 class BuildRepairer:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, palette: Palette, finder: PartFinder, *,
-                 require_material: bool = False):
+                 require_material: bool = False, limited_inventory: bool = False, protected_colors: Iterable[int] = ()):
+        self._protected_colors = frozenset(protected_colors)
+        self._limited_inventory = limited_inventory
         self._library = library
         self._shapes = shapes
         self._palette = palette
@@ -79,6 +85,8 @@ class BuildRepairer:
             build, changed = self._trim(build, repairs)
             if not changed:
                 break
+        if self._limited_inventory and not build.guide:
+            build = self._use_spare_colors(build, repairs)
         return build, repairs
 
     # ----- parts ----------------------------------------------------------
@@ -110,6 +118,35 @@ class BuildRepairer:
                     placement = replace(placement, color=closest)
             placements.append(placement)
         return replace(build, placements=placements)
+
+    def _use_spare_colors(self, build: Build, repairs: Repairs) -> Build:
+        """Reserve all requested lots first. Only substitute excess units with the same mold and opacity."""
+        used = Counter((p.part, p.color) for p in build.placements)
+        colors = self._library.colors()
+        design_colors = {p.color for p in build.placements}
+        pieces = list(build.placements)
+        for i in reversed(range(len(pieces))):
+            p = pieces[i]
+            limit = self._palette.quantity_limit(p.part, p.color)
+            if (limit is None or used[p.part, p.color] <= limit or
+                    p.color not in colors or p.color in self._protected_colors):
+                continue
+            spares = []
+            for c in self._palette.colors_for(p.part):
+                if c not in design_colors or c not in colors or c in self._protected_colors:
+                    continue
+                if colors[c].transparent != colors[p.color].transparent:
+                    continue
+                available = self._palette.quantity_limit(p.part, c)
+                if available is not None and used[p.part, c] < available:
+                    spares.append(c)
+            closest = nearest_color(self._library, self._palette, p.part, p.color, candidates=spares)
+            if closest is not None:
+                pieces[i] = replace(p, color=closest)
+                used[p.part, p.color] -= 1
+                used[p.part, closest] += 1
+                repairs.inventory_swaps[p.part, p.color, closest] += 1
+        return replace(build, placements=pieces)
 
     # ----- overlaps -------------------------------------------------------
 
