@@ -35,8 +35,7 @@ function isStandardOuterWall(line: string) {
 
 /** Replace the outside wall of certified library studs, preserving hollow bores and mating sockets. */
 export function applySnugStudFit(content: string) {
-  let changed = false;
-  const modified = content.split(/(?=^0[ \t]+FILE[ \t])/gim).map(section => {
+  return content.split(/(?=^0[ \t]+FILE[ \t])/gim).map(section => {
     if (!/^0[ \t]+FILE[ \t]+(?:p[\\/])?stud(?:2a?)?\.dat[ \t]*\r?$/im.test(section)
         || !/^0\s+!LDRAW_ORG\s+Primitive\b/im.test(section)
         || !/^0\s+BFC\s+CERTIFY\s+CCW\b/im.test(section)) return section;
@@ -44,9 +43,6 @@ export function applySnugStudFit(content: string) {
     const wall = lines.findIndex(isStandardOuterWall);
     if (wall < 0) return section;
     lines[wall] = studWall();
-    changed = true;
     return lines.join('\n');
   }).join('');
-  if (!changed) throw new Error('This model has no supported standard studs. Use the separate STL parts download.');
-  return modified;
 }

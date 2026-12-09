@@ -9,13 +9,13 @@ import { disposeLDrawScene } from './instancedLDraw';
 import { applySnugStudFit } from './printableStudFit';
 import { downloadExport } from './modelExport';
 
-export type ObjectExportFormat = 'obj' | 'glb' | 'stl' | 'stl-parts' | 'stl-parts-snug';
+export type ObjectExportFormat = 'obj' | 'glb' | 'stl' | 'stl-parts';
 
 function safeFilename(name: string) {
   return name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100);
 }
 
-function createPartSTLArchive(model: Group, base: string, snug = false) {
+function createPartSTLArchive(model: Group, base: string, hasGripBands: boolean) {
   const parts = new Map<Object3D, Mesh[]>();
   model.traverse(object => {
     if (!(object instanceof Mesh)) return;
@@ -70,15 +70,14 @@ function createPartSTLArchive(model: Group, base: string, snug = false) {
       mirrored.forEach(geometry => geometry.dispose());
     }
   }
-  if (snug) {
+  if (hasGripBands) {
     files['Print first.txt'] = strToU8(
       'Print two mating pieces at 100% scale with your usual printer and filament settings. '
       + 'Check that they seat fully, hold together and separate by hand before printing the rest.\n'
-      + 'This version adds a 0.08 mm radial grip band to supported standard studs. '
-      + 'If the pieces are too tight, use the regular separate STL parts download.\n',
+      + 'Supported standard studs include a 0.08 mm radial grip band.\n',
     );
   }
-  return { blob: new Blob([zipSync(files)], { type: 'application/zip' }), filename: `${base}${snug ? '_snug' : ''}_parts.zip` };
+  return { blob: new Blob([zipSync(files)], { type: 'application/zip' }), filename: `${base}_parts.zip` };
 }
 
 /** Export the packed model itself, independent of viewer effects, steps and camera. */
@@ -96,13 +95,12 @@ export async function createObjectExport(content: string, name: string, format: 
   }
   const loader = new LDrawLoader();
   loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-  const snug = format === 'stl-parts-snug';
-  const geometryContent = snug ? applySnugStudFit(content) : content;
+  const geometryContent = format === 'stl-parts' ? applySnugStudFit(content) : content;
   const model = await new Promise<Group>((resolve, reject) => loader.parse(geometryContent, resolve, reject));
   const scene = new Group();
   try {
     model.updateMatrixWorld(true);
-    if (snug || format === 'stl-parts') return createPartSTLArchive(model, base, snug);
+    if (format === 'stl-parts') return createPartSTLArchive(model, base, geometryContent !== content);
     // Split material groups so OBJ's usemtl statements preserve every brick color.
     const materials = new Map<MeshStandardMaterial, MeshStandardMaterial>();
     model.traverse(object => {
