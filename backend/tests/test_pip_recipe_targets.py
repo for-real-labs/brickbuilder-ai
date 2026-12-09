@@ -286,3 +286,20 @@ def test_pigeon_driver_scene_has_a_verified_build_order(road_bench, surveillance
     assert report.ok, report.errors
     assert len(report.plan.order) == report.parts
     assert ("Head cameras and radar" in report.modules) == surveillance
+    assert ("Low-profile surveillance dashboard" in report.modules) == surveillance
+    parts = result.build.placements
+
+    def origins(module):
+        return [p.position for p in parts if p.module.startswith(module)]
+
+    # LDraw Y decreases upwards. The belly sits inside the sill and the beak
+    # and tail extend past opposite ends of the wings along the length of the car.
+    belly = origins("Low breast")
+    sill = origins("Cockpit sill")
+    head = origins("Domed head")
+    tail = origins("Tapered tail")
+    wings = origins("Barred wings")
+    assert min(s[1] for s in sill) < max(b[1] for b in belly)
+    assert min(h[2] for h in head) < min(b[2] for b in belly)
+    assert max(t[2] for t in tail) > max(w[2] for w in wings)
+    assert len({p.color for p in parts if p.module.startswith("Barred wings")}) >= 3

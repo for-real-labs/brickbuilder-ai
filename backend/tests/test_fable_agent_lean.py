@@ -1182,10 +1182,21 @@ def test_new_pip_checks_the_matching_named_variant_before_its_first_round(tmp_pa
     monkeypatch.setattr(recipes, "CATALOG", {name: recipes.Recipe(
         "Build a named cabin", 'def cabin():\n    ' + CABIN.replace('\n', '\n    '),
         interface="cabin()", subjects=("alpine cabin",), starter="cabin()", starter_cues=("red roof",))})
-    client = FakeClient([reply(tool_use("finish", title="Alpine cabin", summary="Red roof cabin."))])
+    client = FakeClient([
+        reply({"type": "text", "text": "Change the upper course from blue to the requested red."}),
+        reply(tool_use("patch", edits=[{"old": '"Sand_Blue"', "new": '"Red"'}])),
+        reply(tool_use("finish", title="Alpine cabin", summary="Red roof cabin.")),
+    ])
     result = start_build("Alpine cabin with a red roof", tmp_path / "run",
-                         Options(method="lean-v2", pip_recovery=True, max_parts=None, jev_key=""),
+                         Options(method="lean-v2", pip_recovery=True, max_parts=None, max_steps=1, jev_key=""),
                          client=client, workbench=bench(world))
-    assert "Current build script" in state_text(client.requests[0])
-    assert result.status == "published"
+    first, patch, final = client.requests
+    assert "Current build script" in state_text(patch) and '"Sand_Blue"' in state_text(patch)
+    assert '"Red"' in Session.load(tmp_path / "run").script
+    assert "upper course" in state_text(final)
+    assert pictures(final) and "Review the rendered" in final["system"]
+    assert [tool["name"] for tool in final["tools"]] == ["finish"]
+    assert [tool["name"] for tool in patch["tools"]] == ["patch"]
+    assert "upper course" in state_text(patch)
+    assert result.status == "published" and result.reason == "finished"
     assert recipes.matched_starter([name], "Alpine cabin with a blue roof") is None
