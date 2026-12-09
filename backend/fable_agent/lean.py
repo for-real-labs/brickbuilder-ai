@@ -190,12 +190,14 @@ class LeanAgent:
                       recipes.script_with_recipes(script, active, fold=True).rstrip(), "```"]
         else:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
+        if not session.meta.get("clean_revision") and self._baseline is None:
             for name in active:
                 recipe = recipes.CATALOG.get(name)
                 if recipe and recipe.subjects and recipe.starter:
-                    lines += ["For this named subject, use this runnable starting script for your first build "
-                              "when its scale and layout suit the brief. Set the arguments for the requested "
-                              "variant. Inspect that build before adding parts or changing the geometry.",
+                    lines += ["When this named blueprint matches the requested subject and scale, first build "
+                              "only its include and starter call. Set the arguments to match the brief. Get a "
+                              "passing baseline before adding details. If a custom version failed, replace its "
+                              "body with this call, then refine the passing revision.",
                               "```python", f"# include: {name}", recipe.starter, "```"]
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]

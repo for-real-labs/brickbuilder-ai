@@ -1160,3 +1160,16 @@ def test_validation_publishes_a_passing_patch_on_the_last_round(tmp_path):
                                  jev_key="", validation_sections=frozenset()), client=client,
                          workbench=workbench, script=script, edit_source=to_ldraw(original))
     assert result.status == "published" and result.steps == 1 and len(client.requests) == 1
+
+
+def test_named_starter_remains_available_after_a_failed_first_construction(tmp_path):
+    from fable_agent import recipes
+
+    broken = "place('3001', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 9, 0)"
+    client = FakeClient([reply(tool_use("build", code=broken)), reply(stop_reason="refusal")])
+    start_build("A grey pigeon driving a supercar", tmp_path / "run",
+                Options(method="lean-v2", pip_recovery=True, max_steps=2, jev_key=""),
+                client=client, workbench=bench(World(tmp_path / "world")))
+    starter = recipes.CATALOG["bird driver recipe"].starter
+    assert all(starter in state_text(request) for request in client.requests)
+    assert broken in state_text(client.requests[1])
