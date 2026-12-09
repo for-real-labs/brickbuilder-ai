@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   props = { prompt: '', onChange: vi.fn(), onFocus: vi.fn(), onBlur: vi.fn(), inputRef: createRef(), previewUrl: null,
-    generationSettings: { open: false, controls: 'settings', onOpen: vi.fn() }, onPick: vi.fn(), onRemove: vi.fn(), busy: false };
+    generationSettings: { open: false, controls: 'settings', onOpen: vi.fn() }, onPick: vi.fn(), onRemove: vi.fn(), onOpenExample: vi.fn(), busy: false };
   vi.mocked(posthog.capture).mockClear();
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
@@ -59,4 +59,36 @@ it('opens settings from the gear without submitting', () => {
   expect(props.generationSettings.onOpen).toHaveBeenCalledWith(gear);
   expect(submit).not.toHaveBeenCalled();
   expect(posthog.capture).toHaveBeenCalledWith('landing_generation_settings_clicked', { source: 'generate_button' });
+});
+
+it.each(['mambo', 'lambo', 'LAMBORGHINI', 'make a red Aventador SVJ', 'Huracán', 'Murcielago',
+  'a 350 GT', 'Sián', 'Revuelto', 'Countach', 'set 42115-1', 'a blue avent'])(
+  'offers the verified Sián when someone types %s', prompt => {
+    act(() => root.render(<LandingCreateInput {...props} prompt={prompt} />));
+    const input = host.querySelector('input')!;
+    act(() => input.focus());
+    const match = host.querySelector<HTMLButtonElement>('.landing-example-match')!;
+    expect(match.textContent).toContain('Lamborghini Sián FKP 37');
+    act(() => match.click());
+    expect(props.onOpenExample).toHaveBeenCalledWith('79949ae4-8294-4fe1-91d8-3216ad97f7e9');
+    expect(input.value).toBe(prompt);
+    expect(props.onChange).not.toHaveBeenCalled();
+    expect(posthog.capture).toHaveBeenCalledWith('landing_example_opened', { set_id: '42115-1', source: 'prompt' });
+  },
+);
+
+it('leaves unrelated searches alone and lets keyboard users reach or dismiss the match', () => {
+  const render = (prompt: string) => act(() => root.render(<LandingCreateInput {...props} prompt={prompt} />));
+  render('a chambord castle and lambosaurus');
+  const input = host.querySelector('input')!;
+  act(() => input.focus());
+  expect(host.querySelector('.landing-example-match')).toBeNull();
+  render('Aventador');
+  const match = host.querySelector<HTMLButtonElement>('.landing-example-match')!;
+  act(() => match.focus());
+  expect(document.activeElement).toBe(match);
+  act(() => match.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  expect(host.querySelector('.landing-example-match')).toBeNull();
+  expect(document.activeElement).toBe(input);
+  expect(props.onOpenExample).not.toHaveBeenCalled();
 });

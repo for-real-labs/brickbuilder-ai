@@ -277,7 +277,14 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
 }
 
 .landing-upload-prompt--text-first { display: flex; flex-direction: column; }
-.landing-upload-prompt--text-first > input { order: -2; min-height: 96px; padding: 24px; text-align: left; }
+.landing-upload-prompt--text-first > input { order: -3; min-height: 96px; padding: 24px; text-align: left; }
+.landing-example-match { order: -2; display: flex; align-items: center; gap: 12px; margin: 0 12px 8px; padding: 8px 12px; border: 1px solid #eadedc; border-radius: 12px; background: #fff; color: #334155; text-align: left; }
+.landing-example-match:hover { background: #fff6f3; }
+.landing-example-match img { width: 72px; height: 48px; object-fit: contain; border-radius: 6px; }
+.landing-example-match span { flex: 1; }
+.landing-example-match strong, .landing-example-match small { display: block; }
+.landing-example-match small { color: #596479; }
+.landing-example-match svg { flex-shrink: 0; }
 .landing-upload-prompt--text-first > .landing-input-divider { order: -1; }
 .landing-upload-prompt--text-first .landing-upload-target { flex-direction: row; min-height: 58px; padding: 10px 24px; gap: 10px; }
 .landing-upload-prompt--text-first .landing-upload-target > svg { width: 22px; height: 22px; flex-shrink: 0; }

@@ -1280,7 +1280,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)} photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)} busy={loading || buddyChat.routing || preparingImage}
                   error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={() => removePhoto(0)} />
               </>}
-              {uploadFirstComposer ? <LandingCreateInput prompt={prompt} onChange={value => {
+              {uploadFirstComposer ? <LandingCreateInput onOpenExample={openModel} prompt={prompt} onChange={value => {
                 setPrompt(value);
                 if (settingsOpen) toggleSettings(false);
                 if (value.trim()) setInputValidationMessage(null);
