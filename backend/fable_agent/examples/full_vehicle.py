@@ -32,7 +32,10 @@ def _words(value):
     return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
 
+MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
+                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
 EXAMPLES = (
+    MUSTANG,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
                    exclusions=("new beetle",)),
 )

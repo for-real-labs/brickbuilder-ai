@@ -346,6 +346,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [linkedModelId] = useState(requestedModelId);
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
   const generation = landingModel.model?.generation;
+  const viewerSelection = `${session?.user.id || 'guest'}:${generation?.generation_id || ''}`;
+  const activeViewer = useRef(viewerSelection);
+  activeViewer.current = viewerSelection;
   const sharedDraft = Boolean(generation?.is_shared_draft);
   const displayedMethod = generation
     ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'nova' : 'llm')
@@ -1033,7 +1036,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setFocused(false);
     setHasEnteredChat(true);
     // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
-    if (voxelBuild || imgFile || (partsInventory && !landingModel.model)) {
+    if (imgFile || (partsInventory && !landingModel.model)) {
       if (landingModel.model) void submitModelEdit(undefined, text, photos);
       else submitGeneration(text, photos);
       return;
@@ -1044,7 +1047,25 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);
     if (!result) return;
-    if (isBuddyToolIntent(result.intent)) {
+    if (result.intent === 'preview_model') {
+      if (activeViewer.current !== viewerSelection) return;
+      const id = landingModel.model?.generation.generation_id;
+      setPrompt('');
+      setGiftPlanning(false);
+      setGenerationError(null);
+      if (!id) {
+        buddyChat.updateTurn(result.id, { reply: 'Open a model to see it in the viewer.' });
+        return;
+      }
+      try {
+        const reply = await BuildBuddyApi.viewerReply(id, session?.user.id ?? 'guest', session?.access_token);
+        buddyChat.updateTurn(result.id, { reply });
+        posthog.capture('build_buddy_tool_used', { action: 'preview_model', has_model: true });
+      } catch (error) {
+        buddyChat.updateTurn(result.id, { error: error instanceof Error ? error.message : 'Could not complete the viewer reply. Please try again.' });
+        posthog.capture('build_buddy_tool_failed', { action: 'preview_model', has_model: true });
+      }
+    } else if (isBuddyToolIntent(result.intent)) {
       setPrompt('');
       setGiftPlanning(false);
       const reply = await toolsRef.current?.runTool(result.intent, landingModel.model?.generation.generation_id)
@@ -1375,6 +1396,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 </div>
               </div></>}
 
+              {landingModel.model && focused && !imgFile && <p className="mt-2 px-2 text-sm text-slate-600">
+                Asking Pip for a picture of this set costs 1 credit.
+              </p>}
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
                 {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}
                 {' '}Keep this page open until your build starts.

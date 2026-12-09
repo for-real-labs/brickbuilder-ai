@@ -156,7 +156,7 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
         brief += "\nChecked fittings (ID | kind | source support | section | installed XYZ in LDU):"
         brief += "\n" + "\n".join(f"{key} | {choice.describe()}" for key, choice in fittings.items())
     if rules and not revision:
-        brief += "\nMeasured supplier-fit dependencies (retained source ID requires support ID): " + json.dumps(rules["required_mounts"])
+        brief += "\nMeasured mounts (each retained source ID needs at least one of its listed supports): " + json.dumps(rules["required_mounts"])
     if rules and not revision and re.search(r"\b(convertible|cabriolet|open[ -]top|roadster)\b", query, re.I):
         brief += ("\nThe indexed roof section is the complete detachable hardtop with its pillars and rear glass. "
                   "Begin by detaching that full section. Leave numbered body supports installed unless the user "

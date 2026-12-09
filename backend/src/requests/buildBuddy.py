@@ -10,8 +10,11 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
+from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ..utils import billing
+from ..utils.pip_drafts import can_read_draft
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.authorization import require_generation_access
 from ..utils.generation_storage import generation_storage
@@ -388,6 +391,32 @@ async def buddy_intent(request: BuddyIntentRequest, http_request: Request,
     decision = await classify_buddy_message(request.prompt, [item.model_dump() for item in request.history],
                                             request.has_image, request.model_name, request.gift_planning)
     return decision.model_dump()
+
+
+class BuddyViewerRequest(BaseModel):
+    generation_id: UUID
+    request_id: UUID
+
+
+@router.post('/build-buddy/viewer-reply')
+async def buddy_viewer_reply(request: BuddyViewerRequest, http_request: Request,
+                            identity: dict = Depends(get_optional_identity)):
+    limit_buddy_requests(http_request, identity)
+    row = await generation_storage.get_generation(str(request.generation_id)) if generation_storage else None
+    if not row or row.get('deleted_at'):
+        raise HTTPException(404, 'Model not found.')
+    if row.get('status') != 'completed' and not can_read_draft(row, identity):
+        require_generation_access(row, identity)
+        raise HTTPException(409, 'This model is not ready in the viewer yet.')
+    user_id = billing.account_id(identity)
+    try:
+        credits = await billing.rpc('billing_viewer_reply', p_user_id=user_id, p_live=billing.live_mode(),
+                                    p_generation=str(request.generation_id), p_request=str(request.request_id))
+    except APIError as exc:
+        if 'BB_CREDITS_EXHAUSTED' in str(exc):
+            raise HTTPException(402, 'You need 1 available credit for a viewer reply.') from None
+        raise HTTPException(503, 'Credit billing is unavailable. Try this request again.') from None
+    return {'reply': 'Your set is already visible in the 3D viewer.', 'credits_charged': credits}
 
 
 @router.post('/build-buddy/random-idea')

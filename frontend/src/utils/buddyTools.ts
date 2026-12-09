@@ -1,6 +1,6 @@
 /** Fixed app capabilities; model output cannot supply URLs, code or form submissions. */
 export const BUDDY_TOOL_INTENTS = [
-  'export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml',
+  'preview_model', 'export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml',
   'import', 'import_ldraw', 'import_io', 'convert_image', 'convert_glb', 'convert_obj',
   'generation_settings', 'buddy_settings', 'community', 'github', 'feedback', 'support',
 ] as const;

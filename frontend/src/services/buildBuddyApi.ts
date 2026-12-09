@@ -1,3 +1,4 @@
+import { openGenerationCreditOffer } from '../utils/generationSubscription';
 import { apiFetch } from './apiFetch';
 import { BUDDY_TOOL_INTENTS, isBuddyToolIntent, type BuddyToolIntent } from '../utils/buddyTools';
 
@@ -38,7 +39,37 @@ async function sendReply(request: BuddyReplyRequest, authToken: string | undefin
   return data;
 }
 
+// Retain an unanswered request so a lost response or a reload can replay its receipt.
+const pendingViewerReplies = new Map<string, string>();
+
 export const BuildBuddyApi = {
+  async viewerReply(generationId: string, owner: string, authToken?: string): Promise<string> {
+    const key = `brickbuilder.pending-viewer-reply:${owner}:${generationId}`;
+    let requestId = pendingViewerReplies.get(key);
+    if (!requestId) {
+      try { requestId = sessionStorage.getItem(key) || undefined; } catch { /* The tab can still retry in memory. */ }
+      requestId ??= crypto.randomUUID();
+      pendingViewerReplies.set(key, requestId);
+      try { sessionStorage.setItem(key, requestId); } catch { /* Storage may be disabled. */ }
+    }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    const response = await apiFetch(`${base}/build-buddy/viewer-reply`, {
+      method: 'POST', headers, body: JSON.stringify({ generation_id: generationId, request_id: requestId }),
+    });
+    if (response.status === 402) openGenerationCreditOffer();
+    if (response.status === 401) throw new Error('Sign in to use 1 credit for a model viewer reply.');
+    const data = await response.json();
+    if (!response.ok || typeof data.reply !== 'string' || data.credits_charged !== 1) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not complete the viewer reply. Please try again.');
+    }
+    if (pendingViewerReplies.get(key) === requestId) {
+      pendingViewerReplies.delete(key);
+      try { sessionStorage.removeItem(key); } catch { /* In-memory receipt cleared. */ }
+    }
+    window.dispatchEvent(new Event('brickbuilder:credits-changed'));
+    return data.reply;
+  },
   async welcomeGreeting(pet: string, authToken: string | undefined, signal: AbortSignal, previousGreetings: string[] = []): Promise<string> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;

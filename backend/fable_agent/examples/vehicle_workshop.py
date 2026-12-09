@@ -176,6 +176,17 @@ def match_revision(text, source, rules):
     return result
 
 
+def retained_mounts(required, omitted):
+    """Keep an installed support for each retained part, including supports of supports."""
+    removed = set(omitted)
+    while True:
+        needed = {options[0] for member, options in required.items()
+                  if int(member) not in removed and all(i in removed for i in options)}
+        if not needed:
+            return omitted - removed
+        removed.difference_update(needed)
+
+
 def apply_workshop_plan(source, rules, plan, revision, bench, limit, query):
     # Validate source IDs, requested colors, sections and added transforms.
     raw, changes = source.edit(plan, bench.library, None)
@@ -199,8 +210,7 @@ def apply_workshop_plan(source, rules, plan, revision, bench, limit, query):
         requested = requested_body_color(query, bench.library.colors())
         if requested is not None and colors.get(272, 272) != requested:
             raise ValueError(f"The requested body paint requires changing the donor's dark blue to {requested}")
-        needed = {support for member, support in rules["required_mounts"].items()
-                  if int(member) not in omit and support in omit}
+        needed = retained_mounts(rules["required_mounts"], omit)
         rows = stock_rows(source, omitted=omit - needed, paint=colors, bench=bench)
         changes["removed"] = len(source.rows) - len(rows)
         changes["recolored"] = sum(piece.color != source.rows[i].color for i, piece in rows.values())
