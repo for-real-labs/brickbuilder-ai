@@ -8,6 +8,8 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-08 | Pip agent | [Restore the verified Brickwith Mustang hardtop](2026-12-08-pip-agent-restored-mustang.md) |
+| 2026-12-08 | Pip agent | [One-credit reply for a picture of the selected set](2026-12-08-pip-agent-one-credit-viewer-reply.md) |
 | 2026-12-08 | Pip agent | [Allow every copy in a selected set from the first placement](2026-12-08-pip-agent-full-set-inventory.md) |
 | 2026-12-07 | Pip agent | [Plan with 70% of common set lots, rounded down](2026-12-07-pip-agent-set-planning-70-percent.md) |
 | 2026-12-07 | Pip agent | [Build a width-constrained car from the selected set](2026-12-07-pip-agent-set-car-chassis.md) |

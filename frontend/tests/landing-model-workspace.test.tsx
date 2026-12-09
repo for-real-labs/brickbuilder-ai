@@ -28,7 +28,7 @@ vi.mock('../src/hooks/useLocalModelTransfer', () => ({ useLocalModelTransfer: ()
 const activity = vi.hoisted(() => ({ rows: [] as GenerationActivity[], track: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => ({ value: '', state: undefined as { forkHistoryId: string } | undefined, set: vi.fn() }));
-const buddy = vi.hoisted(() => ({ updateTurn: vi.fn() }));
+const buddy = vi.hoisted(() => ({ updateTurn: vi.fn(), routeMessage: vi.fn() }));
 const viewer = vi.hoisted(() => ({ loaded: undefined as undefined | (() => void), markViewed: vi.fn() }));
 const inbox = vi.hoisted(() => ({ notifications: [] as import('../src/services/generationNotificationsApi').ModelNotification[] }));
 vi.mock('../src/contexts/GenerationNotificationsContext', () => ({ useGenerationNotifications: () => ({ notifications: inbox.notifications, unread_count: inbox.notifications.length, markViewed: viewer.markViewed }) }));
@@ -47,7 +47,7 @@ vi.mock('../src/services/localProvidersApi', () => ({ isLocalDevelopment: () => 
   getApiKeyStatus: async () => ({ api_key_configured: true }),
 } }));
 vi.mock('../src/hooks/useBuildBuddyChat', () => ({ useBuildBuddyChat: () => ({ turns: [], startTurn: () => 1,
-  routing: false, routeMessage: async () => ({ id: 1, intent: 'generate', confidence: 1 }),
+  routing: false, routeMessage: buddy.routeMessage,
   requestReply: vi.fn(), updateTurn: buddy.updateTurn, resetConversation: vi.fn() }) }));
 vi.mock('../src/services/getGenerationStatsApi', () => ({ GetGenerationStatsApiService: { getGenerationStats: async () => ({ generation_count: 1, brick_count: 100 }) } }));
 vi.mock('../src/services/getCommunityGenerationsApi', () => ({ GetCommunityGenerationsApiService: { getCommunityGenerations: async () => ({ generations: [] }) } }));
@@ -87,6 +87,7 @@ beforeEach(() => {
   transfer.local = false;
   transfer.openHostedModel.mockClear();
   buddy.updateTurn.mockClear();
+  buddy.routeMessage.mockReset().mockResolvedValue({ id: 1, intent: 'generate', confidence: 1 });
   viewer.loaded = undefined;
   viewer.markViewed.mockReset().mockResolvedValue(undefined);
   inbox.notifications = [];
@@ -626,6 +627,29 @@ it('hides the order banner while editing and restores it after focus leaves the 
   expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
   act(() => input().blur());
   expect(container.querySelector('[aria-label="Order your brick kit"]')).not.toBeNull();
+});
+
+it.each(['success', 'insufficient credits'])('handles the one-credit viewer reply (%s) without rendering or editing', async outcome => {
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle', 'pipModelCall'));
+  const edit = vi.spyOn(NovaToBricksApiService, 'edit');
+  const reply = vi.spyOn(BuildBuddyApi, 'viewerReply');
+  if (outcome === 'success') reply.mockResolvedValue('Your set is already visible in the 3D viewer.');
+  else reply.mockRejectedValue(new Error('You need 1 available credit for a viewer reply.'));
+  buddy.routeMessage.mockResolvedValueOnce({ id: 1, intent: 'preview_model', confidence: 1 });
+  await act(async () => root.render(<LandingPage />));
+  act(() => input().focus());
+  expect(container.textContent).toContain('costs 1 credit');
+  type('Can you show me an image of the set?');
+  await submit();
+  expect(reply).toHaveBeenCalledExactlyOnceWith('castle', 'guest', undefined);
+  expect(buddy.updateTurn).toHaveBeenCalledWith(1, outcome === 'success'
+    ? { reply: 'Your set is already visible in the 3D viewer.' }
+    : { error: 'You need 1 available credit for a viewer reply.' });
+  expect(container.querySelector('img[alt^="Preview of"]')).toBeNull();
+  expect(edit).not.toHaveBeenCalled();
+  expect(activity.track).not.toHaveBeenCalled();
+  expect(query.value).toBe('id=castle&exact=1');
 });
 
 it('submits a focused model edit on the first touch before the order banner returns', async () => {

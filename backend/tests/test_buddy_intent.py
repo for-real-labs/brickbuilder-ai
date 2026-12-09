@@ -180,3 +180,59 @@ def test_reply_knowledge_explains_tools_without_claiming_actions(monkeypatch):
     for feature in ['Studio IO', 'BrickLink XML', 'Generation settings', 'Build Buddy settings', 'Community', 'GitHub', 'Feedback', 'Support']:
         assert feature in instructions
     assert 'must review and submit' in instructions
+
+
+@pytest.mark.parametrize('prompt', [
+    'Can you show me an image of the set?', 'Show a picture of this model.',
+    'Could I see a preview of it, please?', 'Please display the render.',
+])
+def test_current_model_preview_needs_no_model_call(monkeypatch, prompt):
+    monkeypatch.delenv('TYPESAFE_API_KEY', raising=False)
+    result = asyncio.run(routing.classify_buddy_message(prompt, [], False, 'Castle'))
+    assert result.model_dump() == {'intent': 'preview_model', 'confidence': 1.0}
+
+
+@pytest.mark.parametrize(('prompt', 'has_image', 'model'), [
+    ('Make it red and show me an image of the set.', False, 'Castle'),
+    ('Show a picture of the set with a new roof', False, 'Castle'),
+    ('Show me an image of a different set', False, 'Castle'),
+    ('Show me an image of the set', True, 'Castle'),
+])
+def test_preview_shortcut_leaves_other_requests_to_the_router(monkeypatch, prompt, has_image, model):
+    monkeypatch.delenv('TYPESAFE_API_KEY', raising=False)
+    classify = AsyncMock(return_value=routing.IntentDecision(intent='generate', confidence=0.99))
+    monkeypatch.setattr(routing, 'classify_with_chat', classify)
+    assert asyncio.run(routing.classify_buddy_message(prompt, [], has_image, model)).intent == 'generate'
+    classify.assert_awaited_once()
+
+
+def test_no_selected_model_picture_request_does_not_start_a_build():
+    result = asyncio.run(routing.classify_buddy_message('Show me an image of the set', [], False, None))
+    assert result.intent == 'preview_model'
+
+
+@pytest.mark.parametrize(('status', 'expected'), [('completed', 200), ('started', 404), ('deleted', 404)])
+def test_viewer_reply_charges_the_requester_only_for_a_viewable_model(monkeypatch, status, expected):
+    from uuid import uuid4
+    from types import SimpleNamespace
+    request = buddy.BuddyViewerRequest(generation_id=uuid4(), request_id=uuid4())
+    identity = {'authenticated': True, 'user_id': str(uuid4())}
+    monkeypatch.setattr(buddy, 'limit_buddy_requests', lambda *_: None)
+    row = {'id': str(request.generation_id), 'user_id': str(uuid4()), 'status': status, 'deleted_at': status == 'deleted'}
+    monkeypatch.setattr(buddy, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=row)))
+    debit = AsyncMock(return_value=1)
+    monkeypatch.setattr(buddy.billing, 'rpc', debit)
+    if expected != 200:
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(buddy.buddy_viewer_reply(request, None, identity))
+        assert error.value.status_code == expected
+        debit.assert_not_awaited()
+        return
+    assert asyncio.run(buddy.buddy_viewer_reply(request, None, identity)) == {
+        'reply': 'Your set is already visible in the 3D viewer.', 'credits_charged': 1}
+    debit.assert_awaited_once_with('billing_viewer_reply', p_user_id=identity['user_id'], p_live=buddy.billing.live_mode(),
+                                  p_generation=str(request.generation_id), p_request=str(request.request_id))
+    debit.side_effect = buddy.APIError({'message': 'BB_CREDITS_EXHAUSTED', 'code': 'P0001', 'details': '', 'hint': ''})
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(buddy.buddy_viewer_reply(request, None, identity))
+    assert error.value.status_code == 402

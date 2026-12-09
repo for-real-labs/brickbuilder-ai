@@ -608,7 +608,7 @@ it.each([{ ok: false }, { ok: true, reply: '' }, { ok: true, reply: 42 }])('reje
   await expect(BuildBuddyApi.modelGreeting({ generationId: 'castle', pet: 'pip' }, undefined, new AbortController().signal)).rejects.toThrow();
 });
 
-it.each(['export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml', 'import', 'import_ldraw', 'import_io',
+it.each(['preview_model', 'export', 'export_ldraw', 'export_io', 'export_csv', 'export_xml', 'import', 'import_ldraw', 'import_io',
   'convert_image', 'convert_glb', 'convert_obj', 'generation_settings', 'buddy_settings', 'community', 'github', 'feedback', 'support'])('accepts the %s tool intent only with sufficient confidence', async intent => {
   const request = { prompt: 'Use the tool', history: [], hasImage: false };
   const signal = new AbortController().signal;
@@ -681,4 +681,28 @@ it.each([true, false].flatMap(currentOnly => [
   link?.addEventListener('click', e => e.preventDefault());
   await act(async () => link?.dispatchEvent(event));
   expect(posthog.capture).toHaveBeenCalledWith('guest_generation_limit_sign_in_clicked', { surface: 'pet_dialogue' });
+});
+
+it('retries an unanswered viewer reply with its original receipt and refreshes the credit balance', async () => {
+  const fetch = vi.mocked(apiFetch);
+  fetch.mockClear();
+  fetch.mockRejectedValueOnce(new TypeError('Connection lost'));
+  const response = () => new Response(JSON.stringify({ reply: 'Your set is already visible in the 3D viewer.', credits_charged: 1 }));
+  fetch.mockResolvedValueOnce(response()).mockResolvedValueOnce(response());
+  const changed = vi.fn();
+  window.addEventListener('brickbuilder:credits-changed', changed);
+  try {
+    await expect(BuildBuddyApi.viewerReply('set', 'owner', 'token')).rejects.toThrow('Connection lost');
+    await BuildBuddyApi.viewerReply('set', 'owner', 'token');
+    await BuildBuddyApi.viewerReply('set', 'owner', 'token');
+    const ids = fetch.mock.calls.map(([url, init]) => {
+      expect(url).toMatch(/\/build-buddy\/viewer-reply$/);
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' });
+      return JSON.parse(String(init?.body)).request_id;
+    });
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+    expect(changed).toHaveBeenCalledTimes(2);
+  } finally { window.removeEventListener('brickbuilder:credits-changed', changed); }
 });
