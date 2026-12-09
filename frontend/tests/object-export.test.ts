@@ -116,3 +116,43 @@ it('exports the shipped packed house model without external part requests', asyn
   const parts = unzipSync(new Uint8Array(await read(archive.blob)));
   expect(Object.keys(parts)).toHaveLength(packed.split(/^0 FILE parts\//m)[0].match(/^1 /gm)?.length ?? 0);
 });
+
+it('widens only the middle of standard studs in the snug parts download', async () => {
+  const { readFileSync } = await import('node:fs');
+  const library = readFileSync('public/assets/ldraw-generation-scenes/house.mpd', 'utf8');
+  const packed = '0 FILE check.ldr\n0 !COLOUR Red CODE 4 VALUE #C91A09 EDGE #333333\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 parts/3003.dat\n'
+    + library.slice(library.indexOf('0 FILE parts/'));
+  const result = await createObjectExport(packed, 'check', 'stl-parts-snug');
+  expect(result.filename).toBe('check_snug_parts.zip');
+  const files = unzipSync(new Uint8Array(await read(result.blob)));
+  expect(strFromU8(files['Print first.txt'])).toContain('100%');
+  const bytes = files['1_3003.stl'];
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const widthAt = (z: number) => {
+    const x: number[] = [];
+    for (let face = 0; face < data.getUint32(80, true); face++) {
+      for (let corner = 0; corner < 3; corner++) {
+        const offset = 96 + face * 50 + corner * 12;
+        if (Math.abs(data.getFloat32(offset + 8, true) - z) < 1e-4) x.push(data.getFloat32(offset, true));
+      }
+    }
+    return Math.max(...x) - Math.min(...x);
+  };
+  expect(widthAt(0)).toBeCloseTo(16); // Outer shell.
+  expect(widthAt(10)).toBeCloseTo(8 + 4.96); // 8 mm pitch, measured across two studs.
+  expect(widthAt(11.2)).toBeCloseTo(8 + 4.8); // Insertion rim.
+  await expect(createObjectExport(model, 'check', 'stl-parts-snug')).rejects.toThrow('no supported standard studs');
+});
+
+it('preserves the bore of a hollow stud and ignores other cylinder uses', async () => {
+  const { applySnugStudFit } = await import('../src/utils/printableStudFit');
+  const inner = '1 16 0 -4 0 4 0 0 0 4 0 0 0 4 p/4-4cyli.dat';
+  const outer = '1 16 0 -4 0 6 0 0 0 4 0 0 0 6 p/4-4cyli.dat';
+  const primitive = ['0 FILE p/stud2a.dat', '0 !LDRAW_ORG Primitive', '0 BFC CERTIFY CCW',
+    '0 BFC INVERTNEXT', inner, outer.replaceAll(' ', '\t')].join('\r\n');
+  const socket = ['0 FILE p/stud4.dat', '0 !LDRAW_ORG Primitive', '0 BFC CERTIFY CCW', outer].join('\n');
+  const result = applySnugStudFit(primitive + '\r\n' + socket);
+  expect(result).toContain('0 BFC INVERTNEXT\r\n' + inner);
+  expect(result).toContain(socket);
+  expect(result.match(/^4 16 /gm)).toHaveLength(48);
+});

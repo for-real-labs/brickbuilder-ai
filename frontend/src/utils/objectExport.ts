@@ -6,15 +6,16 @@ import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { strToU8, zipSync } from 'fflate';
 import { disposeLDrawScene } from './instancedLDraw';
+import { applySnugStudFit } from './printableStudFit';
 import { downloadExport } from './modelExport';
 
-export type ObjectExportFormat = 'obj' | 'glb' | 'stl' | 'stl-parts';
+export type ObjectExportFormat = 'obj' | 'glb' | 'stl' | 'stl-parts' | 'stl-parts-snug';
 
 function safeFilename(name: string) {
   return name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100);
 }
 
-function createPartSTLArchive(model: Group, base: string) {
+function createPartSTLArchive(model: Group, base: string, snug = false) {
   const parts = new Map<Object3D, Mesh[]>();
   model.traverse(object => {
     if (!(object instanceof Mesh)) return;
@@ -69,7 +70,15 @@ function createPartSTLArchive(model: Group, base: string) {
       mirrored.forEach(geometry => geometry.dispose());
     }
   }
-  return { blob: new Blob([zipSync(files)], { type: 'application/zip' }), filename: `${base}_parts.zip` };
+  if (snug) {
+    files['Print first.txt'] = strToU8(
+      'Print two mating pieces at 100% scale with your usual printer and filament settings. '
+      + 'Check that they seat fully, hold together and separate by hand before printing the rest.\n'
+      + 'This version adds a 0.08 mm radial grip band to supported standard studs. '
+      + 'If the pieces are too tight, use the regular separate STL parts download.\n',
+    );
+  }
+  return { blob: new Blob([zipSync(files)], { type: 'application/zip' }), filename: `${base}${snug ? '_snug' : ''}_parts.zip` };
 }
 
 /** Export the packed model itself, independent of viewer effects, steps and camera. */
@@ -87,11 +96,13 @@ export async function createObjectExport(content: string, name: string, format: 
   }
   const loader = new LDrawLoader();
   loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-  const model = await new Promise<Group>((resolve, reject) => loader.parse(content, resolve, reject));
+  const snug = format === 'stl-parts-snug';
+  const geometryContent = snug ? applySnugStudFit(content) : content;
+  const model = await new Promise<Group>((resolve, reject) => loader.parse(geometryContent, resolve, reject));
   const scene = new Group();
   try {
     model.updateMatrixWorld(true);
-    if (format === 'stl-parts') return createPartSTLArchive(model, base);
+    if (snug || format === 'stl-parts') return createPartSTLArchive(model, base, snug);
     // Split material groups so OBJ's usemtl statements preserve every brick color.
     const materials = new Map<MeshStandardMaterial, MeshStandardMaterial>();
     model.traverse(object => {
