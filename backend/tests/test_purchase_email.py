@@ -121,10 +121,11 @@ def test_only_new_plan_signup_sends_confirmation(monkeypatch, reason, expected):
 
 
 @pytest.mark.parametrize('event_type,expected', [('invoice.paid', 1), ('invoice.payment_failed', 0),
-    ('checkout.session.completed', 1), ('checkout.session.async_payment_succeeded', 1), ('customer.subscription.updated', 0)])
-def test_plan_email_only_follows_payment_webhooks(monkeypatch, event_type, expected):
+    ('checkout.session.completed', 0), ('checkout.session.async_payment_succeeded', 0), ('customer.subscription.updated', 0)])
+def test_paid_invoice_is_the_only_plan_confirmation_trigger(monkeypatch, event_type, expected):
     receipt = {'invoice': {'id': 'in_1'}}
-    monkeypatch.setattr(billing, 'sync_subscription', AsyncMock(return_value=receipt))
+    sync = AsyncMock(return_value=receipt)
+    monkeypatch.setattr(billing, 'sync_subscription', sync)
     send = AsyncMock()
     monkeypatch.setattr(purchase_email, 'send_plan_confirmation', send)
     event = obj({'type': event_type, 'livemode': False, 'data': {'object': {
@@ -132,7 +133,40 @@ def test_plan_email_only_follows_payment_webhooks(monkeypatch, event_type, expec
         'parent': {'subscription_details': {'subscription': 'sub_1'}}}}})
     monkeypatch.setattr(billing, 'live_mode', lambda: False)
     asyncio.run(billing.handle_billing_event(event))
+    sync.assert_awaited_once()
     assert send.await_count == expected
+
+
+@pytest.mark.parametrize('error_name, attempts, succeeds', [
+    ('concurrent_idempotent_requests', 2, True),
+    ('concurrent_idempotent_requests', 3, False),
+    ('invalid_idempotent_request', 1, False),
+])
+def test_resend_retries_only_concurrent_conflicts(monkeypatch, error_name, attempts, succeeds):
+    monkeypatch.setenv('RESEND_API_KEY', 'test-key')
+    monkeypatch.setattr(purchase_email, 'CONCURRENT_RETRY_DELAYS', (0, 0))
+    responses = [httpx.Response(409, json={'name': error_name}) for _ in range(attempts)]
+    if succeeds:
+        responses[-1] = httpx.Response(200, json={'id': 'email_1'})
+    request = Mock(side_effect=responses)
+    resource = Mock()
+    send = purchase_email.send_confirmation(resource, {'id': 'pi_1'}, 'buyer@example.test',
+        api_key='test', kind='credits', label='Builder', credits=225, amount_cents=299,
+        transport=httpx.MockTransport(request))
+
+    if succeeds:
+        asyncio.run(send)
+        resource.modify.assert_called_once_with('pi_1',
+            metadata={purchase_email.SENT_KEY: 'email_1'}, api_key='test')
+    else:
+        with pytest.raises(purchase_email.PurchaseConfirmationError, match='delivery failed'):
+            asyncio.run(send)
+        resource.modify.assert_not_called()
+
+    assert request.call_count == attempts
+    sent = [call.args[0] for call in request.call_args_list]
+    assert {r.headers['Idempotency-Key'] for r in sent} == {'purchase-confirmation/pi_1'}
+    assert len({r.content for r in sent}) == 1
 
 
 @pytest.mark.parametrize('status,refund,notify,expected', [('succeeded', 0, True, 1),
