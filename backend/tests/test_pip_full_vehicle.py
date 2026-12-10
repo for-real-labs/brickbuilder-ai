@@ -249,6 +249,23 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_ferrari_458_retains_the_racers_body_and_wheelbase():
+    source = load_vehicle(find_vehicle("Ferrari 458 Italia", None))
+    assert source.example.set_id == "30194-1-brickwith"
+    assert "Massimo Maso [Sirio]" in source.credit
+
+    def positions(part, color):
+        return {row.position for row in source.rows if (row.part, row.color) == (part, color)}
+
+    assert positions("98835", 226) == {(0, -24, -50)}
+    assert positions("6231", 14) == {(-30, -24, 30), (30, -24, 30)}
+    assert positions("50951", 0) == {(x, -3, z) for x in (-40, 40) for z in (-60, 60)}
+    rear_lights = [row for row in source.rows if row.part == "4073" and row.color == 36]
+    assert len(rear_lights) == 4
+    assert {row.position for row in rear_lights} == {(x, -26, z) for x in (-30, 30) for z in (100, 108)}
+    assert all(row.matrix == (1, 0, 0, 0, 0, 1, 0, -1, 0) for row in rear_lights)
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 

@@ -407,28 +407,28 @@
   "30194-1-brickwith": [
     {
       "prompt": "Paint the yellow bodywork on the Ferrari 458 Italia black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 34,
-      "placements_sha256": "ddb2ac2c573f7dcfa64b80fa3410400ea125437cdcc751d29716ef909ca21cbd"
+      "result_parts": 46,
+      "placements_sha256": "8b42bbd408736824b49661aaec605dc65cc27fdf40b6e61a560826b25e9de1dd"
     },
     {
       "prompt": "Repaint the yellow livery of Ferrari 458 Italia in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 34,
-      "placements_sha256": "2aee32139e06c8077ff2b747939ed9e372a208ae56d79c95fb2c89affde149e0"
+      "result_parts": 46,
+      "placements_sha256": "ab49e5c9fa339b87557d7818e9e774a04b70ae61745e7d9505039004c939f263"
     },
     {
       "prompt": "For the Ferrari 458 Italia, change the yellow body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 34,
-      "placements_sha256": "93f707207b9e9927af1c6337fc3122c17c2bb66152a7b1df76704e7b7fc5c7ee"
+      "result_parts": 46,
+      "placements_sha256": "fd9628ae25cf4d366849a00874363e251c9d33f1234885a4d2ddcfd7f04ac7fb"
     },
     {
       "prompt": "Give Ferrari 458 Italia a red paint scheme on its yellow brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 34,
-      "placements_sha256": "bd0271a301f1a661573927fb6f58c910b20e518800c59ee1e74bc7b2af693272"
+      "result_parts": 46,
+      "placements_sha256": "502289f8db098b9fa36c70aa5dd2a764e107b00ec123c5f90b0ccdca2234aa18"
     },
     {
       "prompt": "Build the Ferrari 458 Italia with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 36,
-      "placements_sha256": "eaca14a855b80b82a179907b40da30473fbdfb5e537dc9d568b1a1176fc8eed6"
+      "result_parts": 48,
+      "placements_sha256": "e479524922938ac7b856619fb0b27f595e7f886a527870801ea4c3cadd0d1f97"
     }
   ],
   "8301-1-brickwith": [
