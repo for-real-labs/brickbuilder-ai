@@ -45,7 +45,7 @@ from .utils.mypostcard import start_postcard_worker, start_postage_monitor
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.generateInstructions import generate_instructions
-from .requests.uploadLdraw import transfer_local_model, upload_ldraw, UploadLdrawResponse
+from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
 from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, can_choose_building_agent
 from .requests.localProviders import router as local_providers_router
@@ -188,9 +188,14 @@ async def generate_instructions_endpoint(file: UploadFile = File(...), request_i
     return await generate_instructions(file, request_id, auth_info)
 
 
+@app.get('/generation/{generation_id}/original-model')
+async def original_model_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
+    return await download_original(str(generation_id), auth_info)
+
+
 @app.post('/uploadLdraw', response_model=UploadLdrawResponse)
-async def upload_ldraw_endpoint(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth), entry_page: str | None = Form(None, max_length=128)):
-    return await upload_ldraw(file, auth_info, entry_page)
+async def upload_ldraw_endpoint(file: UploadFile = File(...), auth_info: dict = Depends(get_user_with_optional_auth), entry_page: str | None = Form(None, max_length=128), request_id: UUID | None = Form(None)):
+    return await upload_ldraw(file, auth_info, entry_page, request_id)
 
 
 @app.post('/local-order/quote', response_model=GetPriceResponse)

@@ -375,3 +375,16 @@ def test_pip_edit_fork_can_reference_failed_draft_geometry(db):
     db.execute("update generations set deleted_at=now() where id=%s", (draft,))
     with pytest.raises(psycopg.errors.RaiseException, match="BB_FORK_SOURCE_FORBIDDEN"):
         fork(draft)
+
+
+def test_profile_upload_filename_is_visible_on_failed_jobs_and_null_on_older_models(db):
+    old = insert(db)
+    failed = insert(db, endpoint='generateInstructions', status='failed')
+    migrate(db)
+    db.execute("alter table generations add column deleted_at timestamptz")
+    upload_migration = Path(__file__).resolve().parents[2] / 'supabase/migrations/20261210200000_profile_uploads.sql'
+    db.execute(upload_migration.read_text())
+    db.execute("update generations set uploaded_filename='House.io' where id=%s", (failed,))
+    assert dict(db.execute("select id, uploaded_filename from latest_generations")) == {old: None, failed: 'House.io'}
+    db.execute("update generations set deleted_at=now() where id=%s", (failed,))
+    assert db.execute("select id from latest_generations").fetchall() == [(old,)]

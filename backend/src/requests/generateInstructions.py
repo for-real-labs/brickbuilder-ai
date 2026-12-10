@@ -10,7 +10,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from fastapi import HTTPException, UploadFile
 from postgrest.exceptions import APIError
 
-from .uploadLdraw import read_ldraw_upload
+from .uploadLdraw import read_upload_bytes, save_profile_upload, store_original
+from ..utils.ldraw_upload import normalize_ldraw_upload
 from ..utils import billing
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.generation_storage import generation_storage
@@ -58,7 +59,17 @@ async def generate_instructions(file: UploadFile, request_id: UUID, identity: di
     key = os.getenv("OPENAI_API_KEY")
     if generation_storage is None or not key:
         raise HTTPException(503, "Instruction generation is temporarily unavailable.")
-    filename, model = await read_ldraw_upload(file, inventory_only=True)
+    filename, data = await read_upload_bytes(file)
+
+    async def retain_rejected(reason: str):
+        await save_profile_upload(generation_storage, filename=filename, data=data, request_id=request_id,
+            owner=owner, user_type='authenticated', entry_page='/lego-instruction-generator', rejection=reason)
+
+    try:
+        model = await asyncio.to_thread(normalize_ldraw_upload, filename, data, inventory_only=True)
+    except (ValueError, UnicodeError) as exc:
+        await retain_rejected(str(exc))
+        raise HTTPException(400, str(exc)) from None
     path = PurePosixPath(filename.replace("\\", "/"))
     title = " ".join(path.stem.split())[:100] or "Uploaded model"
     job_id = str(uuid5(NAMESPACE_URL, f"instructions:{owner}:{request_id}:{sha256(model.encode()).hexdigest()}"))
@@ -70,9 +81,18 @@ async def generate_instructions(file: UploadFile, request_id: UUID, identity: di
         await generation_storage.create_generation(generation_id=job_id, user_id=owner, user_type="authenticated",
             prompt=f"Building instructions for {title}", detail_level=40, endpoint="generateInstructions",
             input_type="ldraw", input_format=path.suffix.lower()[1:], entry_page="/lego-instruction-generator")
+    except HTTPException as exc:
+        if exc.status_code in {402, 403, 429}:
+            await retain_rejected(str(exc.detail))
+        raise
     except APIError as exc:
         if exc.code == "23505" and await generation_storage.get_generation(job_id):
             return result
         raise
+    try:
+        await store_original(generation_storage, job_id, filename, data)
+    except Exception:
+        await generation_storage.record_failure(job_id, 'Unable to save the original upload.', 'Source upload failed')
+        raise HTTPException(503, 'Unable to save the original upload. Please try again.') from None
     start_generation_task(job_id, run_with_output(job_id, _generate, model, title, key, native_progress=True))
     return result
