@@ -223,6 +223,7 @@ def test_only_converted_catalog_exports_return_from_the_removed_experiment():
 
 
 @pytest.mark.parametrize(("query", "set_id"), [
+    ("Build a Corvette Z06 with a raised vented intake", "75870-1"),
     ("paint the Racers Ferrari F40 in blue", "30192-1"),
     ("paint the Creator Expert Ferrari F40 in blue", "10248-1"),
     ("give the DC Batman Batmobile silver wheels", "30161-1"),

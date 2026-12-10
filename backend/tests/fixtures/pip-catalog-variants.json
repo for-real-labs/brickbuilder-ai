@@ -264,7 +264,7 @@
       "placements_sha256": "79744ca2323fd289760ea59f55937cc32ca192b422cf0687ebb0e8c1164a8751"
     },
     {
-      "prompt": "Build the Chevrolet Corvette Z06 with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "prompt": "Build a Corvette Z06 with a raised vented intake. Keep the yellow body and all four wheel arches.",
       "result_parts": 157,
       "placements_sha256": "cbf7f746166467dcef3a2bf5e397f0ecfe6ac58a77c78bddefe2158dad76271f"
     }
