@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, catalog_vehicles, find_vehicle, load_vehicle
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
@@ -218,6 +218,97 @@ def test_experiment_sources_are_absent_from_both_production_libraries():
     assert {p.name for p in VEHICLES.glob("*.mpd") if p.name.split("-1", 1)[0] + "-1" in ids} == {MUSTANG.set_id + ".mpd"}
     assert find_vehicle("a dune buggy with a light bar", None) is None
     assert find_vehicle("a Le Mans prototype", None) is None
+
+
+APPROVED_VEHICLES = {
+    "10220-1", "10242-1", "10248-1", "2556-1", "30192-1", "31070-1", "41999-1",
+    "4896-1", "5563-1", "5767-1", "75870-1", "75892-1", "8156-1", "8159-1", "8169-1",
+}
+
+
+def test_curated_vehicle_selection():
+    assert {car.set_id.removesuffix("-brickwith") for car in catalog_vehicles()} == APPROVED_VEHICLES
+    assert find_vehicle("Customize the Racers Ferrari F40", None).set_id == "30192-1-brickwith"
+    assert find_vehicle("Repaint the Creator Expert F40", None).set_id == "10248-1-brickwith"
+    assert find_vehicle("Build a Grand Prix Racer", None) is None
+    assert find_vehicle("Build a Ferrari 458 Italia", None) is None
+
+
+@pytest.mark.parametrize("example", catalog_vehicles(), ids=lambda car: car.set_id)
+def test_curated_car_loads_edits_and_exports_with_stock_and_credit(example):
+    from fable_agent.kit import to_ldraw
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    assert find_vehicle(example.title, example.pieces) == example
+    assert find_vehicle(example.set_id, example.pieces - 1) is None
+    source = load_vehicle(example)
+    plan = dict(reason="Keep the original bodywork", colors={}, remove_sections=[], remove_ids=[])
+    build, _ = source.edit(plan, SimpleNamespace(colors=lambda: {0}), example.pieces)
+    assert len(build.placements) == example.pieces
+    get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))
+    model = to_ldraw(build)
+    assert source.credit and source.credit in model
+    notice = "Licensed under CC BY 4.0" if example.set_id.split("-")[0] in {"2556", "5563"} else "CCAL version 2.0"
+    assert notice in model
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_curated_fittings_use_studs_on_the_registered_exports():
+    from fable_agent.app import Workbench
+    from fable_agent.examples.vehicle_accessories import workshop_options
+
+    bench = Workbench.open(dict(software_rendering=True))
+    for car in catalog_vehicles():
+        options = workshop_options(load_vehicle(car), bench)
+        assert bool(options) == (car.set_id not in {"10242-1-brickwith", "8169-1-brickwith"})
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_pip_publishes_painted_curated_car_and_replays_instructions(tmp_path):
+    from fable_agent.app import Options, Workbench, start_build
+    from fable_agent.pip_routing import SOL
+    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from src.utils.pip_source_model import read_source_build
+
+    query = "Repaint the Racers Ferrari F40 from red to blue"
+    plan = dict(reason="Blue bodywork", colors={}, remove_sections=[], remove_ids=[], add=[],
+                paintwork={"from": "red", "to": "blue"})
+    client = FakeClient([reply({"type": "text", "text": json.dumps(message)}) for message in (plan, {"confirm": True})])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=None)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
+    result = start_build(query, tmp_path, options, client=client, workbench=bench)
+
+    assert result.status == "published"
+    edit = result.published["vehicle_edit"]
+    assert edit["set"] == "30192-1-brickwith" and edit["changes"]["recolored"] > 0
+    text = (tmp_path / result.published["path"] / "model.ldr").read_text()
+    assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text
+    source = load_vehicle(find_vehicle(query, None))
+    output = read_source_build(text, 5000, instruction_upload=True)
+    assert Counter((p.part, p.position, p.matrix) for p in output.placements) == Counter(
+        (p.part, p.position, p.matrix) for p in source.rows)
+
+
+def test_bodywork_changes_only_eligible_stocked_opaque_parts():
+    from fable_agent.kit import Build, Placement
+    from fable_agent.vehicle_edit import paint_bodywork
+
+    colors = {1: SimpleNamespace(name="Blue", transparent=False),
+              4: SimpleNamespace(name="Red", transparent=False),
+              40: SimpleNamespace(name="Trans_Black", transparent=True)}
+    molds = {"3024": "Plate 1 x 1", "111": "Tile 1 x 1", "222": "Wheel Rim", "333": "Windscreen"}
+    bench = SimpleNamespace(library=SimpleNamespace(colors=lambda: colors, description=molds.__getitem__),
+                            palette=SimpleNamespace(allows=lambda part, color: part != "111"))
+    rows = [Placement(part, 4, (i * 20, 0, 0), tuple(np.eye(3).flat), "body") for i, part in enumerate(molds)]
+    original = Build(rows, credits={"original builder"})
+    result, count = paint_bodywork(original, {"from": "red", "to": "blue"}, bench)
+    assert count == 1 and result.placements == [replace(rows[0], color=1), *rows[1:]]
+    assert original.placements == rows and result.credits == original.credits
+    for invalid in ({"from": 4, "to": 40}, {"from": 4, "to": True}, {"from": 4, "to": 16},
+                    {"from": 4, "to": 4}, {"from": 4}, {"from": 1, "to": 4}):
+        with pytest.raises(ValueError):
+            paint_bodywork(original, invalid, bench)
 
 
 def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp_path):

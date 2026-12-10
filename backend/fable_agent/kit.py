@@ -59,6 +59,7 @@ class Build:
     required_joints: set[tuple[int, int]] = field(default_factory=set)  # must be measured after repair
     guide: AuthoredGuide | None = field(default=None, repr=False, compare=False)
     credits: set[str] = field(default_factory=set)
+    cc_by_4: bool = False
 
 
 def yaw_matrix(degrees: float) -> Matrix:
@@ -570,6 +571,7 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
              "0 !LDRAW_ORG Unofficial_Model", ""]
     if build.credits:
         lines[2:3] = ["0 Author: " + credit for credit in sorted(build.credits)] + [
+            "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt" if build.cc_by_4 else
             "0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"]
     if plan is not None:
         keyed = [(step, build.placements[index], position in plan.together)
