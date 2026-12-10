@@ -1,6 +1,7 @@
 """Look up complete OMR vehicle examples and edit their original physical placements."""
 from __future__ import annotations
 
+import json
 import os.path
 import re
 import unicodedata
@@ -41,11 +42,23 @@ MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "
 SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
                       ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2572, 2019,
                       catalog="Brickwith", flat_export=True)
+
+
+def catalog_vehicles():
+    records = json.loads((VEHICLES / "catalog-cars.json").read_text(encoding="utf-8"))
+    return tuple(
+        VehicleExample(row["set"], row["title"], tuple(_words(alias) for alias in row["aliases"]),
+                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True)
+        for row in records
+    )
+
+
 EXAMPLES = (
     MUSTANG,
     SIAN,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
                    exclusions=("new beetle",)),
+    *catalog_vehicles(),
 )
 
 
@@ -78,6 +91,7 @@ class Source:
     rows: list[Placement]
     paths: list[tuple[str, ...]]
     credit: str
+    cc_by_4: bool = False
 
     @property
     def sections(self):
@@ -126,7 +140,7 @@ class Source:
             pieces.append(Placement(part, color, tuple(xyz), tuple(matrix), "added trim"))
         if not pieces or (limit is not None and len(pieces) > limit):
             raise ValueError("Edited model falls outside the piece limit")
-        return Build(pieces, credits={self.credit}), {"removed": len(omit), "recolored": changed, "added": len(additions)}
+        return Build(pieces, credits={self.credit}, cc_by_4=self.cc_by_4), {"removed": len(omit), "recolored": changed, "added": len(additions)}
 
 
 @lru_cache(maxsize=4)
@@ -154,7 +168,8 @@ def load_vehicle(example: VehicleExample) -> Source:
         if len(rows) != example.pieces:
             raise ValueError(f"Incorrect placement count for {example.set_id}: {len(rows)}")
         root = model.first.removesuffix(".ldr")
-        return Source(example, rows, [(root, row.module) for row in rows], model.sections[model.first].author)
+        cc_by_4 = "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt" in text.splitlines()
+        return Source(example, rows, [(root, row.module) for row in rows], model.sections[model.first].author, cc_by_4)
     prefix = os.path.commonprefix(list(model.sections)).rsplit(" ", 1)[0] + " "
     names = {key: key.removeprefix(prefix).rsplit(".", 1)[0] for key in model.sections}
     rows, paths = [], []

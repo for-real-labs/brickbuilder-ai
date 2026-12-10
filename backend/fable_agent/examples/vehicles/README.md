@@ -8,6 +8,10 @@ Pip looks up full vehicles by name, year and piece limit. Each registered MPD co
 | 42115-1-brickwith | Lamborghini Sián FKP 37 | BrickBuilder adaptation of Jens Brühl’s 42115-1 | 2,572 |
 | 10252-1 | Volkswagen Beetle | LDraw OMR by Roland Dahl [RolandD] | 1,166 |
 
+## Approved Brickwith cars
+
+The [car catalog](catalog-cars.json) registers 15 additional vehicles with their set numbers, search names, piece counts and original LDraw references. Their MPDs preserve the approved parts, colors and positions. Each measured accessory mount in [car-fittings.json](car-fittings.json) refers to a placement in the exact MPD revision identified by its checksum.
+
 ## Mustang hardtop
 
 The registered Mustang includes the roof, rear quarter panels, two smoke-tinted rear-window pieces, windshield, seats and stripe. Each physical placement has a Brickwith catalog SKU for its mold and color. Its MPD contains the complete instructions, including the roof bench and the steering installation sequence.

@@ -1,1 +1,200 @@
-{}
+{
+  "10248-1-brickwith": {
+    "sha256": "1ed68c122a510da54e425d5c8a001684522d40cbdf89a30997ed80daa255fcba",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1047,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3460"
+      }
+    ]
+  },
+  "2556-1-brickwith": {
+    "sha256": "418f61c6443f52b501f900ef90af34fa09c030473964d454a9923d4c8ded53ec",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 426,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "30192-1-brickwith": {
+    "sha256": "905c86e861c72043db1b728a5785e8eda01df3ba47f51dc7c8eaf168dc776468",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 44,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "31070-1-brickwith": {
+    "sha256": "5d96234871bd98e48368ac29ebef2eecb37e9a9882c6141c89a240226e76a1d7",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 592,
+        "stud": [
+          -30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
+  },
+  "41999-1-brickwith": {
+    "sha256": "857b0e902d4ff700dc809d9f3d97fed143458fc40ff7f048c84cdb8b833c298d",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 579,
+        "stud": [
+          -30,
+          0,
+          0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "4896-1-brickwith": {
+    "sha256": "3f3b0193e2fbb744a2d293604c257114a5253deff623a2815e6d5ef24d4cc54a",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 868,
+        "stud": [
+          -10.0,
+          0.0,
+          -50.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "5563-1-brickwith": {
+    "sha256": "f0f803103c34c78d31e25ed6ae96862fbdcb6b7d1f813db0dd0e5a546a3b0541",
+    "options": [
+      {
+        "kind": "race wing",
+        "support": 731,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
+  },
+  "5767-1-brickwith": {
+    "sha256": "87935baa8d15183b124b093ecf774633ccf32d70c5a751da2ea7f4e9ab023d9c",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 463,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "75870-1-brickwith": {
+    "sha256": "bb0f91fdba8e03c1fcb4b592ab2a2b861453e07f61d5856d469a2ce4d3406fa1",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 129,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0,
+        "adapter": "3020"
+      }
+    ]
+  },
+  "75892-1-brickwith": {
+    "sha256": "d1de478543e4b21e12afc44e10a74daad3c002bf065c74699ed7ed30291ead85",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 115,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8156-1-brickwith": {
+    "sha256": "18d1c408b3660ba57a15bb69a02d27322ea8418eae1a6d83ea28bcac4d6d134c",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 612,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8159-1-brickwith": {
+    "sha256": "7e025522f2850c941da6d5a47ca5bd3aa6c4e9548e2acab12d1eea8dbbd83298",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 38,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "10220-1-brickwith": {
+    "sha256": "c3625cba324176f552b21699fa2d67c4daf87cf86688cf63d66d9a4bfff6c0ab",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1178,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0,
+        "adapter": "3020"
+      }
+    ]
+  }
+}

@@ -1,0 +1,356 @@
+0 FILE model.ldr
+0 McLaren Senna
+0 Name: model.ldr
+0 Author: BrickBuilder, adapted from LDraw OMR 75892-1 by Adrien Pennamen [AdrienPennamen]
+0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt
+0 !LDRAW_ORG Unofficial_Model
+0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED
+
+0 // floor
+1 0 40 8 -40 0 0 -1 0 1 0 1 0 0 3022.dat
+0 STEP
+0 // floor
+1 0 50 0 -40 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 0 0 0 0 0 1 0 1 0 -1 0 0 3035.dat
+0 STEP
+0 // floor
+1 0 -40 8 -40 0 0 1 0 1 0 -1 0 0 3022.dat
+1 0 -40 8 0 0 0 1 0 1 0 -1 0 0 3022.dat
+1 0 -40 8 40 0 0 1 0 1 0 -1 0 0 3022.dat
+1 0 40 8 0 0 0 -1 0 1 0 1 0 0 3022.dat
+1 0 40 8 40 0 0 -1 0 1 0 1 0 0 3022.dat
+0 STEP
+0 // floor
+1 25 0 8 70 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // floor
+1 0 -50 0 -40 0 0 1 0 1 0 -1 0 0 3023b.dat
+1 0 -50 0 0 0 0 1 0 1 0 -1 0 0 3023b.dat
+1 0 -50 0 40 0 0 1 0 1 0 -1 0 0 3023b.dat
+1 0 50 0 0 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 50 0 40 0 0 -1 0 1 0 1 0 0 3023b.dat
+0 STEP
+0 // side panels
+1 72 -30 -8 -10 1 0 0 0 1 0 0 0 1 3024.dat
+1 72 30 -8 -10 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+0 // cockpit surround
+1 72 0 -8 40 1 0 0 0 1 0 0 0 1 3795.dat
+1 25 0 -8 70 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // side panels
+1 25 -50 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+1 25 50 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+1 25 50 -8 -20 0 0 1 0 1 0 -1 0 0 3069b.dat
+1 25 -50 -8 -20 0 0 1 0 1 0 -1 0 0 3069b.dat
+0 STEP
+0 // nose and splitter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 0 -8 -100 0 0 1 0 1 0 -1 0 0 3020.dat
+1 72 -10 0 -130 0 0 -1 0 1 0 1 0 0 2420.dat
+1 72 10 0 -130 1 0 0 0 1 0 0 0 1 2420.dat
+1 0 0 8 -140 -1 0 0 0 1 0 0 0 -1 18980.dat
+0 STEP
+0 // nose and splitter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 -40 0 -160 0 0 1 0 1 0 -1 0 0 3022.dat
+1 0 -30 8 -170 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 STEP
+0 // nose and splitter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 40 0 -160 0 0 -1 0 1 0 1 0 0 3022.dat
+1 0 30 8 -170 0 0 1 0 1 0 -1 0 0 2420.dat
+0 STEP
+0 // splitter
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 0 0 -190 1 0 0 0 1 0 0 0 1 3710.dat
+1 0 0 8 -180 1 0 0 0 1 0 0 0 1 3022.dat
+0 STEP
+0 // headlights
+1 57 -30 0 -170 1 0 0 0 1 0 0 0 1 54200.dat
+1 57 30 0 -170 1 0 0 0 1 0 0 0 1 54200.dat
+0 STEP
+0 // cockpit surround
+1 0 -20 -8 30 1 0 0 0 1 0 0 0 1 85984.dat
+1 0 20 -8 30 1 0 0 0 1 0 0 0 1 85984.dat
+0 STEP
+0 // nose and splitter
+1 25 -30 -8 -140 0 0 1 0 1 0 -1 0 0 3023b.dat
+1 25 30 -8 -140 0 0 1 0 1 0 -1 0 0 3023b.dat
+0 STEP
+0 // front inlet
+1 72 0 -8 -190 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // front winglets
+1 0 -50 -8 -170 0 0 1 0 1 0 -1 0 0 36840.dat
+1 0 -50 -8 -150 0 0 1 0 1 0 -1 0 0 36840.dat
+1 0 50 -8 -170 0 0 -1 0 1 0 1 0 0 36840.dat
+1 0 50 -8 -150 0 0 -1 0 1 0 1 0 0 36840.dat
+0 STEP
+0 // nose and splitter
+1 0 40 -8 -150 1 0 0 0 1 0 0 0 1 85984.dat
+1 0 -40 -8 -150 1 0 0 0 1 0 0 0 1 85984.dat
+0 STEP
+0 // rear bodywork
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 0 -16 80 0 0 1 0 1 0 -1 0 0 3020.dat
+1 15 0 -8 100 1 0 0 0 1 0 0 0 1 3022.dat
+1 25 0 0 110 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // side panels
+1 0 30 -16 60 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 -30 -16 60 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 72 50 -16 30 0 0 1 0 1 0 -1 0 0 3623.dat
+1 72 -50 -16 30 0 0 1 0 1 0 -1 0 0 3623.dat
+1 72 -40 -16 -20 1 0 0 0 1 0 0 0 1 24307.dat
+0 STEP
+0 // side panels
+1 72 40 -16 -20 1 0 0 0 1 0 0 0 1 24299.dat
+0 STEP
+0 // nose and splitter
+1 72 30 -16 -70 0 0 -1 0 1 0 1 0 0 2420.dat
+1 72 -30 -16 -70 1 0 0 0 1 0 0 0 1 2420.dat
+1 15 0 -16 -130 -1 0 0 0 1 0 0 0 -1 92593.dat
+1 0 0 -16 -110 -1 0 0 0 1 0 0 0 -1 15573.dat
+0 STEP
+0 // rear bodywork
+1 15 0 -24 80 0 0 1 0 1 0 -1 0 0 3022.dat
+0 STEP
+0 // bonnet
+1 0 0 -24 -150 0 0 1 0 1 0 -1 0 0 32124.dat
+0 STEP
+0 // rear undertray
+1 0 -10 -24 140 0 0 1 0 1 0 -1 0 0 3710.dat
+1 0 10 -24 140 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+0 // bonnet
+1 15 0 -32 -90 -1 0 0 0 1 0 0 0 -1 3004.dat
+1 25 0 -32 -110 -1 0 0 0 1 0 0 0 -1 3023b.dat
+1 25 0 -32 -170 1 0 0 0 1 0 0 0 1 3023b.dat
+0 STEP
+0 // rear bumper
+1 0 0 -32 150 1 0 0 0 1 0 0 0 1 3666.dat
+1 0 0 -32 170 1 0 0 0 1 0 0 0 1 3666.dat
+0 STEP
+0 // cockpit surround
+1 0 0 -40 50 -1 0 0 0 1 0 0 0 -1 3010.dat
+0 STEP
+0 // side panels
+1 72 -50 -40 50 1 0 0 0 1 0 0 0 1 3040b.dat
+1 72 50 -40 50 1 0 0 0 1 0 0 0 1 3040b.dat
+1 72 30 -40 -50 -1 0 0 0 1 0 0 0 -1 6231.dat
+1 72 -30 -40 -50 0 0 -1 0 1 0 1 0 0 6231.dat
+0 STEP
+0 // cockpit glazing
+1 40 -30 -40 -20 0 0 1 0 1 0 -1 0 0 3004.dat
+1 40 30 -40 -20 0 0 1 0 1 0 -1 0 0 3004.dat
+0 STEP
+0 // wing mounts
+1 0 0 -40 150 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // taillights
+1 36 -40 -40 170 1 0 0 0 1 0 0 0 1 3069b.dat
+1 36 40 -40 170 1 0 0 0 1 0 0 0 1 3069b.dat
+0 STEP
+0 // rear grille
+1 0 0 -40 170 1 0 0 0 1 0 0 0 1 2412b.dat
+0 STEP
+0 // wheel arches
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 40 -48 100 0 0 -1 0 1 0 1 0 0 35789.dat
+0 // axles
+1 71 30 -16 100 0 0 -1 0 1 0 1 0 0 2458.dat
+0 STEP
+0 // wheels
+1 25 50 -6 100 0 0 -1 0 1 0 1 0 0 66727.dat
+1 0 56 -6 100 0 0 -1 0 1 0 1 0 0 18977.dat
+0 STEP
+0 // wheel arches
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 -40 -48 100 0 0 1 0 1 0 -1 0 0 35789.dat
+0 // axles
+1 71 -30 -16 100 0 0 1 0 1 0 -1 0 0 2458.dat
+0 STEP
+0 // wheels
+1 25 -50 -6 100 0 0 1 0 1 0 -1 0 0 66727.dat
+1 0 -56 -6 100 0 0 1 0 1 0 -1 0 0 18977.dat
+0 STEP
+0 // cockpit surround
+1 0 0 -48 70 -1 0 0 0 1 0 0 0 -1 3010.dat
+0 STEP
+0 // engine cover
+1 71 0 -48 110 0 0 1 0 1 0 -1 0 0 3002.dat
+1 0 30 -48 100 0 0 -1 0 1 0 1 0 0 2412b.dat
+1 0 -30 -48 100 0 0 -1 0 1 0 1 0 0 2412b.dat
+0 STEP
+0 // side panels
+1 72 50 -48 50 0 0 -1 0 1 0 1 0 0 2420.dat
+0 STEP
+0 // side panels
+1 72 50 -40 40 1 0 0 0 1 0 0 0 1 29120.dat
+0 STEP
+0 // side panels
+1 72 -50 -48 50 1 0 0 0 1 0 0 0 1 2420.dat
+0 STEP
+0 // side panels
+1 72 -50 -40 40 1 0 0 0 1 0 0 0 1 29119.dat
+0 STEP
+0 // wheel arches
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 40 -48 -100 0 0 -1 0 1 0 1 0 0 35789.dat
+0 // axles
+1 71 30 -16 -100 0 0 -1 0 1 0 1 0 0 2458.dat
+0 STEP
+0 // wheels
+1 25 50 -6 -100 0 0 -1 0 1 0 1 0 0 66727.dat
+1 0 56 -6 -100 0 0 -1 0 1 0 1 0 0 18977.dat
+0 STEP
+0 // side panels
+1 72 50 -32 -60 -1 0 0 0 1 0 0 0 -1 29119.dat
+0 STEP
+0 // wheel arches
+0 !BRICKBUILDER BUILD_TOGETHER
+1 72 -40 -48 -100 0 0 1 0 1 0 -1 0 0 35789.dat
+0 // axles
+1 71 -30 -16 -100 0 0 1 0 1 0 -1 0 0 2458.dat
+0 STEP
+0 // wheels
+1 25 -50 -6 -100 0 0 1 0 1 0 -1 0 0 66727.dat
+1 0 -56 -6 -100 0 0 1 0 1 0 -1 0 0 18977.dat
+0 STEP
+0 // side panels
+1 72 -50 -32 -60 -1 0 0 0 1 0 0 0 -1 29120.dat
+0 STEP
+0 // bonnet
+1 72 50 -48 -130 0 0 -1 0 1 0 1 0 0 3070b.dat
+1 72 -50 -48 -130 0 0 -1 0 1 0 1 0 0 3070b.dat
+0 STEP
+0 // cockpit surround
+1 15 0 -48 40 1 0 0 0 1 0 0 0 1 3022.dat
+0 STEP
+0 // rear bodywork
+1 72 -50 -48 130 -1 0 0 0 1 0 0 0 -1 3024.dat
+0 STEP
+0 // rear bodywork
+1 72 -50 -40 140 -1 0 0 0 1 0 0 0 -1 29120.dat
+0 STEP
+0 // rear bodywork
+1 72 50 -48 130 -1 0 0 0 1 0 0 0 -1 3024.dat
+0 STEP
+0 // rear bodywork
+1 72 50 -40 140 -1 0 0 0 1 0 0 0 -1 29119.dat
+0 STEP
+0 // engine cover
+1 25 0 -56 70 -1 0 0 0 1 0 0 0 -1 3023b.dat
+0 STEP
+0 // cockpit surround
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 30 -48 20 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 -30 -48 20 0 0 -1 0 1 0 1 0 0 3023b.dat
+1 0 0 -56 40 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+0 // engine cover
+1 72 0 -56 100 -1 0 0 0 1 0 0 0 -1 48183.dat
+0 STEP
+0 // rear bodywork
+1 72 50 -56 90 0 0 -1 0 1 0 1 0 0 63864.dat
+1 72 -50 -56 90 0 0 -1 0 1 0 1 0 0 63864.dat
+0 STEP
+0 // cockpit glazing
+1 40 0 -56 60 -1 0 0 0 1 0 0 0 -1 30602.dat
+0 STEP
+0 // cockpit surround
+1 0 0 -64 30 -1 0 0 0 1 0 0 0 -1 11291.dat
+0 STEP
+0 // wing mounts
+1 0 -30 -64 160 1 0 0 0 1 0 0 0 1 3040b.dat
+1 0 30 -64 160 1 0 0 0 1 0 0 0 1 3040b.dat
+0 STEP
+0 // cockpit surround
+1 0 0 -72 10 1 0 0 0 1 0 0 0 1 3659.dat
+1 0 0 -72 30 -1 0 0 0 1 0 0 0 -1 15573.dat
+0 STEP
+0 // rear wing
+1 0 0 -72 160 1 0 0 0 1 0 0 0 1 3795.dat
+0 STEP
+0 // cockpit surround
+1 72 0 -80 30 -1 0 0 0 1 0 0 0 -1 3070b.dat
+0 STEP
+0 // rear wing
+1 72 -50 -80 150 0 0 1 0 1 0 -1 0 0 36840.dat
+1 72 -50 -80 170 0 0 1 0 1 0 -1 0 0 36840.dat
+1 72 50 -80 170 0 0 -1 0 1 0 1 0 0 36840.dat
+1 72 50 -80 150 0 0 -1 0 1 0 1 0 0 36840.dat
+1 0 0 -80 170 1 0 0 0 1 0 0 0 1 2431.dat
+0 STEP
+0 // rear wing
+1 0 50 -88 170 -1 0 0 0 1 0 0 0 -1 27263.dat
+1 0 -50 -88 170 0 0 1 0 1 0 -1 0 0 27263.dat
+0 STEP
+0 // front winglets
+1 72 -72 0 -160 0 1 0 0 0 1 1 0 0 24307.dat
+1 72 72 0 -160 0 -1 0 0 0 1 -1 0 0 24299.dat
+0 STEP
+0 // bonnet
+1 72 0 -24 -180 1 0 0 0 1 0 0 0 1 15068.dat
+0 STEP
+0 // bonnet
+1 25 0 -32 -130 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // bonnet
+1 0 0 -40 -130 1 0 0 0 1 0 0 0 1 15573.dat
+0 STEP
+0 // bonnet
+0 !BRICKBUILDER BUILD_TOGETHER
+1 0 0 -32 -150 1 0 0 0 1 0 0 0 1 15573.dat
+1 25 0 -32 -140 1 0 0 0 1 0 0 0 1 29119.dat
+0 STEP
+0 // bonnet
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 30 -32 -150 0 0 1 0 1 0 -1 0 0 2420.dat
+1 0 30 -40 -140 0 0 -1 0 1 0 1 0 0 3069b.dat
+0 STEP
+0 // bonnet
+1 72 30 -24 -180 1 0 0 0 1 0 0 0 1 29120.dat
+0 STEP
+0 // bonnet
+0 !BRICKBUILDER BUILD_TOGETHER
+1 25 -30 -32 -150 -1 0 0 0 1 0 0 0 -1 2420.dat
+1 0 -30 -40 -140 0 0 -1 0 1 0 1 0 0 3069b.dat
+0 STEP
+0 // bonnet
+1 72 -30 -24 -180 1 0 0 0 1 0 0 0 1 29119.dat
+0 STEP
+0 // bonnet
+1 72 50 -40 -150 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+0 // bonnet
+1 72 50 -32 -160 1 0 0 0 1 0 0 0 1 29120.dat
+0 STEP
+0 // bonnet
+1 72 -50 -40 -150 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+0 // bonnet
+1 72 -50 -32 -160 1 0 0 0 1 0 0 0 1 29119.dat
+0 STEP
+0 // rear bodywork
+1 72 0 -40 140 -1 0 0 0 1 0 0 0 -1 15068.dat
+0 STEP
+0 // bonnet
+1 25 0 -32 -70 1 0 0 0 1 0 0 0 1 3710.dat
+0 STEP
+0 // bonnet
+1 72 -30 -40 -70 1 0 0 0 1 0 0 0 1 3024.dat
+1 72 30 -40 -70 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+0 // rear wing
+1 0 -72 -72 158 0 1 0 1 0 0 0 0 -1 35787.dat
+1 0 72 -72 158 0 -1 0 0 0 1 -1 0 0 35787.dat
+0 STEP
+0 // bonnet
+1 72 0 -40 -90 0 0 1 0 1 0 -1 0 0 3021.dat
+0 STEP
+0 // cockpit glazing
+1 40 0 -72 -10 1 0 0 0 1 0 0 0 1 18973.dat
+0 STEP
+0 NOFILE

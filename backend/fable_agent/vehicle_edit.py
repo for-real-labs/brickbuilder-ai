@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from hashlib import sha256
 import json
 import re
@@ -47,7 +48,13 @@ Alternatively remove named sections or IDs and add fully specified, stock LDraw 
 If asked for one car from a two-car set, remove the other named car section. Return only JSON:
 {"reason":"design rationale","colors":{},"remove_sections":[],"remove_ids":[],"add":[],"fitting":"ID"}.
 Omit fitting for freeform edits. Each add is {"part":"ID","c":integer,"xyz":[x,y,z],"mat":[9 numbers]}.
-Retain the original finish unless the user requested paint. A structural request must change physical geometry."""
+For a livery change use "paintwork":{"from":"original color name","to":"requested color name"}.
+Use the color names in the brief. LDraw numeric codes also work.
+This repaints the stocked brickwork (plates, tiles, bricks, slopes, body panels and Technic beams) in that source color.
+It keeps glass, wheels, mechanical parts and any mold unavailable in the chosen finish in their original colors.
+For a paint-only brief use paintwork alone, leaving additions and removals empty.
+Use colors for a requested whole-color replacement. Retain the original finish unless the user requested paint.
+A structural request must change physical geometry."""
 
 
 def _structural_request(query):
@@ -70,6 +77,43 @@ seat and the entire bonnet from its raised air intake. Remove an entire target a
 trim when that is requested; keep neighboring panels unless the user requests them too.
 A removed scoop is covered with a flush, stock-matched continuation of the bonnet stripes. Return open_panel:true
 only if the user explicitly requests an opening with the engine exposed. Review the new front, rear and cabin renders before confirming. """
+
+
+_BODY_MOLDS = re.compile(
+    r"^(?:plate|tile|slope|brick|panel|wedge|door|curved|arch|car mudguard|wing|technic (?:beam|panel|fairing))\b",
+    re.I,
+)
+
+
+def _paint_color(value, palette):
+    if isinstance(value, str):
+        wanted = value.casefold().replace("gray", "grey").replace(" ", "_")
+        value = next((code for code, color in palette.items()
+                      if color.name.casefold().replace("gray", "grey") == wanted), None)
+    if type(value) is not int or value in (16, 24) or value not in palette or palette[value].transparent:
+        raise ValueError("Choose an opaque LDraw paint color")
+    return value
+
+
+def paint_bodywork(build, paint, bench):
+    """Apply the livery to eligible molds available in the requested supplier finish."""
+    if not isinstance(paint, dict):
+        raise ValueError("Paintwork needs an original and a destination color")
+    palette = bench.library.colors()
+    before, after = (_paint_color(paint.get(key), palette) for key in ("from", "to"))
+    if before == after:
+        raise ValueError("Choose two different body colors")
+    rows = []
+    changed = 0
+    for row in build.placements:
+        if (row.color == before and _BODY_MOLDS.match(bench.library.description(row.part).lstrip("~="))
+                and bench.palette.allows(row.part, after)):
+            row = replace(row, color=after)
+            changed += 1
+        rows.append(row)
+    if not changed:
+        raise ValueError("No stocked bodywork takes that finish")
+    return replace(build, placements=rows), changed
 
 
 class VehicleEditRefused(Exception):
@@ -99,10 +143,10 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
             section = source.rows[parent].module
             counts[section] = counts.get(section, 0) + 1
         info = "Installed physical pieces by section: " + json.dumps(counts)
-        origin = Build([p for _, p in revision.values()], credits={source.credit})
+        origin = Build([p for _, p in revision.values()], credits={source.credit}, cc_by_4=source.cc_by_4)
     else:
         info = inventory_text(source, query, bench.library)
-        origin = Build(source.rows, credits={source.credit})
+        origin = Build(source.rows, credits={source.credit}, cc_by_4=source.cc_by_4)
     positions = np.array([p.position for p in origin.placements])
     bounds = (*positions.min(axis=0) - 40, *positions.max(axis=0) + 40)
     session.meta["settings"]["example_search"] = {"method": "current model" if revision else "full vehicle name", "set": identity,
@@ -192,6 +236,10 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
                         raise ValueError("Choose a listed fitting ID")
                     expanded = fittings[key].apply(source, proposed)
                 candidate, changes = source.edit(expanded, bench.library, limit)
+                if fleet and "paintwork" in proposed:
+                    if proposed.get("colors"):
+                        raise ValueError("Choose either targeted bodywork paint or a whole-color change")
+                    candidate, changes["recolored"] = paint_bodywork(candidate, proposed["paintwork"], bench)
                 if fleet and _structural_request(query) and _geometry(candidate.placements) == _geometry(source.rows):
                     raise ValueError("The request requires a physical change; the proposed geometry is unchanged")
         except VehicleEditRefused as exc:

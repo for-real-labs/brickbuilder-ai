@@ -27,6 +27,7 @@ becomes its catalogue name and the module docstring tells search when to use it.
 
 | Recipe | Construction |
 | --- | --- |
+| [Wheel arch](wheel_arch.py) | Mount curved fenders around a rolling tire and blend them into sloped bodywork. See the [Corvette fit and Brickwith fallback](wheel_arch.md). |
 | [Engine compartment](engine_compartment.py) | Place visible air intakes on powered vehicles with reserved wall openings and exposed roof studs. |
 | [Waterline bow](waterline_bow.py) | Hulls, deckhouses, paired derricks and marked flight decks. |
 | [Polar-class cutter](polar_class_cutter.py) | A checked station-by-station layout for the named heavy icebreakers. |
