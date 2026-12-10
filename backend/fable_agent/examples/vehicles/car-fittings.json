@@ -183,15 +183,15 @@
     ]
   },
   "75892-1-brickwith": {
-    "sha256": "63855867fd2a6fae22efcdc6ec1a720ea05de9c43b437cf6880582ff4d2eac7c",
+    "sha256": "33ec59cf7ac85d67d89db0a7f9de786f9ffeeff0872603c52975159a61e0fdcb",
     "options": [
       {
         "kind": "vented intake",
-        "support": 204,
+        "support": 113,
         "stud": [
           -10.0,
           0.0,
-          0.0
+          -10.0
         ],
         "yaw": 0
       }

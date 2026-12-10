@@ -249,6 +249,25 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_senna_keeps_its_molded_arches_canopy_and_wing_endplates():
+    source = load_vehicle(find_vehicle("McLaren Senna", None))
+    arches = [p for p in source.rows if p.part == "35789"]
+    tyres = [p for p in source.rows if p.part == "18977"]
+
+    def wheel_station(part):
+        x, _, z = part.position
+        return (x > 0, z)
+
+    assert len(arches) == len(tyres) == 4
+    assert len(set(map(wheel_station, tyres))) == 4
+    assert set(map(wheel_station, arches)) == set(map(wheel_station, tyres))
+    assert any(p.part == "18973" and p.color == 40 for p in source.rows)
+    ends = [p for p in source.rows if p.module == "rear wing" and p.part == "35787"]
+    assert len(ends) == 2
+    assert ends[0].position[0] == -ends[1].position[0] != 0
+    assert ends[0].position[1:] == ends[1].position[1:]
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
@@ -489,13 +508,15 @@ def test_sian_lookup_and_brickwith_inventory():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_registered_sian_passes_road_checks_and_replays_stored_steps():
+@pytest.mark.parametrize("query", ["Lamborghini Sián", "McLaren Senna"])
+def test_registered_vehicle_passes_road_checks_and_replays_stored_steps(query):
     from fable_agent.app import Workbench
     from fable_agent.examples.full_vehicle import VEHICLES
     from fable_agent.instruction_replay import replay
     from fable_agent.kit import Build
 
-    rows = load_vehicle(SIAN).rows
+    example = find_vehicle(query, None)
+    rows = load_vehicle(example).rows
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, software_rendering=True,
                                 vehicle="road", max_parts=None))
     build = Build(rows)
@@ -503,7 +524,7 @@ def test_registered_sian_passes_road_checks_and_replays_stored_steps():
     bench.checker.check_chassis_clearance(build, report)
     assert report.ok, report.errors
     assert report.clearance_unresolved == 0
-    asset = (VEHICLES / (SIAN.set_id + ".mpd")).read_text(encoding="utf-8")
+    asset = (VEHICLES / (example.set_id + ".mpd")).read_text(encoding="utf-8")
     assert replay(asset, rows, range(len(rows)), bench.checker.measured_joint_pairs(rows)) == asset.count("0 STEP")
 
 

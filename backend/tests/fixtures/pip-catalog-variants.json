@@ -218,28 +218,28 @@
   "75892-1-brickwith": [
     {
       "prompt": "Paint the black bodywork on the McLaren Senna blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 235,
-      "placements_sha256": "b0679314e2d110330aab7eaac7e6a0da671e9adbdb241056ea9a25d2ab3bd688"
+      "result_parts": 158,
+      "placements_sha256": "c31cefa8a5635395ac5b47ae36de81f8b90f6b763d129a58551685c1d6bdf7c9"
     },
     {
       "prompt": "Repaint the black livery of McLaren Senna in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 235,
-      "placements_sha256": "f23c159b5f1611d5e9ba7fd2a57aed635898eab41b9d910e2e1fe59033164429"
+      "result_parts": 158,
+      "placements_sha256": "9af8242f9c35bb203d64b4fd9622d954d27eebc4317ca09f240192452217b228"
     },
     {
       "prompt": "For the McLaren Senna, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 235,
-      "placements_sha256": "be9f038051a69f49b9c9d71e64b16c367bf2ff3ce1dd2ff895ac1e117e384383"
+      "result_parts": 158,
+      "placements_sha256": "885fc875626ac1d9f1811024bf55bafb96402f97fcaa5b883b8cd5c42f8942a1"
     },
     {
       "prompt": "Give McLaren Senna a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 235,
-      "placements_sha256": "a35b3bcd708bbee5969fa8ac8be380b90f0e7ae8a538cb2ba4438824bcfb19b9"
+      "result_parts": 158,
+      "placements_sha256": "f3a6820ac837abacd0cefd6e354858172788a6e64fc22da71d73b275e9de6e54"
     },
     {
       "prompt": "Build the McLaren Senna with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 237,
-      "placements_sha256": "122bcf9892edda8fb0ccf005f0f99395305aa655fb087fffffe62da5477fe5a4"
+      "result_parts": 160,
+      "placements_sha256": "bcead4ecba7ff9627e438304781e24a8678ca7f36e624f998905a7ec51289d21"
     }
   ],
   "75870-1-brickwith": [
