@@ -839,28 +839,28 @@
   "4896-1-brickwith": [
     {
       "prompt": "Paint the dark bluish gray bodywork on the Roaring Roadsters black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1622,
-      "placements_sha256": "c3acad37b792c3e5b80dd3daf44214387a814235c436f41ffc437b6a7efde8f8"
+      "result_parts": 900,
+      "placements_sha256": "8a876adf414694199289c0e87756bc3d1d2e8edb8dc02a2d2811b9a5fffc0bc3"
     },
     {
       "prompt": "Repaint the dark bluish gray livery of Roaring Roadsters in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1622,
-      "placements_sha256": "1e145114ffd0ad9fc8955a270138de85b5c6d90130ad82ece77b127cfc9bd146"
+      "result_parts": 900,
+      "placements_sha256": "9c2dd94139c743b1c148c6cec5532f3e57c2cde30d1aef177b53f25bd0b79ca5"
     },
     {
       "prompt": "For the Roaring Roadsters, change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1622,
-      "placements_sha256": "a1fca2094205958886aa8cf29fbf4850a1d7877db8fa1746926a671aa041756a"
+      "result_parts": 900,
+      "placements_sha256": "eee497ed0cc1845e10e5fd45dd49801c76e76b05f5df956790e7638f5d31f3f1"
     },
     {
       "prompt": "Give Roaring Roadsters a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1622,
-      "placements_sha256": "d52c66b03bf056941b60da57170774ed500d2b314b91d800fc8abb0839151b1b"
+      "result_parts": 900,
+      "placements_sha256": "25f92500dd0d21aec599d38bb8bd1b21bfb501642ec382213fc522ffd8f336d0"
     },
     {
       "prompt": "Build the Roaring Roadsters with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 1624,
-      "placements_sha256": "2b40bb23e5c61e31f3b4f804253ea9cefbffdf724cfecfa40215974503a018ca"
+      "result_parts": 902,
+      "placements_sha256": "7ff66cbafe0eb31dbefe01db46ce0a574076edccff31b15b326ca493f4815f63"
     }
   ]
 }

@@ -249,6 +249,18 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_roaring_roadsters_preserves_bonnet_curve_and_original_wheelbase():
+    source = load_vehicle(find_vehicle("Roaring Roadsters", None))
+    bonnet = [p for p in source.rows if p.part == "41766" and p.module == "bonnet"]
+    assert len(bonnet) == 4
+    assert {p.position for p in bonnet} == {(x, -112, -180) for x in (-60, -20, 20, 60)}
+    assert all(p.color == 0 and p.matrix == (1, 0, 0, 0, 1, 0, 0, 0, 1) for p in bonnet)
+    tyres = [p for p in source.rows if p.part == "41897"]
+    assert {p.position for p in tyres} == {(x, y, z) for x in (-125, 125)
+                                          for y, z in ((-32, -90), (-30, 340))}
+    assert "Marc Giraudet [Mad_Marc]" in source.credit
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
