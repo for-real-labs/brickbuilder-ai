@@ -1,1 +1,412 @@
-{}
+{
+  "7802-1-brickwith": {
+    "sha256": "6c9e2125d10e7638efb80af190c73676561b3e7f615a114b85c278ef0ae0d01a",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 26,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0,
+        "adapter": "3022"
+      }
+    ]
+  },
+  "41999-1-brickwith": {
+    "sha256": "a721ea6073cd3388d34acf0667dbed6c0ddac0f1f4f70c1dd6917a7b5c8cef21",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 2962,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "31072-1-brickwith": {
+    "sha256": "893cad49cf90a9692611492439205f356dc99a533b2f6ec016cccb223474c87b",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 68,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
+  },
+  "5867-1-brickwith": {
+    "sha256": "6d9443331babade1d473202b4cb4e75448ad8d76372bf4360efc841ece3198ce",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 237,
+        "stud": [
+          -10.0,
+          0.0,
+          -30.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8159-1-brickwith": {
+    "sha256": "231069ecaeef37192488b78769ce08ab22541a801da8a111eb108869e9c21481",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 42,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "30192-1-brickwith": {
+    "sha256": "f6bfd4655a458c5a645cd81a3521c80770df79960c75d3dfca378d0a8382b9c4",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 27,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8302-1-brickwith": {
+    "sha256": "bbd8ae512ae5e5b5ae64625e4391cbab5a12ed276605d0bf2913588bd8cc4d8e",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 45,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90,
+        "adapter": "3023b"
+      }
+    ]
+  },
+  "4896-1-brickwith": {
+    "sha256": "041f78e456b0e68d8f73b330b52416c1acc7cdecc45faa2a747c7b49e45cd2f8",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1,
+        "stud": [
+          30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "30194-1-brickwith": {
+    "sha256": "fe3bfd2c0f18d03175015eea6d4061325f94a18051c93cd15f4b946812cbf256",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 31,
+        "stud": [
+          10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "5767-1-brickwith": {
+    "sha256": "974148a4363ed4ca8b8f6354492ed01c5fe3d0b69a6b4c6938333027d44b5174",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 463,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "31070-1-brickwith": {
+    "sha256": "d7494f99c89a3acaa2aac501f76fa7c0150d1fd5e694bd7e047cf70231e9c300",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 619,
+        "stud": [
+          -30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
+  },
+  "8304-1-brickwith": {
+    "sha256": "1ed159b7f3e21c45cb47e6703f387200c6e5bcb126e878d69dc968cae3227927",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 42,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0,
+        "adapter": "3710"
+      }
+    ]
+  },
+  "75892-1-brickwith": {
+    "sha256": "63855867fd2a6fae22efcdc6ec1a720ea05de9c43b437cf6880582ff4d2eac7c",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 204,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "10248-1-brickwith": {
+    "sha256": "9db1c90e20a71db666b563f7beee514618bcb7b40b8f6c0a5a35b85e8a1c138d",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1476,
+        "stud": [
+          -10.0,
+          0.0,
+          -30.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "30161-1-brickwith": {
+    "sha256": "f8a3a07df1a50157bc8839d9128d49f3e7a7ee79153cfa3d06a352d724e5a951",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 44,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90,
+        "adapter": "3023b"
+      }
+    ]
+  },
+  "8156-1-brickwith": {
+    "sha256": "31aa56754a3c47e5cbcdb4a31288287235fde9d2e2f6559a05ea5d8ce7276d9c",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1182,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8301-1-brickwith": {
+    "sha256": "2e238ccd319b6b0bf535c3813f8131db6e016c4e712bb7df480953a7d31871a8",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 41,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "7784-1-brickwith": {
+    "sha256": "89c5754e61a7ebda0f0c4c074aec9496c452e80552206c7e3fb6b46b79d35614",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 588,
+        "stud": [
+          -10.0,
+          0.0,
+          30.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8194-1-brickwith": {
+    "sha256": "2e096b79bbac8e74dc17256a2b1573bc7430201a9d7e9ceac66a11f6c99a4667",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8193-1-brickwith": {
+    "sha256": "77d33192eeacdd4385474901c909d0c8a6601998985baf1060c9795bd9e72649",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 48,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "42000-1-brickwith": {
+    "sha256": "a68fb9c0021a9391e671d17e9bf5c7b8f24e929d019ce861a76712f5df4bcdbe",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 2372,
+        "stud": [
+          -10.0,
+          0.0,
+          10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "10220-1-brickwith": {
+    "sha256": "b48de25592f878161c17b76562c1111b6c7e5fb57872621f394de2bd732206fb",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 1077,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "75870-1-brickwith": {
+    "sha256": "3c064b14d25b8ab950e37af3df35609bba663d0aa7d1b68686686c76c5600f47",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 146,
+        "stud": [
+          -10.0,
+          0.0,
+          -10.0
+        ],
+        "yaw": 0,
+        "adapter": "3020"
+      }
+    ]
+  },
+  "5563-1-brickwith": {
+    "sha256": "8acc11b6e982460687e1b0310fb8356c82bee2feffeade11dc262c6f0eb45515",
+    "options": [
+      {
+        "kind": "race wing",
+        "support": 713,
+        "stud": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
+  },
+  "2556-1-brickwith": {
+    "sha256": "ea5c06dbbe4ce7ed61107c2aea6982faa1af7161fbf6412bd324c38bd040faa2",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 862,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8192-1-brickwith": {
+    "sha256": "f39f999ce5c850f44648d6567b0d08201a2fbef9059dde1f79cd164a0c79678f",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 40,
+        "stud": [
+          -10.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 0
+      }
+    ]
+  },
+  "8195-1-brickwith": {
+    "sha256": "fdf01b52adb00ae9176dd3646b6fc551f41a75cbf35c9402c7910b8ac7c60303",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 36,
+        "stud": [
+          -20.0,
+          0.0,
+          10.0
+        ],
+        "yaw": 90
+      }
+    ]
+  }
+}

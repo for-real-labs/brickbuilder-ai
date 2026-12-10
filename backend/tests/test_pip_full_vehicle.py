@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, catalog_vehicles, find_vehicle, load_vehicle
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
@@ -203,7 +203,7 @@ def test_current_revision_edit_and_stocked_body_colors():
     assert edited.guide.matches(edited.placements) and len(edited.guide.operations) < len(blue.guide.operations)
 
 
-def test_experiment_sources_are_absent_from_both_production_libraries():
+def test_only_converted_catalog_exports_return_from_the_removed_experiment():
     from fable_agent.examples import LIBRARY, entries
     from fable_agent.examples.full_vehicle import VEHICLES
 
@@ -212,12 +212,72 @@ def test_experiment_sources_are_absent_from_both_production_libraries():
     ids = {folder.split("-1", 1)[0] + "-1" for folder in folders}
     assert len(ids) == 44
     assert find_vehicle("Customize set 10265-1", None) == MUSTANG
-    assert all(find_vehicle(f"Customize set {set_id}", None) is None for set_id in ids - {"10265-1"})
+    restored = {"10265-1", "7802-1", "8193-1", "8304-1"}
+    assert {set_id for set_id in ids if find_vehicle(f"Customize set {set_id}", None)} == restored
     assert folders.isdisjoint(entry.set for entry in entries())
     assert not any((LIBRARY / folder).exists() for folder in folders)
-    assert {p.name for p in VEHICLES.glob("*.mpd") if p.name.split("-1", 1)[0] + "-1" in ids} == {MUSTANG.set_id + ".mpd"}
+    assert {p.name for p in VEHICLES.glob("*.mpd") if p.name.split("-1", 1)[0] + "-1" in ids} == {
+        set_id + "-brickwith.mpd" for set_id in restored}
     assert find_vehicle("a dune buggy with a light bar", None) is None
     assert find_vehicle("a Le Mans prototype", None) is None
+
+
+@pytest.mark.parametrize(("query", "set_id"), [
+    ("paint the Racers Ferrari F40 in blue", "30192-1"),
+    ("paint the Creator Expert Ferrari F40 in blue", "10248-1"),
+    ("give the DC Batman Batmobile silver wheels", "30161-1"),
+    ("add an intake to the UCS Batmobile", "7784-1"),
+    ("change Taejon Togokhan to orange", "8159-1"),
+])
+def test_catalog_name_chooses_the_requested_edition(query, set_id):
+    assert find_vehicle(query, None).set_id == set_id + "-brickwith"
+
+
+def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    catalog = get_supplier_catalog()
+    for example in catalog_vehicles():
+        assert find_vehicle(example.title, example.pieces) == example
+        assert find_vehicle(example.set_id, example.pieces - 1) is None
+        rows = load_vehicle(example).rows
+        inventory = Counter((row.part, row.color) for row in rows)
+        catalog.validate(inventory)
+        assert len(rows) == example.pieces
+        # The supplier describes road tyres by diameter. The truck also uses a belt-wheel tyre.
+        positions = {p.position for p in rows if re.match(r"^(?:Tire|Tyre) [0-9]", catalog.parts[p.part, p.color].name)}
+        assert len(positions) == 4, example.title
+
+
+def test_catalog_adaptation_preserves_source_license():
+    from fable_agent.kit import to_ldraw
+
+    for query, notice in (("Racing Truck", "Licensed under CC BY 4.0"), ("Blue Bullet", "CCAL version 2.0")):
+        source = load_vehicle(find_vehicle(query, None))
+        plan = {"reason": "Original bodywork", "colors": {}, "remove_sections": [], "remove_ids": []}
+        build, _ = source.edit(plan, SimpleNamespace(colors=lambda: {0}), None)
+        assert notice in to_ldraw(build) and source.credit in to_ldraw(build)
+
+
+def test_bodywork_changes_only_eligible_stocked_opaque_parts():
+    from fable_agent.kit import Build, Placement
+    from fable_agent.vehicle_edit import paint_bodywork
+
+    colors = {1: SimpleNamespace(name="Blue", transparent=False),
+              4: SimpleNamespace(name="Red", transparent=False),
+              40: SimpleNamespace(name="Trans_Black", transparent=True)}
+    molds = {"3024": "Plate 1 x 1", "111": "Tile 1 x 1", "222": "Wheel Rim", "333": "Windscreen"}
+    bench = SimpleNamespace(library=SimpleNamespace(colors=lambda: colors, description=molds.__getitem__),
+                            palette=SimpleNamespace(allows=lambda part, color: part != "111"))
+    rows = [Placement(part, 4, (i * 20, 0, 0), tuple(np.eye(3).flat), "body") for i, part in enumerate(molds)]
+    original = Build(rows, credits={"original builder"})
+    result, count = paint_bodywork(original, {"from": "red", "to": "blue"}, bench)
+    assert count == 1 and result.placements == [replace(rows[0], color=1), *rows[1:]]
+    assert original.placements == rows and result.credits == original.credits
+    for invalid in ({"from": 4, "to": 40}, {"from": 4, "to": True}, {"from": 4, "to": 16},
+                    {"from": 4, "to": 4}, {"from": 4}, {"from": 1, "to": 4}):
+        with pytest.raises(ValueError):
+            paint_bodywork(original, invalid, bench)
 
 
 def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp_path):
@@ -473,3 +533,38 @@ def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variat
         assert exported == expected, prompt
         assert (exported != stock) == bool(paint or omit), prompt
         get_supplier_catalog().validate(Counter((p.part, p.color) for p in rows))
+
+
+CATALOG_TRIALS = FIXTURE.parent / "pip-catalog-variants.json"
+
+
+@pytest.mark.skipif(os.environ.get("PIP_LIVE_CATALOG") != "1", reason="opt-in billed generation")
+@pytest.mark.parametrize("example", catalog_vehicles(),
+                         ids=lambda example: example.set_id)
+def test_live_worker_publishes_five_catalog_variants_in_sequence(example):
+    from fable_agent.examples.full_vehicle import VEHICLES
+    from src.requests.fableToBricks import _run
+    from src.utils.build_design_guidance import guided_build_prompt
+    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
+    from src.utils.pip_source_model import read_source_build
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    donor_hash = sha256((VEHICLES / (example.set_id + ".mpd")).read_bytes()).hexdigest()
+    trials = json.loads(CATALOG_TRIALS.read_text())[example.set_id]
+    assert len(trials) == len({trial["placements_sha256"] for trial in trials}) == 5
+    for trial in trials:
+        prompt = trial["prompt"]
+        result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
+                      os.environ["OPENAI_API_KEY"], None, examples=True, example_query=prompt,
+                      pip_run=True, image_example_query=True)
+        assert result.vehicle_edit["set"] == example.set_id and result.vehicle_edit["reviewed"], prompt
+        assert result.vehicle_edit["starter_sha256"] == donor_hash
+        assert result.preview and "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED" in result.ldraw
+        rows = read_source_build(result.ldraw, 5000, instruction_upload=True).placements
+        get_supplier_catalog().validate(Counter((p.part, p.color) for p in rows))
+        assert len(rows) == trial["result_parts"]
+        # Ignore STEP ordering and module names. Match every physical mold, color and pose.
+        geometry = sorted([p.part, p.color, *[round(float(x), 5) or 0.0 for x in (*p.position, *p.matrix)]]
+                          for p in rows)
+        digest = sha256(json.dumps(geometry, separators=(",", ":")).encode()).hexdigest()
+        assert digest == trial["placements_sha256"], prompt

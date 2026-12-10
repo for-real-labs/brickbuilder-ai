@@ -1,0 +1,866 @@
+{
+  "42000-1-brickwith": [
+    {
+      "prompt": "Paint the white bodywork on the Grand Prix Racer black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 2488,
+      "placements_sha256": "5f15159a7ae5ab6710b46f0a4bda3c6433748b51275e36227105f3772d8aa6f0"
+    },
+    {
+      "prompt": "Repaint the white livery of Grand Prix Racer in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 2488,
+      "placements_sha256": "23387e07e3adbc26f35e9dca760ebccbd6ca5ddd272a74c834bf2fcd74c970cd"
+    },
+    {
+      "prompt": "For the Grand Prix Racer, change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 2488,
+      "placements_sha256": "3151dc5aef4d6015d2255c587e43c334544d9b4e340fe7a19e3b49a2d2e1ae0a"
+    },
+    {
+      "prompt": "Give Grand Prix Racer a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 2488,
+      "placements_sha256": "712393a2f9fea5ca4373b2c13dc37f5c3cda9bbbaf34def998d1a20760f77fab"
+    },
+    {
+      "prompt": "Build the Grand Prix Racer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 2490,
+      "placements_sha256": "efd4cbbd9720144fcb7e18d6f71c4e05f83367546116e06aec03964fda0311f1"
+    }
+  ],
+  "10248-1-brickwith": [
+    {
+      "prompt": "Paint the dark bluish gray bodywork on the Ferrari F40 (Creator Expert) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1478,
+      "placements_sha256": "eb22c2a12c996520227d648dd9e056517493737b5d0ad1f9cf13632169e35c74"
+    },
+    {
+      "prompt": "Repaint the dark bluish gray livery of Ferrari F40 (Creator Expert) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1478,
+      "placements_sha256": "b5d9e5de46772f8d672f2bcae9ac29e5fd478702c143c8fa716bc19d0bbd83e3"
+    },
+    {
+      "prompt": "For the Ferrari F40 (Creator Expert), change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1478,
+      "placements_sha256": "891f94262a391338ef97f311e829c7e147729454b9e47cc50785c361400202c7"
+    },
+    {
+      "prompt": "Give Ferrari F40 (Creator Expert) a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1478,
+      "placements_sha256": "3e78c807599b241e68d590733a47ec921222524810b95d94814e857ce84d15b5"
+    },
+    {
+      "prompt": "Build the Ferrari F40 (Creator Expert) with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 1480,
+      "placements_sha256": "6dd84f08f00435436662c4faa4e483788e995b30ddeb22f9050373bb89653c8d"
+    }
+  ],
+  "10242-1-brickwith": [
+    {
+      "prompt": "Paint the dark green bodywork on the MINI Cooper (Creator Expert) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 975,
+      "placements_sha256": "ed0c6cdd99a90c23a76aac42c80f413928ddbadbe8db3b4de85c17d98e5bd836"
+    },
+    {
+      "prompt": "Repaint the dark green livery of MINI Cooper (Creator Expert) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 975,
+      "placements_sha256": "64f384522029b5169efe8c2e79d5a716b78fe4f2196765e87d48b41f94cdcad1"
+    },
+    {
+      "prompt": "For the MINI Cooper (Creator Expert), change the dark green body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 975,
+      "placements_sha256": "913fa95f793ddd2c7a88f70a0f9a28b8a90a3562c8250141029c046947ee8e1c"
+    },
+    {
+      "prompt": "Give MINI Cooper (Creator Expert) a red paint scheme on its dark green brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 975,
+      "placements_sha256": "18bc1f2bf72de32349428b5e14dacb8392edbfb5e3a1e51bca06199cec932eff"
+    },
+    {
+      "prompt": "Build a MINI Cooper (Creator Expert) variation and recolor its dark green bodywork yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 975,
+      "placements_sha256": "a9f849094b4fc3ce322c4e98e5847d15c1cbff3e90ef58269fca123cf3a4df4c"
+    }
+  ],
+  "7784-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Batmobile Ultimate Collectors\u2019 Edition red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 997,
+      "placements_sha256": "399eed64586a7563ec86a74a8eb1a9adb0b0cc55cb5ad251021bee677f2d8073"
+    },
+    {
+      "prompt": "Repaint the black livery of Batmobile Ultimate Collectors\u2019 Edition in white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 997,
+      "placements_sha256": "523211fbabdcf31b32baa5993f1effa4728b13b41e661debb83fbed200906687"
+    },
+    {
+      "prompt": "For the Batmobile Ultimate Collectors\u2019 Edition, change the black body panels to light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 997,
+      "placements_sha256": "76751bba80f0ee34fc8a4f4214724f8f8c1f344f1e627a4b4cb814a87fb958db"
+    },
+    {
+      "prompt": "Give Batmobile Ultimate Collectors\u2019 Edition a dark bluish gray paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 997,
+      "placements_sha256": "781bf28e422a4ed3a7f68e6b133fdb2416b4ba13fe80b0b511a1ea105ab65954"
+    },
+    {
+      "prompt": "Build the Batmobile Ultimate Collectors\u2019 Edition with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 999,
+      "placements_sha256": "22aea6cefa43030e55aa8d2866c97cc746daf6ecc41ba7a7de27b92268c567fe"
+    }
+  ],
+  "30161-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Batmobile (Batman) white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "6e5d459d4c52544115ff21ba8dd603f6e382260ec5b4f1b12e29f469f1ee45bd"
+    },
+    {
+      "prompt": "Repaint the black livery of Batmobile (Batman) in light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "08d89592035544b776c5b02eda84f78d14094a67a928dd930983dafc04b41482"
+    },
+    {
+      "prompt": "For the Batmobile (Batman), change the black body panels to dark bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "4aa234d305d1b0d865426a996eb8e4d0b2c9014845d711a8c8c40be545852882"
+    },
+    {
+      "prompt": "Give Batmobile (Batman) a red paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "f742a7f97af5ce2894290b69b0e128da3698d294e201ab7d17142b2e691fab89"
+    },
+    {
+      "prompt": "Build the Batmobile (Batman) with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 48,
+      "placements_sha256": "51a79098497cedd73e40ea65630b8a32d0b349d96170c003bdef369c60a2d124"
+    }
+  ],
+  "10220-1-brickwith": [
+    {
+      "prompt": "Paint the white bodywork on the Volkswagen T1 Camper Van black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1216,
+      "placements_sha256": "8d04c5a36e7fc15be3ec6624c4e6f3f6d6674435c7a60e58f13c21063bfc61a4"
+    },
+    {
+      "prompt": "Repaint the white livery of Volkswagen T1 Camper Van in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1216,
+      "placements_sha256": "594eb26aa3f6cbe693f1e4bdaed44779bb178c7a3b2b5a54474bbca8efc9636c"
+    },
+    {
+      "prompt": "For the Volkswagen T1 Camper Van, change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1216,
+      "placements_sha256": "b3f33d5598b9a17ba10effcdceab6c3e752a5e48b1fbe61a9b2478601f0f520c"
+    },
+    {
+      "prompt": "Give Volkswagen T1 Camper Van a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1216,
+      "placements_sha256": "bf19d05b1d52863d9001d9a1ea1c2b9adacf79575618e5ce4d76391199fff2cf"
+    },
+    {
+      "prompt": "Build the Volkswagen T1 Camper Van with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 1218,
+      "placements_sha256": "93b1f09b7be3cfa6cfc6d297179ecd008d5fee825d76dcf4b2c21aaebf692c47"
+    }
+  ],
+  "5563-1-brickwith": [
+    {
+      "prompt": "Paint the white bodywork on the Racing Truck (Model Team) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 745,
+      "placements_sha256": "e11ef10c6ebaa9af22cfc5f1739553a273ce45f0da769ba1b9b164a421ea1933"
+    },
+    {
+      "prompt": "Repaint the white livery of Racing Truck (Model Team) in tan. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 745,
+      "placements_sha256": "ead5732d05b0c709dfd6e37dfec94d65d122d473ec2b5f4c25640a5e69a4d6d5"
+    },
+    {
+      "prompt": "For the Racing Truck (Model Team), change the white body panels to light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 745,
+      "placements_sha256": "498780b73cdea42b0992319b96ecaca3321775454e3dfb9ab1988f1f9f8af940"
+    },
+    {
+      "prompt": "Give Racing Truck (Model Team) a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 745,
+      "placements_sha256": "8a2b22d52e4ba3468e2129ac64ed50dbe07c3575c3776d79d408e3f5a7cefa55"
+    },
+    {
+      "prompt": "Build the Racing Truck (Model Team) with a raised race wing on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 748,
+      "placements_sha256": "94534d33eafe52111a7cb88ce4ed877c55aa738fbfa46d2424844ac29d8312e4"
+    }
+  ],
+  "2556-1-brickwith": [
+    {
+      "prompt": "Paint the red bodywork on the Ferrari Formula 1 Racing Car black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 897,
+      "placements_sha256": "df848f0ae51f250091c4bf8f26205ddecacf182ac00561187a87c677bcf6b7e2"
+    },
+    {
+      "prompt": "Repaint the red livery of Ferrari Formula 1 Racing Car in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 897,
+      "placements_sha256": "a98b9aeb8144a6e6f753193d29287a65bed0f11bd87efff0c55b0677360f0b89"
+    },
+    {
+      "prompt": "For the Ferrari Formula 1 Racing Car, change the red body panels to yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 897,
+      "placements_sha256": "f5bcdc3b8af3eea103fdbf57c3bb8572fcbd1e85579a9ec9a4eed53895c3047b"
+    },
+    {
+      "prompt": "Give Ferrari Formula 1 Racing Car a white paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 897,
+      "placements_sha256": "1ff1eb78b0df6d7d22596889bcd47c630e14db41bce8c224453a0cf6f3399def"
+    },
+    {
+      "prompt": "Build the Ferrari Formula 1 Racing Car with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 899,
+      "placements_sha256": "acab536a7842cd51165a78a1c69d5339f8c1167044f8809e3ef55e567460c3b0"
+    }
+  ],
+  "75892-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the McLaren Senna blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 235,
+      "placements_sha256": "b0679314e2d110330aab7eaac7e6a0da671e9adbdb241056ea9a25d2ab3bd688"
+    },
+    {
+      "prompt": "Repaint the black livery of McLaren Senna in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 235,
+      "placements_sha256": "f23c159b5f1611d5e9ba7fd2a57aed635898eab41b9d910e2e1fe59033164429"
+    },
+    {
+      "prompt": "For the McLaren Senna, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 235,
+      "placements_sha256": "be9f038051a69f49b9c9d71e64b16c367bf2ff3ce1dd2ff895ac1e117e384383"
+    },
+    {
+      "prompt": "Give McLaren Senna a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 235,
+      "placements_sha256": "a35b3bcd708bbee5969fa8ac8be380b90f0e7ae8a538cb2ba4438824bcfb19b9"
+    },
+    {
+      "prompt": "Build the McLaren Senna with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 237,
+      "placements_sha256": "122bcf9892edda8fb0ccf005f0f99395305aa655fb087fffffe62da5477fe5a4"
+    }
+  ],
+  "75870-1-brickwith": [
+    {
+      "prompt": "Paint the yellow bodywork on the Chevrolet Corvette Z06 black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 147,
+      "placements_sha256": "7e4c663b864ae820a22642758476486d8be3c08165f5f71d3f621faa8b4ebc86"
+    },
+    {
+      "prompt": "Repaint the yellow livery of Chevrolet Corvette Z06 in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 147,
+      "placements_sha256": "d91f069ac4a060f5cd07a1568466ed9e95adc807cdffb331b1dd6603b34e2760"
+    },
+    {
+      "prompt": "For the Chevrolet Corvette Z06, change the yellow body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 147,
+      "placements_sha256": "4c8b0c3ce1f5ad6044eb80fd9ea1e36de2d1e386fcfa0e37f9385a50489e2a86"
+    },
+    {
+      "prompt": "Give Chevrolet Corvette Z06 a red paint scheme on its yellow brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 147,
+      "placements_sha256": "21776caa4397e73810170fa9a28dab1a529712db1c657b0c62ce66bc2991e46b"
+    },
+    {
+      "prompt": "Build the Chevrolet Corvette Z06 with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 149,
+      "placements_sha256": "6713d54bad8ed2dd48cc62eafb417edb1de4523421f9df56e4a8f6794fe110dd"
+    }
+  ],
+  "41999-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the 4 x 4 Crawler Exclusive Edition blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 3019,
+      "placements_sha256": "3a426490a15efe3f5bc2e41e0fc59735971c8c9cb484afb49105261f4ff2adaf"
+    },
+    {
+      "prompt": "Repaint the black livery of 4 x 4 Crawler Exclusive Edition in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 3019,
+      "placements_sha256": "2517cd2b4b4f1de9f2e183bb9adbeb648bf9bcb7042898c16eebad37e2ba50dd"
+    },
+    {
+      "prompt": "For the 4 x 4 Crawler Exclusive Edition, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 3019,
+      "placements_sha256": "c1f4361545f736caf688744ba1a5f59b630f38ad6fa52ed6ec6bf29c758831f5"
+    },
+    {
+      "prompt": "Give 4 x 4 Crawler Exclusive Edition a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 3019,
+      "placements_sha256": "ef6dd280ae02757a9fab51c60825592f252588201b1f257f18662d6ce0362b08"
+    },
+    {
+      "prompt": "Build the 4 x 4 Crawler Exclusive Edition with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 3021,
+      "placements_sha256": "7d5a0c76c22a4befb86021718a211c8f500a953a9b20bc65709085ca4239126a"
+    }
+  ],
+  "9390-1-brickwith": [
+    {
+      "prompt": "Paint the orange bodywork on the Mini Tow Truck \u2014 Race Car black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 100,
+      "placements_sha256": "d6c3d42c6483ce588ca39c178c4cb6e7709ed79d0c01f7354833896acc79a1ce"
+    },
+    {
+      "prompt": "Repaint the orange livery of Mini Tow Truck \u2014 Race Car in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 100,
+      "placements_sha256": "c382161a0a2d92f2e273d447539b69af6e11dd9524a579a1893476fc38e49448"
+    },
+    {
+      "prompt": "For the Mini Tow Truck \u2014 Race Car, change the orange body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 100,
+      "placements_sha256": "852e54856ae69ea92ddd8086879c1411daba7d840f5959c615578992474bf450"
+    },
+    {
+      "prompt": "Give Mini Tow Truck \u2014 Race Car a red paint scheme on its orange brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 100,
+      "placements_sha256": "9339868b874ce0ac8d0b227cbd9ce7353efccc1eb8803e069faf8cd17c8ffacc"
+    },
+    {
+      "prompt": "Build a Mini Tow Truck \u2014 Race Car variation and recolor its orange bodywork yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 100,
+      "placements_sha256": "1ec0cf3983570a37adf3d5ac34f158ec1fe89db8c39174f546d6dce593380079"
+    }
+  ],
+  "9392-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Quad Bike \u2014 Buggy blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "e73d0a5c0233de0cf423234e75f45e588805008f00235fc9af58a4c930297594"
+    },
+    {
+      "prompt": "Repaint the black livery of Quad Bike \u2014 Buggy in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "4e1735c031c7eb4a137026e98cb74df04264647fff1243d26e46e5453a73718d"
+    },
+    {
+      "prompt": "For the Quad Bike \u2014 Buggy, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "3d55800e63ddce2d2a2f73b79a4df79f66e42353fe2f33fef5a97b1d32637ae5"
+    },
+    {
+      "prompt": "Give Quad Bike \u2014 Buggy a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "9a4ad785178c6e0c31041a89f7c55d9a21b222541c6e44c6dbe7dd125f51bfa7"
+    },
+    {
+      "prompt": "Build a Quad Bike \u2014 Buggy variation and recolor its black bodywork white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "51067fc447bb1b67bcb115c691b9e6ceb920e82e8e33ea3ca8e78e8d7b881f30"
+    }
+  ],
+  "8256-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Technic Go-Kart blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 122,
+      "placements_sha256": "9506c7b38410ea99fe8b764551de79c8da438e9821381b5cb087052fcdbf0680"
+    },
+    {
+      "prompt": "Repaint the black livery of Technic Go-Kart in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 122,
+      "placements_sha256": "07b1862d703d95030e8a48b6a0decc26c16725fd1cf2b3964abc4d9b34fad2ed"
+    },
+    {
+      "prompt": "For the Technic Go-Kart, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 122,
+      "placements_sha256": "2ac629b359bd3965161b7b199f9a4a310558af05bd795926ae2c646c5345bd2b"
+    },
+    {
+      "prompt": "Give Technic Go-Kart a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 122,
+      "placements_sha256": "6d9c141ab31f16621827e79d64ff427900a609ab45c3fe9aaaf5170f3b86fd89"
+    },
+    {
+      "prompt": "Build a Technic Go-Kart variation and recolor its black bodywork white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 122,
+      "placements_sha256": "4ec55390cbc6af4c990ee6d81b49d501e57f6f69bed1486eba1f259742607a93"
+    }
+  ],
+  "30192-1-brickwith": [
+    {
+      "prompt": "Paint the white bodywork on the F40 (Racers) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 35,
+      "placements_sha256": "674ba628132046527d2e6ad22b223f551968cac4926ff936b00b3af043714d13"
+    },
+    {
+      "prompt": "Repaint the white livery of F40 (Racers) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 35,
+      "placements_sha256": "0f5fcbb43b29c6f5a03b47b1a6512c13af1cf4a416f2797d1cbea8e4ee52bae7"
+    },
+    {
+      "prompt": "For the F40 (Racers), change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 35,
+      "placements_sha256": "4141f0f5af3087b469143e2b278c1221978b996f7ea5d55c966266acaa73be4a"
+    },
+    {
+      "prompt": "Give F40 (Racers) a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 35,
+      "placements_sha256": "03c60508c252737cd96a3450b3c2f2e0c91c6a4c2fa383c961a2f7e74936f7c6"
+    },
+    {
+      "prompt": "Build the F40 (Racers) with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 37,
+      "placements_sha256": "da31aed40e2360610fe31d55c205b75f101f4e559d8e1dc69bd1f815aae99856"
+    }
+  ],
+  "30194-1-brickwith": [
+    {
+      "prompt": "Paint the yellow bodywork on the Ferrari 458 Italia black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 34,
+      "placements_sha256": "ddb2ac2c573f7dcfa64b80fa3410400ea125437cdcc751d29716ef909ca21cbd"
+    },
+    {
+      "prompt": "Repaint the yellow livery of Ferrari 458 Italia in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 34,
+      "placements_sha256": "2aee32139e06c8077ff2b747939ed9e372a208ae56d79c95fb2c89affde149e0"
+    },
+    {
+      "prompt": "For the Ferrari 458 Italia, change the yellow body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 34,
+      "placements_sha256": "93f707207b9e9927af1c6337fc3122c17c2bb66152a7b1df76704e7b7fc5c7ee"
+    },
+    {
+      "prompt": "Give Ferrari 458 Italia a red paint scheme on its yellow brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 34,
+      "placements_sha256": "bd0271a301f1a661573927fb6f58c910b20e518800c59ee1e74bc7b2af693272"
+    },
+    {
+      "prompt": "Build the Ferrari 458 Italia with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 36,
+      "placements_sha256": "eaca14a855b80b82a179907b40da30473fbdfb5e537dc9d568b1a1176fc8eed6"
+    }
+  ],
+  "8301-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Urban Enforcer red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 44,
+      "placements_sha256": "31913d4070c9d9906bb83967980451126ba70f982b60acb5e9516a26959937ec"
+    },
+    {
+      "prompt": "Repaint the black livery of Urban Enforcer in white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 44,
+      "placements_sha256": "61f9e4a6f5d77231252f2bbe8bcbdb9a528ce4bf0cc691ddbe130eb66ab94681"
+    },
+    {
+      "prompt": "For the Urban Enforcer, change the black body panels to tan. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 44,
+      "placements_sha256": "ca1c5c86a86001a9f2b0e2003f2318fffe3f3938b75bebdda3224d90550d3b8d"
+    },
+    {
+      "prompt": "Give Urban Enforcer a light bluish gray paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 44,
+      "placements_sha256": "31d1b428f9d4edf3899b17079f55acdc87f4038d4fd727b76a2ea814d8c8b1ab"
+    },
+    {
+      "prompt": "Build the Urban Enforcer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 46,
+      "placements_sha256": "05062eec1d504d7d1f61ed0fb04f3a3f6a623a80491c18306d3cd90dc0456c83"
+    }
+  ],
+  "8302-1-brickwith": [
+    {
+      "prompt": "Paint the bright green bodywork on the Rod Rider black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 47,
+      "placements_sha256": "6940e9d4c073f03daafd6b81a59b63727c7229be3240e7118ab5041250205d88"
+    },
+    {
+      "prompt": "Repaint the bright green livery of Rod Rider in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 47,
+      "placements_sha256": "d7bedea2defa92942766bd38a4f3baf32fd8523ead0be901a49755e6efc53445"
+    },
+    {
+      "prompt": "For the Rod Rider, change the bright green body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 47,
+      "placements_sha256": "b15ca1d85b77bbcaba110b5245daf896b825c684ee9fcdb08e14d3ac387267da"
+    },
+    {
+      "prompt": "Give Rod Rider a white paint scheme on its bright green brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 47,
+      "placements_sha256": "df305640423834b6ee0e802dd68c78be1d0001ba2956995f30ced272d48a0587"
+    },
+    {
+      "prompt": "Build the Rod Rider with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 49,
+      "placements_sha256": "f3ba9ac857ee00397b4045b30da24a4e8eb064496df30083a0de894f8ace3658"
+    }
+  ],
+  "8304-1-brickwith": [
+    {
+      "prompt": "Paint the orange bodywork on the Smokin\u2019 Slickster black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "a785d7777651bee2a947fa7c129de860d4d241a7ab31a4c6c870b7eb51c3278c"
+    },
+    {
+      "prompt": "Repaint the orange livery of Smokin\u2019 Slickster in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "fa8707619ed87a512f7bd9fef757c924ab8a244f0d1c3ab6ca09f89d0a67ee0d"
+    },
+    {
+      "prompt": "For the Smokin\u2019 Slickster, change the orange body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "dd0371395095aefcfc247b61005c0b45de761e291a1d5547fa2e7d2869f5a25f"
+    },
+    {
+      "prompt": "Give Smokin\u2019 Slickster a red paint scheme on its orange brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "9ec421a21f8953ab6c52920a900e5d5b1efeae4f069309442c0610764d9f4e05"
+    },
+    {
+      "prompt": "Build the Smokin\u2019 Slickster with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 45,
+      "placements_sha256": "a4a4d7f3b2029317134c0dce94b98088dc2fb4fe4f2f564f2230fd075f1274b3"
+    }
+  ],
+  "8192-1-brickwith": [
+    {
+      "prompt": "Paint the bright green bodywork on the Lime Racer black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "9ca59e437a5db02a226e7133b9bb840cac6584a8ad205bbfd3aeefe706a02b46"
+    },
+    {
+      "prompt": "Repaint the bright green livery of Lime Racer in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "38f9698795184d367f97051d29fbaf9c584bea1309d4b0498a32ad9abb10f0e7"
+    },
+    {
+      "prompt": "For the Lime Racer, change the bright green body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "0fdaa640848ffe9b942d225ed90ede00f2fea85d9ecdf8f204ac58eb5fab273b"
+    },
+    {
+      "prompt": "Give Lime Racer a red paint scheme on its bright green brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 43,
+      "placements_sha256": "7860aa4f17c3cfa88f23601d88136bd7e725433133ea6902cd39dcc0f7149ac5"
+    },
+    {
+      "prompt": "Build the Lime Racer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 45,
+      "placements_sha256": "be8095851a0e9ae99ec6f90eff49f6083ed308a76c7f7d7f0608eb3c246a4e37"
+    }
+  ],
+  "8193-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Blue Bullet red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 49,
+      "placements_sha256": "7168b449559bfa79d22b74027038fc4c85dc84848037c66934b5af7e19b55c3b"
+    },
+    {
+      "prompt": "Repaint the black livery of Blue Bullet in white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 49,
+      "placements_sha256": "17ea771c91140bb8026b012e0111480618c9725ecb33b9aebe9e5af6483b8498"
+    },
+    {
+      "prompt": "For the Blue Bullet, change the black body panels to light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 49,
+      "placements_sha256": "71a391188ee2e160f1fbf9837da25e420d8a10779c8dc3cec7d4e2c90b83aba7"
+    },
+    {
+      "prompt": "Give Blue Bullet a dark bluish gray paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 49,
+      "placements_sha256": "4f66274c81af705bca307ad042031b6a96cfbe72a5d8e40cc6c66b6ad973c0dc"
+    },
+    {
+      "prompt": "Build the Blue Bullet with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 51,
+      "placements_sha256": "450e1f5b5d7e5291adb06fe868e3b01edea26866a877139a9bb237eec971d482"
+    }
+  ],
+  "8194-1-brickwith": [
+    {
+      "prompt": "Paint the blue bodywork on the Nitro Muscle black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "eba9f208677d7ecc28aee3207b406a528037e626dfb6d608bcb8df67f80bfc45"
+    },
+    {
+      "prompt": "Repaint the blue livery of Nitro Muscle in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "17d10ac8b7cc44d01e4db88ce4314fde53d5d453f5852b27be5ed9871d14914a"
+    },
+    {
+      "prompt": "For the Nitro Muscle, change the blue body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "6a8591377607a08b6d5610d0e9a58df0b946e3ddbf4a2e917e6c9ffa0d3c3df8"
+    },
+    {
+      "prompt": "Give Nitro Muscle a yellow paint scheme on its blue brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 46,
+      "placements_sha256": "4bcf1ce8d36825d6200c857b97834a747d702f5a81bd824f849c147c1952ac07"
+    },
+    {
+      "prompt": "Build the Nitro Muscle with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 48,
+      "placements_sha256": "1821a9224f5d747d729c6fb7a5ac9fcdc1f8abc2fdd6a2ef0da5ef79de7fd42f"
+    }
+  ],
+  "8195-1-brickwith": [
+    {
+      "prompt": "Paint the red bodywork on the Turbo Tow black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 41,
+      "placements_sha256": "fe2073bff89cb89cf3c1f6710eb0ad894df18787fbdc5ee66648a1d66b5ef79b"
+    },
+    {
+      "prompt": "Repaint the red livery of Turbo Tow in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 41,
+      "placements_sha256": "a6c25bd822cef4bcd1324e6b0edc51d36b9120818d0f730571cc0cb8d86d2b0c"
+    },
+    {
+      "prompt": "For the Turbo Tow, change the red body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 41,
+      "placements_sha256": "980ca2d3d021f6678f5bbbe0f235dd17c036e487ed50bfc14296d7aadaeb67f7"
+    },
+    {
+      "prompt": "Give Turbo Tow a yellow paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 41,
+      "placements_sha256": "f08276c395a086aec1395dd8b20b9e952f9c137e80503b6d1eb5956ccd74401c"
+    },
+    {
+      "prompt": "Build the Turbo Tow with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 43,
+      "placements_sha256": "ef46b19abd9ad0d3603dc28b7179397d8e3c6b2cfd46f1bf2a6935559dceee07"
+    }
+  ],
+  "7802-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Le Mans Racer light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 28,
+      "placements_sha256": "ea6aa9134a4960fabd16a5850c9870889677522b173d5de6767d7352350fa39a"
+    },
+    {
+      "prompt": "Repaint the black livery of Le Mans Racer in white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 28,
+      "placements_sha256": "ca5abf9515ae0903cd59fb669cc977865b24ea21b411c5786015785068af3590"
+    },
+    {
+      "prompt": "For the Le Mans Racer, change the black body panels to dark bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 28,
+      "placements_sha256": "c5c9ddd6a524e0956f48b30d212dc60d9caf5c2155966f19b2959ab85dd355ff"
+    },
+    {
+      "prompt": "Give Le Mans Racer a orange paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 28,
+      "placements_sha256": "b40ef0f89ff57f7198416f2fa9aefb0863bf3d7788dc937c580d653dd8bee385"
+    },
+    {
+      "prompt": "Build the Le Mans Racer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 30,
+      "placements_sha256": "297cf6c11a0561e611c168e77a65e9b5491bcd895ae3f7017c2087d7061ecdc0"
+    }
+  ],
+  "8169-1-brickwith": [
+    {
+      "prompt": "Paint the black bodywork on the Lamborghini Gallardo LP 560-4 green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 622,
+      "placements_sha256": "4c44c69c821c80d3862da74111d239b69bdbe83429125e4f5b990943842e6c74"
+    },
+    {
+      "prompt": "Repaint the black livery of Lamborghini Gallardo LP 560-4 in red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 622,
+      "placements_sha256": "fedc1e05564c55c33265a913e4417604349a0900aaf47f2c41694d1046445752"
+    },
+    {
+      "prompt": "For the Lamborghini Gallardo LP 560-4, change the black body panels to yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 622,
+      "placements_sha256": "dbbaf00ce08b5c8af9b8e1a79e46b8b807d4cac434be86c59a651898b4090652"
+    },
+    {
+      "prompt": "Give Lamborghini Gallardo LP 560-4 a white paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 622,
+      "placements_sha256": "b3f6b102fdbdf46e053a74fb77453bd2d32198a740146d4bfdc4ac315d5f2b8b"
+    },
+    {
+      "prompt": "Build a Lamborghini Gallardo LP 560-4 variation and recolor its black bodywork tan. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 622,
+      "placements_sha256": "9cbe4af283ead93a53651384aa200c8be3486bd21f8879e9301fad789686dcfe"
+    }
+  ],
+  "8156-1-brickwith": [
+    {
+      "prompt": "Paint the dark bluish gray bodywork on the Ferrari FXX 1:17 black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1205,
+      "placements_sha256": "a98db9f4eff57e31e28c240daac27b584a993a78253d6f8973ca4fd20e6283ec"
+    },
+    {
+      "prompt": "Repaint the dark bluish gray livery of Ferrari FXX 1:17 in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1205,
+      "placements_sha256": "7b92e50157c6e65b6a6f66db8f5c2f92892cb858af520372198df8c286bbd06d"
+    },
+    {
+      "prompt": "For the Ferrari FXX 1:17, change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1205,
+      "placements_sha256": "e2ba3332d1d837bfca1f17153e029d77faba8ddcb655841987b8184b61a182ad"
+    },
+    {
+      "prompt": "Give Ferrari FXX 1:17 a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1205,
+      "placements_sha256": "88ea0bb90611988c40c95ba51c076e24eb49f018d3151dbf51de983e00aebe36"
+    },
+    {
+      "prompt": "Build the Ferrari FXX 1:17 with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 1207,
+      "placements_sha256": "a7c1f6e24cdd7c8550154396e37a99f3bcacc744dfc36f12cde39d4a75eb8b45"
+    }
+  ],
+  "8159-1-brickwith": [
+    {
+      "prompt": "Paint the red bodywork on the Taejo Togokhan black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "c727b0ae14fc2dd6eb66f55e25793039a0fe4a55a222a658de7042263c2a6367"
+    },
+    {
+      "prompt": "Repaint the red livery of Taejo Togokhan in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "42e5b8d61bb7750a641b5de015c59952dd316217ab1f4fab4bfe8a13391a7418"
+    },
+    {
+      "prompt": "For the Taejo Togokhan, change the red body panels to white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "3486c9d90d588f643205d3dcc2134f5515610f64bd6b90e16d2c623141becf1f"
+    },
+    {
+      "prompt": "Give Taejo Togokhan a tan paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 110,
+      "placements_sha256": "6d6f9e2d41df7d220121bc0c0e90c6523c80b6606d5e09270d1ba970747725c6"
+    },
+    {
+      "prompt": "Build the Taejo Togokhan with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 112,
+      "placements_sha256": "047ff7843ff9176c78c14ced124d4b7847853b886257c8453a2a4a95a6b180f5"
+    }
+  ],
+  "31072-1-brickwith": [
+    {
+      "prompt": "Paint the white bodywork on the Extreme Engines black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 94,
+      "placements_sha256": "d73ad51fa4ebbb8533b68b4f1132cbf983566be646ca953e4579485fdaa2758d"
+    },
+    {
+      "prompt": "Repaint the white livery of Extreme Engines in red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 94,
+      "placements_sha256": "f0708775bf2c94672346b8ad4b7999976dec5446bbd249183e8847dbc496b985"
+    },
+    {
+      "prompt": "For the Extreme Engines, change the white body panels to yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 94,
+      "placements_sha256": "3087f1d276455353cc8cf02462604ffe231add00e9066954102b293c12b7a3b5"
+    },
+    {
+      "prompt": "Give Extreme Engines a tan paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 94,
+      "placements_sha256": "0cfe88c908049fd1795431987de82e1e9a9f3729e248ae298158afc885c04a6a"
+    },
+    {
+      "prompt": "Build the Extreme Engines with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 96,
+      "placements_sha256": "18f91e54dfbce9650e93a93a74563060e8407104e8afc3738170b6744ba6ccfa"
+    }
+  ],
+  "31070-1-brickwith": [
+    {
+      "prompt": "Paint the blue bodywork on the Turbo Track Racer black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 684,
+      "placements_sha256": "e1d245ff0d59be22bfae2907e298f1ce3e22a61e2905c2bb73905f620cc9de81"
+    },
+    {
+      "prompt": "Repaint the blue livery of Turbo Track Racer in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 684,
+      "placements_sha256": "26495166e9cf5732e43a6bf0dc21278933ea6c2dc40f92375bc72469bdb07d4f"
+    },
+    {
+      "prompt": "For the Turbo Track Racer, change the blue body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 684,
+      "placements_sha256": "43b33b552a7462d3fa5d907625122fdd5d6799c6b1fd66e22fa782bf8bb08bcd"
+    },
+    {
+      "prompt": "Give Turbo Track Racer a yellow paint scheme on its blue brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 684,
+      "placements_sha256": "0a28fd1665a3405dbf4e8006c2c659f8cf48984cf522b871756f42042e2458aa"
+    },
+    {
+      "prompt": "Build the Turbo Track Racer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 686,
+      "placements_sha256": "fe3d9474dc33ea1ed5e0b24dd9c679f2294ab3e3920a194673601880bd5a1063"
+    }
+  ],
+  "5767-1-brickwith": [
+    {
+      "prompt": "Paint the yellow bodywork on the Cool Cruiser black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 492,
+      "placements_sha256": "1e6578ff590f1a97ec01e2903777f8767a1d0728a332d66c28897b445d1d48b5"
+    },
+    {
+      "prompt": "Repaint the yellow livery of Cool Cruiser in red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 492,
+      "placements_sha256": "3916f0ea0388ae6a636c325383f010ae32ed1109b51dc0d14c2d5a9ce6f941d5"
+    },
+    {
+      "prompt": "For the Cool Cruiser, change the yellow body panels to white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 492,
+      "placements_sha256": "4c29e5e99c411213dff8cb4b162c88546493efa8ea3ff5c31ce0cda74c3de75b"
+    },
+    {
+      "prompt": "Give Cool Cruiser a lime paint scheme on its yellow brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 492,
+      "placements_sha256": "2158c6f086dc73b968628f8cc2189440a6526955f562ad48eaa1f945e619a074"
+    },
+    {
+      "prompt": "Build the Cool Cruiser with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 494,
+      "placements_sha256": "00dac29d593b148d1eb51475214a4a32dc410b2ab2fa739604c095084a76b949"
+    }
+  ],
+  "5867-1-brickwith": [
+    {
+      "prompt": "Paint the red bodywork on the Super Speedster black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 268,
+      "placements_sha256": "2b3e1ff469637383f5fdd82188472644057cd9075dbd6037d34de94287904076"
+    },
+    {
+      "prompt": "Repaint the red livery of Super Speedster in yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 268,
+      "placements_sha256": "58c9b2424a8d519113f91d00ad65f3893f8042c15b18c544be17c9a70883c5ac"
+    },
+    {
+      "prompt": "For the Super Speedster, change the red body panels to white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 268,
+      "placements_sha256": "2871a1a91cdd8610cae50e4ea27823dd5209fd5654832cf059a9b9a55b4b9391"
+    },
+    {
+      "prompt": "Give Super Speedster a tan paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 268,
+      "placements_sha256": "18420c6cbe6a12686ac8ee92e1becaa26bcaae7c7455cf7ccedddb1440944b4d"
+    },
+    {
+      "prompt": "Build the Super Speedster with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 270,
+      "placements_sha256": "a407da9f7af0bd54f8086de86e2c46acf0e89213d4c39bd4430d0588e2ccc0f7"
+    }
+  ],
+  "4896-1-brickwith": [
+    {
+      "prompt": "Paint the dark bluish gray bodywork on the Roaring Roadsters black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1622,
+      "placements_sha256": "c3acad37b792c3e5b80dd3daf44214387a814235c436f41ffc437b6a7efde8f8"
+    },
+    {
+      "prompt": "Repaint the dark bluish gray livery of Roaring Roadsters in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1622,
+      "placements_sha256": "1e145114ffd0ad9fc8955a270138de85b5c6d90130ad82ece77b127cfc9bd146"
+    },
+    {
+      "prompt": "For the Roaring Roadsters, change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1622,
+      "placements_sha256": "a1fca2094205958886aa8cf29fbf4850a1d7877db8fa1746926a671aa041756a"
+    },
+    {
+      "prompt": "Give Roaring Roadsters a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
+      "result_parts": 1622,
+      "placements_sha256": "d52c66b03bf056941b60da57170774ed500d2b314b91d800fc8abb0839151b1b"
+    },
+    {
+      "prompt": "Build the Roaring Roadsters with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
+      "result_parts": 1624,
+      "placements_sha256": "2b40bb23e5c61e31f3b4f804253ea9cefbffdf724cfecfa40215974503a018ca"
+    }
+  ]
+}
