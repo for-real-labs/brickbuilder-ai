@@ -249,6 +249,26 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_gallardo_coupe_keeps_the_yellow_bodywork_and_black_windscreen():
+    source = load_vehicle(find_vehicle("Lamborghini Gallardo LP 560-4", None))
+    assert source.example.set_id == "8169-1-brickwith"
+    assert "Magnus Forsberg" in source.credit
+
+    def positions(section, part, color):
+        return {row.position for row in source.rows
+                if (row.module, row.part, row.color) == (section, part, color)}
+
+    assert len(positions("hood", "69729", 14)) == 4
+    assert {x for x, _, _ in positions("front fender", "61678", 14)} == {-130, -110, -90, 90, 110, 130}
+    assert {x for x, _, _ in positions("rear fender", "16577", 14)} == {-130, 130}
+    assert {x for x, _, _ in positions("windscreen", "3937", 0)} == {-100, 100}
+    assert len(positions("windscreen", "4162", 0)) == 1
+    assert {x for x, _, _ in positions("roof edge", "61678", 0)} == {-70, 70}
+    mirrors = positions("mirror", "50950", 14)
+    left, right = sorted(x for x, _, _ in mirrors)
+    assert left < -140 and right > 140
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 

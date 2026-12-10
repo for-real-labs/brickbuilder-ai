@@ -650,28 +650,28 @@
   "8169-1-brickwith": [
     {
       "prompt": "Paint the black bodywork on the Lamborghini Gallardo LP 560-4 green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 622,
-      "placements_sha256": "4c44c69c821c80d3862da74111d239b69bdbe83429125e4f5b990943842e6c74"
+      "result_parts": 695,
+      "placements_sha256": "ad518a4df0ea596610f1041d00085f6617a4eca93fca7ccc165c1a4664581254"
     },
     {
       "prompt": "Repaint the black livery of Lamborghini Gallardo LP 560-4 in red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 622,
-      "placements_sha256": "fedc1e05564c55c33265a913e4417604349a0900aaf47f2c41694d1046445752"
+      "result_parts": 695,
+      "placements_sha256": "39e43ae1c81a3c9926a1d36c249c2e1260a0a387bb7a7ce986d9b176bd8a9628"
     },
     {
       "prompt": "For the Lamborghini Gallardo LP 560-4, change the black body panels to yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 622,
-      "placements_sha256": "dbbaf00ce08b5c8af9b8e1a79e46b8b807d4cac434be86c59a651898b4090652"
+      "result_parts": 695,
+      "placements_sha256": "5f09b37300291530b4ade870849cc3dc8d4babc7eb3961ff608f46bbd8647172"
     },
     {
       "prompt": "Give Lamborghini Gallardo LP 560-4 a white paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 622,
-      "placements_sha256": "b3f6b102fdbdf46e053a74fb77453bd2d32198a740146d4bfdc4ac315d5f2b8b"
+      "result_parts": 695,
+      "placements_sha256": "8c4cf2b8f010a5e8b1ae33b7b6d7908509687163d05aade4e10940ddd8bcd4ec"
     },
     {
       "prompt": "Build a Lamborghini Gallardo LP 560-4 variation and recolor its black bodywork tan. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 622,
-      "placements_sha256": "9cbe4af283ead93a53651384aa200c8be3486bd21f8879e9301fad789686dcfe"
+      "result_parts": 695,
+      "placements_sha256": "28d1a80c90c0e202fd5a658db5a2fb7f0b2836e9929a6ccf9412945452b0e75e"
     }
   ],
   "8156-1-brickwith": [
