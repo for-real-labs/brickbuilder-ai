@@ -229,15 +229,15 @@
     ]
   },
   "8156-1-brickwith": {
-    "sha256": "31aa56754a3c47e5cbcdb4a31288287235fde9d2e2f6559a05ea5d8ce7276d9c",
+    "sha256": "b9bcabfea53a0d707bc237a571f3d5363a61e4e9a0dc4b579977bace6e715460",
     "options": [
       {
         "kind": "vented intake",
-        "support": 1182,
+        "support": 612,
         "stud": [
           -10.0,
           0.0,
-          -10.0
+          0.0
         ],
         "yaw": 0
       }

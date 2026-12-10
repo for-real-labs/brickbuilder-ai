@@ -677,28 +677,28 @@
   "8156-1-brickwith": [
     {
       "prompt": "Paint the dark bluish gray bodywork on the Ferrari FXX 1:17 black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1205,
-      "placements_sha256": "a98db9f4eff57e31e28c240daac27b584a993a78253d6f8973ca4fd20e6283ec"
+      "result_parts": 640,
+      "placements_sha256": "629cbf498adeec024b49981e1ea0df82840527b868a3f18c20d629df5af436a9"
     },
     {
       "prompt": "Repaint the dark bluish gray livery of Ferrari FXX 1:17 in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1205,
-      "placements_sha256": "7b92e50157c6e65b6a6f66db8f5c2f92892cb858af520372198df8c286bbd06d"
+      "result_parts": 640,
+      "placements_sha256": "ecdea64fdc23a87522ae1f3c8ae83772ea586bcbfb0b1bd1b6c0323c6d089d12"
     },
     {
       "prompt": "For the Ferrari FXX 1:17, change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1205,
-      "placements_sha256": "e2ba3332d1d837bfca1f17153e029d77faba8ddcb655841987b8184b61a182ad"
+      "result_parts": 640,
+      "placements_sha256": "f27c9fd515b212f913bd3dc0841cb50d1f180336c437dfb5aee2da52bfe327df"
     },
     {
       "prompt": "Give Ferrari FXX 1:17 a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1205,
-      "placements_sha256": "88ea0bb90611988c40c95ba51c076e24eb49f018d3151dbf51de983e00aebe36"
+      "result_parts": 640,
+      "placements_sha256": "83ec48693e8464c1151c99751b57396f910299b02298c509081de5b1ac433381"
     },
     {
       "prompt": "Build the Ferrari FXX 1:17 with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 1207,
-      "placements_sha256": "a7c1f6e24cdd7c8550154396e37a99f3bcacc744dfc36f12cde39d4a75eb8b45"
+      "result_parts": 642,
+      "placements_sha256": "1be8b012b8161acec187ec5a74b0c4fb20e10cd4abea77b052b25613a0623ee3"
     }
   ],
   "8159-1-brickwith": [

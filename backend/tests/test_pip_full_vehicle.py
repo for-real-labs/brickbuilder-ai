@@ -233,6 +233,27 @@ def test_catalog_name_chooses_the_requested_edition(query, set_id):
     assert find_vehicle(query, None).set_id == set_id + "-brickwith"
 
 
+def test_ferrari_fxx_has_curved_bodywork_over_all_four_wheels():
+    source = load_vehicle(find_vehicle("Ferrari FXX 1:17", None))
+    tyres = [row.position for row in source.rows if row.part == "44309"]
+    assert len(tyres) == 4
+    front_axle = min(z for _, _, z in tyres)
+    for x, y, z in tyres:
+        side = 1 if x > 0 else -1
+        if z == front_axle:
+            # Three side-by-side curves descend toward each headlight.
+            offsets = {
+                side * (row.position[0] - x) for row in source.rows
+                if row.part == "42022" and row.color == 4 and row.matrix[8] == 1
+                and row.position[2] == z + 20 and row.position[1] < y and row.position[0] * side > 0
+            }
+            assert offsets == {-30, -10, 10}
+        else:
+            assert any(row.part == "16577" and row.color == 4
+                       and row.position[0] == x + side * 10 and row.position[2] == z
+                       and row.position[1] < y and abs(row.matrix[6]) == 1 for row in source.rows)
+
+
 def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
     from src.utils.supplier_catalog import get_supplier_catalog
 
