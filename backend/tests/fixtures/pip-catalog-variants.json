@@ -164,28 +164,28 @@
   "5563-1-brickwith": [
     {
       "prompt": "Paint the white bodywork on the Racing Truck (Model Team) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 745,
-      "placements_sha256": "e11ef10c6ebaa9af22cfc5f1739553a273ce45f0da769ba1b9b164a421ea1933"
+      "result_parts": 763,
+      "placements_sha256": "5115328107aa2e0ebb2208e42b17b88a68f3c109e96238213db9d0dd7751fb64"
     },
     {
       "prompt": "Repaint the white livery of Racing Truck (Model Team) in tan. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 745,
-      "placements_sha256": "ead5732d05b0c709dfd6e37dfec94d65d122d473ec2b5f4c25640a5e69a4d6d5"
+      "result_parts": 763,
+      "placements_sha256": "fc155f10e7edc4e86ab7bcd16a64260c04ca2202ad586da1646f659e4a676ad4"
     },
     {
       "prompt": "For the Racing Truck (Model Team), change the white body panels to light bluish gray. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 745,
-      "placements_sha256": "498780b73cdea42b0992319b96ecaca3321775454e3dfb9ab1988f1f9f8af940"
+      "result_parts": 763,
+      "placements_sha256": "e580244b4641ddbb1c238bd27d9af66068ff808b1e97d2e42a3fd45e275cb007"
     },
     {
       "prompt": "Give Racing Truck (Model Team) a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 745,
-      "placements_sha256": "8a2b22d52e4ba3468e2129ac64ed50dbe07c3575c3776d79d408e3f5a7cefa55"
+      "result_parts": 763,
+      "placements_sha256": "7a1d73c117497b3c9c7813a11a32793f6dcfd1d8cad6a0dd4796481cab8060d3"
     },
     {
       "prompt": "Build the Racing Truck (Model Team) with a raised race wing on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 748,
-      "placements_sha256": "94534d33eafe52111a7cb88ce4ed877c55aa738fbfa46d2424844ac29d8312e4"
+      "result_parts": 766,
+      "placements_sha256": "3b33f8d9aae7efedae7bcfe2317ebe47f79d74c3e9ee9198efe7dc735a7152ef"
     }
   ],
   "2556-1-brickwith": [

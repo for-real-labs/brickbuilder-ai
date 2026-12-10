@@ -350,11 +350,11 @@
     ]
   },
   "5563-1-brickwith": {
-    "sha256": "8acc11b6e982460687e1b0310fb8356c82bee2feffeade11dc262c6f0eb45515",
+    "sha256": "27606174b7c1830539fb00268a7c7d0df7b07129e0511bf2072d180cf1aa0f1e",
     "options": [
       {
         "kind": "race wing",
-        "support": 713,
+        "support": 731,
         "stud": [
           0.0,
           0.0,
