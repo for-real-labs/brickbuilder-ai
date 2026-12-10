@@ -380,28 +380,28 @@
   "30192-1-brickwith": [
     {
       "prompt": "Paint the white bodywork on the F40 (Racers) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 35,
-      "placements_sha256": "674ba628132046527d2e6ad22b223f551968cac4926ff936b00b3af043714d13"
+      "result_parts": 48,
+      "placements_sha256": "c8b8773c42c82d30d807c8f7ee34e288699699fc96e5f11497546ac7f6557b6b"
     },
     {
       "prompt": "Repaint the white livery of F40 (Racers) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 35,
-      "placements_sha256": "0f5fcbb43b29c6f5a03b47b1a6512c13af1cf4a416f2797d1cbea8e4ee52bae7"
+      "result_parts": 48,
+      "placements_sha256": "bc3ee62527306560be8d51f2aae2f19285ecc43d6237908595399ce9eae99ab8"
     },
     {
       "prompt": "For the F40 (Racers), change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 35,
-      "placements_sha256": "4141f0f5af3087b469143e2b278c1221978b996f7ea5d55c966266acaa73be4a"
+      "result_parts": 48,
+      "placements_sha256": "9ec91cae1e73a7b81be0e2817bbca61e034d59a938ddb11c5758861333ed9d00"
     },
     {
       "prompt": "Give F40 (Racers) a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 35,
-      "placements_sha256": "03c60508c252737cd96a3450b3c2f2e0c91c6a4c2fa383c961a2f7e74936f7c6"
+      "result_parts": 48,
+      "placements_sha256": "cc1162a5d144044e9c249643d94cca48c828ebeff94cf9ed3916176a78bbec0a"
     },
     {
       "prompt": "Build the F40 (Racers) with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 37,
-      "placements_sha256": "da31aed40e2360610fe31d55c205b75f101f4e559d8e1dc69bd1f815aae99856"
+      "result_parts": 50,
+      "placements_sha256": "6b7de842c4416f07e72d696897a9e2ab8f1ab4c08c03b30ed873abdddd58cc44"
     }
   ],
   "30194-1-brickwith": [

@@ -233,6 +233,21 @@ def test_catalog_name_chooses_the_requested_edition(query, set_id):
     assert find_vehicle(query, None).set_id == set_id + "-brickwith"
 
 
+def test_racers_f40_keeps_the_omr_nose_sills_and_rear_deck():
+    source = load_vehicle(find_vehicle("F40 (Racers)", None))
+    positions = defaultdict(set)
+    for row in source.rows:
+        positions[row.part, row.color].add(row.position)
+
+    # Visible landmarks from Massimo Maso's 30192-1 at their original LDraw coordinates.
+    assert positions["98835", 15] == {(0, -24, -50)}
+    assert positions["3069b", 4] == {(-30, -16, 20), (30, -16, 20)}
+    assert positions["3023b", 14] == {(-30, -8, 20), (30, -8, 20)}
+    assert positions["61409b", 0] == {(-10, -32, 60), (10, -32, 60)}
+    assert positions["4073", 36] == {(-30, -22, 100), (30, -22, 100)}
+    assert positions["2431", 15] == {(0, -60, 90)}
+
+
 def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
     from src.utils.supplier_catalog import get_supplier_catalog
 
