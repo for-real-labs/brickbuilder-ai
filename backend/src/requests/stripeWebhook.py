@@ -20,6 +20,7 @@ from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
 from ..utils.order_email import order_email_content
+from ..utils.purchase_email import PurchaseConfirmationError
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,13 @@ async def stripe_webhook(request: Request, auth_info: dict):
 
         try:
             billing_event = await handle_billing_event(event)
+        except PurchaseConfirmationError:
+            if event.get('livemode'):
+                await owner_alerts.report('Purchase confirmation email failed',
+                    f'Stripe purchase {event.data.object.id} was applied, but its confirmation email '
+                    f'could not be recorded. See https://dashboard.stripe.com/events/{event.id}',
+                    f'billing-confirmation/{event.id}')
+            raise
         except Exception as exc:
             if event.get('livemode') and event.type in (
                 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid'

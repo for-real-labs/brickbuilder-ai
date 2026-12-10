@@ -9,6 +9,7 @@ import stripe
 
 from src.requests import stripeWebhook as webhook
 from src.utils.instruction_links import instruction_key_hash
+from src.utils.purchase_email import PurchaseConfirmationError
 
 
 class EmailLinks(HTMLParser):
@@ -20,6 +21,33 @@ class EmailLinks(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == 'a':
             self.links.append(dict(attrs).get('href'))
+
+
+@pytest.mark.parametrize('error, alert', [
+    (PurchaseConfirmationError('delivery failed'), 'Purchase confirmation email failed'),
+    (RuntimeError('could not apply purchase'), 'Purchase processing failed'),
+])
+def test_webhook_distinguishes_confirmation_failures_from_billing_failures(monkeypatch, error, alert):
+    from fastapi import HTTPException
+
+    event = stripe.StripeObject.construct_from({
+        'id': 'evt_1', 'type': 'invoice.paid', 'livemode': True, 'data': {'object': {'id': 'in_1'}},
+    }, None)
+    monkeypatch.setattr(webhook.stripe_accounts, 'verify_webhook',
+                        Mock(return_value=(webhook.stripe_accounts.ATLAS, event)))
+    monkeypatch.setattr(webhook, 'track_api_call', Mock())
+    monkeypatch.setattr(webhook, 'track_error', Mock())
+    monkeypatch.setattr(webhook, 'handle_billing_event', AsyncMock(side_effect=error))
+    report = AsyncMock()
+    monkeypatch.setattr(webhook.owner_alerts, 'report', report)
+    request = SimpleNamespace(body=AsyncMock(return_value=b'{}'), headers={})
+
+    with pytest.raises(HTTPException) as response:
+        asyncio.run(webhook.stripe_webhook(request, {}))
+
+    assert response.value.status_code == 500  # Stripe can retry the webhook.
+    report.assert_awaited_once()
+    assert report.await_args.args[0] == alert
 
 
 @pytest.fixture(autouse=True)

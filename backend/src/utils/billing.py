@@ -575,10 +575,9 @@ async def handle_billing_event(event):
     if event.type in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and obj.get("mode") == "subscription":
         subscription_id = object_id(obj.get("subscription"))
         if subscription_id:
-            receipt = await sync_subscription(subscription_id)
-            if isinstance(receipt, dict):
-                from .purchase_email import send_plan_confirmation
-                await send_plan_confirmation(receipt)
+            # The paid invoice sends the confirmation. Checkout can finish
+            # concurrently and only needs to synchronize the subscription.
+            await sync_subscription(subscription_id)
         return True
     return False
 
