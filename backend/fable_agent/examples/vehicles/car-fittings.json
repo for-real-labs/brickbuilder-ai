@@ -198,17 +198,18 @@
     ]
   },
   "10248-1-brickwith": {
-    "sha256": "9db1c90e20a71db666b563f7beee514618bcb7b40b8f6c0a5a35b85e8a1c138d",
+    "sha256": "af99a2c0a4b316815452e456b0478befff34fb6fa1d48407695c13ba5f9f0d0e",
     "options": [
       {
         "kind": "vented intake",
-        "support": 1476,
+        "support": 1047,
         "stud": [
           -10.0,
           0.0,
-          -30.0
+          0.0
         ],
-        "yaw": 0
+        "yaw": 0,
+        "adapter": "3460"
       }
     ]
   },

@@ -233,6 +233,17 @@ def test_catalog_name_chooses_the_requested_edition(query, set_id):
     assert find_vehicle(query, None).set_id == set_id + "-brickwith"
 
 
+def test_creator_f40_keeps_the_sloped_nose_and_both_outer_fenders():
+    source = load_vehicle(find_vehicle("Ferrari F40 set 10248-1", None))
+    curves = [p for p in source.rows if p.module == "front" and p.part == "61678" and p.color == 4]
+    front_axle = max(p.position[0] for p in source.rows if p.part == "44309")
+    nose = [p for p in curves if p.position[0] > front_axle + 100]
+    assert sorted(p.position[2] for p in nose) == list(range(-90, 91, 20))
+    assert all(p.matrix[3] == 0 and p.matrix[5] < -0.2 for p in nose)
+    fenders = [p for p in curves if p.position[0] == front_axle + 20]
+    assert {p.position[2] for p in fenders} == {-150, -130, -110, -90, 90, 110, 130, 150}
+
+
 def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
     from src.utils.supplier_catalog import get_supplier_catalog
 

@@ -29,28 +29,28 @@
   "10248-1-brickwith": [
     {
       "prompt": "Paint the dark bluish gray bodywork on the Ferrari F40 (Creator Expert) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1478,
-      "placements_sha256": "eb22c2a12c996520227d648dd9e056517493737b5d0ad1f9cf13632169e35c74"
+      "result_parts": 1059,
+      "placements_sha256": "79c466094b3272f1d4f0d5b2783e338bef0e427d97b63a77192602c2b3f4c044"
     },
     {
       "prompt": "Repaint the dark bluish gray livery of Ferrari F40 (Creator Expert) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1478,
-      "placements_sha256": "b5d9e5de46772f8d672f2bcae9ac29e5fd478702c143c8fa716bc19d0bbd83e3"
+      "result_parts": 1059,
+      "placements_sha256": "6386aac81587fb9cfd7eadb33f89b314a1030bf4a83efcda3f573707add5ff65"
     },
     {
       "prompt": "For the Ferrari F40 (Creator Expert), change the dark bluish gray body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1478,
-      "placements_sha256": "891f94262a391338ef97f311e829c7e147729454b9e47cc50785c361400202c7"
+      "result_parts": 1059,
+      "placements_sha256": "af18a82dedfc7af949c6794106afd9041c0474cc44c9a6b243d4154d0bcce6a5"
     },
     {
       "prompt": "Give Ferrari F40 (Creator Expert) a red paint scheme on its dark bluish gray brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1478,
-      "placements_sha256": "3e78c807599b241e68d590733a47ec921222524810b95d94814e857ce84d15b5"
+      "result_parts": 1059,
+      "placements_sha256": "6bc5e6d25952cef807531915eec73a88d20384a0140ee01fa4c47ee95170df42"
     },
     {
       "prompt": "Build the Ferrari F40 (Creator Expert) with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 1480,
-      "placements_sha256": "6dd84f08f00435436662c4faa4e483788e995b30ddeb22f9050373bb89653c8d"
+      "result_parts": 1061,
+      "placements_sha256": "967a8aa813cbbef913df7b756d63fc4a8b9a0c6fd8b6b10e7d81256aafbd9c22"
     }
   ],
   "10242-1-brickwith": [
