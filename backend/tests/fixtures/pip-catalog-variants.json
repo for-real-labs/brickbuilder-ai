@@ -137,28 +137,28 @@
   "10220-1-brickwith": [
     {
       "prompt": "Paint the white bodywork on the Volkswagen T1 Camper Van black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1216,
-      "placements_sha256": "8d04c5a36e7fc15be3ec6624c4e6f3f6d6674435c7a60e58f13c21063bfc61a4"
+      "result_parts": 1298,
+      "placements_sha256": "879098958b78cc06710675f1952d551e3106cbc705b8c0a3ba5dac47d5577e67"
     },
     {
       "prompt": "Repaint the white livery of Volkswagen T1 Camper Van in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1216,
-      "placements_sha256": "594eb26aa3f6cbe693f1e4bdaed44779bb178c7a3b2b5a54474bbca8efc9636c"
+      "result_parts": 1298,
+      "placements_sha256": "931690baff7c369a883a655b111d1f81af8bc21a65054d93f4c549ecc6a2fda2"
     },
     {
       "prompt": "For the Volkswagen T1 Camper Van, change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1216,
-      "placements_sha256": "b3f33d5598b9a17ba10effcdceab6c3e752a5e48b1fbe61a9b2478601f0f520c"
+      "result_parts": 1298,
+      "placements_sha256": "182e3ace3dda2f87ba3ed8bd91aaf51cfce21b27b30108e12b6c057912c0a179"
     },
     {
       "prompt": "Give Volkswagen T1 Camper Van a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 1216,
-      "placements_sha256": "bf19d05b1d52863d9001d9a1ea1c2b9adacf79575618e5ce4d76391199fff2cf"
+      "result_parts": 1298,
+      "placements_sha256": "963c1f4881cb687bc497a84bf394729c322e80d4b2cdf318a7cdd09dee4cdaa4"
     },
     {
       "prompt": "Build the Volkswagen T1 Camper Van with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 1218,
-      "placements_sha256": "93b1f09b7be3cfa6cfc6d297179ecd008d5fee825d76dcf4b2c21aaebf692c47"
+      "result_parts": 1300,
+      "placements_sha256": "4add0eff24a9a934d3d113859cb5d5ec8f49a8935587a0da4df0690230505c8b"
     }
   ],
   "5563-1-brickwith": [

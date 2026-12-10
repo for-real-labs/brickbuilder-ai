@@ -100,6 +100,25 @@ def test_replay_saved_experiment_from_full_nested_donor(monkeypatch):
         k[:3] for k in physical_rows(packed).elements())
 
 
+def test_registered_t1_camper_has_closed_roof_and_matching_door_mirrors():
+    source = load_vehicle(find_vehicle("Volkswagen T1 Camper Van", None))
+    placements = {(p.part, p.color, p.position) for p in source.rows}
+    for x in (-20, 20):
+        for z in (-540, -500, -460):
+            assert ("44126", 15, (x, -280, z)) in placements
+    for z in (-360, -320, -280):
+        assert ("87079", 15, (0, -320, z)) in placements
+
+    mirrors = [p for p in source.rows if p.part == "4740" and p.color == 71 and p.position[2] < -550]
+    assert len(mirrors) == 2
+    for mirror in mirrors:
+        side = np.sign(mirror.position[0])
+        assert ("88072", 15, (side * 130, -168, -580)) in placements
+        np.testing.assert_allclose(mirror.position, (side * 164.32, -179, -564.80), atol=.01)
+        normal = np.reshape(mirror.matrix, (3, 3))[:, 1]
+        np.testing.assert_allclose(normal, (-side * .5, 0, .866), atol=.001)
+
+
 def test_lookup_and_actual_source_honor_request_and_limits():
     assert all(find_vehicle(prompt, None) == MUSTANG for prompt in PROMPTS)
     assert MUSTANG.catalog == "Brickwith"
