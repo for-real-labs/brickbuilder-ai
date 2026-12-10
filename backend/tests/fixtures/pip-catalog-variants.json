@@ -785,28 +785,28 @@
   "5767-1-brickwith": [
     {
       "prompt": "Paint the yellow bodywork on the Cool Cruiser black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 492,
-      "placements_sha256": "1e6578ff590f1a97ec01e2903777f8767a1d0728a332d66c28897b445d1d48b5"
+      "result_parts": 556,
+      "placements_sha256": "3f4af6432b9d82fed3cbae6c4f9d22d9bd4478ec8fe8da935ddf194327aed6e2"
     },
     {
       "prompt": "Repaint the yellow livery of Cool Cruiser in red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 492,
-      "placements_sha256": "3916f0ea0388ae6a636c325383f010ae32ed1109b51dc0d14c2d5a9ce6f941d5"
+      "result_parts": 556,
+      "placements_sha256": "c940e100b05944798fdb33b006c355069f767d5e910da2d1288e7c02bd9fffdf"
     },
     {
       "prompt": "For the Cool Cruiser, change the yellow body panels to white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 492,
-      "placements_sha256": "4c29e5e99c411213dff8cb4b162c88546493efa8ea3ff5c31ce0cda74c3de75b"
+      "result_parts": 556,
+      "placements_sha256": "4175099efb79bdece088514cb89b469e190fabb3f062ccd2ed1e2c3a8124d0dd"
     },
     {
       "prompt": "Give Cool Cruiser a lime paint scheme on its yellow brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 492,
-      "placements_sha256": "2158c6f086dc73b968628f8cc2189440a6526955f562ad48eaa1f945e619a074"
+      "result_parts": 556,
+      "placements_sha256": "2ac6470fb4c1f2385b355d24140c940b81fd4cbda834aaaa2da867c5c808b066"
     },
     {
       "prompt": "Build the Cool Cruiser with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 494,
-      "placements_sha256": "00dac29d593b148d1eb51475214a4a32dc410b2ab2fa739604c095084a76b949"
+      "result_parts": 558,
+      "placements_sha256": "7c7b3e00ed0015df7cc1f5f6915ecbf723e31af0af6f042f26964be38724c5eb"
     }
   ],
   "5867-1-brickwith": [

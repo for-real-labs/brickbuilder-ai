@@ -249,6 +249,28 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_cool_cruiser_retains_omr_hood_profile_seat_backs_and_windscreen():
+    car = load_vehicle(find_vehicle("Cool Cruiser", None))
+    hood = [p for p in car.rows if p.module == "engine hood" and p.part == "61678"]
+    assert sorted(p.position for p in hood) == [(-280, -104, z) for z in range(-50, 51, 20)]
+    assert all(p.color == 14 and p.matrix[2] == 1 for p in hood)
+
+    # The reclined blue seat tops and the raked screen lie within 2 LDU of their OMR poses.
+    seat_tops = [p for p in car.rows if p.module == "front seat" and p.part == "3069b"]
+    seat_tops.sort(key=lambda p: p.position[2])
+    np.testing.assert_allclose([p.position for p in seat_tops], [(5, -110, -60), (5, -110, 60)], atol=2)
+    assert all(p.color == 1 for p in seat_tops)
+    rear_stripes = sorted((p.position[2], p.color) for p in car.rows
+                         if p.module == "rear seat" and p.part == "50950")
+    assert rear_stripes == [(-70, 1), (-50, 15), (-30, 1), (30, 1), (50, 15), (70, 1)]
+
+    screen = [p for p in car.rows if p.module == "windscreen"]
+    assert sorted(p.position[2] for p in screen if p.part == "60478") == [-110, 110]
+    rail, = [p for p in screen if p.part == "3460"]
+    np.testing.assert_allclose(rail.position, (-83, -172, 0), atol=2)
+    assert rail.color == 0
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
