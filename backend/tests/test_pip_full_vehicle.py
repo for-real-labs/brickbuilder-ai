@@ -256,6 +256,9 @@ def test_crawler_retains_raised_striped_panels_and_original_fender_positions():
     arches = {p.position for p in source.rows if p.part == "32348"}
     assert arches == {(x, -294, z) for x in (-190, 170) for z in (-320, 320)}
 
+    upper_doors = {p.position for p in source.rows if p.module == "doors" and p.part == "11954"}
+    assert upper_doors == {(-170, -326, 20), (150, -326, 20)}
+
     for section in ("hood", "roof", "rear deck"):
         panels = [p for p in source.rows if p.module == section and p.part == "15458"]
         stripes = [p for p in source.rows if p.module == section and p.part == "32525" and p.color == 15]

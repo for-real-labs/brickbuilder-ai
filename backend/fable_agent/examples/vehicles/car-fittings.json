@@ -16,11 +16,11 @@
     ]
   },
   "41999-1-brickwith": {
-    "sha256": "b8bab3ef9298eb4d7d71b231b9c2e9ef6fa12f69349cc88a8ba408aefce6c7c0",
+    "sha256": "7da9f97885163122924fa764ea98482a2ba18e06e88355c32c6eb7b503967575",
     "options": [
       {
         "kind": "vented intake",
-        "support": 539,
+        "support": 579,
         "stud": [
           -30,
           0,

@@ -272,28 +272,28 @@
   "41999-1-brickwith": [
     {
       "prompt": "Paint the black bodywork on the 4 x 4 Crawler Exclusive Edition blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 602,
-      "placements_sha256": "17a7dfa7285b2c09893377f3b4f07a98d9e9ffe64ff09aaa244b4f568140327b"
+      "result_parts": 616,
+      "placements_sha256": "df1f5db1ad0f7315dd007c4858f3a7e6f662d635f5b124733a845fa8c1729c96"
     },
     {
       "prompt": "Repaint the black livery of 4 x 4 Crawler Exclusive Edition in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 602,
-      "placements_sha256": "f21325e6ec306342310d50dce0df3d57032e99dae9950e035a3d37d3e62c8b05"
+      "result_parts": 616,
+      "placements_sha256": "51e70706dedafb7bf261f68aa6e0603f10b0d8d709c3c3ef5ad1d290db4d5e0a"
     },
     {
       "prompt": "For the 4 x 4 Crawler Exclusive Edition, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 602,
-      "placements_sha256": "f543f2aa8bbc0abacf1379ebcbf951d69646ed992324992cf35a6e99fcebc173"
+      "result_parts": 616,
+      "placements_sha256": "20ce1bdae1ddbf3b396589ef8595427774fd52bbed429af3a0b23a9b16114ed7"
     },
     {
       "prompt": "Give 4 x 4 Crawler Exclusive Edition a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 602,
-      "placements_sha256": "f026d80a973cbfe1251797e0f64bd46f6b97646ee94eeb4a608aceee7e2329fa"
+      "result_parts": 616,
+      "placements_sha256": "ba2a9446fc9a77f240d53c466c3978141457c6dd48126492c00b3892b996b855"
     },
     {
       "prompt": "Build the 4 x 4 Crawler Exclusive Edition with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 604,
-      "placements_sha256": "dff01e9dd5a6ba92c7696774ac1683144c40146d15078205dbd67364efbc4741"
+      "result_parts": 618,
+      "placements_sha256": "fa1e35ae7109c15afc41cb15f93ac8a2e17df6c98af6cfa3b12d8b999d53a443"
     }
   ],
   "9390-1-brickwith": [
