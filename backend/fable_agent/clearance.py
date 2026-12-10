@@ -15,6 +15,7 @@ from scipy.spatial import ConvexHull, QhullError
 
 from .ldraw import LDrawError
 from .surface_columns import clipped_columns, ordered_surfaces
+from .vehicle import _bore_radius
 
 MAX_TRIANGLES = 12_000
 MAX_CUTS = 28
@@ -260,7 +261,37 @@ class SurfaceClearance:
         _, fixed_high = clipped_columns(np.ascontiguousarray(fixed[:, :, (0, 2, 1)]), *cuts)
         return bool(np.all(fixed_high <= moving_low))
 
+    def _inside_mudguard_opening(self, guard, other):
+        # 18974's wheel opening faces local -Z, around (0, 42). Convex caps
+        # across seams in its curved lip can close part of that opening.
+        # Bound all of the other part in a cylinder open to the exterior.
+        guard_mesh = self._bounds(guard.part)
+        other_mesh = self._bounds(other.part)
+        if guard_mesh is None or other_mesh is None:
+            return False
+        frame = np.reshape(guard.matrix, (3, 3))
+        turn = np.reshape(other.matrix, (3, 3))
+        offset = np.subtract(other.position, guard.position)
+        points = (other_mesh[0] @ turn.T + offset) @ frame - (0, 42, 0)
+        back = points[..., 2].max()
+        if back >= 0:  # behind the wheel opening, use the full solid-envelope check
+            return False
+        faces, low, _ = guard_mesh
+        # Include entire triangles straddling the inner sidewall plane.
+        outward = faces[low[:, 2] <= back + SEAM_PRECISION]
+        if not len(outward):
+            return True
+        opening = _bore_radius(outward - (0, 42, 0), 2)
+        return np.linalg.norm(points[..., :2], axis=2).max() + SEAM_PRECISION < opening
+
     def separates(self, first, second):
+        guard, other = (first, second) if first.part == "18974" else (second, first)
+        if guard.part == "18974":
+            try:
+                if self._inside_mudguard_opening(guard, other):
+                    return True
+            except (LDrawError, OSError):
+                return False
         delta = np.subtract(second.position, first.position)
         for precision, allow_seats in ((SEAM_PRECISION, False), (1e-7, False), (SEAM_PRECISION, True)):
             try:
