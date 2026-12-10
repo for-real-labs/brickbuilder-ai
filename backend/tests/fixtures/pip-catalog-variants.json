@@ -2,28 +2,28 @@
   "42000-1-brickwith": [
     {
       "prompt": "Paint the white bodywork on the Grand Prix Racer black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 2488,
-      "placements_sha256": "5f15159a7ae5ab6710b46f0a4bda3c6433748b51275e36227105f3772d8aa6f0"
+      "result_parts": 911,
+      "placements_sha256": "ab04922bc073b7633639ec6a90a6cc8782cf55d3d319792f3026f3c5cc8ad43f"
     },
     {
       "prompt": "Repaint the white livery of Grand Prix Racer in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 2488,
-      "placements_sha256": "23387e07e3adbc26f35e9dca760ebccbd6ca5ddd272a74c834bf2fcd74c970cd"
+      "result_parts": 911,
+      "placements_sha256": "f0134f9eb066d31c71b660da5c0511d4c95fef6133274630fbd969ddb38d252d"
     },
     {
       "prompt": "For the Grand Prix Racer, change the white body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 2488,
-      "placements_sha256": "3151dc5aef4d6015d2255c587e43c334544d9b4e340fe7a19e3b49a2d2e1ae0a"
+      "result_parts": 911,
+      "placements_sha256": "bf756a2e4fd10066d370086b0ac220fae5966ecf66dd62d144f25d1ae4504436"
     },
     {
       "prompt": "Give Grand Prix Racer a red paint scheme on its white brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 2488,
-      "placements_sha256": "712393a2f9fea5ca4373b2c13dc37f5c3cda9bbbaf34def998d1a20760f77fab"
+      "result_parts": 911,
+      "placements_sha256": "3e55df727e91f0559708eb08cee464c2fbcc822c1a3cd026d3b6d100496f6c08"
     },
     {
       "prompt": "Build the Grand Prix Racer with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 2490,
-      "placements_sha256": "efd4cbbd9720144fcb7e18d6f71c4e05f83367546116e06aec03964fda0311f1"
+      "result_parts": 913,
+      "placements_sha256": "e54ce909adcede3d3a849404e1a1dee90e7c82d3b6e2aa7a51e1bfacfd8cae39"
     }
   ],
   "10248-1-brickwith": [

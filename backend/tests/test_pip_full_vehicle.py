@@ -249,6 +249,22 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_grand_prix_racer_keeps_wing_fairings_intake_and_open_wheel_layout():
+    source = load_vehicle(find_vehicle("Grand Prix Racer", None))
+    placements = {(p.part, p.color, p.position) for p in source.rows}
+    # Stocked OMR landmarks from the front wing, sloping nose and rear wing.
+    assert {
+        ("11947", 4, (-140, 0, -560)),
+        ("11946", 4, (140, 0, -560)),
+        ("64393", 15, (-10, -136.184, -439.632)),
+        ("64680", 15, (160, -240, 720)),
+    } <= placements
+    assert ("14769", 0, (0, -250, 198)) in placements  # Round black intake above the cockpit.
+    assert {p.position for p in source.rows if p.part == "44771"} == {
+        (x, -60, z) for x in (-270, 270) for z in (-280, 640)
+    }
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
