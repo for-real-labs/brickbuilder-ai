@@ -251,6 +251,7 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
 
 def test_cool_cruiser_retains_omr_hood_profile_seat_backs_and_windscreen():
     car = load_vehicle(find_vehicle("Cool Cruiser", None))
+    assert car.credit.endswith("Takeshi Takahashi [RainbowDolphin]")
     hood = [p for p in car.rows if p.module == "engine hood" and p.part == "61678"]
     assert sorted(p.position for p in hood) == [(-280, -104, z) for z in range(-50, 51, 20)]
     assert all(p.color == 14 and p.matrix[2] == 1 for p in hood)
