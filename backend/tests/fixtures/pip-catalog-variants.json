@@ -191,28 +191,28 @@
   "2556-1-brickwith": [
     {
       "prompt": "Paint the red bodywork on the Ferrari Formula 1 Racing Car black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 897,
-      "placements_sha256": "df848f0ae51f250091c4bf8f26205ddecacf182ac00561187a87c677bcf6b7e2"
+      "result_parts": 512,
+      "placements_sha256": "8b6c9e14583049fe3fda4a44e7b6e40b059b0f08ac3e884a724cdc76cafa825d"
     },
     {
       "prompt": "Repaint the red livery of Ferrari Formula 1 Racing Car in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 897,
-      "placements_sha256": "a98b9aeb8144a6e6f753193d29287a65bed0f11bd87efff0c55b0677360f0b89"
+      "result_parts": 512,
+      "placements_sha256": "21f45b333f024902af463464f6da1cb6dbb53534a9987e09f6c1c3df67fb1fa8"
     },
     {
       "prompt": "For the Ferrari Formula 1 Racing Car, change the red body panels to yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 897,
-      "placements_sha256": "f5bcdc3b8af3eea103fdbf57c3bb8572fcbd1e85579a9ec9a4eed53895c3047b"
+      "result_parts": 512,
+      "placements_sha256": "61949a39d364f565d59a0c2242a8591fc67553e16faae88a9beb252d694c8558"
     },
     {
       "prompt": "Give Ferrari Formula 1 Racing Car a white paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 897,
-      "placements_sha256": "1ff1eb78b0df6d7d22596889bcd47c630e14db41bce8c224453a0cf6f3399def"
+      "result_parts": 512,
+      "placements_sha256": "9839e12e49665e899a53bf24644c19510e8c200cfc804085d81a86fc89819d20"
     },
     {
       "prompt": "Build the Ferrari Formula 1 Racing Car with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 899,
-      "placements_sha256": "acab536a7842cd51165a78a1c69d5339f8c1167044f8809e3ef55e567460c3b0"
+      "result_parts": 514,
+      "placements_sha256": "a3b8f8fd1d5e90df2c7219ade0d986f2d5c957ff5e7992d45d4c09694ac43ef8"
     }
   ],
   "75892-1-brickwith": [

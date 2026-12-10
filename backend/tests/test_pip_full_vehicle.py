@@ -249,6 +249,27 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_ferrari_f1_uses_white_road_wheels_and_preserves_the_omr_stance():
+    source = load_vehicle(find_vehicle("Ferrari Formula 1 Racing Car", None))
+    assert source.example.set_id == "2556-1-brickwith"
+    assert source.cc_by_4 and "Marc Giraudet [Mad_Marc]" in source.credit
+
+    # OMR 1877 uses the same 49.6 mm tyre at both axles, with a wider rear track.
+    # The stocked 49.5 mm road tyre and its matching rim share an axle and centre.
+    stations = {(x, -38, z) for z, half_track in ((-190, 159), (340, 179))
+                for x in (-half_track, half_track)}
+    tyres = {p.position: p.matrix for p in source.rows if p.part == "15413" and p.color == 0}
+    rims = {p.position: p.matrix for p in source.rows if p.part == "56145" and p.color == 15}
+    assert set(tyres) == stations and tyres == rims
+    assert all(abs(matrix[2]) == 1 for matrix in tyres.values())
+
+    # The curved flanks and sidepod openings distinguish this body from the tiled starter.
+    assert {p.position for p in source.rows if p.part == "87552" and p.color == 4} >= {
+        (x, -88, 40) for x in (-130, -110, 110, 130)
+    }
+    assert any(p.part == "48933" and p.color == 4 for p in source.rows)
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
