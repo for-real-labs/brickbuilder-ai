@@ -249,6 +249,34 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_taejo_hood_seats_on_both_nose_hinges_and_replays():
+    from fable_agent.app import Workbench
+    from fable_agent.instruction_replay import replay
+    from fable_agent.kit import Build, to_ldraw
+
+    source = load_vehicle(find_vehicle("Taejo Togokhan", None))
+    rows = source.rows
+    hood, = [i for i, p in enumerate(rows) if p.part == "52031"]
+    assert rows[hood].color == 4
+    # OMR 959, submodel 8159-2, in the registered car's coordinate frame.
+    np.testing.assert_allclose(rows[hood].position, (-270, -55.779, -237.816), atol=0.001)
+    np.testing.assert_allclose(rows[hood].matrix, (1, 0, 0, 0, .987688, -.156434, 0, .156434, .987688))
+
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
+    build = Build(rows)
+    report = bench.checker.check(build)
+    assert report.ok, report.errors
+    for x in (-290, -250):
+        base, = [i for i, p in enumerate(rows) if p.part == "3937" and p.position[0] == x]
+        top, = [i for i, p in enumerate(rows) if p.part == "3938" and p.position[0] == x]
+        assert tuple(sorted((base, top))) in report.vehicle_instruction_pairs
+        assert tuple(sorted((top, hood))) in report.vehicle_instruction_pairs
+
+    model = to_ldraw(build, source.example.title, report.plan)
+    assert replay(model, rows, report.plan.order, report.vehicle_instruction_pairs) == report.plan.step_count
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 

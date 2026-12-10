@@ -704,28 +704,28 @@
   "8159-1-brickwith": [
     {
       "prompt": "Paint the red bodywork on the Taejo Togokhan black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 110,
-      "placements_sha256": "c727b0ae14fc2dd6eb66f55e25793039a0fe4a55a222a658de7042263c2a6367"
+      "result_parts": 117,
+      "placements_sha256": "dcebc64387aacee7147f31f292073d693fd374907cbe1f19b6d9ed13a3566c0a"
     },
     {
       "prompt": "Repaint the red livery of Taejo Togokhan in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 110,
-      "placements_sha256": "42e5b8d61bb7750a641b5de015c59952dd316217ab1f4fab4bfe8a13391a7418"
+      "result_parts": 117,
+      "placements_sha256": "56f77c8745a12c003efb03efc1cfb03277493f365f6d63cfa45b8b023f90d91f"
     },
     {
       "prompt": "For the Taejo Togokhan, change the red body panels to white. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 110,
-      "placements_sha256": "3486c9d90d588f643205d3dcc2134f5515610f64bd6b90e16d2c623141becf1f"
+      "result_parts": 117,
+      "placements_sha256": "1373a291b2353035b5bfb200cc2f235bfe0c4ef73ff1253a7e17ec871f32c6d6"
     },
     {
       "prompt": "Give Taejo Togokhan a tan paint scheme on its red brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 110,
-      "placements_sha256": "6d6f9e2d41df7d220121bc0c0e90c6523c80b6606d5e09270d1ba970747725c6"
+      "result_parts": 117,
+      "placements_sha256": "08358f4dc43e6a6fb1028b0175b5b0675819e70afb4af3bb0c1d67844e6bef64"
     },
     {
       "prompt": "Build the Taejo Togokhan with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 112,
-      "placements_sha256": "047ff7843ff9176c78c14ced124d4b7847853b886257c8453a2a4a95a6b180f5"
+      "result_parts": 119,
+      "placements_sha256": "560a0f3e2e4a40505fdaf34bb2aeca83a4dbc9aa41cfddbc012a65a6f6bd42db"
     }
   ],
   "31072-1-brickwith": [
