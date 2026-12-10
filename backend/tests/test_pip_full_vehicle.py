@@ -249,6 +249,34 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+@pytest.mark.parametrize("module, hinge_x, angle, side", [
+    ("10242-4-2", 140, 60, -1),
+    ("10242-4-3", -140, 0, 1),
+])
+def test_mini_cooper_door_panels_match_the_omr_pose(module, hinge_x, angle, side):
+    source = load_vehicle(find_vehicle("MINI Cooper", None))
+    door = [row for row in source.rows if row.module == module]
+    # Measure in the hinge frame so the open and closed doors share the same checks.
+    radians = np.deg2rad(angle)
+    cosine, sine = np.cos(radians), np.sin(radians)
+    rotation = np.array([[cosine, 0, sine], [0, 1, 0], [-sine, 0, cosine]])
+    pivot = np.array([hinge_x, -8, -120])
+    placements = {
+        (row.part, row.color, tuple(np.round(rotation.T @ (row.position - pivot), 3)))
+        for row in door
+    }
+    assert {
+        ("3666", 288, (side * 10, 0, 60)),       # bottom edge
+        ("3623", 288, (side * 10, 0, 150)),
+        ("6191", 288, (side * 10, -104, 60)),    # curved window sill
+        ("6191", 288, (side * 10, -104, 140)),
+        ("93555", 179, (-side * 8, -62, 170)),   # exterior handle
+        ("3068b", 19, (side * 28, -72, 120)),    # interior trim
+        ("29119", 15, (-side * 20, -102, 14)),   # mirror housing
+    } <= placements
+    assert all(row.position[1] >= -112 for row in door)
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 

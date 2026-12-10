@@ -56,28 +56,28 @@
   "10242-1-brickwith": [
     {
       "prompt": "Paint the dark green bodywork on the MINI Cooper (Creator Expert) black. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 975,
-      "placements_sha256": "ed0c6cdd99a90c23a76aac42c80f413928ddbadbe8db3b4de85c17d98e5bd836"
+      "result_parts": 998,
+      "placements_sha256": "1d2021a900ab67b100f61423d25ea0c2913050658b32d6a331dbb0ec5038a19b"
     },
     {
       "prompt": "Repaint the dark green livery of MINI Cooper (Creator Expert) in blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 975,
-      "placements_sha256": "64f384522029b5169efe8c2e79d5a716b78fe4f2196765e87d48b41f94cdcad1"
+      "result_parts": 998,
+      "placements_sha256": "1e7c8c338c6870c2b127281f1afb3a4bec774dc6080f32b0d3ec474d3b45ce63"
     },
     {
       "prompt": "For the MINI Cooper (Creator Expert), change the dark green body panels to green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 975,
-      "placements_sha256": "913fa95f793ddd2c7a88f70a0f9a28b8a90a3562c8250141029c046947ee8e1c"
+      "result_parts": 998,
+      "placements_sha256": "192f1c251cf7663e95c11e22c282e60dfa815f847cb6b6c10c4c3a7d167e9918"
     },
     {
       "prompt": "Give MINI Cooper (Creator Expert) a red paint scheme on its dark green brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 975,
-      "placements_sha256": "18bc1f2bf72de32349428b5e14dacb8392edbfb5e3a1e51bca06199cec932eff"
+      "result_parts": 998,
+      "placements_sha256": "3495d439c68c7233a44c57b1bf4ecb40aa45abbeadb32b1b417d80fb168896e9"
     },
     {
       "prompt": "Build a MINI Cooper (Creator Expert) variation and recolor its dark green bodywork yellow. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 975,
-      "placements_sha256": "a9f849094b4fc3ce322c4e98e5847d15c1cbff3e90ef58269fca123cf3a4df4c"
+      "result_parts": 998,
+      "placements_sha256": "723a64041b0387448f6f400b7378e433571c9d5db03cb1a94cccf663a49fe4bd"
     }
   ],
   "7784-1-brickwith": [
