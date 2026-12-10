@@ -53,6 +53,12 @@ export async function getOrderReceipt(id: number, signal: AbortSignal): Promise<
   return response.json();
 }
 
+export async function downloadOriginalModel(id: string): Promise<Blob> {
+  const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/original-model`);
+  if (!response.ok) throw new Error('Could not download the original model. Please try again.');
+  return response.blob();
+}
+
 export interface GenerationWithOrder {
   id: string;
   generation_id?: string;
@@ -68,6 +74,7 @@ export interface GenerationWithOrder {
   generation_duration_seconds?: number | null;
   status: string;
   validation_source_id?: string | null;
+  uploaded_filename?: string | null;
   is_unverified_draft?: boolean;
   error_message?: string;
   ldr_url?: string;

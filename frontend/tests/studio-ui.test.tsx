@@ -4,6 +4,7 @@ import { beforeEach, afterEach, it, expect, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   receive: vi.fn(),
   upload: vi.fn(),
+  saveExport: vi.fn(),
   navigate: vi.fn(),
   send: vi.fn(),
   incoming: true,
@@ -18,7 +19,7 @@ vi.mock("../src/utils/studioTransfer", () => ({
   STUDIO_ORIGIN: "https://studio.brickbuilder.ai",
 }));
 vi.mock("../src/services/uploadLdrawApi", () => ({
-  UploadLdrawApiService: { upload: mocks.upload },
+  UploadLdrawApiService: { upload: mocks.upload, saveStudioExport: mocks.saveExport },
 }));
 vi.mock("../src/utils/anonGenerations", () => ({
   recordAnonymousGeneration: mocks.record,
@@ -117,4 +118,17 @@ it("exports the currently displayed model for manual editing and reports blocked
     payload,
   );
   expect(node.textContent).toContain("Allow pop-ups");
+});
+
+it("saves the exported MPD using the active profile and reuses the request ID on retry", async () => {
+  window.history.replaceState(null, "", "/dashboard?transfer=test");
+  mocks.saveExport.mockRejectedValueOnce(new Error("Try again")).mockResolvedValueOnce({ generation_id: "export" });
+  await act(async () => root.render(<StudioTransferGate><p>Profile</p></StudioTransferGate>));
+  await act(async () => mocks.receive.mock.calls[0][1]({ ...payload, name: "Garden.mpd" }));
+  await act(async () => node.querySelector("button")!.click());
+  const [file, requestId, token] = mocks.saveExport.mock.calls[0];
+  expect(file.name).toBe("Garden.mpd");
+  expect(token).toBe("test-token");
+  expect(mocks.saveExport.mock.calls[1][1]).toBe(requestId);
+  expect(mocks.navigate).toHaveBeenCalledWith("/dashboard?tab=generations", { replace: true });
 });

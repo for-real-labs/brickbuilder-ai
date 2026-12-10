@@ -49,6 +49,7 @@ class GenerationWithOrder(BaseModel):
     error_message: Optional[str] = None
     validation_source_id: str | None = None
     is_unverified_draft: bool = False
+    uploaded_filename: str | None = None
     ldr_url: Optional[str] = None
     xyzrgb_url: Optional[str] = None
     parts_list_csv_url: Optional[str] = None  # Parts list CSV URL
@@ -218,6 +219,7 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 error_message=VALIDATION_FAILED if gen.get("validation_source_id") and gen.get("status") == "failed"
                 else gen.get("error_message"),
                 is_unverified_draft=is_model_draft(gen),
+                uploaded_filename=gen.get("uploaded_filename"),
                 ldr_url=gen.get("ldr_url"),
                 xyzrgb_url=gen.get("xyzrgb_url"),
                 parts_list_csv_url=gen.get("parts_list_csv_url"),

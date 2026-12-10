@@ -153,3 +153,40 @@ def test_local_view_and_order_reuse_one_anonymous_hosted_generation(monkeypatch)
     assert fields['endpoint'] == 'uploadLdraw'
     assert fields['generation_id'] == first.generation_id
     persist.assert_awaited_once_with(first.generation_id, '0 FILE model.ldr\n' + BRICK, 'My castle')
+
+def test_failed_studio_export_has_one_downloadable_profile_entry_on_retry(monkeypatch):
+    from uuid import uuid4
+    original = b'0 FILE duplicate.ldr\r\n0 FILE duplicate.ldr'
+    store = AsyncMock()
+    store.get_generation.side_effect = [None, {'status': 'failed', 'uploaded_filename': 'House.mpd'}]
+    raw = AsyncMock()
+    monkeypatch.setattr(module, 'generation_storage', store)
+    monkeypatch.setattr(module, 'store_original', raw)
+    request = uuid4()
+    def submit():
+        upload = UploadFile(filename='House.mpd', file=io.BytesIO(original))
+        return asyncio.run(module.upload_ldraw(upload, {'user_id': 'owner'}, request_id=request))
+    first = submit()
+    assert submit() == first
+    assert store.create_generation.await_args.kwargs['endpoint'] == 'uploadLdraw'
+    assert store.create_generation.await_args.kwargs['user_id'] == 'owner'
+    store.create_generation.assert_awaited_once()
+    raw.assert_awaited_once_with(store, first.generation_id, 'House.mpd', original)
+    store.update_status.assert_awaited_once_with(first.generation_id, 'failed', 'The model contains duplicate submodel names.')
+
+
+def test_download_original_enforces_ownership_even_on_completed_models(monkeypatch):
+    store = Mock()
+    store.get_generation = AsyncMock(return_value={'user_id': 'owner', 'user_type': 'authenticated',
+                                                  'status': 'completed', 'uploaded_filename': 'House.io'})
+    bucket = store.client.storage.from_.return_value
+    bucket.download.return_value = b'original archive bytes'
+    monkeypatch.setattr(module, 'generation_storage', store)
+    with pytest.raises(HTTPException) as forbidden:
+        asyncio.run(module.download_original('g', {'authenticated': True, 'user_id': 'other'}))
+    assert forbidden.value.status_code == 404
+    bucket.download.assert_not_called()
+    result = asyncio.run(module.download_original('g', {'authenticated': True, 'user_id': 'owner'}))
+    assert result.body == b'original archive bytes'
+    store.client.storage.from_.assert_called_once_with('generation-output')
+    bucket.download.assert_called_once_with('g/original-model')
