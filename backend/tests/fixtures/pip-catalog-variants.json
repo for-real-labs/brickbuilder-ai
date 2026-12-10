@@ -272,28 +272,28 @@
   "41999-1-brickwith": [
     {
       "prompt": "Paint the black bodywork on the 4 x 4 Crawler Exclusive Edition blue. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 3019,
-      "placements_sha256": "3a426490a15efe3f5bc2e41e0fc59735971c8c9cb484afb49105261f4ff2adaf"
+      "result_parts": 602,
+      "placements_sha256": "17a7dfa7285b2c09893377f3b4f07a98d9e9ffe64ff09aaa244b4f568140327b"
     },
     {
       "prompt": "Repaint the black livery of 4 x 4 Crawler Exclusive Edition in green. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 3019,
-      "placements_sha256": "2517cd2b4b4f1de9f2e183bb9adbeb648bf9bcb7042898c16eebad37e2ba50dd"
+      "result_parts": 602,
+      "placements_sha256": "f21325e6ec306342310d50dce0df3d57032e99dae9950e035a3d37d3e62c8b05"
     },
     {
       "prompt": "For the 4 x 4 Crawler Exclusive Edition, change the black body panels to red. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 3019,
-      "placements_sha256": "c1f4361545f736caf688744ba1a5f59b630f38ad6fa52ed6ec6bf29c758831f5"
+      "result_parts": 602,
+      "placements_sha256": "f543f2aa8bbc0abacf1379ebcbf951d69646ed992324992cf35a6e99fcebc173"
     },
     {
       "prompt": "Give 4 x 4 Crawler Exclusive Edition a yellow paint scheme on its black brickwork. Keep the wheels, glass and mechanical parts in their original colors. Paint only brickwork stocked in the new color.",
-      "result_parts": 3019,
-      "placements_sha256": "ef6dd280ae02757a9fab51c60825592f252588201b1f257f18662d6ce0362b08"
+      "result_parts": 602,
+      "placements_sha256": "f026d80a973cbfe1251797e0f64bd46f6b97646ee94eeb4a608aceee7e2329fa"
     },
     {
       "prompt": "Build the 4 x 4 Crawler Exclusive Edition with a raised vented intake on its checked mount. Keep the original colors and all other bodywork.",
-      "result_parts": 3021,
-      "placements_sha256": "7d5a0c76c22a4befb86021718a211c8f500a953a9b20bc65709085ca4239126a"
+      "result_parts": 604,
+      "placements_sha256": "dff01e9dd5a6ba92c7696774ac1683144c40146d15078205dbd67364efbc4741"
     }
   ],
   "9390-1-brickwith": [

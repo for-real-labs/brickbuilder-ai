@@ -249,6 +249,44 @@ def test_catalog_exports_use_stocked_parts_and_include_four_road_tyres():
         assert len(positions) == 4, example.title
 
 
+def test_crawler_retains_raised_striped_panels_and_original_fender_positions():
+    source = load_vehicle(find_vehicle("41999-1", None))
+    tyres = {p.position for p in source.rows if p.part == "54120"}
+    assert tyres == {(x, -14, z) for x in (-217, 197) for z in (-280, 280)}
+    arches = {p.position for p in source.rows if p.part == "32348"}
+    assert arches == {(x, -294, z) for x in (-190, 170) for z in (-320, 320)}
+
+    for section in ("hood", "roof", "rear deck"):
+        panels = [p for p in source.rows if p.module == section and p.part == "15458"]
+        stripes = [p for p in source.rows if p.module == section and p.part == "32525" and p.color == 15]
+        assert {p.position[0] for p in panels if p.color == 272} == {-90, 70}
+        assert {p.position[0] for p in stripes} == {-30, 10}
+        # The 11-stud panel axis is horizontal on the roof and climbs toward the tail on both decks.
+        for panel in panels:
+            rise = 200 * panel.matrix[3]
+            if section == "roof":
+                assert abs(rise) < .01
+            else:
+                assert 18 < rise < 25
+
+
+def test_crawler_pins_do_not_compete_for_the_same_hole():
+    rows = load_vehicle(find_vehicle("41999-1", None)).rows
+    # Two opposing 2L pins can both appear seated while occupying the same beam hole.
+    lengths = {"61332": 40, "6558": 60}
+    pins = [p for p in rows if p.part in lengths]
+    for index, pin in enumerate(pins):
+        axis = np.asarray(pin.matrix).reshape(3, 3)[:, 0]
+        for other in pins[:index]:
+            other_axis = np.asarray(other.matrix).reshape(3, 3)[:, 0]
+            if abs(np.dot(axis, other_axis)) < .9999:
+                continue
+            delta = np.subtract(other.position, pin.position)
+            along = np.dot(delta, axis)
+            if np.linalg.norm(delta - along * axis) < .01:
+                assert abs(along) + .01 >= (lengths[pin.part] + lengths[other.part]) / 2
+
+
 def test_catalog_adaptation_preserves_source_license():
     from fable_agent.kit import to_ldraw
 
