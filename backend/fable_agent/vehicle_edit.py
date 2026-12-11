@@ -53,7 +53,8 @@ Use the color names in the brief. LDraw numeric codes also work.
 This repaints the stocked brickwork (plates, tiles, bricks, slopes, body panels and Technic beams) in that source color.
 It keeps glass, wheels, mechanical parts and any mold unavailable in the chosen finish in their original colors.
 For a paint-only brief use paintwork alone, leaving additions and removals empty.
-Use colors for a requested whole-color replacement. Retain the original finish unless the user requested paint.
+Use colors for a requested whole-color replacement. When matching a photo, use its visible body and trim colors. Otherwise retain the original finish unless the user requested paint.
+A listed conversion already includes its described geometry and colors. Select its fitting ID without repeating individual placements.
 A structural request must change physical geometry."""
 
 
@@ -164,7 +165,10 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
         images = bench.renderer.render(path, session.path("renders"), names, bounds, prefix=label)
         return [session.image_block(i.path) for i in images]
 
+    plan_tokens = 3500
+
     def decide(content, purpose):
+        nonlocal plan_tokens
         if deadline and time.monotonic() >= deadline:
             raise BudgetExhausted("Vehicle edit reached the time limit")
         messages = [{"role": "user", "content": content}]
@@ -173,7 +177,7 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
         reserve = len(system.encode()) + estimate_tokens(messages) + sum(
             len(block.get("text", "").encode()) for block in content
         )
-        allowance = budget.output_allowance(reserve, 3500, carried_context=False)
+        allowance = budget.output_allowance(reserve, plan_tokens, carried_context=False)
         send = client.send_once if isinstance(client, OpenAIClient) else client.send
         try:
             reply = send(system, [], session.inflate(messages), max_tokens=allowance)
@@ -193,7 +197,14 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
         answer = "".join(b.get("text", "") for b in reply.content).strip()
         if answer.startswith("```"):
             answer = answer.split("\n", 1)[-1].removesuffix("```").strip()
-        return json.loads(answer)
+        try:
+            return json.loads(answer)
+        except json.JSONDecodeError as exc:
+            if reply.stop_reason != "max_tokens":
+                raise
+            plan_tokens = 7000
+            raise ValueError("The plan exceeded the output limit. Use a matching fitting ID or a smaller, complete "
+                             "edit with only the defining changes") from exc
 
     brief = f"User request: {query}\nSelected source: {title} ({identity}, {source_label}).\n{info}"
     if fittings:

@@ -210,6 +210,29 @@
         ],
         "yaw": 90,
         "adapter": "3023b"
+      },
+      {
+        "kind": "skull-grille hot rod",
+        "assembly": "8302-skull-grille.ldr",
+        "anchor": 26,
+        "replace_ids": [
+          18,
+          26,
+          27,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          40
+        ],
+        "colors": {
+          "10": 1,
+          "288": 0,
+          "71": 14
+        },
+        "description": "Silver skull with black eye sockets and teeth, six induction stacks, open front wheels, twin rows of side exhausts, blue chopped coupe, white door panels and yellow rims."
       }
     ]
   },

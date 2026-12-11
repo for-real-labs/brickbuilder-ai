@@ -10,6 +10,7 @@ import numpy as np
 
 from ..kit import yaw_matrix
 from .full_vehicle import VEHICLES
+from .importer import read_file
 
 # Local LDraw coordinates relative to the seat on the donor. X runs across the car.
 ACCESSORIES = {
@@ -68,6 +69,36 @@ class Fitting:
         return {**plan, "remove_ids": removed, "add": additions}
 
 
+@dataclass(frozen=True)
+class BodyKit:
+    """A measured conversion assembled in the local frame of a registered donor part."""
+
+    kind: str
+    description: str
+    anchor: int
+    assembly: str
+    replace_ids: list[int]
+    colors: dict[str, int]
+
+    def describe(self):
+        return f"{self.kind} | {self.description} Select this ID for the complete conversion."
+
+    def apply(self, source, plan):
+        model = read_file((VEHICLES / "bodywork" / self.assembly).read_text(encoding="utf-8"))
+        if model is None or len(model.sections) != 1:
+            raise ValueError("A body kit must contain one LDraw assembly")
+        anchor = source.rows[self.anchor]
+        frame = np.reshape(anchor.matrix, (3, 3))
+        additions = []
+        for color, xyz, transform, part in model.sections[model.first].lines:
+            additions.append(dict(part=part.removesuffix(".dat"), c=color,
+                                  xyz=(anchor.position + frame @ xyz).tolist(),
+                                  mat=(frame @ np.reshape(transform, (3, 3))).ravel().tolist()))
+        return {**plan, "colors": {**self.colors, **plan["colors"]},
+                "remove_ids": sorted(set(self.replace_ids).union(plan["remove_ids"])),
+                "add": additions + plan.get("add", [])}
+
+
 @lru_cache(maxsize=1)
 def _catalog():
     return json.loads((VEHICLES / "car-fittings.json").read_text(encoding="utf-8"))
@@ -83,6 +114,9 @@ def workshop_options(source, bench):
         raise ValueError("Fitting measurements refer to a different donor revision")
     result = {}
     for index, option in enumerate(entry["options"]):
+        if "assembly" in option:
+            result[str(index)] = BodyKit(**option)
+            continue
         support = option["support"]
         row = source.rows[support]
         adapter = option.get("adapter")
