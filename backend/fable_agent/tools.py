@@ -567,7 +567,8 @@ class Toolbox:
 
     def _repair_unfinished_build(self, reason):
         settings = self._session.meta["settings"]
-        if (reason not in {"round limit reached", "AI budget used up"} or not settings.get("pip_recovery")
+        if (reason not in {"round limit reached", "AI budget used up", "time limit reached"}
+                or not settings.get("pip_recovery")
                 or settings.get("verify_edit") or settings.get("validate_draft") or self._build is None
                 or self._report is None or self._session.meta.get("clean_revision")):
             return

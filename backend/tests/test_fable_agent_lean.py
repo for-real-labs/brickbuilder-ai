@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -1125,7 +1126,9 @@ place("3024", 4, 2, 2, 0)"""
     assert len(exported.placements) == 3 and workbench.checker.check(exported).plan
 
 
-def test_new_pip_build_checks_a_local_repair_when_its_last_round_was_used(tmp_path):
+@pytest.mark.parametrize("stop_reason", ["round limit reached", "time limit reached"])
+def test_new_pip_build_checks_a_local_repair_when_it_stops(tmp_path, monkeypatch, stop_reason):
+    from fable_agent import lean
     from fable_agent.kit import to_ldraw
     from src.utils.pip_source_model import read_source_build
 
@@ -1133,11 +1136,16 @@ def test_new_pip_build_checks_a_local_repair_when_its_last_round_was_used(tmp_pa
     workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
     script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 1, 2, 0)'
     client = FakeClient([reply(tool_use("build", code=script))])
+    timed_out = stop_reason == "time limit reached"
+    if timed_out:
+        clock = SimpleNamespace(monotonic=lambda: float("inf") if client.requests else 0)
+        monkeypatch.setattr(lean, "time", clock)
     directory = tmp_path / "run"
     result = start_build("Build a pedestal", directory,
-                         Options(method="lean-v2", max_steps=1, pip_recovery=True, examples=False, jev_key=""),
+                         Options(method="lean-v2", max_steps=2 if timed_out else 1,
+                                 max_seconds=30 if timed_out else None, pip_recovery=True, examples=False, jev_key=""),
                          client=client, workbench=workbench)
-    assert result.published and result.steps == 1
+    assert result.status == "draft" and result.reason == stop_reason and result.steps == 1
     output = directory / result.published["path"]
     actual = read_source_build((output / "model.ldr").read_text(), 10)
     regenerated = workbench.runner.run((output / "build.py").read_text()).build
