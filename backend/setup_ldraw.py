@@ -16,9 +16,21 @@ def library_installed(directory: Path) -> bool:
     return (directory / "LDConfig.ldr").is_file() and (directory / "parts").is_dir()
 
 
+def install_supplier_parts(directory: Path) -> None:
+    for part in Path(__file__).with_name("supplier_parts").glob("*.dat"):
+        target = directory / "parts" / part.name
+        if target.is_file() and target.read_bytes() == part.read_bytes():
+            continue
+        with TemporaryDirectory(dir=target.parent) as scratch:
+            staged = Path(scratch) / part.name
+            shutil.copyfile(part, staged)
+            staged.replace(target)
+
+
 def install_library(directory: Path) -> None:
     directory = directory.expanduser().resolve()
     if library_installed(directory):
+        install_supplier_parts(directory)
         print(f"LDraw parts library already installed at {directory}")
         return
     if directory.exists() and (not directory.is_dir() or any(directory.iterdir())):
@@ -48,6 +60,7 @@ def install_library(directory: Path) -> None:
         except OSError:
             if not library_installed(directory):
                 raise
+    install_supplier_parts(directory)
     print(f"LDraw parts library ready at {directory}")
 
 

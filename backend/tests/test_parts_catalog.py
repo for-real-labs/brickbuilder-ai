@@ -165,3 +165,17 @@ def test_separate_steering_components_retain_supplier_identity(sku, part):
     row["main_ldraw_id"] = "3001"
     content, _ = catalog_csv([row], colors, {("3001", 4)})
     assert ("3001", 4) in PartsCatalog.from_csv(content).parts
+
+
+@pytest.mark.parametrize(("color", "suffix"), [(15, "090"), (19, "031")])
+def test_supplier_skull_keeps_its_own_geometry_id_and_orderable_sku(color, suffix):
+    row = product(price="0.45")
+    row.update(spu_code="GDS-90596", part_name="Skull", main_ldraw_id=None)
+    sku = "GDS-90596-" + suffix
+    row["metadata"]["showVariants"][0].update(spu_code="GDS-90596", sku_code=sku, color_id=suffix)
+    colors = [{"color_id": suffix, "ldraw_color_id": str(color)}, {"color_id": "010", "ldraw_color_id": "4"}]
+    content, _ = catalog_csv([product(), row], colors, {("3001", 4)})
+    for catalog in (PartsCatalog.from_csv(content), PartsCatalog.load(DEFAULT_CATALOG)):
+        entry = catalog.parts["gds-90596", color]
+        assert entry.sku == sku
+        assert entry.unit_price == Decimal(".45")
