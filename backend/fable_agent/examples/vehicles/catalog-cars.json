@@ -228,13 +228,14 @@
     "pieces": 47,
     "source": "https://library.ldraw.org/omr/sets/805",
     "omr_model": 888,
-    "description": "Compact four-wheel hot rod coupe with a chopped enclosed cab, upright grille, exposed front engine and oversized rear tires."
+    "description": "Compact four-wheel hot rod coupe with a chopped enclosed cab, upright grille, exposed front engine and oversized rear tires. A checked skull grille, induction stacks and side pipes fit a Bone Shaker-style coupe."
   },
   {
     "set": "10151-1-brickwith",
     "title": "Hot Rod",
     "aliases": [
       "Model Team Hot Rod",
+      "Hot Rider",
       "Hot Rod",
       "Blue Fury"
     ],

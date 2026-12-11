@@ -306,6 +306,69 @@ def test_pip_publishes_painted_curated_car_and_replays_instructions(tmp_path):
         (p.part, p.position, p.matrix) for p in source.rows)
 
 
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_truncated_vehicle_plan_recovers_with_checked_skull_grille(tmp_path):
+    from fable_agent.app import Options, Workbench, start_build
+    from fable_agent.pip_routing import SOL
+    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from src.utils.pip_source_model import read_source_build
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    prompt = "Build a blue Rod Rider with a skull grille, silver stacks and side exhausts"
+    plan = dict(reason="Fit the skull grille and stacks", fitting="1", colors={}, remove_sections=[], remove_ids=[])
+    client = FakeClient([
+        reply({"type": "text", "text": '{"add": ['}, stop_reason="max_tokens"),
+        reply({"type": "text", "text": json.dumps(plan)}),
+        reply({"type": "text", "text": '{"confirm": true}'}),
+    ])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
+    result = start_build(prompt, tmp_path, options, client=client, workbench=bench)
+    assert result.status == "published" and result.published["vehicle_edit"]["reviewed"]
+    assert client.requests[1]["max_tokens"] > client.requests[0]["max_tokens"]
+    text = (tmp_path / result.published["path"] / "model.ldr").read_text()
+    pieces = read_source_build(text, 5000, instruction_upload=True).placements
+    parts = Counter((p.part, p.color) for p in pieces)
+    assert len(pieces) == 57 and parts["15208", 179] == 1 and parts["98138", 0] == 2
+    assert parts["3062b", 179] == 6 and parts["61072", 179] == 2 and parts["4624", 14] == 4
+    assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text and "Sirio" in text
+    get_supplier_catalog().validate(parts)
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_hot_rider_photo_customizes_the_model_team_hot_rod(tmp_path):
+    from PIL import Image
+    from fable_agent.app import Options, Workbench, start_build
+    from fable_agent.pip_routing import SOL
+    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from src.utils.pip_source_model import read_source_build
+    from src.utils.supplier_catalog import get_supplier_catalog
+
+    prompt = "Make a hot rider car that looks like this model"
+    photo = tmp_path / "hot-rod.jpg"
+    Image.new("RGB", (32, 32)).save(photo)
+    caption = "Blue chopped coupe with a skull grille and gold wheels, similar to the smaller Rod Rider."
+    plan = dict(reason="Fit the skull coupe bodywork", fitting="1", colors={}, remove_sections=[], remove_ids=[])
+    client = FakeClient([reply({"type": "text", "text": text}) for text in
+                         (caption, json.dumps(plan), '{"confirm":true}')])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True,
+                      example_query=prompt, image_example_query=True)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
+    run = start_build(prompt, tmp_path / "session", options, reference=photo, client=client, workbench=bench)
+    assert run.status == "published"
+    edit = run.published["vehicle_edit"]
+    assert edit["set"] == "10151-1-brickwith" and edit["source_parts"] == 415 and edit["reviewed"]
+    text = (tmp_path / "session" / run.published["path"] / "model.ldr").read_text()
+    pieces = read_source_build(text, 5000, instruction_upload=True).placements
+    parts = Counter((p.part, p.color) for p in pieces)
+    assert parts["56904", 297] == 6 and parts["56898", 0] == 6
+    assert parts["3062b", 179] == 8 and parts["15208", 179] == 2 and parts["41539", 1] == 1
+    assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text and "KnightOfTarenta" in text
+    get_supplier_catalog().validate(parts)
+
+
 def test_bodywork_changes_only_eligible_stocked_opaque_parts():
     from fable_agent.kit import Build, Placement
     from fable_agent.vehicle_edit import paint_bodywork

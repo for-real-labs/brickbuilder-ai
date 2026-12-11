@@ -25,6 +25,7 @@ car_base64.txt
 *_model.mpd
 *.ldr
 !fable_agent/data/vehicle_models/*.ldr
+!fable_agent/examples/vehicles/bodywork/*.ldr
 run_api.py
 test_api.py
 
