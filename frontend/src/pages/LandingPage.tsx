@@ -1344,9 +1344,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 </div>
               </div></>}
 
-              {landingModel.model && focused && !imgFile && <p className="mt-2 px-2 text-sm text-slate-600">
-                Asking Pip for a picture of this set costs 1 credit.
-              </p>}
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
                 {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}
                 {' '}Keep this page open until your build starts.

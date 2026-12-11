@@ -606,7 +606,7 @@ it.each(['success', 'insufficient credits'])('handles the one-credit viewer repl
   buddy.routeMessage.mockResolvedValueOnce({ id: 1, intent: 'preview_model', confidence: 1 });
   await act(async () => root.render(<LandingPage />));
   act(() => input().focus());
-  expect(container.textContent).toContain('costs 1 credit');
+  expect(container.textContent).not.toContain('costs 1 credit');
   type('Can you show me an image of the set?');
   await submit();
   expect(reply).toHaveBeenCalledExactlyOnceWith('castle', 'guest', undefined);
