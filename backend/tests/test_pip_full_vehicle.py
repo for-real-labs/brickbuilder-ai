@@ -221,7 +221,7 @@ def test_experiment_sources_are_absent_from_both_production_libraries():
 
 
 APPROVED_VEHICLES = {
-    "8302-1",
+    "10151-1", "8302-1",
     "10220-1", "10242-1", "10248-1", "2556-1", "30192-1", "31070-1", "41999-1",
     "4896-1", "5563-1", "5767-1", "75870-1", "75892-1", "8156-1", "8159-1", "8169-1",
 }
@@ -233,6 +233,21 @@ def test_curated_vehicle_selection():
     assert find_vehicle("Repaint the Creator Expert F40", None).set_id == "10248-1-brickwith"
     assert find_vehicle("Build a Grand Prix Racer", None) is None
     assert find_vehicle("Build a Ferrari 458 Italia", None) is None
+
+
+@pytest.mark.parametrize(("prompt", "expected_set", "tire", "rim", "wheel_counts"), [
+    ("Repaint Blue Fury white", "10151-1", "56898", "56904", [2, 4]),
+    ("Add a vented intake to the Rod Rider", "8302-1", "30028b", "4624", [2]),
+])
+def test_hot_rods_keep_their_mounted_tires(prompt, expected_set, tire, rim, wheel_counts):
+    car = find_vehicle(prompt, None)
+    assert car.set_id == f"{expected_set}-brickwith"
+    rows = load_vehicle(car).rows
+    tires = [row for row in rows if row.part == tire]
+    rims = {row.position for row in rows if row.part == rim}
+    assert all(row.position in rims for row in tires)
+    by_axle = Counter(round(row.position[2]) for row in tires)
+    assert sorted(by_axle.values()) == wheel_counts
 
 
 @pytest.mark.parametrize("example", catalog_vehicles(), ids=lambda car: car.set_id)
@@ -249,7 +264,7 @@ def test_curated_car_loads_edits_and_exports_with_stock_and_credit(example):
     get_supplier_catalog().validate(Counter((p.part, p.color) for p in build.placements))
     model = to_ldraw(build)
     assert source.credit and source.credit in model
-    notice = "Licensed under CC BY 4.0" if example.set_id.split("-")[0] in {"2556", "5563"} else "CCAL version 2.0"
+    notice = "Licensed under CC BY 4.0" if example.set_id.split("-")[0] in {"2556", "5563", "10151"} else "CCAL version 2.0"
     assert notice in model
 
 

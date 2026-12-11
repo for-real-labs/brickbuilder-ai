@@ -212,5 +212,20 @@
         "adapter": "3023b"
       }
     ]
+  },
+  "10151-1-brickwith": {
+    "sha256": "ece3098228ad77de6758a5ac7cfe16448a62f8017c791ab64ed4d767a6dcbb0a",
+    "options": [
+      {
+        "kind": "vented intake",
+        "support": 311,
+        "stud": [
+          -30.0,
+          0.0,
+          0.0
+        ],
+        "yaw": 90
+      }
+    ]
   }
 }

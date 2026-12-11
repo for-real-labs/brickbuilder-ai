@@ -213,5 +213,18 @@
     "pieces": 47,
     "source": "https://library.ldraw.org/omr/sets/805",
     "omr_model": 888
+  },
+  {
+    "set": "10151-1-brickwith",
+    "title": "Hot Rod",
+    "aliases": [
+      "Model Team Hot Rod",
+      "Hot Rod",
+      "Blue Fury"
+    ],
+    "year": 2004,
+    "pieces": 415,
+    "source": "https://library.ldraw.org/omr/sets/2981",
+    "omr_model": 1889
   }
 ]
