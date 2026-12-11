@@ -27,7 +27,11 @@ def test_installs_the_official_archive_and_reuses_a_complete_library(monkeypatch
     directory = tmp_path / "ldraw"
     setup_ldraw.install_library(directory)
     assert (directory / "parts" / "3001.dat").read_text() == "0 Brick"
+    skull = directory / "parts" / "gds-90596.dat"
+    assert "43693.dat" in skull.read_text()
+    skull.unlink()
     setup_ldraw.install_library(directory)
+    assert skull.is_file()
     assert downloads == [setup_ldraw.ARCHIVE_URL]
 
 

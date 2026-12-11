@@ -384,3 +384,22 @@ for side in (-1, 1):
     assert report.ok, report.errors
     assert not report.warnings and not report.clearance_unresolved
     assert report.plan
+
+
+def test_molded_skull_recipe_measures_the_mount_and_uses_supplier_geometry():
+    from fable_agent.app import Workbench
+    from fable_agent.recipes import recipe_search, recipe_code
+
+    names, _, _ = recipe_search("Add a skull piece to the front", "0 Hot rod", "")
+    assert "molded skull recipe" in names
+    workbench = Workbench.open(dict(assembly_rules=True, pip_recovery=True))
+    script = recipe_code("molded skull recipe") + """
+support = place_ldu('15573', 1, (60,-112,50))
+mount_skull(support, (60,-112,50))
+"""
+    result = workbench.runner.run(script)
+    assert result.build is not None, result.error
+    assert result.build.placements[-1].part == "gds-90596"
+    assert result.build.required_joints == {(0, 1), (1, 2)}
+    report = workbench.checker.check(result.build)
+    assert report.ok, report.errors
