@@ -63,7 +63,7 @@ def test_protocol_initialization_and_tool_contracts(client):
     result = rpc(http, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                      "clientInfo": {"name": "test", "version": "1"}}).json()["result"]
     assert result["serverInfo"]["name"] == "BrickBuilder AI"
-    assert "voxel" in result["instructions"] or "brick conversion" in result["instructions"]
+    assert "Hosted Pip" in result["instructions"] and "20 BrickBuilder credits" in result["instructions"].replace("credit cost", "credits")
     tools = rpc(http, "tools/list").json()["result"]["tools"]
     assert {tool["name"] for tool in tools} == {"generate_lego_model", "edit_lego_model", "get_lego_model", "get_brick_builder_account"}
     for tool in tools:
@@ -143,7 +143,7 @@ def test_asymmetric_signing_and_jwks_failure(monkeypatch):
 def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, monkeypatch):
     http, server, _ = client
     start = AsyncMock(return_value=SimpleNamespace(generation_id=GENERATION_ID))
-    monkeypatch.setattr(module, "llm_to_bricks", start)
+    monkeypatch.setattr(module, "nova_to_bricks", start)
     for name, args in [("generate_lego_model", {"prompt": "A red castle", "detail_level": 24}),
                        ("edit_lego_model", {"generation_id": GENERATION_ID, "prompt": "Make the roof blue"})]:
         result = call(http, name, args)
@@ -156,6 +156,9 @@ def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, 
         validate(data, schema)
     request, identity = start.call_args.args
     assert start.await_args_list[0].args[0].generation_id is None
+    assert request.building_agent == "pip-agent"
+    assert request.billing_source == "brickbuilder"
+    assert start.await_args_list[0].args[0].use_examples
     assert request.generation_id == GENERATION_ID
     assert identity["user_id"] == USER_ID
     assert identity["is_developer"] is False
@@ -169,7 +172,7 @@ def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, 
 def test_invalid_generation_inputs_never_start_a_job(client, monkeypatch, args):
     http, _, _ = client
     start = AsyncMock()
-    monkeypatch.setattr(module, "llm_to_bricks", start)
+    monkeypatch.setattr(module, "nova_to_bricks", start)
     assert call(http, "generate_lego_model", args)["isError"] is True
     start.assert_not_called()
 
@@ -187,6 +190,8 @@ def test_reads_only_expose_owner_artifacts_when_completed(client):
     )
     result = call(http, "get_lego_model", {"generation_id": GENERATION_ID})["structuredContent"]
     assert result["model_url"] == f"{SETTINGS.website_url}/?id={GENERATION_ID}&exact=1"
+    assert result["instructions_url"].endswith("&instructions=1")
+    assert result["order_parts_url"].endswith(f"/order?id={GENERATION_ID}")
     assert result["brick_count"] == 20
     assert result["ldr_url"].endswith(".ldr")
     assert "secret-provider-error" not in str(result) and "private-thinking" not in str(result)
@@ -228,7 +233,7 @@ def test_interrupted_jobs_do_not_poll_forever(client, timestamp):
 def test_credit_errors_and_unexpected_errors_are_safe(client, monkeypatch):
     http, _, _ = client
     for exc, message in [(HTTPException(status_code=402), "credit"), (RuntimeError("SECRET"), "try again")]:
-        monkeypatch.setattr(module, "llm_to_bricks", AsyncMock(side_effect=exc))
+        monkeypatch.setattr(module, "nova_to_bricks", AsyncMock(side_effect=exc))
         result = call(http, "generate_lego_model", {"prompt": "Castle"})
         assert result["isError"] is True and message in str(result)
         assert "SECRET" not in str(result)

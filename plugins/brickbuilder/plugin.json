@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "brickbuilder",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Generate and edit LEGO brick models from descriptions with AI design feedback, geometry checks, downloadable LDraw models, previews, and parts lists.",
   "author": {
     "name": "BrickBuilder AI",
@@ -22,7 +22,7 @@
       "interface": {
         "displayName": "BrickBuilder AI",
         "shortDescription": "Build and edit brick models",
-        "longDescription": "Create and edit LEGO-compatible brick models from text descriptions. BrickBuilder provides an AI design and preview loop, automated geometry checks, a 3D viewer, downloadable LDraw models, and parts-list CSV files. Follow asynchronous builds to completion and create edited versions while retaining the original model. Requires a connected BrickBuilder account. Geometry checks do not guarantee physical buildability. BrickBuilder AI is independent and is not affiliated with the LEGO Group.",
+        "longDescription": "Build LEGO-compatible models with hosted Pip. Connect a BrickBuilder account and describe a build or a change to a saved model. A build or edit reserves 20 BrickBuilder credits. Check progress for free, open the 3D viewer and building instructions, download LDraw and parts lists, or review physical parts on BrickBuilder. BrickBuilder AI is independent of the LEGO Group.",
         "developerName": "Jake Johnson",
         "category": "Creativity",
         "capabilities": [
@@ -37,7 +37,7 @@
         "composerIcon": "./assets/icon.png"
       },
       "publication": {
-        "release_notes": "Configure the registered production OAuth client and email scope explicitly. Default connector sign-in to password and preserve the consent request through login and page reloads."
+        "release_notes": "Use hosted Pip for model generation and editing. Return links to the exact model, instructions and eligible physical parts checkout."
       },
       "review": {
         "test_cases": {
@@ -49,7 +49,7 @@
               "expected_behavior": "Identify the connected review account and return its actual credit balance and dashboard URL. Do not generate a model."
             },
             {
-              "description": "Start a small brick model from a text description. Use GPT-6.1 Sol and a 16-stud size hint.",
+              "description": "Start a small brick model from a text description. Use GPT-6.2 Sol and a 16-stud size hint.",
               "prompt": "Build a tiny yellow brick house with a red pitched roof and blue front door, about 16 studs wide.",
               "tools_triggered": "generate_lego_model",
               "expected_behavior": "Start exactly one generation and return its generation_id, started status, model URL, and polling guidance. Retain this ID for the following cases."

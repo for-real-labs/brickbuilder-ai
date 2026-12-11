@@ -15,9 +15,11 @@ export default function SubstackPostPage() {
   const post = findSubstackPost(slug);
   if (!post) return <Navigate to="/blog" replace />;
   const url = `https://brickbuilder.ai/blog/${post.slug}`;
+  const pageTitle = ['build-lego-with-chatgpt', 'build-lego-with-claude'].includes(post.slug)
+    ? post.slug : `${post.title} | BrickBuilder AI`;
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <SEO title={`${post.title} | BrickBuilder AI`} description={post.description} url={url} type="article" structuredData={{
+      <SEO title={pageTitle} description={post.description} url={url} type="article" structuredData={{
         '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title,
         description: post.description, datePublished: post.publishedAt, mainEntityOfPage: url,
         author: { '@type': 'Person', name: post.author || 'AI and LEGO' },
