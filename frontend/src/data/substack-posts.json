@@ -68,5 +68,25 @@
     "author": "Jake",
     "publishedAt": "2026-10-25T19:46:45.000Z",
     "slug": "how-to-use-ai-with-bricklink-studio"
+  },
+  {
+    "title": "Build LEGO with ChatGPT",
+    "sourceUrl": "https://legoai.substack.com/p/build-lego-with-chatgpt",
+    "guid": "https://legoai.substack.com/p/build-lego-with-chatgpt",
+    "content": "<p>A good first build has a silhouette you can recognize from across the room. Try a lighthouse: a square base, a striped tower, and a lantern that sticks out just enough to cast a shadow.</p><h2>Connect your BrickBuilder account</h2><p>Open the <a href=\"https://chatgpt.com/plugins/plugin_asdk_app_6abee10605488191a105dfe0a2f045d4\" rel=\"noopener noreferrer\">BrickBuilder AI plugin in ChatGPT</a>, choose Connect, and sign in to BrickBuilder. In a new chat, select BrickBuilder AI. Ask “How many BrickBuilder credits do I have?” Checking your balance and following an existing build are free.</p><h2>Give Pip a useful brief</h2><p>Try “Build a red-and-white lighthouse about 24 studs tall. Give it a black lantern roof, a door facing the water, and a small gray rock base. Keep it under 250 pieces.” Shape, size and color give the builder concrete decisions to work with.</p><p>ChatGPT passes the brief to Pip, BrickBuilder’s hosted building agent. A build or edit reserves 20 BrickBuilder credits. Your ChatGPT or Codex sign-in does not supply a personal API key. Pip’s default model is GPT-6.2 Sol. Access to other models, including Astra, depends on your BrickBuilder account.</p><h2>Inspect one build before starting another</h2><p>Use the returned model link or ask “Is my lighthouse ready?” Once it finishes, rotate it in the viewer. If the lantern overwhelms the tower, ask “Edit this model: narrow the lantern by two studs and leave the base alone.” You can compare the saved versions side by side.</p><p>Open building instructions to inspect the assembly, or download the LDraw file and parts CSV. Eligible models have an Order parts link for reviewing a physical kit and shipping before checkout. If you want to start from a photo and your chat cannot pass the attachment, open the photo workflow at </p><p>https://brickbuilder.ai/</p><p>.</p><p>Jake, creator of BrickBuilder AI. Independent publication. Prepared with AI assistance.</p>",
+    "description": "Connect BrickBuilder AI, design a small lighthouse, and open the parts list for the exact model.",
+    "author": "Jake",
+    "publishedAt": "2026-12-11T23:48:06.000Z",
+    "slug": "build-lego-with-chatgpt"
+  },
+  {
+    "title": "Build LEGO with Claude",
+    "sourceUrl": "https://legoai.substack.com/p/build-lego-with-claude",
+    "guid": "https://legoai.substack.com/p/build-lego-with-claude",
+    "content": "<p>Start with a model that makes an edit easy to judge. A little market stall works well: you can change the awning color while checking that the counter and fruit crates keep their shape.</p><h2>Connect Claude to BrickBuilder</h2><p>Open Claude’s connector directory, search for BrickBuilder AI, and choose Connect. Sign in with your BrickBuilder account and approve access. If the directory listing is unavailable in your workspace, you can build directly on BrickBuilder while your administrator checks connector availability. In Claude, enable the connected tool for your conversation and ask for your BrickBuilder credit balance.</p><h2>Build a model through MCP</h2><p>MCP is the protocol Claude uses to send a request to BrickBuilder and retrieve the result. Try “Build a 16-stud-wide produce stall with a striped green awning, two fruit crates and an open front. Keep it under 180 pieces.” Pip runs the build on BrickBuilder’s servers. Keep the model link. Ask Claude to check that same build for progress.</p><p>A hosted build or edit reserves 20 BrickBuilder credits. Status checks are free. The Claude model you talk to and the model running Pip are separate choices. Talking to Anthropic’s Opus does not select Opus for Pip. Pip defaults to Sol, and additional models such as Fable depend on your BrickBuilder account.</p><h2>Revise the stall and review the kit</h2><p>Ask “On this stall, swap the green awning stripes for blue and keep the counter.” An edit saves a new version. Open the 3D viewer and check both ends of the awning. The instructions link opens that revision, and the parts CSV gives you a list to compare against the pieces you already own.</p><p>If you want physical bricks, follow Order parts on an eligible build and review the quote before purchasing. You can also upload reference photos and continue designing in the hosted app at </p><p>https://brickbuilder.ai/</p><p>.</p><p>Jake, creator of BrickBuilder AI. Independent publication. Prepared with AI assistance.</p>",
+    "description": "Use Anthropic’s MCP connector to design a brick model, revise it, and inspect the instructions.",
+    "author": "Jake",
+    "publishedAt": "2026-12-11T23:48:27.000Z",
+    "slug": "build-lego-with-claude"
   }
 ]
