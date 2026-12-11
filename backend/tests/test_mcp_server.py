@@ -63,7 +63,7 @@ def test_protocol_initialization_and_tool_contracts(client):
     result = rpc(http, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                      "clientInfo": {"name": "test", "version": "1"}}).json()["result"]
     assert result["serverInfo"]["name"] == "BrickBuilder AI"
-    assert "Hosted Pip" in result["instructions"] and "20 BrickBuilder credits" in result["instructions"].replace("credit cost", "credits")
+    assert "Hosted Pip" in result["instructions"] and "20 BrickBuilder credits" in result["instructions"]
     tools = rpc(http, "tools/list").json()["result"]["tools"]
     assert {tool["name"] for tool in tools} == {"generate_lego_model", "edit_lego_model", "get_lego_model", "get_brick_builder_account"}
     for tool in tools:
@@ -308,3 +308,22 @@ with TestClient(app, base_url="https://api.example.com") as client:
 '''
     result = subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
+
+def test_foreign_edits_and_invalid_image_hosts_do_not_start_jobs(client, monkeypatch):
+    http, _, storage = client
+    start = AsyncMock()
+    monkeypatch.setattr(module, "nova_to_bricks", start)
+    storage.get_generation.return_value["user_id"] = str(uuid4())
+    assert call(http, "edit_lego_model", {"generation_id": GENERATION_ID, "prompt": "Blue roof"})["isError"]
+    args = {"prompt": "Red roof", "photos": [{"file_id": "example", "download_url": "https://example.org/photo"}]}
+    assert call(http, "generate_lego_model", args)["isError"]
+    start.assert_not_awaited()
+
+
+def test_connector_model_choice_requires_an_allowlisted_account(monkeypatch):
+    from src.utils.building_agents import can_choose_building_agent
+
+    monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", "builder@example.com")
+    identity = {"authenticated": True, "auth_method": "mcp_oauth", "user_email": "builder@example.com"}
+    assert can_choose_building_agent(identity)
+    assert not can_choose_building_agent({**identity, "user_email": "other@example.com"})
