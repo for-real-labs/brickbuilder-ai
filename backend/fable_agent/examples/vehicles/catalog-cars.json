@@ -202,5 +202,16 @@
     "pieces": 1298,
     "source": "https://library.ldraw.org/omr/sets/1294",
     "omr_model": 1600
+  },
+  {
+    "set": "8302-1-brickwith",
+    "title": "Rod Rider",
+    "aliases": [
+      "Rod Rider"
+    ],
+    "year": 2011,
+    "pieces": 47,
+    "source": "https://library.ldraw.org/omr/sets/805",
+    "omr_model": 888
   }
 ]
