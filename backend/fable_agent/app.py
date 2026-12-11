@@ -288,8 +288,9 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if curated:
         original = find_vehicle(query, options.max_parts)
     caption_photo = content and options.image_example_query and not editing and (settings["examples"] or photo_only)
-    # Explicit set numbers identify a single donor even when the photo shows a different car.
-    compare = curated and not requested_set(query) and (caption_photo or size_request)
+    # A named donor supplies the chassis. The photo still guides its appearance.
+    # With a size preference, compare eligible donors as before.
+    compare = curated and not requested_set(query) and (size_request or (caption_photo and original is None))
     candidates = vehicle_candidates(query, options.max_parts) if compare else ()
     if caption_photo or candidates:
         description, selected = _describe_example_reference(

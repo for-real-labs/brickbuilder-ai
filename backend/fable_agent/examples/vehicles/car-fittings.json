@@ -248,6 +248,35 @@
           0.0
         ],
         "yaw": 90
+      },
+      {
+        "kind": "skull-grille coupe",
+        "assembly": "10151-skull-coupe.ldr",
+        "anchor": 154,
+        "replace_ids": [
+          3,
+          8,
+          33,
+          36,
+          99,
+          103,
+          188,
+          189,
+          255,
+          256,
+          286,
+          322,
+          323,
+          324,
+          325,
+          326,
+          339,
+          344,
+          354,
+          372
+        ],
+        "colors": {},
+        "description": "Blue hardtop hot rod with a skull face in the grille, eight silver intake stacks on the exposed V8, white doors and pearl-gold rims. Keeps the original long six-wheel chassis, red seats and side pipes."
       }
     ]
   }
