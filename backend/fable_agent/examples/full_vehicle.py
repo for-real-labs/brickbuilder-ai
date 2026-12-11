@@ -29,6 +29,7 @@ class VehicleExample:
     exclusions: tuple[str, ...] = ()
     catalog: str | None = None
     flat_export: bool = False
+    description: str = ""
 
 
 def _words(value):
@@ -38,17 +39,19 @@ def _words(value):
 
 
 MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
-                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
+                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith",
+                         description="Classic fastback muscle coupe with a long hood and a short rear deck.")
 SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
                       ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2572, 2019,
-                      catalog="Brickwith", flat_export=True)
+                      catalog="Brickwith", flat_export=True,
+                      description="Angular wedge-shaped hybrid supercar with a low cockpit and wide rear haunches.")
 
 
 def catalog_vehicles():
     records = json.loads((VEHICLES / "catalog-cars.json").read_text(encoding="utf-8"))
     return tuple(
         VehicleExample(row["set"], row["title"], tuple(_words(alias) for alias in row["aliases"]),
-                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True)
+                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True, description=row["description"])
         for row in records
     )
 
@@ -57,23 +60,31 @@ EXAMPLES = (
     MUSTANG,
     SIAN,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
-                   exclusions=("new beetle",)),
+                   exclusions=("new beetle",), description="Rounded classic two-door compact with domed roof and curved fenders."),
     *catalog_vehicles(),
 )
 
 
-def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
+def vehicle_candidates(query: str, limit: int | None) -> tuple[VehicleExample, ...]:
     words = " " + _words(query) + " "
     if re.search(r"\b(garage|showroom|diorama|dealership|parking lot|museum|logo|emblem|horse)\b", words):
-        return None
-    eligible = [v for v in EXAMPLES if (limit is None or v.pieces <= limit)
-                and not any(f" {a} " in words for a in v.exclusions)]
-    # Exact set references outrank model names, including the names of combination partners.
-    numbers = re.findall(r"(?<![\w-])(\d{3,5})-1(?!\d)", query)
-    if not numbers:
-        numbers = re.findall(r"\b(?:set|model)\s*#?\s*(\d{3,5})\b", query, re.I)
-    if numbers:
-        return next((v for v in eligible if v.set_id.split("-")[0] == numbers[0]), None)
+        return ()
+    return tuple(v for v in EXAMPLES if (limit is None or v.pieces <= limit)
+                 and not any(f" {a} " in words for a in v.exclusions))
+
+
+def requested_set(query: str) -> str | None:
+    match = re.search(r"(?<![\w-])(\d{3,5})-1(?!\d)", query) or re.search(
+        r"\b(?:set|model)\s*#?\s*(\d{3,5})\b", query, re.I)
+    return match.group(1) if match else None
+
+
+def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
+    words = " " + _words(query) + " "
+    eligible = vehicle_candidates(query, limit)
+    number = requested_set(query)
+    if number:
+        return next((v for v in eligible if v.set_id.split("-")[0] == number), None)
     years = {int(s) for s in re.findall(r"\b(?:19|20)\d{2}\b", words)}
     matches = [(len(alias), v) for v in eligible if not years or years == {v.year}
                for alias in v.aliases if alias not in {"racer", "racing car", "race car"}
