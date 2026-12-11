@@ -1004,6 +1004,52 @@ def test_draft_refit_does_not_move_preserved_parts(tmp_path):
     assert repair.repair(build, report, {"Feathers"}) is None
 
 
+@pytest.mark.parametrize(("prompt", "with_photo", "limit", "choice", "expected"), [
+    ("", True, 500, "8302-1-brickwith", "8302-1-brickwith"),
+    ("Build a hot rod with fewer pieces", False, 500, "8302-1-brickwith", "8302-1-brickwith"),
+    ("Use more pieces", True, 500, "10151-1-brickwith", "10151-1-brickwith"),
+    ("Use fewer pieces", True, 100, "10151-1-brickwith", None),
+    ("", True, 500, "invented", None),
+    ("", True, 500, None, None),
+])
+def test_photo_vehicle_selection_uses_descriptions_and_eligible_counts(tmp_path, monkeypatch,
+                                                                       prompt, with_photo, limit, choice, expected):
+    from fable_agent import app
+
+    picture = tmp_path / "photo.jpg"
+    Image.new("RGB", (12, 12)).save(picture)
+    caption = "Hot rod coupe with a chopped cab and exposed front engine"
+    client = FakeClient([reply({"type": "text", "text": json.dumps({"description": caption, "set_id": choice})})])
+    client.model = app.SOL
+    monkeypatch.setattr(app, "run_vehicle_edit", lambda donor, *args, **kwargs: donor.set_id)
+
+    class NoFullVehicle(Exception):
+        pass
+
+    def fallback(query, *args):
+        assert caption in query
+        raise NoFullVehicle
+
+    monkeypatch.setattr(app, "_vehicle_start", fallback)
+    options = Options(method="lean-v2", model=app.SOL, pip_recovery=True, examples=True, max_parts=limit,
+                      example_query=prompt, image_example_query=True)
+    def detect():
+        return start_build(prompt or "Build from the photo", tmp_path / "run", options, reference=picture if with_photo else None,
+                           client=client, workbench=bench(World(tmp_path / "world")))
+
+    if expected:
+        assert detect() == expected
+    else:
+        with pytest.raises(NoFullVehicle):
+            detect()
+    request, = client.requests
+    assert "47 pieces | Compact four-wheel hot rod" in request["system"]
+    assert ("415 pieces" in request["system"]) == (limit >= 415)
+    blocks = request["messages"][0]["content"]
+    assert any(b["type"] == "image" for b in blocks) == with_photo
+    assert [b["text"] for b in blocks if b["type"] == "text"] == ([f"Build request: {prompt}"] if prompt else [])
+
+
 def test_photo_only_build_searches_recipe_catalogue_with_caption(tmp_path):
     picture = tmp_path / "photo.png"
     Image.new("RGB", (12, 12)).save(picture)
