@@ -75,17 +75,16 @@ def test_generation_status_returns_the_original_creation_timestamp(monkeypatch):
     assert result.generation_duration_seconds == 32.5
 
 
-def test_generation_timestamp_does_not_bypass_ownership(monkeypatch):
+def test_shared_in_progress_generation_omits_creation_timestamp(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from fastapi import HTTPException
     from src.requests import getGeneration as module
     row = {'id': 'g', 'user_id': 'owner', 'user_type': 'authenticated', 'status': 'processing', 'created_at': '2026-10-01T18:00:00Z'}
     monkeypatch.setattr(module, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=row)))
-    with pytest.raises(HTTPException) as error:
-        asyncio.run(module.get_generation(module.GetGenerationRequest(generation_id='g'),
-            {'authenticated': True, 'user_id': 'other'}))
-    assert error.value.status_code == 404
+    result = asyncio.run(module.get_generation(module.GetGenerationRequest(generation_id='g'),
+        {'authenticated': True, 'user_id': 'other'}))
+    assert result.status == 'processing'
+    assert result.created_at is None
 
 
 @pytest.mark.parametrize("bad", ["", "   "])

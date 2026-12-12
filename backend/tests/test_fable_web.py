@@ -515,9 +515,9 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
     bucket.download.return_value = fable._draft_archive(tmp_path)
     no_model = asyncio.run(model_read.get_generation(request, ACCOUNT))
     assert no_model.status == "failed" and not no_model.is_unverified_draft and not no_model.orderable and no_model.ldr_content is None
-    with pytest.raises(HTTPException) as refused:
-        asyncio.run(model_read.get_generation(request, outsider))
-    assert refused.value.status_code == 404
+    shared_failure = asyncio.run(model_read.get_generation(request, outsider))
+    assert shared_failure.status == "failed" and shared_failure.ldr_content is None
+    assert shared_failure.error_message == "This build failed and has no viewable model."
 
     with pytest.raises(HTTPException) as unviewable:
         asyncio.run(nova.nova_to_bricks(edit, outsider))
@@ -537,11 +537,10 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
 
     row["deleted_at"] = None
     row.pop("validation_source_id")
-    row["error_message"] = "Generation failed before a draft was saved"
-    with pytest.raises(HTTPException) as refused:
-        asyncio.run(model_read.get_generation(request, outsider))
-    assert refused.value.status_code == 404
-    bucket.download.assert_not_called()
+    row["error_message"] = "Generation interrupted"
+    recovered = asyncio.run(model_read.get_generation(request, outsider))
+    assert recovered.ldr_content == model and recovered.is_shared_draft and not recovered.orderable
+    bucket.download.assert_called_once_with("draft/nova-draft.zip")
 
 
 def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
@@ -1353,7 +1352,7 @@ def test_retired_compact_mustang_revisions_use_the_saved_customer_export():
     ("nova", "Instruction verification failed. Download the unverified draft and its failed checks."),
     (AGENT, DRAFT_ERROR),
 ])
-def test_private_draft_owner_views_and_edits_exact_archived_geometry(monkeypatch, tmp_path, agent, message):
+def test_nova_and_fable_drafts_are_public_by_link_and_owner_can_edit(monkeypatch, tmp_path, agent, message):
     model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     (tmp_path / "model.ldr").write_text(model)
     storage, _ = web_storage(monkeypatch)
@@ -1368,10 +1367,10 @@ def test_private_draft_owner_views_and_edits_exact_archived_geometry(monkeypatch
     monkeypatch.setattr(model_read, "generation_storage", storage)
     monkeypatch.setattr(model_read, "draft_credit_refunded", AsyncMock(return_value=False))
     request = model_read.GetGenerationRequest(generation_id="draft")
-    with pytest.raises(HTTPException) as private:
-        asyncio.run(model_read.get_generation(request, {}))
-    assert private.value.status_code == 404
-    download.assert_not_called()
+    visitor = asyncio.run(model_read.get_generation(request, {}))
+    assert visitor.is_shared_draft and visitor.is_unverified_draft and visitor.ldr_content == model
+    assert visitor.mpd_url is None and not visitor.orderable and not visitor.name
+    download.assert_called_once_with("draft/nova-draft.zip")
     owner = asyncio.run(model_read.get_generation(request, ACCOUNT))
     assert owner.is_unverified_draft and owner.orderable and owner.ldr_content == model and owner.mpd_url is None
     buyer = asyncio.run(model_read.get_generation(request, {}, instruction_access=True))

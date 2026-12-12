@@ -230,6 +230,32 @@ def test_model_response_includes_saved_example_and_duration_without_private_usag
     assert 'ai_usage' not in response.model_dump() and 'tokens_used' not in response.model_dump()
 
 
+@pytest.mark.parametrize("status", ["processing", "cancelled", "failed"])
+@pytest.mark.parametrize("artifact", [None, "ldr", "mpd"])
+def test_public_link_shows_status_and_saved_failed_geometry(monkeypatch, status, artifact):
+    geometry = "0 Draft"
+    row = {
+        "id": "g", "user_id": "owner", "user_type": "authenticated", "status": status,
+        "endpoint": "imageToBricks", "prompt": "Customer prompt", "error_message": "Internal details",
+        "reference_images": {"front": "private-reference.jpg"},
+        "ldr_url": "model.ldr" if artifact == "ldr" else None,
+        "mpd_url": "model.mpd" if artifact == "mpd" else None,
+    }
+    storage = SimpleNamespace(get_generation=AsyncMock(return_value=row),
+                              download_file_from_storage=AsyncMock(return_value=geometry.encode()))
+    monkeypatch.setattr(generation_endpoint, "generation_storage", storage)
+    response = asyncio.run(generation_endpoint.get_generation(
+        generation_endpoint.GetGenerationRequest(generation_id="g"), {}))
+
+    assert response.status == status
+    assert response.is_unverified_draft == response.is_shared_draft == (status != "processing" and artifact is not None)
+    assert response.ldr_content == (geometry if status != "processing" and artifact == "ldr" else None)
+    assert response.mpd_url == ("model.mpd" if status != "processing" and artifact == "mpd" else None)
+    assert response.error_message == ("This build failed and has no viewable model."
+                                      if status == "failed" and artifact is None else None)
+    assert response.prompt is None and not response.reference_images and not response.orderable
+
+
 @pytest.mark.parametrize("status", ["started", "queued", "processing", "ldr_processing"])
 @pytest.mark.parametrize("endpoint", ["novaToBricks", "llmToBricks"])
 def test_polling_stale_generation_never_changes_its_status(monkeypatch, status, endpoint):

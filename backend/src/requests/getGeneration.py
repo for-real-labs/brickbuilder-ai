@@ -6,8 +6,8 @@ from fastapi import HTTPException
 
 from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
-from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
-from ..utils.authorization import owns_generation, require_generation_access
+from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
+from ..utils.authorization import owns_generation
 from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
@@ -45,8 +45,8 @@ class GetGenerationResponse(BaseModel):
     created_at: Optional[str] = None
     generation_duration_seconds: Optional[float] = None
     detail_level: Optional[float] = None
-    ldr_content: Optional[str] = None  # Completed model or saved Pip draft
-    mpd_url: Optional[str] = None  # Only available when completed
+    ldr_content: Optional[str] = None  # Completed model or saved draft
+    mpd_url: Optional[str] = None  # The saved MPD, when available
     glb_url: Optional[str] = None  # Original generated mesh, available when completed
     external_image_url: Optional[str] = None  # Available during processing and completed
     processed_image_url: Optional[str] = None  # Available when image processing is done
@@ -62,14 +62,14 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
     Get generation status and data by generation ID.
     
     This endpoint is used for polling to check generation progress.
-    Completed models and saved Pip draft geometry can be viewed by link.
-    Unfinished jobs require their owner.
+    Anyone with the link can view the generation status and saved geometry.
+    Unfinished jobs expose only display data to visitors.
     Reasoning output and ownership operations use separate, private endpoints.
     
     Returns:
         - status: "started" | "queued" | "processing" | "ldr_processing" | "completed" | "failed"
         - external_image_url: Available once image generation is done (during processing)
-        - ldr_content, mpd_url: Available when status is "completed"
+        - ldr_content, mpd_url: Available when geometry has been saved
         - error_message: Available when status is "failed"
     """
     # Generation storage requires Supabase. When it is not configured there is
@@ -89,29 +89,41 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             raise HTTPException(status_code=404, detail=f"Generation {request.generation_id} not found")
 
         status = generation.get("status", "started")
-        pip_draft = is_pip_draft(generation)
+        ldr_url = generation.get("ldr_url")
+        mpd_url = generation.get("mpd_url")
+        interrupted = status in {"failed", "cancelled"}
+        known_draft = is_model_draft(generation)
         draft_content = None
-        readable_draft = can_read_draft(generation, auth_info)
-        if readable_draft or (instruction_access and is_model_draft(generation)):
-            draft_content = await read_draft_model(generation_storage, generation)
-        attempt = await validation_attempt(generation_storage, generation) if pip_draft and draft_content else None
+        if known_draft or (interrupted and generation.get("endpoint") in ALL_PARTS_AGENT_ENDPOINTS):
+            draft_content = await read_draft_model(generation_storage, generation, expected=known_draft)
+        draft_orderable = bool(draft_content) and can_read_draft(generation, auth_info)
+        saved_ldr = draft_content
+        if (status == "completed" or interrupted) and ldr_url and not saved_ldr:
+            try:
+                saved_ldr = (await generation_storage.download_file_from_storage(ldr_url)).decode("utf-8")
+            except Exception:
+                logger.warning("Could not load saved LDraw for %s", request.generation_id, exc_info=True)
+
+        draft_mpd_url = mpd_url if interrupted and not draft_content else None
+        has_draft = interrupted and bool(saved_ldr or draft_mpd_url)
+        attempt = await validation_attempt(generation_storage, generation) if draft_content and is_pip_draft(generation) else None
         attempt_status = validation_status(attempt) if attempt else None
         if status != "completed" and not owns_generation(generation, auth_info):
-            if draft_content:
-                # Shared viewers receive the draft and public validation status only.
-                return GetGenerationResponse(
-                    generation_id=request.generation_id,
-                    status=status,
-                    endpoint=generation.get("endpoint"),
-                    building_agent=in_process_agent(generation.get("model_used_3d")),
-                    mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
-                    ldr_content=draft_content,
-                    orderable=readable_draft and not generation.get("deleted_at"),
-                    is_unverified_draft=True,
-                    is_shared_draft=True,
-                    validation_status=attempt_status,
-                )
-            require_generation_access(generation, auth_info)
+            return GetGenerationResponse(
+                generation_id=request.generation_id,
+                status=status,
+                endpoint=generation.get("endpoint"),
+                building_agent=in_process_agent(generation.get("model_used_3d")),
+                mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
+                ldr_content=saved_ldr,
+                mpd_url=draft_mpd_url,
+                orderable=draft_orderable and not generation.get("deleted_at"),
+                is_unverified_draft=has_draft,
+                is_shared_draft=has_draft,
+                validation_status=attempt_status,
+                error_message=("This build failed and has no viewable model."
+                               if status == "failed" and not has_draft else None),
+            )
 
         prompt = generation.get("prompt")
         name = generation.get("name")
@@ -123,14 +135,11 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         xyzrgb_url = generation.get("xyzrgb_url")
         problematic_xyzrgb_url = generation.get("problematic_xyzrgb_url")
         error_message = generation.get("error_message")
-        ldr_url = generation.get("ldr_url")
-        mpd_url = generation.get("mpd_url")
-        
         # Polling is read-only. A delayed database heartbeat is not evidence
         # that the generation worker died; durable recovery owns that decision.
 
         previous_id = None
-        if generation.get("version", 1) > 1 and status != "completed" and not draft_content:
+        if generation.get("version", 1) > 1 and status != "completed" and not has_draft:
             previous = await generation_storage.get_previous_completed_generation(generation)
             previous_id = previous["id"] if previous else None
 
@@ -142,10 +151,10 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous_completed_generation_id=previous_id,
             endpoint=generation.get("endpoint"),
             building_agent=in_process_agent(generation.get("model_used_3d")),
-            orderable=not generation.get("deleted_at") and (bool(draft_content) or (
+            orderable=not generation.get("deleted_at") and (draft_orderable or (
                 status == "completed" and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS)),
-            is_unverified_draft=bool(draft_content),
-            ldr_content=draft_content,
+            is_unverified_draft=has_draft,
+            ldr_content=saved_ldr,
             mode=generation_mode(generation.get("endpoint"), generation.get("mode")),
             input_type=generation.get("input_type"),
             generation_id=request.generation_id,
@@ -169,7 +178,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )
 
-        if draft_content:
+        if draft_content and known_draft:
             try:
                 response.credits_returned = await draft_credit_refunded(generation_storage, generation)
                 if attempt and attempt_status == "failed" and owns_generation(attempt, auth_info):
@@ -178,19 +187,9 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             except Exception:
                 logger.warning("Could not verify credit refund for %s", request.generation_id, exc_info=True)
 
-        # Completed geometry uses its existing public storage path.
-        if status == "completed" and ldr_url:
-            try:
-                ldr_content_bytes = await generation_storage.download_file_from_storage(ldr_url)
-                response.ldr_content = ldr_content_bytes.decode('utf-8')
-                if generation.get("endpoint") == PIP_ENDPOINT:
-                    header = response.ldr_content.partition("\n1 ")[0].splitlines()
-                    response.vehicle_instructions_checked = "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED" in header
-            except Exception as e:
-                logger.error(f"Failed to download LDR file from {ldr_url}: {e}")
-                # Don't fail the request, just leave ldr_content as None
-
-        # logger.info(f"Retrieved generation {request.generation_id} with status: {status}")
+        if status == "completed" and saved_ldr and generation.get("endpoint") == PIP_ENDPOINT:
+            header = saved_ldr.partition("\n1 ")[0].splitlines()
+            response.vehicle_instructions_checked = "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED" in header
         return response
 
     except HTTPException:
