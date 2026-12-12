@@ -67,17 +67,20 @@ def predict(model, settings, path, device):
     return [dict(part_id=model.parts[i], score=v) for i, v in zip(indices.tolist(), values.tolist())]
 
 
+def recognize(model, bundle, crop, device):
+    best = predict(model, bundle["preprocessing"], crop, device)[0]
+    threshold = bundle["threshold"]
+    unknown = threshold is None or best["score"] < threshold
+    return dict(part_id=None if unknown else best["part_id"], score=best["score"], unknown=unknown)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("crop", type=Path)
     args = parser.parse_args()
     model, bundle = load_bundle(args.checkpoint)
-    predictions = predict(model, bundle["preprocessing"], args.crop, "mps")
-    threshold = bundle["threshold"]
-    print(json.dumps(dict(candidates=predictions,
-                          unknown=threshold is None or predictions[0]["score"] < threshold,
-                          threshold=threshold), indent=2))
+    print(json.dumps(recognize(model, bundle, args.crop, "mps"), indent=2))
 
 
 if __name__ == "__main__":

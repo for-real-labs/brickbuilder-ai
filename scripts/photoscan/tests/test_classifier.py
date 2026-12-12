@@ -10,7 +10,7 @@ from transformers import Dinov2Config, Dinov2Model
 from scripts.photoscan.baseline import RenderSet
 from scripts.photoscan.evaluate import brickognize, calibrate, evaluate, read_manifest
 from scripts.photoscan.imaging import PREPROCESS, fit_crop
-from scripts.photoscan.model import Classifier, load_bundle, predict, save_bundle
+from scripts.photoscan.model import Classifier, load_bundle, predict, recognize, save_bundle
 from scripts.photoscan.prepare import PILOT, render_ids
 
 
@@ -55,6 +55,16 @@ class TestClassifier(unittest.TestCase):
             self.assertEqual(len(actual), 5)
             self.assertEqual(saved["threshold"], 0.7)
             self.assertLessEqual(sum(x["score"] for x in actual), 1.00001)
+
+    def test_single_piece_decision(self):
+        ranked = [dict(part_id="3001", score=.75), dict(part_id="3002", score=.2)]
+        with patch("scripts.photoscan.model.predict", return_value=ranked):
+            for threshold, expected_id in [(.75, "3001"), (.8, None), (None, None)]:
+                with self.subTest(threshold=threshold):
+                    result = recognize(None, dict(preprocessing=PREPROCESS, threshold=threshold),
+                                       Path("one-piece.jpg"), "cpu")
+                    self.assertEqual(result, dict(part_id=expected_id, score=.75,
+                                                  unknown=expected_id is None))
 
     def test_reject_split_leak(self):
         with tempfile.TemporaryDirectory() as temp:
