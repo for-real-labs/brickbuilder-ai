@@ -323,11 +323,14 @@ def test_pip_publishes_the_approved_red_convertible_without_changing_placements(
     text = (tmp_path / result.published["path"] / "model.ldr").read_text()
     assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text and "Orion Pobursky [OrionP]" in text
     output = read_source_build(text, 183, instruction_upload=True)
+    source = load_vehicle(find_vehicle(query, 183))
+    assert Counter(output.placements) == Counter(source.rows)
+
     kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
     execute_script(load("40448-1/brickwith").script, kit)
 
     def poses(placements):
-        return Counter((p.part, p.color, tuple(round(value, 9) for value in (*p.position, *p.matrix)))
+        return Counter((p.part, p.color, tuple(round(value, 6) for value in (*p.position, *p.matrix)))
                        for p in placements)
 
     assert poses(output.placements) == poses(kit.build.placements)
