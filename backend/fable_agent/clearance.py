@@ -14,6 +14,7 @@ import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 from .ldraw import LDrawError
+from .shape import PLATE
 from .surface_columns import clipped_columns, ordered_surfaces
 from .vehicle import _bore_radius
 
@@ -191,10 +192,14 @@ class SurfaceClearance:
         if len(unique) != 1:
             return None
         (base, axis), = unique
+        if base != (0, PLATE, 0) or axis != (0, -1, 0):
+            return None
         frames = self._library.geometry(part).studs
-        # A centered crown stud and a socket directly beneath it describe a
-        # single-stud plate, even when its decoration extends the footprint.
-        if len(frames) == 1 and np.allclose(frames[0], (*np.add(base, np.multiply(axis, 8)), *axis)):
+        bounds = self._bounds(part)
+        # A tooth can extend the footprint of a flat plate. Taller profiles
+        # such as arches can have additional attachment points below the socket.
+        if (len(frames) == 1 and np.allclose(frames[0], (0, 0, 0, *axis)) and bounds is not None
+                and bounds[2][:, 1].max() <= PLATE + SEAM_PRECISION):
             return np.array(base), np.array(axis)
         return None
 
