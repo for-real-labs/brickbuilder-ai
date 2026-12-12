@@ -1,3 +1,4 @@
+import type { CartKit } from '../utils/orderCart';
 import type { PetId } from '../pets';
 import { apiFetch } from './apiFetch';
 import type { OrderQuote, getShippingContact } from '../utils/orderCheckout';
@@ -7,6 +8,7 @@ export interface CreateCheckoutSessionRequest {
   name?: string;
   priceCents?: number;
   quantity?: number;
+  additionalKits?: CartKit[];
   selectedOrderIds?: number[];
   missingPartsOnly?: boolean;
   generationId?: string;

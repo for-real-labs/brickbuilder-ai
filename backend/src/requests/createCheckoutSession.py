@@ -20,7 +20,7 @@ from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
-from .getPrice import GetPriceRequest, GetPriceResponse, OrderIds, get_price
+from .getPrice import CartKit, GetPriceRequest, GetPriceResponse, MAX_ADDITIONAL_KITS, OrderIds, get_price
 
 from ..utils import owner_alerts
 from ..utils.postcard_purchase import POSTCARD_PRODUCT
@@ -72,6 +72,7 @@ class ShippingContact(BaseModel):
 
 
 class CreateCheckoutSessionRequest(BaseModel):
+    additionalKits: list[CartKit] = Field(default_factory=list, max_length=MAX_ADDITIONAL_KITS)
     name: Optional[str] = Field(default="BrickBuilder Model Kit", max_length=250)
     # Retained for older clients. The charged price is calculated on the server.
     priceCents: Optional[int] = Field(default=None, gt=0)
@@ -154,7 +155,8 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if not parts_list_csv_url and not imported and not draft:
             raise HTTPException(status_code=400, detail="Kit parts list is unavailable")
         quote = await get_price(GetPriceRequest(generation_id=request.generationId, quantity=request.quantity,
-            selected_order_ids=request.selectedOrderIds, shipping_country=country, missing_only=request.missingPartsOnly), auth_info)
+            selected_order_ids=request.selectedOrderIds, shipping_country=country, missing_only=request.missingPartsOnly,
+            additional_kits=request.additionalKits), auth_info)
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
         postcard_cents = POSTCARD_PRODUCT['unit_amount'] if request.shipInstructionsPostcard else 0
@@ -174,6 +176,10 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         metadata = {"generationId": request.generationId, "partsListCsvUrl": parts_list_csv_url,
                     "quantity": str(request.quantity),
                     "shipInstructionsPostcard": str(request.shipInstructionsPostcard).lower()}
+        if quote.cart_kits:
+            metadata["cartKits"] = json.dumps(
+                [[kit.generation_id, kit.quantity] for kit in quote.cart_kits], separators=(",", ":"),
+            )
         if auth_info.get('authenticated') and auth_info.get('user_id') and not auth_info.get('is_developer'):
             metadata['buyerAccountId'] = auth_info['user_id']
         elif auth_info.get('guest_user_id') and not auth_info.get('is_developer'):
@@ -190,12 +196,17 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if request.brickowlCartId:
             metadata["brickowlCartId"] = request.brickowlCartId
         name = generation.get('name') if not draft or owns_generation(generation, auth_info) else None
+        product_name = f"Custom brick models ({len(quote.cart_kits)} sets)" if quote.cart_kits else (
+            name or 'Custom brick model'
+        )
+        if request.missingPartsOnly:
+            product_name += " — missing parts"
+        if not quote.cart_kits and request.quantity > 1:
+            product_name += f" (×{request.quantity} kits)"
         params = {
             "line_items": [{"price_data": {
                 "currency": "usd",
-                "product_data": {"name": (name or 'Custom brick model') +
-                    (" — missing parts" if request.missingPartsOnly else "") +
-                    (f" (×{request.quantity} kits)" if request.quantity > 1 else "")},
+                "product_data": {"name": product_name},
                 "unit_amount": pricing.parts_cents,
             }, "quantity": 1}],
             "shipping_options": [{"shipping_rate_data": {

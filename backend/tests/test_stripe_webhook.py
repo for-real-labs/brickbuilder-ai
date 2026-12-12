@@ -1,4 +1,5 @@
 import asyncio
+import json
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 from types import SimpleNamespace
@@ -330,3 +331,37 @@ def test_webhook_account_comes_from_the_signing_secret(monkeypatch):
     monkeypatch.setattr(stripe.Webhook, "construct_event", verify)
     assert stripe_accounts.verify_webhook(b"webhook", "atlas-signature") == ("atlas", event)
     assert stripe_accounts.verify_webhook(b"webhook", "legacy-signature") == ("legacy", event)
+
+
+def test_paid_cart_stores_models_and_emails_one_set_of_instruction_links(monkeypatch):
+    manifest = [['first-model', 2], ['second-model', 3]]
+    session = stripe.StripeObject.construct_from({
+        'id': 'cs_cart', 'metadata': {'generationId': 'first-model', 'quantity': '2',
+            'partsListCsvUrl': 'https://example.com/combined.csv', 'cartKits': json.dumps(manifest)},
+        'payment_status': 'paid', 'amount_total': 7500, 'payment_intent': 'pi_cart',
+        'customer_details': {'email': 'buyer@example.com'},
+        'collected_information': {'shipping_details': {'name': 'Builder', 'address': {'line1': '123 Main'}}},
+    }, None)
+    monkeypatch.setattr(webhook.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
+    save = AsyncMock(return_value=95)
+    monkeypatch.setattr(webhook, 'generation_storage', SimpleNamespace(update_payment_status=save,
+        get_generation=AsyncMock(side_effect=[{'name': 'Frog'}, {'name': 'Castle'}])))
+    monkeypatch.setenv('RESEND_API_KEY', 'test-only')
+    send = Mock()
+    monkeypatch.setattr(webhook.resend.Emails, 'send', send)
+
+    asyncio.run(webhook.handle_checkout_session_completed(session))
+
+    save.assert_awaited_once()
+    assert save.call_args.kwargs['parts_list_csv_url'].endswith('/combined.csv')
+    assert save.call_args.kwargs['shipping_info']['cart_kits'] == [
+        {'generation_id': 'first-model', 'quantity': 2}, {'generation_id': 'second-model', 'quantity': 3},
+    ]
+    assert send.call_count == 2
+    customer, owner = [call.args[0]['html'] for call in send.call_args_list]
+    assert '2 × Frog' in customer and '3 × Castle' in customer
+    assert '3 × Castle' in owner and 'https://example.com/combined.csv' in owner
+    links = [urlparse(url) for url in EmailLinks(customer).links]
+    purchased = [link for link in links if parse_qs(link.query).get('instructions') == ['1']]
+    assert [parse_qs(link.query)['id'][0] for link in purchased] == ['first-model', 'second-model']
+    assert len({link.fragment for link in purchased}) == 1

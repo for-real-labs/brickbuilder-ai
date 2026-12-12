@@ -1,3 +1,4 @@
+import type { CartKit } from '../utils/orderCart';
 import { apiFetch } from './apiFetch';
 /// <reference types="vite/client" />
 
@@ -23,6 +24,7 @@ export interface OrderPricing {
 }
 
 export interface GetPriceResponse {
+  cart_kits?: Array<CartKit & { total_parts: number }> | null;
   generation_id: string;
   total_price: number;
   total_parts: number;
@@ -69,7 +71,8 @@ export class GetPriceApiService {
     authToken?: string,
     shippingCountry = 'US',
     quantity = 1,
-    selectedOrderIds?: number[]
+    selectedOrderIds?: number[],
+    additionalKits?: CartKit[]
   ): Promise<GetPriceResponse> {
     
     if (!generationId) {
@@ -92,7 +95,7 @@ export class GetPriceApiService {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          generation_id: generationId, shipping_country: shippingCountry, quantity, selected_order_ids: selectedOrderIds, ...(authToken && { compare_owned: true })
+          generation_id: generationId, shipping_country: shippingCountry, quantity, selected_order_ids: selectedOrderIds, ...(authToken && { compare_owned: true }), ...(additionalKits?.length && { additional_kits: additionalKits })
         }),
       });
 
@@ -118,7 +121,7 @@ export class GetPriceApiService {
       const responseData: GetPriceResponse = await response.json();
 
       // Store parts_breakdown in localStorage for future checkout
-      if (responseData.conversion_credits == null) localStorage.setItem('current_parts_list', JSON.stringify(responseData.parts_breakdown));
+      if (!additionalKits?.length && responseData.conversion_credits == null) localStorage.setItem('current_parts_list', JSON.stringify(responseData.parts_breakdown));
 
       return responseData;
 

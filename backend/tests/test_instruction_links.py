@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import pgserver
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 import pytest
 
 from src.utils import auth, billing, instruction_links as links
@@ -157,3 +158,16 @@ def test_order_links_open_exact_landing_instructions_but_postcard_links_open_pre
         'https://brickbuilder.ai/?id=ghost+%26+revision&exact=1&instructions=1#access=' + key)
     assert links.instruction_link('ghost', key, postcard=True) == (
         'https://brickbuilder.ai/order?id=ghost#access=' + key)
+
+
+def test_paid_cart_key_opens_each_purchased_model_and_respects_cancellation(db):
+    first, second, unrelated = (str(uuid4()) for _ in range(3))
+    key = links.new_instruction_key()
+    db.execute('ALTER TABLE orders ADD COLUMN shipping_info jsonb')
+    db.execute('INSERT INTO orders VALUES (1,%s,false,%s,%s)', (first, links.instruction_key_hash(key),
+        Jsonb({'cart_kits': [{'generation_id': first, 'quantity': 1}, {'generation_id': second, 'quantity': 2}]})))
+    assert asyncio.run(links.has_instruction_key(first, key))
+    assert asyncio.run(links.has_instruction_key(second, key))
+    assert not asyncio.run(links.has_instruction_key(unrelated, key))
+    db.execute('UPDATE orders SET cancelled=true WHERE id=1')
+    assert not asyncio.run(links.has_instruction_key(second, key))
