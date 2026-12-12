@@ -8,10 +8,9 @@ import posthog from "posthog-js";
 import { paymentDiagnostics } from "../utils/paymentDiagnostics";
 import { CreateCheckoutSessionApiService, type CreateCheckoutSessionResponse } from "../services/createCheckoutSessionApi";
 import { GetPriceApiService } from "../services/getPriceApi";
-import { ThreeLDRViewer } from "../components/ThreeLDRViewer";
-import { GenerationTitle } from "../components/GenerationTitle";
-import { GetGenerationApiService } from "../services/getGenerationApi";
-import { LdrToMpdApiService } from "../services/ldrToMpdApi";
+import { AdditionalOrderCartModel, OrderCartModel, useOrderModel } from "../components/checkout/OrderCartModel";
+import { OrderModelPicker } from "../components/checkout/OrderModelPicker";
+import { matchesQuotedCart, MAX_CART_KITS, readOrderCart, validKitQuantity, type CartKit, type CartModel } from "../utils/orderCart";
 import { SEO } from "../components/SEO";
 import { CheckoutStep } from "../components/checkout/CheckoutStep";
 import { InstructionsPostcard } from "../components/checkout/InstructionsPostcard";
@@ -53,44 +52,69 @@ const argentinaTaxIdFormat = new RegExp(`^(?:${argentinaTaxIdPattern})$`);
 
 export default function OrderKit() {
   const location = useLocation();
+  const { user, loading } = useAuth();
   const id = new URLSearchParams(location.search).get('imported');
   if (id && /^[a-f0-9-]{36}$/i.test(id)) return <ImportedStudioOrder id={id} />;
-  return <OrderCheckout />;
+  if (loading) return <main className="checkout-empty" role="status">Loading checkout…</main>;
+  return <OrderCheckout key={`${user?.id || 'guest'}:${location.key}`} />;
 }
 function OrderCheckout() {
   const { user, session: authSession } = useAuth();
   const { pet } = usePet();
   const location = useLocation();
   const navigate = useNavigate();
+  const linkedId = new URLSearchParams(location.search).get('id');
+  const navigationState = location.state as LocationState | null;
   const state = React.useMemo(() => {
-    const linkedId = new URLSearchParams(location.search).get('id');
     if (linkedId) {
-      const saved = restoreOrderState(null);
+      const saved = user ? {} : restoreOrderState(null);
       return { generation_id: linkedId, quantity: saved.generation_id === linkedId ? saved.quantity : undefined };
     }
-    return restoreOrderState(location.state as LocationState | null);
-  }, [location.state, location.search]);
-  const lastGenerationId = localStorage.getItem('lastGenerationId');
-  const generationId = state.generation_id || lastGenerationId || undefined;
-  const [quantity, setQuantity] = React.useState(Number.isInteger(state.quantity) && state.quantity! >= 1 && state.quantity! <= 99 ? state.quantity! : 1);
-  const [resolvedName, setResolvedName] = React.useState<string | null>(null);
-  const [orderNameOverride, setOrderNameOverride] = React.useState<string | null>(state.orderNameOverride || null);
+    return user ? navigationState || {} : restoreOrderState(navigationState);
+  }, [linkedId, navigationState, user?.id]);
+  const lastGenerationId = user ? null : localStorage.getItem('lastGenerationId');
+  const entryKey = linkedId ? `${location.key}:${linkedId}` : location.key;
+  const cartKey = user ? `brickbuilder-order-cart:${user.id}` : null;
+  const [cart, setCart] = React.useState<CartModel[]>(() => {
+    const saved = cartKey ? readOrderCart(cartKey) : null;
+    const id = state.generation_id || lastGenerationId;
+    const explicitEntry = Boolean(linkedId || navigationState?.generation_id);
+    if (saved && (!explicitEntry || saved.entryKey === entryKey)) return saved.models;
+    if (!id) return saved?.models || [];
+    const existing = saved?.models.find(model => model.generation_id === id);
+    const entry = {
+      generation_id: id,
+      quantity: validKitQuantity(existing?.quantity ?? state.quantity),
+      name: state.name || existing?.name,
+      image: state.screenshots?.angle1 || existing?.image,
+      orderNameOverride: existing?.orderNameOverride || state.orderNameOverride,
+    };
+    return [entry, ...(saved?.models.filter(model => model.generation_id !== id) || [])].slice(0, MAX_CART_KITS);
+  });
+  const primary = cart[0];
+  const generationId = primary?.generation_id;
+  const quantity = primary?.quantity ?? 1;
+  const additionalKitKey = JSON.stringify(cart.slice(1).map(({ generation_id, quantity }) => ({ generation_id, quantity })));
+  const additionalKits = React.useMemo<CartKit[]>(() => JSON.parse(additionalKitKey), [additionalKitKey]);
   const [owner, setOwner] = React.useState<{ generationId: string; userId: string | null } | null>(null);
-  const [modelImage, setModelImage] = React.useState<string | null>(state.screenshots?.angle1 || null);
+  const preview = useOrderModel(generationId, authSession?.access_token);
+  const [capturedImage, setCapturedImage] = React.useState<{ id: string; image: string }>();
+  const modelImage = capturedImage?.id === generationId ? capturedImage?.image : preview?.image || primary?.image;
+  const capturePrimaryPreview = React.useCallback((image: string) => {
+    if (generationId) setCapturedImage({ id: generationId, image });
+  }, [generationId]);
   const [shipInstructionsPostcard, setShipInstructionsPostcard] = React.useState(false);
-  const name = orderNameOverride || resolvedName || state.name || 'Your Model';
+  const [renamedTitles, setRenamedTitles] = React.useState<Record<string, string>>({});
+  const name = primary?.orderNameOverride || (generationId && renamedTitles[generationId]) || preview?.name || primary?.name || 'Your Model';
   const canRename = Boolean(generationId && user?.id && authSession?.access_token && owner?.generationId === generationId && owner.userId === user.id);
-  const [mpdContent, setMpdContent] = React.useState<string | null>(null);
-  const [draftId, setDraftId] = React.useState<string | null>(null);
-  const [modelLoading, setModelLoading] = React.useState(false);
-  const [quote, setQuote] = React.useState<OrderQuote | null>(state.priceData || null);
+  const [quote, setQuote] = React.useState<OrderQuote | null>(cart.length === 1 && generationId === state.generation_id ? state.priceData || null : null);
   const [quoteLoading, setQuoteLoading] = React.useState(false);
   const [quoteError, setQuoteError] = React.useState(false);
   const [quoteAttempt, setQuoteAttempt] = React.useState(0);
   const [missingOnly, setMissingOnly] = React.useState(false);
   const [selectedOrderIds, setSelectedOrderIds] = React.useState<number[]>();
   const quotedOrderIds = missingOnly ? selectedOrderIds : undefined;
-  const offer = quote?.missing_parts;
+  const offer = quote?.missing_parts?.orders?.length ? quote.missing_parts : null;
   const chosenOrders = selectedOrderIds ?? offer?.orders?.map(order => order.id) ?? [];
   const useMissing = Boolean(missingOnly && offer);
   const allOwned = useMissing && offer?.missing_count === 0;
@@ -118,16 +142,21 @@ function OrderCheckout() {
   const [summaryExpanded, setSummaryExpanded] = React.useState(false);
   const stepFocusRef = React.useRef<HTMLDivElement>(null);
   const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
-  const partsCount = useMissing ? offer?.missing_count : quote?.total_parts ?? (Array.isArray(state.parts_list) ? state.parts_list.reduce((sum, part) => sum + (Number.isFinite(part.quantity) ? part.quantity : 0), 0) : undefined);
+  const partsCount = cart.length > 1 ? quote?.cart_kits?.[0]?.total_parts : useMissing ? offer?.missing_count : quote?.total_parts ?? (generationId === state.generation_id && Array.isArray(state.parts_list) ? state.parts_list.reduce((sum, part) => sum + (Number.isFinite(part.quantity) ? part.quantity : 0), 0) : undefined);
 
-  React.useEffect(() => { setQuote(null); setMissingOnly(false); setSelectedOrderIds(undefined); }, [generationId, user?.id]);
-
-  React.useEffect(() => { setOrderNameOverride(state.orderNameOverride || null); }, [generationId, state.orderNameOverride]);
+  React.useEffect(() => { setMissingOnly(false); setSelectedOrderIds(undefined); setShipInstructionsPostcard(false); }, [generationId]);
 
   React.useEffect(() => {
-    // Only cache model/order data. Contact details and payment secrets stay in memory.
-    try { localStorage.setItem('orderState', JSON.stringify({ ...state, name, quantity, orderNameOverride: orderNameOverride || undefined, priceData: quote ? { ...quote, missing_parts: undefined, ownership_unavailable: undefined } : undefined, generation_id: generationId })); } catch { /* Checkout still works without storage. */ }
-  }, [state, quote, generationId, name, orderNameOverride, quantity]);
+    // Only model selections and quantities are saved on this device.
+    try {
+      if (cartKey) localStorage.setItem(cartKey, JSON.stringify({ models: cart, entryKey }));
+      else if (primary) localStorage.setItem('orderState', JSON.stringify({
+        generation_id: generationId, name, quantity, orderNameOverride: primary.orderNameOverride,
+        screenshots: primary.image ? { angle1: primary.image } : undefined,
+        cart_id: state.cart_id,
+      }));
+    } catch { /* Checkout still works without storage. */ }
+  }, [cartKey, cart, entryKey, primary, generationId, name, quantity, state.cart_id]);
 
   React.useEffect(() => {
     if (!generationId || !user?.id) { setOwner(null); return; }
@@ -149,15 +178,19 @@ function OrderCheckout() {
     void (async () => {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
-        const data = await GetPriceApiService.getPrice(generationId, token, quoteCountry, quantity, ...(quotedOrderIds ? [quotedOrderIds] : []));
-        if (!getOrderPricing(data)) throw new Error('No valid quote');
+        const data = additionalKits.length
+          ? await GetPriceApiService.getPrice(generationId, token, quoteCountry, quantity, quotedOrderIds, additionalKits)
+          : await GetPriceApiService.getPrice(generationId, token, quoteCountry, quantity, ...(quotedOrderIds ? [quotedOrderIds] : []));
+        if (!getOrderPricing(data) || !matchesQuotedCart([{ generation_id: generationId, quantity }, ...additionalKits], data.cart_kits)) {
+          throw new Error('No valid quote for the selected sets');
+        }
         if (!disposed) setQuote(data);
       } catch {
         if (!disposed) { setQuote(null); setQuoteError(true); posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'pricing' }); }
       } finally { if (!disposed) setQuoteLoading(false); }
     })();
     return () => { disposed = true; };
-  }, [generationId, quoteCountry, authSession?.access_token, quoteAttempt, quantity, quotedOrderIds]);
+  }, [generationId, quoteCountry, authSession?.access_token, quoteAttempt, quantity, quotedOrderIds, additionalKits]);
 
   React.useEffect(() => {
     if (step > 0) {
@@ -166,80 +199,21 @@ function OrderCheckout() {
     }
   }, [step]);
 
-  // Fetch model content for 3D preview
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setResolvedName(null);
-    setModelImage(state.screenshots?.angle1 || null);
-    const fetchModelContent = async () => {
-      if (!generationId) {
-        // Try to get from localStorage as fallback
-        const storedMpd = localStorage.getItem('MPD_CONTENT') || localStorage.getItem('lastMpdContent');
-        if (storedMpd) {
-          setMpdContent(storedMpd);
-        }
-        return;
-      }
+  const changeCart = (next: CartModel[]) => {
+    setQuote(null);
+    setQuoteLoading(next.length > 0);
+    setSession(null);
+    setPromotion(null);
+    setError(null);
+    setCart(next);
+  };
 
-      setModelLoading(true);
-      try {
-        const generationData = await GetGenerationApiService.getGeneration(generationId, controller.signal);
-        if (controller.signal.aborted) return;
-        const fetchedName = generationData.name || generationData.prompt || state.name || "Your Model";
-        setResolvedName(fetchedName);
-        setDraftId(generationData.is_unverified_draft ? generationId : null);
-        if (generationData.preview_image_url) setModelImage(generationData.preview_image_url);
-        
-        // Get MPD content from URL or convert LDR to MPD (same as GeneratedModel)
-        let mpdContent: string | null = null;
-        
-        if (generationData.mpd_url && !generationData.is_unverified_draft) {
-          try {
-            const mpdResponse = await fetch(generationData.mpd_url, { signal: controller.signal });
-            if (mpdResponse.ok) {
-              mpdContent = await mpdResponse.text();
-            }
-          } catch (mpdError) {
-            console.warn('Failed to fetch MPD from URL:', mpdError);
-          }
-        }
-        
-        // If no MPD from URL, try converting LDR to MPD
-        if (!mpdContent && generationData.ldr_content) {
-          try {
-            const modelName = fetchedName;
-            const authToken = (await supabase.auth.getSession()).data.session?.access_token;
-            const mpdData = await LdrToMpdApiService.convertLdrToMpd(
-              generationData.ldr_content,
-              modelName,
-              authToken
-            );
-            mpdContent = mpdData.mpd_content;
-          } catch (mpdError) {
-            console.warn('Failed to convert LDR to MPD:', mpdError);
-          }
-        }
-        
-        if (mpdContent && !controller.signal.aborted) {
-          setMpdContent(mpdContent);
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        console.error('Failed to fetch model content:', error);
-        // Try localStorage as fallback
-        const storedMpd = localStorage.getItem('MPD_CONTENT') || localStorage.getItem('lastMpdContent');
-        if (storedMpd) {
-          setMpdContent(storedMpd);
-        }
-      } finally {
-        if (!controller.signal.aborted) setModelLoading(false);
-      }
-    };
-
-    void fetchModelContent();
-    return () => controller.abort();
-  }, [generationId, state.name, state.screenshots?.angle1]);
-
+  const toggleModel = (model: CartModel) => {
+    const selected = cart.some(item => item.generation_id === model.generation_id);
+    if (!selected && cart.length >= MAX_CART_KITS) return;
+    changeCart(selected ? cart.filter(item => item.generation_id !== model.generation_id) : [...cart, model]);
+    posthog.capture('order_cart_model_selection_changed', { generation_id: model.generation_id, selected: !selected });
+  };
 
   const goToStep = (next: number) => {
     if (loading) return;
@@ -274,7 +248,9 @@ function OrderCheckout() {
       const token = identity?.access_token;
       const request = {
         name, priceCents: totalCents, quantity, ...(useMissing && { missingPartsOnly: true, selectedOrderIds: offer?.orders ? chosenOrders : undefined }),
-        generationId, brickowlCartId: state.cart_id || localStorage.getItem('current_cart_id') || undefined,
+        generationId, ...(additionalKits.length ? { additionalKits } : {
+          brickowlCartId: (generationId === state.generation_id ? state.cart_id : undefined) || localStorage.getItem('current_cart_id') || undefined,
+        }),
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
         shippingAddress, customerEmail: delivery.email.trim(),
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
@@ -289,7 +265,9 @@ function OrderCheckout() {
         return;
       }
       const data = await CreateCheckoutSessionApiService.createCheckoutSession(request, token);
-      if (!data.client_secret || !(data.publishable_key || publishableKey)) throw new Error('Embedded payment unavailable');
+      if (!data.client_secret || !(data.publishable_key || publishableKey) || !matchesQuotedCart(cart, data.price_data?.cart_kits)) {
+        throw new Error('Embedded payment unavailable for the selected sets');
+      }
       if (country === 'AR' && !data.argentina_tax_id_saved) throw new Error('Customs information could not be saved');
       if (data.price_data && !useMissing) setQuote(data.price_data);
       setPaymentNotice(session ? (forceNew ? 'Payment has been restarted. Please enter your payment details again.' : 'Your order or delivery details changed, so please enter your payment details again.') : null);
@@ -324,13 +302,13 @@ function OrderCheckout() {
   return <div className="order-checkout">
     <SEO title={`Order Kit — ${name}`} description="Review and order your custom brick kit." url="https://brickbuilder.ai/order" noIndex />
     <header className="checkout-header"><div className="checkout-header-inner">
-      <Link to={getOrderReturnModelPath(state.generation_id, lastGenerationId)} aria-label="BrickBuilder AI home" className="checkout-brand"><BrickBuilderWordmark /></Link>
+      <Link to={getOrderReturnModelPath(generationId, lastGenerationId)} aria-label="BrickBuilder AI home" className="checkout-brand"><BrickBuilderWordmark /></Link>
       <span className="checkout-header-secure"><LockKeyhole size={16} />Secure checkout</span>
     </div></header>
     <main className="checkout-main">
       <button type="button" className="checkout-model-back" onClick={() => {
         posthog.capture('order_back_to_model_clicked', { generation_id: generationId });
-        navigate(getOrderReturnModelPath(state.generation_id, lastGenerationId));
+        navigate(getOrderReturnModelPath(generationId, lastGenerationId));
       }}><ArrowLeft size={16} />Back to model</button>
       <div className="checkout-intro"><div><h1>Checkout</h1></div>
         <nav className="checkout-progress" aria-label="Checkout progress">{stepNames.map((title, index) =>
@@ -338,26 +316,43 @@ function OrderCheckout() {
             <i>{index < step ? <Check size={12} /> : index + 1}</i>{title}
           </span>)}</nav>
       </div>
-      {!generationId ? <section className="checkout-empty"><Package size={40} /><h2>Your kit starts with a model</h2><p>Choose or create a model to see your kit price and check out.</p><Link to="/" className="checkout-primary">Create a model<ArrowRight size={18} /></Link></section> :
-      <div className="checkout-layout">
-        <aside className="checkout-summary" aria-label="Order summary">
+      {!generationId && !(authSession?.access_token && user) ? <section className="checkout-empty"><Package size={40} /><h2>Your kit starts with a model</h2>
+        <p>Choose or create a model to see your kit price and check out.</p>
+        <Link to="/" className="checkout-primary">Create a model<ArrowRight size={18} /></Link>
+      </section> :
+      <div className={generationId ? "checkout-layout" : "checkout-cart-empty"}>
+        <aside className={`checkout-summary${cart.length > 1 ? ' checkout-summary-multiple' : ''}`} aria-label="Order summary">
           <div className="checkout-summary-body">
-            <p className="checkout-kit-eyebrow">YOUR CUSTOM KIT</p>
-            <GenerationTitle key={generationId} variant="order" generationId={generationId} name={name}
-              canEdit={canRename && step === 0 && !loading} saveLocally={!canRename && step === 0 && !loading}
-              accessToken={authSession?.access_token} onSaved={savedName => {
-                if (canRename) { setResolvedName(savedName); setOrderNameOverride(null); }
-                else setOrderNameOverride(savedName);
-              }} />
-            <div className="checkout-preview">{modelLoading ? <div role="status" className="checkout-preview-message"><span className="checkout-spinner" />Loading your model…</div> : mpdContent ? <ThreeLDRViewer modelContent={mpdContent} modelName={name} showModelControls={false} onPreviewCaptured={setModelImage} /> : state.screenshots?.angle1 ? <img src={state.screenshots.angle1} alt={name} /> : <div className="checkout-preview-message"><Package size={40} /><span>Your custom brick kit</span></div>}</div>
-            {draftId && draftId === generationId && <p className="mt-2 text-sm leading-relaxed text-amber-900">Unverified build. You’re ordering the parts as-is.</p>}
-            <div className="checkout-summary-model">{partsCount ? <p>{partsCount.toLocaleString()} pieces</p> : null}<label className="checkout-quantity">Qty
-              <select aria-label="Model quantity" value={quantity} disabled={loading || step > 0} onChange={event => {
-                const next = Number(event.target.value);
-                setQuote(null); setSession(null); setPromotion(null); setQuantity(next);
-                posthog.capture('order_quantity_changed', { generation_id: generationId, quantity: next });
-              }}>{Array.from({ length: 99 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select>
-            </label></div>
+            {generationId ? <p className="checkout-kit-eyebrow">{cart.length > 1 ? 'YOUR CUSTOM KITS' : 'YOUR CUSTOM KIT'}</p>
+              : <h2 className="checkout-summary-heading">Your cart is empty</h2>}
+            {cart.map((model, index) => {
+              const id = model.generation_id;
+              const canEditTitle = index === 0 ? canRename : Boolean(user);
+              const common = {
+                model, disabled: loading || step > 0, accessToken: authSession?.access_token,
+                canRename: canEditTitle, renamedTitle: renamedTitles[id],
+                onRename: (savedName: string) => {
+                  if (canEditTitle) setRenamedTitles(current => ({ ...current, [id]: savedName }));
+                  setCart(current => current.map(item => item.generation_id !== id ? item : canEditTitle
+                    ? { ...item, name: savedName, orderNameOverride: undefined }
+                    : { ...item, orderNameOverride: savedName }));
+                },
+                onQuantity: (next: number) => {
+                  changeCart(cart.map(item => item.generation_id === id ? { ...item, quantity: next } : item));
+                  posthog.capture('order_quantity_changed', { generation_id: id, quantity: next });
+                },
+                onRemove: user ? () => toggleModel(model) : undefined,
+              };
+              return index === 0
+                ? <OrderCartModel key={id} {...common} primary preview={preview}
+                    partsCount={partsCount || undefined}
+                    onPreviewCaptured={capturePrimaryPreview} />
+                : <AdditionalOrderCartModel key={id} {...common}
+                    partsCount={quote?.cart_kits?.[index]?.total_parts} />;
+            })}
+            {authSession?.access_token && user && <OrderModelPicker token={authSession.access_token}
+              models={cart} onToggle={toggleModel} disabled={loading || step > 0} />}
+            {generationId && <>
             {offer && <fieldset className="checkout-parts-choice" disabled={loading || step > 0}>
               <legend>Parts to order</legend>
               {([false, true] as const).map(partial => <React.Fragment key={String(partial)}>
@@ -415,9 +410,10 @@ function OrderCheckout() {
                 {shippingDays ? `Estimated ${shippingDays}` : 'Delivery estimate unavailable for this destination'}
               </p>
             </div>
+            </>}
           </div>
         </aside>
-        <div className="checkout-flow" ref={stepFocusRef} tabIndex={-1}>
+        {generationId && <div className="checkout-flow" ref={stepFocusRef} tabIndex={-1}>
           {quoteError && <div className="checkout-error" role="alert">We couldn’t load your kit price.<button type="button" onClick={() => { posthog.capture('order_price_retry_clicked', { generation_id: generationId }); setQuoteAttempt(value => value + 1); }}>Try again</button></div>}
           {allOwned ? <section className="checkout-step is-active" role="status"><h2 className="checkout-step-title">You have every piece</h2>
             <p className="checkout-section-note">No purchase is needed for this build.</p></section> : <>
@@ -478,7 +474,8 @@ function OrderCheckout() {
                 {field('city', 'City', 'shipping address-level2')}
                 {field('postalCode', 'Postal Code', 'shipping postal-code')}
               </div>
-              <InstructionsPostcard key={generationId} modelContent={mpdContent} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage} generationId={generationId} />
+              <InstructionsPostcard key={generationId} modelContent={preview?.mpd || null} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage || null} generationId={generationId} />
+              {cart.length > 1 && <p className="checkout-section-note">The optional postcard is for {name}. Digital instructions are included for every set.</p>}
               {error && <p className="checkout-error" role="alert">{error}</p>}
               <div className="checkout-actions"><button type="submit" className="checkout-primary" disabled={loading || !pricing || quoteLoading || (missingOnly && !offer)}>{loading ? 'Preparing payment…' : 'Continue to payment'}{loading ? <span className="checkout-spinner" /> : <ArrowRight size={19} />}</button></div>
             </form>
@@ -487,7 +484,7 @@ function OrderCheckout() {
             {paymentNotice && <p role="status">{paymentNotice}</p>}
             {session && pricing && <CheckoutPayment key={session.session_id} session={session} publishableKey={session.publishable_key || publishableKey} details={delivery} country={country} totalCents={totalCents} generationId={generationId} onBack={() => goToStep(0)} onRetry={() => { goToStep(0); void startPayment(undefined, true); }} onBusyChange={setLoading} onTotalChange={total => setPromotion({ totalCents: total, shipInstructionsPostcard })} />}
           </CheckoutStep></>}
-        </div>
+        </div>}
       </div>}
     </main>
     <footer className="checkout-footer"><a href="mailto:support@brickbuilder.ai">Need help?</a><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Service</Link></footer>

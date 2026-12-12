@@ -3,7 +3,7 @@ import type { GetPriceResponse } from '../services/getPriceApi';
 export const INSTRUCTIONS_POSTCARD_CENTS = 399;
 
 export type OrderQuote = Pick<GetPriceResponse, 'total_price' | 'total_weight'> &
-  Partial<Pick<GetPriceResponse, 'total_parts' | 'unique_part_types' | 'order_pricing' | 'missing_parts' | 'ownership_unavailable'>>;
+  Partial<Pick<GetPriceResponse, 'total_parts' | 'unique_part_types' | 'order_pricing' | 'missing_parts' | 'ownership_unavailable' | 'cart_kits'>>;
 
 export function getOrderPricing(quote?: OrderQuote | null) {
   if (!quote || !Number.isFinite(quote.total_price) || quote.total_price <= 0 ||

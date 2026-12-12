@@ -271,6 +271,12 @@ async def handle_checkout_session_completed(session):
         }
     }
     
+    cart_kits = json.loads(metadata["cartKits"]) if metadata.get("cartKits") else []
+    if cart_kits:
+        shipping_info['cart_kits'] = [
+            {'generation_id': kit_id, 'quantity': quantity} for kit_id, quantity in cart_kits
+        ]
+
     if account == stripe_accounts.ATLAS:
         shipping_info['stripe_account'] = account
     if metadata.get('buyerAccountId'):
@@ -337,7 +343,17 @@ async def handle_checkout_session_completed(session):
                         except Exception:
                             logger.warning("Order preview unavailable; sending confirmation without it")
                             generation = {}
-                        content = order_email_content(order_id, generation_id, generation, metadata.get('petId'), instruction_key=instruction_key)
+                        models = []
+                        for kit_id, quantity in cart_kits:
+                            try:
+                                model = generation if kit_id == generation_id else (
+                                    await generation_storage.get_generation(kit_id, include_deleted=True) or {}
+                                )
+                            except Exception:
+                                model = {}
+                            models.append((kit_id, model.get('name') or 'Custom brick model', quantity))
+                        content = order_email_content(order_id, generation_id, generation, metadata.get('petId'),
+                            instruction_key=instruction_key, cart_kits=models)
                         
                         email_params = {
                             "from": "BrickBuilder <no-reply@info.brickbuilder.ai>",
@@ -355,9 +371,14 @@ async def handle_checkout_session_completed(session):
                             addr_str = f"{shipping_addr.get('line1', '')}, {shipping_addr.get('city', '')}, {shipping_addr.get('state', '')} {shipping_addr.get('postal_code', '')}, {shipping_addr.get('country', '')}"
                             
                             parts_note = ''
-                            if shipping_info.get('missing_parts_only'):
+                            if shipping_info.get('missing_parts_only') or cart_kits:
                                 csv_url = escape(metadata['partsListCsvUrl'], quote=True)
-                                parts_note = f'<p>Missing-parts order. Fulfill only the <a href="{csv_url}">purchased parts list</a>.</p>'
+                                parts_note = f'<p>Fulfill using the <a href="{csv_url}">purchased parts list</a>.</p>'
+                            if models:
+                                parts_note += '<ul>' + ''.join(
+                                    f'<li>{quantity} × {escape(title)} ({escape(kit_id)})</li>'
+                                    for kit_id, title, quantity in models
+                                ) + '</ul>'
                             owner_email_html = f"""
                                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                                     <h2 style="color: #ef4444;">New Order Received!</h2>

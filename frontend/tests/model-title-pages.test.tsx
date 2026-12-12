@@ -41,6 +41,7 @@ vi.mock('../src/lib/supabase', () => ({supabase: {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  localStorage.clear();
   vi.stubEnv('VITE_API_MODE', 'railway');
   mocks.owner = 'owner';
   mocks.user = {id: 'owner'};
@@ -123,7 +124,7 @@ it('updates the model title after an owner rename and uses it on the order page'
 it('shows the saved server title on /order even when navigation contains an old name', async () => {
   await act(async () => root.render(<MemoryRouter initialEntries={[{pathname:'/order', state: {generation_id:'g', name:'Old Title'}}]}><OrderKit /></MemoryRouter>));
   expect(container.querySelector('.checkout-summary-heading')?.textContent).toBe('Sunny Dachshund');
-  expect(LdrToMpdApiService.convertLdrToMpd).toHaveBeenCalledWith('ldr', 'Sunny Dachshund', 'token');
+  expect(LdrToMpdApiService.convertLdrToMpd).toHaveBeenCalledWith('ldr', 'Sunny Dachshund', 'token', expect.any(AbortSignal));
 });
 
 it('lets the owner rename the model from the order summary and uses the new name throughout checkout', async () => {
@@ -140,7 +141,7 @@ it('lets the owner rename the model from the order summary and uses the new name
   expect(save).toHaveBeenCalledWith('g', 'My New Model', 'token');
   expect(container.querySelector('.checkout-summary-heading')?.textContent).toBe('My New Model');
   expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('My New Model');
-  expect(JSON.parse(localStorage.getItem('orderState') || '{}').name).toBe('My New Model');
+  expect(JSON.parse(localStorage.getItem('brickbuilder-order-cart:owner') || '{}').models[0].name).toBe('My New Model');
   expect(posthog.capture).toHaveBeenCalledWith('generation_name_saved', { generation_id: 'g', name_length: 12 });
 });
 
@@ -160,7 +161,9 @@ it.each(['other', 'guest'])('lets %s customize the kit title without changing th
   await act(async () => container.querySelector<HTMLFormElement>('[aria-label="Rename model"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(save).not.toHaveBeenCalled();
   expect(container.querySelector('.checkout-summary-heading')?.textContent).toBe('My Kit Name');
-  expect(JSON.parse(localStorage.getItem('orderState') || '{}').orderNameOverride).toBe('My Kit Name');
+  const saved = viewer === 'guest' ? JSON.parse(localStorage.getItem('orderState') || '{}')
+    : JSON.parse(localStorage.getItem(`brickbuilder-order-cart:${viewer}`) || '{}').models[0];
+  expect(saved.orderNameOverride).toBe('My Kit Name');
   expect(posthog.capture).toHaveBeenCalledWith('order_model_name_saved', { generation_id: 'g', name_length: 11, persisted: false });
   await act(async () => root.render(<MemoryRouter key="restored-order" initialEntries={['/order']}><OrderKit /></MemoryRouter>));
   expect(container.querySelector('.checkout-summary-heading')?.textContent).toBe('My Kit Name');

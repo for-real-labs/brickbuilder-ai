@@ -1,4 +1,6 @@
 import asyncio
+import json
+from collections import Counter
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -7,6 +9,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from src.requests import createCheckoutSession as checkout
+from src.requests import getPrice as price_module
+from src.utils.parts_catalog import PartsCatalog
 from src.requests.getPrice import GetPriceResponse, PartPriceDetail
 from src.utils.order_pricing import price_order
 
@@ -426,3 +430,76 @@ def test_order_draft_without_public_csv_snapshots_quoted_parts(setup, source):
     assert create.call_args.kwargs['metadata']['partsListCsvUrl'] == 'https://example.com/snapshot.csv'
     assert create.call_args.kwargs['line_items'][0]['price_data']['product_data']['name'] == 'Custom brick model'
     assert '3001.dat,4,240' in checkout.generation_storage.store_order_parts_snapshot.await_args.args[2]
+
+
+FIRST_MODEL = '11111111-1111-4111-8111-111111111111'
+SECOND_MODEL = '22222222-2222-4222-8222-222222222222'
+CART_BUYER = {'authenticated': True, 'user_id': 'buyer'}
+
+
+@pytest.fixture
+def cart_catalog(monkeypatch):
+    rows = {model: {
+        'status': 'completed', 'user_type': 'authenticated', 'user_id': 'buyer',
+        'name': 'Test model', 'parts_list_csv_url': f'https://example.com/{model}.csv',
+    } for model in [FIRST_MODEL, SECOND_MODEL]}
+    load = AsyncMock(side_effect=rows.get)
+    monkeypatch.setattr(price_module, 'generation_storage', SimpleNamespace(get_generation=load))
+    fetch_csv = AsyncMock(return_value='LdrawId,LDrawColorId,Qty\n3001,4,10\n')
+    monkeypatch.setattr(price_module, 'fetch_csv_content', fetch_csv)
+    monkeypatch.setattr(price_module.auth, 'LOCAL_DB_ENABLED', False)
+    monkeypatch.setattr(price_module, 'get_member_discount_percent', AsyncMock(return_value=20))
+    catalog = PartsCatalog.from_csv('part_id,color_id,sku,unit_price,weight_kg,max_quantity\n3001,4,red,0.20,0.0022,60\n')
+    monkeypatch.setattr(price_module, 'get_supplier_catalog', lambda: catalog)
+    return rows, fetch_csv
+
+
+def cart_quote(*, quantity=2, second_quantity=3, second_id=SECOND_MODEL, **kwargs):
+    return price_module.GetPriceRequest(
+        generation_id=FIRST_MODEL, quantity=quantity,
+        additional_kits=[{'generation_id': second_id, 'quantity': second_quantity}], **kwargs,
+    )
+
+
+def test_combined_checkout_charges_one_shipment_and_saves_the_combined_parts(setup, cart_catalog, monkeypatch):
+    rows, _ = cart_catalog
+    storage, create, _ = setup
+    storage.return_value = rows[FIRST_MODEL]
+    monkeypatch.setattr(checkout, 'get_price', price_module.get_price)
+    result = asyncio.run(checkout.create_checkout_session(checkout.CreateCheckoutSessionRequest(
+        generationId=FIRST_MODEL, quantity=2, additionalKits=[{'generation_id': SECOND_MODEL, 'quantity': 3}],
+    ), CART_BUYER))
+
+    quote = result.price_data
+    assert quote.total_parts == 50 and quote.total_weight == .11
+    assert [kit.total_parts for kit in quote.cart_kits] == [20, 30]
+    params = create.call_args.kwargs
+    assert params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount'] == price_order(10, .11).shipping_cents
+    assert len(params['shipping_options']) == 1
+    assert params['line_items'][0]['price_data']['unit_amount'] == 1000
+    assert json.loads(params['metadata']['cartKits']) == [[FIRST_MODEL, 2], [SECOND_MODEL, 3]]
+    assert checkout.generation_storage.store_order_parts_snapshot.call_args.args[2].splitlines()[-1].endswith(',50')
+
+
+def test_cart_missing_parts_are_applied_once_across_all_models(cart_catalog, monkeypatch):
+    owned = AsyncMock(return_value=(Counter({('3001', 4): 30}), [{'id': 5}]))
+    monkeypatch.setattr(price_module, 'purchased_inventory', owned)
+    quote = asyncio.run(price_module.get_price(cart_quote(missing_only=True), CART_BUYER))
+    assert quote.total_parts == 20
+    assert quote.missing_parts.owned_count == 30
+    assert [kit.quantity for kit in quote.cart_kits] == [2, 3]
+    owned.assert_awaited_once()
+
+
+@pytest.mark.parametrize('case, status', [('guest', 401), ('unowned', 404), ('quantity', 422), ('duplicate', 422)])
+def test_cart_rejects_incompatible_selections(cart_catalog, case, status):
+    rows, fetch = cart_catalog
+    if case == 'unowned':
+        rows[SECOND_MODEL]['user_id'] = 'someone-else'
+    request = cart_quote(second_id=FIRST_MODEL if case == 'duplicate' else SECOND_MODEL,
+                         second_quantity=5 if case == 'quantity' else 3)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(price_module.get_price(request, {} if case == 'guest' else CART_BUYER))
+    assert error.value.status_code == status
+    if case == 'unowned':
+        assert all(SECOND_MODEL not in call.args[0] for call in fetch.call_args_list)

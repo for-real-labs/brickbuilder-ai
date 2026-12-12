@@ -6,7 +6,7 @@ from .instruction_links import instruction_link
 PET_NAMES = {'pip': 'Pip', 'nib': 'Nib', 'clik': 'Clik'}
 
 
-def order_email_content(order_id, generation_id, generation, pet_id=None, *, instruction_key=None):
+def order_email_content(order_id, generation_id, generation, pet_id=None, *, instruction_key=None, cart_kits=()):
     model_url = 'https://brickbuilder.ai/?' + urlencode({'id': generation_id, 'exact': '1'})
     instructions_url = instruction_link(generation_id, instruction_key) if instruction_key else model_url + '&instructions=1'
     title = ' '.join(str(generation.get('name') or 'Your custom brick model').split())[:120]
@@ -28,6 +28,19 @@ def order_email_content(order_id, generation_id, generation, pet_id=None, *, ins
     buttons = ''
     for label, url, color in [('View your model', model_url, '#1e293b'), ('View building instructions', instructions_url, '#ef4444')]:
         buttons += f'<tr><td align="center" bgcolor="{color}" style="border-radius:8px;"><a href="{escape(url, quote=True)}" style="display:block;padding:16px 12px;background:{color};color:#ffffff;text-decoration:none;border-radius:8px;font-size:16px;line-height:1.4;font-weight:bold;">{label}</a></td></tr><tr><td height="12"></td></tr>'
+    cart_links = []
+    for kit_id, kit_name, quantity in cart_kits:
+        label = f"{quantity} × {' '.join(kit_name.split())[:120]}"
+        url = instruction_link(kit_id, instruction_key)
+        cart_links.append((label, url))
+    if cart_links:
+        buttons = ''.join(
+            f'<tr><td style="padding:8px 4px;"><strong>{escape(label)}</strong><br>'
+            f'<a href="{escape(url, quote=True)}">View building instructions</a></td></tr>'
+            for label, url in cart_links
+        )
+    text_links = ('\n'.join(f"{label}: {url}" for label, url in cart_links) if cart_links else
+                  f"View your model: {model_url}\nView building instructions: {instructions_url}")
     html = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your BrickBuilder order is confirmed</title></head>
 <body style="margin:0;padding:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
@@ -48,5 +61,5 @@ def order_email_content(order_id, generation_id, generation, pet_id=None, *, ins
 <p style="margin:24px 0 0;color:#475569;font-size:15px;line-height:1.6;">Happy building!<br>The BrickBuilder Team</p>
 </td></tr><tr><td align="center" style="padding:24px 12px;color:#64748b;font-size:13px;line-height:1.7;">Need a hand with your order?<br><a href="mailto:support@brickbuilder.ai" style="color:#ef4444;text-decoration:none;">support@brickbuilder.ai</a></td></tr>
 </table></td></tr></table></body></html>'''
-    return {'html': html, 'text': f"Order confirmed!\n\n{title}\nOrder #{order_id}\n\nPlease allow 8–12 business days for your bricks to arrive.\n\nView your model: {model_url}\nView building instructions: {instructions_url}\n\nHappy building!\nThe BrickBuilder Team\nSupport: support@brickbuilder.ai",
+    return {'html': html, 'text': f"Order confirmed!\n\n{title}\nOrder #{order_id}\n\nPlease allow 8–12 business days for your bricks to arrive.\n\n{text_links}\n\nHappy building!\nThe BrickBuilder Team\nSupport: support@brickbuilder.ai",
             'reply_to': 'support@brickbuilder.ai'}
