@@ -94,6 +94,29 @@
     "description": "Lifted off-road crawler with a muscle-car body, exposed suspension and four large knobby tires."
   },
   {
+    "set": "40448-1-brickwith",
+    "title": "Vintage Car",
+    "aliases": [
+      "Vintage Car",
+      "vintage convertible",
+      "vintage roadster",
+      "vintage cabriolet",
+      "red vintage convertible"
+    ],
+    "description_aliases": [
+      "red convertible car",
+      "red convertible",
+      "small red convertible car",
+      "small red convertible"
+    ],
+    "year": 2021,
+    "pieces": 183,
+    "source": "https://library.ldraw.org/omr/sets/1290",
+    "omr_model": 1596,
+    "open_top": true,
+    "description": "Small classic red open-top convertible with a low blue-tinted windscreen, two tan seats, curved fenders and white rear tailfins."
+  },
+  {
     "set": "4896-1-brickwith",
     "title": "Roaring Roadsters",
     "aliases": [

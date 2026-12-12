@@ -225,7 +225,7 @@ def test_experiment_sources_are_absent_from_both_production_libraries():
 APPROVED_VEHICLES = {
     "10151-1", "8302-1",
     "10220-1", "10242-1", "10248-1", "2556-1", "30192-1", "31070-1", "41999-1",
-    "4896-1", "5563-1", "5767-1", "75870-1", "75892-1", "8156-1", "8159-1", "8169-1",
+    "40448-1", "4896-1", "5563-1", "5767-1", "75870-1", "75892-1", "8156-1", "8159-1", "8169-1",
 }
 
 
@@ -235,6 +235,24 @@ def test_curated_vehicle_selection():
     assert find_vehicle("Repaint the Creator Expert F40", None).set_id == "10248-1-brickwith"
     assert find_vehicle("Build a Grand Prix Racer", None) is None
     assert find_vehicle("Build a Ferrari 458 Italia", None) is None
+
+
+@pytest.mark.parametrize("query", [
+    "red convertible car",
+    "Can you make me a red convertible car under 500 pieces?",
+    "Build a Vintage Car",
+    "Repaint set 40448-1 blue",
+])
+def test_vintage_car_selects_the_approved_starting_model(query):
+    source = find_vehicle(query, 183)
+    assert source.open_top and source.set_id == "40448-1-brickwith"
+    assert find_vehicle(query, 182) is None
+
+
+def test_vintage_car_descriptive_alias_respects_other_subjects_and_models():
+    assert find_vehicle("red convertible car like a Mustang", None) == MUSTANG
+    assert find_vehicle("a diorama containing a red convertible car", None) is None
+    assert find_vehicle("modern red convertible car", None) is None
 
 
 @pytest.mark.parametrize(("prompt", "expected_set", "tire", "rim", "wheel_counts"), [
@@ -278,7 +296,44 @@ def test_curated_fittings_use_studs_on_the_registered_exports():
     bench = Workbench.open(dict(software_rendering=True))
     for car in catalog_vehicles():
         options = workshop_options(load_vehicle(car), bench)
-        assert bool(options) == (car.set_id not in {"10242-1-brickwith", "8169-1-brickwith"})
+        assert bool(options) == (car.set_id not in {"10242-1-brickwith", "40448-1-brickwith", "8169-1-brickwith"})
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_pip_publishes_the_approved_red_convertible_without_changing_placements(tmp_path):
+    from fable_agent.app import Options, Workbench, start_build
+    from fable_agent.examples import load
+    from fable_agent.pip_routing import SOL
+    from fable_agent.sandbox import execute_script
+    from fable_agent.kit import Kit
+    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from src.utils.pip_source_model import read_source_build
+
+    query = "red convertible car"
+    plan = dict(reason="The approved donor already matches the brief.", colors={}, remove_sections=[], remove_ids=[], add=[])
+    client = FakeClient([reply({"type": "text", "text": json.dumps(message)})
+                         for message in (plan, {"confirm": True})])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=None)
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
+    result = start_build(query, tmp_path, options, client=client, workbench=bench)
+
+    assert result.status == "published"
+    assert result.published["vehicle_start"] == "40448-1-brickwith"
+    text = (tmp_path / result.published["path"] / "model.ldr").read_text()
+    assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text and "Orion Pobursky [OrionP]" in text
+    output = read_source_build(text, 183, instruction_upload=True)
+    source = load_vehicle(find_vehicle(query, 183))
+    assert Counter(output.placements) == Counter(source.rows)
+
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    execute_script(load("40448-1/brickwith").script, kit)
+
+    def poses(placements):
+        return Counter((p.part, p.color, tuple(round(value, 6) for value in (*p.position, *p.matrix)))
+                       for p in placements)
+
+    assert poses(output.placements) == poses(kit.build.placements)
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
@@ -416,6 +471,9 @@ def test_structural_edit_intent_accepts_explicit_paint_only():
     assert _structural_request("Paint it and add a rear wing")
     assert _structural_request("Remove the old wheels")
     assert not _structural_request("Repaint the wing blue")
+    assert _structural_request("red convertible car")
+    assert not _structural_request("red convertible car", open_top=True)
+    assert _structural_request("red convertible car with a rear wing", open_top=True)
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")

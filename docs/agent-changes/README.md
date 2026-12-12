@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-12 | Pip agent | [Load the Brickwith Vintage Car as a starting model](2026-12-12-pip-agent-vintage-car-starter.md) |
 | 2026-12-12 | Pip agent | [Find relevant examples within the piece limit](2026-12-12-pip-agent-piece-limit-examples.md) |
 | 2026-12-12 | Pip agent | [Build a reinforced Sián or rebuild it at compact scale](2026-12-12-pip-agent-sian-chassis.md) |
 | 2026-12-11 | Pip agent | [Hosted Pip in ChatGPT and Claude](2026-12-11-pip-agent-chat-connectors.md) |

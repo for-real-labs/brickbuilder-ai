@@ -58,13 +58,14 @@ A listed conversion already includes its described geometry and colors. Select i
 A structural request must change physical geometry."""
 
 
-def _structural_request(query):
+def _structural_request(query, *, open_top=False):
     if re.search(r"\b(add|install|remove|fit|mount|replace|convert|reshape|shorten|extend|widen|lengthen|lower|raise)\b"
                  r"(?!\s+(?:the\s+)?(?:color|colour|paint|finish)\b)", query, re.I):
         return True
     if re.search(r"\b(paint|repaint|recolor|recolour|colou?r|painted)\b", query, re.I):
         return False
-    return bool(re.search(r"\b(custom|wing|intake|light bar|equipment box|roadster|convertible)\b", query, re.I))
+    return (bool(re.search(r"\b(custom|wing|intake|light bar|equipment box)\b", query, re.I))
+            or (not open_top and bool(re.search(r"\b(roadster|convertible)\b", query, re.I))))
 
 
 def _geometry(rows):
@@ -214,6 +215,9 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
                              "edit with only the defining changes") from exc
 
     brief = f"User request: {query}\nSelected source: {title} ({identity}, {source_label}).\n{info}"
+    if fleet and example.open_top:
+        brief += ("\nThe donor is already an open-top convertible. If its colors and geometry satisfy the brief, "
+                  "return an empty edit plan to keep the approved build.")
     if reduce_scale:
         brief += (f"\nThe {donor_count}-piece donor has been rebuilt from its measured body at two-fifths scale. "
                   f"The current compact design has {len(source.rows)} pieces, four wheels, a sloped bonnet "
@@ -262,7 +266,8 @@ def run_vehicle_edit(example, query, session, client, bench, budget, references,
                     if proposed.get("colors"):
                         raise ValueError("Choose either targeted bodywork paint or a whole-color change")
                     candidate, changes["recolored"] = paint_bodywork(candidate, proposed["paintwork"], bench)
-                if fleet and _structural_request(query) and _geometry(candidate.placements) == _geometry(source.rows):
+                if (fleet and _structural_request(query, open_top=example.open_top)
+                        and _geometry(candidate.placements) == _geometry(source.rows)):
                     raise ValueError("The request requires a physical change; the proposed geometry is unchanged")
         except VehicleEditRefused as exc:
             reason, refused = str(exc), True

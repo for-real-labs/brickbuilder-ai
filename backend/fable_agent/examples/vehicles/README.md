@@ -10,7 +10,7 @@ Pip looks up full vehicles by name, year and piece limit. Each registered MPD co
 
 ## Approved Brickwith cars
 
-The [car catalog](catalog-cars.json) registers 15 additional vehicles with their set numbers, search names, piece counts and original LDraw references. Their MPDs preserve the approved parts, colors and positions. Each measured accessory mount in [car-fittings.json](car-fittings.json) refers to a placement in the exact MPD revision identified by its checksum.
+The [car catalog](catalog-cars.json) registers additional vehicles with their set numbers, search names, piece counts and original LDraw references. Their MPDs preserve the approved parts, colors and positions. Each measured accessory mount in [car-fittings.json](car-fittings.json) refers to a placement in the exact MPD revision identified by its checksum.
 
 ## Mustang hardtop
 

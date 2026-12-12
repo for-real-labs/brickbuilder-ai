@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
+from src.utils.prompt_parts_limit import without_piece_budgets
+
 from ..kit import Build, Placement
 from ..ldraw import LDrawLibrary, normalize_part_id
 from .importer import MAX_DEPTH, read_file
@@ -30,6 +32,8 @@ class VehicleExample:
     catalog: str | None = None
     flat_export: bool = False
     description: str = ""
+    open_top: bool = False
+    description_aliases: tuple[str, ...] = ()
 
 
 def _words(value):
@@ -52,7 +56,9 @@ def catalog_vehicles():
     records = json.loads((VEHICLES / "catalog-cars.json").read_text(encoding="utf-8"))
     return tuple(
         VehicleExample(row["set"], row["title"], tuple(_words(alias) for alias in row["aliases"]),
-                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True, description=row["description"])
+                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True, description=row["description"],
+                       open_top=row.get("open_top", False),
+                       description_aliases=tuple(_words(alias) for alias in row.get("description_aliases", ())))
         for row in records
     )
 
@@ -95,7 +101,10 @@ def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
                for alias in v.aliases if alias not in {"racer", "racing car", "race car"}
                and f" {alias} " in words]
     if not matches:
-        return None
+        description = _words(without_piece_budgets(query))
+        description = re.sub(r"^(?:(?:can you )?(?:build|make|create)(?: me)? )?(?:(?:a|an|the) )?", "", description)
+        exact = [v for v in eligible if description in v.description_aliases]
+        return exact[0] if len(exact) == 1 else None
     longest = max(size for size, _ in matches)
     best = {v for size, v in matches if size == longest}
     return best.pop() if len(best) == 1 else None
