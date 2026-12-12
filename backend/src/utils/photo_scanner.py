@@ -1,4 +1,4 @@
-"""Private, bounded SAM 3 → Brickognize experiment. No public asset storage."""
+"""Private, bounded SAM 3.1 → Brickognize experiment. No public asset storage."""
 import asyncio
 import base64
 import io
@@ -132,7 +132,7 @@ class Scanner:
         for tile_index, box in enumerate(positions):
             tile = scan.image.crop(box)
             try:
-                scan.handle = await client.submit('fal-ai/sam-3/image', arguments={
+                scan.handle = await client.submit('fal-ai/sam-3-1/image', arguments={
                     'image_url': 'data:image/jpeg;base64,' + base64.b64encode(jpeg(tile)).decode(),
                     'prompt': 'LEGO piece', 'return_multiple_masks': True, 'max_masks': 32,
                     'include_boxes': True, 'include_scores': True, 'apply_mask': False,

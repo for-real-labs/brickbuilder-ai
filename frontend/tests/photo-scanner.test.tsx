@@ -28,6 +28,7 @@ it('requires server approval before exposing upload', async () => {
 });
 it('restores partial results, reviews and excludes a false detection', async () => {
  allow(); const save = vi.spyOn(PhotoScannerApi, 'review').mockResolvedValue({ ...snapshot, regions: [region('1', { excluded: true }), region('2'), snapshot.regions[2]] }); await mount(); expect(host.textContent).toContain('×2'); expect(host.textContent).toContain('failed');
+ expect(host.textContent).toContain('SAM 3.1 + Brickognize');
  await act(async () => { (host.querySelector('.scanner-region-links button') as HTMLButtonElement).click(); });
  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === 'Exclude detection')!.click()); expect(save).toHaveBeenCalledWith('test', '1', { excluded: true }); expect(host.textContent).toContain('×1');
 });

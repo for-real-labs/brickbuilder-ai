@@ -353,7 +353,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
       <div className="scanner-toolbar">
         <div>
           <strong>Photo Scanner</strong>
-          <span> SAM 3 + Brickognize</span>
+          <span> SAM 3.1 + Brickognize</span>
         </div>
         <input
           ref={input}
