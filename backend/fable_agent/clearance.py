@@ -151,6 +151,7 @@ class SurfaceClearance:
         self._library = library
         self._connectors = connectors
         self._sockets = lru_cache(maxsize=128)(self._part_sockets)
+        self._single_socket = lru_cache(maxsize=128)(self._single_stud_socket)
         self._bounds = lru_cache(maxsize=128)(self._face_bounds)
         self._part = lru_cache(maxsize=256)(
             lambda part, precision, seats: _envelope(
@@ -180,6 +181,22 @@ class SurfaceClearance:
             and abs(f.profile.sections[0].radius - 6) < 0.01
             and f.profile.sections[0].length >= 4
         ]
+
+    def _single_stud_socket(self, part):
+        """Use a measured socket on one-stud plates with a single mating point."""
+        sockets = self._sockets(part)
+        if not sockets:
+            return None
+        unique = {(tuple(base), tuple(axis)) for base, axis in sockets}
+        if len(unique) != 1:
+            return None
+        (base, axis), = unique
+        frames = self._library.geometry(part).studs
+        # A centered crown stud and a socket directly beneath it describe a
+        # single-stud plate, even when its decoration extends the footprint.
+        if len(frames) == 1 and np.allclose(frames[0], (*np.add(base, np.multiply(axis, 8)), *axis)):
+            return np.array(base), np.array(axis)
+        return None
 
     def _seats(self, stud, receiver):
         if self._connectors is None:
@@ -216,10 +233,14 @@ class SurfaceClearance:
             return True
         normal = other.T @ np.asarray(axis, dtype=float)
         normal /= np.linalg.norm(normal)
+        bases = (matching[:, :3] @ turn.T + np.subtract(stud.position, receiver.position)) @ other
+        socket = self._single_socket(receiver.part) if self._connectors is not None else None
+        if socket is not None:
+            base, inward = socket
+            return bool(normal @ inward > 0.99999 and (np.linalg.norm(bases - base, axis=1) < SEAM_PRECISION).any())
         u = np.cross(normal, np.eye(3)[np.argmin(abs(normal))])
         u /= np.linalg.norm(u)
         plane = np.column_stack((u, np.cross(normal, u)))
-        bases = (matching[:, :3] @ turn.T + np.subtract(stud.position, receiver.position)) @ other
         # A standard stud is 4 LDU tall and has a 6 LDU radius. Include 0.35 LDU
         # radial play for faceted walls, rounding and small clearances in real sockets.
         radius = 6.35
