@@ -15,9 +15,9 @@ from .prepare import PILOT, REVISION, render_ids
 
 
 class RenderSet(torch.utils.data.Dataset):
-    def __init__(self, root, parts, count):
+    def __init__(self, root, parts, count, start=0):
         self.rows = [(root / part / f"{idx}.png", label) for label, part in enumerate(parts)
-                     for idx in render_ids(part, count)]
+                     for idx in render_ids(part, count)[start:]]
 
     def __len__(self):
         return len(self.rows)
@@ -110,11 +110,22 @@ def main():
         return
     key = cache_key(source, args.per_part)
     cache = args.root / "features" / key
+    # Expanded samples retain their original order, so cached smaller runs are
+    # exact prefixes. Standard pilot/scale sizes can share all existing vectors.
+    smaller_caches = [args.root / "features" / cache_key(source, n)
+                      for n in (200, 100, 50) if n < args.per_part]
     vectors = []
     for part in parts:
         path = cache / f"{part}.pt"
         if not path.exists():
-            atomic_save(extract(backbone, RenderSet(renders, [part], args.per_part), args.batch), path)
+            prefix = torch.empty(0, backbone.config.hidden_size)
+            for smaller in smaller_caches:
+                candidate = smaller / path.name
+                if candidate.exists():
+                    prefix = torch.load(candidate, weights_only=True)
+                    break
+            new_views = RenderSet(renders, [part], args.per_part, start=len(prefix))
+            atomic_save(torch.cat([prefix, extract(backbone, new_views, args.batch)]), path)
         vectors.append(torch.load(path, weights_only=True))
     labels = torch.arange(len(parts)).repeat_interleave(args.per_part)
     model = Classifier(backbone, parts)

@@ -7,6 +7,7 @@ from unittest.mock import patch
 from PIL import Image
 from transformers import Dinov2Config, Dinov2Model
 
+from scripts.photoscan.baseline import RenderSet
 from scripts.photoscan.evaluate import brickognize, calibrate, evaluate, read_manifest
 from scripts.photoscan.imaging import PREPROCESS, fit_crop
 from scripts.photoscan.model import Classifier, load_bundle, predict, save_bundle
@@ -31,6 +32,13 @@ class TestClassifier(unittest.TestCase):
             self.assertEqual(sample, render_ids(part, 200)[:100])
             self.assertEqual(len(set(sample)), 100)
             self.assertTrue(set(sample) <= set(range(400)))
+
+    def test_expanding_a_cached_render_set_only_reads_new_views(self):
+        root = Path("renders")
+        first = RenderSet(root, ["3001"], 100).rows
+        extra = RenderSet(root, ["3001"], 200, start=100).rows
+        self.assertEqual(first + extra, RenderSet(root, ["3001"], 200).rows)
+        self.assertFalse(set(first) & set(extra))
 
     def test_standalone_inference(self):
         parts = [f"p{i}" for i in range(7)]
@@ -87,6 +95,7 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(metrics["known_top5"], 1.)
         self.assertEqual(metrics["review"], 3)
         self.assertEqual(metrics["confidently_wrong"], 0)
+        self.assertEqual(metrics["raw_wrong_at_0_8"], 0)
         self.assertEqual(metrics["all_top1"], .5)
         self.assertEqual(evaluate(records, known, .6)["confidently_wrong"], 2)
 

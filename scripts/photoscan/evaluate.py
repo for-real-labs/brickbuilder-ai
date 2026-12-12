@@ -54,7 +54,7 @@ def evaluate(records, parts, threshold):
     known = accepted = wrong = hit1 = hit5 = rejected_outside = total_hit1 = total_hit5 = 0
     parts = set(parts)
     sessions, sessions_for_review = set(), set()
-    raw_confident_errors = 0
+    raw_confident_errors = high_score_wrong = 0
     for row in records:
         truth = row["truth"]
         ids = [p["part_id"] for p in row["candidates"]]
@@ -63,6 +63,7 @@ def evaluate(records, parts, threshold):
         confident = bool(ids) and row["candidates"][0]["score"] >= threshold
         accept = first in parts and confident
         raw_confident_errors += confident and first != truth
+        high_score_wrong += bool(ids) and row["candidates"][0]["score"] >= 0.8 and first != truth
         if "session" in row:
             sessions.add(row["session"])
             if not accept:
@@ -82,6 +83,7 @@ def evaluate(records, parts, threshold):
                 all_top1=total_hit1 / n, all_top5=total_hit5 / n,
                 accepted=accepted, confidently_wrong=wrong, confidently_wrong_rate=wrong/n,
                 raw_confident_errors=raw_confident_errors, raw_confident_error_rate=raw_confident_errors/n,
+                raw_wrong_at_0_8=high_score_wrong,
                 sessions=len(sessions), sessions_for_review=len(sessions_for_review),
                 error_among_accepted=wrong/accepted if accepted else None,
                 review=n-accepted, review_rate=(n-accepted)/n,
