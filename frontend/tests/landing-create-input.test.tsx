@@ -1,9 +1,9 @@
 import React, { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { LandingCreateInput } from '../src/components/LandingCreateInput';
-import landingStyles from '../src/pages/LandingPage.css?raw';
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 it('leaves space below the upload card so its outline clears the generate controls', () => {
   const styles = document.createElement('style');
-  styles.textContent = landingStyles;
+  styles.textContent = readFileSync('src/pages/LandingPage.css', 'utf8');
   document.head.append(styles);
   try {
     act(() => root.render(<LandingCreateInput {...props} />));
