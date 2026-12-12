@@ -31,6 +31,8 @@ from pathlib import Path
 
 import httpx
 
+from src.utils.prompt_parts_limit import without_piece_budgets
+
 from . import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load
 
 JEV_MODEL = "jev-1.13.0"
@@ -43,6 +45,7 @@ TIMEOUT_SECONDS = 45
 QUERY_CHARS = 2000
 STOP_WORDS = frozenset("a an the with for of and to in on from that this is it as at by be me my i please build "
                        "make create lego model set".split())
+SIZE_WORDS = frozenset("small smaller large larger tiny compact miniature big little detailed simple".split())
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,8 @@ Runner = Callable[..., subprocess.CompletedProcess]
 
 class ExampleFinder:
     def __init__(self, cache_dir: Path | str, *, library: Path = LIBRARY, api_key: str | None = None,
-                 command: str = JEV_COMMAND, runner: Runner = subprocess.run, budget: int = PROMPT_BUDGET):
+                 command: str = JEV_COMMAND, runner: Runner = subprocess.run, budget: int = PROMPT_BUDGET,
+                 piece_limit: int | None = None):
         self._cache = Path(cache_dir) / "examples"
         self._library = library
         self._key = os.environ.get("TYPESAFE_API_KEY", "") if api_key is None else api_key
@@ -98,6 +102,7 @@ class ExampleFinder:
         self._command = command
         self._runner = runner
         self._budget = budget
+        self._piece_limit = piece_limit
 
     def find(self, request: str) -> Retrieval:
         started = time.monotonic()
@@ -109,9 +114,17 @@ class ExampleFinder:
 
     def _find(self, request: str, started: float) -> Retrieval:
         listed = entries(self._library)
+        if self._piece_limit is not None:
+            request = without_piece_budgets(request)
         query = " ".join(request.split())[:QUERY_CHARS]
         if not listed or not query:
             return Retrieval(note="the example library is empty" if not listed else "the request has no words")
+        known = {entry.id: entry for entry in listed}
+        if self._piece_limit is not None:
+            chosen = self._fitting(self._within_piece_limit(listed, query, self._piece_limit), known)
+            if chosen:
+                return Retrieval(tuple(load(entry.id, self._library) for entry in chosen), "keywords",
+                                 "found relevant examples within the piece limit", time.monotonic() - started)
         database = self._index(listed)
         engine, note, tokens = "jev", "", 0
         try:
@@ -119,7 +132,7 @@ class ExampleFinder:
         except JevUnavailable as exc:
             engine, note = "keywords", f"Jev was not used ({exc}); examples were ranked by shared words"
             ranked = self._keywords(database, query)
-        chosen = self._fitting(ranked, {entry.id: entry for entry in listed})
+        chosen = self._fitting(ranked, known)
         cost = (Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / Decimal(1_000_000)).quantize(Decimal("0.000001"))
         if not chosen:
             note = (note + "; " if note else "") + "no example matched the request"
@@ -130,7 +143,9 @@ class ExampleFinder:
 
     def _index(self, listed: tuple[Entry, ...]) -> Path:
         """A SQLite file of the descriptions, rebuilt when the library changes."""
-        signature = hashlib.sha256("\n".join(f"{entry.id}\t{entry.title}" for entry in listed).encode()).hexdigest()
+        descriptions = [(entry.id, entry.search_description) for entry in listed]
+        signature = hashlib.sha256("\n".join(f"{identity}\t{description}" for identity, description in descriptions)
+                                   .encode()).hexdigest()
         path = self._cache / f"descriptions-{signature[:16]}.sqlite"
         if path.is_file():
             return path
@@ -139,12 +154,30 @@ class ExampleFinder:
         with sqlite3.connect(temporary) as database:
             database.execute("CREATE TABLE candidates(id TEXT PRIMARY KEY, full_description TEXT NOT NULL)")
             database.execute("CREATE VIRTUAL TABLE search USING fts5(id UNINDEXED, body)")
-            database.executemany("INSERT INTO candidates VALUES(?,?)", [(entry.id, entry.title) for entry in listed])
-            database.executemany("INSERT INTO search VALUES(?,?)", [(entry.id, entry.title) for entry in listed])
+            database.executemany("INSERT INTO candidates VALUES(?,?)", descriptions)
+            database.executemany("INSERT INTO search VALUES(?,?)", descriptions)
         os.replace(temporary, path)
         return path
 
     # ----- ranking -------------------------------------------------------
+
+    @staticmethod
+    def _within_piece_limit(listed: tuple[Entry, ...], query: str, limit: int) -> list[str]:
+        """Require one subject word for short requests and at least two and half for longer ones."""
+        terms = set(re.findall(r"\w+", query.casefold())) - STOP_WORDS
+        subject = terms - SIZE_WORDS
+        if not subject:
+            return []
+        minimum = 1 if len(subject) == 1 else max(2, math.ceil(len(subject) / 2))
+        ranked = []
+        for entry in listed:
+            if entry.parts > limit:
+                continue
+            words = set(re.findall(r"\w+", entry.search_description.casefold()))
+            overlap = len(subject & words)
+            if overlap >= minimum:
+                ranked.append((-overlap, -len(terms & words), not entry.checked, entry.id))
+        return [identity for _, _, _, identity in sorted(ranked)]
 
     def _jev(self, database: Path, query: str) -> tuple[list[str], int]:
         if not self._key:

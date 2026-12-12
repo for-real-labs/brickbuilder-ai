@@ -852,31 +852,35 @@ def test_new_pip_sol_budget_preserves_smaller_limits_and_edit_budget():
 
 
 @pytest.mark.parametrize("editing", [False, True])
-def test_pip_detail_guidance_and_short_examples_apply_to_new_builds(tmp_path, monkeypatch, editing):
+@pytest.mark.parametrize("query, limit", [
+    ("Add a display base with lettering", 500),
+    ("Add a display base with lettering under 200 pieces", 199),
+])
+def test_pip_detail_guidance_and_short_examples_apply_to_new_builds(tmp_path, monkeypatch, editing, query, limit):
     from fable_agent import app
     from fable_agent.examples.retrieval import Retrieval
     from fable_agent.prompts import PIP_NEW_BUILD_DETAIL
 
-    query = "Add a display base with lettering"
     searches = []
 
     class Finder:
-        def __init__(self, cache, *, api_key, budget):
+        def __init__(self, cache, *, api_key, budget, piece_limit):
             self.budget = budget
+            self.piece_limit = piece_limit
 
         def find(self, words):
-            searches.append((words, self.budget))
+            searches.append((words, self.budget, self.piece_limit))
             return Retrieval()
 
     monkeypatch.setattr(app, "ExampleFinder", Finder)
     client = FakeClient([reply(stop_reason="refusal")])
-    options = Options(method="lean-v2", pip_recovery=True, examples=True, jev_key="")
+    options = Options(method="lean-v2", pip_recovery=True, examples=True, jev_key="", max_parts=500)
     start_build(query, tmp_path / "run", options, script=CABIN if editing else None,
                 client=client, workbench=bench(World(tmp_path / "world")))
     brief = Session.load(tmp_path / "run").meta["lean"]["brief"]
     assert any(block.get("text") == PIP_NEW_BUILD_DETAIL for block in brief) == (not editing)
     assert query in brief[-1]["text"]
-    assert searches == [(query, app.PROMPT_BUDGET if editing else app.PIP_EXAMPLE_CHARS)]
+    assert searches == [(query, app.PROMPT_BUDGET if editing else app.PIP_EXAMPLE_CHARS, limit)]
 
 
 def test_new_waterline_model_gets_construction_example_without_ranker():
