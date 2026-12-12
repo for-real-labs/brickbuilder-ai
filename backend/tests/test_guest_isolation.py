@@ -65,7 +65,7 @@ def test_guest_list_only_queries_own_identity(monkeypatch):
 
 
 @pytest.mark.parametrize('owner_type', ['anonymous', 'authenticated'])
-def test_http_status_and_thinking_require_owner_including_known_ids(monkeypatch, owner_type):
+def test_http_status_is_public_and_thinking_requires_ownership(monkeypatch, owner_type):
     job_id = str(UUID('7c1326b2-890a-4fb8-9750-d3aa15cdc8e4'))
     owner = identity('a' * 64) if owner_type == 'anonymous' else {'authenticated': True, 'user_id': 'account-owner'}
     row = {'id': job_id, 'user_id': owner['user_id'], 'user_type': owner_type, 'status': 'processing', 'prompt': 'Private prompt'}
@@ -80,8 +80,12 @@ def test_http_status_and_thinking_require_owner_including_known_ids(monkeypatch,
     for caller in [identity(None), identity('b' * 64), {'authenticated': True, 'user_id': 'other-account'}]:
         api.app.dependency_overrides[auth.get_optional_identity] = lambda: caller
         try:
-            assert client.get(f'/generation/{job_id}').status_code == 404
-            assert client.post('/getGeneration', json={'generation_id': job_id}).status_code == 404
+            for response in (client.get(f'/generation/{job_id}'),
+                             client.post('/getGeneration', json={'generation_id': job_id})):
+                assert response.status_code == 200
+                assert response.json()['status'] == 'processing'
+                assert response.json()['prompt'] is None
+                assert 'user_id' not in response.json()
             assert client.get(f'/generation/{job_id}/output').status_code == 404
         finally:
             api.app.dependency_overrides.clear()
@@ -163,15 +167,21 @@ def test_completed_model_links_are_public_but_reasoning_and_ownership_stay_priva
 
 
 @pytest.mark.parametrize('status', ['queued', 'started', 'processing', 'ldr_processing', 'failed', 'cancelled'])
-def test_unfinished_and_failed_models_remain_private(monkeypatch, status):
+def test_unfinished_and_failed_links_show_public_status(monkeypatch, status):
     job_id = '7c1326b2-890a-4fb8-9750-d3aa15cdc8e4'
     row = {'id': job_id, 'user_id': 'legacy-owner', 'user_type': 'anonymous',
-           'status': status, 'is_community': True, 'prompt': 'Private prompt'}
+           'status': status, 'is_community': False, 'prompt': 'Private prompt',
+           'error_message': 'Private error details'}
     monkeypatch.setattr(getGeneration, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=row)))
     client = TestClient(api.app)
     api.app.dependency_overrides[auth.get_optional_identity] = lambda: identity(None)
     try:
-        assert client.get(f'/generation/{job_id}').status_code == 404
+        response = client.get(f'/generation/{job_id}')
+        assert response.status_code == 200
+        data = response.json()
+        assert data['status'] == status
+        assert data['prompt'] is None and data['ldr_content'] is None
+        assert data['error_message'] == ('This build failed and has no viewable model.' if status == 'failed' else None)
     finally:
         api.app.dependency_overrides.clear()
 
