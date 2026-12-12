@@ -220,3 +220,21 @@ def test_corvette_mudguard_clears_stock_tire_and_detects_a_displaced_tire():
     assert clearance(guard, tire) and clearance(tire, guard)
     assert not clearance(guard, at("18977", (0, 34, -16)))  # rubbed crown
     assert not clearance(guard, at("18977", (0, 42, -3)))  # rubbed inboard wall
+
+
+def test_tooth_plate_connects_at_its_socket_and_cannot_float_one_stud_over():
+    from fable_agent.app import Workbench
+    from fable_agent.kit import Build
+    from fable_agent.ldraw import default_library_dir
+
+    if not all((default_library_dir() / "parts" / name).is_file() for name in ("49668.dat", "4073.dat")):
+        pytest.skip("Full LDraw parts library required")
+    bench = Workbench.open({"assembly_rules": True, "pip_recovery": True, "software_rendering": True})
+    support = at("4073")
+    misplaced = at("49668", (20, -8, 0), QUARTER)
+    seated = at("49668", (0, -8, 0), QUARTER)
+
+    assert not bench.checker.measured_joint_pairs([support, misplaced])
+    assert any(issue.kind == "floating" for issue in bench.checker.check(Build([support, misplaced])).errors)
+    assert bench.checker.measured_joint_pairs([support, seated]) == {(0, 1)}
+    assert bench.checker.check(Build([support, seated])).ok
