@@ -17,7 +17,8 @@ ACTIVE_GENERATION_STATUSES = ["processing", "queued", "started", "ldr_processing
 class OrderInfo(BaseModel):
     """Order information for a generation"""
     id: Optional[int] = None
-    generation_id: str
+    generation_id: str | None = None
+    custom_minifig: bool = False
     amount_paid: Optional[str] = None
     brickowl_cart_id: Optional[str] = None
     brickowl_cart_url: Optional[str] = None
@@ -49,6 +50,7 @@ class GenerationWithOrder(BaseModel):
     error_message: Optional[str] = None
     validation_source_id: str | None = None
     is_unverified_draft: bool = False
+    uploaded_filename: str | None = None
     ldr_url: Optional[str] = None
     xyzrgb_url: Optional[str] = None
     parts_list_csv_url: Optional[str] = None  # Parts list CSV URL
@@ -175,7 +177,9 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
         
         for order_data in all_orders_data:
             gen_id = order_data.get("generation_id")
-            if gen_id:
+            if (order_data.get("shipping_info") or {}).get("product") == "custom_minifig":
+                all_orders.append(OrderInfo(**order_data, name="Custom minifig", custom_minifig=True))
+            elif gen_id:
                 gen_info = order_data.get("generations") or {}
                 
                 # Create OrderInfo with enriched data from the join
@@ -218,6 +222,7 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 error_message=VALIDATION_FAILED if gen.get("validation_source_id") and gen.get("status") == "failed"
                 else gen.get("error_message"),
                 is_unverified_draft=is_model_draft(gen),
+                uploaded_filename=gen.get("uploaded_filename"),
                 ldr_url=gen.get("ldr_url"),
                 xyzrgb_url=gen.get("xyzrgb_url"),
                 parts_list_csv_url=gen.get("parts_list_csv_url"),

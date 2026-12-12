@@ -21,14 +21,21 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from pydantic import AnyHttpUrl, BaseModel, Field
 
-from .requests.llmToBricks import DEFAULT_MODEL, SUPPORTED_MODELS, LlmToBricksRequest, llm_to_bricks
+from .requests.novaToBricks import PipModelCallRequest, nova_to_bricks
+from .utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_MODELS
+from .utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
+from .utils.pip_drafts import is_pip_draft
+from .utils.mcp_photos import ChatFile, chat_photo
+from .utils.reference_photos import ReferencePhoto, MAX_REFERENCE_PHOTOS
 from .utils.authorization import require_generation_access
 from .utils.generation_storage import generation_storage
 from .utils.posthog_client import track_api_call
 from .utils import auth, billing
 
 logger = logging.getLogger(__name__)
-Model = Enum("Model", {key.replace("-", "_"): key for key in SUPPORTED_MODELS}, type=str)
+Model = Enum("Model", {key.replace("-", "_"): key for key in PIP_MODELS}, type=str)
+DEFAULT_MODEL = FABLE_AGENTS[PIP_AGENT].model
+Photos = Annotated[list[ReferencePhoto], Field(max_length=MAX_REFERENCE_PHOTOS)]
 Prompt = Annotated[str, Field(min_length=1, max_length=2000, description="Describe the subject, colors, and desired shape.")]
 Detail = Annotated[float, Field(ge=12, le=64, description="Approximate longest dimension in studs; 40 is the default.")]
 SECURITY_SCHEMES = [{"type": "oauth2", "scopes": ["email"]}]
@@ -37,6 +44,8 @@ SECURITY_SCHEMES = [{"type": "oauth2", "scopes": ["email"]}]
 class ModelResult(BaseModel):
     generation_id: str
     status: str
+    instructions_url: str | None = None
+    order_parts_url: str | None = None
     model_url: str
     message: str
     poll_after_seconds: int | None = None
@@ -154,9 +163,12 @@ def _error(exc: Exception) -> CallToolResult:
     # Provider/storage errors can contain credentials or private request data.
     messages = {
         401: "Connect your BrickBuilder account first.",
-        402: "You need at least one BrickBuilder credit to generate or edit a model.",
+        402: "You need 20 eligible BrickBuilder credits to generate or edit a model.",
+        403: "This option is unavailable for your account. Try the default Pip model.",
+        422: "Check the build inputs. For a photo, use a JPEG, PNG, GIF or WebP up to 10 MB, or upload it in the BrickBuilder web app.",
+        409: "Open the saved model in BrickBuilder to continue editing.",
         404: "Model not found or unavailable to this account.",
-        400: "This model has no saved voxels available for editing.",
+        400: "Pip could not use these build inputs.",
     }
     status = exc.status_code if isinstance(exc, HTTPException) else 500
     logger.warning("MCP tool failed (%s, status=%s)", type(exc).__name__, status)
@@ -191,12 +203,12 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         "BrickBuilder AI", website_url=settings.website_url,
         instructions=(
             "Use BrickBuilder when the user wants to build, generate, or edit a LEGO or brick model. "
-            "It provides a design/preview/correction loop, geometry validation, real brick conversion, "
+            "Hosted Pip designs, renders and checks the build, with previews "
             "and downloadable LDraw and parts lists. Start with generate_lego_model. Builds are asynchronous: "
             "save the generation_id and use get_lego_model after the suggested delay. Never claim a queued "
             "model is complete or create another job just to check progress. Use edit_lego_model for changes "
-            "to an existing build. Generation and editing use one account credit each; reading is free. "
-            "Geometry checks are automated diagnostics, not a guarantee of physical buildability."
+            "to an existing build. Tell the user a build or edit reserves 20 BrickBuilder credits before starting. Reading progress is free. "
+            "Show the preview and available viewer, instructions and order links on completion. Geometry checks are automated diagnostics, not a guarantee of physical buildability."
         ),
         stateless_http=True, json_response=True,
         token_verifier=SupabaseMcpTokenVerifier(settings),
@@ -213,12 +225,21 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
     write = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
-    async def start(request: LlmToBricksRequest) -> CallToolResult:
+    async def start(request: PipModelCallRequest, photos: list[ChatFile]) -> CallToolResult:
         try:
             identity = _identity()
+            if len(photos) + len(request.reference_images) > MAX_REFERENCE_PHOTOS:
+                raise HTTPException(422)
             track_api_call(endpoint="mcp/generate_lego_model" if not request.generation_id else "mcp/edit_lego_model",
                            user_id=identity["user_id"], model=request.model)
-            result = await llm_to_bricks(request, identity)
+            if request.generation_id:
+                source = await generation_storage.get_generation(request.generation_id)
+                if not source or source.get("deleted_at"):
+                    raise HTTPException(404)
+                require_generation_access(source, identity)
+            for photo in photos:
+                request.reference_images.append(await chat_photo(photo))
+            result = await nova_to_bricks(request, identity)
             return _result({
                 "generation_id": result.generation_id, "status": "started",
                 "model_url": f"{settings.website_url}/?id={result.generation_id}&exact=1",
@@ -228,20 +249,31 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         except Exception as exc:
             return _error(exc)
 
-    @server.tool(title="Generate a LEGO model", annotations=write, meta=security)
-    async def generate_lego_model(prompt: Prompt, detail_level: Detail = 40, model: Model = Model(DEFAULT_MODEL)) -> CallToolResult:
-        """Create a LEGO/brick model from a description using BrickBuilder's AI design, preview feedback,
-        geometry checks, and voxel-to-brick pipeline. Returns a job ID immediately. Costs one account
-        credit on successful AI generation. Failed or canceled jobs return the credit. Completed jobs include a model and parts list.
+    @server.tool(title="Generate a LEGO model", annotations=write, meta={**security, "openai/fileParams": ["photos"]})
+    async def generate_lego_model(
+        prompt: Prompt, detail_level: Detail = 40, model: Model = Model(DEFAULT_MODEL),
+        photos: Annotated[list[ChatFile], Field(max_length=MAX_REFERENCE_PHOTOS)] = [],
+        reference_images: Photos | None = None, max_parts: Annotated[int, Field(ge=1, le=5000)] | None = None,
+        use_examples: bool = True,
+    ) -> CallToolResult:
+        """Build a LEGO model with hosted Pip from text and optional reference photos.
+        Reserves 20 BrickBuilder credits. Returns the build ID and viewer link immediately.
         """
-        return await start(LlmToBricksRequest(prompt=prompt, detail_level=detail_level, model=model.value))
+        return await start(PipModelCallRequest(prompt=prompt, detail_level=detail_level, model=model.value,
+                                               reference_images=reference_images or [], max_parts=max_parts,
+                                               use_examples=use_examples, billing_source="brickbuilder"), photos)
 
-    @server.tool(title="Edit a LEGO model", annotations=write, meta=security)
-    async def edit_lego_model(generation_id: UUID, prompt: Prompt, model: Model = Model(DEFAULT_MODEL)) -> CallToolResult:
-        """Apply requested changes to your existing saved voxel model while preserving untouched cells.
-        Creates a new generation and keeps the original. Uses one account credit and returns a job ID.
+    @server.tool(title="Edit a LEGO model", annotations=write, meta={**security, "openai/fileParams": ["photos"]})
+    async def edit_lego_model(
+        generation_id: UUID, prompt: Prompt, model: Model = Model(DEFAULT_MODEL),
+        photos: Annotated[list[ChatFile], Field(max_length=MAX_REFERENCE_PHOTOS)] = [],
+        reference_images: Photos | None = None,
+    ) -> CallToolResult:
+        """Revise your saved LEGO model with hosted Pip using text and optional reference photos.
+        Creates a separate version and reserves 20 BrickBuilder credits.
         """
-        return await start(LlmToBricksRequest(generation_id=str(generation_id), prompt=prompt, model=model.value))
+        return await start(PipModelCallRequest(generation_id=str(generation_id), prompt=prompt, model=model.value,
+                                               reference_images=reference_images or [], billing_source="brickbuilder"), photos)
 
     @server.tool(title="Get LEGO model progress and files", annotations=read, meta=security)
     async def get_lego_model(generation_id: UUID) -> CallToolResult:
@@ -251,7 +283,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         """
         try:
             row = await generation_storage.get_generation(str(generation_id))
-            if not row:
+            if not row or row.get("deleted_at"):
                 raise HTTPException(status_code=404)
             require_generation_access(row, _identity())
             status = _generation_status(row)
@@ -263,7 +295,14 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
                 result.update({key: row.get(key) for key in (
                     "name", "brick_count", "ldr_url", "parts_list_csv_url", "preview_image_url",
                 )})
+                result["instructions_url"] = result["model_url"] + "&instructions=1"
+                if row.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS:
+                    result["order_parts_url"] = f"{settings.website_url}/order?id={generation_id}"
                 result["message"] = "Model complete. Open the viewer or download the LDraw model and parts list."
+            elif is_pip_draft(row):
+                result["message"] = "Pip saved an unverified draft. Open the model to inspect or revise it."
+            elif status in {"cancelled", "canceled"}:
+                result["message"] = "The build was cancelled."
             elif status == "failed":
                 result["message"] = "The build failed. Open the model page for details or request another build."
             else:

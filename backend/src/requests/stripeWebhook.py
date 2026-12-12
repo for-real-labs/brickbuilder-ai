@@ -12,6 +12,8 @@ from fastapi import HTTPException, Request
 import stripe
 import resend
 
+from .minifigCheckout import designs as minifig_designs, record_minifig
+from ..utils.database import execute_query
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
@@ -20,6 +22,7 @@ from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
 from ..utils.order_email import order_email_content
+from ..utils.purchase_email import PurchaseConfirmationError
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
 
 logger = logging.getLogger(__name__)
@@ -76,6 +79,13 @@ async def stripe_webhook(request: Request, auth_info: dict):
 
         try:
             billing_event = await handle_billing_event(event)
+        except PurchaseConfirmationError:
+            if event.get('livemode'):
+                await owner_alerts.report('Purchase confirmation email failed',
+                    f'Stripe purchase {event.data.object.id} was applied, but its confirmation email '
+                    f'could not be recorded. See https://dashboard.stripe.com/events/{event.id}',
+                    f'billing-confirmation/{event.id}')
+            raise
         except Exception as exc:
             if event.get('livemode') and event.type in (
                 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid'
@@ -101,6 +111,9 @@ async def stripe_webhook(request: Request, auth_info: dict):
                         f'order-processing/{session.id}')
                 raise
             
+        elif event.type == 'checkout.session.expired' and (event.data.object.get('metadata') or {}).get('product') == 'custom_minifig':
+            await execute_query(minifig_designs().delete().eq('session_id', event.data.object.id))
+
         elif event.type == 'payment_intent.succeeded':
             payment_intent = event.data.object  # contains a stripe.PaymentIntent
             logger.info(f"Payment intent succeeded: {payment_intent.id}")
@@ -222,7 +235,7 @@ async def handle_checkout_session_completed(session):
     # Shipping details are in collected_information.shipping_details
     customer_details = full_session.get('customer_details') or {}
     collected_information = full_session.get('collected_information') or {}
-    shipping_details = collected_information.get('shipping_details') or {}
+    shipping_details = collected_information.get('shipping_details') or full_session.get('shipping_details') or {}
     if metadata.get('shippingAddressProvided') == 'true':
         shipping_details = payment_intent_data.get('shipping') if isinstance(payment_intent_data, dict) else None
         if not shipping_details or not shipping_details.get('address'):
@@ -263,6 +276,12 @@ async def handle_checkout_session_completed(session):
         }
     }
     
+    cart_kits = json.loads(metadata["cartKits"]) if metadata.get("cartKits") else []
+    if cart_kits:
+        shipping_info['cart_kits'] = [
+            {'generation_id': kit_id, 'quantity': quantity} for kit_id, quantity in cart_kits
+        ]
+
     if account == stripe_accounts.ATLAS:
         shipping_info['stripe_account'] = account
     if metadata.get('buyerAccountId'):
@@ -275,6 +294,10 @@ async def handle_checkout_session_completed(session):
     if shipping_info['instructions_postcard']:
         shipping_info['instructions_postcard_size'] = '6x4in'
 
+
+    if metadata.get('product') == 'custom_minifig':
+        await record_minifig(full_session, shipping_info, payment_intent)
+        return
 
     # Create BrickOwl wishlist - DISABLED
     wishlist_name = f"GenerationID_{generation_id}"
@@ -329,7 +352,17 @@ async def handle_checkout_session_completed(session):
                         except Exception:
                             logger.warning("Order preview unavailable; sending confirmation without it")
                             generation = {}
-                        content = order_email_content(order_id, generation_id, generation, metadata.get('petId'), instruction_key=instruction_key)
+                        models = []
+                        for kit_id, quantity in cart_kits:
+                            try:
+                                model = generation if kit_id == generation_id else (
+                                    await generation_storage.get_generation(kit_id, include_deleted=True) or {}
+                                )
+                            except Exception:
+                                model = {}
+                            models.append((kit_id, model.get('name') or 'Custom brick model', quantity))
+                        content = order_email_content(order_id, generation_id, generation, metadata.get('petId'),
+                            instruction_key=instruction_key, cart_kits=models)
                         
                         email_params = {
                             "from": "BrickBuilder <no-reply@info.brickbuilder.ai>",
@@ -347,9 +380,14 @@ async def handle_checkout_session_completed(session):
                             addr_str = f"{shipping_addr.get('line1', '')}, {shipping_addr.get('city', '')}, {shipping_addr.get('state', '')} {shipping_addr.get('postal_code', '')}, {shipping_addr.get('country', '')}"
                             
                             parts_note = ''
-                            if shipping_info.get('missing_parts_only'):
+                            if shipping_info.get('missing_parts_only') or cart_kits:
                                 csv_url = escape(metadata['partsListCsvUrl'], quote=True)
-                                parts_note = f'<p>Missing-parts order. Fulfill only the <a href="{csv_url}">purchased parts list</a>.</p>'
+                                parts_note = f'<p>Fulfill using the <a href="{csv_url}">purchased parts list</a>.</p>'
+                            if models:
+                                parts_note += '<ul>' + ''.join(
+                                    f'<li>{quantity} × {escape(title)} ({escape(kit_id)})</li>'
+                                    for kit_id, title, quantity in models
+                                ) + '</ul>'
                             owner_email_html = f"""
                                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                                     <h2 style="color: #ef4444;">New Order Received!</h2>

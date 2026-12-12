@@ -1,5 +1,7 @@
 """Price a saved BOM using exact supplier part/color prices and weights."""
 from typing import Annotated
+from uuid import UUID
+import asyncio
 import logging
 from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
@@ -8,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ..utils.authorization import owns_generation
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from ..utils.imported_kit import estimated_inventory, imported_inventory
 from ..utils.order_inventory import purchased_inventory
@@ -29,7 +32,22 @@ HOSTED_QUOTE_URL = "https://brickai-backend-production.up.railway.app/local-orde
 OrderIds = list[Annotated[int, Field(gt=0, strict=True)]]
 
 
+MAX_ADDITIONAL_KITS = 9
+
+
+class CartKit(BaseModel):
+    generation_id: UUID
+    quantity: int = Field(ge=1, le=99, strict=True)
+
+
+class CartKitQuote(BaseModel):
+    generation_id: str
+    quantity: int
+    total_parts: int
+
+
 class GetPriceRequest(BaseModel):
+    additional_kits: list[CartKit] = Field(default_factory=list, max_length=MAX_ADDITIONAL_KITS)
     selected_order_ids: OrderIds | None = None
     generation_id: str
     compare_owned: bool = False
@@ -70,6 +88,7 @@ class MissingPartsOffer(BaseModel):
 
 
 class GetPriceResponse(BaseModel):
+    cart_kits: list[CartKitQuote] | None = None
     missing_parts: MissingPartsOffer | None = None
     ownership_unavailable: bool = False
     generation_id: str
@@ -165,7 +184,7 @@ async def local_order_quote(request: LocalOrderQuoteRequest) -> GetPriceResponse
 async def fetch_hosted_local_quote(request: GetPriceRequest, generation: dict) -> GetPriceResponse:
     try:
         inventory = await load_model_inventory(generation_storage, generation)
-        payload = {**request.model_dump(exclude={"compare_owned", "missing_only", "selected_order_ids"}), "parts": [
+        payload = {**request.model_dump(exclude={"compare_owned", "missing_only", "selected_order_ids", "additional_kits"}), "parts": [
             {"part_id": part, "color": color, "quantity": quantity}
             for (part, color), quantity in inventory.items()
         ]}
@@ -206,16 +225,18 @@ async def price_imported_kit(request, generation, auth_info):
         conversion_credits=conversion_credits)
 
 
-async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
+async def _full_price(request: GetPriceRequest, auth_info: dict, *, owned_cart_kit=False) -> GetPriceResponse:
     user_email = auth_info.get("user_email", "anonymous") if isinstance(auth_info, dict) else "anonymous"
     track_api_call(endpoint="/getPrice", user_id=user_email, request_data={"generation_id": request.generation_id})
     try:
         generation = await generation_storage.get_generation(request.generation_id)
-        if not generation:
+        if not generation or (owned_cart_kit and not owns_generation(generation, auth_info)):
             raise HTTPException(404, "Generation not found")
         draft = is_model_draft(generation)
         if draft and not can_read_draft(generation, auth_info):
             raise HTTPException(404, "Generation not found")
+        if (owned_cart_kit or request.additional_kits) and generation.get("status") != "completed" and not draft:
+            raise HTTPException(409, "This build has no saved model to order.")
         if auth.LOCAL_DB_ENABLED:
             try:
                 return await fetch_hosted_local_quote(request, generation)
@@ -255,8 +276,43 @@ async def _full_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResp
         track_error(error_type=type(exc).__name__, error_message=str(exc), endpoint="/getPrice", user_id=user_email)
         raise HTTPException(500, "Internal server error") from None
 
+async def _cart_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
+    if (not auth_info.get("authenticated") or not auth_info.get("user_id")
+            or auth_info.get("is_anonymous") or auth_info.get("is_developer")):
+        raise HTTPException(401, "Sign in to order multiple sets.")
+    try:
+        primary_id = UUID(request.generation_id)
+    except ValueError:
+        raise HTTPException(422, "Invalid model ID for this cart.") from None
+    kits = [CartKit(generation_id=primary_id, quantity=request.quantity), *request.additional_kits]
+    if len({kit.generation_id for kit in kits}) != len(kits):
+        raise HTTPException(422, "Each model must appear once. Use quantity for extra copies.")
+
+    quotes = await asyncio.gather(
+        _full_price(request, auth_info),
+        *(_full_price(GetPriceRequest(generation_id=str(kit.generation_id), quantity=kit.quantity,
+            shipping_country=request.shipping_country), auth_info, owned_cart_kit=True)
+          for kit in request.additional_kits),
+    )
+    if any(quote.conversion_credits is not None or not quote.parts_breakdown for quote in quotes):
+        raise HTTPException(409, "One of the selected models needs an orderable parts list.")
+    inventory = Counter()
+    for quote in quotes:
+        for item in quote.parts_breakdown:
+            inventory[normalize_part_id(item.part_id), item.color_id] += item.quantity
+    try:
+        combined = await quote_inventory(request.model_copy(update={"quantity": 1}), inventory, auth_info)
+    except PartsUnavailable as exc:
+        raise HTTPException(422, str(exc)) from None
+    combined.cart_kits = [
+        CartKitQuote(generation_id=str(kit.generation_id), quantity=kit.quantity, total_parts=quote.total_parts)
+        for kit, quote in zip(kits, quotes, strict=True)
+    ]
+    return combined
+
+
 async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResponse:
-    full = await _full_price(request, auth_info)
+    full = await (_cart_price(request, auth_info) if request.additional_kits else _full_price(request, auth_info))
     if not request.missing_only and not request.compare_owned:
         return full
     if full.conversion_credits is not None:
@@ -282,6 +338,7 @@ async def get_price(request: GetPriceRequest, auth_info: dict) -> GetPriceRespon
     else:
         partial = GetPriceResponse(generation_id=request.generation_id, total_parts=0, total_price=0,
             total_weight=0, unique_part_types=0, message="You already own every part.")
+    partial.cart_kits = full.cart_kits
     pricing = partial.order_pricing
     offer = MissingPartsOffer(orders=orders, owned_count=full.total_parts - missing_count, missing_count=missing_count,
         parts_cents=pricing.parts_cents if pricing else 0, total_cents=pricing.total_cents if pricing else 0,

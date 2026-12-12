@@ -1,6 +1,7 @@
 """Look up complete OMR vehicle examples and edit their original physical placements."""
 from __future__ import annotations
 
+import json
 import os.path
 import re
 import unicodedata
@@ -28,6 +29,7 @@ class VehicleExample:
     exclusions: tuple[str, ...] = ()
     catalog: str | None = None
     flat_export: bool = False
+    description: str = ""
 
 
 def _words(value):
@@ -37,35 +39,57 @@ def _words(value):
 
 
 MUSTANG = VehicleExample("10265-1-brickwith", "1967 Ford Mustang", ("mustang", "10265 1"), 1381, 1967,
-                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith")
+                         ("mach e", "shelby", "dark horse", "p 51", "aircraft", "plane", "fighter"), "Brickwith",
+                         description="Classic fastback muscle coupe with a long hood and a short rear deck.")
 SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
                       ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2572, 2019,
-                      catalog="Brickwith", flat_export=True)
+                      catalog="Brickwith", flat_export=True,
+                      description="Angular wedge-shaped hybrid supercar with a low cockpit and wide rear haunches.")
 BRACED_SIAN = replace(SIAN, set_id="42115-1-braced", title="Lamborghini Sián FKP 37 with reinforced chassis", pieces=2691)
+
+
+def catalog_vehicles():
+    records = json.loads((VEHICLES / "catalog-cars.json").read_text(encoding="utf-8"))
+    return tuple(
+        VehicleExample(row["set"], row["title"], tuple(_words(alias) for alias in row["aliases"]),
+                       row["pieces"], row["year"], catalog="Brickwith", flat_export=True, description=row["description"])
+        for row in records
+    )
+
+
 EXAMPLES = (
     MUSTANG,
     SIAN,
     VehicleExample("10252-1", "Volkswagen Beetle", ("volkswagen beetle", "vw beetle"), 1166,
-                   exclusions=("new beetle",)),
+                   exclusions=("new beetle",), description="Rounded classic two-door compact with domed roof and curved fenders."),
+    *catalog_vehicles(),
 )
+
+
+def vehicle_candidates(query: str, limit: int | None) -> tuple[VehicleExample, ...]:
+    words = " " + _words(query) + " "
+    if re.search(r"\b(garage|showroom|diorama|dealership|parking lot|museum|logo|emblem|horse)\b", words):
+        return ()
+    wants_braced_chassis = re.search(
+        r"\b(?:reinforced|braced|strengthened|restored|original style) (?:technic )?(?:chassis|underframe|frame)\b",
+        words)
+    examples = (BRACED_SIAN if v == SIAN and wants_braced_chassis else v for v in EXAMPLES)
+    return tuple(v for v in examples if (limit is None or v.pieces <= limit)
+                 and not any(f" {a} " in words for a in v.exclusions))
+
+
+def requested_set(query: str) -> str | None:
+    match = re.search(r"(?<![\w-])(\d{3,5})-1(?!\d)", query) or re.search(
+        r"\b(?:set|model)\s*#?\s*(\d{3,5})\b", query, re.I)
+    return match.group(1) if match else None
 
 
 def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
     words = " " + _words(query) + " "
-    if re.search(r"\b(garage|showroom|diorama|dealership|parking lot|museum|logo|emblem|horse)\b", words):
-        return None
-    # Offer the alternative underframe only when the customer asks for it.
-    examples = tuple(BRACED_SIAN if v == SIAN and re.search(
-        r"\b(?:reinforced|braced|strengthened|restored|original style) (?:technic )?(?:chassis|underframe|frame)\b",
-        words) else v for v in EXAMPLES)
-    eligible = [v for v in examples if (limit is None or v.pieces <= limit)
-                and not any(f" {a} " in words for a in v.exclusions)]
-    # Exact set references outrank model names, including the names of combination partners.
-    numbers = re.findall(r"(?<![\w-])(\d{3,5})-1(?!\d)", query)
-    if not numbers:
-        numbers = re.findall(r"\b(?:set|model)\s*#?\s*(\d{3,5})\b", query, re.I)
-    if numbers:
-        return next((v for v in eligible if v.set_id.split("-")[0] == numbers[0]), None)
+    eligible = vehicle_candidates(query, limit)
+    number = requested_set(query)
+    if number:
+        return next((v for v in eligible if v.set_id.split("-")[0] == number), None)
     years = {int(s) for s in re.findall(r"\b(?:19|20)\d{2}\b", words)}
     matches = [(len(alias), v) for v in eligible if not years or years == {v.year}
                for alias in v.aliases if alias not in {"racer", "racing car", "race car"}
@@ -117,6 +141,7 @@ class Source:
     rows: list[Placement]
     paths: list[tuple[str, ...]]
     credit: str
+    cc_by_4: bool = False
 
     @property
     def sections(self):
@@ -165,7 +190,7 @@ class Source:
             pieces.append(Placement(part, color, tuple(xyz), tuple(matrix), "added trim"))
         if not pieces or (limit is not None and len(pieces) > limit):
             raise ValueError("Edited model falls outside the piece limit")
-        return Build(pieces, credits={self.credit}), {"removed": len(omit), "recolored": changed, "added": len(additions)}
+        return Build(pieces, credits={self.credit}, cc_by_4=self.cc_by_4), {"removed": len(omit), "recolored": changed, "added": len(additions)}
 
 
 @lru_cache(maxsize=4)
@@ -193,7 +218,8 @@ def load_vehicle(example: VehicleExample) -> Source:
         if len(rows) != example.pieces:
             raise ValueError(f"Incorrect placement count for {example.set_id}: {len(rows)}")
         root = model.first.removesuffix(".ldr")
-        return Source(example, rows, [(root, row.module) for row in rows], model.sections[model.first].author)
+        cc_by_4 = "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt" in text.splitlines()
+        return Source(example, rows, [(root, row.module) for row in rows], model.sections[model.first].author, cc_by_4)
     prefix = os.path.commonprefix(list(model.sections)).rsplit(" ", 1)[0] + " "
     names = {key: key.removeprefix(prefix).rsplit(".", 1)[0] for key in model.sections}
     rows, paths = [], []

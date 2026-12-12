@@ -40,6 +40,7 @@ RUN set -eux; \
 WORKDIR /app
 
 # Install the same LDraw library used by the local npm setup. The sandbox can read /opt/ldraw.
+COPY supplier_parts /tmp/supplier_parts
 COPY setup_ldraw.py /tmp/brickbuilder-setup-ldraw.py
 RUN python /tmp/brickbuilder-setup-ldraw.py /opt/ldraw && \
     ln -s /opt/ldraw /root/ldraw && \

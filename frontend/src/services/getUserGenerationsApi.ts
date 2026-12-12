@@ -22,7 +22,8 @@ const API_BASE_URL = getApiUrl();
 // Types matching the backend response
 export interface OrderInfo {
   id?: number;
-  generation_id: string;
+  generation_id: string | null;
+  custom_minifig?: boolean;
   amount_paid?: string;
   brickowl_cart_id?: string;
   brickowl_cart_url?: string;
@@ -37,6 +38,9 @@ export interface OrderInfo {
 }
 
 export interface OrderReceipt {
+  custom_minifig?: boolean;
+  items?: { name: string; cents: number; sku?: string }[];
+  sticker_sheet?: string | null;
   amount_paid: string | null;
   payment_method: string | null;
   recipient: string | null;
@@ -51,6 +55,12 @@ export async function getOrderReceipt(id: number, signal: AbortSignal): Promise<
   const response = await authenticatedApiFetch(`${API_BASE_URL}/orders/${id}/receipt`, { signal, cache: 'no-store' });
   if (!response.ok) throw new Error(response.status === 404 ? 'Order not found.' : 'Could not load your order details.');
   return response.json();
+}
+
+export async function downloadOriginalModel(id: string): Promise<Blob> {
+  const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/original-model`);
+  if (!response.ok) throw new Error('Could not download the original model. Please try again.');
+  return response.blob();
 }
 
 export interface GenerationWithOrder {
@@ -68,6 +78,7 @@ export interface GenerationWithOrder {
   generation_duration_seconds?: number | null;
   status: string;
   validation_source_id?: string | null;
+  uploaded_filename?: string | null;
   is_unverified_draft?: boolean;
   error_message?: string;
   ldr_url?: string;

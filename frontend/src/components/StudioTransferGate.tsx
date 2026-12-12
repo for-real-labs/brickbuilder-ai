@@ -21,9 +21,10 @@ export function StudioTransferGate({
   const [model, setModel] = useState<ModelTransfer | null>(null),
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0);
+  const exportRequestId = useRef<string | null>(null);
   const importing = useRef(false),
     destination = useRef(
-      window.location.pathname === "/order" ? "order" : "edit",
+      window.location.pathname === "/dashboard" ? "profile" : window.location.pathname === "/order" ? "order" : "edit",
     );
   useEffect(
     () => receiveModel(STUDIO_ORIGIN, setModel, (e) => setError(e.message)),
@@ -36,15 +37,15 @@ export function StudioTransferGate({
     void (async () => {
       try {
         const { data } = await supabase.auth.getSession();
+        const profileExport = destination.current === "profile";
         const file = new File(
           [model.content],
-          `${model.name.replace(/[^a-zA-Z0-9_-]/g, "-")}.ldr`,
+          profileExport ? model.name : `${model.name.replace(/[^a-zA-Z0-9_-]/g, "-")}.ldr`,
           { type: "text/plain" },
         );
-        const result = await UploadLdrawApiService.upload(
-          file,
-          data.session?.access_token,
-        );
+        const result = profileExport
+          ? await UploadLdrawApiService.saveStudioExport(file, exportRequestId.current ??= crypto.randomUUID(), data.session?.access_token)
+          : await UploadLdrawApiService.upload(file, data.session?.access_token);
         try {
           localStorage.setItem("lastGenerationId", result.generation_id);
         } catch {
@@ -58,7 +59,7 @@ export function StudioTransferGate({
         setActive(false);
         setModel(null);
         navigate(
-          destination.current === "order"
+          profileExport ? "/dashboard?tab=generations" : destination.current === "order"
             ? `/order?imported=${encodeURIComponent(result.generation_id)}`
             : getGeneratedModelPath(result.generation_id, true),
           { replace: true },
@@ -89,7 +90,7 @@ export function StudioTransferGate({
         </h1>
         <p role={error ? "alert" : "status"} className="text-slate-600">
           {error ||
-            "Keep the source tab open. Your model will open here for AI editing or part ordering."}
+            "Keep the source tab open until the model has been saved."}
         </p>
         {error && model && (
           <button

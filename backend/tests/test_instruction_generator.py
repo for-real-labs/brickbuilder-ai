@@ -64,7 +64,7 @@ def test_caption_count_and_untrusted_text_cannot_change_geometry(monkeypatch):
 
 def test_guests_cannot_submit_and_unsubscribed_users_never_start_work(monkeypatch):
     read = AsyncMock()
-    monkeypatch.setattr(endpoint, 'read_ldraw_upload', read)
+    monkeypatch.setattr(endpoint, 'read_upload_bytes', read)
     monkeypatch.setattr(endpoint.billing, 'require_enabled', AsyncMock())
     monkeypatch.setattr(endpoint.billing, 'require_generation_subscription', AsyncMock(side_effect=HTTPException(402)))
     for identity, code in [({}, 401), (IDENTITY, 402)]:
@@ -82,6 +82,8 @@ def test_retry_of_accepted_upload_reuses_the_same_billed_job(monkeypatch):
     monkeypatch.setattr(endpoint.billing, 'require_enabled', AsyncMock())
     monkeypatch.setenv('OPENAI_API_KEY', 'test-key')
     monkeypatch.setattr(endpoint, 'handle_auth_and_tracking', Mock())
+    source = AsyncMock()
+    monkeypatch.setattr(endpoint, 'store_original', source)
     work = Mock(side_effect=lambda job_id, coroutine: coroutine.close())
     monkeypatch.setattr(endpoint, 'start_generation_task', work)
     request_id = uuid4()
@@ -92,6 +94,7 @@ def test_retry_of_accepted_upload_reuses_the_same_billed_job(monkeypatch):
     storage.create_generation.assert_awaited_once()
     assert storage.create_generation.call_args.kwargs['endpoint'] == 'generateInstructions'
     work.assert_called_once()
+    source.assert_awaited_once_with(storage, work.call_args.args[0], 'model.ldr', BRICK.encode())
 
 
 def test_provider_failure_marks_job_failed_for_refund_without_publishing(monkeypatch):
@@ -122,3 +125,27 @@ def test_a_verified_bench_guide_keeps_its_text_and_expands_the_parts_list(monkey
     listing = storage.store_parts_list_csv.await_args.args[1]
     assert [line.split()[1:5] for line in listing.splitlines()] == [['4', '0', '0', '0'], ['15', '0', '-24', '0']]
     assert listing.count('3003.dat') == 2
+
+@pytest.mark.parametrize('invalid', [True, False])
+def test_invalid_or_paused_attempt_retains_exact_file_without_starting_pip(monkeypatch, invalid):
+    storage = AsyncMock()
+    storage.get_generation.return_value = None
+    storage.create_generation.side_effect = HTTPException(429, 'Cooldown')
+    monkeypatch.setattr(endpoint, 'generation_storage', storage)
+    monkeypatch.setattr(endpoint.billing, 'require_enabled', AsyncMock())
+    monkeypatch.setattr(endpoint.billing, 'require_generation_subscription', AsyncMock())
+    monkeypatch.setattr(endpoint, 'handle_auth_and_tracking', Mock())
+    monkeypatch.setenv('OPENAI_API_KEY', 'test-key')
+    retained = AsyncMock()
+    monkeypatch.setattr(endpoint, 'save_profile_upload', retained)
+    work = Mock()
+    monkeypatch.setattr(endpoint, 'start_generation_task', work)
+    data = b'0 FILE a.ldr\n0 FILE a.ldr' if invalid else BRICK.encode()
+    file = UploadFile(filename='castle.ldr', file=io.BytesIO(data))
+    with pytest.raises(HTTPException) as failure:
+        asyncio.run(endpoint.generate_instructions(file, uuid4(), IDENTITY))
+    assert failure.value.status_code == (400 if invalid else 429)
+    assert retained.await_args.kwargs['data'] == data
+    assert retained.await_args.kwargs['owner'] == IDENTITY['user_id']
+    assert retained.await_args.kwargs['rejection'] == failure.value.detail
+    work.assert_not_called()

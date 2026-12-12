@@ -61,6 +61,7 @@ GENERATION_LIST_COLUMNS = ",".join(
         "status",
         "error_message",
         "validation_source_id",
+        "uploaded_filename",
         "ldr_url",
         "xyzrgb_url",
         "parts_list_csv_url",
@@ -238,7 +239,7 @@ class GenerationStorage:
             return generation_id
             
         except Exception as e:
-            if (validation_source_id or endpoint == "generateInstructions") and getattr(e, "code", "") == "23505":
+            if (validation_source_id or endpoint in {"generateInstructions", "uploadLdraw"}) and getattr(e, "code", "") == "23505":
                 raise  # Concurrent admission is resolved by the validation caller.
             track_request_limit(e, user_id=user_id, user_type=user_type, endpoint=endpoint)
             retry_error = retry_guard_error(e)
@@ -962,7 +963,7 @@ class GenerationStorage:
 
     async def update_payment_status(
         self,
-        generation_id: str,
+        generation_id: Optional[str],
         amount_paid: int,
         stripe_session_id: Optional[str] = None,
         stripe_payment_intent: Optional[str] = None,
@@ -1035,6 +1036,9 @@ class GenerationStorage:
             # Get the order ID from the inserted record
             order_id = order_result.data[0].get("id") if order_result.data else None
             
+            if (shipping_info or {}).get("product") == "custom_minifig":
+                return order_id
+
             # Update generation table to mark as ordered
             generation_update = {
                 "ordered": True,
@@ -1316,7 +1320,7 @@ class GenerationStorage:
     
     async def get_user_orders(self, identity: dict) -> List[Dict[str, Any]]:
         # Legacy cart columns vary by installation. OrderInfo limits the public summary.
-        fields = ("*,generations!inner(generation_id,name,prompt,"
+        fields = ("*,generations(generation_id,name,prompt,"
                   "preview_image_url,processed_image_url,external_image_url,original_image_url)")
         rows = [row async for row in buyer_order_rows(self.client, identity, fields)]
         return sorted(rows, key=lambda row: row.get('created_at') or '', reverse=True)

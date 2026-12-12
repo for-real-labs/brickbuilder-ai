@@ -92,7 +92,7 @@ def can_choose_building_agent(identity: dict, request: Request | None = None) ->
     email = identity.get("user_email")
     return (
         identity.get("authenticated") is True
-        and identity.get("auth_method") == "jwt"
+        and identity.get("auth_method") in {"jwt", "mcp_oauth"}
         and not identity.get("is_anonymous")
         and isinstance(email, str)
         and email.casefold() in allowed_emails(os.getenv("ASTROLOGY_ALLOWED_EMAILS", ""))

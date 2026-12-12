@@ -357,3 +357,49 @@ def test_vehicle_fitting_occupies_the_advertised_space(strict, style, facing):
     assert [low[0], low[2], high[0], high[2]] == pytest.approx([80, 120, 80 + 20 * w, 120 + 20 * d], abs=3)
     assert high[1] == pytest.approx(-16, abs=1)
     assert -low[1] / 8 == pytest.approx(2 + look.height, abs=0.55)
+
+
+@pytest.mark.parametrize("molded", [True, False])
+def test_wheel_arch_recipe_seats_both_sides_and_keeps_the_tires_clear(molded):
+    from fable_agent.app import Workbench
+    from fable_agent.recipes import recipe_code
+
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"))
+    script = recipe_code("wheel arch recipe") + f"""
+carrier = place_ldu('18975', 72, (0,-16,0))
+for side in (-1, 1):
+    turn = (0,0,-side,0,1,0,side,0,0)
+    pin = place_ldu('3749', 19, (40*side,-6,0), (side,0,0,0,1,0,0,0,side))
+    rim = place_ldu('18976', 0, (50*side,-6,0), turn)
+    tire = place_ldu('18977', 0, (56*side,-6,0), turn)
+    require_joints(carrier, pin, rim, tire)
+    wheel_arch(carrier, (0,-6,0), side, molded={molded})
+"""
+    result = bench.runner.run(script)
+    assert result.build is not None, result.error
+    parts = [p.part for p in result.build.placements]
+    assert parts.count("18974") == (2 if molded else 0)
+    assert parts.count("3020") == (0 if molded else 2)
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors
+    assert not report.warnings and not report.clearance_unresolved
+    assert report.plan
+
+
+def test_molded_skull_recipe_measures_the_mount_and_uses_supplier_geometry():
+    from fable_agent.app import Workbench
+    from fable_agent.recipes import recipe_search, recipe_code
+
+    names, _, _ = recipe_search("Add a skull piece to the front", "0 Hot rod", "")
+    assert "molded skull recipe" in names
+    workbench = Workbench.open(dict(assembly_rules=True, pip_recovery=True))
+    script = recipe_code("molded skull recipe") + """
+support = place_ldu('15573', 1, (60,-112,50))
+mount_skull(support, (60,-112,50))
+"""
+    result = workbench.runner.run(script)
+    assert result.build is not None, result.error
+    assert result.build.placements[-1].part == "gds-90596"
+    assert result.build.required_joints == {(0, 1), (1, 2)}
+    report = workbench.checker.check(result.build)
+    assert report.ok, report.errors

@@ -86,6 +86,7 @@ export default function CheckoutPlan() {
             <li><Check size={18} />{plan.credits.toLocaleString()} credits each month</li>
             <li><Check size={18} />{PLAN_GENERATIONS[planKey]} LEGO® generations</li>
             {planKey === 'creator' && <li><Check size={18} /><span>{CREATOR_BRICK_DISCOUNT_PERCENT}% off <strong>all</strong> brick purchases</span></li>}
+            {planKey === 'creator' && <li><Check size={18} /><span>{CREATOR_BRICK_DISCOUNT_PERCENT}% off <strong>all</strong> custom minifigs</span></li>}
           </ul>
           <dl className="checkout-price-list"><div className="checkout-total"><dt>Monthly total</dt><dd>{formatOrderPrice(total ?? plan.monthly_cents)}</dd></div></dl>
         </div></aside>

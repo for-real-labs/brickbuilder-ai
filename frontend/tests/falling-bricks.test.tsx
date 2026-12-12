@@ -7,6 +7,7 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let frame: FrameRequestCallback;
 let now: number;
+let height: number;
 let mobile = false;
 const translate = vi.fn();
 const context = {
@@ -21,7 +22,7 @@ function tick(milliseconds = 0) {
   return translate.mock.calls.map(([x, y]) => ({ x, y }));
 }
 beforeEach(() => {
-  now = 0; mobile = false;
+  now = 0; mobile = false; height = 844;
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.stubGlobal('requestAnimationFrame', vi.fn(callback => { frame = callback; return 1; }));
@@ -29,7 +30,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: mobile }));
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockImplementation(() => mobile ? 390 : 1440);
-  vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(844);
+  vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockImplementation(() => height);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -58,6 +59,34 @@ it('continues falling and recycles above the screen instead of repopulating insi
     if (tick(50).some(position => position.y < 0)) { recycled = true; break; }
   }
   expect(recycled).toBe(true);
+});
+
+it('clears the entire canvas and removes particles below a shorter layout without a window resize', () => {
+  let notify!: ResizeObserverCallback;
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: ResizeObserverCallback) { notify = callback; }
+    observe = vi.fn();
+    disconnect = disconnect;
+  });
+  vi.stubGlobal('devicePixelRatio', 2);
+  act(() => root.render(<FallingBricks christmas />));
+  const canvas = host.querySelector('canvas')!;
+  expect(canvas.height).toBe(1688);
+  tick();
+
+  height = 600;
+  notify([], {} as ResizeObserver);
+  expect(canvas.height).toBe(1200);
+  expect(context.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
+  const positions = tick(50);
+  expect(context.clearRect).toHaveBeenLastCalledWith(0, 0, 1440, 600);
+  expect(positions).toHaveLength(22);
+  expect(positions.at(-1)?.y).toBeLessThan(0);
+  expect(positions.every(({ y }) => y < 660)).toBe(true);
+
+  act(() => root.render(null));
+  expect(disconnect).toHaveBeenCalledOnce();
 });
 
 it('renders studded bricks and keeps them out of the accessibility tree', () => {

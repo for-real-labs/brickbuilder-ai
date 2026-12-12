@@ -1,37 +1,8 @@
 # BrickBuilder AI for ChatGPT and Claude
 
-This connector runs the existing `/llmToBricks` pipeline. It adds a remote,
-authenticated Streamable HTTP MCP endpoint at `/mcp` to the Railway backend.
-It is disabled until configured. A PR or plugin package alone does not make
-the connector live or publish it in either platform's directory.
+Both hosts call the production OAuth-protected MCP service. Generation and editing use the website's hosted Pip request path and BrickBuilder billing. Each build or edit reserves 20 eligible credits. Account and status reads are free.
 
-## What the tools do
-
-| Tool | Purpose | Credits |
-| --- | --- | --- |
-| `generate_lego_model` | Start an AI build from a description; choose an existing supported model and 12–64 stud size hint | 1 after successful AI generation |
-| `edit_lego_model` | Edit the signed-in user's saved voxels into a new generation; preserve the original | 1 after successful AI generation |
-| `get_lego_model` | Read progress; return preview, brick count, LDraw download, and parts-list CSV when complete | 0 |
-| `get_brick_builder_account` | Identify the connected account and available credits | 0 |
-
-The normal default design mode opens a Claude/OpenAI tool conversation, builds
-colored stud-grid shapes, validates geometry, renders a preview, and feeds
-diagnostics back through correction/review rounds. Accepted voxels then go
-through `glb2brick` / `voxel2brick`; the normal pipeline saves LDraw, parts CSV,
-editable source voxels, conversion diagnostics, and a preview. LDraw packing
-is checked before the job is marked complete. The website builds instructions
-and provides interactive viewing and editing. Geometry diagnostics are not a
-physical buildability certification.
-
-MCP calls start the existing background job and return its ID immediately.
-Clients should wait about 10 seconds before `get_lego_model`, reuse the same
-ID until completion or failure, and never start another build just to poll.
-The tools return JSON in both text and `structuredContent`, with input/output
-schemas, OAuth metadata, and explicit read/write annotations. No custom chat
-widget is needed; the model link opens the existing 3D viewer on the exact
-generation. This first version accepts text descriptions; image references
-remain supported by the existing website/API rather than accepting arbitrary
-remote image URLs through MCP.
+The server accepts a text brief, size hint, optional reference photos, examples and maximum piece count. Model choices follow Pip account permissions. Chat attachments depend on the host's file support. Reads and edits require ownership. Completed results include the exact viewer URL, instructions, available downloads and a parts checkout link for eligible models. Poll the original job ID at the suggested interval.
 
 ## Stage and activate
 

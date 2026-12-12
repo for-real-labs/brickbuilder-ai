@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -1003,6 +1004,52 @@ def test_draft_refit_does_not_move_preserved_parts(tmp_path):
     assert repair.repair(build, report, {"Feathers"}) is None
 
 
+@pytest.mark.parametrize(("prompt", "with_photo", "limit", "choice", "expected"), [
+    ("", True, 500, "8302-1-brickwith", "8302-1-brickwith"),
+    ("Build a hot rod with fewer pieces", False, 500, "8302-1-brickwith", "8302-1-brickwith"),
+    ("Use more pieces", True, 500, "10151-1-brickwith", "10151-1-brickwith"),
+    ("Use fewer pieces", True, 100, "10151-1-brickwith", None),
+    ("", True, 500, "invented", None),
+    ("", True, 500, None, None),
+])
+def test_photo_vehicle_selection_uses_descriptions_and_eligible_counts(tmp_path, monkeypatch,
+                                                                       prompt, with_photo, limit, choice, expected):
+    from fable_agent import app
+
+    picture = tmp_path / "photo.jpg"
+    Image.new("RGB", (12, 12)).save(picture)
+    caption = "Hot rod coupe with a chopped cab and exposed front engine"
+    client = FakeClient([reply({"type": "text", "text": json.dumps({"description": caption, "set_id": choice})})])
+    client.model = app.SOL
+    monkeypatch.setattr(app, "run_vehicle_edit", lambda donor, *args, **kwargs: donor.set_id)
+
+    class NoFullVehicle(Exception):
+        pass
+
+    def fallback(query, *args):
+        assert caption in query
+        raise NoFullVehicle
+
+    monkeypatch.setattr(app, "_vehicle_start", fallback)
+    options = Options(method="lean-v2", model=app.SOL, pip_recovery=True, examples=True, max_parts=limit,
+                      example_query=prompt, image_example_query=True)
+    def detect():
+        return start_build(prompt or "Build from the photo", tmp_path / "run", options, reference=picture if with_photo else None,
+                           client=client, workbench=bench(World(tmp_path / "world")))
+
+    if expected:
+        assert detect() == expected
+    else:
+        with pytest.raises(NoFullVehicle):
+            detect()
+    request, = client.requests
+    assert "47 pieces | Compact four-wheel hot rod" in request["system"]
+    assert ("415 pieces" in request["system"]) == (limit >= 415)
+    blocks = request["messages"][0]["content"]
+    assert any(b["type"] == "image" for b in blocks) == with_photo
+    assert [b["text"] for b in blocks if b["type"] == "text"] == ([f"Build request: {prompt}"] if prompt else [])
+
+
 def test_photo_only_build_searches_recipe_catalogue_with_caption(tmp_path):
     picture = tmp_path / "photo.png"
     Image.new("RGB", (12, 12)).save(picture)
@@ -1125,7 +1172,9 @@ place("3024", 4, 2, 2, 0)"""
     assert len(exported.placements) == 3 and workbench.checker.check(exported).plan
 
 
-def test_new_pip_build_checks_a_local_repair_when_its_last_round_was_used(tmp_path):
+@pytest.mark.parametrize("stop_reason", ["round limit reached", "time limit reached"])
+def test_new_pip_build_checks_a_local_repair_when_it_stops(tmp_path, monkeypatch, stop_reason):
+    from fable_agent import lean
     from fable_agent.kit import to_ldraw
     from src.utils.pip_source_model import read_source_build
 
@@ -1133,11 +1182,16 @@ def test_new_pip_build_checks_a_local_repair_when_its_last_round_was_used(tmp_pa
     workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
     script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 1, 2, 0)'
     client = FakeClient([reply(tool_use("build", code=script))])
+    timed_out = stop_reason == "time limit reached"
+    if timed_out:
+        clock = SimpleNamespace(monotonic=lambda: float("inf") if client.requests else 0)
+        monkeypatch.setattr(lean, "time", clock)
     directory = tmp_path / "run"
     result = start_build("Build a pedestal", directory,
-                         Options(method="lean-v2", max_steps=1, pip_recovery=True, examples=False, jev_key=""),
+                         Options(method="lean-v2", max_steps=2 if timed_out else 1,
+                                 max_seconds=30 if timed_out else None, pip_recovery=True, examples=False, jev_key=""),
                          client=client, workbench=workbench)
-    assert result.published and result.steps == 1
+    assert result.status == "draft" and result.reason == stop_reason and result.steps == 1
     output = directory / result.published["path"]
     actual = read_source_build((output / "model.ldr").read_text(), 10)
     regenerated = workbench.runner.run((output / "build.py").read_text()).build

@@ -16,6 +16,10 @@ const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const sitemap = new JSDOM(readFileSync('public/sitemap.xml', 'utf8'), { contentType: 'text/xml' }).window.document;
 
 describe('public page indexing', () => {
+  it.each(['build-lego-with-chatgpt', 'build-lego-with-claude'])('sets the connector guide tab title to %s', (slug) => {
+    const document = new JSDOM(renderPublicDocument(shell, `/blog/${slug}`)).window.document;
+    expect(document.title).toBe(slug);
+  });
   it.each(['app shell', ...publicPagePaths])('loads Google Tag Manager once in the head for %s', (path) => {
     const html = path === 'app shell' ? shell : renderPublicDocument(shell, path);
     const { document } = new JSDOM(html).window;

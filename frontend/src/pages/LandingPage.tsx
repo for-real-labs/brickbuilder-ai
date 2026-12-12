@@ -36,7 +36,7 @@ import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { useLandingViewport } from '../hooks/useLandingViewport';
 import './LandingPage.css';
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUp, Coins, Image as ImageIcon, ChevronDown, Github, Sparkles, Star, Users, X } from "lucide-react";
 import { SEO } from "../components/SEO";
 import FallingBricks from "../components/FallingBricks";
@@ -101,6 +101,8 @@ const BUILD_MODES = [
   { value: 'llm', label: 'Basic bricks', credits: 2 },
   { value: 'nova', label: 'All parts', credits: 20 },
 ] as const;
+const MinifigStudio = lazy(() => import('../minifig/Studio'));
+
 export const DEFAULT_GENERATION_METHOD: GenerationMethod = "nova";
 export type ThreeDModel = "sam3d" | "trellis";
 export const DEFAULT_THREE_D_MODEL: ThreeDModel = "sam3d";
@@ -213,6 +215,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const completedBuilds = useRecentCompletedBuilds(session?.access_token, session?.user.id, `${recentBuildRefresh}:${notifications.map(row => `${row.id}:${row.status}`).join(',')}`);
   const [prompt, setPrompt] = useState("");
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [minifigOpen, setMinifigOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('design') === 'minifig');
   const [partsInventory, setPartsInventory] = useState<PartsInventory | null>(null);
   const [hasEnteredChat, setHasEnteredChat] = useState(false);
   const [giftPlanning, setGiftPlanning] = useState(false);
@@ -1093,7 +1096,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     document.addEventListener('pointerdown', onOutsidePointerDown, true);
     return () => document.removeEventListener('pointerdown', onOutsidePointerDown, true);
   }, [modelEditFocused]);
-  const footerEnabled = !ldrawLanding && !conversationStarted && !pendingGeneration && !inventoryOpen;
+  const footerEnabled = !ldrawLanding && !conversationStarted && !pendingGeneration && !inventoryOpen && !minifigOpen;
   const uploadFirstComposer = welcomeScreen && !landingModel.model;
   const createNew = (requestedModelId || landingModel.model) ? <button type="button" className="landing-create-new landing-action-button"
     disabled={editSubmitting || buddyChat.routing} onClick={createNewModel}>
@@ -1125,10 +1128,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       data-model-edit-focused={modelEditFocused || undefined}
       className={ldrawLanding ? "min-h-screen overflow-x-hidden text-slate-900 relative" : `landing-page text-slate-900${welcomeScreen ? ' landing-page--welcome' : ''}${conversationStarted ? ' landing-page--conversation-started' : ''}${footerEnabled ? ' landing-page--browse' : ''}`}
       style={{ backgroundColor: "#fbfbfd", '--landing-order-banner-height': `${orderBarHeight}px` } as React.CSSProperties}
-      onDragEnter={inventoryOpen ? undefined : handleDragEnter}
-      onDragLeave={inventoryOpen ? undefined : handleDragLeave}
-      onDragOver={inventoryOpen ? undefined : handleDragOver}
-      onDrop={inventoryOpen ? undefined : handleDrop}
+      onDragEnter={inventoryOpen || minifigOpen ? undefined : handleDragEnter}
+      onDragLeave={inventoryOpen || minifigOpen ? undefined : handleDragLeave}
+      onDragOver={inventoryOpen || minifigOpen ? undefined : handleDragOver}
+      onDrop={inventoryOpen || minifigOpen ? undefined : handleDrop}
     >
       {/* Drag-and-drop overlay */}
       {isDragging && (
@@ -1174,14 +1177,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           generationSettings={ldrawLanding ? undefined : generationSettings} />
 
         {!ldrawLanding && !landingModel.model && <div className="existing-parts-tabs" role="group" aria-label="Design source">
-          <button type="button" aria-pressed={!inventoryOpen} onClick={() => {
-            setInventoryOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'create' });
+          <button type="button" aria-pressed={!inventoryOpen && !minifigOpen} onClick={() => {
+            setMinifigOpen(false); setInventoryOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'create' });
           }}>Create a design</button>
           <button type="button" aria-pressed={inventoryOpen} disabled={loading || modelBusy || buddyChat.routing} onClick={() => {
-            setInventoryOpen(true); setSettingsOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'existing_set' });
+            setMinifigOpen(false); setInventoryOpen(true); setSettingsOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'existing_set' });
           }}>Design from existing parts</button>
+          <button type="button" aria-pressed={minifigOpen} disabled={loading || modelBusy || buddyChat.routing} onClick={() => {
+            setInventoryOpen(false); setMinifigOpen(true); setSettingsOpen(false); posthog.capture('existing_parts_tab_selected', { tab: 'custom_minifig' });
+          }}>Custom minifig</button>
         </div>}
-        {inventoryOpen ? <ExistingPartsDesigner onLogin={() => setShowLoginModal(true)} onSelect={inventory => {
+        {minifigOpen ? <Suspense fallback={<p>Loading minifig studio…</p>}><MinifigStudio key={session?.user.id || "guest"} owner={session?.user.id || "guest"} onLogin={() => setShowLoginModal(true)} /></Suspense> : inventoryOpen ? <ExistingPartsDesigner onLogin={() => setShowLoginModal(true)} onSelect={inventory => {
           setPartsInventory(inventory); if (generationMethod === '3d') setGenerationMethod(basicBricksEnabled ? 'llm' : DEFAULT_GENERATION_METHOD); setInventoryOpen(false);
           setGiftPlanning(false); setCreateNewStage(null);
         }} /> : <main className={`${partsInventory ? 'landing-inventory-return ' : ''}flex flex-1 flex-col items-center text-center w-full ${ldrawLanding ? '' : 'landing-page-main'}`}>
@@ -1220,6 +1226,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </div>}
             {!ldrawLanding && <div className="landing-model-host relative z-20 w-full">
               <LandingModelWorkspace model={landingModel.model} busy={modelBusy || buddyChat.routing}
+                animateModelBuild={!linkedModelId || landingModel.model?.generation.generation_id !== linkedModelId}
                 loadingModelLink={Boolean(requestedModelId && !landingModel.error && !landingModel.pending)} onRetryModelLink={landingModel.open}
                 pendingEdit={pendingEdit} building={pendingGeneration} composerFocused={focused} editFocused={modelEditFocused}
                 createNew={createNew} canRename={!sharedDraft && !historyId && Boolean(session?.access_token)} accessToken={session?.access_token}
@@ -1344,9 +1351,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 </div>
               </div></>}
 
-              {landingModel.model && focused && !imgFile && <p className="mt-2 px-2 text-sm text-slate-600">
-                Asking Pip for a picture of this set costs 1 credit.
-              </p>}
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
                 {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}
                 {' '}Keep this page open until your build starts.
@@ -1516,7 +1520,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           {ldrawLanding && generationActivity}
           </div>
         </main>}
-        {!inventoryOpen && !ldrawLanding && <div className={`landing-page-stats${conversationStarted ? ' landing-page-stats--hidden' : ''}`} aria-hidden={conversationStarted} aria-label="BrickBuilder generation statistics">
+        {!minifigOpen && !inventoryOpen && !ldrawLanding && <div className={`landing-page-stats${conversationStarted ? ' landing-page-stats--hidden' : ''}`} aria-hidden={conversationStarted} aria-label="BrickBuilder generation statistics">
                   <div className="landing-stat"><span className="block text-[14px] font-semibold tabular-nums text-slate-900 sm:text-[16.8px]">{displayedGenerationStats ? displayedGenerationStats.generation_count.toLocaleString() : '—'}</span><span className="landing-stat-label">models generated</span></div>
                   <div className="landing-stat-divider" aria-hidden="true" />
                   <div className="landing-stat"><span className="block text-[14px] font-semibold tabular-nums text-slate-900 sm:text-[16.8px]">{displayedGenerationStats ? displayedGenerationStats.brick_count.toLocaleString() : '—'}</span><span className="landing-stat-label">bricks generated</span></div>

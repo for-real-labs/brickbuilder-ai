@@ -188,6 +188,10 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
             and re.search(r"\b(?:drivers?|driving|cockpit)\b", request, re.I)):
         declared.append("open cockpit recipe")
     intent = _PAINT_CLAUSE.sub("", request)
+    if (re.search(r"\bskulls?\b", intent, re.I)
+            and re.search(r"\b(?:add|mount|install|attach|place|put|fit|piece|ornament)\b", intent, re.I)
+            and "molded skull recipe" in candidates):
+        declared.append("molded skull recipe")
     if _DIORAMA.search(" ".join((request, model_name, *labels))):
         if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:
             declared.append(DIORAMA_ATTACHMENTS)

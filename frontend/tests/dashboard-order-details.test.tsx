@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DashboardOrderDetails } from '../src/components/DashboardOrderDetails';
-import { OrderCard } from '../src/pages/UserDashboard';
-import { getOrderReceipt, type GenerationWithOrder, type OrderReceipt } from '../src/services/getUserGenerationsApi';
+import { GenerationCard, OrderCard } from '../src/pages/UserDashboard';
+import { downloadOriginalModel, getOrderReceipt, type GenerationWithOrder, type OrderReceipt } from '../src/services/getUserGenerationsApi';
 
 vi.mock('../src/services/getUserGenerationsApi', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/services/getUserGenerationsApi')>(), getOrderReceipt: vi.fn(),
+  ...await importOriginal<typeof import('../src/services/getUserGenerationsApi')>(), getOrderReceipt: vi.fn(), downloadOriginalModel: vi.fn(),
 }));
 const model = { id: 'bricks', created_at: '2026-11-01', order: { id: 42, name: 'Lighthouse',
   generation_id: 'bricks', preview_image_url: '/model.png', amount_paid: '42.60' } } as GenerationWithOrder;
@@ -51,4 +51,18 @@ it('allows a direct link and retries missing Stripe details', async () => {
   expect(host.querySelector('[role="alert"]')).toBeNull();
   await act(async () => host.querySelector('button')!.click());
   expect(host.querySelector('h3')?.textContent).toBe('Lighthouse');
+});
+
+it('shows the failure reason and original download for a failed instruction generation', async () => {
+  root = createRoot(host);
+  const job = { ...model, status: 'failed', endpoint: 'generateInstructions',
+    uploaded_filename: 'House.io', error_message: 'Unrecognized part 18822' };
+  vi.mocked(downloadOriginalModel).mockRejectedValueOnce(new Error('Offline'));
+  await act(async () => root.render(<MemoryRouter><GenerationCard g={job} onView={() => {}} /></MemoryRouter>));
+  expect(host.textContent).toContain('House.io');
+  expect(host.textContent).toContain('Unrecognized part 18822');
+  const download = [...host.querySelectorAll('button')].find(button => button.textContent === 'Download original');
+  await act(async () => download!.click());
+  expect(downloadOriginalModel).toHaveBeenCalledWith(job.id);
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('Please try again');
 });

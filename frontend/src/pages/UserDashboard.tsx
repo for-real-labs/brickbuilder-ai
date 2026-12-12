@@ -25,7 +25,8 @@ import {
   Settings as SettingsIcon, Loader2, Pencil, RotateCcw, Trash2, Users
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { GetUserGenerationsApiService, GenerationWithOrder, OrderInfo } from "../services/getUserGenerationsApi";
+import { downloadExport } from "../utils/modelExport";
+import { downloadOriginalModel, GetUserGenerationsApiService, GenerationWithOrder, OrderInfo } from "../services/getUserGenerationsApi";
 import { GetGenerationsByImageApiService, GenerationIteration } from "../services/getGenerationsByImageApi";
 import { SEO } from "../components/SEO";
 import { SiteFooter } from "../components/SiteFooter";
@@ -169,7 +170,23 @@ export const GenerationCard: React.FC<{
   const [editsError, setEditsError] = useState<string | null>(null);
   const [versionAction, setVersionAction] = useState<ModelVersionAction | null>(null);
 
-  const modelName = g.name?.trim() || "Untitled Model";
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const modelName = g.name?.trim() || g.uploaded_filename || "Untitled Model";
+
+  const downloadOriginal = async () => {
+    if (!g.uploaded_filename || downloading) return;
+    setDownloading(true);
+    setDownloadError("");
+    posthog.capture("dashboard_original_model_download_clicked", { generation_id: g.id });
+    try {
+      downloadExport(await downloadOriginalModel(g.id), g.uploaded_filename);
+    } catch {
+      setDownloadError("Could not download your file. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
   
   const isProcessing = isGenerationActive(g.status);
   const completedGenerationId = isProcessing ? g.previous_completed_generation_id : null;
@@ -284,9 +301,16 @@ export const GenerationCard: React.FC<{
               </span>
             ) : g.status === 'failed' ? (
               <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-600">
-                <span>{g.validation_source_id ? g.error_message : g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
+                <span>{(g.validation_source_id || g.uploaded_filename) && g.error_message ? g.error_message : g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
               </div>
             ) : null}
+            {g.uploaded_filename && (
+              <button type="button" onClick={downloadOriginal} disabled={downloading}
+                className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs hover:bg-slate-50">
+                {downloading ? 'Downloading…' : 'Download original'}
+              </button>
+            )}
+            {downloadError && <span role="alert" className="text-xs text-red-600">{downloadError}</span>}
             {canView && (
               <button type="button" onClick={handleView}
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs hover:bg-slate-50">
@@ -458,7 +482,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
             <OrderStatusBadge order={order} />
           </div>
 
-          <div className="mt-3 flex gap-2 flex-wrap">
+          {!order.custom_minifig && <div className="mt-3 flex gap-2 flex-wrap">
             <button 
               onClick={onView}
               className="relative z-10 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50 cursor-pointer"
@@ -483,7 +507,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
                 <ExternalLink className="w-4 h-4"/> BrickOwl Cart
               </a>
             )}
-          </div>
+          </div>}
         </div>
       </div>
       <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 rounded-b-xl flex items-center justify-between text-sm">
@@ -765,7 +789,7 @@ const UserDashboard: React.FC = () => {
     } else {
       // If no matching generation found, create a minimal generation object
       return {
-        id: order.generation_id,
+        id: order.generation_id || "minifig-" + order.id,
         user_id: '',
         user_type: '',
         prompt: 'Order #' + order.id,

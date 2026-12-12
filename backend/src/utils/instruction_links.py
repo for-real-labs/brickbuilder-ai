@@ -35,11 +35,13 @@ async def has_instruction_key(generation_id, key):
         UUID(generation_id)
     except ValueError:
         return False
-    result = await execute_query(auth.supabase_client.table('orders').select('id')
-                                 .eq('generation_id', generation_id)
+    result = await execute_query(auth.supabase_client.table('orders').select('generation_id,shipping_info')
                                  .eq('instructions_key_hash', instruction_key_hash(key))
-                                 .eq('cancelled', False).limit(1))
-    return bool(result.data)
+                                 .eq('cancelled', False))
+    return any(str(order['generation_id']) == generation_id or any(
+        kit.get('generation_id') == generation_id
+        for kit in ((order.get('shipping_info') or {}).get('cart_kits') or [])
+    ) for order in result.data or [])
 
 
 async def issue_order_instruction_link(order_id, *, replace=False):

@@ -10,6 +10,21 @@ from . import stripe_accounts
 from .database import execute_query
 
 SENT_KEY = 'brickbuilder_confirmation_email'
+CONCURRENT_RETRY_DELAYS = (0.25, 1)
+
+
+class PurchaseConfirmationError(RuntimeError):
+    """A purchase was applied but its confirmation could not be recorded."""
+
+
+def resend_send_in_progress(response):
+    if response.status_code != 409:
+        return False
+    try:
+        error = response.json()
+    except ValueError:
+        return False
+    return isinstance(error, dict) and error.get('name') == 'concurrent_idempotent_requests'
 
 
 def purchase_email_content(kind, label, credits, amount_cents, reference):
@@ -62,10 +77,13 @@ async def send_confirmation(resource, purchase, email, *, api_key, kind, label, 
     Failures propagate so Stripe retries the webhook after fulfillment (which is
     independently idempotent). Never send from account reads or refund events.
     """
-    await send_purchase_email(resource, purchase, email,
-        purchase_email_content(kind, label, credits, amount_cents, purchase['id']),
-        api_key=api_key, marker=SENT_KEY, delivery_key='purchase-confirmation/' + purchase['id'],
-        transport=transport)
+    try:
+        await send_purchase_email(resource, purchase, email,
+            purchase_email_content(kind, label, credits, amount_cents, purchase['id']),
+            api_key=api_key, marker=SENT_KEY, delivery_key='purchase-confirmation/' + purchase['id'],
+            transport=transport)
+    except Exception as exc:
+        raise PurchaseConfirmationError('Purchase email delivery failed') from exc
 
 
 async def send_purchase_email(resource, purchase, email, content, *, api_key, marker, delivery_key,
@@ -83,9 +101,15 @@ async def send_purchase_email(resource, purchase, email, content, *, api_key, ma
         raise ValueError('Purchase email recipient is missing')
     resend_key = os.environ['RESEND_API_KEY']
     payload = {'from': 'BrickBuilder <no-reply@info.brickbuilder.ai>', 'to': [email], **content}
+    headers = {'Authorization': 'Bearer ' + resend_key, 'Idempotency-Key': delivery_key}
     async with httpx.AsyncClient(transport=transport, timeout=20) as http:
-        response = await http.post('https://api.resend.com/emails', json=payload,
-            headers={'Authorization': 'Bearer ' + resend_key, 'Idempotency-Key': delivery_key})
+        response = await http.post('https://api.resend.com/emails', json=payload, headers=headers)
+        for delay in CONCURRENT_RETRY_DELAYS:
+            if not resend_send_in_progress(response):
+                break
+            # Keep the same payload and key so Resend can return the first send.
+            await asyncio.sleep(delay)
+            response = await http.post('https://api.resend.com/emails', json=payload, headers=headers)
     if not response.is_success:
         raise RuntimeError(f'Purchase email delivery failed ({response.status_code})')
     provider_id = response.json().get('id')

@@ -47,7 +47,8 @@ def test_dashboard_exposes_cancelled_orders_and_preserves_replacement_fulfillmen
                created_at="2026-10-01", status="completed")
     orders = [dict(id=94, generation_id="original", cancelled=True, fulfilled=False,
                    stripe_session_id="cs_private", shipping_info={"address": "private", "email": "private"}),
-              dict(id=100, generation_id="replacement", cancelled=False, fulfilled=True)]
+              dict(id=100, generation_id="replacement", cancelled=False, fulfilled=True),
+              dict(id=101, generation_id=None, shipping_info={"product": "custom_minifig"})]
     storage = SimpleNamespace(count_user_generations=AsyncMock(return_value=1),
                               get_user_generations=AsyncMock(return_value=[row]),
                               get_user_orders=AsyncMock(return_value=orders))
@@ -59,9 +60,10 @@ def test_dashboard_exposes_cancelled_orders_and_preserves_replacement_fulfillmen
     assert "private" not in result.model_dump_json()
     assert result.generations[0].order.cancelled is True
     assert [(order.id, order.cancelled, order.fulfilled) for order in result.all_orders] == [
-        (94, True, False), (100, False, True),
+        (94, True, False), (100, False, True), (101, False, False),
     ]
     storage.get_user_orders.assert_awaited_once_with({"user_id": "owner", "authenticated": True})
+    assert result.all_orders[-1].custom_minifig and result.all_orders[-1].name == "Custom minifig"
     assert module.OrderInfo(generation_id="legacy").cancelled is False
 
 

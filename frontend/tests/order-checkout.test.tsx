@@ -8,11 +8,12 @@ import { CheckoutPayment } from '../src/components/checkout/CheckoutPayment';
 import { getOrderPricing, getShippingContact } from '../src/utils/orderCheckout';
 import { CreateCheckoutSessionApiService } from '../src/services/createCheckoutSessionApi';
 import { GetPriceApiService } from '../src/services/getPriceApi';
+import { GetUserGenerationsApiService } from '../src/services/getUserGenerationsApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import shippingCountries from '../src/data/shippingCountries.json';
 
-const mocks = vi.hoisted(() => ({ applyPromotionCode: vi.fn(), removePromotionCode: vi.fn(), confirm: vi.fn(), getSession: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletDestroy: vi.fn(), walletCreate: vi.fn(), walletMount: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
+const mocks = vi.hoisted(() => ({ account: null as string | null, accountOwner: vi.fn(), applyPromotionCode: vi.fn(), removePromotionCode: vi.fn(), confirm: vi.fn(), getSession: vi.fn(), mount: vi.fn(), destroy: vi.fn(), loadActions: vi.fn(), loadStripe: vi.fn(), initCheckoutElementsSdk: vi.fn(), walletUpdate: vi.fn(), walletDestroy: vi.fn(), walletCreate: vi.fn(), walletMount: vi.fn(), walletEvents: {} as Record<string, (event?: unknown) => void>, paymentEvents: {} as Record<string, (event?: unknown) => void> }));
 vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: mocks.loadStripe }));
 vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ showModelControls }: { showModelControls?: boolean }) => <div data-testid="model-preview" data-controls={String(showModelControls)}>Model preview</div> }));
 vi.mock('../src/services/ldrToMpdApi', () => ({ LdrToMpdApiService: { convertLdrToMpd: async () => ({ mpd_content: '0 Frog' }) } }));
@@ -20,14 +21,16 @@ vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
 vi.mock('../src/components/SiteFooter', () => ({ SiteFooter: () => null }));
 vi.mock('../src/services/getGenerationApi', () => ({ GetGenerationApiService: { getGeneration: async () => ({ name: 'Frog', status: 'completed', ldr_content: '0 Frog' }) } }));
 vi.mock('../src/contexts/PetContext', () => ({ usePet: () => ({ pet: { id: 'clik' } }) }));
-vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, session: null }) }));
-vi.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'auth-token' } } }) } } }));
+vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => mocks.account ? { user: { id: mocks.account }, session: { access_token: 'auth-token' } } : { user: null, session: null } }));
+vi.mock('../src/lib/supabase', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.accountOwner }) }) }), auth: { getSession: async () => ({ data: { session: { access_token: 'auth-token' } } }) } } }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 const quote = { total_price: 50, order_pricing: orderPricing(5000), total_weight: 0.1, total_parts: 240 };
 const details = { email: 'test@example.com', firstName: 'Test', lastName: 'Builder', line1: '123 Test Street', line2: '', city: 'Chicago', region: 'IL', postalCode: '60601' };
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  mocks.account = null;
+  mocks.accountOwner.mockResolvedValue({ data: { user_id: 'account' } });
   vi.spyOn(GetPriceApiService, 'getPrice').mockResolvedValue(quote as never);
   vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_example');
   mocks.applyPromotionCode.mockReset(); mocks.removePromotionCode.mockReset();
@@ -883,7 +886,7 @@ it('retries a broken payment session even when delivery is unchanged', async () 
 
 it('lets the buyer select missing pieces and uses the matching total at checkout', async () => {
   vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, missing_parts: {
-    owned_count: 200, missing_count: 40, parts_cents: 420, total_cents: 1000, order_pricing: orderPricing(1000),
+    orders: [{ id: 9 }], owned_count: 200, missing_count: 40, parts_cents: 420, total_cents: 1000, order_pricing: orderPricing(1000),
   } } as never);
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
     session_id: 'test', client_secret: 'secret',
@@ -903,7 +906,7 @@ it('lets the buyer select missing pieces and uses the matching total at checkout
 
 it('shows zero cost and removes payment when the buyer already owns the full kit', async () => {
   vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, missing_parts: {
-    owned_count: 240, missing_count: 0, parts_cents: 0, total_cents: 0,
+    orders: [{ id: 9 }], owned_count: 240, missing_count: 0, parts_cents: 0, total_cents: 0,
   } } as never);
   await renderOrder();
   await act(async () => container.querySelectorAll<HTMLInputElement>('input[name="kit-parts"]')[1].click());
@@ -940,4 +943,100 @@ it('offers checkout for the exact unverified parts and identifies them as-is', a
   await renderOrder();
   expect(container.querySelector('[aria-label="Order summary"]')?.textContent).toContain('ordering the parts as-is');
   expect(container.querySelector<HTMLInputElement>('[name="firstName"]')?.disabled).toBe(false);
+});
+
+it('shows Parts to order only when the server returns owned purchases', async () => {
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, missing_parts: {
+    orders: [], owned_count: 0, missing_count: 240, parts_cents: 4420, total_cents: 5000,
+  } } as never);
+  await renderOrder();
+  expect(container.textContent).not.toContain('Parts to order');
+});
+
+it('adds and removes sets across five-item pages and restores the selected quantities after reload', async () => {
+  mocks.account = 'account';
+  const stored = 'brickbuilder-order-cart:account';
+  localStorage.removeItem(stored);
+  const nativeShowModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => ({
+    name: id === 'g' ? 'Frog' : 'Set 6', status: 'completed', ldr_content: '0 Model',
+  }) as never);
+  const generations = vi.spyOn(GetUserGenerationsApiService, 'getUserGenerations').mockImplementation(async (_, limit = 5, offset = 0) => ({
+    has_more: offset === 0,
+    generations: Array.from({ length: offset ? 1 : limit }, (_, index) => ({
+      id: offset + index === 0 ? 'g' : `model-${offset + index + 1}`,
+      name: `Set ${offset + index + 1}`, preview_image_url: 'https://example.com/model.png', status: 'completed',
+    })),
+  }) as never);
+  const price = vi.mocked(GetPriceApiService.getPrice).mockImplementation(async (id, _, _country, quantity, _orders, additional) => ({
+    ...quote,
+    ...(additional?.length && { cart_kits: [
+      { generation_id: id, quantity, total_parts: 240 },
+      ...additional.map(model => ({ ...model, total_parts: 100 * model.quantity })),
+    ] }),
+  }) as never);
+  const checkout = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession').mockResolvedValue({
+    session_id: 'cart-session', client_secret: 'secret',
+    price_data: { ...quote, cart_kits: [
+      { generation_id: 'g', quantity: 1, total_parts: 240 },
+      { generation_id: 'model-6', quantity: 2, total_parts: 200 },
+    ] },
+  });
+  try {
+    await renderOrder();
+    await click('Add another set');
+    expect(container.querySelectorAll('.checkout-picker-model')).toHaveLength(5);
+    expect(container.querySelectorAll('.checkout-picker-thumbnail img')).toHaveLength(5);
+    expect(container.querySelector<HTMLInputElement>('.checkout-picker-model input')?.checked).toBe(true);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click());
+    expect(generations).toHaveBeenLastCalledWith('auth-token', 5, 5, false, expect.any(AbortSignal), false);
+    await act(async () => container.querySelector<HTMLInputElement>('.checkout-picker-model input')!.click());
+    expect(container.querySelectorAll('[data-testid="model-preview"]')).toHaveLength(2);
+    expect(container.querySelector('a[aria-label="Go to model: Set 6"]')?.getAttribute('href')).toBe('/?id=model-6&exact=1');
+    const select = container.querySelector<HTMLSelectElement>('[aria-label="Quantity for Set 6"]')!;
+    await act(async () => {
+      select.value = '2';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(price).toHaveBeenLastCalledWith('g', 'auth-token', 'US', 1, undefined, [{ generation_id: 'model-6', quantity: 2 }]);
+    expect(JSON.parse(localStorage.getItem(stored)!).models).toMatchObject([
+      { generation_id: 'g', quantity: 1 }, { generation_id: 'model-6', quantity: 2 },
+    ]);
+
+    await act(async () => root.render(null));
+    await act(async () => root.render(<MemoryRouter initialEntries={['/order']}><OrderKit /></MemoryRouter>));
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Quantity for Set 6"]')?.value).toBe('2');
+    act(() => Object.entries(details).forEach(([key, value]) => fill(key, value)));
+    await submitContact();
+    expect(checkout.mock.lastCall?.[0]).toMatchObject({ generationId: 'g', quantity: 1,
+      additionalKits: [{ generation_id: 'model-6', quantity: 2 }] });
+    expect(container.querySelector('#checkout-step-2')?.hasAttribute('hidden')).toBe(false);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove Frog"]')!.click());
+    expect(JSON.parse(localStorage.getItem(stored)!).models).toMatchObject([{ generation_id: 'model-6', quantity: 2 }]);
+    await click('Add another set');
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click());
+    await act(async () => container.querySelector<HTMLInputElement>('.checkout-picker-model input')!.click());
+    expect(JSON.parse(localStorage.getItem(stored)!).models).toEqual([]);
+    expect(container.querySelector('dialog')?.open).toBe(true);
+  } finally {
+    localStorage.removeItem(stored);
+    HTMLDialogElement.prototype.showModal = nativeShowModal;
+  }
+});
+
+it('blocks payment when an older server returns a quote for just the first set', async () => {
+  mocks.account = 'account';
+  const key = 'brickbuilder-order-cart:account';
+  localStorage.setItem(key, JSON.stringify({ models: [
+    { generation_id: 'g', quantity: 1 }, { generation_id: 'model-2', quantity: 2 },
+  ] }));
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={['/order']}><OrderKit /></MemoryRouter>));
+    expect(container.querySelector('button.checkout-primary[type="submit"]')?.hasAttribute('disabled')).toBe(true);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('couldn’t load your kit price');
+  } finally {
+    localStorage.removeItem(key);
+  }
 });

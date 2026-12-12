@@ -18,6 +18,10 @@ export class UploadLdrawApiService {
     return this.submit(file, 'uploadLdraw', authToken, signal);
   }
 
+  static async saveStudioExport(file: File, requestId: string, authToken?: string) {
+    return this.submit(file, 'uploadLdraw', authToken, undefined, requestId);
+  }
+
   static async generateInstructions(file: File, requestId: string, authToken: string, signal?: AbortSignal) {
     return this.submit(file, 'generateInstructions', authToken, signal, requestId);
   }

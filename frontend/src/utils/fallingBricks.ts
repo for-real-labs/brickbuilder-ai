@@ -1,3 +1,5 @@
+import { observeElementSize } from './observeElementSize';
+
 type ChristmasIcon = 'tree' | 'gift' | 'snowflake' | 'santa' | 'bell' | 'snowman';
 type ItemKind = 'brick' | ChristmasIcon;
 
@@ -9,6 +11,7 @@ type Brick = {
   vy: number;
   w: number;   // width in px
   h: number;   // height in px
+  radius: number; // maximum distance from center, including rotation and shadow
   rot: number; // radians
   omega: number; // angular velocity
   color: string;
@@ -137,19 +140,18 @@ export function startFallingBricks(
   const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
   let width = 0;
   let height = 0;
-  let running = true;
+  let previousTime: number | undefined;
 
   const isMobile = () => window.matchMedia("(max-width: 640px)").matches;
   const targetCount = () => Math.max(8, Math.round((isMobile() ? density * 0.6 : density)));
 
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    width = Math.floor(rect.width * dpr);
-    height = Math.floor(rect.height * dpr);
-    canvas.width = width;
-    canvas.height = height;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.scale(dpr, dpr);
+  function resize(nextWidth: number, nextHeight: number) {
+    if (width === nextWidth && height === nextHeight) return;
+    width = nextWidth;
+    height = nextHeight;
+    canvas.width = Math.ceil(width * dpr);
+    canvas.height = Math.ceil(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     seedBricks();
   }
 
@@ -160,14 +162,15 @@ export function startFallingBricks(
     const pxPerStud = rand(12, 20); // scale bricks
     const w = kind === 'brick' ? studsX * pxPerStud + rand(2, 4) : rand(32, 58);
     const h = kind === 'brick' ? studsY * pxPerStud + rand(2, 4) : w;
-    const x = rand(-w, canvas.clientWidth + w);
-    const y = rand(-canvas.clientHeight, -h * 2);
+    const radius = Math.hypot(w / 2, h / 2) + 6;
+    const x = rand(-w, width + w);
+    const y = -radius - rand(0, 100);
     const vy = rand(30, 70); // px/s
     const vx = rand(-10, 10); // slight drift
     const rot = rand(0, Math.PI * 2);
     const omega = rand(-0.6, 0.6); // rad/s
     const color = pick(COLORS);
-    return { kind, x, y, vx, vy, w, h, rot, omega, color, studsX, studsY };
+    return { kind, x, y, vx, vy, w, h, radius, rot, omega, color, studsX, studsY };
   }
 
   function seedBricks() {
@@ -185,60 +188,53 @@ export function startFallingBricks(
         const brick = makeBrick(kind);
         // Start throughout the viewport, with one random position per vertical
         // band so the background is populated from its very first frame.
-        brick.x = rand(0, canvas.clientWidth);
-        brick.y = ((arr.length + Math.random()) / want) * canvas.clientHeight;
+        brick.x = rand(0, width);
+        brick.y = ((arr.length + Math.random()) / want) * height;
         arr.push(brick);
       }
     }
   }
 
-  function step(prevTs: number) {
-    if (!running) return;
-    const now = performance.now();
-    const dt = Math.min(50, now - prevTs) / 1000; // clamp dt
+  function step(now: number) {
+    const dt = Math.min(50, now - (previousTime ?? now)) / 1000;
+    previousTime = now;
 
     // clear
-    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
     // draw/update
     for (let i = 0; i < bricks.length; i++) {
-      const b = bricks[i];
+      let b = bricks[i];
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.rot += b.omega * dt;
 
-      // recycle when below
-      if (b.y - b.h > canvas.clientHeight + 40) {
-        bricks[i] = makeBrick(b.kind);
-        bricks[i].y = -bricks[i].h - rand(0, 100);
+      // Drop the old particle as soon as its entire footprint leaves the canvas.
+      if (b.y - b.radius >= height) {
+        b = makeBrick(b.kind);
+        bricks[i] = b;
       }
 
       if (b.kind === 'brick') drawBrick(ctx, b);
       else drawChristmasIcon(ctx, b);
     }
 
-    frame = requestAnimationFrame(() => step(now));
+    frame = requestAnimationFrame(step);
   }
 
   function onVisibility() {
-    if (document.hidden) {
-      running = false;
-      cancelAnimationFrame(frame);
-    } else {
-      running = true;
-      frame = requestAnimationFrame(() => step(performance.now()));
-    }
+    cancelAnimationFrame(frame);
+    previousTime = undefined;
+    if (!document.hidden) frame = requestAnimationFrame(step);
   }
 
-  resize();
-  window.addEventListener("resize", resize);
+  const stopObserving = observeElementSize(canvas, resize);
   document.addEventListener("visibilitychange", onVisibility);
-  frame = requestAnimationFrame(() => step(performance.now()));
+  onVisibility();
 
   return () => {
-    running = false;
     cancelAnimationFrame(frame);
-    window.removeEventListener("resize", resize);
+    stopObserving();
     document.removeEventListener("visibilitychange", onVisibility);
   };
 }
