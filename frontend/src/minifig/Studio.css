@@ -1,0 +1,157 @@
+.minifig-studio {
+  text-align: left;
+}
+.minifig-heading,
+.minifig-layout,
+.minifig-studio > p {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.minifig-heading {
+  padding: 8px 0 18px;
+}
+.minifig-heading h1 {
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.minifig-heading p,
+.minifig-studio > p {
+  font-size: 14px;
+  color: #526071;
+  margin-top: 4px;
+}
+.minifig-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+  gap: 16px;
+}
+.minifig-viewport,
+.minifig-controls {
+  border: 1px solid #dce1e7;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.minifig-viewport {
+  position: relative;
+  min-height: 420px;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #fff 0%,
+    #ebeef1 66%,
+    #e1e6eb 100%
+  );
+}
+.minifig-viewport > div:first-child {
+  position: absolute !important;
+  inset: 0 0 44px;
+  height: auto !important;
+}
+.minifig-views,
+.minifig-row,
+.minifig-upload {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.minifig-views {
+  position: absolute;
+  bottom: 12px;
+  width: 100%;
+  justify-content: center;
+}
+.minifig-views button {
+  text-transform: capitalize;
+}
+.minifig-views button[aria-pressed='true'] {
+  color: #a93d30;
+  background: #fff0ed;
+  border-color: #eba69a;
+}
+.minifig-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: white;
+  min-width: 0;
+  padding: 20px;
+  font-size: 14px;
+}
+.minifig-controls label {
+  font-weight: 600;
+}
+.minifig-controls select,
+.minifig-controls textarea {
+  width: 100%;
+  border: 1px solid #cad2dc;
+  border-radius: 10px;
+  padding: 8px;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.minifig-controls textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+.minifig-upload {
+  position: relative;
+  padding: 12px;
+  border: 1px dashed #d79689;
+  color: #9b4031;
+  border-radius: 12px;
+  background: #fff8f5;
+  justify-content: center;
+}
+.minifig-upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.minifig-upload:focus-within {
+  outline: 2px solid #e7614c;
+}
+.minifig-sliders label {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  align-items: center;
+  font-size: 12px;
+}
+.minifig-controls button:disabled {
+  opacity: 0.5;
+}
+.minifig-studio > p[role='alert'] {
+  color: #b42318;
+}
+@media (max-width: 700px) {
+  .minifig-layout {
+    grid-template-columns: 1fr;
+  }
+  .minifig-viewport {
+    min-height: 310px;
+  }
+  .minifig-views button {
+    height: 36px;
+  }
+}
+
+.minifig-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.minifig-canvas:active {
+  cursor: grabbing;
+}
+.minifig-controls small a {
+  text-decoration: underline;
+}
+.minifig-kit { display: grid; gap: 10px; border-top: 1px solid #dce1e7; padding-top: 16px; }
+.minifig-kit h2 { font-size: 20px; font-weight: 700; }
+.minifig-kit p { color: #526071; font-size: 13px; }
+.minifig-kit dl { display: grid; gap: 5px; margin: 6px 0; }
+.minifig-kit dl div { display: flex; gap: 8px; justify-content: space-between; }
+.minifig-kit dd { font-variant-numeric: tabular-nums; }
+@media (min-width: 701px) {
+  .minifig-viewport { align-self: start; position: sticky; top: 16px; height: min(74vh, 660px); }
+}

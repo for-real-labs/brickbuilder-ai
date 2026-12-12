@@ -133,3 +133,16 @@ def test_local_completion_duration_is_saved_and_not_changed_by_later_metadata_or
     client.table('generations').update({'status': 'resizing', 'example_edit_prompt': 'Make it blue'}).eq('id', row['id']).execute()
     resumed = client.table('generations').update({'status': 'completed'}).eq('id', row['id']).execute().data[0]
     assert resumed['generation_duration_seconds'] == duration
+
+
+def test_local_minifig_paid_order_receipt_and_replay(local_db):
+    _, client = local_db
+    storage = GenerationStorage.__new__(GenerationStorage)
+    storage.client = client
+    order = dict(generation_id=None, amount_paid=3000, stripe_session_id=str(uuid4()),
+                 shipping_info={"product": "custom_minifig", "buyer_guest_id": "minifig-owner"})
+    order_id = asyncio.run(storage.update_payment_status(**order))
+    assert isinstance(order_id, int)
+    assert asyncio.run(storage.update_payment_status(**order)) is None
+    history = asyncio.run(storage.get_user_orders({"user_id": "minifig-owner"}))
+    assert history[0]["id"] == order_id and history[0]["generation_id"] is None

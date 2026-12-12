@@ -52,6 +52,7 @@ export function PlanGrid({ source, paidOnly = false }: { source: string; paidOnl
         <p className="billing-set-estimate">{PLAN_GENERATIONS[plan.key]} LEGO® generations per month</p>
         {plan.key === 'creator' && <ul className="billing-features">
           <li className="billing-feature-saving"><Check aria-label="Included" /><span>{CREATOR_BRICK_DISCOUNT_PERCENT}% off <strong>all</strong> brick purchases</span></li>
+          <li className="billing-feature-saving"><Check aria-label="Included" /><span>{CREATOR_BRICK_DISCOUNT_PERCENT}% off <strong>all</strong> custom minifigs</span></li>
         </ul>}
         <button className={`billing-plan-button${plan.key === 'creator' ? ' billing-plan-button--primary' : ''}`} disabled={current || tester || busy || !enabled || !checkoutAvailable || (apple && !applePrice)}
           onClick={() => void subscribe(plan.key, source)}>{current ? 'Current plan' : tester ? 'Unavailable with tester access' : !enabled ? 'Coming soon' : apple && (!hasApplePurchases() || !applePrice) ? 'Unavailable' : !checkoutAvailable ? 'Unavailable' : busy ? 'Opening…' : trial && plan.key === 'builder' ? 'Continue plan' : 'Select Plan'}</button>

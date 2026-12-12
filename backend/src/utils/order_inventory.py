@@ -72,7 +72,7 @@ async def _buyer_orders(identity):
         raise HTTPException(401, 'Sign in to use parts from previous orders.')
     fields = 'id,generation_id,generations(name),parts_list_csv_url,cancelled,units:shipping_info->>model_quantity'
     async for row in buyer_order_rows(generation_storage.client, identity, fields):
-        if not row.get('cancelled'):
+        if not row.get('cancelled') and row.get('generation_id'):
             if 'units' not in row:
                 row['units'] = (row.get('shipping_info') or {}).get('model_quantity')
             yield row

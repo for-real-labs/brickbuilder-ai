@@ -55,6 +55,8 @@ from .requests.billing import router as billing_router
 from .requests.accountDeletion import router as account_deletion_router
 from .requests.providerKeys import router as provider_keys_router
 from .requests.orderReceipt import router as order_receipt_router
+from .requests.minifigCheckout import router as minifig_checkout_router
+from .requests.minifig import router as minifig_router
 from .requests.partsInventory import router as parts_inventory_router
 from .requests.photoScanner import router as photo_scanner_router
 from .utils.local_provider_connections import local_provider_connections, require_local_development
@@ -166,6 +168,8 @@ app.include_router(support_email_router)
 app.include_router(billing_router)
 app.include_router(account_deletion_router)
 app.include_router(provider_keys_router)
+app.include_router(minifig_router)
+app.include_router(minifig_checkout_router)
 app.include_router(parts_inventory_router)
 app.include_router(order_receipt_router)
 app.include_router(photo_scanner_router)

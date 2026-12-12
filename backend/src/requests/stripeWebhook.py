@@ -12,6 +12,8 @@ from fastapi import HTTPException, Request
 import stripe
 import resend
 
+from .minifigCheckout import designs as minifig_designs, record_minifig
+from ..utils.database import execute_query
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
 from ..utils.billing import handle_billing_event
@@ -109,6 +111,9 @@ async def stripe_webhook(request: Request, auth_info: dict):
                         f'order-processing/{session.id}')
                 raise
             
+        elif event.type == 'checkout.session.expired' and (event.data.object.get('metadata') or {}).get('product') == 'custom_minifig':
+            await execute_query(minifig_designs().delete().eq('session_id', event.data.object.id))
+
         elif event.type == 'payment_intent.succeeded':
             payment_intent = event.data.object  # contains a stripe.PaymentIntent
             logger.info(f"Payment intent succeeded: {payment_intent.id}")
@@ -230,7 +235,7 @@ async def handle_checkout_session_completed(session):
     # Shipping details are in collected_information.shipping_details
     customer_details = full_session.get('customer_details') or {}
     collected_information = full_session.get('collected_information') or {}
-    shipping_details = collected_information.get('shipping_details') or {}
+    shipping_details = collected_information.get('shipping_details') or full_session.get('shipping_details') or {}
     if metadata.get('shippingAddressProvided') == 'true':
         shipping_details = payment_intent_data.get('shipping') if isinstance(payment_intent_data, dict) else None
         if not shipping_details or not shipping_details.get('address'):
@@ -289,6 +294,10 @@ async def handle_checkout_session_completed(session):
     if shipping_info['instructions_postcard']:
         shipping_info['instructions_postcard_size'] = '6x4in'
 
+
+    if metadata.get('product') == 'custom_minifig':
+        await record_minifig(full_session, shipping_info, payment_intent)
+        return
 
     # Create BrickOwl wishlist - DISABLED
     wishlist_name = f"GenerationID_{generation_id}"

@@ -97,3 +97,14 @@ def test_kit_title_cannot_create_a_postcard_and_free_postcard_is_recorded():
     lines.append({'description': 'Instructions postcard', 'amount_total': 0})
     assert checkout_receipt(session) == {'payment_method': None, 'postcard_included': True, 'postcard_cents': 0}
     assert checkout_receipt({})['postcard_included'] is None
+
+
+def test_minifig_receipt_shows_purchased_accessory_price_and_face_sheet(purchase, monkeypatch):
+    client, _, row, _ = purchase
+    items = [{"name": "Red baseball cap", "sku": "GDS-2029-010", "cents": 80}]
+    row["shipping_info"].update(product="custom_minifig", items=items)
+    monkeypatch.setattr(module, "execute_query", AsyncMock(side_effect=[
+        SimpleNamespace(data=[row]), SimpleNamespace(data=[{"sheet": "test-png"}])]))
+    result = client.get("/orders/42/receipt").json()
+    assert result["items"] == items and result["custom_minifig"]
+    assert result["sticker_sheet"] == "data:image/png;base64,test-png"

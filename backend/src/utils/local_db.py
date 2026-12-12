@@ -36,6 +36,7 @@ _TABLES = (
     "generations",
     "lego_set_catalog",
     "orders",
+    "minifig_order_designs",
     "order_customs_ids",
     "user_profiles",
     "anonymous_users",
@@ -213,6 +214,17 @@ class _QueryBuilder:
 
         if self._op == "insert":
             data = dict(self._payload or {})
+            if self._table == "orders" and not data.get("id"):
+                # Hosted receipts use numeric order IDs. Use the local serial
+                # sequence so a paid order can open through the same UI.
+                data.setdefault("created_at", _now_iso())
+                rows = self._execute_cursor("""
+                    WITH new_id AS (SELECT nextval('orders_pk_seq') AS n)
+                    INSERT INTO orders (pk, id, doc)
+                    SELECT n, n::text, %s::jsonb || jsonb_build_object('id', n) FROM new_id
+                    ON CONFLICT DO NOTHING RETURNING doc
+                """, [Json(data)])
+                return _Result([r[0] for r in rows])
             data.setdefault("id", str(uuid.uuid4()))
             data.setdefault("created_at", _now_iso())
             data.setdefault("updated_at", data["created_at"])
@@ -238,7 +250,7 @@ class _QueryBuilder:
             return _Result([r[0] for r in rows])
 
         # default: select (handles embedded join as a special case)
-        if "!inner(" in self._select_cols:
+        if "!inner(" in self._select_cols or "generations(" in self._select_cols:
             return self._execute_embedded_select()
 
         where, params = self._build_where()
@@ -274,7 +286,8 @@ class _QueryBuilder:
         from psycopg.types.json import Json
 
         # Parse the embedded resource: name and requested fields.
-        head, rest = self._select_cols.split("!inner(", 1)
+        inner = "!inner(" in self._select_cols
+        head, rest = self._select_cols.split("!inner(" if inner else "(", 1)
         embed_table = head.split(",")[-1].strip()
         embed_fields = [f.strip() for f in rest.split(")", 1)[0].split(",") if f.strip()]
 
@@ -302,7 +315,7 @@ class _QueryBuilder:
 
         sql = (
             f'SELECT o.doc, g.doc FROM "{self._table}" o '
-            f'JOIN "{embed_table}" g ON o.doc->>%s = g.doc->>%s'
+            f'{"JOIN" if inner else "LEFT JOIN"} "{embed_table}" g ON o.doc->>%s = g.doc->>%s'
             f"{where}"
         )
         join_params = ["generation_id", "id"] + params
@@ -426,6 +439,9 @@ def _create_schema(conn) -> None:
                 f'CREATE INDEX IF NOT EXISTS "{table}_doc_gin" '
                 f'ON "{table}" USING gin (doc jsonb_path_ops)'
             )
+    conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS local_minifig_paid_session
+        ON orders ((doc->>'stripe_session_id'))
+        WHERE doc->'shipping_info'->>'product' = 'custom_minifig'""")
     _create_local_generation_versions(conn)
     _create_local_generation_limit(conn)
     _create_local_daily_generation_limit(conn)

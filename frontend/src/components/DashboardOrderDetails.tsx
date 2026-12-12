@@ -63,8 +63,9 @@ function Receipt({ receipt }: { receipt: OrderReceipt }) {
       <h2 className="font-bold text-lg">Payment</h2>
       <dl className="divide-y divide-slate-100 text-sm">
         <Row label="Payment method">{receipt.payment_method || 'Unavailable'}</Row>
-        <Row label="Kit quantity">{receipt.quantity}</Row>
-        <Row label="Instructions postcard">{postcard}</Row>
+        {receipt.custom_minifig && receipt.items?.map(item => <Row key={item.name} label={item.name}>{usd.format(item.cents / 100)}</Row>)}
+        <Row label={receipt.custom_minifig ? "Figure quantity" : "Kit quantity"}>{receipt.quantity}</Row>
+        {!receipt.custom_minifig && <Row label="Instructions postcard">{postcard}</Row>}
         <div className="flex items-baseline justify-between gap-3 pt-4">
           <dt className="font-semibold">Amount paid</dt><dd className="text-2xl font-bold tracking-tight">{formatOrderAmount(receipt.amount_paid)}</dd>
         </div>
@@ -124,7 +125,7 @@ export function DashboardOrderDetails({ orderId, model }: { orderId: number; mod
       <div className={model ? 'grid md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]' : ''}>
         {model && <section className="p-5 sm:p-6 border-b md:border-b-0 md:border-r border-slate-200">
           <div className="aspect-square max-h-72 md:max-h-none bg-slate-50 rounded-xl overflow-hidden flex items-center justify-center">
-            <OrderModel key={model.id} model={model} name={name} />
+            {order?.custom_minifig ? receipt?.sticker_sheet && <img src={receipt.sticker_sheet} alt="Your printed sticker sheet" className="object-contain w-full" /> : <OrderModel key={model.id} model={model} name={name} />}
           </div>
           <h2 className="font-bold text-lg mt-4 break-words">{name}</h2>
           {date && Number.isFinite(date.valueOf()) && <p className="text-sm text-slate-600 mt-1">Ordered {date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
