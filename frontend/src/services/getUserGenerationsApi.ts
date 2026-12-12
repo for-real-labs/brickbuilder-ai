@@ -22,7 +22,8 @@ const API_BASE_URL = getApiUrl();
 // Types matching the backend response
 export interface OrderInfo {
   id?: number;
-  generation_id: string;
+  generation_id: string | null;
+  custom_minifig?: boolean;
   amount_paid?: string;
   brickowl_cart_id?: string;
   brickowl_cart_url?: string;
@@ -37,6 +38,9 @@ export interface OrderInfo {
 }
 
 export interface OrderReceipt {
+  custom_minifig?: boolean;
+  items?: { name: string; cents: number; sku?: string }[];
+  sticker_sheet?: string | null;
   amount_paid: string | null;
   payment_method: string | null;
   recipient: string | null;

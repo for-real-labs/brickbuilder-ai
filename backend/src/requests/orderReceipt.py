@@ -25,7 +25,16 @@ class ReceiptAddress(BaseModel):
     country: str | None = None
 
 
+class ReceiptItem(BaseModel):
+    name: str
+    cents: int
+    sku: str | None = None
+
+
 class OrderReceipt(BaseModel):
+    custom_minifig: bool = False
+    items: list[ReceiptItem] = []
+    sticker_sheet: str | None = None
     amount_paid: str | None
     payment_method: str | None
     recipient: str | None
@@ -36,7 +45,7 @@ class OrderReceipt(BaseModel):
     payment_lookup_failed: bool
 
 
-@router.get('/{order_id}/receipt', response_model=OrderReceipt)
+@router.get('/{order_id}/receipt', response_model=OrderReceipt, response_model_exclude_unset=True)
 async def order_receipt(response: Response, order_id: int = Path(gt=0), identity: dict = Depends(get_optional_identity)):
     private_headers = {'Cache-Control': 'private, no-store'}
     response.headers.update(private_headers)
@@ -87,7 +96,14 @@ async def order_receipt(response: Response, order_id: int = Path(gt=0), identity
             # A temporary Stripe outage must not hide the stored order.
             logger.warning('Stripe receipt details unavailable for order %s', order_id)
             failed = True
-    return OrderReceipt(amount_paid=order.get('amount_paid'), payment_method=payment, recipient=recipient,
+    minifig = shipping.get('product') == 'custom_minifig'
+    sheet = None
+    if minifig:
+        snapshot = await execute_query(generation_storage.client.table('minifig_order_designs')
+            .select('sheet').eq('session_id', order['stripe_session_id']).limit(1))
+        sheet = 'data:image/png;base64,' + snapshot.data[0]['sheet']
+    extras = {"custom_minifig": True, "sticker_sheet": sheet, "items": shipping['items']} if minifig else {}
+    return OrderReceipt(**extras, amount_paid=order.get('amount_paid'), payment_method=payment, recipient=recipient,
                         address=ReceiptAddress(**address) if address else None, quantity=shipping.get('model_quantity') or 1,
                         postcard_included=included, postcard_cents=0 if included is False else cents,
                         payment_lookup_failed=failed)

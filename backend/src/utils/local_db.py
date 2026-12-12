@@ -36,6 +36,7 @@ _TABLES = (
     "generations",
     "lego_set_catalog",
     "orders",
+    "minifig_order_designs",
     "order_customs_ids",
     "user_profiles",
     "anonymous_users",
@@ -238,7 +239,7 @@ class _QueryBuilder:
             return _Result([r[0] for r in rows])
 
         # default: select (handles embedded join as a special case)
-        if "!inner(" in self._select_cols:
+        if "!inner(" in self._select_cols or "generations(" in self._select_cols:
             return self._execute_embedded_select()
 
         where, params = self._build_where()
@@ -274,7 +275,8 @@ class _QueryBuilder:
         from psycopg.types.json import Json
 
         # Parse the embedded resource: name and requested fields.
-        head, rest = self._select_cols.split("!inner(", 1)
+        inner = "!inner(" in self._select_cols
+        head, rest = self._select_cols.split("!inner(" if inner else "(", 1)
         embed_table = head.split(",")[-1].strip()
         embed_fields = [f.strip() for f in rest.split(")", 1)[0].split(",") if f.strip()]
 
@@ -302,7 +304,7 @@ class _QueryBuilder:
 
         sql = (
             f'SELECT o.doc, g.doc FROM "{self._table}" o '
-            f'JOIN "{embed_table}" g ON o.doc->>%s = g.doc->>%s'
+            f'{"JOIN" if inner else "LEFT JOIN"} "{embed_table}" g ON o.doc->>%s = g.doc->>%s'
             f"{where}"
         )
         join_params = ["generation_id", "id"] + params

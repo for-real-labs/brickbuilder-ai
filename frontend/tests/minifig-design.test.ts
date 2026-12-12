@@ -23,3 +23,7 @@ describe('minifig stickers', () => {
     expect(sheetLayout({})).toEqual([]);
   });
 });
+
+it('includes a face-only design in the physical sticker sheet', () => {
+  expect(sheetLayout({ face: 'face-art' })).toEqual([{ key: 'face', x: 4, y: 3, width: 9, height: 6 }]);
+});

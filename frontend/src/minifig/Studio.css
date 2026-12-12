@@ -146,3 +146,12 @@
 .minifig-controls small a {
   text-decoration: underline;
 }
+.minifig-kit { display: grid; gap: 10px; border-top: 1px solid #dce1e7; padding-top: 16px; }
+.minifig-kit h2 { font-size: 20px; font-weight: 700; }
+.minifig-kit p { color: #526071; font-size: 13px; }
+.minifig-kit dl { display: grid; gap: 5px; margin: 6px 0; }
+.minifig-kit dl div { display: flex; gap: 8px; justify-content: space-between; }
+.minifig-kit dd { font-variant-numeric: tabular-nums; }
+@media (min-width: 701px) {
+  .minifig-viewport { align-self: start; position: sticky; top: 16px; height: min(74vh, 660px); }
+}

@@ -4,6 +4,9 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { panels, sides, type Artwork, type Panel, type Side } from './design';
 
+import { AccessoryMesh } from './AccessoryMesh';
+import type { Accessory } from './OrderKit';
+
 const porcelain = '#faf8f3';
 function Box({
   at,
@@ -112,11 +115,15 @@ function Body({
   art,
   side,
   offset,
+  accessories,
 }: {
+  accessories: Accessory[];
   art: Artwork;
   side: Side;
   offset: number;
 }) {
+  const head = accessories.find(p => p.group === 'Extra head');
+  const headColor = head ? (head.color === 14 ? '#f2cd37' : '#f6d7b3') : porcelain;
   const ref = useRef<THREE.Group>(null);
   const shape = useMemo(() => {
     const s = new THREE.Shape();
@@ -152,13 +159,14 @@ function Body({
       </mesh>
       <Patch panel="chest" src={art.chest} y={23} depth={3.92} />
       <Patch panel="back" src={art.back} y={23} angle={Math.PI} depth={3.92} />
+      {accessories.filter(p => p.group !== 'Extra head').map(p => <AccessoryMesh key={p.sku} part={p} />)}
       <mesh position-y={34}>
         <cylinderGeometry args={[4.95, 4.95, 8.7, 64]} />
-        <meshStandardMaterial color={porcelain} />
+        <meshStandardMaterial color={headColor} />
       </mesh>
       <mesh position-y={39.2}>
         <cylinderGeometry args={[2.5, 2.5, 1.8, 48]} />
-        <meshStandardMaterial color={porcelain} />
+        <meshStandardMaterial color={headColor} />
       </mesh>
       <Patch panel="face" src={art.face} y={34} radius={4.97} />
       <Patch
@@ -199,6 +207,7 @@ export default function Figure(props: {
   art: Artwork;
   side: Side;
   viewVersion: number;
+  accessories: Accessory[];
 }) {
   const [offset, setOffset] = useState(0);
   const drag = useRef<{ start: number; angle: number } | null>(null);

@@ -482,7 +482,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
             <OrderStatusBadge order={order} />
           </div>
 
-          <div className="mt-3 flex gap-2 flex-wrap">
+          {!order.custom_minifig && <div className="mt-3 flex gap-2 flex-wrap">
             <button 
               onClick={onView}
               className="relative z-10 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 h-9 text-xs hover:bg-slate-50 cursor-pointer"
@@ -507,7 +507,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
                 <ExternalLink className="w-4 h-4"/> BrickOwl Cart
               </a>
             )}
-          </div>
+          </div>}
         </div>
       </div>
       <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 rounded-b-xl flex items-center justify-between text-sm">
@@ -789,7 +789,7 @@ const UserDashboard: React.FC = () => {
     } else {
       // If no matching generation found, create a minimal generation object
       return {
-        id: order.generation_id,
+        id: order.generation_id || "minifig-" + order.id,
         user_id: '',
         user_type: '',
         prompt: 'Order #' + order.id,

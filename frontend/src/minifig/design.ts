@@ -88,7 +88,7 @@ export async function stamp(
   return canvas.toDataURL('image/png');
 }
 
-export async function exportSheet(art: Artwork) {
+export async function stickerSheet(art: Artwork) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1200;
   const ctx = canvas.getContext('2d')!;
@@ -107,9 +107,13 @@ export async function exportSheet(art: Artwork) {
     ctx.lineWidth = 0.06;
     ctx.strokeRect(slot.x, slot.y, slot.width, slot.height);
   }
+  return canvas.toDataURL('image/png');
+}
+
+export async function exportSheet(art: Artwork) {
   const download = document.createElement('a');
   download.download = 'minifig-stickers-print-at-2x2-inches.png';
-  download.href = canvas.toDataURL('image/png');
+  download.href = await stickerSheet(art);
   download.click();
 }
 

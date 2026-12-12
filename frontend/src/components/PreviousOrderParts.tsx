@@ -44,7 +44,7 @@ function OrderPicker({ token, authLoading, onSelect, onLogin, disabled }: {
     setLoading(true); setLoadingMore(false); setError(null); setOrders([]); setGenerations([]); setHasMore(false); offset.current = 0;
     void GetUserGenerationsApiService.getUserGenerations(token, 30, 0, false, controller.signal).then(page => {
       if (controller.signal.aborted) return;
-      setOrders(page.all_orders.filter(order => !order.cancelled && order.id != null));
+      setOrders(page.all_orders.filter(order => !order.custom_minifig && !order.cancelled && order.id != null));
       setGenerations(page.generations); offset.current = page.generations.length; setHasMore(page.has_more);
     }).catch(() => { if (!controller.signal.aborted) setError('Could not load your orders. Please try again.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -95,7 +95,7 @@ function OrderPicker({ token, authLoading, onSelect, onLogin, disabled }: {
             <span className="previous-order-name"><strong>{orderName(selected)}</strong><small>Order #{selected.id}</small></span>
           </div>
           <div className="previous-order-actions">
-            <a className="previous-order-tag" href={getGeneratedModelPath(selected.generation_id, true)} target="_blank" rel="noreferrer" onClick={() =>
+            <a className="previous-order-tag" href={getGeneratedModelPath(selected.generation_id!, true)} target="_blank" rel="noreferrer" onClick={() =>
               posthog.capture('existing_parts_order_model_viewed', { order_id: selected.id, generation_id: selected.generation_id })}><Eye size={15} aria-hidden="true" />View model</a>
             <button type="button" className="previous-order-tag" onClick={() => {
               selectionRequest.current?.abort(); setSelected(null); setInventory(null); setSelecting(false);

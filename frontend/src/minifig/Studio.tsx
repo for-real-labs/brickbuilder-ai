@@ -4,6 +4,7 @@ import posthog from 'posthog-js';
 import { authenticatedApiFetch } from '../services/apiFetch';
 import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { OrderKit, type Accessory } from './OrderKit';
 import Figure from './Figure';
 import { accountArt, accountHistory, saveManual } from './account';
 import {
@@ -52,6 +53,7 @@ export default function Studio({
   owner: string;
   onLogin: () => void;
 }) {
+  const [accessories, setAccessories] = useState<Accessory[]>([]);
   const [rows, setRows] = useState<Revision[]>([]);
   const [selected, setSelected] = useState('');
   const [viewVersion, setViewVersion] = useState(0);
@@ -178,6 +180,7 @@ export default function Studio({
         <section className="minifig-viewport" aria-label="3D minifig preview">
           <Figure
             art={preview ? { ...art, [panel]: preview } : art}
+            accessories={accessories}
             side={side}
             viewVersion={viewVersion}
           />
@@ -351,6 +354,7 @@ export default function Studio({
               </a>
             </small>
           )}
+          <OrderKit owner={owner} art={art} pendingUpload={Boolean(image)} selected={accessories} onSelect={setAccessories} />
         </fieldset>
       </div>
       {busy && <p role="status">{busy}…</p>}

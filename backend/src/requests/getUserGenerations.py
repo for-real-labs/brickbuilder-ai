@@ -17,7 +17,8 @@ ACTIVE_GENERATION_STATUSES = ["processing", "queued", "started", "ldr_processing
 class OrderInfo(BaseModel):
     """Order information for a generation"""
     id: Optional[int] = None
-    generation_id: str
+    generation_id: str | None = None
+    custom_minifig: bool = False
     amount_paid: Optional[str] = None
     brickowl_cart_id: Optional[str] = None
     brickowl_cart_url: Optional[str] = None
@@ -176,7 +177,9 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
         
         for order_data in all_orders_data:
             gen_id = order_data.get("generation_id")
-            if gen_id:
+            if (order_data.get("shipping_info") or {}).get("product") == "custom_minifig":
+                all_orders.append(OrderInfo(**order_data, name="Custom minifig", custom_minifig=True))
+            elif gen_id:
                 gen_info = order_data.get("generations") or {}
                 
                 # Create OrderInfo with enriched data from the join
