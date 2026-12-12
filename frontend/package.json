@@ -20,6 +20,7 @@
             "heic-to": "^1.6.5",
             "jspdf": "^3.0.3",
             "lucide-react": "^0.487.0",
+            "patch-package": "8.0.1",
             "posthog-js": "^1.270.1",
             "qrcode": "^1.5.4",
             "react": "^18.3.1",
@@ -54,6 +55,7 @@
             "test:coverage": "vitest run --coverage",
             "vercel:dev": "vercel dev",
             "test:email": "node tests/test-waitlist-email-confirmation.js",
-            "server": "node server/index.js"
+            "server": "node server/index.js",
+            "postinstall": "patch-package --error-on-fail"
       }
 }

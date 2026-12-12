@@ -21,10 +21,10 @@ export default function FallingBricks({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 -z-10"
+      className="pointer-events-none absolute inset-0 -z-10 max-h-dvh overflow-hidden"
       style={{ zIndex, opacity }}
     >
-      <canvas ref={ref} className="h-full w-full" />
+      <canvas ref={ref} className="block h-full w-full" />
     </div>
   );
 }

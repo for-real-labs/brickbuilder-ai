@@ -10,13 +10,57 @@ const placement = (x: number, color = '4', mirrored = false) => `1 ${color} ${x}
 const library = '\n0 FILE brick.dat\n0 !LDRAW_ORG Part\n3 16 0 0 0 20 0 0 0 24 0\n2 24 0 0 0 20 0 0\n';
 const content = (count: number) => '0 FILE city.ldr\n0 !COLOUR Red CODE 4 VALUE #C91A09 EDGE #333333\n'
   + Array.from({ length: count }, (_, i) => placement(i * 20)).join('\n') + library;
-const parse = async (text: string) => {
+const makeLoader = (smoothNormals = false) => {
   const loader = new LDrawLoader();
   loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
   loader.addDefaultMaterials();
-  loader.smoothNormals = false;
+  loader.smoothNormals = smoothNormals;
+  return loader;
+};
+const parse = (text: string, smoothNormals = false) => {
+  const loader = makeLoader(smoothNormals);
   return new Promise<THREE.Group>((resolve, reject) => loader.parse(text, resolve, reject));
 };
+
+it('smooths shared faces and preserves explicit hard edges with the Three.js loader backport', async () => {
+  // The backport changes edge traversal, while explicit type-2 edges still keep a crease.
+  const model = await parse(`0 FILE shape.ldr
+${placement(0)}
+0 FILE brick.dat
+0 !LDRAW_ORG Part
+0 BFC CERTIFY CCW
+3 16 0 0 0 20 0 0 0 20 0
+3 16 20 0 0 0 0 0 0 -20 20
+3 16 40 0 0 60 0 0 40 20 0
+3 16 60 0 0 40 0 0 40 -20 20
+2 24 40 0 0 60 0 0`, true);
+  const mesh = model.children[0].children.find(child => child instanceof THREE.Mesh) as THREE.Mesh;
+  const positions = mesh.geometry.getAttribute('position');
+  const normals = mesh.geometry.getAttribute('normal');
+  const normalsAt = (x: number) => Array.from({ length: positions.count }, (_, index) => index)
+    .filter(index => positions.getX(index) === x && positions.getY(index) === 0 && positions.getZ(index) === 0)
+    .map(index => new THREE.Vector3().fromBufferAttribute(normals, index));
+  const shared = normalsAt(0);
+  expect(shared).toHaveLength(2);
+  expect(shared[0].distanceTo(shared[1])).toBeCloseTo(0);
+  expect(shared[0].y).toBeGreaterThan(0.3);
+  const crease = normalsAt(40);
+  expect(crease).toHaveLength(2);
+  expect(crease[0].distanceTo(crease[1])).toBeGreaterThan(0.7);
+  disposeLDrawScene(model);
+});
+
+it('meshes a repeated part only once when its placements load in parallel', async () => {
+  const loader = makeLoader(true);
+  const partsCache = (loader as unknown as { partsCache: {
+    processIntoMesh: (part: { fileName: string }) => Promise<THREE.Group>;
+  } }).partsCache;
+  const processIntoMesh = vi.spyOn(partsCache, 'processIntoMesh');
+  const model = await new Promise<THREE.Group>((resolve, reject) => loader.parse(content(30), resolve, reject));
+  expect(model.children).toHaveLength(30);
+  expect(processIntoMesh.mock.calls.filter(([part]) => part.fileName === 'brick.dat')).toHaveLength(1);
+  disposeLDrawScene(model);
+});
 
 describe('large LDraw models', () => {
   it('loads 15,662 placements from one prototype, retaining their positions and colors', async () => {

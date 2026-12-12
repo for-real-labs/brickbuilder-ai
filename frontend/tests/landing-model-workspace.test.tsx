@@ -52,10 +52,10 @@ vi.mock('../src/hooks/useBuildBuddyChat', () => ({ useBuildBuddyChat: () => ({ t
 vi.mock('../src/services/getGenerationStatsApi', () => ({ GetGenerationStatsApiService: { getGenerationStats: async () => ({ generation_count: 1, brick_count: 100 }) } }));
 vi.mock('../src/services/getCommunityGenerationsApi', () => ({ GetCommunityGenerationsApiService: { getCommunityGenerations: async () => ({ generations: [] }) } }));
 vi.mock('../src/pages/InstructionsPage', () => ({ InstructionsViewer: ({ backToModelButton, mobileBackButton }: { backToModelButton: React.ReactNode; mobileBackButton?: React.ReactNode }) => <div>Building instructions{mobileBackButton ?? backToModelButton}<div className="instructions-canvas"><canvas /></div><div className="instructions-parts">Parts list</div></div> }));
-vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ modelContent, modelName, modelPath, onModelLoaded, showRuler, showModelControls }: { showRuler?: boolean; showModelControls?: boolean; modelContent?: string; modelName?: string; modelPath?: string; onModelLoaded?: () => void }) => {
+vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ modelContent, modelName, modelPath, onModelLoaded, showRuler, showModelControls, animateModelBuild }: { showRuler?: boolean; showModelControls?: boolean; modelContent?: string; modelName?: string; modelPath?: string; onModelLoaded?: () => void; animateModelBuild?: boolean }) => {
   if (modelPath) return <div data-testid="generation-3d-animation" data-scene={modelPath} />;
   viewer.loaded = onModelLoaded;
-  return <div data-testid="viewer" data-model-name={modelName} data-ruler={String(showRuler)} data-controls={String(showModelControls)}>{modelContent}</div>;
+  return <div data-testid="viewer" data-model-name={modelName} data-ruler={String(showRuler)} data-controls={String(showModelControls)} data-animate-build={String(animateModelBuild)}>{modelContent}</div>;
 } }));
 vi.mock('../src/components/FallingBricks', () => ({ default: () => <canvas data-testid="falling-bricks" /> }));
 vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
@@ -1052,7 +1052,7 @@ it('opens an email-linked generation ahead of the saved model and other active b
   activity.rows = [{ id: 'another-build', status: 'processing', prompt: 'Car', endpoint: 'novaToBricks' }];
   const load = vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => generation(id));
   await act(async () => root.render(<LandingPage />));
-  expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="viewer"]')?.getAttribute('data-animate-build')).toBe('false');
   expect(load.mock.calls.map(call => call[0])).toEqual(['email-build']);
   expect(sessionStorage.getItem('brickbuilder.landing-model:guest')).toBe('email-build');
   expect(viewer.markViewed).not.toHaveBeenCalled();
@@ -1067,6 +1067,7 @@ it('waits for a rendered model before acknowledging notifications and retries a 
   viewer.markViewed.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
   const model = { generation: generation('castle'), content: 'castle mpd' };
   await act(async () => root.render(<LandingModelWorkspace model={model} busy={false}>{null}</LandingModelWorkspace>));
+  expect(container.querySelector('[data-testid="viewer"]')?.getAttribute('data-animate-build')).toBe('true');
   expect(viewer.markViewed).not.toHaveBeenCalled();
   await act(async () => viewer.loaded!());
   expect(viewer.markViewed).toHaveBeenCalledTimes(1);
