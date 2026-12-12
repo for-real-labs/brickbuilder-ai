@@ -104,7 +104,8 @@ function OrderCheckout() {
     if (generationId) setCapturedImage({ id: generationId, image });
   }, [generationId]);
   const [shipInstructionsPostcard, setShipInstructionsPostcard] = React.useState(false);
-  const name = primary?.orderNameOverride || preview?.name || primary?.name || 'Your Model';
+  const [renamedTitles, setRenamedTitles] = React.useState<Record<string, string>>({});
+  const name = primary?.orderNameOverride || (generationId && renamedTitles[generationId]) || preview?.name || primary?.name || 'Your Model';
   const canRename = Boolean(generationId && user?.id && authSession?.access_token && owner?.generationId === generationId && owner.userId === user.id);
   const [quote, setQuote] = React.useState<OrderQuote | null>(cart.length === 1 && generationId === state.generation_id ? state.priceData || null : null);
   const [quoteLoading, setQuoteLoading] = React.useState(false);
@@ -326,10 +327,16 @@ function OrderCheckout() {
               : <h2 className="checkout-summary-heading">Your cart is empty</h2>}
             {cart.map((model, index) => {
               const id = model.generation_id;
+              const canEditTitle = index === 0 ? canRename : Boolean(user);
               const common = {
                 model, disabled: loading || step > 0, accessToken: authSession?.access_token,
-                onRename: (savedName: string) => setCart(current => current.map(item =>
-                  item.generation_id === id ? { ...item, orderNameOverride: savedName } : item)),
+                canRename: canEditTitle, renamedTitle: renamedTitles[id],
+                onRename: (savedName: string) => {
+                  if (canEditTitle) setRenamedTitles(current => ({ ...current, [id]: savedName }));
+                  setCart(current => current.map(item => item.generation_id !== id ? item : canEditTitle
+                    ? { ...item, name: savedName, orderNameOverride: undefined }
+                    : { ...item, orderNameOverride: savedName }));
+                },
                 onQuantity: (next: number) => {
                   changeCart(cart.map(item => item.generation_id === id ? { ...item, quantity: next } : item));
                   posthog.capture('order_quantity_changed', { generation_id: id, quantity: next });
@@ -338,9 +345,9 @@ function OrderCheckout() {
               };
               return index === 0
                 ? <OrderCartModel key={id} {...common} primary preview={preview}
-                    partsCount={partsCount || undefined} canRename={canRename}
+                    partsCount={partsCount || undefined}
                     onPreviewCaptured={capturePrimaryPreview} />
-                : <AdditionalOrderCartModel key={id} {...common} canRename={Boolean(user)}
+                : <AdditionalOrderCartModel key={id} {...common}
                     partsCount={quote?.cart_kits?.[index]?.total_parts} />;
             })}
             {authSession?.access_token && user && <OrderModelPicker token={authSession.access_token}

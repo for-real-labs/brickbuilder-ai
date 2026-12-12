@@ -6,6 +6,7 @@ import { ThreeLDRViewer } from '../ThreeLDRViewer';
 import { GenerationTitle } from '../GenerationTitle';
 import { GetGenerationApiService } from '../../services/getGenerationApi';
 import { LdrToMpdApiService } from '../../services/ldrToMpdApi';
+import { supabase } from '../../lib/supabase';
 import { getGeneratedModelPath } from '../../utils/generationRoutes';
 import type { CartModel } from '../../utils/orderCart';
 
@@ -32,8 +33,10 @@ export function useOrderModel(generationId?: string, accessToken?: string) {
           } catch { /* Use the saved LDR when the MPD is unavailable. */ }
         }
         if (!model.mpd && data.ldr_content && !controller.signal.aborted) {
+          const token = accessToken || (await supabase.auth.getSession()).data.session?.access_token;
+          if (controller.signal.aborted) return;
           const converted = await LdrToMpdApiService.convertLdrToMpd(
-            data.ldr_content, model.name || 'Your model', accessToken, controller.signal,
+            data.ldr_content, model.name || 'Your model', token, controller.signal,
           );
           model.mpd = converted.mpd_content;
         }
@@ -53,6 +56,7 @@ type DisplayProps = {
   partsCount?: number;
   accessToken?: string;
   canRename?: boolean;
+  renamedTitle?: string;
   onRename: (name: string) => void;
   onQuantity: (quantity: number) => void;
   onRemove?: () => void;
@@ -60,13 +64,13 @@ type DisplayProps = {
 };
 
 export function OrderCartModel({ model, preview, disabled, primary, partsCount, accessToken, canRename,
-  onRename, onQuantity, onRemove, onPreviewCaptured }: DisplayProps) {
-  const name = model.orderNameOverride || preview?.name || model.name || 'Your Model';
+  renamedTitle, onRename, onQuantity, onRemove, onPreviewCaptured }: DisplayProps) {
+  const name = model.orderNameOverride || renamedTitle || preview?.name || model.name || 'Your Model';
   const image = preview?.image || model.image;
   const id = model.generation_id;
   return <section className="checkout-cart-model" aria-label={name}>
     <div className="checkout-cart-title">
-      <GenerationTitle variant="order" generationId={id} name={name}
+      <GenerationTitle variant="order" generationId={id} name={name} inputId={primary ? undefined : `order-model-name-${id}`}
         canEdit={canRename && !disabled} saveLocally={!canRename && !disabled}
         accessToken={accessToken} onSaved={onRename} />
       <Link to={getGeneratedModelPath(id, true)} className="checkout-go-to-model"

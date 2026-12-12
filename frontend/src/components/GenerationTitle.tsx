@@ -3,8 +3,9 @@ import { Loader2, Pencil } from 'lucide-react';
 import posthog from 'posthog-js';
 import { UpdateGenerationNameApiService } from '../services/updateGenerationNameApi';
 
-export function GenerationTitle({ name, generationId, canEdit = false, saveLocally = false, accessToken, onSaved, variant = 'page', onEditRequest }: {
+export function GenerationTitle({ name, generationId, canEdit = false, saveLocally = false, accessToken, onSaved, variant = 'page', inputId = 'model-name', onEditRequest }: {
   name: string;
+  inputId?: string;
   generationId?: string;
   canEdit?: boolean;
   saveLocally?: boolean;
@@ -68,19 +69,19 @@ export function GenerationTitle({ name, generationId, canEdit = false, saveLocal
     <div className={compact ? 'landing-model-heading' : order ? 'checkout-model-title' : 'mx-auto w-full max-w-2xl'}>
       {editing && allowed ? (
         <form onSubmit={save} className={compact ? 'landing-model-rename-form' : order ? 'checkout-model-rename-form' : 'space-y-2'} aria-label="Rename model">
-          <label htmlFor="model-name" className={compact || order ? 'sr-only' : 'text-sm font-medium text-slate-600'}>Model name</label>
+          <label htmlFor={inputId} className={compact || order ? 'sr-only' : 'text-sm font-medium text-slate-600'}>Model name</label>
           <div className={compact ? 'landing-model-rename-controls' : order ? 'checkout-model-rename-controls' : 'flex flex-wrap gap-2'}>
-            <input id="model-name" autoFocus value={draft} maxLength={200} disabled={saving}
+            <input id={inputId} autoFocus value={draft} maxLength={200} disabled={saving}
               className={compact ? 'landing-model-rename-input' : order ? 'checkout-model-rename-input' : 'min-h-11 min-w-0 flex-1 basis-full rounded-xl border border-slate-300 px-3 py-2 text-base focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 sm:basis-64'}
               onChange={event => { setDraft(event.target.value); setError(null); }}
               onKeyDown={event => { if (event.key === 'Escape' && !saving) { event.preventDefault(); cancel(); } }}
-              aria-invalid={!!error} aria-describedby={error ? 'model-name-error' : undefined} />
+              aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined} />
             <button type="submit" disabled={saving || !draft.trim()} className={compact ? 'landing-model-rename-save' : order ? 'checkout-model-rename-save' : 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50'}>
               {saving && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}{saving ? 'Saving…' : 'Save'}
             </button>
             <button type="button" disabled={saving} onClick={cancel} className={compact ? 'landing-model-rename-cancel' : order ? 'checkout-model-rename-cancel' : 'min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50'}>Cancel</button>
           </div>
-          {error && <p id="model-name-error" role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-red-600">{error}</p>}
           {order && saveLocally && !canEdit && <p className="checkout-model-rename-note">This name will be used for your kit.</p>}
         </form>
       ) : (
