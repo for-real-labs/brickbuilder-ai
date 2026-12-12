@@ -13,7 +13,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import MUSTANG, SIAN, VehicleExample, catalog_vehicles, find_vehicle, load_vehicle
+from fable_agent.examples.full_vehicle import (
+    BRACED_SIAN, MUSTANG, SIAN, VehicleExample, catalog_vehicles, find_vehicle, load_vehicle, vehicle_candidates,
+)
 from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.prompts import build_request
@@ -579,6 +581,11 @@ def test_sian_lookup_and_brickwith_inventory():
     for prompt, _, _ in SIAN_REQUESTS:
         assert find_vehicle(prompt, SIAN.pieces) == SIAN
     assert find_vehicle("Build set 42115", None) == SIAN
+    reinforced = "Build a Sián with a reinforced chassis"
+    assert find_vehicle(reinforced, None) == BRACED_SIAN
+    assert BRACED_SIAN in vehicle_candidates(reinforced, BRACED_SIAN.pieces)
+    assert SIAN not in vehicle_candidates(reinforced, BRACED_SIAN.pieces)
+    assert find_vehicle(reinforced, BRACED_SIAN.pieces - 1) is None
     assert find_vehicle("Lamborghini Sián", SIAN.pieces - 1) is None
     assert find_vehicle("Lamborghini Countach", None) is None
     assert find_vehicle("A showroom for a Sián", None) is None
@@ -599,13 +606,14 @@ def test_sian_lookup_and_brickwith_inventory():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_registered_sian_passes_road_checks_and_replays_stored_steps():
+@pytest.mark.parametrize("example", (SIAN, BRACED_SIAN), ids=("published", "reinforced"))
+def test_registered_sian_passes_road_checks_and_replays_stored_steps(example):
     from fable_agent.app import Workbench
     from fable_agent.examples.full_vehicle import VEHICLES
     from fable_agent.instruction_replay import replay
     from fable_agent.kit import Build
 
-    rows = load_vehicle(SIAN).rows
+    rows = load_vehicle(example).rows
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, software_rendering=True,
                                 vehicle="road", max_parts=None))
     build = Build(rows)
@@ -613,7 +621,7 @@ def test_registered_sian_passes_road_checks_and_replays_stored_steps():
     bench.checker.check_chassis_clearance(build, report)
     assert report.ok, report.errors
     assert report.clearance_unresolved == 0
-    asset = (VEHICLES / (SIAN.set_id + ".mpd")).read_text(encoding="utf-8")
+    asset = (VEHICLES / (example.set_id + ".mpd")).read_text(encoding="utf-8")
     assert replay(asset, rows, range(len(rows)), bench.checker.measured_joint_pairs(rows)) == asset.count("0 STEP")
 
 

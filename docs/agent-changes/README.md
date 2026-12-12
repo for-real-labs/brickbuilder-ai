@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-12 | Pip agent | [Build a reinforced Sián or rebuild it at compact scale](2026-12-12-pip-agent-sian-chassis.md) |
 | 2026-12-11 | Pip agent | [Hosted Pip in ChatGPT and Claude](2026-12-11-pip-agent-chat-connectors.md) |
 | 2026-12-10 | Pip agent | [Use 15 approved Brickwith cars and fit curved wheel arches](2026-12-10-pip-agent-approved-cars.md) |
 | 2026-12-08 | Pip agent | [Restore the verified Brickwith Mustang hardtop](2026-12-08-pip-agent-restored-mustang.md) |

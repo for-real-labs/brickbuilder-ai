@@ -45,6 +45,7 @@ SIAN = VehicleExample("42115-1-brickwith", "Lamborghini Sián FKP 37",
                       ("sian", "lamborghini sian", "sian fkp 37", "fkp 37"), 2572, 2019,
                       catalog="Brickwith", flat_export=True,
                       description="Angular wedge-shaped hybrid supercar with a low cockpit and wide rear haunches.")
+BRACED_SIAN = replace(SIAN, set_id="42115-1-braced", title="Lamborghini Sián FKP 37 with reinforced chassis", pieces=2691)
 
 
 def catalog_vehicles():
@@ -69,7 +70,11 @@ def vehicle_candidates(query: str, limit: int | None) -> tuple[VehicleExample, .
     words = " " + _words(query) + " "
     if re.search(r"\b(garage|showroom|diorama|dealership|parking lot|museum|logo|emblem|horse)\b", words):
         return ()
-    return tuple(v for v in EXAMPLES if (limit is None or v.pieces <= limit)
+    wants_braced_chassis = re.search(
+        r"\b(?:reinforced|braced|strengthened|restored|original style) (?:technic )?(?:chassis|underframe|frame)\b",
+        words)
+    examples = (BRACED_SIAN if v == SIAN and wants_braced_chassis else v for v in EXAMPLES)
+    return tuple(v for v in examples if (limit is None or v.pieces <= limit)
                  and not any(f" {a} " in words for a in v.exclusions))
 
 
@@ -94,6 +99,40 @@ def find_vehicle(query: str, limit: int | None) -> VehicleExample | None:
     longest = max(size for size, _ in matches)
     best = {v for size, v in matches if size == longest}
     return best.pop() if len(best) == 1 else None
+
+
+def sian_for_reduction(query, limit, edit_text=None):
+    """Recognize an explicit whole-car reduction or an exact saved Sián revision."""
+    # The measured compact layout needs 393 placements before optional customer edits.
+    if limit is None or not 393 <= limit < SIAN.pieces:
+        return None
+    words = _words(query)
+    if not re.search(r"\b(?:make (?:it|this|(?:this|the|my) (?:car|model|(?:lamborghini )?sian)) (?:a bit )?smaller|"
+                     r"(?:smaller|compact|miniature) (?:[a-z]+ ){0,2}(?:version|model|build|sian|lamborghini)|"
+                     r"(?:shrink|downsize|scale down) (?:it|this|the|my|a))\b", words):
+        return None
+    if edit_text is None:
+        example = find_vehicle(query, None)
+        return example if example in (SIAN, BRACED_SIAN) else None
+
+    from src.utils.pip_source_model import read_source_build
+    try:
+        current = read_source_build(edit_text, BRACED_SIAN.pieces, instruction_upload=True).placements
+    except ValueError:
+        return None
+    for example in (SIAN, BRACED_SIAN):
+        if len(current) == example.pieces and _placement_signature(current) == _catalog_signature(example):
+            return example
+    return None
+
+
+def _placement_signature(rows):
+    return Counter((p.part, p.color, *(format(float(v), ".9g") for v in (*p.position, *p.matrix))) for p in rows)
+
+
+@lru_cache(maxsize=2)
+def _catalog_signature(example):
+    return _placement_signature(load_vehicle(example).rows)
 
 
 @dataclass

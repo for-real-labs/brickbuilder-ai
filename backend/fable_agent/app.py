@@ -21,7 +21,8 @@ from .detail_seating import draft_script
 from .draft_repair import DraftRepair
 from .examples import PROMPT_BUDGET, prompt_section as example_section
 from .examples.vehicle_workshop import match_revision, section_removal_query, workshop
-from .examples.full_vehicle import MUSTANG, VehicleExample, find_vehicle, load_vehicle, requested_set, vehicle_candidates
+from .examples.full_vehicle import (MUSTANG, VehicleExample, find_vehicle, load_vehicle,
+                                    requested_set, sian_for_reduction, vehicle_candidates)
 from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
 from .checks import ModelChecker
 from .clearance import SurfaceClearance
@@ -282,7 +283,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     # A photo-only request provides no subject words for catalogue search.
     description = ""
     photo_only = not query.strip() or query.strip().lower() == "image reference"
-    original = revision = None
+    original = revision = reduced = None
     curated = new_pip and settings["examples"] and options.model == SOL and options.inventory_csv is None
     size_request = bool(re.search(r"\b(?:pieces?|parts?|simpler|simplest|more detailed)\b", query, re.I))
     if curated:
@@ -299,21 +300,26 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             original = selected
     if description:
         query = f"{query[:1200]} {description}".strip()
-    if options.model == SOL and options.inventory_csv is None:
-        if editing and options.verify_edit and edit_source and options.validation_sections is None:
-            # Existing designs are identified from the user's actual exported parts and poses.
-            # Other edits keep their ordinary script-based workflow.
-            if "10265" in edit_source[:1500] and section_removal_query(query):
-                revision = match_revision(edit_source, load_vehicle(MUSTANG), workshop(MUSTANG.set_id))
-                if revision:
-                    original = MUSTANG
+    edit_vehicle = (editing and options.verify_edit and edit_source and options.validation_sections is None
+                    and options.model == SOL and options.inventory_csv is None)
+    if curated or edit_vehicle:
+        reduced = sian_for_reduction(query, options.max_parts, edit_source if editing else None)
+    if reduced:
+        original = reduced
+    elif edit_vehicle:
+        # Existing designs are identified from the user's actual exported parts and poses.
+        # Other edits keep their ordinary script-based workflow.
+        if "10265" in edit_source[:1500] and section_removal_query(query):
+            revision = match_revision(edit_source, load_vehicle(MUSTANG), workshop(MUSTANG.set_id))
+            if revision:
+                original = MUSTANG
     if original:
         if settings["vehicle"] != "road":
             session.meta["settings"]["vehicle"] = "road"
             bench = workbench or Workbench.open(session.meta["settings"])
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
         return run_vehicle_edit(original, query, session, client, bench, budget, content, on_event,
-                                max_seconds=options.max_seconds, revision=revision)
+                                max_seconds=options.max_seconds, revision=revision, reduce_scale=bool(reduced))
     frame = None
     if new_pip and options.model == SOL and options.inventory_csv is not None and settings["vehicle"] == "road":
         width = requested_width(query)
