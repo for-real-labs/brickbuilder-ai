@@ -9,18 +9,20 @@ import posthog from 'posthog-js';
 import { BillingProvider, useBilling } from '../src/contexts/BillingContext';
 import { BillingOverlays, MonthlyCreditUsage, CreditBalance, CreditNudge, PlanGrid, GenerationCreditQuote } from '../src/components/BillingComponents';
 import BillingPage from '../src/pages/BillingPage';
+import CheckoutPlan from '../src/pages/CheckoutPlan';
 import { openGenerationSubscription } from '../src/utils/generationSubscription';
 import { PlanPopupRedirect } from '../src/components/PlanPopupRedirect';
 import { billingApi, openStripe, type BillingAccount } from '../src/services/billingApi';
 
-const auth = vi.hoisted(() => ({ user: { id: 'builder-1' } as { id: string } | null }));
+const auth = vi.hoisted(() => ({ user: { id: 'builder-1' } as { id: string; email?: string } | null }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../src/contexts/PetContext', () => ({ usePet: () => ({ pet: { name: 'Pip', id: 'pip' } }) }));
 vi.mock('../src/components/PetCompanion', () => ({ PetAvatar: ({ id = 'pip' }) => <span data-pet={id} /> }));
 vi.mock('../src/components/LoginModal', () => ({ default: ({ open }: { open: boolean }) => open ? <div role="dialog">Sign in to build</div> : null }));
+vi.mock('../src/components/checkout/CheckoutPayment', () => ({ CheckoutPayment: () => <div>Embedded payment</div> }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 vi.mock('../src/services/billingApi', async importOriginal => ({ ...await importOriginal<typeof import('../src/services/billingApi')>(),
-  billingApi: { failedPayment: vi.fn(), redeemPromo: vi.fn(), creditCheckout: vi.fn(), appleCreditPrepare: vi.fn(), applePrepare: vi.fn(), appleSync: vi.fn(), plans: vi.fn(), account: vi.fn(), checkout: vi.fn(), portal: vi.fn(), sync: vi.fn() }, openStripe: vi.fn(),
+  billingApi: { failedPayment: vi.fn(), redeemPromo: vi.fn(), creditCheckout: vi.fn(), appleCreditPrepare: vi.fn(), applePrepare: vi.fn(), appleSync: vi.fn(), plans: vi.fn(), account: vi.fn(), checkout: vi.fn(), planCheckout: vi.fn(), portal: vi.fn(), sync: vi.fn() }, openStripe: vi.fn(),
 }));
 
 const realtime = vi.hoisted(() => {
@@ -104,6 +106,29 @@ it('takes guests to the chosen plan checkout without a separate login popup', as
   expect(container.textContent).not.toContain('Sign in to build');
   expect(billingApi.checkout).not.toHaveBeenCalled();
   expect(billingApi.account).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('waits for the signed-in billing account before opening checkout (existing subscription: %s)', async hasSubscription => {
+  auth.user = null;
+  const path = '/checkout-plan?plan=creator';
+  await render(<CheckoutPlan />, path);
+  let resolveAccount!: (value: BillingAccount) => void;
+  vi.mocked(billingApi.account).mockReturnValueOnce(new Promise(resolve => { resolveAccount = resolve; }));
+  vi.mocked(billingApi.planCheckout).mockResolvedValue({ session_id: 'cs_plan', client_secret: 'plan_secret' });
+
+  auth.user = { id: 'builder-1', email: 'builder@example.test' };
+  await render(<CheckoutPlan />, path);
+  expect(container.textContent).toContain('Loading your plan');
+  expect(billingApi.planCheckout).not.toHaveBeenCalled();
+
+  await act(async () => resolveAccount({ ...account, has_subscription: hasSubscription }));
+  if (hasSubscription) {
+    expect(container.textContent).toContain('You already have a subscription');
+    expect(billingApi.planCheckout).not.toHaveBeenCalled();
+  } else {
+    expect(container.textContent).toContain('Embedded payment');
+    expect(billingApi.planCheckout).toHaveBeenCalledExactlyOnceWith('creator');
+  }
 });
 
 it('refreshes an exhausted wallet without competing with the personal-key pet prompt', async () => {
