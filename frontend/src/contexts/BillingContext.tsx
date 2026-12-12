@@ -38,7 +38,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const [plans, setPlans] = useState(INITIAL_PLANS);
   const [enabled, setEnabled] = useState(false);
   const [checkoutAvailable, setCheckoutAvailable] = useState(false);
-  const [loading, setLoading] = useState(Boolean(user));
+  const loading = Boolean(user && accountOwner !== user.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [upgradeSource, setUpgradeSource] = useState('');
@@ -52,9 +52,9 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     const current = () => identity.current === owner && version === refreshVersion.current;
     try {
       const result = await billingApi.account();
-      if (current()) { setAccount(result); setAccountOwner(owner); setEnabled(result.enabled); setCheckoutAvailable(result.checkout_available ?? result.enabled); setError(''); }
-    } catch { if (current()) { setAccount(null); setAccountOwner(undefined); setError('Could not load your credits. Please refresh to try again.'); } }
-    finally { if (current()) setLoading(false); }
+      if (current()) { setAccount(result); setEnabled(result.enabled); setCheckoutAvailable(result.checkout_available ?? result.enabled); setError(''); }
+    } catch { if (current()) { setAccount(null); setError('Could not load your credits. Please refresh to try again.'); } }
+    finally { if (current()) setAccountOwner(owner); }
   }, [user?.id]);
   const refreshPlans = useCallback(async () => {
     try {
@@ -73,7 +73,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     return () => { window.removeEventListener('focus', update); window.clearInterval(interval); };
   }, [refreshPlans]);
   useEffect(() => {
-    setAccount(null); setAccountOwner(undefined); setError(''); setLoading(Boolean(user));
+    setAccount(null); setAccountOwner(undefined); setError('');
     void refresh();
     const update = () => { if (!document.hidden) void refresh(); };
     window.addEventListener('focus', update);
