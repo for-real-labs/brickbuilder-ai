@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import middleware from '../middleware';
 
+const { startFallingBricks } = vi.hoisted(() => ({ startFallingBricks: vi.fn() }));
+vi.mock('../src/utils/fallingBricks', () => ({ startFallingBricks }));
+
 const origin = 'https://brickbuilder.ai';
 
 function signup(email: string, from = origin): Request {
@@ -76,4 +79,21 @@ describe('production maintenance gate', () => {
     expect((await middleware(signup('a'.repeat(1100))))?.status).toBe(400);
     expect(fetcher).not.toHaveBeenCalled();
   });
+});
+
+it.each([false, true])('loads the standalone maintenance animation with reduced motion set to %s', async reducedMotion => {
+  vi.resetModules();
+  startFallingBricks.mockClear();
+  vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
+  const canvas = document.createElement('canvas');
+  canvas.id = 'maintenance-bricks';
+  document.body.append(canvas);
+  try {
+    await import('../src/maintenanceBricks');
+    if (reducedMotion) expect(startFallingBricks).not.toHaveBeenCalled();
+    else expect(startFallingBricks).toHaveBeenCalledWith(canvas, { christmas: true });
+  } finally {
+    canvas.remove();
+    vi.unstubAllGlobals();
+  }
 });

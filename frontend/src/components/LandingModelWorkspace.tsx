@@ -43,9 +43,10 @@ export function modelEditSuggestion(model: LandingModel): string {
   return example || `Change the colors of the ${name}`;
 }
 
-export function LandingModelWorkspace({ model, busy, loadingModelLink = false, onRetryModelLink, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, historyId, onNoVersion, onConvertKit, createNew, children }: {
+export function LandingModelWorkspace({ model, busy, animateModelBuild = true, loadingModelLink = false, onRetryModelLink, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, historyId, onNoVersion, onConvertKit, createNew, children }: {
   model: LandingModel | null;
   busy: boolean;
+  animateModelBuild?: boolean;
   loadingModelLink?: boolean;
   onRetryModelLink?: (generationId: string) => void;
   pendingEdit?: boolean;
@@ -263,7 +264,7 @@ export function LandingModelWorkspace({ model, busy, loadingModelLink = false, o
               onModelLoaded={() => setReadyId(generation.generation_id)}
               onPreviewCaptured={png => { preview.current = { id: generation.generation_id, png }; }}
               modelName={modelName} generationId={generation.generation_id}
-              animateModelBuild={instructionsId !== generation.generation_id} showModelControls={false} showRuler={!editFocused && showRuler} />}
+              animateModelBuild={animateModelBuild && instructionsId !== generation.generation_id} showModelControls={false} showRuler={!editFocused && showRuler} />}
             {featureAccess === 'allowed' && (showingInstructions || instructionsId === generation.generation_id) &&
               <div className="landing-instructions-view" hidden={!showingInstructions}>
                 <InstructionsViewer key={generation.generation_id} generationId={generation.generation_id} generation={generation}
