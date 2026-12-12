@@ -8,7 +8,7 @@ The existing server `FAL_KEY` configuration creates a dedicated async fal client
 
 Phone uploads reuse `prepareImageUpload`, with a scanner-specific larger size allowance to preserve detail. The server validates the decoded image, applies EXIF orientation, strips metadata on re-encoding, and rejects uploads over 16 MiB or 40 megapixels. JPEG, PNG, WebP and the first GIF frame work directly; the existing browser utilities convert HEIC/HEIF/TIFF and other supported browser formats.
 
-SAM 3 gets up to nine overlapping tiles, each explicitly requesting `max_masks: 32`, multiple masks, boxes and scores. **The live OpenAPI schema specifies a maximum of 32, not merely a default of 3.** Data-URI inputs and synchronous data-URI mask outputs avoid public application photo URLs. Crops use original-resolution pixels and white backgrounds outside the observed masks; occluded geometry is not reconstructed. Foreground overlap across tiles removes likely duplicate observations, including partial tile-edge observations. This heuristic is imperfect and can still merge or duplicate detections.
+SAM 3.1 gets up to nine overlapping tiles. Each requests up to 32 masks, along with their boxes and scores. Data-URI inputs and synchronous data-URI mask outputs avoid public application photo URLs. Crops use original-resolution pixels and white backgrounds outside the observed masks. Foreground overlap across tiles removes likely duplicate observations, including partial tile-edge observations. This heuristic can still merge or duplicate detections.
 
 Brickognize receives one isolated crop per region, with two workers, 30-second HTTP timeouts and up to four attempts on 429/503. Workers share a cooldown honoring numeric or HTTP-date Retry-After, bounded to 1–60 seconds. A failed crop remains visible while other crops finish. Alternatives belong to a single region and never increase quantity. Cancellation stops workers, requests fal queue cancellation where possible, and retains completed and detected partial results. Already-running provider work may still incur charges.
 
@@ -26,8 +26,8 @@ See [evaluation.md](evaluation.md). The prototype is useful for measuring failur
 
 ## Reference contracts
 
-- [fal SAM 3 documentation](https://fal.ai/models/fal-ai/sam-3/image/api)
-- [fal live OpenAPI schema](https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai/sam-3/image)
+- [fal SAM 3.1 documentation](https://fal.ai/models/fal-ai/sam-3-1/image/api)
+- [fal live OpenAPI schema](https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai/sam-3-1/image)
 - [Brickognize API documentation](https://api.brickognize.com/docs)
 - [Brickognize OpenAPI schema](https://api.brickognize.com/openapi.json)
 

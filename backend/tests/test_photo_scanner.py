@@ -126,7 +126,7 @@ def test_cancel_keeps_completed_results_and_cancels_provider():
     asyncio.run(run())
 
 
-def test_sam_schema_mask_isolation_and_explicit_limit():
+def test_sam_3_1_endpoint_mask_isolation_and_explicit_limit():
     async def run():
         mask = Image.new('RGB', (100, 100))
         ImageDraw.Draw(mask).rectangle((10, 20, 30, 50), fill='white')
@@ -136,8 +136,10 @@ def test_sam_schema_mask_isolation_and_explicit_limit():
         scanner = pipeline.Scanner(lambda: SimpleNamespace(submit=submit))
         scan = pipeline.Scan('jake', Image.new('RGB', (100, 100), 'red'))
         await scanner.segment(scan)
+        assert submit.call_args.args == ('fal-ai/sam-3-1/image',)
         assert submit.call_args.kwargs['arguments']['max_masks'] == 32
         assert submit.call_args.kwargs['arguments']['return_multiple_masks'] is True
+        assert submit.call_args.kwargs['arguments']['sync_mode'] is True
         assert scan.regions[0]['box'] == [10, 20, 31, 51]
         assert scan.assets['1']
     asyncio.run(run())
