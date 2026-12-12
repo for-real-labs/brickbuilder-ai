@@ -1,6 +1,6 @@
 # Local PhotoScan part recognition
 
-Run these commands from the repository root on Apple Silicon. Put large files outside the worktree. The six CLI modules run independently of the web and mobile apps.
+Run these commands from the repository root on Apple Silicon. Put large files outside the worktree. The training and evaluation commands run independently of the web and mobile apps.
 
 ```sh
 uv venv --python python3.12 .venv
@@ -29,7 +29,7 @@ python -m scripts.photoscan.model "$pilot/comparison/baseline-calibrated.pt" /pa
 
 Fine-tuning updates the last two blocks at 0.00001 and the head at 0.0001. It keeps the epoch with the best in-catalog real-validation top-1 accuracy. Start with batch 8. Use batch 16 when the memory-pressure check and smoke test allow it. Re-running a training command in the same output directory resumes from the last completed epoch. Use a separate run directory for a new fine-tuning configuration.
 
-Inference returns five part IDs with softmax scores plus a boolean unknown decision. A raw checkpoint sends all predictions to review until calibration. Each recognizer gets a separate threshold maximizing the equally weighted average of correct in-catalog acceptance and outside-catalog rejection on validation. A Brickognize top candidate outside the catalog goes to review. The comparison reports exact ID top-1/top-5 for the in-catalog subset and for all crops, the number of accepted incorrect IDs, review coverage and elapsed single-crop latency. Live Brickognize results are cached per crop with their original network latency. Omit `--test` during development. Only include it after locking settings.
+Inference returns five part IDs with softmax scores plus a boolean unknown decision. A raw checkpoint sends all predictions to review until calibration. Each recognizer gets a separate threshold maximizing the equally weighted average of correct in-catalog acceptance and outside-catalog rejection on validation. A Brickognize top candidate outside the catalog goes to review. The comparison reports how many sessions contain a review crop, exact ID top-1/top-5 for the in-catalog subset and for all crops, the number of accepted incorrect IDs, review coverage and elapsed single-crop latency. Live Brickognize results are cached per crop with their original network latency. Omit `--test` during development. Only include it after locking settings.
 
 ## Scaling
 

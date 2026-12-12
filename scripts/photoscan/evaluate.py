@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 import statistics
@@ -9,6 +10,7 @@ import time
 from pathlib import Path
 
 import requests
+from PIL import Image
 
 from .model import atomic_save, load_bundle, predict
 
@@ -16,13 +18,17 @@ from .model import atomic_save, load_bundle, predict
 def read_manifest(path):
     with path.open(newline="") as f:
         rows = list(csv.DictReader(f))
-    splits, seen = {}, set()
+    splits, source_splits, seen = {}, {}, set()
     for row in rows:
         split, session = row["split"], row["session"]
         if split not in ("validation", "test") or not session or not row["part_id"]:
             raise ValueError("Every crop needs a split, session and verified label")
         if splits.setdefault(session, split) != split:
             raise ValueError("A scan session crosses the validation/test boundary")
+        for field in ("source", "sha256"):
+            key = (field, row.get(field))
+            if key[1] and source_splits.setdefault(key, split) != split:
+                raise ValueError(f"Duplicate {field} across validation and test")
         row["path"] = (path.parent / row["path"]).resolve()
         if row["path"] in seen:
             raise ValueError("Duplicate crop path")
@@ -109,9 +115,11 @@ def brickognize(rows, cache):
             if dest.exists():
                 result = json.loads(dest.read_text())
             else:
+                with Image.open(io.BytesIO(data)) as image:
+                    content_type = Image.MIME[image.format]
                 for attempt in range(4):
                     response = client.post("https://api.brickognize.com/predict/parts/",
-                                           files={"query_image": (row["path"].name, data)}, timeout=45)
+                                           files={"query_image": (row["path"].name, data, content_type)}, timeout=45)
                     if response.status_code not in (429, 503) or attempt == 3:
                         break
                     delay = response.headers.get("Retry-After", "")

@@ -2,11 +2,12 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 from transformers import Dinov2Config, Dinov2Model
 
-from scripts.photoscan.evaluate import calibrate, evaluate, read_manifest
+from scripts.photoscan.evaluate import brickognize, calibrate, evaluate, read_manifest
 from scripts.photoscan.imaging import PREPROCESS, fit_crop
 from scripts.photoscan.model import Classifier, load_bundle, predict, save_bundle
 from scripts.photoscan.prepare import PILOT, render_ids
@@ -57,6 +58,20 @@ class TestClassifier(unittest.TestCase):
                                   ["b.jpg", "one", "test", "3001"]])
             with self.assertRaisesRegex(ValueError, "crosses"):
                 read_manifest(path)
+
+    def test_brickognize_receives_crop_mime_and_caches_response(self):
+        with tempfile.TemporaryDirectory() as temp, patch("requests.Session.post") as post:
+            root = Path(temp)
+            path = root / "crop.jpg"
+            Image.new("RGB", (30, 20)).save(path)
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"items": [{"type": "part", "id": "3001", "score": .8}]}
+            rows = [dict(path=path, session="a", part_id="3001")]
+            first = brickognize(rows, root / "cache")
+            self.assertEqual(first, brickognize(rows, root / "cache"))
+            post.assert_called_once()
+            self.assertEqual(post.call_args.kwargs["files"]["query_image"],
+                             ("crop.jpg", path.read_bytes(), "image/jpeg"))
 
     def test_threshold_and_denominators(self):
         def row(truth, *candidates):
