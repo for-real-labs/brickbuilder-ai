@@ -48,9 +48,8 @@ def catalog(discount):
         # Preserve >= 25% piece margin even after the Creator discount.
         regular = max(100, int((part.unit_price * 100 / Decimal(".60")).to_integral_value(rounding=ROUND_CEILING)))
         cents = (regular * (100-discount) + 99) // 100
-        _, product, shade = part.sku.split("-")
         options.append(dict(group=group, name=name, sku=part.sku, cents=cents,
-            part_id=part_id, color=color, image=f"https://file.brickwith.com/newproducts/{shade}/{product}.png"))
+            part_id=part_id, color=color))
     return {"base_cents": 3000 * (100-discount) // 100, "accessory_shipping_cents": ACCESSORY_SHIPPING, "options": options}
 
 

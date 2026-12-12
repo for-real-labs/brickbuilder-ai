@@ -4,7 +4,7 @@ import { authenticatedApiFetch } from '../services/apiFetch';
 import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
 import { stickerSheet, type Artwork } from './design';
 
-export type Accessory = { group: string; name: string; sku: string; cents: number; part_id: string; color: number; image: string };
+export type Accessory = { group: string; name: string; sku: string; cents: number; part_id: string; color: number };
 type Catalog = { base_cents: number; accessory_shipping_cents: number; options: Accessory[] };
 const dollars = (cents: number) => (cents / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
 
