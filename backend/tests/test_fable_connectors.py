@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -65,6 +66,51 @@ def test_a_pane_is_joined_to_its_own_frame_and_refused_in_another(review, bench)
     wrong = review.review([placed("60596"), placed("60601")])  # a 1 x 2 x 2 pane in a door frame
     assert not wrong.joints and [(a, b) for a, b, _ in wrong.unseated()] == [(0, 1)]
     assert "fit" in kinds(bench.checker.check(Build([placed("60596"), placed("60601")])).errors)
+
+
+@pytest.mark.parametrize(("frame", "offset"), [("57894", (0, 4.5, -3)), ("60596", (0, 4.5, 5))])
+def test_tall_glazing_has_the_documented_seat_in_both_frames(frame, offset):
+    from fable_agent.seats import seat
+
+    assert seat(frame, "57895") == offset
+
+
+@real_parts
+@pytest.mark.parametrize("facing", ["front", "back", "left", "right"])
+def test_glazed_exit_has_a_build_order_with_its_pane_seated(bench, review, facing):
+    from fable_agent.helpers.doors import build_door
+    from fable_agent.kit import Kit
+
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    frame, pane = build_door(kit, 0, 0, 0, style="glazed", glass="Trans_Light_Blue", facing=facing)
+    assert review.review(kit.build.placements).joints == {(frame, pane)}
+    report = bench.checker.check(kit.build)
+    assert report.ok, report.to_text()
+    assert report.plan.order == (frame, pane)
+
+    misplaced = [placed("57894"), placed("57895", (0, 6.25, 0))]
+    assert not review.review(misplaced).joints
+
+
+@real_parts
+def test_pip_repairs_the_old_glazing_offset_without_moving_the_frame(bench):
+    from fable_agent.repair import BuildRepairer
+
+    frame = placed("57894", (80, -160, 650), X_ONTO_Z)
+    pane = placed("57895", (80, -153.75, 650), X_ONTO_Z)
+    build = Build([frame, pane])
+    repairer = BuildRepairer(bench.library, bench.shapes, bench.palette, bench.finder, require_material=True)
+
+    assert not bench.checker.check(build).ok
+    repaired, repairs = repairer.repair(build)
+    assert repaired.placements == [frame, replace(pane, position=(83, -155.5, 650))]
+    assert repairs.seated_glazing == 1 and bench.checker.check(repaired).ok
+
+    duplicate = replace(pane, position=(83, -155.5, 650))
+    far = replace(pane, position=(80, -142, 650))
+    for unrepairable in (Build([frame, pane, duplicate]), Build([frame, far])):
+        repaired, repairs = repairer.repair(unrepairable)
+        assert not repairs.seated_glazing and repaired.placements == unrepairable.placements
 
 
 @real_parts

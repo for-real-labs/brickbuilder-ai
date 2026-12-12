@@ -1,12 +1,13 @@
 """Mechanical fixes made to a build before it is checked.
 
-Two kinds of mistake cost a model a whole turn although fixing them takes no judgment:
+These mistakes cost a model a whole turn although fixing them takes no judgment:
 
 * a plain brick, plate or tile that runs into another part, usually because two sections of the
   script claim the same cells. The plain part is cut back to the cells that are free;
 * a part that is not stocked at all. It is replaced by the same mould under another number, or
   by a stocked part that measures the same, when there is one;
-* a part asked for in a color it is not sold in. It gets the closest color it is sold in.
+* a part asked for in a color it is not sold in. It gets the closest color it is sold in;
+* a tall glazing pane placed just off its documented frame seat.
 
 Pip can use a spare of the same mold and transparency for an overdrawn lot in a finite
 inventory. The repaired build goes through the normal checker before publication.
@@ -14,9 +15,10 @@ inventory. The repaired build goes through the normal checker before publication
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from math import dist
 
 from .catalog import PartFinder
 from .checks import OVERLAP_TOLERANCE, colliding_pairs, hash_boxes, world_boxes
@@ -24,10 +26,13 @@ from .kit import KIND_HEIGHT, Build, Kit, KitError, Placement
 from .ldraw import LDrawError, LDrawLibrary
 from .material import MaterialReview
 from .palette import Palette, nearest_color
+from .seats import seat
 from .shape import PLATE, STUD, ShapeLibrary
 from .stock import StockedParts
 
 MAX_PASSES = 3
+GLAZING_PART = "57895"
+GLAZING_REPAIR_DISTANCE = 4.0  # LDU, covers the old inset approximation
 
 
 @dataclass
@@ -38,10 +43,12 @@ class Repairs:
     inventory_swaps: Counter = field(default_factory=Counter)  # (part, requested color, spare color)
     trimmed: Counter = field(default_factory=Counter)  # module -> plain parts cut back
     removed: Counter = field(default_factory=Counter)  # module -> plain parts wholly inside another part
+    seated_glazing: int = 0
     restocked: Counter = field(default_factory=Counter)  # (part, stocked part used instead) -> parts
 
     def __bool__(self) -> bool:
-        return bool(self.recolored or self.inventory_swaps or self.trimmed or self.removed or self.restocked)
+        return bool(self.recolored or self.inventory_swaps or self.trimmed or self.removed
+                    or self.restocked or self.seated_glazing)
 
     def notes(self, color_names: dict[int, str]) -> list[str]:
         notes = []
@@ -61,6 +68,8 @@ class Repairs:
         for (part, old, new), count in sorted(self.inventory_swaps.items()):
             notes.append(f"Inventory repair: used {count} spare {part} in {color_names.get(new, new)} "
                          f"after the {color_names.get(old, old)} supply ran out.")
+        if self.seated_glazing:
+            notes.append(f"Automatic repair: seated {self.seated_glazing} tall glazing pane(s) in their frames.")
         return notes
 
 
@@ -81,6 +90,8 @@ class BuildRepairer:
         repairs = Repairs()
         build = self._restock(build, repairs)
         build = self._recolor(build, repairs)
+        if self._material is not None and build.guide is None:
+            build = self._seat_glazing(build, repairs)
         for _ in range(MAX_PASSES):
             build, changed = self._trim(build, repairs)
             if not changed:
@@ -88,6 +99,35 @@ class BuildRepairer:
         if self._limited_inventory and not build.guide:
             build = self._use_spare_colors(build, repairs)
         return build, repairs
+
+    @staticmethod
+    def _seat_glazing(build: Build, repairs: Repairs) -> Build:
+        panes = [(index, part) for index, part in enumerate(build.placements) if part.part == GLAZING_PART]
+        if not panes:
+            return build
+        seats = defaultdict(list)
+        for part in build.placements:
+            if (offset := seat(part.part, GLAZING_PART)) is not None:
+                position = tuple(origin + sum(part.matrix[3 * row + col] * offset[col] for col in range(3))
+                                 for row, origin in enumerate(part.position))
+                seats[part.module, part.matrix].append(position)
+
+        claims = defaultdict(list)
+        for index, pane in panes:
+            nearby = [position for position in seats.get((pane.module, pane.matrix), ())
+                      if dist(pane.position, position) <= GLAZING_REPAIR_DISTANCE]
+            # Include already seated panes and ambiguous matches so no repair can double-book their seats.
+            for position in nearby:
+                claims[pane.module, pane.matrix, position].append((index, pane, len(nearby)))
+
+        placements = list(build.placements)
+        for (_, _, position), occupants in claims.items():
+            if len(occupants) == 1:
+                index, pane, nearby_count = occupants[0]
+                if nearby_count == 1 and dist(pane.position, position) > 1e-6:
+                    placements[index] = replace(pane, position=position)
+                    repairs.seated_glazing += 1
+        return replace(build, placements=placements) if repairs.seated_glazing else build
 
     # ----- parts ----------------------------------------------------------
 

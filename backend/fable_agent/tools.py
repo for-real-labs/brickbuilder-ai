@@ -390,8 +390,9 @@ class Toolbox:
         session.path("report.json").write_text(json.dumps(report.to_dict(), indent=1), encoding="utf-8")
         session.meta["built"] = {"revision": revision, "ok": report.ok, "parts": report.parts,
                                  "bounds": list(report.bounds), "error": None}
-        if session.meta["settings"].get("verify_edit") and build.placements:
-            session.meta["last_edit_model_revision"] = revision
+        if build.placements and (session.meta["settings"].get("pip_recovery")
+                                 or session.meta["settings"].get("verify_edit")):
+            session.meta["last_viewable_revision"] = revision
         if report.ok:
             session.meta["clean_revision"] = revision
         session.save()
@@ -612,9 +613,9 @@ class Toolbox:
         """Archive viewable geometry and the reason physical or requested-edit verification failed."""
         session = self._session
         edit = session.meta["settings"].get("verify_edit")
-        last_model = session.meta.get("last_edit_model_revision")
-        if edit and last_model and last_model != session.meta["revision"]:
-            # The final script failed or produced no pieces. Recover the latest viewable edit.
+        last_model = session.meta.get("last_viewable_revision") or session.meta.get("last_edit_model_revision")
+        if last_model and last_model != session.meta["revision"]:
+            # The final script failed or produced no pieces. Recover the latest viewable draft.
             source = session.path(f"scripts/{last_model:03d}.py").read_text(encoding="utf-8")
             outcome = self._runner.run(source)
             if outcome.build is None:
@@ -625,7 +626,7 @@ class Toolbox:
             self._restore()
         if self._build is None or self._report is None or (self._report.ok and not (edit or unverified_design)):
             return None
-        if edit and not self._build.placements:
+        if not self._build.placements:
             return None
         target = session.path(REJECTED_DIR)
         target.mkdir(parents=True, exist_ok=True)
