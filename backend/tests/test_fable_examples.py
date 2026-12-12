@@ -115,7 +115,7 @@ ROWS = [("60000-1/model", "Red fire station with a garage door and a hose tower"
         ("7002-1/model", "Large fire brigade headquarters with three garage doors", "model", 30_000)]
 
 
-def library(tmp_path, rows=ROWS):
+def library(tmp_path, rows=ROWS, *, counts=None):
     root = tmp_path / "library"
     lines = []
     for identity, title, kind, chars in rows:
@@ -124,7 +124,7 @@ def library(tmp_path, rows=ROWS):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(f"#: title: {title}\n#: source: test\n#: author: A\n#: licence: CCAL\n{script}")
         lines.append(json.dumps({"id": identity, "title": title, "kind": kind, "set": identity.split("/")[0],
-                                 "parts": 20, "chars": len(script.strip()) + 1}))
+                                 "parts": (counts or {}).get(identity, 20), "chars": len(script.strip()) + 1}))
     (root / "index.jsonl").write_text("\n".join(lines) + "\n")
     return root
 
@@ -232,6 +232,62 @@ def test_the_shipped_library_is_searched_by_what_a_request_is_about(tmp_path):
     assert found.engine == "keywords" and found.examples
     assert sum(e.entry.chars for e in found.examples) <= PROMPT_BUDGET
     assert any("fire" in e.entry.title.lower() for e in found.examples)
+
+
+def test_pip_uses_relevant_examples_within_the_limit_without_reranking(tmp_path):
+    counts = {"60000-1/model": 300, "60000-1/station-roof": 90, "7002-1/model": 150}
+    search = FakeJev(["60000-1/model"])
+    finder = ExampleFinder(tmp_path, library=library(tmp_path, counts=counts), api_key="key",
+                           runner=search, piece_limit=90)
+
+    found = finder.find("Build a fire station under ninety-one pieces")
+
+    assert [example.entry.id for example in found.examples] == ["60000-1/station-roof"]
+    assert not search.calls and found.input_tokens == 0
+
+
+def test_pip_expands_search_when_affordable_keywords_only_match_the_size(tmp_path):
+    rows = [("cheap/model", "Small futuristic truck", "model", 200),
+            ("large/model", "Classic Italian roadster with no roof", "model", 200)]
+    search = FakeJev(["large/model", "cheap/model"])
+    finder = ExampleFinder(tmp_path, library=library(tmp_path, rows, counts={"large/model": 550}),
+                           api_key="key", runner=search, piece_limit=499)
+
+    found = finder.find("A small vintage convertible under five hundred pieces")
+
+    assert found.examples[0].entry.id == "large/model"
+    assert found.engine == "jev"
+    assert json.loads(search.calls[0][0][search.calls[0][0].index("--query") + 1])["query"] == (
+        "A small vintage convertible")
+
+
+@pytest.mark.parametrize("query, piece_limit", [
+    ("small red vintage cabriolet", None),
+    ("Can you build a small vintage convertible under 500 pieces?", 499),
+])
+def test_pip_finds_the_brickwith_vintage_car_by_its_search_terms(tmp_path, query, piece_limit):
+    finder = ExampleFinder(tmp_path, api_key="", budget=app.PIP_EXAMPLE_CHARS, piece_limit=piece_limit)
+    found = finder.find(query)
+
+    vintage = found.examples[0]
+    assert vintage.entry.id == "40448-1/brickwith" and vintage.entry.parts == 183
+    assert vintage.entry.chars == len(vintage.script) <= app.PIP_EXAMPLE_CHARS
+
+
+@real_parts
+def test_brickwith_vintage_car_passes_pip_road_assembly_and_inventory():
+    from fable_agent.kit import Kit
+    from fable_agent.sandbox import execute_script
+
+    vintage = load("40448-1/brickwith")
+    bench = Workbench.open({"max_parts": 499, "assembly_rules": True, "pip_recovery": True, "vehicle": "road"})
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    execute_script(vintage.script, kit)
+    report = bench.checker.check(kit.build)
+
+    assert report.ok and not report.warnings, report.to_text()
+    assert report.parts == vintage.entry.parts
+    assert report.plan and report.vehicle_instruction_pairs
 
 
 # ----- a build with examples ------------------------------------------------

@@ -13,6 +13,8 @@ from pathlib import Path
 import httpx
 from PIL import Image, ImageOps
 
+from src.utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit
+
 from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .authored_guide import has_routes
@@ -50,7 +52,7 @@ from .tools import THOROUGH_V2_TOOLS, TOOL_DEFINITIONS, Toolbox
 MAX_REFERENCE_BYTES = 40 * 1024 * 1024
 REFERENCE_SIDE = 1568
 PIP_NEW_BUILD_USD = 0.40
-PIP_EXAMPLE_CHARS = 6000
+PIP_EXAMPLE_CHARS = 7000
 
 
 # Ways to run a build. "thorough" is one growing conversation with free use of every tool, and
@@ -278,8 +280,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         filename = "reference.jpg" if index == 1 else f"reference-{index}.jpg"
         content.append(session.image_block(save_reference(Path(picture), session, filename)))
     budget = Budget(Decimal(str(options.budget_usd)), client.model)
-    new_pip = options.method == "lean-v2" and options.pip_recovery and not editing
+    pip = options.method == "lean-v2" and options.pip_recovery
+    new_pip = pip and not editing
     query = prompt if options.example_query is None else options.example_query
+    requested_limit = prompt_parts_limit(query) if pip and settings["examples"] else None
+    example_limit = tighter_parts_limit(requested_limit, options.max_parts) if pip else None
     # A photo-only request provides no subject words for catalogue search.
     description = ""
     photo_only = not query.strip() or query.strip().lower() == "image reference"
@@ -287,12 +292,13 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     curated = new_pip and settings["examples"] and options.model == SOL and options.inventory_csv is None
     size_request = bool(re.search(r"\b(?:pieces?|parts?|simpler|simplest|more detailed)\b", query, re.I))
     if curated:
-        original = find_vehicle(query, options.max_parts)
+        original = find_vehicle(query, example_limit)
     caption_photo = content and options.image_example_query and not editing and (settings["examples"] or photo_only)
     # A named donor supplies the chassis. The photo still guides its appearance.
     # With a size preference, compare eligible donors as before.
-    compare = curated and not requested_set(query) and (size_request or (caption_photo and original is None))
-    candidates = vehicle_candidates(query, options.max_parts) if compare else ()
+    compare = (curated and requested_limit is None and not requested_set(query) and
+               (size_request or (caption_photo and original is None)))
+    candidates = vehicle_candidates(query, example_limit) if compare else ()
     if caption_photo or candidates:
         description, selected = _describe_example_reference(
             session, budget, content, query, options, on_event, supplied_client, candidates)
@@ -303,7 +309,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     edit_vehicle = (editing and options.verify_edit and edit_source and options.validation_sections is None
                     and options.model == SOL and options.inventory_csv is None)
     if curated or edit_vehicle:
-        reduced = sian_for_reduction(query, options.max_parts, edit_source if editing else None)
+        reduced = sian_for_reduction(query, options.max_parts if editing else example_limit,
+                                     edit_source if editing else None)
     if reduced:
         original = reduced
     elif edit_vehicle:
@@ -324,7 +331,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if new_pip and options.model == SOL and options.inventory_csv is not None and settings["vehicle"] == "road":
         width = requested_width(query)
         if width is not None:
-            frame = set_chassis(bench, width, options.max_parts)
+            frame = set_chassis(bench, width, example_limit)
     if frame:
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
         session.meta["settings"]["verify_edit"] = True
@@ -333,7 +340,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.save()
     starter = None
     if new_pip and settings["examples"] and options.inventory_csv is None:
-        starter = _vehicle_start(query, options, budget, session, on_event)
+        starter = _vehicle_start(query, example_limit, options.jev_key, budget, session, on_event)
     if starter:
         script = starting_script(starter)
         session.meta["vehicle_start"] = starter.id
@@ -345,7 +352,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.save()
     elif settings["examples"] and not frame:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
-                               budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET)
+                               budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET, piece_limit=example_limit)
         _add_examples(session, budget, query, on_event, finder)
     if settings.get("pip_recovery") and edit_source:
         if has_routes(edit_source):
@@ -459,8 +466,8 @@ def _describe_example_reference(session: Session, budget: Budget, images: list[d
     return " ".join(text.split())[:240], None
 
 
-def _vehicle_start(query, options, budget, session, on_event):
-    key = options.jev_key if options.jev_key is not None else os.getenv("TYPESAFE_API_KEY")
+def _vehicle_start(query, piece_limit, jev_key, budget, session, on_event):
+    key = jev_key if jev_key is not None else os.getenv("TYPESAFE_API_KEY")
     def rerank(questions):
         text = query[:2000]
         reserve = len(text.encode()) + sum(sum(len(s.encode()) for s in q["instructions"]) + 1024 for q in questions.values())
@@ -473,7 +480,7 @@ def _vehicle_start(query, options, budget, session, on_event):
         cost = Decimal(tokens) * JEV_USD_PER_MILLION_INPUT_TOKENS / 1_000_000
         _record_search(session, budget, on_event, tokens, cost, "vehicle model search")
         return scores
-    return select_model(query, options.max_parts or 5000, vehicle_kind(query), rerank=rerank if key else None)
+    return select_model(query, piece_limit or 5000, vehicle_kind(query), rerank=rerank if key else None)
 
 
 def _add_examples(session: Session, budget: Budget, request: str, on_event: Event | None,

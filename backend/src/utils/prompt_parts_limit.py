@@ -49,12 +49,11 @@ def _number(text: str) -> int:
     return total + group
 
 
-def prompt_parts_limit(prompt: str | None) -> int | None:
-    limits = []
+def _piece_budgets(prompt: str):
     for pattern in (_BUDGET, _SUFFIX):
-        for match in pattern.finditer(prompt or ''):
-            before = (prompt or '')[:match.start()]
-            after = (prompt or '')[match.end():]
+        for match in pattern.finditer(prompt):
+            before = prompt[:match.start()]
+            after = prompt[match.end():]
             # Don't mistake a negation, minimum, per-component count, or an inventory
             # statement for a total-model budget.
             if _NEGATION.search(before) or re.match(r'\s+(?:per|each|for each|on each|in each|or more|or greater)\b', after, re.I):
@@ -67,8 +66,24 @@ def prompt_parts_limit(prompt: str | None) -> int | None:
                 count -= 1
             if not 1 <= count <= 100_000:
                 raise ValueError('The requested piece limit must allow between 1 and 100,000 pieces.')
-            limits.append(count)
-    return tighter_parts_limit(*limits)
+            yield match, count
+
+
+def prompt_parts_limit(prompt: str | None) -> int | None:
+    return min((count for _, count in _piece_budgets(prompt or '')), default=None)
+
+
+def without_piece_budgets(prompt: str) -> str:
+    """Keep budget wording out of a search for the subject."""
+    matches = sorted((match for match, _ in _piece_budgets(prompt)), key=lambda match: match.start())
+    pieces = []
+    end = 0
+    for match in matches:
+        if match.start() >= end:
+            pieces.append(prompt[end:match.start()])
+        end = max(end, match.end())
+    pieces.append(prompt[end:])
+    return ' '.join(pieces)
 
 
 def saved_parts_limit(generation: dict | None) -> int | None:

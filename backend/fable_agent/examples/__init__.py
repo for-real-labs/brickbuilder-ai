@@ -48,6 +48,11 @@ class Entry:
     chars: int  # the length of its script
     atlas: bool = False  # from the toolkit's example atlases, not an official set
     checked: bool = True  # also passes every check a Pip build must pass, apart from the catalog
+    keywords: str = ""  # additional search terms, separate from the displayed title
+
+    @property
+    def search_description(self) -> str:
+        return " ".join(filter(None, (self.title, self.keywords)))
 
 
 @dataclass(frozen=True)
@@ -97,8 +102,8 @@ def prompt_section(examples: Sequence[Example]) -> str:
     count = len(examples)
     parts = [
         f"# Example builds\n\nBelow {'is' if count == 1 else 'are'} {count} finished build"
-        f"{'' if count == 1 else 's'} found for this request, written as plain `place` calls in building order. "
-        "Each is a real LEGO set, or one section of one: a reference for how such a thing is built, what stands "
+        f"{'' if count == 1 else 's'} found for this request, written as build scripts. "
+        "Each is based on a LEGO set, a section of one, or an example model: a reference for what stands "
         "on what, how wide and tall it is, which parts shape it and how its details are attached. A whole model "
         "shows proportions and colors; a section shows how one piece of it is put together. Some use joints your "
         "report cannot verify (clips, hinges, Technic parts it has not measured, parts set at an angle): where "

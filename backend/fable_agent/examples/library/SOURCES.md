@@ -6394,6 +6394,7 @@ See `NOTICE.md` for the licences and what was changed.
 | `40441-1/40441-shorthair-cat-step-8-ldr.py` | 40441-1.mpd | Vincent Messenet [Cheenzo] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `40441-1/40441-shorthair-cat-ldr.py` | 40441-1.mpd | Vincent Messenet [Cheenzo] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 133 of 133 |
 | `40441-1/40441-tray-ldr.py` | 40441-1.mpd | Vincent Messenet [Cheenzo] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 37 of 37 |
+| `40448-1/brickwith.py` | 40448-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 183 after Brickwith adaptation |
 | `40448-1/model.py` | 40448-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 177 of 177 |
 | `40448-1/40448-step14-ldr.py` | 40448-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
 | `40448-1/40448-step15-ldr.py` | 40448-1.mpd | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 5 of 5 |
