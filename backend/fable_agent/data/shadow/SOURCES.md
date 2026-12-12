@@ -2736,7 +2736,8 @@ named in the file's `0 !HISTORY` lines. `seats.json` is derived from these files
 | `parts/57779.dat` | Philippe Hurbain |
 | `parts/57792.dat` | Roland Melkert |
 | `parts/577a.dat` | Roland Melkert |
-| `parts/57894.dat` | Roland Melkert |
+| `parts/57894.dat` | Roland Melkert, BrickBuilder contributors |
+| `parts/57895.dat` | BrickBuilder contributors |
 | `parts/57899.dat` | Roland Melkert |
 | `parts/57900.dat` | Roland Melkert |
 | `parts/57906.dat` | Roland Melkert |
@@ -2849,7 +2850,7 @@ named in the file's `0 !HISTORY` lines. `seats.json` is derived from these files
 | `parts/60592.dat` | Roland Melkert, Philippe Hurbain |
 | `parts/60593.dat` | Roland Melkert, Philippe Hurbain |
 | `parts/60594.dat` | Roland Melkert, Philippe Hurbain |
-| `parts/60596.dat` | Roland Melkert |
+| `parts/60596.dat` | Roland Melkert, BrickBuilder contributors |
 | `parts/60598.dat` | Roland Melkert |
 | `parts/60599.dat` | Roland Melkert |
 | `parts/6060.dat` | Roland Melkert |

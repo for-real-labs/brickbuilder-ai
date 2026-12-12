@@ -1199,6 +1199,28 @@ def test_new_pip_build_checks_a_local_repair_when_it_stops(tmp_path, monkeypatch
     assert workbench.checker.check(actual).plan and len(actual.placements) == 2
 
 
+def test_new_pip_build_keeps_its_unverified_draft_after_a_script_failure(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 10, 0, 0)'
+    client = FakeClient([
+        reply(tool_use("build", code=script)),
+        reply(tool_use("patch", edits=[{"old": "4, 10, 0, 0", "new": "missing_height, 10, 0, 0"}])),
+    ])
+    directory = tmp_path / "run"
+    result = start_build("Build a pedestal", directory,
+                         Options(method="lean-v2", max_steps=2, pip_recovery=True, examples=False, jev_key=""),
+                         client=client, workbench=workbench)
+
+    assert result.status == "failed" and result.published is None
+    archive = directory / result.rejected
+    report = json.loads((archive / "verification.json").read_text())
+    assert report["parts"] == 2 and not report["passed"]
+    assert report["errors"][0]["kind"] == "separate"
+    assert "Showing the last viewable model from revision 1" in report["stopped"]
+    assert (archive / "model.ldr").is_file()
+
+
 def test_validation_publishes_a_passing_patch_on_the_last_round(tmp_path):
     from fable_agent.kit import to_ldraw
 

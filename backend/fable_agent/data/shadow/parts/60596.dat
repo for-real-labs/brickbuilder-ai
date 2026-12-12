@@ -10,3 +10,4 @@
 0 !LDCAD SNAP_FGR [group=door] [genderOfs=M] [seq=2 132 2] [radius=4] [pos=-32 70 5]
 0 !LDCAD SNAP_FGR [group=door] [genderOfs=M] [seq=2 132 2] [radius=4] [pos=32 70 5]
 0 !LDCAD SNAP_GEN [group=glWnd_1x4x6] [gender=F] [bounding=box 36 66 2] [pos=0 70 4]
+0 !LDCAD SNAP_GEN [group=glWnd_57895] [gender=F] [bounding=box 36 66 2] [pos=0 70 4]
