@@ -240,7 +240,7 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
   margin-top: auto;
   padding-block: 24px;
 }
-.landing-upload-prompt { position: relative; overflow: hidden; border: 1px solid #f0d5d2; border-radius: 24px; background: #ffffffed; box-shadow: 0 6px 30px #9b302908, 0 0 0 4px #fff6f3; transition: border-color .2s, box-shadow .2s; }
+.landing-upload-prompt { position: relative; margin-bottom: 12px; overflow: hidden; border: 1px solid #f0d5d2; border-radius: 24px; background: #ffffffed; box-shadow: 0 6px 30px #9b302908, 0 0 0 4px #fff6f3; transition: border-color .2s, box-shadow .2s; }
 .landing-upload-prompt:focus-within { border-color: #ef6b60; box-shadow: 0 0 0 4px #ffe9e4; }
 .landing-upload-target { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 124px; padding: 24px 48px 16px; color: #475569; cursor: pointer; }
 .landing-upload-target:hover { color: #df443c; background: #fff9f7; }

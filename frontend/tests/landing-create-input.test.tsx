@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { LandingCreateInput } from '../src/components/LandingCreateInput';
+import landingStyles from '../src/pages/LandingPage.css?raw';
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -15,6 +16,19 @@ beforeEach(() => {
   vi.mocked(posthog.capture).mockClear();
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+it('leaves space below the upload card so its outline clears the generate controls', () => {
+  const styles = document.createElement('style');
+  styles.textContent = landingStyles;
+  document.head.append(styles);
+  try {
+    act(() => root.render(<LandingCreateInput {...props} />));
+    const card = host.querySelector('.landing-upload-prompt')!;
+    expect(getComputedStyle(card).marginBottom).toBe('12px');
+  } finally {
+    styles.remove();
+  }
+});
+
 it('expands on focus without replacing the focused input and stays expanded after blur', () => {
   act(() => root.render(<LandingCreateInput {...props} />));
   const input = host.querySelector('input')!;
