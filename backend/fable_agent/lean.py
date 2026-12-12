@@ -275,8 +275,10 @@ class LeanAgent:
         """Run and check the script, then look at it: one round shows both."""
         session, state = self._session, self._state
         code = recipes.script_with_recipes(code, session.meta.get("active_recipes", []))
+        previous_revision = session.meta["revision"]
         built = self._toolbox.call("write_script", {"code": code})
-        state["views"] = []
+        if not built.is_error or session.meta["revision"] != previous_revision:
+            state["views"] = []
         if built.is_error:
             return Outcome(built.text, failed=True)
         rendered = self._toolbox.call("render", {"views": views})

@@ -1217,8 +1217,43 @@ def test_new_pip_build_keeps_its_unverified_draft_after_a_script_failure(tmp_pat
     report = json.loads((archive / "verification.json").read_text())
     assert report["parts"] == 2 and not report["passed"]
     assert report["errors"][0]["kind"] == "separate"
-    assert "Showing the last viewable model from revision 1" in report["stopped"]
+    assert Session.load(directory).script == script
     assert (archive / "model.ldr").is_file()
+
+
+@pytest.mark.parametrize("invalid", ["place('3020', 0, 0, 0, missing_height)", "pass"])
+def test_pip_rejects_a_broken_patch_and_applies_the_next_to_the_previous_model(tmp_path, invalid):
+    script = "place('3020', 0, 0, 0, 0)"
+    addition = "\nplace('3024', 4, 1, 1, 0)"
+    result, client, session, _ = run(tmp_path, [
+        reply(tool_use("build", code=script)),
+        reply(tool_use("patch", edits=[{"old": script, "new": invalid}])),
+        reply(tool_use("patch", edits=[{"old": script, "new": script + addition}])),
+    ], options=Options(method="lean-v2", max_steps=3, pip_recovery=True, examples=False, jev_key=""))
+
+    request = client.requests[2]
+    assert "Current build script (revision 1)" in state_text(request)
+    assert "Retry against the current script" in state_text(request)
+    assert len(pictures(request)) == 3
+    assert result.status == "draft" and result.published["parts"] == 2
+    assert session.meta["revision"] == 2 and session.script == script + addition
+
+
+def test_pip_repairs_the_retained_geometry_if_the_last_patch_breaks_the_script(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    script = 'place("3020", 0, 0, 0, 0)\nplace("3024", 4, 1, 2, 0)'
+    client = FakeClient([
+        reply(tool_use("build", code=script)),
+        reply(tool_use("patch", edits=[{"old": "4, 1, 2, 0", "new": "missing_color, 1, 2, 0"}])),
+    ])
+    directory = tmp_path / "run"
+    result = start_build("Build a pedestal", directory,
+                         Options(method="lean-v2", max_steps=2, pip_recovery=True, examples=False, jev_key=""),
+                         client=client, workbench=workbench)
+    assert result.status == "draft" and result.published["parts"] == 2
+    report = json.loads((directory / result.published["path"] / "report.json").read_text())
+    assert report["ok"]
 
 
 def test_validation_publishes_a_passing_patch_on_the_last_round(tmp_path):

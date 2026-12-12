@@ -364,21 +364,29 @@ class Toolbox:
 
     def _rebuild(self, code: str) -> ToolOutput:
         session = self._session
-        revision = session.write_script(code)
+        retain_build = (session.meta["settings"].get("pip_recovery")
+                        and (session.meta.get("built") or {}).get("parts", 0) > 0)
         outcome = self._runner.run(code)
         printed = f"\nScript output:\n{outcome.output.strip()[:3000]}" if outcome.output.strip() else ""
+        retry = "The previous model is still current. Retry against the current script."
         if outcome.build is None:
-            self._build = self._report = None
-            session.meta["built"] = {"revision": revision, "ok": False, "error": outcome.error}
-            session.save()
             where = ""
             if outcome.line:
                 source = code.splitlines()
                 if 0 < outcome.line <= len(source):
                     where = f" (line {outcome.line}: {source[outcome.line - 1].strip()[:160]})"
-            return ToolOutput(f"SCRIPT FAILED{where}: {outcome.error}{printed}\nNothing was built. Fix the script.",
-                              is_error=True)
+            details = f"SCRIPT FAILED{where}: {outcome.error}{printed}"
+            if retain_build:
+                return ToolOutput(f"{details}\n{retry}", is_error=True)
+            revision = session.write_script(code)
+            self._build = self._report = None
+            session.meta["built"] = {"revision": revision, "ok": False, "error": outcome.error}
+            session.save()
+            return ToolOutput(f"{details}\nNothing was built. Fix the script.", is_error=True)
         build, report = self._checked(outcome.build)
+        if retain_build and not build.placements:
+            return ToolOutput(f"The proposed script produced no pieces.{printed}\n{retry}", is_error=True)
+        revision = session.write_script(code)
         self._save_build(revision, build, report)
         return ToolOutput(f"Revision {revision}. " + report.to_text(self._color_names()) + printed)
 
