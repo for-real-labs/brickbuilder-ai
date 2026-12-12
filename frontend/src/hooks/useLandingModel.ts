@@ -80,7 +80,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
         const active = ['queued', 'started', 'processing', 'ldr_processing', 'resizing'].includes(generation.status);
         setPending(active);
         setPendingValidation(active && Boolean(generation.validation_source_id));
-        if ((generation.status === 'failed' && !generation.is_unverified_draft) || generation.status === 'cancelled') {
+        if ((generation.status === 'failed' || generation.status === 'cancelled') && !generation.is_unverified_draft) {
           settled = true;
           polling.stop();
           setBusy(false);
@@ -89,7 +89,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
         }
         if (generation.status !== 'completed' && !generation.is_unverified_draft) return;
         let content: string | undefined;
-        if (generation.mpd_url && !generation.is_unverified_draft) {
+        if (generation.mpd_url && (!generation.is_unverified_draft || !generation.ldr_content)) {
           try {
             const response = await fetch(generation.mpd_url, { signal });
             if (response.ok) content = await response.text();

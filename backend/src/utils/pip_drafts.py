@@ -154,11 +154,12 @@ async def draft_archive(storage, row: dict) -> bytes:
     raise ValueError("Invalid validation source chain")
 
 
-async def read_draft_model(storage, row: dict) -> str | None:
+async def read_draft_model(storage, row: dict, *, expected: bool = True) -> str | None:
     """Extract display geometry from a saved draft archive."""
     try:
         archive = await draft_archive(storage, row)
         return await asyncio.to_thread(_read_model, archive)
     except Exception:
-        logger.warning("Could not read draft for %s", row["id"], exc_info=True)
+        log_missing = logger.warning if expected else logger.debug
+        log_missing("Could not read draft for %s", row["id"], exc_info=True)
         return None

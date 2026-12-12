@@ -1063,6 +1063,21 @@ it('opens an email-linked generation ahead of the saved model and other active b
   expect(container.querySelector('[data-testid="viewer"]')).toBeNull();
 });
 
+it('opens a saved failed build from an email link as a guest', async () => {
+  query.value = 'id=email-build&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('email-build'), status: 'failed', ldr_content: null, mpd_url: '/draft.mpd',
+    is_unverified_draft: true, is_shared_draft: true, orderable: false,
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('0 Draft MPD')));
+
+  await act(async () => root.render(<LandingPage />));
+
+  expect(fetch).toHaveBeenCalledWith('/draft.mpd', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
+  expect(container.textContent).toContain('Unverified build');
+});
+
 it('waits for a rendered model before acknowledging notifications and retries a failed receipt', async () => {
   viewer.markViewed.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
   const model = { generation: generation('castle'), content: 'castle mpd' };
