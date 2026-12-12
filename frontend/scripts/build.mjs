@@ -35,8 +35,7 @@
  *   RAILWAY_PREVIEW_RETRY_DELAY_MS - delay between attempts in ms (default 5000)
  */
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
-import { transformWithEsbuild } from 'vite';
+import { build as viteBuild } from 'vite';
 import { prerenderPublicPages } from './public-prerender.mjs';
 import { resolveGitHubPreviewBackend } from './github-preview.mjs';
 import {
@@ -65,15 +64,19 @@ async function runViteBuild(env) {
   try {
     await prerenderPublicPages();
     // The maintenance gate loads only the shared animation, without the app bundle.
-    const renderer = await readFile('src/utils/fallingBricks.ts', 'utf8');
-    const launch = `
-      const canvas = document.querySelector('#maintenance-bricks');
-      if (canvas && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        startFallingBricks(canvas, { christmas: true });
-      }
-    `;
-    const { code } = await transformWithEsbuild(renderer + launch, 'maintenance-bricks.ts', { minify: true });
-    await writeFile('dist/assets/maintenance-bricks.js', code);
+    await viteBuild({
+      configFile: false,
+      publicDir: false,
+      build: {
+        emptyOutDir: false,
+        lib: {
+          entry: 'src/maintenanceBricks.ts',
+          formats: ['es'],
+          fileName: () => 'assets/maintenance-bricks.js',
+        },
+        minify: 'esbuild',
+      },
+    });
   } catch (error) {
     console.error('[build] Static page build failed:', error);
     process.exit(1);
