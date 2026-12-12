@@ -53,7 +53,7 @@ export default function BillingPage() {
   const apple = account?.subscription_provider === 'apple';
   const plan = plans.find(p => p.key === (apple ? account?.apple_plan : account?.plan_key)) ?? (account?.plan_key === 'master' ? LEGACY_MASTER_PLAN : undefined);
   const maxPlan = plan?.key === 'creator' || plan?.key === 'master';
-  const labels: Record<string, string> = { viewer_reply: 'Model viewer reply', referral: 'Account referral reward', purchase: 'Credits purchased', purchase_refund: 'Purchase refunded', welcome: 'Existing credits preserved', monthly: 'Monthly credits', upgrade: 'Plan upgrade', generation: 'AI build or edit', refund: 'Build credit returned' };
+  const labels: Record<string, string> = { minifig_edit: 'Custom minifig edit', viewer_reply: 'Model viewer reply', referral: 'Account referral reward', purchase: 'Credits purchased', purchase_refund: 'Purchase refunded', welcome: 'Existing credits preserved', monthly: 'Monthly credits', upgrade: 'Plan upgrade', generation: 'AI build or edit', refund: 'Build credit returned' };
   return <div className="billing-page"><BillingHeader /><main className="billing-account-main">
     <div className="billing-account-title"><div><h1>Credits & billing</h1></div><PetAvatar state={confirmed ? 'celebrating' : 'idle'} /></div>
     {error && (enabled || account) && <div className="billing-error" role="alert">{error} <button onClick={() => { posthog.capture('billing_retry_clicked'); void refresh(); }}>Try again</button></div>}

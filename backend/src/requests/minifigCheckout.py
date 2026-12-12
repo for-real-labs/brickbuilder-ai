@@ -157,7 +157,7 @@ async def record_minifig(session, shipping, payment_intent):
         "text": f"Thank you for your order! Your blank figure and custom sticker sheet may arrive separately. Trim each sticker along its outline.\n\n{summary}\n{total}\n\nShipping to\n{address}\n\nhttps://brickbuilder.ai/dashboard?tab=orders&order={order_id}"}
     skus = "\n".join(f'{i["sku"]} × 1 ({i["name"]})' for i in items if i.get("sku"))
     owner = {"to": ["jakejohnson3700@gmail.com"], "subject": f"Fulfill custom minifig order #{order_id}",
-        "text": f"Ship one blank white minifig and print the attached sticker sheet at 2 × 2 inches. Include all face and body art.\n\n{skus}\n{summary}\n{total}\n\n{shipping['email']}\n{address}",
+        "text": f"Ship one blank solid-color minifig from https://brickbrosbrand.com/products/blank-solid-color-minifigure. Print the attached PNG with https://printify.com/app/products/400/generic-brand/kiss-cut-stickers on white 3 × 3 inch vinyl. Set the artwork width and height to exactly 2 inches. Ship selected accessory SKUs through Brickwith.\n\n{skus}\n{summary}\n{total}\n\n{shipping['email']}\n{address}",
         "attachments": [{"filename": f"minifig-{order_id}-2x2-inches.png", "content": snapshot["sheet"]}]}
     resend.api_key = os.environ["RESEND_API_KEY"]
     for role, message in (("customer", customer), ("owner", owner)):

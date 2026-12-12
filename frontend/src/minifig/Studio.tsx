@@ -345,7 +345,7 @@ export default function Studio({
               Print the PNG at 2 × 2 inches and trim each sticker along its
               outline.{' '}
               <a
-                href="https://www.stickeryou.com/pagemaker/freehand/1/1"
+                href="https://printify.com/app/products/400/generic-brand/kiss-cut-stickers"
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => track('printer_opened')}

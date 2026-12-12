@@ -45,7 +45,7 @@ export function OrderKit({ art, pendingUpload, selected, onSelect, owner }: {
   }
   return <section className="minifig-kit" aria-label="Order your minifig">
     <h2>Order your minifig</h2>
-    <p>One blank figure and your custom face and body sticker sheet. US shipping included. Trim and apply the stickers at home.</p>
+    <p>One blank figure and your custom face and body stickers. Base color varies. US shipping included. Trim and apply the stickers at home.</p>
     {Array.from(new Set(catalog.options.map(p => p.group))).map(group => <label key={group}>{group}
       <select disabled={opening} value={selected.find(p => p.group === group)?.sku || ''} onChange={e => {
         const choice = catalog.options.find(p => p.sku === e.target.value);
