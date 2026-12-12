@@ -309,7 +309,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     edit_vehicle = (editing and options.verify_edit and edit_source and options.validation_sections is None
                     and options.model == SOL and options.inventory_csv is None)
     if curated or edit_vehicle:
-        reduced = sian_for_reduction(query, options.max_parts, edit_source if editing else None)
+        reduced = sian_for_reduction(query, options.max_parts if editing else example_limit,
+                                     edit_source if editing else None)
     if reduced:
         original = reduced
     elif edit_vehicle:
@@ -330,7 +331,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if new_pip and options.model == SOL and options.inventory_csv is not None and settings["vehicle"] == "road":
         width = requested_width(query)
         if width is not None:
-            frame = set_chassis(bench, width, options.max_parts)
+            frame = set_chassis(bench, width, example_limit)
     if frame:
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
         session.meta["settings"]["verify_edit"] = True

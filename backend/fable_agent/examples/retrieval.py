@@ -45,7 +45,8 @@ TIMEOUT_SECONDS = 45
 QUERY_CHARS = 2000
 STOP_WORDS = frozenset("a an the with for of and to in on from that this is it as at by be me my i please build "
                        "make create lego model set".split())
-SIZE_WORDS = frozenset("small smaller large larger tiny compact miniature big little detailed simple".split())
+NON_SUBJECT_WORDS = frozenset("can could would you should want use using looks like "
+                              "small smaller large larger tiny compact miniature big little detailed simple".split())
 
 
 @dataclass(frozen=True)
@@ -165,7 +166,7 @@ class ExampleFinder:
     def _within_piece_limit(listed: tuple[Entry, ...], query: str, limit: int) -> list[str]:
         """Require one subject word for short requests and at least two and half for longer ones."""
         terms = set(re.findall(r"\w+", query.casefold())) - STOP_WORDS
-        subject = terms - SIZE_WORDS
+        subject = terms - NON_SUBJECT_WORDS
         if not subject:
             return []
         minimum = 1 if len(subject) == 1 else max(2, math.ceil(len(subject) / 2))

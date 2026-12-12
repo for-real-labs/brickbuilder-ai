@@ -261,10 +261,13 @@ def test_pip_expands_search_when_affordable_keywords_only_match_the_size(tmp_pat
         "A small vintage convertible")
 
 
-@pytest.mark.parametrize("piece_limit", [None, 499])
-def test_pip_finds_the_brickwith_vintage_car_by_its_search_terms(tmp_path, piece_limit):
+@pytest.mark.parametrize("query, piece_limit", [
+    ("small red vintage cabriolet", None),
+    ("Can you build a small vintage convertible under 500 pieces?", 499),
+])
+def test_pip_finds_the_brickwith_vintage_car_by_its_search_terms(tmp_path, query, piece_limit):
     finder = ExampleFinder(tmp_path, api_key="", budget=app.PIP_EXAMPLE_CHARS, piece_limit=piece_limit)
-    found = finder.find("small red vintage cabriolet")
+    found = finder.find(query)
 
     vintage = found.examples[0]
     assert vintage.entry.id == "40448-1/brickwith" and vintage.entry.parts == 183
