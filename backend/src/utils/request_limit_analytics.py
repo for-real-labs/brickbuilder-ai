@@ -6,10 +6,12 @@ from functools import lru_cache
 
 from posthog import Posthog
 
+from .generation_retry_guard import retry_guard_limit
+
 logger = logging.getLogger(__name__)
 LIMITS = {
-    'BB_GENERATION_RETRY_LIMIT': ('generation_retry_cooldown', 5, 429),
-    'BB_GENERATION_RETRY_PENDING': ('generation_retry_pending', 5, 429),
+    'BB_GENERATION_RETRY_LIMIT': ('generation_retry_cooldown', None, 429),
+    'BB_GENERATION_RETRY_PENDING': ('generation_retry_pending', None, 429),
     'BB_GUEST_CREDITS_EXHAUSTED': ('guest_lifetime_credits', 75, 403),
     'BB_GENERATION_GUEST_LIMIT': ('guest_lifetime', 3, 403),
     'BB_GENERATION_DAILY_LIMIT': ('daily', 10, 429),
@@ -52,6 +54,8 @@ def track_request_limit(error: Exception, *, user_id: str, user_type: str, endpo
         kind, value, status = limit
         if kind == 'guest_lifetime' and 'BB_GENERATION_GUEST_LIMIT:1' in str(error):
             value = 1
+        if kind in {'generation_retry_cooldown', 'generation_retry_pending'}:
+            value = retry_guard_limit(error)
         if kind == 'daily':
             value = daily_limit_value(error)
         client.capture(distinct_id=user_id, event='request_limit_hit', properties={
