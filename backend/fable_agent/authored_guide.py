@@ -44,6 +44,7 @@ class Motion:
     held: bool = False
     release: bool = False
     tyre: bool = False
+    description: str = ""
 
 
 def motion_rows(text):
@@ -68,6 +69,7 @@ def motion_rows(text):
                 raise ValueError("Invalid guide staging point")
             values.update(approach=_vector(match[1]), distance=float(match[2]))
         elif line.startswith("0 // Guide page "):
+            values["description"] = line.split(" | ", 2)[-1] if " | " in line else ""
             values["held"] = " Keep it supported through motion " in line
             values["release"] = " Release them once this connection holds the pieces together." in line
             values["tyre"] = "Stretch the tire over the rim" in line

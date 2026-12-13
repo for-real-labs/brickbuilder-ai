@@ -158,3 +158,61 @@ def test_flexible_tyre_requires_matching_free_rim_and_seated_offset(bench):
 def test_malformed_guide_directions_are_rejected(invalid):
     with pytest.raises(ValueError, match="Invalid guide"):
         read_source_build("\n".join([row(0), "0 STEP", DOWN, invalid, row(-24)]), 2)
+
+
+def test_an_edit_replays_its_recolored_bench_at_the_existing_mount(bench):
+    source = "\n".join([
+        "0 FILE main.ldr",
+        row(0, "3003.dat"),
+        "0 STEP",
+        DOWN,
+        row(-24, "bench.ldr"),
+        "0 FILE bench.ldr",
+        "0 // Guide page 1 | bench 1 | Set the red brick down.",
+        row(0),
+        "0 STEP",
+        DOWN,
+        row(-24),
+    ])
+    original = read_source_build(source, 100)
+    edited = replace(original, placements=[original.placements[0],
+                     replace(original.placements[2], color=1), original.placements[1]])
+    report = bench.checker.check(edited)
+    assert report.ok and report.plan and report.plan.source
+    assert report.plan.motions == len(original.guide.operations)
+    assert "0 FILE bench.ldr" in report.plan.source
+    assert "Install the highlighted piece." in report.plan.source
+    exported = read_source_build(report.plan.source, 100)
+    assert [part.color for part in exported.placements] == [4, 4, 1]
+    assert bench.checker.check(exported).ok
+
+
+def test_draft_recovery_restores_the_missing_bench_mount_and_keeps_an_unrelated_edit():
+    from fable_agent.guide_edits import restore_detached_bench
+
+    original = read_source_build("\n".join([
+        "0 FILE main.ldr",
+        row(0, "3003.dat"),
+        "0 STEP",
+        DOWN,
+        row(-24, "3004.dat"),
+        "0 STEP",
+        DOWN,
+        row(-48, "bench.ldr"),
+        "0 STEP",
+        DOWN,
+        row(-24, "3005.dat", x=20),
+        "0 FILE bench.ldr",
+        row(0, "3005.dat"),
+    ]), 100)
+    first, mount, bench_part, decoration = original.placements
+    edited = replace(original, placements=[first, replace(bench_part, part="3002"),
+                                           replace(decoration, color=1)])
+
+    def measure(parts):
+        return {(0, 1), (1, 2), (0, 3)} if len(parts) == 4 else {(0, 2)}
+
+    repaired = restore_detached_bench(original.guide, edited, measure)
+    assert repaired is not None
+    assert repaired.placements == [first, replace(decoration, color=1), mount, bench_part]
+    assert restore_detached_bench(original.guide, edited, lambda parts: {(0, 1)}) is None

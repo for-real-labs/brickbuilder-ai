@@ -225,7 +225,8 @@ def _requested_colors(colors: dict[int, Color], request: str) -> set[int]:
 def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference: Path | None = None,
                 on_event: Event | None = None, client: ModelClient | None = None,
                 workbench: Workbench | None = None, script: str | None = None,
-                references: list[Path] | None = None, edit_source: str | None = None) -> RunResult:
+                references: list[Path] | None = None, edit_source: str | None = None,
+                instruction_source: str | None = None) -> RunResult:
     """Create a session in ``run_dir`` and build the request.
 
     ``script`` starts from an existing model's build script, for a change made without the
@@ -359,6 +360,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             from src.utils.pip_source_model import flat_view
             session.path("source-instructions.mpd").write_text(edit_source, encoding="utf-8")
             edit_source = flat_view(edit_source)
+    if settings.get("pip_recovery") and instruction_source and not session.path("source-instructions.mpd").is_file():
+        session.path("source-instructions.mpd").write_text(instruction_source, encoding="utf-8")
     agent = _agent(options, session, client, bench, on_event, budget)
     if options.verify_edit and edit_source:
         session.path("edit-source.ldr").write_text(edit_source, encoding="utf-8")
@@ -368,16 +371,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     validation_source = bool(script and edit_source and options.validation_sections is not None)
     if validation_source:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
-        if options.pip_recovery and not session.path("source-instructions.mpd").is_file():
-            draft = bench.runner.run(script).build
-            if draft is not None:
-                repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette)
-                result = repair.repair(draft, bench.checker.check(draft), options.validation_sections)
-                if result is not None:
-                    repaired, _ = result
-                    script = draft_script(repaired)
-                    session.meta["reseated_draft_parts"] = sum(
-                        a != b for a, b in zip(draft.placements, repaired.placements))
+        if options.pip_recovery:
+            script = _prepare_validation_script(bench, options, script, instruction_source, session)
     existing = agent.load(script, vehicle_start=True) if starter else agent.load(script) if editing else None
     if frame:
         existing = agent.load(frame.script)
@@ -410,6 +405,36 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if frame and result.published:
         return replace(result, published={**result.published, "set_chassis": True})
     return result
+
+
+def _prepare_validation_script(bench, options, script, instruction_source, session):
+    if session.path("source-instructions.mpd").is_file() and not instruction_source:
+        return script
+    draft = bench.runner.run(script).build
+    if draft is None:
+        return script
+    if instruction_source:
+        from src.utils.pip_source_model import read_source_build
+        from .guide_edits import restore_detached_bench
+        from .kit import MAX_PLACEMENTS
+
+        try:
+            draft.guide = read_source_build(instruction_source, MAX_PLACEMENTS).guide
+        except ValueError:
+            # The historical guide is optional. Keep the existing draft repair path
+            # when the earlier revision has no usable instructions.
+            session.path("source-instructions.mpd").unlink(missing_ok=True)
+        if draft.guide and not options.validation_sections:
+            repaired = restore_detached_bench(draft.guide, draft, bench.checker.measured_joint_pairs)
+            if repaired is not None and bench.checker.check(repaired).ok:
+                return draft_script(repaired)
+    repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette)
+    result = repair.repair(draft, bench.checker.check(draft), options.validation_sections)
+    if result is None:
+        return script
+    repaired, _ = result
+    session.meta["reseated_draft_parts"] = sum(a != b for a, b in zip(draft.placements, repaired.placements))
+    return draft_script(repaired)
 
 
 def _describe_example_reference(session: Session, budget: Budget, images: list[dict], query: str, options: Options,
