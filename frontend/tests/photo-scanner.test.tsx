@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PhotoScannerPage from '../src/pages/PhotoScannerPage';
+import * as uploads from '../src/utils/prepareImageUpload';
 import { groupScanRegions, PhotoScannerApi, type ScanRegion, type PhotoScan } from '../src/services/photoScannerApi';
 const auth = vi.hoisted(() => ({ user: null as null | { id: string; email: string }, loading: false, isSupabaseConfigured: true, signOut: vi.fn() }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -51,4 +52,36 @@ it('explains local anonymous mode and links to the live scanner', async () => {
 it('identifies the wrong account without running a scan', async () => {
  auth.user = { id: 'other', email: 'other@example.com' }; const access = vi.spyOn(PhotoScannerApi, 'access'); await mount();
  expect(host.textContent).toContain('other@example.com'); expect(host.textContent).toContain('Switch account'); expect(access).toHaveBeenCalledOnce(); expect(host.querySelector('input[type=file]')).toBeNull();
+});
+
+it('uploads a 960 px first pass and retries from the original photo at 1600 px', async () => {
+  auth.user = { id: 'jake', email: 'jake@brickbuilder.ai' };
+  vi.spyOn(PhotoScannerApi, 'access').mockResolvedValue({ allowed: true });
+  const original = new File(['original'], 'spread.jpg', { type: 'image/jpeg' });
+  const quick = new File(['quick'], 'spread.jpg', { type: 'image/jpeg' });
+  const detailed = new File(['detail'], 'spread.jpg', { type: 'image/jpeg' });
+  const prepare = vi.spyOn(uploads, 'prepareImageUpload')
+    .mockResolvedValueOnce(quick)
+    .mockResolvedValueOnce(detailed);
+  const start = vi.spyOn(PhotoScannerApi, 'start')
+    .mockResolvedValueOnce({ ...snapshot, width: 960, height: 720 })
+    .mockResolvedValueOnce({ ...snapshot, id: 'detail', width: 1600, height: 1200 });
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:preview'); });
+  try {
+    await mount();
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Choose a photo"]')!;
+    Object.defineProperty(input, 'files', { value: [original] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(prepare).toHaveBeenNthCalledWith(1, original, expect.objectContaining({
+      maxDimension: 960, resizeDirectFormats: true,
+    }));
+    expect(start).toHaveBeenNthCalledWith(1, quick);
+    const retry = [...host.querySelectorAll('button')].find(button => button.textContent === 'Retry with more detail')!;
+    await act(async () => retry.click());
+    expect(prepare).toHaveBeenNthCalledWith(2, original, expect.objectContaining({
+      maxDimension: 1600, resizeDirectFormats: true,
+    }));
+    expect(start).toHaveBeenNthCalledWith(2, detailed);
+    expect(host.textContent).not.toContain('Retry with more detail');
+  } finally { vi.unstubAllGlobals(); }
 });
