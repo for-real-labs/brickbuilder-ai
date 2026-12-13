@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-12
 - **Agent** Pip (`pip-agent`). The retry policy is shared by BrickBuilder-funded build agents.
+- **Pull request** [#567](https://github.com/for-real-labs/brickbuilder-ai/pull/567)
 
 ## What changed
 
