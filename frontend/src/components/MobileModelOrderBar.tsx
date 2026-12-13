@@ -19,6 +19,8 @@ export function MobileModelOrderBar({ quote, loading, updating, error, onOrder, 
   const ref = useRef<HTMLDivElement>(null);
   const pricing = getOrderPricing(quote);
   const needsConversion = quote?.conversion_credits != null;
+  const status = loading ? 'Checking parts…' : needsConversion ? (pricing ? 'Estimated after conversion' : 'Price after conversion')
+    : error || !pricing ? 'Price unavailable right now' : `${quote?.total_parts.toLocaleString() ?? '—'} pieces`;
   useEffect(() => {
     if (!onHeightChange) return;
     const measure = () => onHeightChange(ref.current?.getBoundingClientRect().height ?? 0);
@@ -33,9 +35,10 @@ export function MobileModelOrderBar({ quote, loading, updating, error, onOrder, 
     <button type="button" className="model-mobile-order-dismiss" aria-label="Dismiss order banner" onClick={onDismiss}>
       <X size={18} aria-hidden="true" />
     </button>
-    <div>{pricing && pricing.memberDiscountCents > 0 && <del className="model-mobile-original">{formatOrderPrice(pricing.fullTotalCents)}</del>}<strong>{loading ? 'Pricing…' : pricing ? formatOrderPrice(pricing.totalCents) : '—'}</strong>
+    <div>{pricing && pricing.memberDiscountCents > 0 && <del className="model-mobile-original">{formatOrderPrice(pricing.fullPartSubtotalCents)}</del>}
+      <strong>{loading ? 'Pricing…' : pricing ? formatOrderPrice(pricing.partSubtotalCents) : '—'}</strong>
       {pricing && pricing.memberDiscountCents > 0 && <span className="model-mobile-member">{pricing.memberDiscountPercent}% member savings on bricks</span>}
-      <span>{loading ? 'Checking parts…' : needsConversion ? (pricing ? 'Estimated after conversion' : 'Price after conversion') : error || !pricing ? 'Price unavailable right now' : `${quote?.total_parts.toLocaleString() ?? '—'} pieces`}</span>
+      <span>{status}{pricing && !loading && !error ? ' · before shipping' : ''}</span>
       {quote?.missing_parts && <span>or<br />buy just unowned parts for {formatOrderPrice(quote.missing_parts.parts_cents)} before shipping</span>}</div>
     <button type="button" aria-label="Order this model" className="model-order-button"
       disabled={loading || updating || !!error || (!pricing && !needsConversion)} onClick={onOrder}>

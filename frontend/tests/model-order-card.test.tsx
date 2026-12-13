@@ -22,7 +22,7 @@ it('shows the kit subtotal and labels shipping separately', () => {
   expect(priceRow.children[0]?.classList.contains('model-order-total')).toBe(true);
   expect(priceRow.children[1]?.textContent).toBe('USD + shipping');
   expect(container.textContent).not.toContain('BrickBuilder Launch Discount');
-  expect(container.querySelector('.model-mobile-order strong')?.textContent).toBe('$44.77');
+  expect(container.querySelector('.model-mobile-order strong')?.textContent).toBe('$38.97');
   expect(container.textContent).toContain('Delivery dates at checkout');
   act(() => container.querySelector<HTMLButtonElement>('[aria-label="Order my kit"]')!.click());
   act(() => container.querySelector<HTMLButtonElement>('[aria-label="Order this model"]')!.click());
@@ -89,11 +89,10 @@ it('offers sizing separately from purchasing and locks it while the model update
   expect((container.querySelector('.model-resize-link') as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('shows the total piece count instead of shipping copy in the compact order bar', () => {
+it('shows the piece count and labels the pre-shipping price in the compact order bar', () => {
   act(() => root.render(<MobileModelOrderBar quote={{ ...quote, total_parts: 1234 }} loading={false} updating={false}
     error={null} onOrder={vi.fn()} onDismiss={vi.fn()} showOnDesktop />));
-  expect(container.querySelector('.model-mobile-order span')?.textContent).toBe('1,234 pieces');
-  expect(container.textContent).not.toContain('Shipping included');
+  expect(container.querySelector('.model-mobile-order span')?.textContent).toBe('1,234 pieces · before shipping');
   expect(container.querySelector('.model-mobile-order--all-screens')).not.toBeNull();
 });
 
@@ -104,16 +103,20 @@ it.each([10,20])('shows the server-quoted %s percent savings and crossed-out ful
   expect(container.querySelector('.model-order-total')?.textContent).toBe('$30.00');
   expect(container.textContent).toContain(`−$7.50 ${percent}% subscriber discount`);
   expect(container.querySelector('.model-mobile-member')?.textContent).toContain(`${percent}% member savings`);
-  expect(container.querySelector('.model-mobile-original')?.textContent).toBe('$47.50');
+  expect(container.querySelector('.model-mobile-original')?.textContent).toBe('$37.50');
+  expect(container.querySelector('.model-mobile-order strong')?.textContent).toBe('$30.00');
 });
 
 
 it('shows the missing parts subtotal on desktop and mobile', () => {
-  const personal = { ...quote, missing_parts: { owned_count: 200, missing_count: 170, parts_cents: 1234, total_cents: 2000 } };
+  const personal = { ...quote, order_pricing: orderPricing(1729, 540), total_parts: 180,
+    missing_parts: { owned_count: 16, missing_count: 164, parts_cents: 1087, total_cents: 1627 } };
   act(() => root.render(<ModelOrderCard quote={personal} loading={false} updating={false} error={null} onOrder={vi.fn()} />));
   for (const selector of ['.model-order-card', '.model-mobile-order']) {
     const lineBreak = container.querySelector(selector + ' br');
     expect(lineBreak?.previousSibling?.textContent).toBe('or');
-    expect(lineBreak?.parentElement?.textContent).toContain('buy just unowned parts for $12.34 before shipping');
+    expect(lineBreak?.parentElement?.textContent).toContain('buy just unowned parts for $10.87 before shipping');
   }
+  expect(container.querySelector('.model-order-total')?.textContent).toBe('$11.89');
+  expect(container.querySelector('.model-mobile-order strong')?.textContent).toBe('$11.89');
 });
