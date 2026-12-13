@@ -19,6 +19,9 @@ import { usePhotoScannerAccess } from "../hooks/usePhotoScannerAccess";
 import "./PhotoScannerPage.css";
 import { ScannerPartsList } from "../components/PartsListEditor";
 
+const FAST_SCAN_DIMENSION = 960;
+const DETAILED_SCAN_DIMENSION = 1600;
+
 const track = (action: string, properties: Record<string, unknown> = {}) =>
   posthog.capture(`photo_scanner_${action}`, {
     page: "/photo-scanner",
@@ -216,6 +219,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<string>();
+  const [retryPhoto, setRetryPhoto] = useState<File>();
   const [pollAttempt, setPollAttempt] = useState(0);
   const [overlay, setOverlay] = useState(true);
   const input = useRef<HTMLInputElement>(null);
@@ -281,21 +285,23 @@ function ScannerWorkspace({ owner }: { owner: string }) {
       controller.abort();
     };
   }, [scan?.id, scan?.status, pollAttempt]);
-  async function upload(file: File) {
+  async function upload(file: File, maxDimension = FAST_SCAN_DIMENSION) {
     setBusy(true);
     setError("");
     try {
       const prepared = await prepareImageUpload(file, {
-        maxDimension: 6000,
+        maxDimension,
+        resizeDirectFormats: true,
         maxBytes: 16 * 1024 * 1024,
       });
       if (!alive.current) return;
-      setPreview(URL.createObjectURL(prepared));
-      setScan(undefined);
-      setSelected(undefined);
-      track("scan_started");
+      track("scan_started", { max_dimension: maxDimension });
       const next = await PhotoScannerApi.start(prepared);
       if (!alive.current) return;
+      setPreview(URL.createObjectURL(prepared));
+      setSelected(undefined);
+      setRetryPhoto(maxDimension === FAST_SCAN_DIMENSION && prepared !== file
+        && Math.max(next.width, next.height) === FAST_SCAN_DIMENSION ? file : undefined);
       sessionStorage.setItem(key, next.id);
       setScan(next);
     } catch (e) {
@@ -367,17 +373,25 @@ function ScannerWorkspace({ owner }: { owner: string }) {
             if (file) void upload(file);
           }}
         />
-        <button
-          className="scanner-primary"
-          disabled={busy || Boolean(running)}
-          onClick={() => {
-            input.current?.click();
-            track("upload_clicked");
-          }}
-        >
-          <Upload size={16} />
-          {busy ? "Preparing photo…" : "Choose photo"}
-        </button>
+        <div className="scanner-upload-actions">
+          {retryPhoto && scan && !running && (
+            <button disabled={busy} onClick={() => {
+              track("higher_resolution_retry_clicked");
+              void upload(retryPhoto, DETAILED_SCAN_DIMENSION);
+            }}>Retry with more detail</button>
+          )}
+          <button
+            className="scanner-primary"
+            disabled={busy || Boolean(running)}
+            onClick={() => {
+              input.current?.click();
+              track("upload_clicked");
+            }}
+          >
+            <Upload size={16} />
+            {busy ? "Preparing photo…" : "Choose photo"}
+          </button>
+        </div>
       </div>
       <p className="scanner-disclosure">
         Your photo is sent to fal.ai; isolated crops are sent to

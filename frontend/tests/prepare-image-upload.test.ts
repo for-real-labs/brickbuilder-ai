@@ -56,3 +56,30 @@ it('preserves larger original phone images for scanner crops', async () => {
   Object.defineProperty(file, 'size', { value: 8 * 1024 * 1024 });
   expect(await prepareImageUpload(file, { maxBytes: 16 * 1024 * 1024, maxDimension: 6000 })).toBe(file);
 });
+
+it.each([
+  [960, 720],
+  [1600, 1200],
+])('enforces a %i px cap for a provider-native JPEG when opted in', async (maxDimension, expectedHeight) => {
+  const drawImage = vi.fn();
+  const originalURL = URL;
+  vi.stubGlobal('URL', class extends originalURL {
+    static createObjectURL = vi.fn(() => 'blob:photo');
+    static revokeObjectURL = vi.fn();
+  });
+  vi.stubGlobal('Image', class { naturalWidth = 4000; naturalHeight = 3000; decode = async () => {}; });
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue({ fillRect: vi.fn(), drawImage } as any);
+  const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob')
+    .mockImplementation(callback => callback(new Blob(['jpeg'], { type: 'image/jpeg' })));
+  try {
+    const file = new File(['original'], 'spread.jpg', { type: 'image/jpeg' });
+    const result = await prepareImageUpload(file, { maxDimension, resizeDirectFormats: true });
+    expect(result).not.toBe(file);
+    expect(drawImage).toHaveBeenCalledWith(expect.any(Image), 0, 0, maxDimension, expectedHeight);
+  } finally {
+    context.mockRestore();
+    toBlob.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

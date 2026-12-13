@@ -59,6 +59,12 @@
   border-radius: 16px;
   padding: 16px 20px;
 }
+.scanner-upload-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .scanner-toolbar strong {
   font-size: 15px;
 }
