@@ -217,7 +217,7 @@ def test_malformed_retry_dates_fall_back_to_a_safe_24_hour_message(suffix):
     assert before + timedelta(hours=24) <= reset <= before + timedelta(hours=24, seconds=2)
 
 
-def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
+def migrate_pip_retry_guard(db):
     migrate(db)
     migrations = MIGRATION.parent
     apple = (migrations / '20261024010000_apple_subscriptions.sql').read_text()
@@ -231,6 +231,9 @@ def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
     db.execute(validation.split('alter table public.generation_email_outbox')[0])
     db.execute((migrations / '20261212230000_pip_validation_per_draft.sql').read_text())
 
+
+def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
+    migrate_pip_retry_guard(db)
     uid = owner(db)
     drafts = []
     for _ in range(5):
@@ -272,3 +275,32 @@ def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
                (drafts[0],))
     # Validation failures did not extend the ordinary build cooldown.
     finish(db, generate(db, uid, 'pipModelCall'), 'completed')
+
+
+
+def test_fifteen_failures_pause_builds_except_for_explicitly_exempt_accounts(db):
+    migrate_pip_retry_guard(db)
+    db.execute((MIGRATION.parent / '20261212233000_generation_retry_limit_15.sql').read_text())
+    regular, exempt = owner(db), owner(db)
+
+    for uid in (regular, exempt):
+        for attempt in range(15):
+            finish(db, generate(db, uid, 'pipModelCall'), 'failed' if attempt % 2 else 'cancelled')
+        with pytest.raises(psycopg.errors.RaiseException, match=r'BB_GENERATION_RETRY_LIMIT:\d+:15') as error:
+            generate(db, uid, 'pipModelCall')
+        assert '15 failed or canceled attempts' in retry_guard_error(error.value).detail
+
+    db.execute('INSERT INTO generation_retry_exempt_accounts(user_id) VALUES(%s)', (exempt,))
+    reported = db.execute("SELECT count(*) n FROM generation_retry_attempts WHERE identity=%s AND failed_at IS NOT NULL",
+                          ('account:' + exempt,)).fetchone()
+    assert reported['n'] == 15
+    exempt_job = generate(db, exempt, 'pipModelCall')
+    assert wallet(db, exempt)['monthly_remaining'] == 280
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'):
+        generate(db, exempt, 'pipModelCall')
+    finish(db, exempt_job)
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_RETRY_LIMIT'):
+        generate(db, regular, 'pipModelCall')
+    for role in ('anon', 'authenticated'):
+        assert not db.execute("SELECT has_table_privilege(%s,'generation_retry_exempt_accounts','SELECT,INSERT,DELETE') p",
+                              (role,)).fetchone()['p']

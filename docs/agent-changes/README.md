@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-12 | Pip agent | [Allow 15 failed or canceled builds before the cooldown](2026-12-12-pip-agent-retry-threshold.md) |
 | 2026-12-12 | Pip agent | [Replay edited assembly guides and verify each draft once](2026-12-12-pip-agent-guide-validation-recovery.md) |
 | 2026-12-12 | Pip agent | [Find approved starters with “with less than” piece limits](2026-12-12-pip-agent-convertible-budget-phrase.md) |
 | 2026-12-12 | Pip agent | [Load the Brickwith Vintage Car as a starting model](2026-12-12-pip-agent-vintage-car-starter.md) |
