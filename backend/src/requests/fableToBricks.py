@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 from fable_agent.app import ASSISTED as EXAMPLE_METHODS
 from fable_agent.app import Options, start_build
+from fable_agent.authored_guide import has_routes
 from fable_agent.examples.vehicle_parts import pack_vehicle_parts
 from fable_agent.ldraw import default_library_dir
 from fable_agent.provider import ProviderError
@@ -144,6 +145,7 @@ class Design:
     name: str = ""
     validation_prompt: str = ""
     preserved_sections: frozenset[str] = frozenset()
+    instruction_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -291,7 +293,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: 
          key: str, on_event, examples: bool = False, example_query: str | None = None,
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
-         recipe_model_name: str = "", validation_sections: frozenset[str] | None = None) -> Built:
+         recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
+         instruction_source: str | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -327,7 +330,8 @@ def _run(prompt: str, variant: FableVariant, max_parts: int | None, references: 
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
                           pip_routing=pip_routing, recipe_model_name=recipe_model_name)
         result = start_build(prompt, root / "session", options, references=pictures, on_event=on_event,
-                             script=script, edit_source=edit_source)
+                             script=script, edit_source=edit_source,
+                             **({"instruction_source": instruction_source} if instruction_source else {}))
         if result.published is None:
             if result.status == "refused":
                 raise ValueError("Fable could not build this request.")
@@ -428,7 +432,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
-                    **({"validation_sections": design.preserved_sections} if design and design.validation_prompt else {}))
+                    **({"validation_sections": design.preserved_sections,
+                        "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))
         return built
 
     pulse = asyncio.create_task(heartbeat())
@@ -541,6 +546,22 @@ async def _require_unused_validation(source, auth_info):
         raise HTTPException(409, {"message": detail, "validation_status": status})
 
 
+async def _draft_instruction_source(source, auth_info):
+    # Older draft archives contain flat geometry. The owner's last completed
+    # revision can still provide the checked assembly path for that geometry.
+    if not owns_generation(source, auth_info) or not source.get("generation_id") or not source.get("version"):
+        return None
+    try:
+        previous = await generation_storage.get_previous_completed_generation(source)
+        if previous and previous.get("ldr_url"):
+            text = (await generation_storage.download_file_from_storage(previous["ldr_url"])).decode("utf-8")
+            if len(text) <= MAX_DRAFT_FILE_BYTES and has_routes(text):
+                return text
+    except (StorageApiError, httpx.HTTPError, OSError, ValueError):
+        logger.warning("Could not load prior instructions for draft validation", exc_info=True)
+    return None
+
+
 async def fable_to_bricks(request, auth_info, source=None, *, validate=False, http_request=None):
     owned = bool(source and owns_generation(source, auth_info))
     if validate and source is None:
@@ -589,8 +610,9 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False, ht
             script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), MAX_PARTS)
         except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, StorageApiError) as exc:
             raise HTTPException(409, "The saved draft or its verification report is unavailable.") from exc
+        instruction_source = None if has_routes(geometry) else await _draft_instruction_source(source, auth_info)
         design = Design(script, (), source_ldraw=geometry, name=(source.get("name") or "") if owned else "",
-                        validation_prompt=findings, preserved_sections=preserved)
+                        validation_prompt=findings, preserved_sections=preserved, instruction_source=instruction_source)
     elif source:
         if (source_agent in PIP_AGENTS and agent_id in PIP_AGENTS
                 and source.get("status") == "completed" and source.get("ldr_url")):

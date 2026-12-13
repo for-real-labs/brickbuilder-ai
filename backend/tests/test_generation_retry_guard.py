@@ -215,3 +215,60 @@ def test_malformed_retry_dates_fall_back_to_a_safe_24_hour_message(suffix):
     error = retry_guard_error(ValueError('BB_GENERATION_RETRY_LIMIT' + suffix))
     reset = parsedate_to_datetime(error.headers['Retry-After'])
     assert before + timedelta(hours=24) <= reset <= before + timedelta(hours=24, seconds=2)
+
+
+def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
+    migrate(db)
+    migrations = MIGRATION.parent
+    apple = (migrations / '20261024010000_apple_subscriptions.sql').read_text()
+    db.execute(apple.split('CREATE TABLE public.billing_apple_transactions')[0])
+    billing = (migrations / '20261126020000_pip_model_call.sql').read_text()
+    db.execute(billing.split('CREATE OR REPLACE FUNCTION public.billing_generation_spend')[0])
+    cost = (migrations / '20261207010000_voxel_grid_conversion.sql').read_text()
+    db.execute(cost.split('CREATE OR REPLACE FUNCTION public.billing_reserve_generation')[0])
+    db.execute('ALTER TABLE generations ADD COLUMN validation_source_id uuid')
+    validation = (migrations / '20261205210000_pip_draft_notifications_and_validation.sql').read_text()
+    db.execute(validation.split('alter table public.generation_email_outbox')[0])
+    db.execute((migrations / '20261212230000_pip_validation_per_draft.sql').read_text())
+
+    uid = owner(db)
+    drafts = []
+    for _ in range(5):
+        draft = generate(db, uid, 'pipModelCall')
+        finish(db, draft)
+        drafts.append(draft)
+
+    def verify(source):
+        gid = str(uuid4())
+        db.execute("""
+            INSERT INTO generations(id,user_id,user_type,endpoint,status,billing_livemode,
+                                    billing_policy_version,validation_source_id)
+            VALUES(%s,%s,'authenticated','pipModelCall','started',true,2,%s)
+        """, (gid, uid, source))
+        return gid
+
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_RETRY_LIMIT'):
+        generate(db, uid, 'pipModelCall')
+    db.execute('UPDATE billing_settings SET generation_budget_usd=1')
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_AI_CAPACITY'):
+        verify(drafts[0])
+    db.execute('UPDATE billing_settings SET generation_budget_usd=100000')
+
+    first = verify(drafts[0])
+    with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+        verify(drafts[0])
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'):
+        verify(drafts[1])
+    finish(db, first)
+    for draft in drafts[1:]:
+        finish(db, verify(draft))
+        with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+            verify(draft)
+    assert db.execute('SELECT count(*) n FROM generation_retry_attempts').fetchone()['n'] == 5
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_RETRY_LIMIT'):
+        generate(db, uid, 'pipModelCall')
+
+    db.execute("UPDATE generation_retry_attempts SET failed_at=now()-interval '25 hours' WHERE generation_id=%s",
+               (drafts[0],))
+    # Validation failures did not extend the ordinary build cooldown.
+    finish(db, generate(db, uid, 'pipModelCall'), 'completed')

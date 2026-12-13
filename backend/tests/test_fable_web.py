@@ -1090,12 +1090,18 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     source_id = uuid4()
     source = {"id": str(source_id), "status": "failed", "user_id": ACCOUNT["user_id"],
               "user_type": "authenticated", "model_used_3d": PIP_AGENT, "error_message": DRAFT_ERROR,
-              "endpoint": "pipModelCall", "max_parts": 50}
+              "endpoint": "pipModelCall", "max_parts": 50,
+              "generation_id": str(uuid4()), "version": 2}
     model = "0 Draft\n0 // Mast\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     (tmp_path / "model.ldr").write_text(model)
     (tmp_path / "verification.json").write_text(json.dumps({"modules": {"Mast": 1, "Deck": 2},
         "errors": [{"kind": "floating", "message": "#1 3001 at x=1 y=4 z=7 [Mast]"}]}))
     storage, upload = web_storage(monkeypatch)
+    previous_guide = ("0 FILE car.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+                      "0 STEP\n0 // Final insertion vector in LDraw axes: 0 1 0\n"
+                      "1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
+    storage.get_previous_completed_generation = AsyncMock(return_value={"ldr_url": "saved-guide"})
+    storage.download_file_from_storage = AsyncMock(return_value=previous_guide.encode())
     rows = {str(source_id): source}
     storage.get_generation = AsyncMock(side_effect=lambda key, **kwargs: rows.get(key))
     async def attempt(_, draft):
@@ -1131,6 +1137,8 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     assert fields["max_parts"] == 50 and len(jobs) == 1
     design = jobs[0][5]
     assert "x=1 y=4 z=7 [Mast]" in design.validation_prompt and design.preserved_sections == {"Deck"}
+    assert design.instruction_source == previous_guide
+    storage.get_previous_completed_generation.assert_awaited_once_with(source)
     assert "3001" in design.script and upload.await_args.kwargs["path"].startswith(result.generation_id)
     monkeypatch.setattr(model_read, "generation_storage", storage)
     view = asyncio.run(model_read.get_generation(model_read.GetGenerationRequest(generation_id=result.generation_id), ACCOUNT))

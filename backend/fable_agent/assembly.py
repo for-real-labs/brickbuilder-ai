@@ -53,6 +53,7 @@ class AssemblyReview:
         self._connectors = connectors
         self._joints = JointReview(library, shapes)
         self._review_clearance = clearance is not None
+        self._retry_order = retry_order
         self._sequence = SequencePlanner(shapes, retry_order=retry_order, clearance=clearance)
         self._wheels = WheelReview(library)
         self._vehicle = vehicle  # what the request is about (see ``vehicle.vehicle_kind``)
@@ -212,14 +213,26 @@ class AssemblyReview:
                           for issue in separate]
 
     def _plan(self, build: Build, boxes, contacts, fits, report: Report, label: Label, shafts=None, measured=None) -> None:
-        try:
-            if build.guide and measured and build.guide.matches(build.placements):
+        guide = build.guide
+        route_failure = None
+        if guide and measured:
+            if not guide.matches(build.placements) and self._retry_order:
+                from .guide_edits import revised_guide
+                guide = revised_guide(guide, build.placements)
+            if guide and guide.matches(build.placements):
                 from .guide_reach import GuideReach
                 paths = GuideReach(self._library, build.placements, measured.connectors, contacts)
-                report.plan = build.guide.replay(build, contacts, measured, paths)
-                report.notes.append(f"Supplied instructions verified: {report.plan.motions} motions in "
-                                    f"{report.plan.step_count} steps, including bench assemblies and their mounts.")
-                return
+                try:
+                    report.plan = guide.replay(build, contacts, measured, paths)
+                except NoSequence as exc:
+                    route_failure = exc
+                else:
+                    report.notes.append(f"Supplied instructions verified: {report.plan.motions} motions in "
+                                        f"{report.plan.step_count} steps, including bench assemblies and their mounts.")
+                    return
+        try:
+            if route_failure is not None and guide is build.guide:
+                raise route_failure
             stops = measured.connectors.threaded_stops(build.placements, contacts) if self._review_clearance and measured else {}
             options = {"threaded_stops": stops} if stops else {}
             report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts, **options) if shafts
@@ -237,6 +250,7 @@ class AssemblyReview:
             report.errors.append(Issue("sequence", str(exc)))
             return
         except NoSequence as exc:
+            exc = route_failure or exc
             report.plan = None
             report.unplaced = exc.remaining
             sample = "; ".join(label(index) for index in exc.remaining[:4])
