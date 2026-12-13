@@ -240,6 +240,7 @@ def test_curated_vehicle_selection():
 @pytest.mark.parametrize("query", [
     "red convertible car",
     "Can you make me a red convertible car under 500 pieces?",
+    "red convertible car with less than 500 pieces",
     "Build a Vintage Car",
     "Repaint set 40448-1 blue",
 ])
@@ -300,7 +301,11 @@ def test_curated_fittings_use_studs_on_the_registered_exports():
 
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
-def test_pip_publishes_the_approved_red_convertible_without_changing_placements(tmp_path):
+@pytest.mark.parametrize("query,limit", [
+    ("red convertible car", None),
+    ("red convertible car with less than 500 pieces", 499),
+])
+def test_pip_publishes_the_approved_red_convertible_without_changing_placements(tmp_path, query, limit):
     from fable_agent.app import Options, Workbench, start_build
     from fable_agent.examples import load
     from fable_agent.pip_routing import SOL
@@ -308,13 +313,14 @@ def test_pip_publishes_the_approved_red_convertible_without_changing_placements(
     from fable_agent.kit import Kit
     from fable_agent_support import FakeClient, FakeRenderer, reply
     from src.utils.pip_source_model import read_source_build
+    from src.utils.prompt_parts_limit import prompt_parts_limit
 
-    query = "red convertible car"
+    assert prompt_parts_limit(query) == limit
     plan = dict(reason="The approved donor already matches the brief.", colors={}, remove_sections=[], remove_ids=[], add=[])
     client = FakeClient([reply({"type": "text", "text": json.dumps(message)})
                          for message in (plan, {"confirm": True})])
     client.model = SOL
-    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=None)
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=limit)
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road"), renderer=FakeRenderer())
     result = start_build(query, tmp_path, options, client=client, workbench=bench)
 

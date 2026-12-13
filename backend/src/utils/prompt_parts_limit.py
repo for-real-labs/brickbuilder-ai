@@ -80,7 +80,8 @@ def without_piece_budgets(prompt: str) -> str:
     end = 0
     for match in matches:
         if match.start() >= end:
-            pieces.append(prompt[end:match.start()])
+            before = prompt[end:match.start()]
+            pieces.append(re.sub(r'\b(?:with|and)\s+$', '', before, flags=re.I))
         end = max(end, match.end())
     pieces.append(prompt[end:])
     return ' '.join(pieces)

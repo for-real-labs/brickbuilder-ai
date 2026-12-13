@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from src.utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit
+from src.utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit, without_piece_budgets
 from src.requests.llmToBricks import LlmToBricksRequest, _design_system_prompt, _direct_system_prompt
 from src.requests.novaToBricks import NovaToBricksRequest
 
@@ -28,6 +28,16 @@ from src.requests.novaToBricks import NovaToBricksRequest
 ])
 def test_explicit_piece_budgets(prompt, maximum):
     assert prompt_parts_limit(prompt) == maximum
+
+
+@pytest.mark.parametrize('prompt,subject', [
+    ('red convertible car with less than 500 pieces', 'red convertible car'),
+    ('red convertible car and fewer than 500 pieces', 'red convertible car'),
+    ('red convertible car with tan seats and no more than 500 pieces', 'red convertible car with tan seats'),
+    ('red convertible car with tan seats', 'red convertible car with tan seats'),
+])
+def test_search_omits_words_that_only_introduce_a_piece_budget(prompt, subject):
+    assert ' '.join(without_piece_budgets(prompt).split()) == subject
 
 
 @pytest.mark.parametrize('prompt', [
