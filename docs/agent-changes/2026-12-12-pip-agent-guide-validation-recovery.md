@@ -8,7 +8,7 @@
 
 - Pip tries the previous assembly guide after a small edit. It keeps the original bench assemblies and checks every step against the current placements.
 - Verify can use the owner's earlier completed guide for an older flat draft. When a single edited bench lost its mounting points, Verify can restore that bench and its missing hardware while preserving edits elsewhere.
-- The build cooldown allows one eligible draft validation per account in a rolling 24-hour window. A failed recovery does not extend the ordinary cooldown.
+- Verify allows one attempt per unverified draft. Each draft stays eligible during the build cooldown, and validation attempts do not count toward that cooldown.
 
 ## Why
 
@@ -20,7 +20,7 @@ Assembly replay still requires measured mounts, compatible insertion directions,
 
 ## Results
 
-A local replay of a large edited vehicle draft published a recovered model with 1,407 checked instruction steps and no model calls. One fresh run of the corresponding edit published in two Pip rounds and used $0.42 in provider calls. PostgreSQL tests covered the recovery slot, one attempt per draft, and the unchanged five-failure cooldown for ordinary builds.
+A local replay of a large edited vehicle draft published a recovered model with 1,407 checked instruction steps and no model calls. One fresh run of the corresponding edit published in two Pip rounds and used $0.42 in provider calls. PostgreSQL tests covered separate validation attempts for multiple drafts during the build cooldown, with one attempt per draft.
 
 The signed-in production Verify flow is pending rollout.
 
@@ -28,4 +28,4 @@ The signed-in production Verify flow is pending rollout.
 
 - `backend/fable_agent/guide_edits.py`
 - `backend/src/requests/fableToBricks.py`
-- `supabase/migrations/20261212230000_pip_validation_retry_slot.sql`
+- `supabase/migrations/20261212230000_pip_validation_per_draft.sql`

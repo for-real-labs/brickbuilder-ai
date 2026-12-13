@@ -217,7 +217,7 @@ def test_malformed_retry_dates_fall_back_to_a_safe_24_hour_message(suffix):
     assert before + timedelta(hours=24) <= reset <= before + timedelta(hours=24, seconds=2)
 
 
-def test_paused_account_can_verify_one_draft_without_extending_the_pause(db):
+def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
     migrate(db)
     migrations = MIGRATION.parent
     apple = (migrations / '20261024010000_apple_subscriptions.sql').read_text()
@@ -229,7 +229,7 @@ def test_paused_account_can_verify_one_draft_without_extending_the_pause(db):
     db.execute('ALTER TABLE generations ADD COLUMN validation_source_id uuid')
     validation = (migrations / '20261205210000_pip_draft_notifications_and_validation.sql').read_text()
     db.execute(validation.split('alter table public.generation_email_outbox')[0])
-    db.execute((migrations / '20261212230000_pip_validation_retry_slot.sql').read_text())
+    db.execute((migrations / '20261212230000_pip_validation_per_draft.sql').read_text())
 
     uid = owner(db)
     drafts = []
@@ -254,16 +254,21 @@ def test_paused_account_can_verify_one_draft_without_extending_the_pause(db):
         verify(drafts[0])
     db.execute('UPDATE billing_settings SET generation_budget_usd=100000')
 
-    recovery = verify(drafts[0])
-    assert db.execute('SELECT draft_recovery FROM generation_retry_attempts WHERE generation_id=%s',
-                      (recovery,)).fetchone()['draft_recovery']
+    first = verify(drafts[0])
     with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
         verify(drafts[0])
-    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_RETRY_LIMIT'):
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'):
         verify(drafts[1])
+    finish(db, first)
+    for draft in drafts[1:]:
+        finish(db, verify(draft))
+        with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+            verify(draft)
+    assert db.execute('SELECT count(*) n FROM generation_retry_attempts').fetchone()['n'] == 5
+    with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_RETRY_LIMIT'):
+        generate(db, uid, 'pipModelCall')
 
-    finish(db, recovery)
     db.execute("UPDATE generation_retry_attempts SET failed_at=now()-interval '25 hours' WHERE generation_id=%s",
                (drafts[0],))
-    # The recovery failure did not add a sixth cooldown strike.
+    # Validation failures did not extend the ordinary build cooldown.
     finish(db, generate(db, uid, 'pipModelCall'), 'completed')
