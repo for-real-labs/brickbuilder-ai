@@ -482,6 +482,12 @@ class Toolbox:
             return "", 0, ""
         issue = self._report.errors[0]
         parts = self._build.placements
+        # Use the same section as the focused patch, and count the measurements behind
+        # the bounded list of findings shown in the report.
+        if issue.kind == "floating" and issue.placements and self._report.floating_groups:
+            return issue.kind, len(self._report.floating_groups), parts[issue.placements[0]].module
+        if issue.kind == "overlap" and issue.placements and self._report.overlap_pairs:
+            return issue.kind, len(self._report.overlap_pairs), parts[issue.placements[0]].module
         modules = Counter(parts[i].module for error in self._report.errors if error.kind == issue.kind
                           for i in error.placements)
         section = modules.most_common(1)[0][0] if modules else ""
@@ -540,6 +546,31 @@ class Toolbox:
                            "and where its studs or sockets actually sit. If the same placement rule caused "
                            "other collisions in the report, fix that rule for all affected copies in this patch.")
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
+        if issue.kind == "floating" and not self._session.meta["settings"].get("pip_routing"):
+            section = parts[issue.placements[0]].module
+            groups = [(group, [i for i in group if parts[i].module == section])
+                      for group in self._report.floating_groups]
+            related = [(len(group), members[0]) for group, members in groups if members]
+            if len(related) > 1:
+                examples = "; ".join(f"#{i} {parts[i].part} at {parts[i].position} ({count} parts in group)"
+                                     for count, i in related[:6])
+                lines.extend((
+                    f"{section} has {len(related)} unattached groups. Representative origins in LDU: {examples}.",
+                    "Repair the common support in one patch. For a segmented floor, bridge the seams with "
+                    "staggered plates and seat the floor on grounded walls or columns with exposed studs. "
+                    "For repeated details, fix the shared mounting rule for every loose copy in the section.",
+                ))
+        if issue.kind == "overlap":
+            sections = {parts[i].module for i in issue.placements}
+            related = [other.message for other in self._report.errors if other is not issue and other.kind == "overlap"
+                       and other.placements and {parts[i].module for i in other.placements} <= sections]
+            if related:
+                lines.append("Other collisions in the same section: " + " | ".join(related[:3]))
+            sequence = next((other.message for other in self._report.errors if other.kind == "sequence"
+                             and any(parts[i].module in sections for i in other.placements)), None)
+            if sequence:
+                lines.append("Assembly order also fails in this section. Keep the mounting faces accessible "
+                             "as you clear the collisions. " + sequence)
         if self._connectors:
             part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
             lines.extend(filter(None, (self._connectors.seat_description(part) for part in part_ids)))
@@ -550,7 +581,10 @@ class Toolbox:
             return ""
         parts = self._build.placements
         anchors = []
+        floating = {i for group in self._report.floating_groups for i in group}
         for a, b, kind in self._report.section_contacts:
+            if a in floating or b in floating:
+                continue
             left, right = parts[a], parts[b]
             if section in (left.module, right.module):
                 anchors.append(f"{kind}: {left.part} in {left.module} at {left.position} to "

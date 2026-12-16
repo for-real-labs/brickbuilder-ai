@@ -56,6 +56,11 @@ class PipRecovery:
 
     def exhaustion(self, rounds: int) -> dict:
         kind, count, section = self.toolbox.repair_progress()
-        check = (f"{count} outstanding errors, leading issue {kind} in {section or 'the model'}."
-                 if kind else "No outstanding physical repair was reported.")
+        if kind in {"floating", "overlap"}:
+            label = "unattached groups" if kind == "floating" else "colliding pairs"
+            check = f"{count} {label}, leading issue {kind} in {section or 'the model'}."
+        elif kind:
+            check = f"{count} outstanding errors, leading issue {kind} in {section or 'the model'}."
+        else:
+            check = "No outstanding physical repair was reported."
         return {"rounds": rounds, "actions": dict(self.actions), "check": check}
