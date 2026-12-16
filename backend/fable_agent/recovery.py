@@ -11,11 +11,9 @@ class PipRecovery:
         self.stalled_section = None
         self.anchor_note = ""
 
-    def record(self, action: str, failed: bool):
+    def record(self, action: str):
         self.actions[action] += 1
         self.lookups = self.lookups + 1 if action == "look_up" else 0
-        if action == "finish" and failed:
-            self.stalled_section = ""
         if action not in {"build", "patch", "install_section"}:
             return
         kind, count, section = self.toolbox.repair_progress()
@@ -33,20 +31,26 @@ class PipRecovery:
     def pause_lookups(self) -> bool:
         return self.lookups >= 2
 
-    def guidance(self, number: int) -> list[str]:
+    def guidance(self) -> list[str]:
         lines = []
         if self.pause_lookups:
             lines.append("You have spent consecutive rounds on part searches. Use the facts you have to build "
                          "or patch a working version of the feature now, or finish if it meets the request. "
                          "Part lookup will be available again after this action.")
-        elif number >= 5 and self.stalled_section is not None:
+        if stock_issue := self.toolbox.stock_repair_issue():
+            lines.append(f"Resolve the unavailable part or color first: {stock_issue} Use any measured catalog "
+                         "facts already in this request and patch every affected copy.")
+            if not self.pause_lookups:
+                lines.append("If you need a replacement, batch the part IDs and one search for a stocked "
+                             "alternative in a single lookup.")
+        if self.stalled_section is not None:
             lines.append(f"Repeated repairs have stalled in {self.stalled_section or 'the current assembly'}. "
                          "Isolate the smallest failing section. Before removing it, record in your notes each "
                          "attachment to the retained model: both part IDs, coordinates, orientation, connector "
                          "type and insertion direction. Rebuild that section from those anchors using a different "
                          "construction. Recheck connections, collisions and assembly order, including access to "
                          "insert each piece. Keep the working remainder. Finish if the result meets the request.")
-        if number >= 5 and self.anchor_note:
+        if self.anchor_note:
             lines.append(self.anchor_note)
         return lines
 

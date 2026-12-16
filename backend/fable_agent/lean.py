@@ -138,8 +138,8 @@ class LeanAgent:
             lines += ["The current revision passed its assembly checks. Use this patch to improve the specific "
                       "visible features below. Start from this script and retain its sound construction.",
                       design_review]
-        elif self._recovery:
-            lines.extend(self._recovery.guidance(number))
+        if self._recovery and not design_review:
+            lines.extend(self._recovery.guidance())
         if self._routing:
             lines.append(self._routing.guidance(self._can_request_redesign(number)))
         comparison = []
@@ -576,7 +576,7 @@ class LeanAgent:
                             elif verdict:
                                 design_review = verdict
                 if self._recovery:
-                    self._recovery.record(call.get("name"), outcome.failed)
+                    self._recovery.record(call.get("name"))
                 self._emit("tool_result", {"name": call.get("name"), "text": outcome.text,
                                            "is_error": outcome.failed, "images": list(state["views"])})
                 if outcome.finished:

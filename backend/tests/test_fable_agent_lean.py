@@ -391,20 +391,76 @@ def test_section_rebuild_nudge_keeps_the_original_measured_attachments():
     from fable_agent.recovery import PipRecovery
 
     tools = Mock()
-    tools.repair_progress.side_effect = [("floating", 3, "roof"), ("floating", 2, "roof"),
-                                         ("floating", 2, "roof"), ("sequence", 1, "roof"), ("", 0, "")]
     tools.section_anchors.return_value = "Measured stud between the roof and wall at the corner"
+    tools.stock_repair_issue.return_value = ""
     recovery = PipRecovery(tools)
-    for _ in range(2):
-        recovery.record("patch", False)
-    assert recovery.guidance(6) == []
-    recovery.record("patch", False)
-    assert "insertion direction" in recovery.guidance(7)[0]
-    assert recovery.guidance(7)[1] == tools.section_anchors.return_value
-    recovery.record("patch", False)
-    assert recovery.guidance(8) == [tools.section_anchors.return_value]
-    recovery.record("patch", False)
-    assert recovery.guidance(9) == []
+    tools.repair_progress.return_value = ("floating", 3, "roof")
+    recovery.record("patch")
+    tools.repair_progress.return_value = ("floating", 2, "roof")
+    recovery.record("patch")
+    assert recovery.guidance() == []
+    recovery.record("finish")
+    assert recovery.guidance() == []
+    recovery.record("patch")
+    assert "insertion direction" in recovery.guidance()[0]
+    assert recovery.guidance()[1] == tools.section_anchors.return_value
+    tools.repair_progress.return_value = ("sequence", 1, "roof")
+    recovery.record("patch")
+    assert recovery.guidance() == [tools.section_anchors.return_value]
+    tools.repair_progress.return_value = ("", 0, "")
+    recovery.record("patch")
+    assert recovery.guidance() == []
+
+
+def test_pip_focuses_on_both_colliding_sections_and_changes_strategy_before_round_five(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    script = ('module("Base")\nplace("3020", 4, 0, 0, 0)\n'
+              'module("Trim")\nplace("3039", 4, 0, 0, 0)\n')
+    # A valid Python patch which changes no geometry should trigger an early rebuild hint.
+    cosmetic = reply(tool_use("patch", edits=[{"old": 'module("Trim")', "new": 'module("Trim") # unchanged'}]))
+    fixed = reply(tool_use("patch", edits=[{"old": 'place("3039", 4, 0, 0, 0)',
+                                           "new": 'place("3005", 4, 0, 1, 0)'}]))
+    finish = reply(tool_use("finish", title="Base with trim", summary="Trim fitted onto the base."))
+    client = FakeClient([reply(tool_use("build", code=script)), cosmetic, fixed, finish])
+
+    result = start_build("Build a base with trim", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True),
+                         workbench=bench(world), client=client)
+
+    assert result.status == "published"
+    assert [tool["name"] for tool in client.requests[1]["tools"]] == ["patch"]
+    assert "Clear the collision between these two pieces" in state_text(client.requests[1])
+    assert "3020 in Base at" in state_text(client.requests[1])
+    assert "3039 in Trim at" in state_text(client.requests[1])
+    assert "Repeated repairs have stalled" in state_text(client.requests[2])
+    assert "Repeated repairs have stalled" not in state_text(client.requests[3])
+
+
+def test_pip_can_research_an_unavailable_part_before_repairing_attachments(tmp_path, monkeypatch):
+    from fable_agent.checks import Issue
+
+    world = World(tmp_path / "world")
+    workbench = bench(world)
+    check = workbench.checker.check
+
+    def check_stock(build):
+        report = check(build)
+        report.errors.insert(0, Issue("palette", "The red brick is unavailable.", (0,)))
+        return report
+
+    monkeypatch.setattr(workbench.checker, "check", check_stock)
+    script = 'place("3005", 4, 0, 0, 0)\nmodule("Hanger")\nplace("3005", 4, 0, 9, 0)'
+    lookup = reply(tool_use("look_up", parts=["3005"], search="stocked red 1 x 1 brick"))
+    client = FakeClient([lookup, lookup, reply(tool_use("patch", edits=[{"old": ", 9, 0)", "new": ", 3, 0)"}]))])
+    start_build("Repair the hanger", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=3),
+                workbench=workbench, script=script, client=client)
+
+    for request in client.requests:
+        assert "Resolve the unavailable part or color first: The red brick is unavailable." in state_text(request)
+        assert "Use this round only to repair" not in state_text(request)
+    assert all(any(tool["name"] == "look_up" for tool in request["tools"]) for request in client.requests[:2])
+    assert all(tool["name"] != "look_up" for tool in client.requests[2]["tools"])
+    assert "single lookup" not in state_text(client.requests[2])
 
 
 def test_pip_oversized_part_lookup_keeps_the_first_batch(tmp_path):

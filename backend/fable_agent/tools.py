@@ -487,11 +487,25 @@ class Toolbox:
         section = modules.most_common(1)[0][0] if modules else ""
         return issue.kind, len(self._report.errors), section
 
+    def stock_repair_issue(self) -> str:
+        """Keep the specific stock problem visible even after a lookup replaces the last action's report."""
+        if self._report and self._report.errors and self._report.errors[0].kind == "palette":
+            return self._report.errors[0].message
+        return ""
+
     def _local_issue(self):
         if self._report and self._build:
             groups = [{"floating", "separate", "sequence"}]
-            if self._session.meta["settings"].get("pip_routing"):
+            settings = self._session.meta["settings"]
+            if settings.get("pip_routing"):
                 groups.append({"fit", "joint", "technic"})
+            elif settings.get("pip_recovery") and self._report.errors:
+                # Resolve unavailable parts before spending a round repairing the geometry around them.
+                leading = self._report.errors[0]
+                if leading.kind == "palette":
+                    return None
+                if leading.kind == "overlap" and leading.placements:
+                    return leading
             for kinds in groups:
                 issue = next((item for item in self._report.errors if item.kind in kinds and item.placements), None)
                 if issue:
@@ -521,6 +535,10 @@ class Toolbox:
                        "Reconnect the flagged section to the supported model. Patch the loose group or its mating support.")
         if issue.kind in {"joint", "fit", "technic"}:
             instruction = "Seat the reported joint. Check the mating parts, positions and connector axes."
+        if issue.kind == "overlap":
+            instruction = ("Clear the collision between these two pieces. Check which face supports each piece "
+                           "and where its studs or sockets actually sit. If the same placement rule caused "
+                           "other collisions in the report, fix that rule for all affected copies in this patch.")
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
         if self._connectors:
             part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
