@@ -494,6 +494,60 @@ def test_pip_sends_a_floating_group_directly_to_a_local_patch(tmp_path, load_sou
     assert "Use this round only to repair" not in state_text(clean)
 
 
+def test_pip_patches_a_shared_support_for_multiple_floating_groups_in_one_round(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    source = ('module("Base")\nplace("3020", 4, 0, 0, 0)\n'
+              'module("Loading platform")\n'
+              'for x in (0, 3): place("3024", 4, x, 7, 0)\n')
+    supports = ('module("Platform supports")\n'
+                'for x in (0, 3):\n'
+                '    place("3005", 4, x, 1, 0)\n'
+                '    place("3005", 4, x, 4, 0)\n')
+    corrected = reply(tool_use("patch", edits=[{"old": 'module("Loading platform")',
+                                               "new": supports + 'module("Loading platform")'}]))
+    client = FakeClient([corrected, reply(tool_use("finish", title="Loading platform", summary="Supported deck"))])
+
+    result = start_build("Support both platform segments", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True),
+                         workbench=bench(world), script=source, client=client)
+
+    request = state_text(client.requests[0])
+    assert "Loading platform has 2 unattached groups" in request
+    assert "Repair the common support in one patch" in request
+    assert "#1 3024 at" in request and "#2 3024 at" in request
+    assert result.status == "published" and result.steps == 2
+
+
+def test_pip_reports_the_full_floating_group_count_after_the_report_caps_examples(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    source = ('place("3020", 4, 0, 0, 0)\nmodule("Platform")\n'
+              'for x in range(12): place("3024", 4, x * 2, 7, 0)\n')
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": "missing", "new": "no effect"}]))])
+    events = []
+    start_build("Support the whole platform", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1),
+                workbench=bench(world), script=source, client=client,
+                on_event=lambda kind, data: events.append((kind, data)))
+
+    assert "Platform has 12 unattached groups" in state_text(client.requests[0])
+    limit = next(data for kind, data in events if kind == "round_limit")
+    assert limit["check"] == "12 unattached groups, leading issue floating in Platform."
+
+
+def test_pip_lists_related_collisions_in_the_next_patch(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    source = ('module("Base")\nplace("3020", 4, 0, 0, 0)\n'
+              'module("Ramp")\nfor x in (0, 2): place("3039", 4, x, 0, 0)\n')
+    patch = reply(tool_use("patch", edits=[{"old": 'place("3039", 4, x, 0, 0)',
+                                          "new": 'place("3005", 4, x, 1, 0)'}]))
+    client = FakeClient([patch, reply(tool_use("finish", title="Ramp base", summary="Cleared the base"))])
+
+    result = start_build("Clear both mounting points", tmp_path / "run",
+                         Options(method="lean-v2", pip_recovery=True),
+                         workbench=bench(world), script=source, client=client)
+    assert "Other collisions in the same section:" in state_text(client.requests[0])
+    assert result.status == "published"
+
+
 def test_piece_limit_does_not_hide_disconnected_section(tmp_path):
     world = World(tmp_path / "world")
     bench = Workbench.open({**world.settings(), "max_parts": 1}, runner=InlineRunner(world), renderer=FakeRenderer())
