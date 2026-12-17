@@ -455,7 +455,7 @@ def test_bodywork_changes_only_eligible_stocked_opaque_parts():
 
 def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp_path):
     import sqlite3
-    from scripts.build_fable_examples import records
+    from scripts.build_pip_examples import records
 
     data = tmp_path / "data"
     models = data / "models-annotated"

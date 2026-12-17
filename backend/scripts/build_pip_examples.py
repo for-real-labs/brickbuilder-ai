@@ -1,4 +1,4 @@
-"""Build the Fable example library from a local checkout of annotated set models.
+"""Build the Pip example library from a local checkout of annotated set models.
 
     python scripts/build_pip_examples.py --source /path/to/checkout [--only 50] [--jobs 8]
 
