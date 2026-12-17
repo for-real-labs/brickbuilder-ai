@@ -105,6 +105,11 @@ it('opens a previous revision beside the displayed version without switching the
   await act(async () => compare.click());
   expect(container.querySelector('[aria-label="Displayed version"]')?.textContent).toContain('newer geometry');
   expect(container.querySelector('[aria-label="Comparison version"]')?.textContent).toContain('older geometry');
+  for (const label of ['Displayed version', 'Comparison version']) {
+    const stage = container.querySelector(`[aria-label="${label}"] [data-testid="viewer"]`)?.parentElement;
+    expect(stage?.classList.contains('h-[min(45dvh,28rem)]')).toBe(true);
+    expect(stage?.classList.contains('overflow-hidden')).toBe(true);
+  }
   expect(onView).not.toHaveBeenCalled();
 });
 

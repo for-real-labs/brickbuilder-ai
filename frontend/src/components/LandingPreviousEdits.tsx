@@ -26,13 +26,15 @@ function VersionComparison({ model, selected, token }: { model: LandingModel; se
   return <div className="grid grid-cols-2 gap-2 p-3 sm:gap-4 sm:p-5">
     <section className="min-w-0" aria-label="Displayed version">
       <h3 className="pb-1 text-sm font-semibold">Version {model.generation.version ?? 1}</h3>
-      <ThreeLDRViewer modelContent={model.content} autoRotate={false} presentation="model" showModelControls={false}
-        className="h-[min(45dvh,28rem)] min-h-32 rounded-lg bg-white" />
+      <div className="h-[min(45dvh,28rem)] min-h-32 overflow-hidden rounded-lg bg-white">
+        <ThreeLDRViewer modelContent={model.content} autoRotate={false} presentation="model" showModelControls={false} />
+      </div>
     </section>
     <section className="min-w-0" aria-label="Comparison version">
       <h3 className="pb-1 text-sm font-semibold">{selected.is_fork_source ? 'Original model' : `Version ${selected.version}`}</h3>
-      {content ? <ThreeLDRViewer modelContent={content} autoRotate={false} presentation="model" showModelControls={false}
-        className="h-[min(45dvh,28rem)] min-h-32 rounded-lg bg-white" />
+      {content ? <div className="h-[min(45dvh,28rem)] min-h-32 overflow-hidden rounded-lg bg-white">
+        <ThreeLDRViewer modelContent={content} autoRotate={false} presentation="model" showModelControls={false} />
+      </div>
         : <p className="text-sm text-slate-700" role={error ? 'alert' : 'status'}>{error ? 'This version could not be loaded.' : 'Loading version…'}</p>}
     </section>
   </div>;
