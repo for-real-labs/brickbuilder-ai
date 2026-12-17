@@ -25,5 +25,5 @@ A signed-in hosted build and paid Fable variants were not exercised.
 
 ## Where it lives
 
-- [Fable web entry point](../../backend/src/requests/fableToBricks.py)
-- [Model checks](../../backend/fable_agent/checks.py)
+- [Fable web entry point](../../backend/src/requests/pipToBricks.py)
+- [Model checks](../../backend/pip_agent/checks.py)

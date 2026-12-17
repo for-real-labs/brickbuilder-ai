@@ -20,4 +20,4 @@ The final normal localhost API run used a 933-piece inventory. Its exported car 
 
 The existing Pip agent ID is retained. Full-vehicle example selection still applies to the usual unrestricted builds. This change was exercised with local Sol requests and the real parts library. Physical assembly and a production rollout were outside this local verification.
 
-Implementation is in `backend/fable_agent/set_vehicle.py`, `stud_stack.py`, `kit.py`, `app.py`, and `lean.py`. The HTTP worker selects the local title in `backend/src/requests/fableToBricks.py`.
+Implementation is in `backend/pip_agent/set_vehicle.py`, `stud_stack.py`, `kit.py`, `app.py`, and `lean.py`. The HTTP worker selects the local title in `backend/src/requests/pipToBricks.py`.

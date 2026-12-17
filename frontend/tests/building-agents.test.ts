@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel, isBuildingAgent } from '../src/utils/buildingAgents';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 
 describe('building agents', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -30,60 +30,60 @@ describe('building agents', () => {
     expect(isBuildingAgent('constructor')).toBe(false);
   });
 
-  it('offers only agents the backend lists and this app knows, using Pip if the list is unavailable', async () => {
+  it('offers Pip even when a server returns retired agents', async () => {
     const reply = (body: unknown, ok = true) => vi.stubGlobal('fetch', vi.fn(async () => ({
       ok, status: ok ? 200 : 500, json: async () => body, headers: new Headers(),
     })));
     const signal = new AbortController().signal;
 
     reply({ agents: ['nova', 'astrology', 'fable-gpt-6.1-sol', 'agent-from-the-future', 42] });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['nova', 'astrology', 'fable-gpt-6.1-sol'], models: {}, examples: [] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(String(url)).toContain('/generation-settings/building-agents');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
 
     reply({ agents: ['fable-gpt-6.2-sol'] });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['fable-gpt-6.2-sol'], models: {}, examples: [] });
-    await NovaToBricksApiService.buildingAgents(undefined, signal);
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
+    await PipAgentApiService.buildingAgents(undefined, signal);
     expect(new Headers(vi.mocked(fetch).mock.lastCall?.[1]?.headers).has('Authorization')).toBe(false);
     reply({ agents: 'nova' });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
     reply({}, false);
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
     // Models are kept only for listed agents, and only models this app knows.
     reply({ agents: ['nova', 'pip-agent'], models: {
       'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-5', 'model-from-the-future'], 'fable-gpt-6.1-sol': ['gpt-6.2-sol'],
     } });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({
-      agents: ['nova', 'pip-agent'], models: { 'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-5'] }, examples: [] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({
+      agents: ['pip-agent'], models: { 'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-5'] }, examples: [] });
     reply({ agents: ['pip-agent'], models: 'all' });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({ agents: ['pip-agent'], models: {}, examples: [] });
     // Example builds are offered only for listed agents this app knows.
     reply({ agents: ['nova', 'pip-agent'], examples: ['pip-agent', 'fable-gpt-6.1-sol', 'agent-from-the-future', 7] });
-    expect(await NovaToBricksApiService.buildingAgents('token', signal)).toEqual({
-      agents: ['nova', 'pip-agent'], models: {}, examples: ['pip-agent'] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({
+      agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
     reply({ agents: ['nova', 'pip-agent'], examples: 'all' });
-    expect((await NovaToBricksApiService.buildingAgents('token', signal)).examples).toEqual([]);
+    expect((await PipAgentApiService.buildingAgents('token', signal)).examples).toEqual([]);
   });
 
   it('sends the examples setting only when it is on', async () => {
     const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g', message: 'ok' }), headers: new Headers() }));
     vi.stubGlobal('fetch', sent);
     const request = { model: 'claude-opus-5-5', authMode: 'api_key' as const, prompt: 'A red boat', buildingAgent: 'pip-agent' as const };
-    await NovaToBricksApiService.generate({ ...request, useExamples: true }, 'token');
-    await NovaToBricksApiService.generate(request, 'token');
+    await PipAgentApiService.generate({ ...request, useExamples: true }, 'token');
+    await PipAgentApiService.generate(request, 'token');
     const bodies = sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
     expect(sent.mock.calls.map(call => (call as unknown as [string])[0])).toEqual([expect.stringMatching(/\/pipModelCall$/), expect.stringMatching(/\/pipModelCall$/)]);
     expect(bodies[0].use_examples).toBe(true);
     expect('use_examples' in bodies[1]).toBe(false);
   });
-  it('sends Pip for edits without a selection and preserves an explicit Nova selection', async () => {
+  it('sends Pip for edits even when a saved build identifies a retired agent', async () => {
     const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g' }), headers: new Headers() }));
     vi.stubGlobal('fetch', sent);
-    await NovaToBricksApiService.edit('old-build', 'Add a brick');
-    await NovaToBricksApiService.generate({ prompt: 'Build a tower', model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'nova' });
+    await PipAgentApiService.edit('old-build', 'Add a brick');
+    await PipAgentApiService.generate({ prompt: 'Build a tower', model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'nova' });
     expect(sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)).building_agent))
-      .toEqual(['pip-agent', 'nova']);
+      .toEqual(['pip-agent', 'pip-agent']);
   });
 
 });

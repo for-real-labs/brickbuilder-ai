@@ -8,7 +8,6 @@ import { GetUserGenerationsApiService } from '../src/services/getUserGenerations
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
@@ -21,10 +20,7 @@ let activity: ReturnType<typeof useGenerationActivity>;
 const open = vi.fn();
 function Harness({ owner = 'user', enabled = true }: { owner?: string; enabled?: boolean }) {
   activity = useGenerationActivity(owner, owner === 'user' ? 'token' : undefined, enabled);
-  return <GenerationActivityList {...activity} onOpen={open} onDismiss={activity.dismissGeneration} onResumed={(sourceId, newId) => {
-    const row = activity.generations.find(row => row.id === sourceId);
-    if (row) activity.trackGeneration({ ...row, id: newId, status: 'started', errorMessage: undefined }, sourceId);
-  }} onCancelled={id => {
+  return <GenerationActivityList {...activity} onOpen={open} onDismiss={activity.dismissGeneration} onCancelled={id => {
     const row = activity.generations.find(row => row.id === id);
     if (row) activity.trackGeneration({ ...row, status: 'cancelled' });
   }} />;
@@ -283,22 +279,6 @@ it('uses the saved title in preview cards when a processing job completes', asyn
   expect(activity.generations[0].prompt).toContain('standing on a lawn');
 });
 
-it('recovers a cancelled Nova build and resumes the saved session without keeping a duplicate card', async () => {
-  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-  vi.mocked(GetUserGenerationsApiService.getResumableNovaGenerations).mockResolvedValue([
-    { ...job('cottage'), endpoint: 'novaToBricks', status: 'cancelled' },
-  ] as never);
-  const resume = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'continued' } as never);
-  await act(async () => root.render(<Harness />));
-  expect(container.textContent).toContain('Generation cancelled');
-  const button = [...container.querySelectorAll('button')].find(b => b.textContent === 'Resume build')!;
-  await act(async () => button.click());
-  expect(resume).toHaveBeenCalledWith('cottage', expect.stringContaining('saved conversation and workspace'),
-    undefined, undefined, expect.objectContaining({ buildingAgent: 'nova' }));
-  expect(activity.generations.map(row => row.id)).toEqual(['continued']);
-  expect(activity.generations[0].status).toBe('started');
-});
-
 it('keeps resumable Nova failures in the owner cache when leaving and returning', async () => {
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   await act(async () => root.render(<Harness />));
@@ -314,7 +294,7 @@ it('hides failed cards and the empty landing section, including restored Nova fa
   await act(async () => root.render(<GenerationActivityList generations={[
     { ...job('failed-nova'), status: 'failed', endpoint: 'novaToBricks',
       errorMessage: 'Nova session or artifact is unavailable. Check the runtime data volume.' },
-  ]} error={null} onOpen={open} onResumed={vi.fn()} />));
+  ]} error={null} onOpen={open} />));
   expect(container.querySelector('section')).toBeNull();
 });
 

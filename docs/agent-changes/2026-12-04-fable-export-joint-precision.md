@@ -17,4 +17,4 @@ Rounding a shaft and a matching bore to four decimal places could move their axe
 A regression test round-trips a rotated placement through the shared writer. The bridge replay documents the effect on a full model. Agent IDs and existing files retain their existing meaning. The paid replays used Pip.
 
 - [Pip bridge replay results](2026-12-04-pip-agent-fitted-edit-replays.md)
-- [Shared LDraw writer](../../backend/fable_agent/kit.py)
+- [Shared LDraw writer](../../backend/pip_agent/kit.py)

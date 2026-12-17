@@ -2,7 +2,7 @@ import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { CheckCircle2, Package } from "lucide-react";
-import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
+import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
 import { SEO } from "../components/SEO";
 import { SiteFooter } from "../components/SiteFooter";
 

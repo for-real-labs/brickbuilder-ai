@@ -28,5 +28,5 @@ The measurements cover digital geometry. Autonomous recipe selection, production
 
 ## Where it lives
 
-- [Hanger fitting recipe](../../backend/fable_agent/recipes/pinned_hanger.py)
-- [Required joint checks](../../backend/fable_agent/checks.py)
+- [Hanger fitting recipe](../../backend/pip_agent/recipes/pinned_hanger.py)
+- [Required joint checks](../../backend/pip_agent/checks.py)

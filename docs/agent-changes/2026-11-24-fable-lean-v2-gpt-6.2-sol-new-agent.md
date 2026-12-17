@@ -61,9 +61,9 @@ Single runs show cost and character, not an average.
 
 ## Where it lives
 
-- `backend/fable_agent/trees.py`: the tree builder.
-- `backend/fable_agent/repair.py`: the repair.
-- `backend/fable_agent/prompts.py`: `ASSISTED`, the text both v2 prompts add.
-- `backend/fable_agent/app.py`: the `lean-v2` method.
+- `backend/pip_agent/trees.py`: the tree builder.
+- `backend/pip_agent/repair.py`: the repair.
+- `backend/pip_agent/prompts.py`: `ASSISTED`, the text both v2 prompts add.
+- `backend/pip_agent/app.py`: the `lean-v2` method.
 - `backend/src/utils/building_agents.py`: the option.
-- [docs/fable-agent.md](../fable-agent.md): the methods in full.
+- [docs/pip-agent.md](../pip-agent.md): the methods in full.

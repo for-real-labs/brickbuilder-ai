@@ -39,4 +39,4 @@ Clearance is checked for the supported insertion paths. Hand access, load-bearin
 
 ## Where it lives
 
-[Assembly review](../../backend/fable_agent/assembly.py), [instruction planner](../../backend/fable_agent/sequence.py), [Technic review](../../backend/fable_agent/toolkit/technic_review.py), [CI workflow](../../.github/workflows/test.yml).
+[Assembly review](../../backend/pip_agent/assembly.py), [instruction planner](../../backend/pip_agent/sequence.py), [Technic review](../../backend/pip_agent/toolkit/technic_review.py), [CI workflow](../../.github/workflows/test.yml).

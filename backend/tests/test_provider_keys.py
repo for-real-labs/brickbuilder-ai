@@ -143,29 +143,6 @@ def test_personal_key_routes_never_return_ciphertext_or_accept_owner_from_body(s
     assert client.delete('/provider-keys/openai').json()['providers'] == []
 
 
-def test_nova_uses_personal_key_and_preserves_shared_search(monkeypatch):
-    from src.utils.nova_service import NovaService
-    monkeypatch.setenv('OPENAI_API_KEY', 'server-openai')
-    monkeypatch.setenv('TYPESAFE_API_KEY', 'shared-jev')
-    calls = []
-    async def respond(method,path,**kwargs):
-        calls.append((method,path,kwargs))
-        if path == 'api/llm-models' and method == 'GET': return {'models': []}
-        if path == 'api/environment' and method == 'GET': return {'variables': [{'name':'TYPESAFE_API_KEY','value':''}]}
-        return {'id':'a'*32}
-    service = NovaService(client=SimpleNamespace(aclose=AsyncMock()), api_key='sk-personal')
-    service.request = respond
-    async def run():
-        async with service:
-            await service.configure_model('gpt-5.5','openai','api_key')
-    asyncio.run(run())
-    assert calls[-1][2]['json']['litellm_params']['api_key'] == ''
-    model = next(c[2]['json'] for c in calls if c[0] == 'POST')
-    assert model['litellm_params']['api_key'] == 'sk-personal'
-    assert 'sk-personal' not in model['model_name']
-    env = next(c[2]['json'] for c in calls if c[1] == 'api/environment' and c[0] == 'PUT')
-    assert env['variables'][0]['value'] == 'shared-jev'
-
 def test_subscription_required_to_save_and_use_key(store, monkeypatch):
     monkeypatch.setattr(keys.billing, 'public_wallet', lambda row: {'has_subscription': False})
     with pytest.raises(HTTPException) as error:

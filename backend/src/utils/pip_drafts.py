@@ -14,6 +14,7 @@ from .database import execute_query
 DRAFT_ARCHIVE = "nova-draft.zip"
 DRAFT_MODEL = "model.ldr"
 MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
+# Persisted discriminator used by existing Supabase migrations.
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
                "Download the unverified draft and its failed checks.")
 

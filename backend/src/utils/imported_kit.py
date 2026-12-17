@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from fable_agent.ldraw import default_library_dir
+from pip_agent.ldraw import default_library_dir
 
 from .ldraw_upload import MAX_PLACEMENTS
 from .parts_catalog import PartsUnavailable, normalize_part_id

@@ -28,4 +28,4 @@ The catalog is a dated supplier snapshot. Stock can change after publication.
 
 ## Where it lives
 
-See `backend/scripts/refresh_brickwith_catalog.py`, `backend/src/requests/fableToBricks.py`, `backend/src/utils/supplier_catalog.py` and `frontend/src/utils/modelExport.ts`.
+See `backend/scripts/refresh_brickwith_catalog.py`, `backend/src/requests/pipToBricks.py`, `backend/src/utils/supplier_catalog.py` and `frontend/src/utils/modelExport.ts`.

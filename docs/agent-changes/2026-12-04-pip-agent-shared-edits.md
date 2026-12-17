@@ -24,4 +24,4 @@ The agent ID, routing and cache settings are unchanged. Production edit cost and
 
 ## Where it lives
 
-The [Pip edit loader](../../backend/src/requests/fableToBricks.py) selects the saved construction. The [geometry importer](../../backend/src/utils/pip_source_model.py) reads named groups when a script is unavailable.
+The [Pip edit loader](../../backend/src/requests/pipToBricks.py) selects the saved construction. The [geometry importer](../../backend/src/utils/pip_source_model.py) reads named groups when a script is unavailable.

@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from ..astrology.session import open_client
+from ..utils.openai_client import open_client
 from ..utils import billing
 from ..utils.auth import get_optional_identity
 from ..utils.database import execute_query

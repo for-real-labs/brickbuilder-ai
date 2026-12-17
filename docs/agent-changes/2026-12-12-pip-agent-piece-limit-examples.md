@@ -24,4 +24,4 @@ Physical construction and a paid production build were outside this check.
 
 ## Where it lives
 
-[Example script](../../backend/fable_agent/examples/library/40448-1/brickwith.py) · [Retrieval](../../backend/fable_agent/examples/retrieval.py) · [Tests](../../backend/tests/test_fable_examples.py)
+[Example script](../../backend/pip_agent/examples/library/40448-1/brickwith.py) · [Retrieval](../../backend/pip_agent/examples/retrieval.py) · [Tests](../../backend/tests/test_pip_examples.py)

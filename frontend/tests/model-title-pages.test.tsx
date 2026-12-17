@@ -13,7 +13,7 @@ import GeneratedModel from '../src/pages/GeneratedModel';
 import OrderKit from '../src/pages/OrderKit';
 import { GenerationCard } from '../src/pages/UserDashboard';
 import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GetGenerationsByImageApiService } from '../src/services/getGenerationsByImageApi';
 import { getGeneratedModelPath } from '../src/utils/generationRoutes';
 import posthog from 'posthog-js';
@@ -75,7 +75,7 @@ it.each(['owner', 'other'])('renders the saved title on the model page and gates
 it('downloads the editable agent source archive for a completed Nova model and cleans up the temporary URL', async () => {
   vi.mocked(GetGenerationApiService.getGeneration).mockResolvedValue({ generation_id: 'g', endpoint: 'novaToBricks', status: 'completed', name: 'Spaceport', prompt: 'spaceport', ldr_content: 'ldr' } as never);
   const archive = new Blob(['zip'], { type: 'application/zip' });
-  const download = vi.spyOn(NovaToBricksApiService, 'downloadSource').mockResolvedValue(archive);
+  const download = vi.spyOn(PipAgentApiService, 'downloadSource').mockResolvedValue(archive);
   const create = vi.fn().mockReturnValue('blob:archive');
   const revoke = vi.fn();
   vi.stubGlobal('URL', class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
@@ -94,7 +94,7 @@ it('downloads the editable agent source archive for a completed Nova model and c
 
 it('shows an owner permission error when the agent source cannot be downloaded', async () => {
   vi.mocked(GetGenerationApiService.getGeneration).mockResolvedValue({ generation_id: 'g', endpoint: 'novaToBricks', status: 'completed', name: 'Spaceport', prompt: 'spaceport', ldr_content: 'ldr' } as never);
-  vi.spyOn(NovaToBricksApiService, 'downloadSource').mockRejectedValue(new Error('Only the owner can download this agent source.'));
+  vi.spyOn(PipAgentApiService, 'downloadSource').mockRejectedValue(new Error('Only the owner can download this agent source.'));
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=g&exact=1']}><GeneratedModel /></MemoryRouter>));
   act(() => container.querySelector<HTMLButtonElement>('[aria-label="Export model"]')!.click());
   await act(async () => Array.from(container.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Download agent source')!.click());
@@ -300,7 +300,7 @@ it('continues Nova AI edits while keeping the completed model, instructions, and
   let finish!: (value: never) => void;
   const polling = new Promise<never>(resolve => { finish = resolve; });
   vi.spyOn(GetGenerationApiService, 'pollUntilComplete').mockReturnValue(polling);
-  const novaEdit = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'edit', message: 'Started' });
+  const novaEdit = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edit', message: 'Started' });
   const llm = vi.spyOn(LlmToBricksApiService, 'generate');
   vi.spyOn(LlmToBricksApiService, 'watchOutput').mockImplementation(async (_id, output) => {
     output({ text: 'Nova is refining the roof', status: 'processing' });
@@ -606,7 +606,7 @@ it('opens the last completed model when returning to a failed edit', async () =>
   expect(container.textContent).toContain('Your saved model is intact; try your edit again.');
   expect(container.textContent).not.toContain('Failed to Load Model');
   expect((container.querySelector('#voxel-edit-prompt') as HTMLTextAreaElement).disabled).toBe(false);
-  const edit = vi.spyOn(NovaToBricksApiService, 'edit').mockRejectedValue(new Error('Test request stopped'));
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockRejectedValue(new Error('Test request stopped'));
   act(() => {
     const input = container.querySelector('#voxel-edit-prompt')!;
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Try a taller roof');
@@ -719,7 +719,7 @@ it('loads the saved edit example from the generated model response', async () =>
 it('opens uploaded LDraw geometry for Nova editing while blocking both order controls', async () => {
   vi.mocked(GetGenerationApiService.getGeneration).mockResolvedValue({ generation_id: 'g', endpoint: 'uploadLdraw', orderable: false,
     status: 'completed', name: 'Imported castle', ldr_content: 'ldr' } as never);
-  const edit = vi.spyOn(NovaToBricksApiService, 'edit').mockRejectedValue(new Error('Test edit request'));
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockRejectedValue(new Error('Test edit request'));
   const basic = vi.spyOn(LlmToBricksApiService, 'generate');
   await act(async () => root.render(<MemoryRouter initialEntries={['/generated-model?id=g&exact=1']}><GeneratedModel /></MemoryRouter>));
   expect(container.querySelector('h1')?.textContent).toBe('Imported castle');

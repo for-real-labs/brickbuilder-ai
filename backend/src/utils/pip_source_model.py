@@ -3,10 +3,10 @@ import re
 from dataclasses import replace
 
 import numpy as np
-from fable_agent.authored_guide import AuthoredGuide, Operation, has_routes, motion_rows
-from fable_agent.examples.importer import MAX_FILE_BYTES, read_file
-from fable_agent.kit import Build, Placement
-from fable_agent.sandbox import MAX_SCRIPT_BYTES
+from pip_agent.authored_guide import AuthoredGuide, Operation, has_routes, motion_rows
+from pip_agent.examples.importer import MAX_FILE_BYTES, read_file
+from pip_agent.kit import Build, Placement
+from pip_agent.sandbox import MAX_SCRIPT_BYTES
 
 from .ldraw_upload import MAX_UPLOAD_BYTES, normalize_ldraw_upload
 from .parts_catalog import normalize_part_id
@@ -123,7 +123,7 @@ def flat_view(text: str) -> str:
     """Existing image and edit-comparison consumers read physical world-space rows."""
     if not has_routes(text):
         return text
-    from fable_agent.kit import MAX_PLACEMENTS
+    from pip_agent.kit import MAX_PLACEMENTS
     build = read_source_build(text, MAX_PLACEMENTS)
     return "\n".join(
         "1 {} {} {}.dat".format(p.color, " ".join(format(v, ".12g") for v in (*p.position, *p.matrix)), p.part)

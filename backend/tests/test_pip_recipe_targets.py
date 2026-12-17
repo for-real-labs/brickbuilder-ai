@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from fable_agent import recipes
-from fable_agent.app import Workbench
-from fable_agent.ldraw import default_library_dir
+from pip_agent import recipes
+from pip_agent.app import Workbench
+from pip_agent.ldraw import default_library_dir
 from src.utils.pip_source_model import import_source
 
 

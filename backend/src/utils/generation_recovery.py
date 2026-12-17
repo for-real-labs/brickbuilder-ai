@@ -1,4 +1,4 @@
-"""Reconcile Nova jobs whose API worker has stopped sending heartbeats."""
+"""Reconcile build jobs whose API worker has stopped sending heartbeats."""
 
 import asyncio
 import json
@@ -6,40 +6,13 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from .generation_mode import ALL_PARTS_AGENT_ENDPOINTS
-from .building_agents import in_process_agent
 from .database import execute_query
 from .generation_tasks import has_active_generation_task
-from .generation_budget import GenerationUsage
-from .nova_service import NovaService
 
 logger = logging.getLogger(__name__)
 STALE_AFTER = timedelta(minutes=15)
-INTERRUPTED = "This build was interrupted before completion. Start a new build or continue from its saved session."
+INTERRUPTED = "This build was interrupted before completion. Start a new build."
 ACTIVE = ("started", "queued", "processing")
-
-
-async def recovered_usage(storage, row):
-    """Read durable turn totals without restarting the model or changing status."""
-    try:
-        bucket = storage.client.storage.from_("generation-output")
-        data = await asyncio.to_thread(bucket.download, f"{row['id']}/nova-session.json")
-        session = json.loads(data)
-        async with NovaService(tenant_id=session['tenant']) as service:
-            calls = await service.read_usage(session['chat_id'], row['id'])
-        if not calls:
-            return {}
-        ledger = GenerationUsage(row['id'])
-        existing = (row.get('ai_usage') or {}).get('calls', [])
-        # New checkpoints label sources, so recovery preserves title/direct calls
-        # while replacing Nova totals. Do not double-charge unlabeled legacy data.
-        if existing and any(not call.get('usage_source') for call in existing):
-            return {}
-        ledger.extend([call for call in existing if call.get('usage_source') != 'nova'])
-        ledger.replace_source('nova', calls)
-        return ledger.values()
-    except Exception:
-        logger.warning('Unable to recover durable Nova usage for %s', row['id'])
-        return {}
 
 
 async def recover_stale_generations(storage) -> int:
@@ -77,8 +50,6 @@ async def recover_stale_generations(storage) -> int:
                 "error_message": None if complete else (snapshot.get("error") or INTERRUPTED),
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }
-            if row.get("endpoint") != "generateInstructions" and not in_process_agent(row.get("model_used_3d")):
-                values.update(await recovered_usage(storage, row))
             # Compare the exact heartbeat we inspected: another worker, a
             # cancellation, or a finishing build always wins over recovery.
             changed = await execute_query(
@@ -88,9 +59,9 @@ async def recover_stale_generations(storage) -> int:
             )
             if changed.data:
                 recovered += 1
-                logger.info("Recovered stale Nova generation %s as %s", row["id"], values["status"])
+                logger.info("Recovered stale generation %s as %s", row["id"], values["status"])
         except Exception:
-            logger.warning("Unable to reconcile Nova generation %s", row["id"], exc_info=True)
+            logger.warning("Unable to reconcile generation %s", row["id"], exc_info=True)
     return recovered
 
 
@@ -103,7 +74,7 @@ def start_recovery_worker(storage):
             try:
                 await recover_stale_generations(storage)
             except Exception:
-                logger.warning("Unable to scan stale Nova generations", exc_info=True)
+                logger.warning("Unable to scan stale generations", exc_info=True)
             await asyncio.sleep(60)
 
     return asyncio.create_task(run())

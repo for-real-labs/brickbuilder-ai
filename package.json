@@ -8,13 +8,6 @@
     "start": "concurrently --kill-others --success first --names backend,frontend \"npm run start:backend\" \"npm run start:frontend\"",
     "start:backend": "node scripts/backend.cjs start",
     "start:frontend": "npm --prefix frontend run dev",
-    "astrology": "node scripts/backend.cjs astrology",
-    "install:nova": "node scripts/nova.cjs install",
-    "start:nova": "node scripts/nova.cjs start",
-    "setup:nova": "node scripts/nova.cjs setup",
-    "update:nova": "node scripts/nova.cjs update",
-    "nova:status": "node scripts/nova.cjs status",
-    "nova:pin-staging": "node scripts/pin-nova-staging.cjs",
     "test": "node --test tests/*.test.cjs"
   },
   "engines": {

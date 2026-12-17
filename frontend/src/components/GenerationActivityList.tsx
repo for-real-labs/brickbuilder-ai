@@ -5,22 +5,19 @@ import { CancelGenerationButton } from './CancelGenerationButton';
 import posthog from 'posthog-js';
 import { GenerationActivity, isGenerationActive, isPreviewPending } from '../hooks/useGenerationActivity';
 import { LlmPreviewLoader } from './LlmPreviewLoader';
-import { inProcessAgent } from '../utils/buildingAgents';
 import { LlmGenerationOutput } from './LlmGenerationOutput';
 import { GenerationDuration } from './GenerationDuration';
 import { GenerationElapsedTime } from './GenerationElapsedTime';
 import { isAgentGeneration, isAllPartsAgentEndpoint } from '../utils/agentGeneration';
-import { ResumeNovaButton } from './ResumeNovaButton';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { BUILD_DURATION_NOTICE, GetNotifiedButton } from './GetNotifiedButton';
 
-export function GenerationActivityList({ generations, error, onOpen, onDismiss, onCancelled, onResumed, notificationPromptId, onNotificationPromptShown, buddyDialogue = false }: {
+export function GenerationActivityList({ generations, error, onOpen, onDismiss, onCancelled, notificationPromptId, onNotificationPromptShown, buddyDialogue = false }: {
   generations: GenerationActivity[];
   error: string | null;
   onOpen: (id: string) => void;
   onDismiss?: (id: string) => void;
   onCancelled?: (id: string) => void;
-  onResumed?: (sourceId: string, newId: string) => void;
   notificationPromptId?: string | null;
   onNotificationPromptShown?: () => void;
   buddyDialogue?: boolean;
@@ -100,8 +97,6 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 {active && !generation.isValidation && (!buddyDialogue || !agentGeneration) && <GetNotifiedButton generationId={generation.id}
                   promptOnStart={notificationPromptId === generation.id} onPromptShown={onNotificationPromptShown} showLocalDuration={false} />}
                 {active && <div className="relative z-20 w-fit"><CancelGenerationButton generationId={generation.id} onCancelled={() => onCancelled?.(generation.id)} /></div>}
-                {(failed || cancelled) && generation.endpoint === 'novaToBricks' && !inProcessAgent(generation.buildingAgent) && onResumed &&
-                  <div className="relative z-20 w-fit"><ResumeNovaButton generationId={generation.id} onResumed={id => onResumed(generation.id, id)} /></div>}
                 {(generation.status === 'completed' || generation.isUnverifiedDraft) && <button type="button"
                   className="generation-view-model-pulse relative z-20 mt-3 min-h-10 w-full rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f44336] focus-visible:ring-offset-2"
                   onClick={openModel}>View model</button>}

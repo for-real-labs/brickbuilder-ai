@@ -22,5 +22,5 @@ Ten live Jev requests on an isolated bridge model cost $0.000167706 in total. Th
 
 The live probes used one real model and recipe. They measure recipe selection and prompt contents. Additional builder input tokens and end-to-end build costs were outside the measurement.
 
-- [Recipe catalog and matching](../../backend/fable_agent/recipes/__init__.py)
-- [Builder prompt](../../backend/fable_agent/lean.py)
+- [Recipe catalog and matching](../../backend/pip_agent/recipes/__init__.py)
+- [Builder prompt](../../backend/pip_agent/lean.py)

@@ -20,7 +20,7 @@ Pip lost its rounds on the same structures in every test build: tree canopies, r
 collide, steps and porch floors that are attached to nothing, wheels that are joined to nothing.
 A study of customers' models (3,439 model files from generations since 2026-10-15) showed that
 buildings and vehicles are 38% of what people build, and gave the exact positions of the joints
-studs do not make. See [docs/fable-helpers.md](../fable-helpers.md).
+studs do not make. See [docs/pip-helpers.md](../pip-helpers.md).
 
 ## What stayed the same
 
@@ -53,19 +53,19 @@ Pip on GPT-6.2 Sol, same lake house photo and prompt as earlier tests, and one t
 - The car used `wheels`, `windscreen` and `seats`, and its wheels, tyres and steering wheel sit
   where they should.
 
-![Two lake houses and a car built with helpers](../assets/fable-agent/helpers-builds.jpg)
+![Two lake houses and a car built with helpers](../assets/pip-agent/helpers-builds.jpg)
 
 ## Not verified
 
 - A signed-in Pip build on the live site with helpers.
 - Pip with helpers on any model other than GPT-6.2 Sol.
 - Subjects other than a house and a car.
-- `tests/test_fable_helpers_real.py`, which checks every style against the real parts, does not
+- `tests/test_pip_helpers_real.py`, which checks every style against the real parts, does not
   run in CI. It passed locally (all 310 styles) on 2026-11-25.
 
 ## Where it lives
 
-- `backend/fable_agent/helpers/`: one module per helper family, and the registry.
-- `backend/fable_agent/prompts.py`: `assisted()`, the text the v2 prompts add.
-- `backend/tests/test_fable_helpers.py` and `backend/tests/test_fable_helpers_real.py`.
-- `.agents/skills/fable-helpers/SKILL.md`: how to add or change a helper.
+- `backend/pip_agent/helpers/`: one module per helper family, and the registry.
+- `backend/pip_agent/prompts.py`: `assisted()`, the text the v2 prompts add.
+- `backend/tests/test_pip_helpers.py` and `backend/tests/test_pip_helpers_real.py`.
+- `.agents/skills/pip-helpers/SKILL.md`: how to add or change a helper.

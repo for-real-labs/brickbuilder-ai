@@ -19,4 +19,4 @@ Connector tests verify part requirements and the selected model reach the existi
 ## Where it lives
 
 - `backend/src/mcp_server.py`
-- `backend/src/requests/fableToBricks.py`
+- `backend/src/requests/pipToBricks.py`

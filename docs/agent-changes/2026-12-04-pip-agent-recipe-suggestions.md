@@ -20,5 +20,5 @@ Eight paid first-action probes used isolated copies of the same saved bridge. So
 
 The tests measured discovery before geometry changes. They stopped before the next model call. Finished builds and discovery rates on other models were outside this measurement. Agent IDs and the existing recipe lookup remain compatible.
 
-- [Request matching](../../backend/fable_agent/recipes/__init__.py)
-- [Recipe lookup and round context](../../backend/fable_agent/lean.py)
+- [Request matching](../../backend/pip_agent/recipes/__init__.py)
+- [Recipe lookup and round context](../../backend/pip_agent/lean.py)

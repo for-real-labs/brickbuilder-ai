@@ -6,11 +6,11 @@ from hashlib import sha256
 
 import pytest
 
-from fable_agent.examples.full_vehicle import (
+from pip_agent.examples.full_vehicle import (
     BRACED_SIAN, SIAN, VEHICLES, find_vehicle, load_vehicle, sian_for_reduction,
 )
-from fable_agent.kit import Build, to_ldraw
-from fable_agent.ldraw import default_library_dir
+from pip_agent.kit import Build, to_ldraw
+from pip_agent.ldraw import default_library_dir
 from src.utils.pip_source_model import import_source, read_source_build
 from src.utils.prompt_parts_limit import prompt_parts_limit
 from src.utils.supplier_catalog import get_supplier_catalog
@@ -63,9 +63,9 @@ def test_reduction_requires_the_matching_full_car_and_budget():
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs LDraw parts")
 def test_scaled_shell_has_four_wheels_smaller_dimensions_and_replayable_instructions():
-    from fable_agent.app import Workbench
-    from fable_agent.examples.sian_scale import compact_sian
-    from fable_agent.instruction_replay import replay
+    from pip_agent.app import Workbench
+    from pip_agent.examples.sian_scale import compact_sian
+    from pip_agent.instruction_replay import replay
 
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, software_rendering=True, vehicle="road",
                                 max_parts=999))
@@ -86,14 +86,14 @@ def test_scaled_shell_has_four_wheels_smaller_dimensions_and_replayable_instruct
 @pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed vehicle trials")
 @pytest.mark.parametrize("resize", (False, True), ids=("five-variants", "five-identical-resize-requests"))
 def test_live_worker_five_consecutive_sian_builds(resize):
-    from src.requests.fableToBricks import FABLE_AGENTS, PIP_AGENT, _run, guided_build_prompt
+    from src.requests.pipToBricks import PIP_CONFIGS, PIP_AGENT, _run, guided_build_prompt
 
     donor = (VEHICLES / (BRACED_SIAN.set_id + ".mpd")).read_bytes()
     script, geometry = import_source(donor, 5000)
     rows = load_vehicle(BRACED_SIAN).rows
     trials = [(RESIZE, {}, ())] * 5 if resize else VARIANTS
     for prompt, paint, omit in trials:
-        result = _run(prompt if resize else guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT],
+        result = _run(prompt if resize else guided_build_prompt(prompt), PIP_CONFIGS[PIP_AGENT],
                       prompt_parts_limit(prompt), None, script if resize else None, os.environ["OPENAI_API_KEY"], None,
                       examples=not resize, example_query=prompt, pip_run=True, edit_source=geometry if resize else None)
         edit = result.vehicle_edit

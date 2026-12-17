@@ -77,7 +77,7 @@ import { GetUserGenerationsApiService } from '../src/services/getUserGenerations
 import { GetGenerationStatsApiService } from '../src/services/getGenerationStatsApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import { GetCommunityGenerationsApiService } from '../src/services/getCommunityGenerationsApi';
-import { NovaToBricksApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/novaToBricksApi';
+import { PipAgentApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/pipAgentApi';
 import { LocalProvidersApiService, type LocalProviderStatus } from '../src/services/localProvidersApi';
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 import { PetProvider } from '../src/contexts/PetContext';
@@ -104,7 +104,7 @@ describe('LandingPage', () => {
   it('gives a fixed local Pip reply before classifying a prompt when the OpenAI key is missing', async () => {
     vi.stubEnv('VITE_API_MODE', 'local');
     const status = vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: false });
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate');
+    const generate = vi.spyOn(PipAgentApiService, 'generate');
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -130,7 +130,7 @@ describe('LandingPage', () => {
 
   it.each([true, false])('sends the local example search preference without an account: %s', async useExamples => {
     vi.stubEnv('VITE_API_MODE', 'local');
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'local-build', message: 'Started' });
+    const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'local-build', message: 'Started' });
     vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockResolvedValue({ api_key_configured: true });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     const container = document.createElement('div');
@@ -161,8 +161,8 @@ describe('LandingPage', () => {
     const outsider = { id: 'outsider' };
     authSettings.session = { user: outsider, access_token: 'outsider-token' };
     authSettings.user = outsider;
-    vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
+    vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
+    const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
     const container = document.createElement('div');
@@ -189,51 +189,6 @@ describe('LandingPage', () => {
     }
   });
 
-  it.each(['astrology', 'fable-gpt-6.1-sol'] as const)('shows the agent selector to the approved account and submits %s', async agent => {
-    const approved = { id: 'approved' };
-    authSettings.session = { user: approved, access_token: 'approved-token' };
-    authSettings.user = approved;
-    const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockImplementation(
-      async token => token === 'approved-token' ? { agents: ['pip-agent', 'nova', 'astrology', 'fable-gpt-6.1-sol'], models: {}, examples: [] } : { agents: ['pip-agent'], models: {}, examples: [] });
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'astrology-build', message: 'Started' });
-    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-    const page = (key: string) => <LandingPage key={key} />;
-    try {
-      await act(async () => root.render(page('approved')));
-      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
-      const selector = container.querySelector<HTMLSelectElement>('#landing-generation-settings select')!;
-      expect(selector.labels?.[0].textContent).toContain('Building agent');
-      expect(Array.from(selector.options).map(option => option.text)).toEqual(['Pip agent', 'Nova', 'Astrology', 'Fable · GPT-6.1 Sol']);
-      expect(selector.value).toBe('pip-agent');
-      act(() => {
-        selector.value = agent;
-        selector.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
-      expect(generate).toHaveBeenCalledWith(expect.objectContaining({
-        buildingAgent: agent, authMode: 'api_key', prompt: 'A red boat',
-      }), 'approved-token');
-      authSettings.user = { id: 'other' };
-      authSettings.session = { user: authSettings.user, access_token: 'other-token' };
-      await act(async () => root.render(page('other')));
-      expect(container.textContent).not.toContain('Building agent');
-    } finally {
-      act(() => root.unmount());
-      container.remove();
-      access.mockRestore();
-      generate.mockRestore();
-    }
-  });
-
   it.each(['production', 'local'])('selects and submits the Pip model in %s settings', async mode => {
     vi.stubEnv('VITE_API_MODE', mode);
     if (mode === 'production') {
@@ -243,12 +198,12 @@ describe('LandingPage', () => {
       vi.spyOn(LocalProvidersApiService, 'getApiKeyStatus').mockImplementation(
         async provider => ({ api_key_configured: provider !== 'openai' }));
     }
-    const access = vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({
-      agents: ['nova', 'pip-agent', 'fable-gpt-6.1-sol'],
+    const access = vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({
+      agents: ['pip-agent'],
       models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
       examples: ['pip-agent'],
     });
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
+    const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
     const container = document.createElement('div');
@@ -262,20 +217,13 @@ describe('LandingPage', () => {
       await act(async () => root.render(<LandingPage />));
       expect(access).toHaveBeenCalledWith(authSettings.session?.access_token, expect.any(AbortSignal));
       act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
-      expect(container.querySelector<HTMLSelectElement>('#landing-building-agent')!.value).toBe('pip-agent');
+      expect(container.querySelector('#landing-building-agent')).toBeNull();
       const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.labels?.[0].textContent).toBe('Pip agent model');
       expect(Array.from(models.options).map(option => option.text)).toEqual(
         ['GPT-6.2 Sol', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
       expect(models.value).toBe('gpt-6.2-sol');
       choose(models, 'claude-opus-5-5');
-      // An agent without a model choice hides the selector; coming back keeps the model picked.
-      const agents = container.querySelector<HTMLSelectElement>('#landing-building-agent')!;
-      choose(agents, 'fable-gpt-6.1-sol');
-      expect(container.querySelector('#landing-agent-model')).toBeNull();
-      expect(container.querySelector('#landing-agent-examples')).toBeNull(); // only agents that offer examples
-      choose(agents, 'pip-agent');
-      expect(container.querySelector<HTMLSelectElement>('#landing-agent-model')!.value).toBe('claude-opus-5-5');
       // Example builds are on until the account turns them off.
       const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
       expect(examples.checked).toBe(true);
@@ -416,7 +364,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
 
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
+    const generate = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
     sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'Blue car', generationMethod: 'llm', llmModel: savedModel }));
     const container = document.createElement('div');
     document.body.append(container);
@@ -448,7 +396,7 @@ describe('LandingPage', () => {
       accept = resolve;
       reject = fail;
     });
-    const start = vi.spyOn(NovaToBricksApiService, 'generate')
+    const start = vi.spyOn(PipAgentApiService, 'generate')
       .mockImplementationOnce(() => pending)
       .mockResolvedValue({ generation_id: 'next', message: 'Started' });
     const container = document.createElement('div');
@@ -692,7 +640,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
 
-    const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test Nova request'));
+    const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Test Nova request'));
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
     const BrowserURL = URL;
     vi.stubGlobal('URL', class extends BrowserURL { static createObjectURL = vi.fn(() => 'blob:reference'); static revokeObjectURL = vi.fn(); });
@@ -738,7 +686,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
 
-    const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'full-set', message: 'Started' });
+    const nova = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'full-set', message: 'Started' });
     const llm = vi.spyOn(LlmToBricksApiService, 'generate');
     const poll = vi.spyOn(GetGenerationApiService, 'pollUntilComplete');
     const container = document.createElement('div');
@@ -808,7 +756,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
 
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'image-basic', message: 'Started' });
-    const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'image-nova', message: 'Started' });
+    const nova = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'image-nova', message: 'Started' });
     const createUrl = vi.fn(() => 'blob:reference-image');
     Object.defineProperty(URL, 'createObjectURL', { value: createUrl, configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
@@ -850,38 +798,6 @@ describe('LandingPage', () => {
       expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent || '').not.toContain('email');
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
     } finally { act(() => root.unmount()); container.remove(); }
-  });
-
-  it('waits for an explicit provider connection choice and preserves the prompt before starting Nova', async () => {
-    vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-    vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({generation_count:12,brick_count:400});
-
-    vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => ({...connectedProvider(id),cli_connected:false,api_key_configured:true,login:{status:'disconnected'}}));
-    authSettings.user = { id: 'approved' };
-    authSettings.session = { user: authSettings.user, access_token: 'approved-token' };
-    vi.spyOn(NovaToBricksApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent', 'nova'], models: {}, examples: [] });
-    const nova=vi.spyOn(NovaToBricksApiService,'generate').mockResolvedValue({generation_id:'selected-key',message:'Started'});
-    const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);
-    try {
-      await act(async()=>root.render(<LandingPage />));
-      act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
-      const selector = container.querySelector<HTMLSelectElement>('#landing-building-agent')!;
-      act(() => { selector.value = 'nova'; selector.dispatchEvent(new Event('change', { bubbles: true })); });
-      const input=container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
-      await act(async()=>{
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'A red lighthouse');
-        input.dispatchEvent(new Event('input',{bubbles:true}));
-        container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-      });
-      expect(container.querySelector('[role="dialog"]')?.textContent).toContain('Connect Claude');
-      expect(nova).not.toHaveBeenCalled();
-      const choice=Array.from(container.querySelectorAll('button')).find(button=>button.textContent==='Use project API key')!;
-      await act(async()=>choice.click());
-      expect(container.querySelector('[role="dialog"]')).toBeNull();
-      expect(input.value).toBe('A red lighthouse');
-      await act(async()=>container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-      expect(nova).toHaveBeenCalledWith(expect.objectContaining({buildingAgent:'nova',prompt:'A red lighthouse',model:'claude-opus-5-5',authMode:'api_key'}),'approved-token');
-    } finally {act(()=>root.unmount());container.remove();}
   });
 
   it('keeps the welcome spacing, shows stats, and fades the headline first', () => {
@@ -1362,7 +1278,7 @@ it('returns from a parts upload to the existing composer and submits its exact i
   const inventory = { name: 'owned.csv', source: 'upload' as const, parts: [{ part_id: '3001', color_id: 4, quantity: 2 }] };
   vi.spyOn(PartsInventoryApi, 'basicCompatibility').mockResolvedValue({ inventory, available_count: 2, unavailable_count: 0, unavailable: [] });
   vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
-  const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
   const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
@@ -1404,7 +1320,7 @@ describe('generation signup gate', () => {
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
-    const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
     sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'A red dragon', generationMethod: method }));
     const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
     try {
@@ -1433,7 +1349,7 @@ describe('generation signup gate', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
     const basic = vi.spyOn(LlmToBricksApiService, 'generate');
-    const generate = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    const generate = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
     sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'Blue robot', generationMethod: 'llm', llmModel: 'gpt-6-astra', resumeGeneration: true,
       image: { name: 'robot.png', type: 'image/png', base64: btoa('robot-image') } }));
     const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
@@ -1477,7 +1393,7 @@ it.each(['image', 'text'] as const)('keeps the %s form visible until the server 
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
   let accept!: (value: { generation_id: string; message: string }) => void;
-  const start = vi.spyOn(NovaToBricksApiService, 'generate').mockImplementation(() => new Promise(resolve => { accept = resolve; }));
+  const start = vi.spyOn(PipAgentApiService, 'generate').mockImplementation(() => new Promise(resolve => { accept = resolve; }));
   vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
   const BrowserURL = URL;
   class PreviewURL extends BrowserURL {}
@@ -1538,7 +1454,7 @@ it.each([2, 0])('uses only %s compatible pieces in Basic bricks mode and retains
   });
   vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
   const basic = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
-  const nova = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
   const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
@@ -1576,7 +1492,7 @@ it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with 
   const classify = vi.mocked(BuildBuddyApi.classify);
   classify.mockClear();
   classify.mockResolvedValue({ intent: 'clarify', confidence: 1 });
-  const start = vi.spyOn(NovaToBricksApiService, 'generate').mockRejectedValue(new Error('Test request'));
+  const start = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Test request'));
   let nextUrl = 0;
   vi.unstubAllGlobals();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

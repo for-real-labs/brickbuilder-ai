@@ -22,4 +22,4 @@ Replaying the six recorded builder actions through the PR reproduced all 966 pla
 
 ## Where it lives
 
-The [catalogue rule](../../backend/fable_agent/recipes/pinned_hanger.target.json) supplies the words, section names and repair instruction. The [recipe guide](../../backend/fable_agent/recipes/README.md#copy-a-measured-fix) explains how to add another. The [target selection code](../../backend/fable_agent/recipes/_targets.py) measures the selected revision using the existing physical checker.
+The [catalogue rule](../../backend/pip_agent/recipes/pinned_hanger.target.json) supplies the words, section names and repair instruction. The [recipe guide](../../backend/pip_agent/recipes/README.md#copy-a-measured-fix) explains how to add another. The [target selection code](../../backend/pip_agent/recipes/_targets.py) measures the selected revision using the existing physical checker.

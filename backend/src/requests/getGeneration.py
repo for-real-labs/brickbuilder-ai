@@ -4,12 +4,13 @@ from typing import Dict, Literal, Optional
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
+from ..utils.pip_drafts import DRAFT_ERROR as pip_draft_error
 from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.auth import LOCAL_DB_ENABLED
 from ..utils.authorization import owns_generation
-from ..utils.building_agents import FABLE_AGENTS, PIP_ENDPOINT, in_process_agent
+from ..utils.building_agents import PIP_CONFIGS, LEGACY_SCRIPT_AGENTS, PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
@@ -144,6 +145,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         xyzrgb_url = generation.get("xyzrgb_url")
         problematic_xyzrgb_url = generation.get("problematic_xyzrgb_url")
         error_message = generation.get("error_message")
+        if error_message == pip_draft_error:
+            error_message = error_message.replace("Fable", "Pip", 1)
         # Polling is read-only. A delayed database heartbeat is not evidence
         # that the generation worker died; durable recovery owns that decision.
 
@@ -157,8 +160,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         details = None
         if status == "completed" and owns_generation(generation, auth_info) and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS:
             model = generation.get("model_used_3d")
-            if model in FABLE_AGENTS:
-                from .fableToBricks import _read_saved_design
+            if model in PIP_CONFIGS or model in LEGACY_SCRIPT_AGENTS:
+                from .pipToBricks import _read_saved_design
 
                 artifact_id = generation.get("restored_from_id") or generation.get("saved_from_id") or request.generation_id
                 try:

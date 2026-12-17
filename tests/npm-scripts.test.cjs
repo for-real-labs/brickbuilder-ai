@@ -10,13 +10,11 @@ test('default install prepares the backend and frontend', () => {
   assert.equal(scripts.postinstall, 'npm run install:backend && npm run install:frontend');
   assert.equal(scripts['install:backend'], 'node scripts/backend.cjs install');
   assert.equal(scripts['install:frontend'], 'npm --prefix frontend install');
-  assert.equal(scripts['install:nova'], 'node scripts/nova.cjs install');
 });
 
 test('servers run in their project directories', () => {
   assert.equal(scripts['start:backend'], 'node scripts/backend.cjs start');
   assert.equal(scripts['start:frontend'], 'npm --prefix frontend run dev');
-  assert.equal(scripts['start:nova'], 'node scripts/nova.cjs start');
 });
 
 for (const exitCode of [0, 1]) {
@@ -56,8 +54,6 @@ for (const exitCode of [0, 1]) {
 }
 
 
-test('Nova commands separate initial setup, latest update, and local status inspection', () => {
-  assert.equal(scripts['setup:nova'], 'node scripts/nova.cjs setup');
-  assert.equal(scripts['update:nova'], 'node scripts/nova.cjs update');
-  assert.equal(scripts['nova:status'], 'node scripts/nova.cjs status');
+test('retired agents have no local runtime commands', () => {
+  assert.equal(Object.keys(scripts).some(name => /nova|astrology/i.test(name)), false);
 });

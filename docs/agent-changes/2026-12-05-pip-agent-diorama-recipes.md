@@ -38,6 +38,6 @@ The exact archived scene still needs an assembly-order repair. The original phot
 
 ## Where it lives
 
-- [Recipe catalogue and contribution guide](../../backend/fable_agent/recipes/README.md)
-- [Loose detail repair](../../backend/fable_agent/detail_seating.py)
-- [Validation worker](../../backend/src/requests/fableToBricks.py)
+- [Recipe catalogue and contribution guide](../../backend/pip_agent/recipes/README.md)
+- [Loose detail repair](../../backend/pip_agent/detail_seating.py)
+- [Validation worker](../../backend/src/requests/pipToBricks.py)

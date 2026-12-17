@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import posthog from 'posthog-js';
 import { ThreeLDRViewer, type ExportCaptureApi } from '../ThreeLDRViewer';
 import { useBilling } from '../../contexts/BillingContext';
-import { NovaToBricksApiService } from '../../services/novaToBricksApi';
+import { PipAgentApiService } from '../../services/pipAgentApi';
 import { getInstructionKey, instructionsUrl as getInstructionsUrl } from '../../utils/instructionLinks';
 import { renderPostcardFront } from '../../utils/postcardFront';
 import { formatOrderPrice, INSTRUCTIONS_POSTCARD_CENTS } from '../../utils/orderCheckout';
@@ -74,7 +74,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
     setDownloading(true);
     setDownloadError('');
     try {
-      if (!await NovaToBricksApiService.instructionAccess(generationId, instructionKey)) {
+      if (!await PipAgentApiService.instructionAccess(generationId, instructionKey)) {
         setDownloadError('Open the postcard preview link from your order email to download the artwork.');
         return;
       }

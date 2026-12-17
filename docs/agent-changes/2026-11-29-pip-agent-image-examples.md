@@ -28,5 +28,5 @@ The effect on model quality and overall build latency has not been measured.
 
 ## Where it lives
 
-- [Pip run setup](../../backend/fable_agent/app.py)
-- [Pip web generation](../../backend/src/requests/fableToBricks.py)
+- [Pip run setup](../../backend/pip_agent/app.py)
+- [Pip web generation](../../backend/src/requests/pipToBricks.py)

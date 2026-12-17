@@ -26,6 +26,6 @@ The signed-in production Verify flow is pending rollout.
 
 ## Where it lives
 
-- `backend/fable_agent/guide_edits.py`
-- `backend/src/requests/fableToBricks.py`
+- `backend/pip_agent/guide_edits.py`
+- `backend/src/requests/pipToBricks.py`
 - `supabase/migrations/20261212230000_pip_validation_per_draft.sql`

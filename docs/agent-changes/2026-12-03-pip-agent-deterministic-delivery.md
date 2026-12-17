@@ -21,5 +21,5 @@ Local tests exercise clean changed edits, unchanged edits, physical failures, fa
 
 ## Where it lives
 
-- [Pip's build loop](../../backend/fable_agent/lean.py)
-- [Shared build checks and publishing](../../backend/fable_agent/tools.py)
+- [Pip's build loop](../../backend/pip_agent/lean.py)
+- [Shared build checks and publishing](../../backend/pip_agent/tools.py)

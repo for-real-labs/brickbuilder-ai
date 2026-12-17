@@ -1,5 +1,5 @@
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
-import { NOVA_API_BASE_URL } from './novaToBricksApi';
+import { NOVA_API_BASE_URL } from './pipAgentApi';
 
 export interface InventoryPart { part_id: string; color_id: number; quantity: number }
 export interface PartsInventory { name: string; source: 'upload' | 'set' | 'order'; parts: InventoryPart[] }

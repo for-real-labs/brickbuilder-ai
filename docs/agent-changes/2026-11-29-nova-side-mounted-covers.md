@@ -27,4 +27,4 @@ Stud directions cover the motion at the connection. Other parts can obstruct tha
 ## Where it lives
 
 - [Agent instruction planner](../../backend/nova-service/flatten.py)
-- [Stud mounting rules](../../backend/fable_agent/stud_order.py)
+- [Stud mounting rules](../../backend/pip_agent/stud_order.py)

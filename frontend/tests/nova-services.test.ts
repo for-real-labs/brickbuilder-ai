@@ -1,6 +1,6 @@
 vi.mock('../src/services/providerKeysApi', () => ({ prepareAiBilling: async (body: string) => body }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from '../src/services/pipAgentApi';
 import { LocalProvidersApiService, safeProviderLoginUrl } from '../src/services/localProvidersApi';
 import { isAgentGeneration } from '../src/utils/agentGeneration';
 
@@ -11,32 +11,30 @@ vi.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async ()
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
 
-describe('Nova agent API', () => {
-  it('starts a native agent build with owner credentials', async () => {
+describe('Pip agent API', () => {
+  it('starts Pip with owner credentials', async () => {
     vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'set', message: 'Started' }));
-    await expect(NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: '  orbital launch site  ', buildingAgent: 'nova', authMode: 'native', imageBase64: 'pixels' }, 'token')).resolves.toMatchObject({ generation_id: 'set' });
+    await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: '  orbital launch site  ', buildingAgent: 'pip-agent', imageBase64: 'pixels' }, 'token')).resolves.toMatchObject({ generation_id: 'set' });
     const [url, init] = vi.mocked(fetch).mock.calls[0];
-    expect(url).toContain('/novaToBricks');
+    expect(url).toContain('/pipModelCall');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');
     expect(new Headers(init?.headers).has('X-Guest-Session')).toBe(true);
     expect(JSON.parse(init?.body as string)).toEqual({
       prompt: 'orbital launch site', image_base64: 'pixels', image_media_type: 'image/png', detail_level: 40, entry_page: '/',
-      model: DEFAULT_NOVA_OPTIONS.model, building_agent: 'nova', auth_mode: 'native',
+      building_agent: 'pip-agent',
     });
   });
 
   it.each([
     { prompt: '', error: 'prompt or image' },
-    { model: 'untrusted-model', error: 'supported agent model' },
-    { authMode: 'unknown', error: 'supported provider connection' },
   ])('validates input before starting a job: $error', async ({ error, ...options }) => {
-    await expect(NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', ...options } as never)).rejects.toThrow(error);
+    await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', ...options } as never)).rejects.toThrow(error);
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('sends follow-up edits to Pip by default with the source generation identity', async () => {
     vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'revision', message: 'Started' }));
-    await NovaToBricksApiService.edit('original', 'Make the roof red', 'owner-token', { imageBase64: 'pixels', imageMediaType: 'image/jpeg' });
+    await PipAgentApiService.edit('original', 'Make the roof red', 'owner-token', { imageBase64: 'pixels', imageMediaType: 'image/jpeg' });
     expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({
       building_agent: 'pip-agent', source_generation_id: 'original', prompt: 'Make the roof red', image_base64: 'pixels', image_media_type: 'image/jpeg',
     });
@@ -46,9 +44,9 @@ describe('Nova agent API', () => {
 
   it('allows image-only references and reports startup errors', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(response({ detail: 'Connect Claude before starting an agent' }, 400));
-    await expect(NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, imageBase64: 'pixels' })).rejects.toThrow('Connect Claude');
+    await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, imageBase64: 'pixels' })).rejects.toThrow('Connect Claude');
     vi.mocked(fetch).mockResolvedValueOnce(response({ message: 'Started' }));
-    await expect(NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle' })).rejects.toThrow('generation ID');
+    await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle' })).rejects.toThrow('generation ID');
   });
 
   it('recognizes both agent endpoints for reusable output viewers', () => {
@@ -62,13 +60,13 @@ describe('Nova agent API', () => {
   it('downloads source with owner authorization and reports forbidden or missing archives', async () => {
     const archive = new Blob(['archive'], { type: 'application/zip' });
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, blob: async () => archive } as Response);
-    expect(await NovaToBricksApiService.downloadSource('set/id')).toBe(archive);
+    expect(await PipAgentApiService.downloadSource('set/id')).toBe(archive);
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/generation/set%2Fid/nova-source');
     expect(new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer owner-token');
     vi.mocked(fetch).mockResolvedValueOnce(response({}, 403));
-    await expect(NovaToBricksApiService.downloadSource('set')).rejects.toThrow('Only the owner');
+    await expect(PipAgentApiService.downloadSource('set')).rejects.toThrow('Only the owner');
     vi.mocked(fetch).mockResolvedValueOnce(response({}, 404));
-    await expect(NovaToBricksApiService.downloadSource('set')).rejects.toThrow('unavailable');
+    await expect(PipAgentApiService.downloadSource('set')).rejects.toThrow('unavailable');
   });
 });
 
@@ -136,22 +134,22 @@ describe('local provider API', () => {
 it.each(['Repair disconnected parts before opening instructions.',
   'Repair disconnected or blocked parts before opening instructions.'])('reports instruction repair guidance for %s', async detail => {
   vi.mocked(fetch).mockResolvedValue(response({ detail }, 409));
-  await expect(NovaToBricksApiService.instructions('model')).rejects.toThrow('Edit the model to repair');
+  await expect(PipAgentApiService.instructions('model')).rejects.toThrow('Edit the model to repair');
 });
 
 
-it('uses the selected provider model for personal-key compatible edits', async () => {
+it('sends Pip edits without old provider settings', async () => {
   vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'revision' }));
-  await NovaToBricksApiService.edit('original', 'Red roof', 'owner-token', undefined, { model: 'gpt-5.5', authMode: 'api_key', buildingAgent: 'nova' });
-  expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({ model: 'gpt-5.5', auth_mode: 'api_key' });
+  await PipAgentApiService.edit('original', 'Red roof', 'owner-token', undefined, { model: 'gpt-5.5', authMode: 'api_key', buildingAgent: 'nova' });
+  expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toMatchObject({ building_agent: 'pip-agent', source_generation_id: 'original' });
 });
 
 it.each([undefined, 50])('sends the optional maximum %s to both generation modes and Nova edits', async maxParts => {
   const { LlmToBricksApiService } = await import('../src/services/llmToBricksApi');
   vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'build', message: 'Started' }));
-  await NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', maxParts });
+  await PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', maxParts });
   await LlmToBricksApiService.generate({ prompt: 'castle', maxParts });
-  await NovaToBricksApiService.edit('original', 'small castle', undefined, undefined, { ...DEFAULT_NOVA_OPTIONS, maxParts });
+  await PipAgentApiService.edit('original', 'small castle', undefined, undefined, { ...DEFAULT_NOVA_OPTIONS, maxParts });
   for (const [, init] of vi.mocked(fetch).mock.calls) {
     expect(JSON.parse(init!.body as string).max_parts).toBe(maxParts);
   }
@@ -159,7 +157,7 @@ it.each([undefined, 50])('sends the optional maximum %s to both generation modes
 
 it.each([0, -1, 1.5, NaN, 100001])('rejects an invalid parts limit %s before either API request', async maxParts => {
   const { LlmToBricksApiService } = await import('../src/services/llmToBricksApi');
-  await expect(NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', maxParts })).rejects.toThrow('Maximum parts');
+  await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle', maxParts })).rejects.toThrow('Maximum parts');
   await expect(LlmToBricksApiService.generate({ prompt: 'castle', maxParts })).rejects.toThrow('Maximum parts');
   expect(fetch).not.toHaveBeenCalled();
 });

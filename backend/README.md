@@ -12,16 +12,15 @@ npm run start:backend
 
 The installer creates `backend/.venv` with Python's built-in `venv` and installs
 `requirements.txt` with pip. Set `PYTHON` to your Python executable path if needed.
-Pip is the default local building agent. The installer downloads the official LDraw
+Pip is the local building agent. The installer downloads the official LDraw
 parts library to `~/ldraw` if needed. Set `LDRAW_DIR` to use another library folder.
-The local app can save an OpenAI project key in `backend/.env`, or you can set `OPENAI_API_KEY` there before startup. For explicit Nova testing,
-see the [Nova setup guide](../docs/nova-agent-builder.md).
+The local app can save an OpenAI project key in `backend/.env`, or you can set `OPENAI_API_KEY` there before startup.
 The uv lockfile remains available for the existing Docker and CI workflows.
 Keep `requirements.txt` in sync with `pyproject.toml` when changing dependencies.
 The direct Python examples below use `.venv/bin/python`; on Windows use
 `.venv\Scripts\python.exe`.
 
-Pip uses worked construction [recipes](fable_agent/recipes/README.md) for
+Pip uses worked construction [recipes](pip_agent/recipes/README.md) for
 generation, editing, and draft validation. The recipe guide lists the catalogue,
 search inputs, and how to test a new entry.
 

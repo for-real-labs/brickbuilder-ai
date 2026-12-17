@@ -3,9 +3,9 @@ import json
 
 import httpx
 import numpy as np
-from fable_agent.app import Workbench
-from fable_agent.authored_guide import has_routes
-from fable_agent.kit import to_ldraw
+from pip_agent.app import Workbench
+from pip_agent.authored_guide import has_routes
+from pip_agent.kit import to_ldraw
 
 from .generation_budget import GenerationBudget, input_token_bound
 from .llm_tool_conversation import OPENAI_URL, post_json

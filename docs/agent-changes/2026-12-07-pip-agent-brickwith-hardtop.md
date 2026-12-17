@@ -28,6 +28,6 @@ The hardtop retains eight Technic advisories about rotating bearings and axle re
 
 ## Where it lives
 
-- [Registered hardtop and source attribution](../../backend/fable_agent/examples/vehicles/README.md)
-- [Catalog vehicle edits and assembly](../../backend/fable_agent/examples/vehicle_workshop.py)
+- [Registered hardtop and source attribution](../../backend/pip_agent/examples/vehicles/README.md)
+- [Catalog vehicle edits and assembly](../../backend/pip_agent/examples/vehicle_workshop.py)
 - [Donor and replay regression tests](../../backend/tests/test_pip_full_vehicle.py)

@@ -45,5 +45,5 @@ the two share that code.
 
 ## Where it lives
 
-The same files as for the Pip agent; `backend/fable_agent/prompts.py` (`thorough_v2_system_prompt`) is where its
+The same files as for the Pip agent; `backend/pip_agent/prompts.py` (`thorough_v2_system_prompt`) is where its
 prompt takes the guides.

@@ -27,4 +27,4 @@ No live generation was run for this change.
 
 ## Where it lives
 
-- [Pip system prompt](../../backend/fable_agent/prompts.py)
+- [Pip system prompt](../../backend/pip_agent/prompts.py)

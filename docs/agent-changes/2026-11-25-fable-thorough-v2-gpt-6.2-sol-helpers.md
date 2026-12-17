@@ -31,4 +31,4 @@ None for this agent. Every test build of the helpers was made with the Pip agent
 
 ## Where it lives
 
-- `backend/fable_agent/helpers/` and `assisted()` in `backend/fable_agent/prompts.py`.
+- `backend/pip_agent/helpers/` and `assisted()` in `backend/pip_agent/prompts.py`.

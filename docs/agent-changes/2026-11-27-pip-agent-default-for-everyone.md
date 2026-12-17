@@ -39,5 +39,5 @@ $0.112 with them off, 40 builds each), before the library grew to 16,850 example
 
 - `frontend/src/pages/LandingPage.tsx`, `frontend/src/utils/buildingAgents.ts` (`DEFAULT_BUILDING_AGENT`)
 - `backend/src/utils/building_agents.py` (`open_to_everyone`), `backend/src/api.py`, `backend/src/requests/novaToBricks.py`,
-  `backend/src/requests/fableToBricks.py`
-- Tests: `frontend/tests/landing-page.test.tsx`, `backend/tests/test_fable_web.py`
+  `backend/src/requests/pipToBricks.py`
+- Tests: `frontend/tests/landing-page.test.tsx`, `backend/tests/test_pip_web.py`

@@ -38,7 +38,7 @@ Eight informational Technic findings per car concern rotating bearings and axial
 
 ## Where it lives
 
-- [Original set, source attribution and workshop data](../../backend/fable_agent/examples/vehicles/README.md)
-- [Sol planning and visual review](../../backend/fable_agent/vehicle_edit.py)
-- [Stock substitutions, revision matching and bench assembly](../../backend/fable_agent/examples/vehicle_workshop.py)
+- [Original set, source attribution and workshop data](../../backend/pip_agent/examples/vehicles/README.md)
+- [Sol planning and visual review](../../backend/pip_agent/vehicle_edit.py)
+- [Stock substitutions, revision matching and bench assembly](../../backend/pip_agent/examples/vehicle_workshop.py)
 - [Full-vehicle and revision regressions](../../backend/tests/test_pip_full_vehicle.py)

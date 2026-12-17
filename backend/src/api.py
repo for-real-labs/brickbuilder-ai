@@ -46,8 +46,9 @@ from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
-from .requests.novaToBricks import nova_to_bricks, get_nova_source, NovaToBricksRequest, PipModelCallRequest
-from .utils.building_agents import EXAMPLE_AGENTS, FABLE_AGENTS, OFFERED_AGENTS, PIP_AGENT, can_choose_building_agent
+from .requests.agentSource import get_nova_source
+from .requests.pipModelCall import PipModelCallRequest, pip_model_call
+from .utils.building_agents import PIP_MODELS, PIP_AGENT, can_choose_building_agent
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
 from .requests.supportEmail import router as support_email_router
@@ -59,7 +60,7 @@ from .requests.minifigCheckout import router as minifig_checkout_router
 from .requests.minifig import router as minifig_router
 from .requests.partsInventory import router as parts_inventory_router
 from .requests.photoScanner import router as photo_scanner_router
-from .utils.local_provider_connections import local_provider_connections, require_local_development
+from .utils.local_provider_connections import local_provider_connections
 from .requests.createCheckoutSession import create_checkout_session, CreateCheckoutSessionRequest, CreateCheckoutSessionResponse
 from .requests.stripeWebhook import stripe_webhook, StripeWebhookRequest, StripeWebhookResponse
 from .requests.getGeneration import get_generation, GetGenerationRequest, GetGenerationResponse
@@ -223,20 +224,17 @@ async def building_agents(http_request: Request, response: Response, auth_info: 
     response.headers["Cache-Control"] = "private, no-store"
     if not can_choose_building_agent(auth_info, http_request):
         return {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
-    # Agents that offer a choice of model list it; the first model is the default.
-    models = {agent: [FABLE_AGENTS[agent].model, *(m for m in FABLE_AGENTS[agent].models if m != FABLE_AGENTS[agent].model)]
-              for agent in OFFERED_AGENTS if agent in FABLE_AGENTS and FABLE_AGENTS[agent].models}
-    return {"agents": ["nova", *OFFERED_AGENTS], "models": models, "examples": list(EXAMPLE_AGENTS)}
+    return {"agents": [PIP_AGENT], "models": {PIP_AGENT: list(PIP_MODELS)}, "examples": [PIP_AGENT]}
 
 
 @app.post("/pipModelCall", response_model=ImageToBricksResponse)
 async def pip_model_call_endpoint(request: PipModelCallRequest, http_request: Request, auth_info: dict = Depends(get_user_with_optional_auth)):
-    return await nova_to_bricks(request, auth_info, http_request)
+    return await pip_model_call(request, auth_info, http_request)
 
 
 @app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)
 async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth)):
-    from .requests import fableToBricks as pip
+    from .requests import pipToBricks as pip
     if pip.generation_storage is None:
         raise HTTPException(503, "Generation storage is unavailable")
     source = await pip.generation_storage.get_generation(str(generation_id))
@@ -244,18 +242,7 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
         raise HTTPException(404, "Generation not found")
     request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
                                   detail_level=source.get("detail_level") or 40)
-    return await pip.fable_to_bricks(request, auth_info, source, validate=True)
-
-
-@app.post("/novaToBricks", response_model=ImageToBricksResponse)
-async def nova_to_bricks_endpoint(
-    request: NovaToBricksRequest,
-    http_request: Request,
-    auth_info: dict = Depends(get_user_with_optional_auth),
-) -> ImageToBricksResponse:
-    if request.auth_mode == "native":
-        require_local_development(http_request)
-    return await nova_to_bricks(request, auth_info, http_request)
+    return await pip.pip_to_bricks(request, auth_info, source, validate=True)
 
 
 @app.get("/generation/{generation_id}/nova-source")

@@ -70,9 +70,9 @@ Single runs show cost and character, not an average.
 
 ## Where it lives
 
-- `backend/fable_agent/prompts.py`: `thorough_v2_system_prompt`, `THOROUGH_V2_ECONOMY`, `ASSISTED`.
-- `backend/fable_agent/tools.py`: `THOROUGH_V2_TOOLS`, `apply_edits`.
-- `backend/fable_agent/trees.py` and `backend/fable_agent/repair.py`.
-- `backend/fable_agent/app.py`: the `thorough-v2` method.
+- `backend/pip_agent/prompts.py`: `thorough_v2_system_prompt`, `THOROUGH_V2_ECONOMY`, `ASSISTED`.
+- `backend/pip_agent/tools.py`: `THOROUGH_V2_TOOLS`, `apply_edits`.
+- `backend/pip_agent/trees.py` and `backend/pip_agent/repair.py`.
+- `backend/pip_agent/app.py`: the `thorough-v2` method.
 - `backend/src/utils/building_agents.py`: the option.
-- [docs/fable-agent.md](../fable-agent.md): the methods in full.
+- [docs/pip-agent.md](../pip-agent.md): the methods in full.

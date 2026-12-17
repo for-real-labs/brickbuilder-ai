@@ -28,6 +28,6 @@ The agent IDs and deterministic delivery rules remain compatible with saved scri
 
 ## Where it lives
 
-- [Pip edit rounds](../../backend/fable_agent/lean.py)
-- [Pip fitting guidance](../../backend/fable_agent/app.py)
-- [LDraw writer](../../backend/fable_agent/kit.py)
+- [Pip edit rounds](../../backend/pip_agent/lean.py)
+- [Pip fitting guidance](../../backend/pip_agent/app.py)
+- [LDraw writer](../../backend/pip_agent/kit.py)

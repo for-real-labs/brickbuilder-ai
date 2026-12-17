@@ -28,4 +28,4 @@ The replays were local. There was no signed-in production validation or physical
 
 ## Where it lives
 
-[Draft repair](../../backend/fable_agent/draft_repair.py), [validation workflow](../../backend/fable_agent/app.py), [structural regression tests](../../backend/tests/test_pip_draft_repair.py), and [generation and validation tests](../../backend/tests/test_fable_agent_lean.py).
+[Draft repair](../../backend/pip_agent/draft_repair.py), [validation workflow](../../backend/pip_agent/app.py), [structural regression tests](../../backend/tests/test_pip_draft_repair.py), and [generation and validation tests](../../backend/tests/test_pip_agent_lean.py).

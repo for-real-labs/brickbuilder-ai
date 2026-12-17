@@ -3,9 +3,9 @@ import argparse
 import re
 from pathlib import Path
 
-from fable_agent.examples.importer import REUSABLE
+from pip_agent.examples.importer import REUSABLE
 
-DEST = Path(__file__).resolve().parents[1] / "fable_agent/examples/vehicles"
+DEST = Path(__file__).resolve().parents[1] / "pip_agent/examples/vehicles"
 
 
 def import_vehicle(source: Path, set_id: str, dest: Path = DEST):

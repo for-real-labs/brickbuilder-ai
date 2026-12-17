@@ -49,25 +49,12 @@ def test_local_storage_serves_public_models_but_blocks_symlink_escape(monkeypatc
         asyncio.run(api.serve_local_storage("generations", "escape.ldr"))
 
 
-def test_nova_endpoint_enforces_native_local_guard_and_delegates(monkeypatch):
+def test_pip_endpoint_delegates_to_pip(monkeypatch):
     handler = AsyncMock(return_value={"ok": True})
-    guarded = []
-    monkeypatch.setattr(api, "nova_to_bricks", handler)
-    monkeypatch.setattr(api, "require_local_development", guarded.append)
-    body = SimpleNamespace(auth_mode="native")
+    monkeypatch.setattr(api, "pip_model_call", handler)
+    body = api.PipModelCallRequest(prompt="Build a boat")
     request = object()
-    assert asyncio.run(api.nova_to_bricks_endpoint(body, request, AUTH)) == {"ok": True}
-    assert guarded == [request]
-    handler.assert_awaited_once_with(body, AUTH, request)
-
-
-def test_nova_api_key_mode_works_without_native_local_guard(monkeypatch):
-    handler = AsyncMock(return_value={"ok": True})
-    monkeypatch.setattr(api, "nova_to_bricks", handler)
-    monkeypatch.setattr(api, "require_local_development", lambda _: pytest.fail("API mode must not require local native sessions"))
-    body = SimpleNamespace(auth_mode="api_key")
-    request = object()
-    asyncio.run(api.nova_to_bricks_endpoint(body, request, AUTH))
+    assert asyncio.run(api.pip_model_call_endpoint(body, request, AUTH)) == {"ok": True}
     handler.assert_awaited_once_with(body, AUTH, request)
 
 

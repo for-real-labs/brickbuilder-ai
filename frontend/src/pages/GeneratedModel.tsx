@@ -42,7 +42,7 @@ import { ResizeScaler } from "../components/ResizeScaler";
 import { ResizeModelApiService } from "../services/resizeModelApi";
 import { LlmToBricksApiService } from "../services/llmToBricksApi";
 import { isAgentGeneration, isAllPartsAgentEndpoint } from "../utils/agentGeneration";
-import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService } from "../services/novaToBricksApi";
+import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
 import { allPartsAgentEndpoint, inProcessAgent } from "../utils/buildingAgents";
 import { buildPhotoOptions, type ReferencePhoto } from "../utils/referencePhotos";
 import { VoxelPromptEditor } from "../components/VoxelPromptEditor";
@@ -1672,10 +1672,10 @@ export default function GeneratedModel() {
     try {
       // Start the async edit operation
       const response = builtBy
-        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
+        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
           { ...DEFAULT_NOVA_OPTIONS, buildingAgent: builtBy })
         : hasNovaGeometry
-        ? await NovaToBricksApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
+        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
           prompt: editPrompt.trim(),
@@ -1880,7 +1880,7 @@ export default function GeneratedModel() {
       posthog.capture('generated_model_nova_source_download_clicked', { generation_id: currentGenerationId });
       setExportMenuOpen(false); setIsDownloadingNovaSource(true); setNovaSourceError('');
       try {
-        const archive = await NovaToBricksApiService.downloadSource(currentGenerationId);
+        const archive = await PipAgentApiService.downloadSource(currentGenerationId);
         downloadBlob(archive, `${getSafeExportName()}_agent_source.zip`);
       } catch (reason) {
         setNovaSourceError(reason instanceof Error ? reason.message : 'Unable to download the agent source. Please try again.');

@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.clearance import SurfaceClearance
-from fable_agent.kit import Placement
-from fable_agent.ldraw import LDrawError, LDrawLibrary
+from pip_agent.clearance import SurfaceClearance
+from pip_agent.kit import Placement
+from pip_agent.ldraw import LDrawError, LDrawLibrary
 
 IDENTITY = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 QUARTER = (0, 0, 1, 0, 1, 0, -1, 0, 0)
@@ -71,9 +71,9 @@ def test_nested_incomplete_ldraw_can_render_but_cannot_clear_a_collision(tmp_pat
 
 
 def test_closed_axle_hole_checks_the_actual_stud_seat_and_allows_a_legal_order():
-    from fable_agent.checks import StudContact
-    from fable_agent.stud_order import BlockedStudPlacement, StudMounts
-    from fable_agent.threaded_seats import threaded_stud_stops
+    from pip_agent.checks import StudContact
+    from pip_agent.stud_order import BlockedStudPlacement, StudMounts
+    from pip_agent.threaded_seats import threaded_stud_stops
 
     def feature(kind, axis):
         return SimpleNamespace(kind=SimpleNamespace(name=kind), position=SimpleNamespace(x=0, y=0, z=0),
@@ -102,16 +102,16 @@ def test_closed_axle_hole_checks_the_actual_stud_seat_and_allows_a_legal_order()
 
 
 def test_seam_split_preserves_real_edges_and_cancels_exact_t_junctions():
-    from fable_agent.clearance import _split_seams
+    from pip_agent.clearance import _split_seams
     points = np.array([(0, 0, 0), (2, 0, 0), (1, 0, 0), (0, 1, 0)], float)
     edges = np.array([(0, 1), (0, 2), (1, 2), (0, 3)])
     assert _split_seams(points, edges).tolist() == [[0, 3]]
 
 
 def test_real_mustang_bracket_and_plate_clear_without_exempting_the_pair():
-    from fable_agent.app import Workbench
-    from fable_agent.kit import Build
-    from fable_agent.ldraw import default_library_dir
+    from pip_agent.app import Workbench
+    from pip_agent.kit import Build
+    from pip_agent.ldraw import default_library_dir
 
     root = default_library_dir()
     if not root or not (Path(root) / "parts" / "73825.dat").is_file():
@@ -127,8 +127,8 @@ def test_real_mustang_bracket_and_plate_clear_without_exempting_the_pair():
 
 
 def test_only_the_mated_stud_is_removed_from_a_headlight_brick():
-    from fable_agent.app import Workbench
-    from fable_agent.ldraw import default_library_dir
+    from pip_agent.app import Workbench
+    from pip_agent.ldraw import default_library_dir
 
     if not (default_library_dir() / "parts" / "85984.dat").is_file():
         pytest.skip("Full LDraw parts library required")
@@ -148,10 +148,10 @@ def test_only_the_mated_stud_is_removed_from_a_headlight_brick():
 
 
 def test_pip_repair_keeps_a_clear_bracket_and_cuts_a_duplicate_brick():
-    from fable_agent.app import Workbench
-    from fable_agent.kit import Build
-    from fable_agent.ldraw import default_library_dir
-    from fable_agent.repair import BuildRepairer
+    from pip_agent.app import Workbench
+    from pip_agent.kit import Build
+    from pip_agent.ldraw import default_library_dir
+    from pip_agent.repair import BuildRepairer
 
     if not (default_library_dir() / "parts" / "73825.dat").is_file():
         pytest.skip("Full LDraw parts library required")
@@ -166,7 +166,7 @@ def test_pip_repair_keeps_a_clear_bracket_and_cuts_a_duplicate_brick():
 
 
 def test_tyre_bore_keeps_hub_clearance_but_detects_material_across_the_tread():
-    from fable_agent.vehicle import WheelReview, _bore_radius
+    from pip_agent.vehicle import WheelReview, _bore_radius
 
     # The face nearest the axle has its nearest point on an edge, between its vertices.
     tyre = cuboid((5, -10, -3), (9, 10, 3))
@@ -179,8 +179,8 @@ def test_tyre_bore_keeps_hub_clearance_but_detects_material_across_the_tread():
 
 
 def test_an_alternate_order_has_to_pass_the_same_connected_replay(monkeypatch):
-    from fable_agent.kit import Build
-    from fable_agent.sequence import NoSequence, SequencePlanner
+    from pip_agent.kit import Build
+    from pip_agent.sequence import NoSequence, SequencePlanner
 
     build = Build([at("3001"), at("3002"), at("3003")])
     planner = SequencePlanner(None, retry_order=True)
@@ -210,7 +210,7 @@ def test_a_stud_in_empty_space_cannot_count_as_a_second_mounting_direction():
 
 
 def test_corvette_mudguard_clears_stock_tire_and_detects_a_displaced_tire():
-    from fable_agent.ldraw import default_library_dir
+    from pip_agent.ldraw import default_library_dir
 
     if not (default_library_dir() / "LDConfig.ldr").is_file():
         pytest.skip("needs an LDraw parts library")
@@ -223,9 +223,9 @@ def test_corvette_mudguard_clears_stock_tire_and_detects_a_displaced_tire():
 
 
 def test_tooth_plate_connects_at_its_socket_and_cannot_float_one_stud_over():
-    from fable_agent.app import Workbench
-    from fable_agent.kit import Build
-    from fable_agent.ldraw import default_library_dir
+    from pip_agent.app import Workbench
+    from pip_agent.kit import Build
+    from pip_agent.ldraw import default_library_dir
 
     if not all((default_library_dir() / "parts" / name).is_file() for name in ("49668.dat", "4073.dat")):
         pytest.skip("Full LDraw parts library required")

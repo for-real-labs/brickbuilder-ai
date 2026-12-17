@@ -29,6 +29,6 @@ The tests use simulated builds and delivery. They do not send email to a real cu
 
 ## Where it lives
 
-- `backend/src/requests/fableToBricks.py`
+- `backend/src/requests/pipToBricks.py`
 - `frontend/src/components/LandingModelWorkspace.tsx`
 - `supabase/migrations/20261205210000_pip_draft_notifications_and_validation.sql`

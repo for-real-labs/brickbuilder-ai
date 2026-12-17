@@ -41,7 +41,7 @@ One lake house run per model, same photo and prompt:
 
 All four published with clean reports and used `tree()`. Sonnet's house is much smaller and plainer.
 
-![Pip on four models](../assets/fable-agent/pip-models.jpg)
+![Pip on four models](../assets/pip-agent/pip-models.jpg)
 
 ## Not verified
 
@@ -50,7 +50,7 @@ All four published with clean reports and used `tree()`. Sonnet's house is much 
 
 ## Where it lives
 
-- `backend/src/utils/building_agents.py`: `PIP_AGENT`, `PIP_MODELS`, `FableVariant.using`, `RETIRED_AGENTS`.
-- `backend/src/requests/fableToBricks.py`: model resolution and saving.
+- `backend/src/utils/building_agents.py`: `PIP_AGENT`, `PIP_MODELS`, `PipModel.using`, `RETIRED_AGENTS`.
+- `backend/src/requests/pipToBricks.py`: model resolution and saving.
 - `backend/src/requests/novaToBricks.py`: `agent_model` validation.
 - `frontend/src/pages/LandingPage.tsx` and `frontend/src/utils/buildingAgents.ts`: the model list.

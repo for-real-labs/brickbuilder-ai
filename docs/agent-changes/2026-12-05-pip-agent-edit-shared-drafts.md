@@ -28,5 +28,5 @@ The tests mock the build agent. They do not measure the quality or cost of a liv
 ## Where it lives
 
 - `frontend/src/components/LandingModelWorkspace.tsx`
-- `backend/src/requests/fableToBricks.py`
+- `backend/src/requests/pipToBricks.py`
 - `supabase/migrations/20261205220000_pip_draft_edit_forks.sql`

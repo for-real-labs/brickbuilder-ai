@@ -26,5 +26,5 @@ Physical assembly, clearance between the sampled poses, and durability were not 
 
 ## Where it lives
 
-- [Pip system prompt](../../backend/fable_agent/prompts.py)
-- [Prompt tests](../../backend/tests/test_fable_agent_assist.py)
+- [Pip system prompt](../../backend/pip_agent/prompts.py)
+- [Prompt tests](../../backend/tests/test_pip_agent_assist.py)

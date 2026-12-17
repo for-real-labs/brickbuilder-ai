@@ -18,4 +18,4 @@ Five consecutive fresh Sol requests for a 20 cm wide off-road car completed loca
 
 All five used the same version of the local generation endpoint. Usage records totaled $0.8140517 after cache discounts, including all build and review calls. The models resemble wide, low buggies with exposed wheel mounts. The 374 regression tests passed and three opt-in billed tests were skipped. These runs tested digital assembly and instruction replay. Physical assembly and production behavior remain unverified.
 
-See the [allowance calculation](../../backend/fable_agent/palette.py), [conditional chassis planning](../../backend/fable_agent/set_vehicle.py), and [web inventory prompt](../../backend/src/requests/fableToBricks.py).
+See the [allowance calculation](../../backend/pip_agent/palette.py), [conditional chassis planning](../../backend/pip_agent/set_vehicle.py), and [web inventory prompt](../../backend/src/requests/pipToBricks.py).

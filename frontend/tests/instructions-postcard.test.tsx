@@ -16,7 +16,7 @@ const print = vi.hoisted(() => ({
   verify: vi.fn(async (_id: string, _key: string) => true),
   render: vi.fn(async (..._args: unknown[]) => new Blob(['test image'], { type: 'image/png' })),
 }));
-vi.mock('../src/services/novaToBricksApi', () => ({ NovaToBricksApiService: { instructionAccess: print.verify } }));
+vi.mock('../src/services/pipAgentApi', () => ({ PipAgentApiService: { instructionAccess: print.verify } }));
 vi.mock('../src/utils/postcardFront', async importOriginal => ({
   ...(await importOriginal<typeof import('../src/utils/postcardFront')>()), renderPostcardFront: print.render,
 }));

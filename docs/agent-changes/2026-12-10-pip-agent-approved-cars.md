@@ -28,4 +28,4 @@ No physical assemblies or live paid generations were used for these checks.
 
 ## Where it lives
 
-[Vehicle catalog](../../backend/fable_agent/examples/vehicles/catalog-cars.json) · [Wheel-arch recipe](../../backend/fable_agent/recipes/wheel_arch.md) · [Vehicle regressions](../../backend/tests/test_pip_full_vehicle.py)
+[Vehicle catalog](../../backend/pip_agent/examples/vehicles/catalog-cars.json) · [Wheel-arch recipe](../../backend/pip_agent/recipes/wheel_arch.md) · [Vehicle regressions](../../backend/tests/test_pip_full_vehicle.py)

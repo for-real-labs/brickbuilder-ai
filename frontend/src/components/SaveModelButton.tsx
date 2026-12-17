@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import posthog from 'posthog-js';
 import { useAuth } from '../contexts/AuthContext';
 import { apiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
+import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
 import LoginModal from './LoginModal';
 
 export function SaveModelButton({ generationId }: { generationId: string }) {

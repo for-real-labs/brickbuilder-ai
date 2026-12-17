@@ -10,7 +10,7 @@ import LandingPage from '../src/pages/LandingPage';
 import { GetGenerationsByImageApiService, type GenerationIteration } from '../src/services/getGenerationsByImageApi';
 import { GetGenerationApiService, type GetGenerationResponse } from '../src/services/getGenerationApi';
 import { LdrToMpdApiService } from '../src/services/ldrToMpdApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
 import { useLandingModel, type LandingModel } from '../src/hooks/useLandingModel';
 import type { GenerationActivity } from '../src/hooks/useGenerationActivity';
@@ -506,7 +506,7 @@ it('keeps a linked pending model selected until its geometry is ready', async ()
 it('opens the exact suggested Sián and carries the typed request into the edit field', async () => {
   const id = '79949ae4-8294-4fe1-91d8-3216ad97f7e9';
   const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation(id, 'uploadLdraw'));
-  const generate = vi.spyOn(NovaToBricksApiService, 'generate');
+  const generate = vi.spyOn(PipAgentApiService, 'generate');
   await act(async () => root.render(<LandingPage />));
   type('make a red Aventador');
   await act(async () => container.querySelector<HTMLButtonElement>('.landing-example-match')!.click());
@@ -518,7 +518,7 @@ it('opens the exact suggested Sián and carries the typed request into the edit 
 });
 
 it('shows a completed build without suggestions and resets from the page header', async () => {
-  vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'castle', message: 'Started' });
+  vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'castle', message: 'Started' });
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
   await act(async () => root.render(<LandingPage />));
   expect(container.querySelector('[aria-label="Model suggestions"]')).toBeNull();
@@ -681,7 +681,7 @@ it('hides the order banner while editing and restores it after focus leaves the 
 it.each(['success', 'insufficient credits'])('handles the one-credit viewer reply (%s) without rendering or editing', async outcome => {
   query.value = 'id=castle&exact=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle', 'pipModelCall'));
-  const edit = vi.spyOn(NovaToBricksApiService, 'edit');
+  const edit = vi.spyOn(PipAgentApiService, 'edit');
   const reply = vi.spyOn(BuildBuddyApi, 'viewerReply');
   if (outcome === 'success') reply.mockResolvedValue('Your set is already visible in the 3D viewer.');
   else reply.mockRejectedValue(new Error('You need 1 available credit for a viewer reply.'));
@@ -704,7 +704,7 @@ it.each(['success', 'insufficient credits'])('handles the one-credit viewer repl
 it('submits a focused model edit on the first touch before the order banner returns', async () => {
   query.value = 'id=castle&exact=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => ({ ...generation(id), status: id === 'edited' ? 'processing' : 'completed' }));
-  const edit = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   await act(async () => root.render(<LandingPage />));
   act(() => input().focus());
   type('Add a drawbridge');
@@ -978,7 +978,7 @@ it.each(['novaToBricks', 'llmToBricks', 'uploadLdraw'])('edits %s with animation
   let ready = false;
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => id === 'castle'
     ? generation(id, endpoint) : { ...generation(id, endpoint), name: 'Castle with bridge', status: ready ? 'completed' : 'processing', example_edit_prompt: 'Add flags' });
-  const nova = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  const nova = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   await act(async () => root.render(<LandingPage />));
   type('Add a drawbridge');
@@ -1017,7 +1017,7 @@ it.each(['Cancel', 'Start new'])('%s leaves an in-progress edit without keeping 
   query.value = 'id=castle&exact=1';
   activity.rows = [{ id: 'castle', status: 'completed', endpoint: 'novaToBricks', prompt: 'Castle' }];
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => ({ ...generation(id), status: id === 'edited' ? 'processing' : 'completed' }));
-  vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   const cancel = vi.spyOn(GetGenerationApiService, 'cancelGeneration').mockResolvedValue(undefined);
   await act(async () => root.render(<LandingPage />));
   type('Add a drawbridge');
@@ -1045,7 +1045,7 @@ it('keeps the current model and edit text available after an edit request fails'
   query.value = 'id=castle&exact=1';
   activity.rows = [{ id: 'castle', status: 'completed', prompt: 'Castle' }];
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
-  vi.spyOn(NovaToBricksApiService, 'edit').mockRejectedValue(new Error('Please try again'));
+  vi.spyOn(PipAgentApiService, 'edit').mockRejectedValue(new Error('Please try again'));
   await act(async () => root.render(<LandingPage />));
   type('Add a bridge'); await submit();
   expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
@@ -1613,7 +1613,7 @@ it('keeps share unavailable for pending edits and uploaded models', async () => 
 it.each(['novaToBricks', 'llmToBricks'])('sends an attached edit image to %s with the text and source model', async endpoint => {
   query.value = 'id=castle';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => generation(id, endpoint));
-  const nova = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  const nova = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
   vi.stubGlobal('FileReader', class {
     result = 'data:image/png;base64,cGl4ZWxz';
@@ -1901,7 +1901,7 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     is_shared_draft: true, orderable: true, ldr_content: 'draft ldr', mpd_url: null,
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
-  const validateDraft = vi.spyOn(NovaToBricksApiService, 'validateDraft').mockRejectedValue(new Error('Sign in to generate.'));
+  const validateDraft = vi.spyOn(PipAgentApiService, 'validateDraft').mockRejectedValue(new Error('Sign in to generate.'));
   try {
     await act(async () => root.render(<LandingPage />));
     expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('draft geometry');
@@ -1939,7 +1939,7 @@ it.each([true, false])('shows the same review status to the requester and shared
     validation_credits_returned: !shared, ldr_content: 'last draft ldr', mpd_url: '/older-verified.mpd',
   });
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'last draft geometry' } as never);
-  const edit = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'next-edit', message: 'Started' });
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'next-edit', message: 'Started' });
   try {
     await act(async () => root.render(<LandingPage />));
     expect(get.mock.calls.map(([id]) => id)).toEqual(['attempted-draft']);

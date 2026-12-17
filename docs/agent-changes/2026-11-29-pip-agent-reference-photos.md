@@ -26,4 +26,4 @@ Production builds with customer photos.
 
 ## Where it lives
 
-[backend/src/requests/fableToBricks.py](../../backend/src/requests/fableToBricks.py)
+[backend/src/requests/pipToBricks.py](../../backend/src/requests/pipToBricks.py)

@@ -26,5 +26,5 @@ Stud directions cover the motion at the connection. Other parts can obstruct tha
 
 ## Where it lives
 
-- [Agent instruction planner](../../backend/fable_agent/sequence.py)
-- [Stud mounting rules](../../backend/fable_agent/stud_order.py)
+- [Agent instruction planner](../../backend/pip_agent/sequence.py)
+- [Stud mounting rules](../../backend/pip_agent/stud_order.py)
