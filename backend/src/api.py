@@ -69,7 +69,8 @@ from .requests.getGenerationsByImage import get_generations_by_image, GetGenerat
 from .requests.getCommunityGenerations import get_community_generations, GetCommunityGenerationsRequest, GetCommunityGenerationsResponse
 from .requests.getGenerationLikeStatus import get_generation_like_status, GetGenerationLikeStatusRequest, GetGenerationLikeStatusResponse
 from .requests.updateModel import update_model, UpdateModelRequest, UpdateModelResponse
-from .requests.recolorModel import RecolorGroup, RecolorRequest, RecolorResult, get_recolor_options, recolor_model
+from .requests.recolorModel import (RecolorBatch, RecolorEditor, RecolorGroup, RecolorRequest, RecolorResult,
+                                    get_recolor_editor, get_recolor_options, recolor_model)
 from .requests.updateLdrAndPartsList import update_ldr_and_parts_list, UpdateLdrAndPartsListRequest, UpdateLdrAndPartsListResponse
 from .requests.sendWaitlistEmail import send_waitlist_email, SendWaitlistEmailRequest, SendWaitlistEmailResponse
 from .requests.toggleIsCommunity import toggle_is_community, ToggleIsCommunityRequest, ToggleIsCommunityResponse
@@ -788,8 +789,13 @@ async def recolor_options_endpoint(generation_id: UUID, auth_info: dict = Depend
     return await get_recolor_options(generation_id, auth_info)
 
 
+@app.get("/generation/{generation_id}/recolor-editor", response_model=RecolorEditor)
+async def recolor_editor_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await get_recolor_editor(generation_id, auth_info)
+
+
 @app.post("/generation/{generation_id}/recolor", response_model=RecolorResult)
-async def recolor_model_endpoint(generation_id: UUID, request: RecolorRequest,
+async def recolor_model_endpoint(generation_id: UUID, request: RecolorRequest | RecolorBatch,
                                  auth_info: dict = Depends(get_user_with_optional_auth)):
     return await recolor_model(generation_id, request, auth_info)
 

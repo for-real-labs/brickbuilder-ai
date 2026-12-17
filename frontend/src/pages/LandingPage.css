@@ -356,6 +356,25 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
     height: auto;
     max-height: none;
   }
+  .landing-page:has(.landing-model-stage[data-recolor="true"]) .landing-model-conversation--model-card,
+  .landing-page:has(.landing-model-stage[data-recolor="true"]) .model-mobile-order {
+    display: none;
+  }
+  .landing-page:has(.landing-model-stage[data-recolor="true"]) .landing-page-content {
+    overflow-y: auto;
+  }
+  .landing-page .landing-model-host:has(.landing-model-stage[data-recolor="true"]) {
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+  .landing-page .landing-model-layout:has(.landing-model-stage[data-recolor="true"]),
+  .landing-page .landing-model-panel:has(.landing-model-stage[data-recolor="true"]) {
+    height: auto;
+  }
+  .landing-page .landing-model-panel .landing-model-workspace:has(.landing-model-stage[data-recolor="true"]) {
+    flex: none;
+    height: clamp(220px, 34dvh, 330px);
+  }
   .landing-page .landing-model-conversation--model-card {
     position: static;
     width: 100%;

@@ -82,25 +82,27 @@ export class GenerationNotFoundError extends Error {
   constructor() { super('This model is unavailable.'); }
 }
 
-export interface RecolorGroup {
-  part: string;
-  name: string;
-  group: string;
-  color: number;
-  placements: number[];
-  colors: number[];
+export interface RecolorEditor {
+  content: string;
+  pieces: { part: string; color: number }[];
+  palette: Record<string, number[]>;
+}
+
+export interface RecolorChange {
+  placement: number;
+  replacement: number;
 }
 
 export class GetGenerationApiService {
-  static async getRecolorOptions(id: string, signal: AbortSignal): Promise<RecolorGroup[]> {
-    const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/recolor`, { signal });
+  static async getRecolorEditor(id: string, signal: AbortSignal): Promise<RecolorEditor> {
+    const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/recolor-editor`, { signal });
     if (!response.ok) throw new Error('Could not load colors for this version.');
     return response.json();
   }
 
-  static async recolor(id: string, selection: Pick<RecolorGroup, 'part' | 'group' | 'color'> & { placement: number | null; replacement: number }): Promise<string> {
+  static async recolor(id: string, changes: RecolorChange[]): Promise<string> {
     const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/recolor`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selection),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }),
     });
     const result = await response.json();
     if (!response.ok || typeof result.generation_id !== 'string') {

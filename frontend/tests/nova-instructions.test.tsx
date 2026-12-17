@@ -18,7 +18,7 @@ import { LDrawConditionalLineMaterial } from 'three/examples/jsm/materials/LDraw
 import { buildInstructionThumbnailMpd } from '../src/components/InstructionPartImages';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
 import { createInstructionStepAppearance } from '../src/utils/instructionStepAppearance';
-import { createInstructionPartPicker, type InstructionPartHover } from '../src/utils/instructionPartPicking';
+import { createInstructionPartPicker, createPlacedPartPicker, type InstructionPartHover } from '../src/utils/instructionPartPicking';
 
 const authState = vi.hoisted(() => ({ configured: false }));
 vi.mock('../src/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isSupabaseConfigured: authState.configured }) }));
@@ -197,6 +197,8 @@ it('picks current-step pieces but keeps occlusion from earlier pieces', () => {
   hidden.visible = false;
   const pick = createInstructionPartPicker([back, front, hidden], 1);
   expect(pick(camera, 0, 0)).toEqual({ filename: 'parts/3002.dat', colorCode: 15 });
+  const pickPlacement = createPlacedPartPicker([back, front, hidden], 0);
+  expect(pickPlacement(camera, 0, 0)).toEqual({ filename: 'parts/3002.dat', colorCode: 15, index: 1 });
   expect(pick(camera, 0.9, 0.9)).toBeUndefined();
   // The nearer copy is from a previous step, even though the same piece is also added now.
   const previousCopy = part('parts/3002.dat', '15', 4);

@@ -8,6 +8,7 @@ export interface LDrawColor {
   name: string;
   value: string; // Hex color value
   edge: string;  // Edge color
+  alpha: number; // 0 (transparent) to 255 (opaque)
 }
 
 /**
@@ -48,12 +49,15 @@ export function parseLDrawColors(mpdContent: string): Map<number, LDrawColor> {
         const edgeMatch = line.match(/EDGE\s+(#[A-Fa-f0-9]{6})/);
         const edgeColor = edgeMatch ? edgeMatch[1] : colorValue;
         
+        const alpha = Number(line.match(/\bALPHA\s+(\d+)/)?.[1] ?? 255);
+
         // Add to map
         colorMap.set(colorCode, {
           code: colorCode,
           name: colorName,
           value: colorValue,
-          edge: edgeColor
+          edge: edgeColor,
+          alpha
         });
         
       } catch (error) {

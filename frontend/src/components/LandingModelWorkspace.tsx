@@ -9,7 +9,7 @@ import type { LandingModel } from '../hooks/useLandingModel';
 import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
 import { LandingModelOrdering } from './LandingModelOrdering';
 import { LandingPreviousEdits } from './LandingPreviousEdits';
-import { ManualRecolor } from './ManualRecolor';
+import { useManualRecolor } from './ManualRecolor';
 import { LandingCommunityAction } from './LandingCommunityAction';
 import { PipDraftNotice } from './PipDraftNotice';
 import { ModelShareMenu } from './ModelShareMenu';
@@ -21,7 +21,7 @@ import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from './PaidFeatureDialog';
 import { InstructionsLoading } from './InstructionsLoading';
 import { InstructionsViewer } from '../pages/InstructionsPage';
-import { ThreeLDRViewer } from './ThreeLDRViewer';
+import { ThreeLDRViewer, type CameraState } from './ThreeLDRViewer';
 import './LandingModelWorkspace.css';
 
 const MOBILE_VIEWPORT = '(max-width: 767px)';
@@ -44,7 +44,7 @@ export function modelEditSuggestion(model: LandingModel): string {
   return example || `Change the colors of the ${name}`;
 }
 
-export function LandingModelWorkspace({ model, busy, animateModelBuild = true, loadingModelLink = false, onRetryModelLink, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, historyId, onNoVersion, onConvertKit, createNew, children }: {
+export function LandingModelWorkspace({ model, busy, animateModelBuild = true, loadingModelLink = false, onRetryModelLink, pendingEdit = false, building = false, composerFocused = false, editFocused = false, onOrderBarHeightChange, canRename = false, accessToken, onRenameRequest, onNameSaved, onViewPreviousEdit, onRecolorSaved, historyId, onNoVersion, onConvertKit, createNew, children }: {
   model: LandingModel | null;
   busy: boolean;
   animateModelBuild?: boolean;
@@ -59,6 +59,7 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
   accessToken?: string;
   onRenameRequest?: () => void;
   onNameSaved?: (id: string, name: string) => void;
+  onRecolorSaved?: (id: string) => void;
   onViewPreviousEdit?: (id: string, historyId?: string) => void;
   historyId?: string;
   onNoVersion?: () => void;
@@ -68,6 +69,9 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
 }) {
   const generation = model?.generation;
   const generationId = generation?.generation_id;
+  const recolor = useManualRecolor(generationId, onRecolorSaved ?? onViewPreviousEdit);
+  const camera = useRef<{ id?: string; view: CameraState }>();
+  const cameraChanged = useCallback((view: CameraState) => { camera.current = { id: generationId, view }; }, [generationId]);
   const unverified = Boolean(generation?.is_unverified_draft);
   const pipDraft = unverified && (generation?.endpoint === 'pipModelCall'
     || (generation?.building_agent && allPartsAgentEndpoint(generation.building_agent) === 'pipModelCall'));
@@ -185,8 +189,9 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
     // Let the viewer handle rotation/zoom without passing gestures to the page.
     // Instruction navigation, the parts list and the controls help keep their normal scrolling.
     const preventPageScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.landing-recolor-palette')) return;
       if (element.dataset.view === 'instructions') {
-        const target = event.target;
         if (!(target instanceof Element) || !target.closest('.instructions-canvas')
           || target.closest('.instructions-controls-help-panel')) return;
       }
@@ -261,14 +266,22 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
           onSaved={name => onNameSaved?.(generation.generation_id, name)} />}
       </div>}
       <section className="landing-model-workspace" data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label="Your model workspace">
-        <div ref={stage} id={stageId} className="landing-model-stage" data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label={pendingEdit ? 'Building your edited model' : showingInstructions ? 'Instructions viewer' : '3D model viewer'}>
+        <div ref={stage} id={stageId} className="landing-model-stage" data-recolor={recolor.active || undefined} data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label={pendingEdit ? 'Building your edited model' : showingInstructions ? 'Instructions viewer' : '3D model viewer'}>
           {pendingEdit ? <LdrawGenerationAnimation /> : <>
-            {!showingInstructions && <ThreeLDRViewer key={generation.generation_id} modelContent={model.content}
+            {!showingInstructions && <ThreeLDRViewer key={recolor.active ? recolor.source : generation.generation_id} modelContent={recolor.active ? recolor.content ?? model.content : model.content}
+              recolorPartCount={recolor.active ? recolor.partCount : undefined}
+              recolorOverrides={recolor.active ? recolor.overrides : undefined}
+              selectedRecolorPart={recolor.active ? recolor.selected : null}
+              onRecolorPartSelect={recolor.active && recolor.partCount ? recolor.select : undefined}
+              initialCameraState={recolor.active && camera.current?.id === generationId ? camera.current?.view : undefined}
+              onCameraChange={cameraChanged} preserveOrientation={recolor.active} autoRotate={!recolor.active}
               onModelLoaded={() => setReadyId(generation.generation_id)}
               onPreviewCaptured={png => { preview.current = { id: generation.generation_id, png }; }}
               modelName={modelName} generationId={generation.generation_id}
-              animateModelBuild={animateModelBuild && instructionsId !== generation.generation_id} showModelControls={false}
-              showRuler={!editFocused && showRuler} sectionHeight={editFocused ? undefined : sectionHeight} />}
+              animateModelBuild={!recolor.active && animateModelBuild && instructionsId !== generation.generation_id} showModelControls={false}
+              showRuler={!editFocused && !recolor.active && showRuler} sectionHeight={editFocused || recolor.active ? undefined : sectionHeight} />}
+            {!showingInstructions && recolor.controls}
+            {!mobile && !showingInstructions && recolor.palette}
             {featureAccess === 'allowed' && (showingInstructions || instructionsId === generation.generation_id) &&
               <div className="landing-instructions-view" hidden={!showingInstructions}>
                 <InstructionsViewer key={generation.generation_id} generationId={generation.generation_id} generation={generation}
@@ -282,7 +295,7 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
         </span>}
         {!unverified && !transfer.local && !editFocused && !pendingEdit && !busy && !showingInstructions &&
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
-        {!editFocused && !pendingEdit && <div className="landing-model-toolbar">
+        {!editFocused && !pendingEdit && !recolor.active && <div className="landing-model-toolbar">
           <div className="landing-view-controls">
           {!showingInstructions && <button type="button" className="landing-action-button"
             aria-pressed={sectionHeight !== undefined} onClick={() => {
@@ -319,11 +332,12 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
           </button>
           </div>
         </div>}
-        {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && !isImportedModel(generation.endpoint) && <div className="landing-model-share landing-model-share-overlay">
+        {!unverified && !editFocused && !pendingEdit && !busy && !showingInstructions && !recolor.active && !isImportedModel(generation.endpoint) && <div className="landing-model-share landing-model-share-overlay">
             <ModelShareMenu generationId={generation.generation_id} modelName={modelName} placement="above" />
           </div>}
       </section>
-      {!editFocused && !pendingEdit && !showingInstructions && sectionHeight !== undefined && <label
+      {mobile && !pendingEdit && !showingInstructions && recolor.palette}
+      {!editFocused && !pendingEdit && !showingInstructions && !recolor.active && sectionHeight !== undefined && <label
         className="mx-3 flex items-center gap-2 py-2 text-sm font-medium text-slate-700">
         Section height
         <input className="min-w-0 flex-1 accent-[#f44336]" type="range" min={0} max={100} value={sectionHeight}
@@ -333,7 +347,7 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
       {generation.vehicle_instructions_checked && !transfer.local && !unverified && !pendingEdit && !busy && !expanded &&
           <p className="landing-vehicle-checks">Assembly checks passed · Instruction steps connected</p>}
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
-          {!showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy}
+          {!showingInstructions && <button ref={instructionsButton} type="button" className="landing-action-button landing-instructions-toggle" disabled={busy || recolor.active}
             aria-controls={stageId} onClick={() => {
               if (!requireFeature('instructions', 'viewer_footer', generation.generation_id)) return;
               posthog.capture('landing_model_instructions_clicked', {
@@ -356,10 +370,11 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
             <ExternalLink size={16} aria-hidden="true" />
             <span>{transfer.pending === 'view' ? 'Opening…' : 'View on BrickBuilder.ai'}</span>
           </button>}
-          {generation.can_recolor && !showingInstructions && onViewPreviousEdit && <ManualRecolor
-            key={generation.generation_id} id={generation.generation_id} content={model.content} disabled={busy} onSaved={onViewPreviousEdit} />}
+          {generation.can_recolor && !showingInstructions && onViewPreviousEdit && <button type="button"
+            className="landing-action-button" aria-pressed={recolor.active} disabled={busy || recolor.dirty || recolor.saving}
+            onClick={recolor.toggle}>Recolor pieces</button>}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
-            historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} model={model} />}
+            historyId={historyId} token={accessToken} busy={busy || recolor.dirty || recolor.saving} onView={(id, anchor) => { if (recolor.active) recolor.toggle(); onViewPreviousEdit(id, anchor); }} onNoVersion={onNoVersion} model={model} />}
           {!unverified && !historyId && !isImportedModel(generation.endpoint) && <LandingCommunityAction
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}

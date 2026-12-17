@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { highlightRecolorPart } from '../src/utils/recolorWireframe';
 import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js';
 import { describe, expect, it, vi } from 'vitest';
 import { buildDioramaStage, createDioramaLighting, fitDioramaCamera, getDioramaViewBounds, updateDioramaFog, prepareDioramaBricks } from '../src/utils/dioramaPresentation';
@@ -109,4 +111,66 @@ it('keeps hidden instruction panels finite until their first resize', () => {
   const bounds = new THREE.Box3(new THREE.Vector3(-50, 0, -50), new THREE.Vector3(50, 100, 50));
   fitDioramaCamera(camera, bounds);
   expect(camera.position.toArray().every(Number.isFinite)).toBe(true);
+});
+
+it('keeps the wireframe on the selected piece and disposes it before selecting another', () => {
+  const model = new THREE.Group();
+  const first = new THREE.Group();
+  const second = new THREE.Group();
+  first.position.x = 20;
+  second.position.x = -20;
+  second.rotation.y = Math.PI / 2;
+  const brick = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 6));
+  brick.position.x = 3;
+  first.add(brick);
+  second.add(brick.clone());
+  model.add(first, second);
+
+  const clearFirst = highlightRecolorPart(first);
+  const firstHighlight = model.getObjectByName('recolor-wireframe')!;
+  const lines = firstHighlight.children as LineSegments2[];
+  expect(lines).toHaveLength(3);
+  expect(lines[0].geometry.getAttribute('instanceStart').count).toBe(12);
+  expect(lines[0].geometry.boundingBox?.min.x).toBeCloseTo(2);
+  expect(firstHighlight.parent).toBe(model);
+  expect(firstHighlight.matrix.elements[12]).toBe(20);
+  expect(first.children).toEqual([brick]);
+  const disposeGeometry = vi.spyOn(lines[0].geometry, 'dispose');
+  const disposeMaterials = lines.map(line => vi.spyOn(line.material, 'dispose'));
+
+  clearFirst?.();
+  expect(model.getObjectByName('recolor-wireframe')).toBeUndefined();
+  expect(disposeGeometry).toHaveBeenCalledTimes(1);
+  disposeMaterials.forEach(dispose => expect(dispose).toHaveBeenCalledTimes(1));
+
+  const clearSecond = highlightRecolorPart(second);
+  const secondHighlight = model.getObjectByName('recolor-wireframe')!;
+  expect(secondHighlight.matrix.equals(second.matrix)).toBe(true);
+  expect(model.children).toEqual([first, second, secondHighlight]);
+  clearSecond?.();
+});
+
+it('updates one piece in place and retains fixed colors shared by other parts', async () => {
+  const model = new THREE.Group();
+  const inherited = new THREE.MeshStandardMaterial({ color: 'red' });
+  inherited.userData.code = '100004';
+  const print = new THREE.MeshStandardMaterial({ color: 'red' });
+  print.userData.code = '4';
+  const transparent = new THREE.MeshStandardMaterial({ color: 'blue', transparent: true, opacity: 0.5 });
+  const originalMaterials = [inherited, print];
+  const geometry = new THREE.BoxGeometry();
+  const first = new THREE.Mesh(geometry, originalMaterials);
+  const second = first.clone();
+  second.material = originalMaterials;
+  model.add(first, second);
+  const { createRecolorMaterials } = await import('../src/utils/recolorMaterials');
+  const active = createRecolorMaterials([first, second], { face: () => transparent, edge: () => undefined }, true);
+  active.update(new Map([[0, 47]]));
+  expect(first.geometry).toBe(geometry);
+  expect(first.material[0]).toMatchObject({ opacity: 0.5, transparent: true });
+  expect(first.material[1]).toBe(print);
+  expect(second.material).toBe(originalMaterials);
+  active.update(new Map());
+  expect(first.material).toBe(originalMaterials);
+  active.dispose();
 });
