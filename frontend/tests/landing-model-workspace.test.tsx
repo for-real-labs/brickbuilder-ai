@@ -105,7 +105,36 @@ it('opens a previous revision beside the displayed version without switching the
   await act(async () => compare.click());
   expect(container.querySelector('[aria-label="Displayed version"]')?.textContent).toContain('newer geometry');
   expect(container.querySelector('[aria-label="Comparison version"]')?.textContent).toContain('older geometry');
+  for (const label of ['Displayed version', 'Comparison version']) {
+    const stage = container.querySelector(`[aria-label="${label}"] [data-testid="viewer"]`)?.parentElement;
+    expect(stage?.classList.contains('h-[min(45dvh,28rem)]')).toBe(true);
+    expect(stage?.classList.contains('overflow-hidden')).toBe(true);
+  }
   expect(onView).not.toHaveBeenCalled();
+});
+
+it('saves a manual recolor with a catalog color and opens the new version', async () => {
+  vi.spyOn(GetGenerationApiService, 'getRecolorOptions').mockResolvedValueOnce([
+    { part: '3001', name: 'Brick', group: 'Roof', color: 4, placements: [7, 8], colors: [2, 19] },
+  ]);
+  const save = vi.spyOn(GetGenerationApiService, 'recolor').mockResolvedValueOnce('recolored');
+  const onView = vi.fn();
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: { ...generation('castle'), can_recolor: true }, content: 'model' }}
+    busy={false} onViewPreviousEdit={onView}>{null}</LandingModelWorkspace>));
+  const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Recolor pieces')!;
+  await act(async () => open.click());
+  const dialog = [...container.querySelectorAll('dialog')].find(element => element.querySelector('h2')?.textContent === 'Recolor pieces')!;
+  const [, placement, color] = dialog.querySelectorAll('select');
+  expect(color.querySelector('option[value="19"]')?.textContent).toBe('Tan');
+  act(() => {
+    placement.value = '8';
+    placement.dispatchEvent(new Event('change', { bubbles: true }));
+    color.value = '2';
+    color.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(save).toHaveBeenCalledWith('castle', { part: '3001', group: 'Roof', color: 4, placement: 8, replacement: 2 });
+  expect(onView).toHaveBeenCalledWith('recolored');
 });
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));

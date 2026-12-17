@@ -9,6 +9,7 @@ import type { LandingModel } from '../hooks/useLandingModel';
 import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
 import { LandingModelOrdering } from './LandingModelOrdering';
 import { LandingPreviousEdits } from './LandingPreviousEdits';
+import { ManualRecolor } from './ManualRecolor';
 import { LandingCommunityAction } from './LandingCommunityAction';
 import { PipDraftNotice } from './PipDraftNotice';
 import { ModelShareMenu } from './ModelShareMenu';
@@ -355,6 +356,8 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
             <ExternalLink size={16} aria-hidden="true" />
             <span>{transfer.pending === 'view' ? 'Opening…' : 'View on BrickBuilder.ai'}</span>
           </button>}
+          {generation.can_recolor && !showingInstructions && onViewPreviousEdit && <ManualRecolor
+            key={generation.generation_id} id={generation.generation_id} content={model.content} disabled={busy} onSaved={onViewPreviousEdit} />}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
             historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} model={model} />}
           {!unverified && !historyId && !isImportedModel(generation.endpoint) && <LandingCommunityAction

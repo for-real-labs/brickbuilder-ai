@@ -738,6 +738,24 @@ def test_a_saved_design_remembers_its_model(monkeypatch):
     assert asyncio.run(fable._source_design(source, ACCOUNT)).model is None
 
 
+def test_an_explicit_connector_edit_model_obeys_the_account_allowlist(monkeypatch):
+    start_recorder(monkeypatch)
+    jobs = []
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
+    monkeypatch.setattr(fable, "_source_design", AsyncMock(return_value=fable.Design(CABIN, (), "gpt-6.2-sol")))
+    source = {"id": "previous", "status": "completed", "model_used_3d": PIP_AGENT, "user_id": "builder",
+              "user_type": "authenticated"}
+    request = nova.PipModelCallRequest(prompt="Paint it blue", generation_id="previous", model="gpt-6.2-astra")
+    identity = {**ACCOUNT, "auth_method": "mcp_oauth"}
+    monkeypatch.setattr(fable, "can_choose_building_agent", lambda *_args: False)
+    with pytest.raises(HTTPException) as rejection:
+        asyncio.run(fable.fable_to_bricks(request, identity, source))
+    assert rejection.value.status_code == 403
+    monkeypatch.setattr(fable, "can_choose_building_agent", lambda *_args: True)
+    asyncio.run(fable.fable_to_bricks(request, identity, source))
+    assert jobs[-1][4].model == "gpt-6.2-astra"
+
+
 def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monkeypatch):
     world = World(tmp_path / "world")
     monkeypatch.setenv("LDRAW_DIR", str(world.library.root))

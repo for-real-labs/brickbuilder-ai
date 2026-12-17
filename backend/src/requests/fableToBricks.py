@@ -577,8 +577,9 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False, ht
         agent_id = PIP_AGENT
     if source and agent_id in PIP_AGENTS:
         request.use_examples = False
-    # An owned revision uses its saved model choice. A fork uses the public Pip default.
-    if (not open_to_everyone(agent_id, None if source else request.agent_model)
+    connector_model = request.agent_model if source and auth_info.get("auth_method") == "mcp_oauth" else None
+    # Web edits keep their saved model. An explicit connector choice uses the normal model permissions.
+    if (not open_to_everyone(agent_id, connector_model if source else request.agent_model)
             and not can_choose_building_agent(auth_info, http_request)):
         raise HTTPException(403, "Fable is unavailable for this account.")
     variant = FABLE_AGENTS.get(agent_id)
@@ -626,11 +627,11 @@ async def fable_to_bricks(request, auth_info, source=None, *, validate=False, ht
     if owned and source.get("has_parts_inventory"):
         request.parts_inventory = await load_inventory(
             generation_storage, source.get("restored_from_id") or request.generation_id)
-    chosen_model = design.model if use_saved_design else request.agent_model
+    chosen_model = connector_model or (design.model if use_saved_design else request.agent_model)
     try:
         variant = variant.using(chosen_model)
     except ValueError:
-        if not use_saved_design:
+        if connector_model or not use_saved_design:
             raise HTTPException(422, "This building agent does not offer that model.") from None
         # The saved model is no longer offered: change it with the agent's default model.
     if personal and variant.key_env != "OPENAI_API_KEY":

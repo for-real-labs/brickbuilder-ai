@@ -37,6 +37,8 @@ Model = Enum("Model", {key.replace("-", "_"): key for key in PIP_MODELS}, type=s
 DEFAULT_MODEL = FABLE_AGENTS[PIP_AGENT].model
 Photos = Annotated[list[ReferencePhoto], Field(max_length=MAX_REFERENCE_PHOTOS)]
 Prompt = Annotated[str, Field(min_length=1, max_length=2000, description="Describe the subject, colors, and desired shape.")]
+PartRequirements = Annotated[list[Annotated[str, Field(min_length=1, max_length=120)]], Field(
+    max_length=12, description="Named or numbered specialty LEGO parts and colors the design should use.")]
 Detail = Annotated[float, Field(ge=12, le=64, description="Approximate longest dimension in studs; 40 is the default.")]
 SECURITY_SCHEMES = [{"type": "oauth2", "scopes": ["email"]}]
 
@@ -51,6 +53,7 @@ class ModelResult(BaseModel):
     poll_after_seconds: int | None = None
     next_tool: str | None = None
     name: str | None = None
+    model: str | None = None
     brick_count: int | None = None
     ldr_url: str | None = None
     parts_list_csv_url: str | None = None
@@ -198,6 +201,13 @@ def _generation_status(row: dict) -> str:
     return status
 
 
+def part_brief(prompt: str, requirements: list[str] | None) -> str:
+    parts = [" ".join(requirement.split()) for requirement in requirements or [] if requirement.strip()]
+    if not parts:
+        return prompt
+    return prompt + "\n\nUse these specific LEGO parts where requested. If a requested part cannot be used, explain the substitution:\n- " + "\n- ".join(parts)
+
+
 def create_mcp_server(settings: McpSettings) -> FastMCP:
     server = BrickBuilderMcp(
         "BrickBuilder AI", website_url=settings.website_url,
@@ -207,7 +217,8 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
             "and downloadable LDraw and parts lists. Start with generate_lego_model. Builds are asynchronous: "
             "save the generation_id and use get_lego_model after the suggested delay. Never claim a queued "
             "model is complete or create another job just to check progress. Use edit_lego_model for changes "
-            "to an existing build. Tell the user a build or edit reserves 20 BrickBuilder credits before starting. Reading progress is free. "
+            "to an existing build. Pass requested specialty elements as part_requirements and the user's model choice as model. "
+            "Tell the user a build or edit reserves 20 BrickBuilder credits before starting. Reading progress is free. "
             "Show the preview and available viewer, instructions and order links on completion. Geometry checks are automated diagnostics, not a guarantee of physical buildability."
         ),
         stateless_http=True, json_response=True,
@@ -242,6 +253,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
             result = await nova_to_bricks(request, identity)
             return _result({
                 "generation_id": result.generation_id, "status": "started",
+                "model": request.agent_model or (request.model if not request.generation_id else None),
                 "model_url": f"{settings.website_url}/?id={result.generation_id}&exact=1",
                 "poll_after_seconds": 10, "next_tool": "get_lego_model",
                 "message": "Build started. Check this generation's progress; do not start a duplicate build.",
@@ -255,25 +267,30 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         photos: Annotated[list[ChatFile], Field(max_length=MAX_REFERENCE_PHOTOS)] = [],
         reference_images: Photos | None = None, max_parts: Annotated[int, Field(ge=1, le=5000)] | None = None,
         use_examples: bool = True,
+        part_requirements: PartRequirements | None = None,
     ) -> CallToolResult:
         """Build a LEGO model with hosted Pip from text and optional reference photos.
         Reserves 20 BrickBuilder credits. Returns the build ID and viewer link immediately.
         """
-        return await start(PipModelCallRequest(prompt=prompt, detail_level=detail_level, model=model.value,
+        return await start(PipModelCallRequest(prompt=part_brief(prompt, part_requirements), detail_level=detail_level, model=model.value,
                                                reference_images=reference_images or [], max_parts=max_parts,
                                                use_examples=use_examples, billing_source="brickbuilder"), photos)
 
     @server.tool(title="Edit a LEGO model", annotations=write, meta={**security, "openai/fileParams": ["photos"]})
     async def edit_lego_model(
-        generation_id: UUID, prompt: Prompt, model: Model = Model(DEFAULT_MODEL),
+        generation_id: UUID, prompt: Prompt, model: Model | None = None,
         photos: Annotated[list[ChatFile], Field(max_length=MAX_REFERENCE_PHOTOS)] = [],
         reference_images: Photos | None = None,
+        part_requirements: PartRequirements | None = None,
     ) -> CallToolResult:
         """Revise your saved LEGO model with hosted Pip using text and optional reference photos.
         Creates a separate version and reserves 20 BrickBuilder credits.
         """
-        return await start(PipModelCallRequest(generation_id=str(generation_id), prompt=prompt, model=model.value,
-                                               reference_images=reference_images or [], billing_source="brickbuilder"), photos)
+        return await start(PipModelCallRequest(
+            generation_id=str(generation_id), prompt=part_brief(prompt, part_requirements),
+            reference_images=reference_images or [], billing_source="brickbuilder",
+            **({"model": model.value} if model else {}),
+        ), photos)
 
     @server.tool(title="Get LEGO model progress and files", annotations=read, meta=security)
     async def get_lego_model(generation_id: UUID) -> CallToolResult:

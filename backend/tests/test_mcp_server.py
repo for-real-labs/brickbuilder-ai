@@ -165,6 +165,20 @@ def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, 
     assert identity["is_anonymous"] is False
 
 
+def test_connector_forwards_specialty_part_requirements_and_selected_model(client, monkeypatch):
+    http, _, _ = client
+    start = AsyncMock(return_value=SimpleNamespace(generation_id=GENERATION_ID))
+    monkeypatch.setattr(module, "nova_to_bricks", start)
+    for name, extra in [("generate_lego_model", {}), ("edit_lego_model", {"generation_id": GENERATION_ID})]:
+        result = call(http, name, {"prompt": "A garden", "model": "gpt-6.2-astra",
+                                   "part_requirements": ["6064 in Dark Green"], **extra})
+        assert result["structuredContent"]["model"] == "gpt-6.2-astra"
+        request = start.await_args.args[0]
+        assert request.agent_model == "gpt-6.2-astra"
+        assert request.prompt.startswith("A garden\n")
+        assert "- 6064 in Dark Green" in request.prompt
+
+
 @pytest.mark.parametrize("args", [{"prompt": ""}, {"prompt": "a" * 2001},
                                   {"prompt": "castle", "detail_level": 100000},
                                   {"prompt": "castle", "detail_level": -1},

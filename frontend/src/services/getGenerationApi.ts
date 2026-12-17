@@ -43,6 +43,7 @@ export interface GetGenerationResponse {
   validation_credits_returned?: boolean;
   max_parts?: number | null;
   build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
+  can_recolor?: boolean;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
   generation_id: string;
@@ -81,7 +82,32 @@ export class GenerationNotFoundError extends Error {
   constructor() { super('This model is unavailable.'); }
 }
 
+export interface RecolorGroup {
+  part: string;
+  name: string;
+  group: string;
+  color: number;
+  placements: number[];
+  colors: number[];
+}
+
 export class GetGenerationApiService {
+  static async getRecolorOptions(id: string, signal: AbortSignal): Promise<RecolorGroup[]> {
+    const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/recolor`, { signal });
+    if (!response.ok) throw new Error('Could not load colors for this version.');
+    return response.json();
+  }
+
+  static async recolor(id: string, selection: Pick<RecolorGroup, 'part' | 'group' | 'color'> & { placement: number | null; replacement: number }): Promise<string> {
+    const response = await authenticatedApiFetch(`${API_BASE_URL}/generation/${encodeURIComponent(id)}/recolor`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selection),
+    });
+    const result = await response.json();
+    if (!response.ok || typeof result.generation_id !== 'string') {
+      throw new Error(typeof result.detail === 'string' ? result.detail : 'Could not save the recolored version.');
+    }
+    return result.generation_id;
+  }
   static async cancelGeneration(generationId: string): Promise<void> {
     let response: Response;
     try {

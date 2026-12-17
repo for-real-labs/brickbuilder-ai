@@ -43,6 +43,7 @@ class GetGenerationResponse(BaseModel):
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
     build_details: BuildDetails | None = None
+    can_recolor: bool = False
     input_type: Optional[str] = None
     generation_id: str
     status: str  # "started", "queued", "processing", "ldr_processing", "completed", "failed"
@@ -170,6 +171,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         response = GetGenerationResponse(
             max_parts=piece_limit,
             build_details=details,
+            can_recolor=bool(status == "completed" and saved_ldr and auth_info.get("authenticated")
+                             and owns_generation(generation, auth_info)),
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),
             previous_completed_generation_id=previous_id,
