@@ -1,8 +1,8 @@
 # BrickBuilder AI for ChatGPT and Claude
 
-Both hosts call the production OAuth-protected MCP service. Generation and editing use the website's hosted Pip request path and BrickBuilder billing. Each build or edit reserves 20 eligible credits. Account and status reads are free.
+Both hosts call the production OAuth-protected MCP service. Generation and editing use the website's hosted Pip request path and BrickBuilder billing. Each new build reserves 20 eligible credits. Each edit reserves 15. Account and status reads are free.
 
-The server accepts a text brief, size hint, optional reference photos, examples and maximum piece count. Model choices follow Pip account permissions. Chat attachments depend on the host's file support. Reads and edits require ownership. Completed results include the exact viewer URL, instructions, available downloads and a parts checkout link for eligible models. Poll the original job ID at the suggested interval.
+The server accepts a text brief, size hint, optional reference photos, examples and maximum piece count. Model choices follow Pip account permissions. Pass specialty elements and colors in the optional part_requirements list. An explicit model on an edit uses the same account checks as a new build. Chat attachments depend on the host's file support. Reads and edits require ownership. Completed results include the exact viewer URL, instructions, available downloads and a parts checkout link for eligible models. Poll the original job ID at the suggested interval.
 
 ## Stage and activate
 

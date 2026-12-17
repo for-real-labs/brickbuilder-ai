@@ -865,7 +865,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
-      const nova = isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
+      const nova = model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
       const response = nova
         ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
@@ -1281,6 +1281,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 void handleUserMessage();
               }}
             >
+              {session && landingModel.model && displayedMethod === 'nova' &&
+                allPartsAgentEndpoint(inProcessAgent(landingModel.model.generation.building_agent) ?? buildingAgent) === 'pipModelCall' &&
+                <p className="mb-1 text-right text-xs text-slate-600">Pip edit · 15 BrickBuilder credits</p>}
               {imageLanding && !landingModel.model && <>
                 <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding.uploadTitle}</h2>
                 <p className="mb-4 text-left text-sm text-slate-600">{imageLanding.uploadDescription}</p>

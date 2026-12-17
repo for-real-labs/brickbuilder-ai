@@ -107,6 +107,29 @@ it('opens a previous revision beside the displayed version without switching the
   expect(container.querySelector('[aria-label="Comparison version"]')?.textContent).toContain('older geometry');
   expect(onView).not.toHaveBeenCalled();
 });
+
+it('saves a manual recolor with a catalog color and opens the new version', async () => {
+  vi.spyOn(GetGenerationApiService, 'getRecolorOptions').mockResolvedValueOnce([
+    { part: '3001', name: 'Brick', group: 'Roof', color: 4, placements: [7, 8], colors: [2] },
+  ]);
+  const save = vi.spyOn(GetGenerationApiService, 'recolor').mockResolvedValueOnce('recolored');
+  const onView = vi.fn();
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: { ...generation('castle'), can_recolor: true }, content: 'model' }}
+    busy={false} onViewPreviousEdit={onView}>{null}</LandingModelWorkspace>));
+  const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Recolor pieces')!;
+  await act(async () => open.click());
+  const dialog = [...container.querySelectorAll('dialog')].find(element => element.querySelector('h2')?.textContent === 'Recolor pieces')!;
+  const [, placement, color] = dialog.querySelectorAll('select');
+  act(() => {
+    placement.value = '8';
+    placement.dispatchEvent(new Event('change', { bubbles: true }));
+    color.value = '2';
+    color.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(save).toHaveBeenCalledWith('castle', { part: '3001', group: 'Roof', color: 4, placement: 8, replacement: 2 });
+  expect(onView).toHaveBeenCalledWith('recolored');
+});
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   Object.defineProperty(HTMLDialogElement.prototype, 'show', { configurable: true, value: vi.fn(function(this: HTMLDialogElement) { this.open = true; }) });

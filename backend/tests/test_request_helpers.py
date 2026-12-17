@@ -102,6 +102,58 @@ def test_saved_build_details_are_available_only_to_the_owner(monkeypatch):
     assert visitor.build_details is None
 
 
+def test_manual_recolor_preserves_model_structure_and_can_change_one_piece(monkeypatch):
+    from types import SimpleNamespace
+    from src.requests import recolorModel as module
+
+    original = '\n'.join([
+        '0 FILE main.ldr', '0 // Roof', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat',
+        '1 4 20 0 0 1 0 0 0 1 0 0 0 1 3001.dat', '0 STEP',
+        '0 // Walls', '1 4 40 0 0 1 0 0 0 1 0 0 0 1 3001.dat',
+        '0 FILE 3001.dat', '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat',
+    ])
+    candidate = SimpleNamespace(name='Brick', max_quantity=None)
+    monkeypatch.setattr(module, 'get_supplier_catalog',
+                        lambda: SimpleNamespace(parts={('3001', 4): candidate, ('3001', 2): candidate}))
+    rows = module.recolor_groups(original)
+    assert [(row.group, row.colors, row.placements) for row in rows] == [('Roof', [2], [2, 3]), ('Walls', [2], [6])]
+    request = module.RecolorRequest(part='3001', group='Roof', color=4, replacement=2, placement=3)
+    lines = original.splitlines()
+    lines[3] = lines[3].replace('1 4 ', '1 2 ', 1)
+    assert module.recolor_content(original, request) == '\n'.join(lines)
+    assert module.recolor_content(original, request.model_copy(update={'placement': None})).count('1 2 ') == 2
+    with pytest.raises(ValueError, match='unavailable'):
+        module.recolor_content(original, request.model_copy(update={'replacement': 71}))
+
+
+def test_recolor_saves_a_free_version_from_the_servers_owned_model(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+    from src.requests import recolorModel as module
+
+    generation_id = uuid4()
+    source = {'user_id': 'owner', 'status': 'completed', 'ldr_url': 'server-url', 'model_used_3d': 'pip-agent'}
+    owned = AsyncMock(return_value=source)
+    storage = SimpleNamespace(
+        download_file_from_storage=AsyncMock(return_value=b'1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'),
+        create_generation=AsyncMock(return_value='revision'), store_model_file=AsyncMock(),
+        store_parts_list_csv=AsyncMock(), update_status=AsyncMock(),
+    )
+    monkeypatch.setattr(module, 'get_owned_generation_or_403', owned)
+    monkeypatch.setattr(module, 'generation_storage', storage)
+    monkeypatch.setattr(module, 'get_supplier_catalog', lambda: SimpleNamespace(
+        parts={('3001', 2): SimpleNamespace(name='Brick', max_quantity=None)}))
+    request = module.RecolorRequest(part='3001', group='Model', color=4, replacement=2)
+    auth = {'user_id': 'owner', 'authenticated': True}
+    assert asyncio.run(module.recolor_model(generation_id, request, auth)).generation_id == 'revision'
+    owned.assert_awaited_once_with(str(generation_id), auth)
+    assert storage.create_generation.await_args.kwargs['edit_generation_id'] == str(generation_id)
+    assert storage.create_generation.await_args.kwargs['endpoint'] == 'updateModel'
+    assert storage.store_model_file.await_args.args[:2] == ('revision', '1 2 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n')
+    storage.update_status.assert_awaited_once_with('revision', 'completed')
+
+
 @pytest.mark.parametrize("bad", ["", "   "])
 def test_ldr_request_rejects_empty_content(bad):
     with pytest.raises(ValidationError):
