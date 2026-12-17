@@ -88,6 +88,8 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
   const [instructionsId, setInstructionsId] = useState<string | null>(null);
   const lastInstructionStep = useRef<{ id: string; step: number } | null>(null);
   const [showRuler, setShowRuler] = useState(() => !isMobileViewport());
+  const [section, setSection] = useState<{ id: string; height: number }>();
+  const sectionHeight = section?.id === generationId ? section?.height : undefined;
   const [viewerExpanded, setExpanded] = useState(false);
   const mobile = useSyncExternalStore(subscribeToMobileViewport, isMobileViewport, () => false);
   const expandButton = useRef<HTMLButtonElement>(null);
@@ -264,7 +266,8 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
               onModelLoaded={() => setReadyId(generation.generation_id)}
               onPreviewCaptured={png => { preview.current = { id: generation.generation_id, png }; }}
               modelName={modelName} generationId={generation.generation_id}
-              animateModelBuild={animateModelBuild && instructionsId !== generation.generation_id} showModelControls={false} showRuler={!editFocused && showRuler} />}
+              animateModelBuild={animateModelBuild && instructionsId !== generation.generation_id} showModelControls={false}
+              showRuler={!editFocused && showRuler} sectionHeight={editFocused ? undefined : sectionHeight} />}
             {featureAccess === 'allowed' && (showingInstructions || instructionsId === generation.generation_id) &&
               <div className="landing-instructions-view" hidden={!showingInstructions}>
                 <InstructionsViewer key={generation.generation_id} generationId={generation.generation_id} generation={generation}
@@ -280,6 +283,11 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
           <SaveModelButton key={generation.generation_id} generationId={generation.generation_id} />}
         {!editFocused && !pendingEdit && <div className="landing-model-toolbar">
           <div className="landing-view-controls">
+          {!showingInstructions && <button type="button" className="landing-action-button"
+            aria-pressed={sectionHeight !== undefined} onClick={() => {
+              setSection(sectionHeight === undefined ? { id: generation.generation_id, height: 100 } : undefined);
+              posthog.capture('landing_model_section_toggled', { generation_id: generation.generation_id, enabled: sectionHeight === undefined });
+            }}>Section</button>}
           {!showingInstructions && <button type="button" className="landing-action-button landing-ruler-toggle"
             aria-label={showRuler ? 'Hide ruler' : 'Show ruler'} title={showRuler ? 'Hide ruler' : 'Show ruler'}
             aria-pressed={showRuler} aria-controls={stageId} onClick={() => {
@@ -314,6 +322,13 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
             <ModelShareMenu generationId={generation.generation_id} modelName={modelName} placement="above" />
           </div>}
       </section>
+      {!editFocused && !pendingEdit && !showingInstructions && sectionHeight !== undefined && <label
+        className="mx-3 flex items-center gap-2 py-2 text-sm font-medium text-slate-700">
+        Section height
+        <input className="min-w-0 flex-1 accent-[#f44336]" type="range" min={0} max={100} value={sectionHeight}
+          onChange={event => setSection({ id: generation.generation_id, height: event.currentTarget.valueAsNumber })} />
+        <span className="tabular-nums">{sectionHeight}%</span>
+      </label>}
       {generation.vehicle_instructions_checked && !transfer.local && !unverified && !pendingEdit && !busy && !expanded &&
           <p className="landing-vehicle-checks">Assembly checks passed · Instruction steps connected</p>}
       {!editFocused && !pendingEdit && <div key={`actions-${generation.generation_id}`} className="landing-model-bottom-toolbar" hidden={expanded}>
@@ -341,11 +356,21 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
             <span>{transfer.pending === 'view' ? 'Opening…' : 'View on BrickBuilder.ai'}</span>
           </button>}
           {onViewPreviousEdit && <LandingPreviousEdits id={generation.generation_id}
-            historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} />}
+            historyId={historyId} token={accessToken} busy={busy} onView={onViewPreviousEdit} onNoVersion={onNoVersion} model={model} />}
           {!unverified && !historyId && !isImportedModel(generation.endpoint) && <LandingCommunityAction
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}
       </div>}
+      {!editFocused && !showingInstructions && !pendingEdit && !expanded && generation.build_details && <details
+        key={generation.generation_id} className="mx-3 mt-2 rounded-lg border border-slate-200 p-2 text-sm text-slate-700"
+        onToggle={event => { if (event.currentTarget.open) posthog.capture('landing_model_build_details_opened', { generation_id: generation.generation_id }); }}>
+        <summary className="cursor-pointer font-medium">Build details</summary>
+        <dl className="mt-2 grid min-w-0 gap-2 break-words sm:grid-cols-[max-content_minmax(0,1fr)]">
+          <dt className="font-medium">Prompt</dt><dd className="whitespace-pre-wrap">{generation.build_details.prompt || 'Unavailable'}</dd>
+          <dt className="font-medium">AI model</dt><dd>{generation.build_details.ai_model || 'Unavailable'}</dd>
+          <dt className="font-medium">Piece limit</dt><dd>{generation.build_details.piece_limit ?? 'No limit recorded'}</dd>
+        </dl>
+      </details>}
       {transfer.error && <p role="alert" className="mt-2 text-sm text-red-700">{transfer.error}</p>}
       {!mobileInstructions && <div className="landing-expanded-footer" hidden={!expanded}>
         <button ref={backButton} type="button" className="landing-action-button landing-view-back" onClick={() => collapse('back_button')}>

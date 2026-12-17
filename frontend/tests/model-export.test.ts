@@ -104,6 +104,15 @@ it('translates Studio mold numbers and transparent colors for BrickLink uploads'
   expect(xml).toContain('<ITEMID>3023</ITEMID><COLOR>15</COLOR>');
 });
 
+it('exports the Rebrickable CSV schema, canonical parts, and catalog color IDs', async () => {
+  const source = [placement('3023b.dat', 43), placement('3023.dat', 43),
+    placement('6064b.dat', 2), placement('6064b.dat', 288), placement('6064b.dat', 2)].join('\n');
+  const exported = createModelExport(source, 'Garden', 'rebrickable');
+  expect(exported.filename).toBe('Garden_rebrickable.csv');
+  expect(await text(exported.blob)).toBe('Part,Color,Quantity\r\n3023,41,2\r\n6064,2,2\r\n6064,288,1\r\n');
+  expect(await text(createModelExport(source, 'Garden', 'xml').blob)).not.toContain('<ITEMID>6064b</ITEMID>');
+});
+
 it('exports a legacy slope using its identical Studio mold on BrickLink', async () => {
   const xml = await text(createModelExport(placement('60481a.dat', 0), 'Slope', 'xml').blob);
   expect(xml).toContain('<ITEMID>60481</ITEMID><COLOR>11</COLOR>');

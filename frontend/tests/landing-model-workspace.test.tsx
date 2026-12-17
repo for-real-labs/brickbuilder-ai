@@ -77,6 +77,36 @@ const historyBuild = (id: string, prompt: string, created_at = '2026-10-19T18:00
   id, prompt, created_at, status: 'completed', user_id: 'guest', user_type: 'anonymous',
   detail_level: 40, endpoint: 'novaToBricks',
 });
+
+it('shows recorded build details and resets the section when another model opens', async () => {
+  const saved = { ...generation('castle'), build_details: { prompt: 'A white castle', ai_model: 'gpt-6.2-sol', piece_limit: 125 } };
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: saved, content: 'castle' }} busy={false}>{null}</LandingModelWorkspace>));
+  expect(container.querySelector('details')?.textContent).toContain('A white castle');
+  expect(container.querySelector('details')?.textContent).toContain('gpt-6.2-sol');
+  expect(container.querySelector('details')?.textContent).toContain('125');
+  const section = [...container.querySelectorAll('button')].find(button => button.textContent === 'Section')!;
+  await act(async () => section.click());
+  expect(container.querySelector('label input[type="range"]')).not.toBeNull();
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: generation('other'), content: 'other' }} busy={false}>{null}</LandingModelWorkspace>));
+  expect(container.querySelector('label input[type="range"]')).toBeNull();
+});
+
+it('opens a previous revision beside the displayed version without switching the model', async () => {
+  vi.spyOn(GetGenerationsByImageApiService, 'getGenerationsByImage').mockResolvedValueOnce({
+    generations: [{ ...historyBuild('castle', 'Castle'), generation_id: 'castle', version: 2 },
+      { ...historyBuild('original', 'Original castle'), generation_id: 'castle', version: 1 }], total_count: 2,
+  });
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValueOnce({ ...generation('original'), mpd_url: null, ldr_content: 'older geometry' });
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValueOnce({ mpd_content: 'older geometry' } as never);
+  const onView = vi.fn();
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: { ...generation('castle'), version: 2 }, content: 'newer geometry' }}
+    busy={false} onViewPreviousEdit={onView}>{null}</LandingModelWorkspace>));
+  const compare = container.querySelector<HTMLButtonElement>('[aria-label="Compare with version 1"]')!;
+  await act(async () => compare.click());
+  expect(container.querySelector('[aria-label="Displayed version"]')?.textContent).toContain('newer geometry');
+  expect(container.querySelector('[aria-label="Comparison version"]')?.textContent).toContain('older geometry');
+  expect(onView).not.toHaveBeenCalled();
+});
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   Object.defineProperty(HTMLDialogElement.prototype, 'show', { configurable: true, value: vi.fn(function(this: HTMLDialogElement) { this.open = true; }) });
@@ -1492,7 +1522,7 @@ it('shows icon only expand control and Share at the bottom right of the model', 
   try {
     await act(async () => root.render(<LandingModelWorkspace model={{ generation: generation('castle'), content: 'model' }} busy={false} onRenameRequest={vi.fn()}>{null}</LandingModelWorkspace>));
     const controls = container.querySelector('.landing-model-toolbar')!;
-    expect(controls.querySelectorAll('button')).toHaveLength(2);
+    expect(controls.querySelectorAll('button')).toHaveLength(3);
     expect(controls.querySelector('.landing-view-expand')?.getAttribute('aria-label')).toBe('Expand 3D viewer');
     expect(controls.querySelector('.landing-view-expand')?.textContent).toBe('');
     const instructionsButton = container.querySelector<HTMLButtonElement>('.landing-model-bottom-toolbar .landing-instructions-toggle')!;
@@ -1741,7 +1771,8 @@ it('lets fork owners view the original and return to their edits without managin
     await act(async () => button('Previous edits').click());
     const originalRow = button('View original model').closest('li')!;
     expect(originalRow.textContent).toContain('Original model');
-    expect(originalRow.querySelectorAll('button')).toHaveLength(1);
+    expect(originalRow.querySelector('[aria-label^="Restore"], [aria-label^="Delete"]')).toBeNull();
+    expect(originalRow.querySelector('[aria-label="Compare with original model"]')).not.toBeNull();
     expect(button('Restore version 1').disabled).toBe(false);
     await act(async () => button('View original model').click());
 

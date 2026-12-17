@@ -9,6 +9,23 @@ export interface LandingModel {
   content: string;
 }
 
+export async function loadLandingModelContent(generation: GetGenerationResponse, authToken: string | undefined, signal: AbortSignal) {
+  if (generation.mpd_url && (!generation.is_unverified_draft || !generation.ldr_content)) {
+    try {
+      const response = await fetch(generation.mpd_url, { signal });
+      if (response.ok) {
+        const content = await response.text();
+        if (content) return content;
+      }
+    } catch (error) { if (signal.aborted) throw error; }
+  }
+  if (generation.ldr_content) {
+    const converted = await LdrToMpdApiService.convertLdrToMpd(generation.ldr_content, generation.name || generation.prompt || 'My model', authToken, signal);
+    if (converted.mpd_content) return converted.mpd_content;
+  }
+  throw new Error('The model could not be loaded. Retrying…');
+}
+
 /** Loads a selected build while retaining the previous geometry during an edit. */
 export function useLandingModel(owner: string, authToken?: string, requestedId?: string | null) {
   const storageKey = `brickbuilder.landing-model:${owner}`;
@@ -88,19 +105,8 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
           return;
         }
         if (generation.status !== 'completed' && !generation.is_unverified_draft) return;
-        let content: string | undefined;
-        if (generation.mpd_url && (!generation.is_unverified_draft || !generation.ldr_content)) {
-          try {
-            const response = await fetch(generation.mpd_url, { signal });
-            if (response.ok) content = await response.text();
-          } catch (error) { if (signal.aborted) throw error; }
-        }
-        if (!content && generation.ldr_content) {
-          const converted = await LdrToMpdApiService.convertLdrToMpd(generation.ldr_content, generation.name || generation.prompt || 'My model', authToken, signal);
-          content = converted.mpd_content;
-        }
+        const content = await loadLandingModelContent(generation, authToken, signal);
         if (signal.aborted || revision.current !== currentRevision) return;
-        if (!content) throw new Error('The model could not be loaded. Retrying…');
         settled = true;
         polling.stop();
         setModel({ generation, content });
