@@ -3,14 +3,48 @@ import { Eye, History, Package, RotateCcw, Trash2, X } from 'lucide-react';
 import posthog from 'posthog-js';
 import { GetGenerationsByImageApiService, type GenerationIteration } from '../services/getGenerationsByImageApi';
 import { ModelVersionConfirmation, type ModelVersionAction } from './ModelVersionConfirmation';
+import { loadLandingModelContent, type LandingModel } from '../hooks/useLandingModel';
+import { GetGenerationApiService } from '../services/getGenerationApi';
+import { ThreeLDRViewer } from './ThreeLDRViewer';
 
 const rowAction = 'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45';
 
-export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoVersion }: {
+function VersionComparison({ model, selected, token }: { model: LandingModel; selected: GenerationIteration; token?: string }) {
+  const [content, setContent] = useState('');
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void GetGenerationApiService.getGeneration(selected.id, signal).then(generation => {
+      if (generation.status !== 'completed') throw new Error('Version unavailable');
+      return loadLandingModelContent(generation, token, signal);
+    }).then(result => { if (!signal.aborted) setContent(result); })
+      .catch(() => { if (!signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [selected.id, token]);
+
+  return <div className="grid grid-cols-2 gap-2 p-3 sm:gap-4 sm:p-5">
+    <section className="min-w-0" aria-label="Displayed version">
+      <h3 className="pb-1 text-sm font-semibold">Version {model.generation.version ?? 1}</h3>
+      <ThreeLDRViewer modelContent={model.content} autoRotate={false} presentation="model" showModelControls={false}
+        className="h-[min(45dvh,28rem)] min-h-32 rounded-lg bg-white" />
+    </section>
+    <section className="min-w-0" aria-label="Comparison version">
+      <h3 className="pb-1 text-sm font-semibold">{selected.is_fork_source ? 'Original model' : `Version ${selected.version}`}</h3>
+      {content ? <ThreeLDRViewer modelContent={content} autoRotate={false} presentation="model" showModelControls={false}
+        className="h-[min(45dvh,28rem)] min-h-32 rounded-lg bg-white" />
+        : <p className="text-sm text-slate-700" role={error ? 'alert' : 'status'}>{error ? 'This version could not be loaded.' : 'Loading version…'}</p>}
+    </section>
+  </div>;
+}
+
+export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoVersion, model }: {
   id: string; historyId?: string; token?: string; busy: boolean; onView: (id: string, historyId?: string) => void; onNoVersion?: () => void;
+  model?: LandingModel;
 }) {
   const [edits, setEdits] = useState<GenerationIteration[]>([]);
   const [action, setAction] = useState<ModelVersionAction | null>(null);
+  const [comparison, setComparison] = useState<GenerationIteration>();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
@@ -18,6 +52,7 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
   useEffect(() => {
     let active = true;
     setEdits([]);
+    setComparison(undefined);
     void GetGenerationsByImageApiService.getGenerationsByImage(token, anchor).then(({ generations }) => {
       if (!active) return;
       setEdits([...generations].sort((a, b) => b.version - a.version || a.id.localeCompare(b.id)));
@@ -45,15 +80,16 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
         dialog.current?.showModal();
         posthog.capture('landing_model_previous_edits_opened', { generation_id: id, edit_count: edits.length });
       }}><History size={16} aria-hidden="true" />Previous edits</button>
-    <dialog ref={dialog} aria-labelledby={title} onCancel={event => event.stopPropagation()}
-      className="landing-previous-edits-dialog m-auto max-h-[85dvh] w-[min(36rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl bg-slate-50 shadow-xl backdrop:bg-slate-900/40">
+    <dialog ref={dialog} aria-labelledby={title} onCancel={event => event.stopPropagation()} onClose={() => setComparison(undefined)}
+      className={`landing-previous-edits-dialog m-auto max-h-[85dvh] ${comparison ? 'w-[min(68rem,calc(100%-1.5rem))]' : 'w-[min(36rem,calc(100%-1.5rem))]'} overflow-y-auto rounded-2xl bg-slate-50 shadow-xl backdrop:bg-slate-900/40`}>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 sm:px-5">
-        <h2 id={title} className="text-lg font-semibold text-slate-900">Previous edits</h2>
+        <h2 id={title} className="text-lg font-semibold text-slate-900">{comparison ? 'Compare versions' : 'Previous edits'}</h2>
+        {comparison && <button type="button" className={rowAction} onClick={() => setComparison(undefined)}>Back to versions</button>}
         <button type="button" aria-label="Close previous edits" className="landing-action-button !px-3" onClick={() => dialog.current?.close()}>
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <ul className="space-y-2 p-3 sm:p-5">
+      {comparison && model ? <VersionComparison key={comparison.id} model={model} selected={comparison} token={token} /> : <ul className="space-y-2 p-3 sm:p-5">
         {edits.map(edit => {
           const viewing = edit.id === id;
           const completed = edit.status === 'completed';
@@ -75,6 +111,11 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
               </span>
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
+              {model?.generation.status === 'completed' && completed && !viewing && <button type="button" className={rowAction}
+                aria-label={`Compare with ${label.toLowerCase()}`} disabled={busy} onClick={() => {
+                  setComparison(edit);
+                  posthog.capture('landing_model_version_compared', { generation_id: id, compared_generation_id: edit.id });
+                }}>Compare</button>}
               <button type="button" className={rowAction} aria-label={edit.is_fork_source ? 'View original model' : `View version ${edit.version}`} disabled={busy || (!completed && !edit.is_unverified_draft)}
                 onClick={() => {
                   dialog.current?.close();
@@ -98,7 +139,7 @@ export function LandingPreviousEdits({ id, historyId, token, busy, onView, onNoV
             </div>
           </li>;
         })}
-      </ul>
+      </ul>}
     </dialog>
     <ModelVersionConfirmation action={action} token={token} source="landing" onClose={() => setAction(null)} onComplete={finishAction} />
   </>;

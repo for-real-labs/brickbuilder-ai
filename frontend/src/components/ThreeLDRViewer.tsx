@@ -1392,6 +1392,7 @@ interface ThreeLDRViewerProps {
   showBaseplate?: boolean;    // Whether to show baseplate with studs
   topLeftOverlay?: React.ReactNode;
   showRuler?: boolean; // Optional controlled measurement visibility
+  sectionHeight?: number; // Percentage of model height visible from the bottom
   onShowRulerChange?: (visible: boolean) => void;
   defaultShowRuler?: boolean; // Show measurements immediately after the model loads
   showModelControls?: boolean; // Whether to show ruler and explode controls
@@ -1430,11 +1431,14 @@ export function ThreeLDRViewer({
   showModelControls = true,
   defaultShowRuler = false,
   showRuler,
+  sectionHeight = 100,
   onShowRulerChange,
   presentation = 'room',
   onViewInteractionEnd,
 }: ThreeLDRViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const sectionHeightRef = useRef(sectionHeight);
+  sectionHeightRef.current = sectionHeight;
   const [error, setError] = useState<string | null>(null);
   
   // Store mesh references for step-based visibility
@@ -1582,6 +1586,7 @@ export function ThreeLDRViewer({
         controls.autoRotateSpeed = 1.5;
         let viewAdjusted = Boolean(initialCameraState);
         let modelBounds: THREE.Box3 | undefined;
+        let sectionBounds: THREE.Box3 | undefined;
         let dioramaExtent = 1;
         controls.addEventListener('start', () => { viewAdjusted = true; });
 
@@ -1688,6 +1693,7 @@ export function ThreeLDRViewer({
 
               // Calculate bounding box and adjust camera to fit model optimally
               const bbox = new THREE.Box3().setFromObject(model);
+              sectionBounds = bbox;
               modelBounds = getDioramaViewBounds(bbox, showBaseplate);
               const size = bbox.getSize(new THREE.Vector3());
               const maxDimension = Math.max(size.x, size.y, size.z);
@@ -1949,6 +1955,8 @@ export function ThreeLDRViewer({
           setLoading(false);
         }
 
+        const sectionPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0));
+        const sectionPlanes = [sectionPlane];
         // Animation loop
         const animate = () => {
           sceneRef.current.animationId = requestAnimationFrame(animate);
@@ -2000,8 +2008,17 @@ export function ThreeLDRViewer({
           updateDioramaFog(scene, camera.position.distanceTo(controls.target), dioramaExtent);
           updateRulerLabelScales(scene, camera, renderer);
           
-          if (effects) effects.render();
-          else renderer.render(scene, camera);
+          const clipping = sectionBounds !== undefined && sectionHeightRef.current < 100;
+          if (clipping && sectionBounds) {
+            sectionPlane.constant = THREE.MathUtils.lerp(sectionBounds.min.y, sectionBounds.max.y, sectionHeightRef.current / 100);
+            renderer.clippingPlanes = sectionPlanes;
+          }
+          try {
+            if (effects) effects.render();
+            else renderer.render(scene, camera);
+          } finally {
+            if (clipping) renderer.clippingPlanes = [];
+          }
         };
         animate();
 

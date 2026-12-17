@@ -42,6 +42,7 @@ export interface GetGenerationResponse {
   validation_status?: DraftValidationStatus | null;
   validation_credits_returned?: boolean;
   max_parts?: number | null;
+  build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
   generation_id: string;

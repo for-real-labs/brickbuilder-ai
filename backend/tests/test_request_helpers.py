@@ -87,6 +87,21 @@ def test_shared_in_progress_generation_omits_creation_timestamp(monkeypatch):
     assert result.created_at is None
 
 
+def test_saved_build_details_are_available_only_to_the_owner(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from src.requests import getGeneration as module
+
+    row = {'id': 'g', 'user_id': 'owner', 'user_type': 'authenticated', 'status': 'completed',
+           'endpoint': 'llmToBricks', 'prompt': 'A castle', 'max_parts': 125, 'model_used_3d': 'gpt-6.1-sol'}
+    monkeypatch.setattr(module, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=row)))
+    request = module.GetGenerationRequest(generation_id='g')
+    owner = asyncio.run(module.get_generation(request, {'user_id': 'owner', 'authenticated': True}))
+    visitor = asyncio.run(module.get_generation(request, {'user_id': 'viewer', 'authenticated': True}))
+    assert owner.build_details == module.BuildDetails(prompt='A castle', piece_limit=125, ai_model='gpt-6.1-sol')
+    assert visitor.build_details is None
+
+
 @pytest.mark.parametrize("bad", ["", "   "])
 def test_ldr_request_rejects_empty_content(bad):
     with pytest.raises(ValidationError):

@@ -227,7 +227,7 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
           </button>
           {submenu === action && <ul id={`${panelId}-${action}`} aria-label={action === 'export' ? 'Export options' : 'Import options'} className="mx-1 mb-1 list-none rounded-xl bg-slate-50 p-1">
             {action === 'export' ? <>
-              {([['ldraw', 'Download LDraw'], ['io', 'Download IO'], ['csv', 'Download parts list CSV'], ['xml', 'Download parts list XML']] as [ModelExportFormat, string][]).map(([format, label]) => <li key={format} className={format === 'csv' ? 'mt-1 border-t border-slate-200 pt-1' : ''}>
+              {([['ldraw', 'Download LDraw'], ['io', 'Download IO'], ['csv', 'Download parts list CSV'], ['rebrickable', 'Download Rebrickable CSV'], ['xml', 'Download parts list XML']] as [ModelExportFormat, string][]).map(([format, label]) => <li key={format} className={format === 'csv' ? 'mt-1 border-t border-slate-200 pt-1' : ''}>
                 <button type="button" className={rowClass} disabled={!(format === 'io' && featureAccess !== 'allowed') && (!model || busy || exporting)} onClick={async () => {
                   try {
                     await exportModel(format);

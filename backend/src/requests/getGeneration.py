@@ -8,7 +8,7 @@ from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_
                                validation_attempt, validation_status)
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.authorization import owns_generation
-from ..utils.building_agents import PIP_ENDPOINT, in_process_agent
+from ..utils.building_agents import FABLE_AGENTS, PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_error
@@ -18,6 +18,12 @@ logger = logging.getLogger(__name__)
 
 class GetGenerationRequest(BaseModel):
     generation_id: str
+
+
+class BuildDetails(BaseModel):
+    prompt: str | None = None
+    piece_limit: int | None = None
+    ai_model: str | None = None
 
 
 class GetGenerationResponse(BaseModel):
@@ -36,6 +42,7 @@ class GetGenerationResponse(BaseModel):
     validation_credits_returned: bool = False
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
+    build_details: BuildDetails | None = None
     input_type: Optional[str] = None
     generation_id: str
     status: str  # "started", "queued", "processing", "ldr_processing", "completed", "failed"
@@ -144,8 +151,25 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             previous_id = previous["id"] if previous else None
 
         # Build response based on status
+        piece_limit = saved_parts_limit(generation)
+        details = None
+        if status == "completed" and owns_generation(generation, auth_info) and generation.get("endpoint") not in IMPORTED_MODEL_ENDPOINTS:
+            model = generation.get("model_used_3d")
+            if model in FABLE_AGENTS:
+                from .fableToBricks import _read_saved_design
+
+                artifact_id = generation.get("restored_from_id") or generation.get("saved_from_id") or request.generation_id
+                try:
+                    saved = await _read_saved_design(artifact_id)
+                    model = saved.get("model")
+                except Exception:
+                    model = None
+                    logger.debug("Build model metadata unavailable for %s", artifact_id, exc_info=True)
+            details = BuildDetails(prompt=prompt, piece_limit=piece_limit,
+                                   ai_model=model if isinstance(model, str) and model not in {"", "unknown"} else None)
         response = GetGenerationResponse(
-            max_parts=saved_parts_limit(generation),
+            max_parts=piece_limit,
+            build_details=details,
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),
             previous_completed_generation_id=previous_id,

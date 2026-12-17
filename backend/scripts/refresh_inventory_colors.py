@@ -69,6 +69,15 @@ def main():
     with target.open('w', newline='') as output:
         writer = csv.DictWriter(output, fieldnames=['system', 'color_id', 'ldraw_id', 'name'], lineterminator='\n')
         writer.writeheader(); writer.writerows(rows)
+    rebrickable = {}
+    for row in rows:
+        if row['system'] == 'rebrickable':
+            ldraw, color = row['ldraw_id'], row['color_id']
+            if ldraw not in rebrickable or color == ldraw:
+                rebrickable[ldraw] = color
+    export_colors = target.parents[3] / 'frontend/src/utils/rebrickableColors.json'
+    export_colors.write_text(json.dumps({str(key): value for key, value in rebrickable.items()},
+                                        indent=2, sort_keys=True) + '\n')
     target.with_suffix('.metadata.json').write_text(json.dumps({
         'generated_at': datetime.now(timezone.utc).isoformat(), 'entries': len(rows),
         'sources': ['https://rebrickable.com/downloads/', 'https://www.bricklink.com/v3/studio/download.page', 'https://www.ldraw.org/article/547.html'],
