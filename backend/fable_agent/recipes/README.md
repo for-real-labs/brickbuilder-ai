@@ -8,14 +8,22 @@ Start with a short description someone else can test. For the bridge, a user cal
 | Help choosing a component for a broad edit | `<name>.target.json` beside the recipe, when an existing measurement covers the problem. Pip discovers the matching files at startup. |
 | A new kind of physical evidence | Implement and test the measurement in the physical checker first. For example, verifying that a crane can rotate needs a motion check. Then expose that measurement to catalogue rules and add an example below. |
 
+## Add a Pip recipe
+
+Add a public Python file such as `hinged_jaw.py` in this directory. Use an underscore prefix for private utilities. In the module docstring, name the kind of model, the component the recipe changes, and the problem a user would describe in their own words. Include a nearby edit the recipe does not address if the distinction is easy to miss. Put the worked build script below the docstring. The [pinned hanger recipe](pinned_hanger.py) is a complete example.
+
+Test the construction with real parts and the physical checker. Check that an open-ended request gets the recipe in the first builder prompt. Try changing an adjacent component or only its color to check for false matches. The [real-part fitting tests](../../tests/test_fable_helpers_real.py) and [Pip recipe retrieval tests](../../tests/test_fable_agent_lean.py) show both checks.
+
 ## How Pip finds recipes
 
 Pip discovers the public Python files in this directory at startup. Each filename
-becomes its catalogue name and the module docstring tells search when to use it.
+supplies its lookup name (`hinged_jaw.py` becomes `hinged jaw recipe`), and the
+module docstring tells search when to use it.
 
 - A generation searches the user's brief. A photo-only generation also searches
   a short description of the photo's subject and construction. An edit searches the current request
-  with the selected model's title and section labels.
+  with the selected model's title and section labels. Pip can adapt individual
+  parts or steps from the matching recipe.
 - Validation searches the selected draft's archived physical findings with its
   title and section labels. The builder gets the fresh checker result after
   loading the geometry. The archived report stays useful for choosing recipes
