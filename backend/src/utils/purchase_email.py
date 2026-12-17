@@ -92,7 +92,7 @@ async def send_purchase_email(resource, purchase, email, content, *, api_key, ma
         return
     delivery = None
     delivery_table = None
-    if resource is stripe.PaymentIntent:
+    if resource is stripe.PaymentIntent and marker == SENT_KEY:
         delivery_table = 'credit_pack_email_delivery'
     elif resource is stripe.Invoice and stripe_accounts.webhook_account.get() == stripe_accounts.ATLAS:
         delivery_table = 'atlas_invoice_email_delivery'

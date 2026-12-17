@@ -150,6 +150,22 @@ def test_credit_confirmation_records_delivery_without_stripe_write(monkeypatch, 
         on_conflict='delivery_key', ignore_duplicates=True)
 
 
+def test_payment_intent_failure_email_keeps_its_stripe_delivery_marker(monkeypatch):
+    monkeypatch.setenv('RESEND_API_KEY', 'test-key')
+    db = Mock()
+    monkeypatch.setattr(billing, 'client', db)
+    write = Mock()
+    monkeypatch.setattr(stripe.PaymentIntent, 'modify', write)
+    request = Mock(return_value=httpx.Response(200, json={'id': 'email_1'}))
+
+    asyncio.run(purchase_email.send_purchase_email(stripe.PaymentIntent, {'id': 'pi_1'}, 'buyer@example.test',
+        {'subject': 'Payment failed'}, api_key='test', marker='bb_failure_test',
+        delivery_key='payment-failure/test', transport=httpx.MockTransport(request)))
+
+    db.assert_not_called()
+    write.assert_called_once_with('pi_1', metadata={'bb_failure_test': 'email_1'}, api_key='test')
+
+
 @pytest.mark.parametrize('reason,expected', [('subscription_create', 1), ('subscription_cycle', 0), ('subscription_update', 0)])
 def test_only_new_plan_signup_sends_confirmation(monkeypatch, reason, expected):
     send = AsyncMock()
