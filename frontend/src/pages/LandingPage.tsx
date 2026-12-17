@@ -34,6 +34,7 @@ import { useRecentCompletedBuilds } from '../hooks/useRecentCompletedBuilds';
 import { useGenerationNotifications } from '../contexts/GenerationNotificationsContext';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { useLandingViewport } from '../hooks/useLandingViewport';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import './LandingPage.css';
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -1039,7 +1040,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     if (!waitingForSubmission) previousConversationStage.current = nextConversationStarted;
   }, [waitingForSubmission, nextConversationStarted]);
   const welcomeScreen = !conversationStarted && !ldrawLanding && !imageLanding;
-  const modelEditFocused = Boolean(focused && landingModel.model && !pendingEdit && !pendingGeneration);
+  const compactEditor = useMediaQuery('(max-width: 1023px)');
+  const modelEditFocused = Boolean(compactEditor && focused && landingModel.model && !pendingEdit && !pendingGeneration);
   useEffect(() => {
     if (!modelEditFocused) return;
     const onOutsidePointerDown = (event: PointerEvent) => {

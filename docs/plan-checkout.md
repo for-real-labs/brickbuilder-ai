@@ -21,7 +21,7 @@ Completion returns to the existing `/billing` reconciliation and webhook flow.
 # Example cards
 
 The subscription popup shows eight-second, 360° rotations rendered from the saved LDraw
-models. Each clip uses a square view, a `#f3ddd6` background, and a 640px H.264 MP4 at
+models. They start straight on and rotate counterclockwise. Each clip uses a square view, a `#f3ddd6` background, and a 640px H.264 MP4 at
 30 fps. The first frame is the still poster for reduced-motion preferences or failed video loads.
 
 Dimensions use rendered geometry bounds at 0.04 cm per LDraw unit, displayed as

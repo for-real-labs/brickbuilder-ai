@@ -403,20 +403,20 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
   .landing-page:has(.landing-model-panel[data-expanded="true"]) .landing-header li:has(> [aria-controls~="landing-generation-settings"]) { display: none; }
 }
 
-body:has(.landing-page[data-model-edit-focused]) [data-app-banner],
-.landing-page[data-model-edit-focused] .landing-header,
-.landing-page[data-model-edit-focused] .landing-desktop-order,
-.landing-page[data-model-edit-focused] .landing-model-conversation > .pet-dialogue,
-.landing-page[data-model-edit-focused] .landing-processing-builds,
-.landing-page[data-model-edit-focused] #landing-generation-settings,
-.landing-page[data-model-edit-focused] #landing-local-provider-settings {
-  display: none;
-}
-.landing-page[data-model-edit-focused] .landing-model-workspace {
-  height: 100%;
-  max-height: none;
-}
 @media (max-width: 1023px) {
+  body:has(.landing-page[data-model-edit-focused]) [data-app-banner],
+  .landing-page[data-model-edit-focused] .landing-header,
+  .landing-page[data-model-edit-focused] .landing-desktop-order,
+  .landing-page[data-model-edit-focused] .landing-model-conversation > .pet-dialogue,
+  .landing-page[data-model-edit-focused] .landing-processing-builds,
+  .landing-page[data-model-edit-focused] #landing-generation-settings,
+  .landing-page[data-model-edit-focused] #landing-local-provider-settings {
+    display: none;
+  }
+  .landing-page[data-model-edit-focused] .landing-model-workspace {
+    height: 100%;
+    max-height: none;
+  }
   .landing-page[data-model-edit-focused] .landing-page-content {
     padding: 8px 0 max(8px, env(safe-area-inset-bottom));
   }

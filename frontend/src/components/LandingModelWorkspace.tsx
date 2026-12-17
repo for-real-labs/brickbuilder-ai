@@ -1,12 +1,13 @@
 import { allPartsAgentEndpoint } from '../utils/buildingAgents';
 import { isImportedModel } from '../utils/agentGeneration';
 import { ValidateDraft } from './ValidateDraft';
-import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
 import posthog from 'posthog-js';
 import type { LandingModel } from '../hooks/useLandingModel';
 import { useLocalModelTransfer } from '../hooks/useLocalModelTransfer';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { LandingModelOrdering } from './LandingModelOrdering';
 import { LandingPreviousEdits } from './LandingPreviousEdits';
 import { useManualRecolor } from './ManualRecolor';
@@ -25,16 +26,6 @@ import { ThreeLDRViewer, type CameraState } from './ThreeLDRViewer';
 import './LandingModelWorkspace.css';
 
 const MOBILE_VIEWPORT = '(max-width: 767px)';
-
-function subscribeToMobileViewport(onChange: () => void) {
-  const query = window.matchMedia?.(MOBILE_VIEWPORT);
-  query?.addEventListener?.('change', onChange);
-  return () => query?.removeEventListener?.('change', onChange);
-}
-
-function isMobileViewport() {
-  return typeof window !== 'undefined' && (window.matchMedia?.(MOBILE_VIEWPORT)?.matches ?? false);
-}
 
 type ViewerCollapseSource = 'back_button' | 'escape' | 'viewer_toolbar';
 
@@ -92,11 +83,11 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
   const stageId = useId();
   const [instructionsId, setInstructionsId] = useState<string | null>(null);
   const lastInstructionStep = useRef<{ id: string; step: number } | null>(null);
-  const [showRuler, setShowRuler] = useState(() => !isMobileViewport());
+  const mobile = useMediaQuery(MOBILE_VIEWPORT);
+  const [showRuler, setShowRuler] = useState(!mobile);
   const [section, setSection] = useState<{ id: string; height: number }>();
   const sectionHeight = section?.id === generationId ? section?.height : undefined;
   const [viewerExpanded, setExpanded] = useState(false);
-  const mobile = useSyncExternalStore(subscribeToMobileViewport, isMobileViewport, () => false);
   const expandButton = useRef<HTMLButtonElement>(null);
   const instructionsButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
