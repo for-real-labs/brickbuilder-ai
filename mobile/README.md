@@ -111,8 +111,8 @@ keep `https://brickbuilder.ai` available during review.
 
 `app-store/review.html` presents the three connected Warm Studio screenshots
 and the white Pip app icon. The selected listing uses screenshots only, with
-no App Store preview videos. Open it locally or serve this `mobile/` directory
-on localhost. Each screenshot set has
+no App Store preview videos. Restore the review previews from Drive before opening
+this page locally or serving the `mobile/` directory on localhost. Each screenshot set has
 exactly three RGB portrait PNGs. The upload-ready ZIPs are in Google Drive under
 **BrickBuilder / assets / App Store screenshots**. See [screenshot restoration
 and validation](app-store/screenshots/README.md) for the local paths.

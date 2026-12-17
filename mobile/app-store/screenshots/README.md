@@ -18,8 +18,12 @@ Upload the numbered PNGs in order.
 The four upload-ready ZIPs are in Google Drive under **BrickBuilder / assets /
 App Store screenshots**. To restore the exports for local review or validation,
 place each ZIP in `mobile/app-store/` and extract its three PNGs into the matching
-device folder within `mobile/app-store/screenshots/`. The `preview-*.jpg`
-contact sheets remain available for reviewing the sequence.
+device folder within `mobile/app-store/screenshots/`.
+
+To use `review.html`, extract `brickbuilder-app-store-review-previews-and-proof.zip`
+from the same Drive folder into `mobile/app-store/`. It contains the contact sheets,
+review screenshots, and older captures. The source captures that the renderer
+uses to recreate the upload sets remain in `design/sources/`.
 
 Listing text lives in [the App Store metadata](../metadata/README.md). The
 exported PNGs are opaque RGB images and use
