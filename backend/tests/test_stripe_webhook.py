@@ -51,6 +51,66 @@ def test_webhook_distinguishes_confirmation_failures_from_billing_failures(monke
     assert report.await_args.args[0] == alert
 
 
+def failure_event(event_id, event_type, **obj):
+    return stripe.StripeObject.construct_from({
+        'id': event_id, 'type': event_type, 'livemode': True, 'data': {'object': obj},
+    }, None)
+
+
+@pytest.mark.parametrize('invoice_first', [False, True])
+def test_invoice_failure_is_the_only_owner_alert_for_its_charge_and_intent(monkeypatch, invoice_first):
+    account = webhook.stripe_accounts.ATLAS
+    monkeypatch.setenv('STRIPE_ATLAS_SECRET_KEY_LIVE', 'atlas-secret')
+    invoice_payments = AsyncMock(return_value=SimpleNamespace(data=[{'invoice': 'in_1'}]))
+    monkeypatch.setattr(stripe.InvoicePayment, 'list_async', invoice_payments)
+    report = AsyncMock()
+    monkeypatch.setattr(webhook.owner_alerts, 'report', report)
+
+    charge = failure_event('evt_charge', 'charge.failed', id='ch_1', payment_intent='pi_1')
+    intent = failure_event('evt_intent', 'payment_intent.payment_failed', id='pi_1', latest_charge='ch_1')
+    invoice = failure_event('evt_invoice', 'invoice.payment_failed', id='in_1', attempt_count=1)
+    retry = failure_event('evt_retry', 'invoice.payment_failed', id='in_1', attempt_count=2)
+    events = (invoice, charge, intent) if invoice_first else (charge, intent, invoice)
+    for event in (*events, retry):
+        asyncio.run(webhook.report_payment_failure(event, account))
+
+    assert [call.args[2] for call in report.await_args_list] == ['stripe/evt_invoice', 'stripe/evt_retry']
+    assert invoice_payments.await_count == 2
+    invoice_payments.assert_awaited_with(
+        payment={'type': 'payment_intent', 'payment_intent': 'pi_1'}, limit=1, api_key='atlas-secret',
+    )
+
+
+@pytest.mark.parametrize('status', ['requires_payment_method', 'succeeded'])
+def test_non_invoice_charge_intent_and_async_checkout_share_an_alert_key(monkeypatch, status):
+    intent = failure_event('evt_intent', 'payment_intent.payment_failed', id='pi_1', latest_charge='ch_1')
+    monkeypatch.setattr(stripe.InvoicePayment, 'list_async', AsyncMock(return_value=SimpleNamespace(data=[])))
+    monkeypatch.setattr(stripe.PaymentIntent, 'retrieve_async', AsyncMock(return_value={**intent.data.object, 'status': status}))
+    report = AsyncMock()
+    monkeypatch.setattr(webhook.owner_alerts, 'report', report)
+
+    for event in (
+        failure_event('evt_charge', 'charge.failed', id='ch_1', payment_intent='pi_1'),
+        intent,
+        failure_event('evt_checkout', 'checkout.session.async_payment_failed', id='cs_1', payment_intent='pi_1'),
+    ):
+        asyncio.run(webhook.report_payment_failure(event, webhook.stripe_accounts.LEGACY))
+
+    expected = 2 if status == 'succeeded' else 3
+    assert [call.args[2] for call in report.await_args_list] == ['stripe-charge/ch_1'] * expected
+
+
+def test_legacy_invoice_reference_skips_lookup_and_charge_alert(monkeypatch):
+    lookup = AsyncMock()
+    monkeypatch.setattr(stripe.InvoicePayment, 'list_async', lookup)
+    report = AsyncMock()
+    monkeypatch.setattr(webhook.owner_alerts, 'report', report)
+    event = failure_event('evt_charge', 'charge.failed', id='ch_1', payment_intent='pi_1', invoice='in_1')
+    asyncio.run(webhook.report_payment_failure(event, webhook.stripe_accounts.LEGACY))
+    lookup.assert_not_awaited()
+    report.assert_not_awaited()
+
+
 @pytest.fixture(autouse=True)
 def stripe_configuration(monkeypatch):
     monkeypatch.setenv('API_MODE', 'local')

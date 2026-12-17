@@ -16,7 +16,7 @@ from .minifigCheckout import designs as minifig_designs, record_minifig
 from ..utils.database import execute_query
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.generation_storage import generation_storage
-from ..utils.billing import handle_billing_event
+from ..utils.billing import handle_billing_event, object_id
 from ..utils import owner_alerts, payment_failure_email, stripe_accounts
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
@@ -37,6 +37,46 @@ class StripeWebhookResponse(BaseModel):
     """Response model for Stripe webhook"""
     success: bool
     message: str = "Webhook processed successfully"
+
+
+async def report_payment_failure(event, account):
+    if event.type not in ('payment_intent.payment_failed', 'checkout.session.async_payment_failed',
+                          'invoice.payment_failed', 'charge.failed') or not event.get('livemode'):
+        return
+
+    obj = event.data.object
+    charge_id = None
+    if event.type != 'invoice.payment_failed':
+        # Let the invoice event report invoice-backed failures, including attempts without a charge.
+        if obj.get('invoice'):
+            return
+        intent_id = obj.id if event.type == 'payment_intent.payment_failed' else object_id(obj.get('payment_intent'))
+        if intent_id:
+            key = stripe_accounts.secret_key(account, live=True)
+            payments = await stripe.InvoicePayment.list_async(
+                payment={'type': 'payment_intent', 'payment_intent': intent_id}, limit=1, api_key=key,
+            )
+            if payments.data:
+                return
+
+        if event.type == 'charge.failed':
+            charge_id = obj.id
+        elif event.type == 'payment_intent.payment_failed':
+            charge_id = object_id((obj.get('last_payment_error') or {}).get('charge') or obj.get('latest_charge'))
+        elif intent_id:
+            intent = await stripe.PaymentIntent.retrieve_async(intent_id, api_key=key)
+            if intent.get('status') == 'succeeded':
+                return
+            charge_id = object_id((intent.get('last_payment_error') or {}).get('charge') or intent.get('latest_charge'))
+
+    if isinstance(charge_id, str) and charge_id.startswith('ch_'):
+        incident = f'stripe-charge/{charge_id}'
+        detail = f'Stripe charge {charge_id} failed. See https://dashboard.stripe.com/payments/{charge_id}'
+    else:
+        incident = f'stripe/{event.id}'
+        detail = f'Stripe reported {event.type} for {obj.id}. See https://dashboard.stripe.com/events/{event.id}'
+    if await owner_alerts.report('Payment failed', detail, incident) is False:
+        raise HTTPException(503, 'Could not record the payment failure.')
 
 
 async def stripe_webhook(request: Request, auth_info: dict):
@@ -63,19 +103,7 @@ async def stripe_webhook(request: Request, auth_info: dict):
 
         # Handle the event
 
-        if event.type in ('payment_intent.payment_failed', 'checkout.session.async_payment_failed',
-                          'invoice.payment_failed', 'charge.failed') and event.get('livemode'):
-            obj = event.data.object
-            # Stripe can emit both a failed charge and a failed intent for the same attempt.
-            charge_id = obj.id if event.type == 'charge.failed' else obj.get('latest_charge')
-            if isinstance(charge_id, str) and charge_id.startswith('ch_'):
-                incident = f'stripe-charge/{charge_id}'
-                detail = f'Stripe charge {charge_id} failed. See https://dashboard.stripe.com/payments/{charge_id}'
-            else:
-                incident = f'stripe/{event.id}'
-                detail = f'Stripe reported {event.type} for {obj.id}. See https://dashboard.stripe.com/events/{event.id}'
-            if await owner_alerts.report('Payment failed', detail, incident) is False:
-                raise HTTPException(503, 'Could not record the payment failure.')
+        await report_payment_failure(event, account)
 
         try:
             billing_event = await handle_billing_event(event)
