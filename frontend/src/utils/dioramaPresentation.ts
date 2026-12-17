@@ -2,6 +2,19 @@ import * as THREE from 'three';
 
 export const DIORAMA_BACKGROUND = 0x788b80;
 
+export function createDioramaPlastic(material: THREE.Material) {
+  // Preserve chrome, rubber, metallic and already-physical finishes.
+  if (!(material instanceof THREE.MeshStandardMaterial)
+    || material instanceof THREE.MeshPhysicalMaterial
+    || material.metalness !== 0 || material.roughness > 0.5) return;
+  const plastic = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(plastic, material);
+  plastic.roughness = material.transparent ? 0.18 : 0.27;
+  plastic.clearcoat = 0.32;
+  plastic.clearcoatRoughness = 0.24;
+  return plastic;
+}
+
 /** LDraw keeps hard brick edges while smoothing the curved surfaces of studs. */
 export function prepareDioramaBricks(model: THREE.Object3D, softenEdges = true) {
   const replacements = new Map<THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial>();
@@ -10,19 +23,12 @@ export function prepareDioramaBricks(model: THREE.Object3D, softenEdges = true) 
       object.castShadow = true;
       object.receiveShadow = true;
       const prepare = (material: THREE.Material) => {
-        // Preserve chrome, rubber, metallic and already-physical finishes.
-        if (!(material instanceof THREE.MeshStandardMaterial)
-          || material instanceof THREE.MeshPhysicalMaterial
-          || material.metalness !== 0 || material.roughness > 0.5) return material;
-        let plastic = replacements.get(material);
-        if (!plastic) {
-          plastic = new THREE.MeshPhysicalMaterial();
-          THREE.MeshStandardMaterial.prototype.copy.call(plastic, material);
-          plastic.roughness = material.transparent ? 0.18 : 0.27;
-          plastic.clearcoat = 0.32;
-          plastic.clearcoatRoughness = 0.24;
-          replacements.set(material, plastic);
-        }
+        if (!(material instanceof THREE.MeshStandardMaterial)) return material;
+        const cached = replacements.get(material);
+        if (cached) return cached;
+        const plastic = createDioramaPlastic(material);
+        if (!plastic) return material;
+        replacements.set(material, plastic);
         return plastic;
       };
       object.material = Array.isArray(object.material) ? object.material.map(prepare) : prepare(object.material);

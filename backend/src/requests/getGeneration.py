@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
+from ..utils.auth import LOCAL_DB_ENABLED
 from ..utils.authorization import owns_generation
 from ..utils.building_agents import FABLE_AGENTS, PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
@@ -171,7 +172,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         response = GetGenerationResponse(
             max_parts=piece_limit,
             build_details=details,
-            can_recolor=bool(status == "completed" and saved_ldr and auth_info.get("authenticated")
+            can_recolor=bool(status == "completed" and saved_ldr and (LOCAL_DB_ENABLED or auth_info.get("authenticated"))
                              and owns_generation(generation, auth_info)),
             model_generation_id=generation.get("generation_id", request.generation_id),
             version=generation.get("version", 1),

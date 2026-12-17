@@ -139,3 +139,187 @@
   font-size: 0.875rem;
   line-height: 1.5;
 }
+
+.landing-model-stage[data-recolor="true"] { touch-action: auto; }
+.landing-model-stage[data-recolor="true"] canvas { touch-action: none; }
+
+.landing-recolor-mode,
+.landing-recolor-palette {
+  border: 1px solid #dbe4ed;
+  border-radius: 12px;
+  background: #fff;
+  color: #182635;
+  box-shadow: 0 4px 18px #0f172a1a;
+  font-size: 0.875rem;
+}
+
+.landing-recolor-controls {
+  position: absolute;
+  z-index: 5;
+  inset: 8px 8px auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.landing-recolor-mode,
+.landing-recolor-save {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  font-size: 0.813rem;
+  font-weight: 650;
+  pointer-events: auto;
+}
+
+.landing-recolor-mode { padding-inline: 10px 0; white-space: nowrap; }
+
+.landing-recolor-mode button {
+  display: grid;
+  min-width: 40px;
+  min-height: 42px;
+  place-items: center;
+  color: #475569;
+}
+
+.landing-recolor-mode button:disabled { opacity: 0.42; }
+
+.landing-recolor-save button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid #166534;
+  border-radius: 12px;
+  background: #166534;
+  color: white;
+  box-shadow: 0 3px 12px #0f172a26;
+}
+
+.landing-recolor-save button:hover:enabled { background: #14532d; }
+.landing-recolor-save button:disabled { opacity: 0.8; }
+
+.landing-recolor-save span:not(:empty) {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #ffffffed;
+  color: #334155;
+  font-size: 0.688rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.landing-recolor-palette {
+  position: absolute;
+  z-index: 5;
+  top: 62px;
+  right: 8px;
+  bottom: auto;
+  width: 216px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 70px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 0 9px 9px;
+  touch-action: pan-y;
+}
+
+.landing-recolor-palette p { padding-top: 9px; }
+
+.landing-recolor-piece {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: block;
+  padding: 8px 0 5px;
+  background: white;
+}
+
+.landing-recolor-palette section + section {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 8px;
+  padding-top: 7px;
+}
+
+.landing-recolor-palette h3 {
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.landing-recolor-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+
+.landing-recolor-swatches button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 30px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #667085;
+  border-radius: 6px;
+  color: white;
+  background: white;
+}
+
+.landing-recolor-swatches button[data-transparent="true"] {
+  background: conic-gradient(#cbd5e1 25%, white 0 50%, #cbd5e1 0 75%, white 0) 0 0 / 12px 12px;
+}
+
+.landing-recolor-swatches button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--swatch, #8493a5);
+  opacity: var(--swatch-opacity, 1);
+  content: "";
+}
+
+.landing-recolor-swatches button[aria-pressed="true"],
+.landing-recolor-swatches button:focus-visible {
+  outline: 2px solid #2556b5;
+  outline-offset: 1px;
+}
+
+.landing-recolor-swatches svg { filter: drop-shadow(0 1px 2px #000); }
+
+@media (min-width: 768px) {
+  .landing-recolor-save {
+    position: absolute;
+    left: calc(50% + 80px);
+    top: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .landing-recolor-save span:not(:empty) {
+    max-width: 85px;
+    white-space: normal;
+  }
+
+  .landing-recolor-palette {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: clamp(130px, 30dvh, 260px);
+    margin-top: 8px;
+    padding-inline: 10px;
+  }
+
+  .landing-recolor-swatches {
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  }
+
+  .landing-recolor-swatches button { min-height: 40px; }
+}

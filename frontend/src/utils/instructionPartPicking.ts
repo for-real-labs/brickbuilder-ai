@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export interface InstructionPart {
   filename: string;
   colorCode: number;
+  index: number;
 }
 
 export interface InstructionPartHover extends InstructionPart {
@@ -21,7 +22,7 @@ export function createInstructionPartPicker(groups: THREE.Object3D[], firstCurre
   for (const [index, group] of groups.entries()) {
     const colorCode = Number(group.userData.colorCode);
     if (!group.visible || !group.name || !Number.isInteger(colorCode)) continue;
-    const part = { filename: group.name, colorCode };
+    const part = { filename: group.name, colorCode, index };
     group.traverseVisible(object => {
       if (object instanceof THREE.Mesh) {
         meshes.push(object);

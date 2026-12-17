@@ -126,6 +126,37 @@ def test_manual_recolor_preserves_model_structure_and_can_change_one_piece(monke
         module.recolor_content(original, request.model_copy(update={'replacement': 71}))
 
 
+def test_recolor_editor_updates_only_one_copy_of_a_submodel(monkeypatch):
+    from types import SimpleNamespace
+    from src.requests import recolorModel as module
+
+    matrix = "1 0 0 0 1 0 0 0 1"
+    original = "\n".join([
+        "0 FILE main.ldr", f"1 4 0 0 0 {matrix} tower.ldr", "0 STEP",
+        f"1 1 80 0 0 {matrix} tower.ldr", "0 NOFILE",
+        "0 FILE tower.ldr", f"1 16 0 0 0 {matrix} 3001.dat", "0 NOFILE",
+    ])
+    stocked = SimpleNamespace(name="Brick", max_quantity=None)
+    unavailable = SimpleNamespace(name="Brick", max_quantity=0)
+    monkeypatch.setattr(module, "get_supplier_catalog", lambda: SimpleNamespace(
+        parts={("3001", 2): stocked, ("3001", 4): stocked, ("3001", 19): unavailable},
+    ))
+    editor = module.recolor_editor(original)
+    assert [piece.color for piece in editor.pieces] == [4, 1]
+    assert editor.palette == {"3001": [2, 4]}
+
+    action = module.RecolorBatch(changes=[module.RecolorChange(placement=1, replacement=2)])
+    updated = module.recolor_placements(original, action)
+    assert "0 STEP" in updated
+    assert f"1 4 0 0 0 {matrix} tower.ldr" in updated
+    after = module.read_source_build(updated, 10).placements
+    assert [(part.color, part.position[0]) for part in after] == [(4, 0), (2, 80)]
+    with pytest.raises(ValueError, match="unavailable"):
+        module.recolor_placements(original, module.RecolorBatch(
+            changes=[module.RecolorChange(placement=1, replacement=19)],
+        ))
+
+
 def test_recolor_saves_a_free_version_from_the_servers_owned_model(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock

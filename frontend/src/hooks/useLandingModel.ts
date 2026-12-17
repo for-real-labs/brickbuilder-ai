@@ -38,7 +38,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
   const [error, setError] = useState<string | null>(null);
   const revision = useRef(0);
   const selection = useRef<{ storageKey: string; id: string | null } | null>(null);
-  const open = useCallback((id: string, retainModel = false) => {
+  const open = useCallback((id: string, retainModel = false, silent = false) => {
     selection.current = { storageKey, id };
     try { sessionStorage.setItem(storageKey, id); } catch { /* The viewer works without storage. */ }
     revision.current++;
@@ -46,7 +46,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     setError(null);
     setPending(false);
     setPendingValidation(false);
-    setBusy(true);
+    setBusy(!silent);
     setTargetId(id);
     setLoadVersion(current => current + 1);
   }, [storageKey]);

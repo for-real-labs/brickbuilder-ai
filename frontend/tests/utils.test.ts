@@ -41,7 +41,7 @@ describe('color parser', () => {
       '0 !COLOUR Red CODE 4 VALUE #C91A09',
       '0 !COLOUR Broken CODE x VALUE nope',
     ].join('\n'));
-    expect(colors.get(272)).toEqual({ code: 272, name: 'Dark Blue', value: '#19325A', edge: '#101010' });
+    expect(colors.get(272)).toEqual({ code: 272, name: 'Dark Blue', value: '#19325A', edge: '#101010', alpha: 255 });
     expect(colors.get(4)?.edge).toBe('#C91A09');
     expect(colors.size).toBe(2);
     expect(getColorName(272, colors)).toBe('Dark Blue');

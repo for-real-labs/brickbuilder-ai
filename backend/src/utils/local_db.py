@@ -655,6 +655,7 @@ def _create_local_daily_generation_limit(conn) -> None:
         FROM public.generations
         WHERE (doc->>'created_at')::timestamptz >= ((statement_timestamp() AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE 'UTC')
           AND doc->>'user_id' IS NOT NULL AND doc->>'user_type' IS NOT NULL
+          AND doc->>'local_recolor' IS DISTINCT FROM 'true'
         GROUP BY doc->>'user_id', doc->>'user_type', ((doc->>'created_at')::timestamptz AT TIME ZONE 'UTC')::date
         ON CONFLICT (user_id, user_type, usage_day) DO NOTHING;
         -- Operator-managed overrides; no account identifiers are stored in source control.
@@ -692,7 +693,9 @@ def _create_local_daily_generation_limit(conn) -> None:
         CREATE OR REPLACE FUNCTION public.enforce_generation_daily_limit()
         RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
         BEGIN
-            PERFORM public.reserve_daily_generation(NEW.doc->>'user_id', NEW.doc->>'user_type');
+            IF NEW.doc->>'local_recolor' IS DISTINCT FROM 'true' THEN
+                PERFORM public.reserve_daily_generation(NEW.doc->>'user_id', NEW.doc->>'user_type');
+            END IF;
             RETURN NEW;
         END;
         $$;
@@ -782,7 +785,8 @@ def _create_local_guest_ip_limit(conn) -> None:
         CREATE OR REPLACE FUNCTION public.enforce_generation_guest_limit()
         RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
-            IF NEW.doc->>'user_type' = 'anonymous' AND NEW.doc->>'restored_from_id' IS NULL THEN
+            IF NEW.doc->>'user_type' = 'anonymous' AND NEW.doc->>'restored_from_id' IS NULL
+                    AND NEW.doc->>'local_recolor' IS DISTINCT FROM 'true' THEN
                 PERFORM public.reserve_guest_generation(NEW.doc->>'user_id', NEW.doc->>'user_type');
                 PERFORM public.reserve_guest_ip_generation(NEW.doc->>'guest_ip_hash');
             END IF;

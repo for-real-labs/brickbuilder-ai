@@ -128,6 +128,7 @@ class GenerationStorage:
         personal_billing: bool = False,
         max_parts: Optional[int] = None,
         generation_id: Optional[str] = None,
+        local_recolor: bool = False,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -170,6 +171,8 @@ class GenerationStorage:
                 "billing_policy_version": 2,
                 "billing_livemode": os.getenv("API_MODE", "local") == "production"
             }
+            if local_recolor:
+                generation_data["local_recolor"] = True
             if user_type == 'authenticated':
                 from .generation_email import notification_origin
                 generation_data['notification_origin'] = notification_origin()

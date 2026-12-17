@@ -355,8 +355,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setMaxPartsInput(generation.max_parts == null ? '' : String(generation.max_parts));
   }, [landingModel.model?.generation.generation_id]);
 
-  const openModel = useCallback((id: string, retainModel = false, editHistoryId?: string) => {
-    landingModel.open(id, retainModel);
+  const openModel = useCallback((id: string, retainModel = false, editHistoryId?: string, silent = false) => {
+    landingModel.open(id, retainModel, silent);
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.set('id', id);
@@ -1234,6 +1234,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 onConvertKit={() => void submitModelEdit(undefined,
                   'Convert this model to use only available Brickwith parts and colors. Keep every available part unchanged where possible, and preserve the overall shape, size, and colors as closely as possible.', null)}
                 onOrderBarHeightChange={setOrderBarHeight} historyId={historyId}
+                onRecolorSaved={id => openModel(id, true, historyId, true)}
                 onViewPreviousEdit={sharedDraft && !historyId ? undefined : (id, anchor) => openModel(id, false, anchor)} onNoVersion={resetToWelcome}>
               {!welcomeScreen && <BuildBuddyDialogue turns={buddyChat.turns} generations={displayedGenerations} errorMessage={generationError}
                 selectedGenerationId={requestedModelId || landingModel.targetId}

@@ -22,6 +22,8 @@ import { buildDioramaStage, createDioramaLighting, fitDioramaCamera, getDioramaV
 import { createDioramaEffects } from '../utils/dioramaEffects';
 import { ViewerLoading } from './ViewerLoading';
 import { createInstructionStepAppearance } from '../utils/instructionStepAppearance';
+import { createRecolorMaterials, ldrawRecolorLibrary, markRecolorMaterials } from '../utils/recolorMaterials';
+import { highlightRecolorPart } from '../utils/recolorWireframe';
 import { createInstructionPartPicker, type InstructionPartHover } from '../utils/instructionPartPicking';
 
 // Build a simple stylized room with a table, sized to fit the model.
@@ -1388,6 +1390,10 @@ interface ThreeLDRViewerProps {
   // Step-aware props for instant step navigation
   currentStepIndex?: number;  // 0-indexed, show parts up to and including this step
   instructionView?: InstructionView;
+  recolorPartCount?: number;
+  recolorOverrides?: ReadonlyMap<number, number>;
+  selectedRecolorPart?: number | null;
+  onRecolorPartSelect?: (index: number | null) => void;
   onInstructionPartHover?: (part: InstructionPartHover | null) => void;
   showBaseplate?: boolean;    // Whether to show baseplate with studs
   topLeftOverlay?: React.ReactNode;
@@ -1424,6 +1430,10 @@ export function ThreeLDRViewer({
   currentStepIndex,
   instructionView,
   onInstructionPartHover,
+  recolorPartCount,
+  recolorOverrides,
+  selectedRecolorPart,
+  onRecolorPartSelect,
   showBaseplate = false,
   animateModelBuild = false,
   buildAnimationStyle = 'drop',
@@ -1443,6 +1453,10 @@ export function ThreeLDRViewer({
   
   // Store mesh references for step-based visibility
   const meshesRef = useRef<THREE.Object3D[]>([]);
+  const recolorMaterials = useRef<ReturnType<typeof createRecolorMaterials>>();
+  const recolorOverridesRef = useRef(recolorOverrides);
+  recolorOverridesRef.current = recolorOverrides;
+  const clearRecolorWireframe = useRef<(() => void) | undefined>(undefined);
   const framedScope = useRef<InstructionView['scope'] | undefined>(undefined);
   const instructionPartBounds = useRef(new WeakMap<THREE.Object3D, THREE.Box3>());
   const instructionBounds = useRef<THREE.Box3 | undefined>(undefined);
@@ -1637,11 +1651,12 @@ export function ThreeLDRViewer({
           // Determine what to load
           let modelSource: string;
           let objectUrl: string | null = null;
-          const instancePlan = modelContent && currentStepIndex === undefined ? planLDrawInstances(modelContent) : null;
+          const instancePlan = modelContent && currentStepIndex === undefined && recolorPartCount === undefined ? planLDrawInstances(modelContent) : null;
           
           if (modelContent) {
             // Create a data URL for the model content
-            const blob = new Blob([instancePlan?.content ?? modelContent], { type: 'text/plain' });
+            const source = recolorPartCount === undefined ? instancePlan?.content ?? modelContent : markRecolorMaterials(modelContent);
+            const blob = new Blob([source], { type: 'text/plain' });
             objectUrl = URL.createObjectURL(blob);
             modelSource = objectUrl;
           } else {
@@ -1675,7 +1690,12 @@ export function ThreeLDRViewer({
 
               // Collect direct children (part groups) for step-based visibility control
               // Each direct child of the model corresponds to one part reference (one "1 " line)
-              if (modelContent && currentStepIndex !== undefined) {
+              if (recolorPartCount !== undefined) {
+                const partGroups = model.children.filter(child => child.isObject3D && child.type === 'Group' && child.name);
+                // A missing or merged library part must never shift the edited placement indices.
+                meshesRef.current = partGroups.length === recolorPartCount ? partGroups : [];
+                setMeshesReady(true);
+              } else if (modelContent && currentStepIndex !== undefined) {
                 // Direct children are part groups, not individual meshes
                 const partGroups = model.children.slice();
 
@@ -1690,6 +1710,10 @@ export function ThreeLDRViewer({
               }
 
               prepareDioramaBricks(model, softenEdges);
+              if (recolorPartCount !== undefined && meshesRef.current.length) {
+                recolorMaterials.current = createRecolorMaterials(meshesRef.current, ldrawRecolorLibrary(lDrawLoader), softenEdges);
+                if (recolorOverridesRef.current) recolorMaterials.current.update(recolorOverridesRef.current);
+              }
 
               // Calculate bounding box and adjust camera to fit model optimally
               const bbox = new THREE.Box3().setFromObject(model);
@@ -2062,6 +2086,10 @@ export function ThreeLDRViewer({
       explodePhysicsRef.current = null;
       stepAppearance.current?.dispose();
       stepAppearance.current = null;
+      clearRecolorWireframe.current?.();
+      clearRecolorWireframe.current = undefined;
+      recolorMaterials.current?.dispose();
+      recolorMaterials.current = undefined;
       if (sceneRef.current.renderer) {
         if (sceneRef.current.scene) {
           disposeLDrawScene(sceneRef.current.scene);
@@ -2074,7 +2102,7 @@ export function ThreeLDRViewer({
         }
       }
     };
-  }, [modelPath, modelContent, onExportCaptureReady, animateModelBuild, buildAnimationStyle, presentation, generationDrops, interactionEnabled, autoRotate]);
+  }, [modelPath, modelContent, onExportCaptureReady, animateModelBuild, buildAnimationStyle, presentation, generationDrops, interactionEnabled, autoRotate, recolorPartCount]);
 
   useEffect(() => {
     const { scene } = sceneRef.current;
@@ -2123,6 +2151,62 @@ export function ThreeLDRViewer({
     if (displayRoom) displayRoom.visible = visibleCount > 0;
     if (baseplate) baseplate.visible = visibleCount > 0;
   }, [currentStepIndex, instructionView, meshesReady, highlightNewParts]);
+
+  useLayoutEffect(() => {
+    if (recolorOverrides) recolorMaterials.current?.update(recolorOverrides);
+  }, [recolorOverrides]);
+
+  useLayoutEffect(() => {
+    if (!meshesReady || recolorPartCount === undefined || selectedRecolorPart == null) return;
+    const part = meshesRef.current[selectedRecolorPart];
+    if (!part) return;
+    clearRecolorWireframe.current = highlightRecolorPart(part);
+    return () => {
+      clearRecolorWireframe.current?.();
+      clearRecolorWireframe.current = undefined;
+    };
+  }, [meshesReady, recolorPartCount, selectedRecolorPart]);
+
+  useEffect(() => {
+    const { camera, renderer } = sceneRef.current;
+    if (!camera || !renderer || !meshesReady || !interactionEnabled || !onRecolorPartSelect) return;
+    const canvas = renderer.domElement;
+    const pick = createInstructionPartPicker(meshesRef.current, 0);
+    const pointers = new Set<number>();
+    let start: PointerEvent | undefined;
+    const begin = (event: PointerEvent) => {
+      pointers.add(event.pointerId);
+      start = pointers.size === 1 && event.isPrimary && event.button === 0 ? event : undefined;
+    };
+    const move = (event: PointerEvent) => {
+      if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 5) start = undefined;
+    };
+    const cancel = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      start = undefined;
+    };
+    const finish = (event: PointerEvent) => {
+      move(event);
+      const clicked = start?.pointerId === event.pointerId;
+      cancel(event);
+      if (!clicked) return;
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+      const y = 1 - (event.clientY - bounds.top) / bounds.height * 2;
+      onRecolorPartSelect(pick(camera, x, y)?.index ?? null);
+    };
+    canvas.addEventListener('pointerdown', begin);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', finish);
+    canvas.addEventListener('pointercancel', cancel);
+    return () => {
+      canvas.removeEventListener('pointerdown', begin);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', finish);
+      canvas.removeEventListener('pointercancel', cancel);
+    };
+  }, [meshesReady, interactionEnabled, onRecolorPartSelect, modelContent]);
 
   useEffect(() => {
     const { camera, renderer } = sceneRef.current;

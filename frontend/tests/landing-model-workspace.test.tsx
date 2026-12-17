@@ -29,7 +29,7 @@ const activity = vi.hoisted(() => ({ rows: [] as GenerationActivity[], track: vi
 const navigate = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => ({ value: '', state: undefined as { forkHistoryId: string } | undefined, set: vi.fn() }));
 const buddy = vi.hoisted(() => ({ updateTurn: vi.fn(), routeMessage: vi.fn() }));
-const viewer = vi.hoisted(() => ({ loaded: undefined as undefined | (() => void), markViewed: vi.fn() }));
+const viewer = vi.hoisted(() => ({ loaded: undefined as undefined | (() => void), markViewed: vi.fn(), select: undefined as undefined | ((index: number | null) => void) }));
 const inbox = vi.hoisted(() => ({ notifications: [] as import('../src/services/generationNotificationsApi').ModelNotification[] }));
 vi.mock('../src/contexts/GenerationNotificationsContext', () => ({ useGenerationNotifications: () => ({ notifications: inbox.notifications, unread_count: inbox.notifications.length, markViewed: viewer.markViewed }) }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
@@ -52,10 +52,11 @@ vi.mock('../src/hooks/useBuildBuddyChat', () => ({ useBuildBuddyChat: () => ({ t
 vi.mock('../src/services/getGenerationStatsApi', () => ({ GetGenerationStatsApiService: { getGenerationStats: async () => ({ generation_count: 1, brick_count: 100 }) } }));
 vi.mock('../src/services/getCommunityGenerationsApi', () => ({ GetCommunityGenerationsApiService: { getCommunityGenerations: async () => ({ generations: [] }) } }));
 vi.mock('../src/pages/InstructionsPage', () => ({ InstructionsViewer: ({ backToModelButton, mobileBackButton }: { backToModelButton: React.ReactNode; mobileBackButton?: React.ReactNode }) => <div>Building instructions{mobileBackButton ?? backToModelButton}<div className="instructions-canvas"><canvas /></div><div className="instructions-parts">Parts list</div></div> }));
-vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ modelContent, modelName, modelPath, onModelLoaded, showRuler, showModelControls, animateModelBuild }: { showRuler?: boolean; showModelControls?: boolean; modelContent?: string; modelName?: string; modelPath?: string; onModelLoaded?: () => void; animateModelBuild?: boolean }) => {
+vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: ({ modelContent, modelName, modelPath, onModelLoaded, showRuler, showModelControls, animateModelBuild, onRecolorPartSelect, recolorOverrides }: { recolorOverrides?: ReadonlyMap<number, number>; onRecolorPartSelect?: (index: number | null) => void; showRuler?: boolean; showModelControls?: boolean; modelContent?: string; modelName?: string; modelPath?: string; onModelLoaded?: () => void; animateModelBuild?: boolean }) => {
   if (modelPath) return <div data-testid="generation-3d-animation" data-scene={modelPath} />;
   viewer.loaded = onModelLoaded;
-  return <div data-testid="viewer" data-model-name={modelName} data-ruler={String(showRuler)} data-controls={String(showModelControls)} data-animate-build={String(animateModelBuild)}>{modelContent}</div>;
+  viewer.select = onRecolorPartSelect;
+  return <div data-testid="viewer" data-recolor={JSON.stringify([...recolorOverrides ?? []])} data-model-name={modelName} data-ruler={String(showRuler)} data-controls={String(showModelControls)} data-animate-build={String(animateModelBuild)}>{modelContent}</div>;
 } }));
 vi.mock('../src/components/FallingBricks', () => ({ default: () => <canvas data-testid="falling-bricks" /> }));
 vi.mock('../src/components/SEO', () => ({ SEO: () => null }));
@@ -113,28 +114,50 @@ it('opens a previous revision beside the displayed version without switching the
   expect(onView).not.toHaveBeenCalled();
 });
 
-it('saves a manual recolor with a catalog color and opens the new version', async () => {
-  vi.spyOn(GetGenerationApiService, 'getRecolorOptions').mockResolvedValueOnce([
-    { part: '3001', name: 'Brick', group: 'Roof', color: 4, placements: [7, 8], colors: [2, 19] },
-  ]);
+it.each([false, true])('saves a single selected placement (automatic: %s)', async automatic => {
+  vi.useFakeTimers();
+  const row = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat';
+  vi.spyOn(GetGenerationApiService, 'getRecolorEditor').mockResolvedValueOnce({
+    content: `0 FILE preview.ldr\n0 !COLOUR Trans_Clear CODE 47 VALUE #FCFCFC EDGE #C3C3C3 ALPHA 128\n${row}\n${row}`,
+    pieces: [{ part: '3001', color: 4 }, { part: '3001', color: 4 }],
+    palette: { '3001': [2, 4, 19, 47] },
+  });
   const save = vi.spyOn(GetGenerationApiService, 'recolor').mockResolvedValueOnce('recolored');
   const onView = vi.fn();
   await act(async () => root.render(<LandingModelWorkspace model={{ generation: { ...generation('castle'), can_recolor: true }, content: 'model' }}
     busy={false} onViewPreviousEdit={onView}>{null}</LandingModelWorkspace>));
-  const open = [...container.querySelectorAll('button')].find(button => button.textContent === 'Recolor pieces')!;
-  await act(async () => open.click());
-  const dialog = [...container.querySelectorAll('dialog')].find(element => element.querySelector('h2')?.textContent === 'Recolor pieces')!;
-  const [, placement, color] = dialog.querySelectorAll('select');
-  expect(color.querySelector('option[value="19"]')?.textContent).toBe('Tan');
-  act(() => {
-    placement.value = '8';
-    placement.dispatchEvent(new Event('change', { bubbles: true }));
-    color.value = '2';
-    color.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await act(async () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-  expect(save).toHaveBeenCalledWith('castle', { part: '3001', group: 'Roof', color: 4, placement: 8, replacement: 2 });
+  const button = (name: string) => [...container.querySelectorAll('button')].find(element => element.textContent === name);
+  await act(async () => button('Recolor pieces')!.click());
+  expect(container.querySelector('.landing-model-stage')?.textContent).toContain('Recolor Mode');
+  expect(button('Save')).toBeUndefined();
+  await act(async () => { viewer.select?.(0); viewer.select?.(1); });
+  expect(container.querySelector('[aria-label="Tan"]')).not.toBeNull();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click());
+  const canvas = container.querySelector('[data-testid="viewer"]');
+  expect(canvas?.textContent?.split('\n').slice(-2)).toEqual([row, row]);
+  expect(canvas?.getAttribute('data-recolor')).toBe('[[1,2]]');
+  expect(container.querySelector('[aria-label="Transparent"] [aria-label="Trans Clear"]')).not.toBeNull();
+  expect(container.textContent).toContain('Unsaved changes');
+  expect(button('Save')?.disabled).toBe(false);
+  if (automatic) {
+    await act(async () => vi.advanceTimersByTimeAsync(9_999));
+    expect(save).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(container.textContent).toContain('Auto-saved');
+    await act(async () => vi.advanceTimersByTimeAsync(3_000));
+    expect(container.textContent).not.toContain('Auto-saved');
+  } else {
+    await act(async () => button('Save')!.click());
+  }
+  expect(save).toHaveBeenCalledExactlyOnceWith('castle', [{ placement: 1, replacement: 2 }]);
   expect(onView).toHaveBeenCalledWith('recolored');
+  await act(async () => root.render(<LandingModelWorkspace model={{ generation: { ...generation('recolored'), can_recolor: true }, content: 'saved model' }}
+    busy={false} onViewPreviousEdit={onView}>{null}</LandingModelWorkspace>));
+  expect(container.querySelector('[data-testid="viewer"]')).toBe(canvas);
+  expect(canvas?.getAttribute('data-recolor')).toBe('[[1,2]]');
+  expect(container.querySelector('[aria-label="Green"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(GetGenerationApiService.getRecolorEditor).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
 });
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
