@@ -302,14 +302,14 @@ it('opens the existing plans popup with all three model links when generation re
   expect(dialog.querySelectorAll('.billing-plan')).toHaveLength(2);
   const examples = [...dialog.querySelectorAll<HTMLAnchorElement>('a[aria-label^="View model:"]')];
   expect(examples.map(link => link.getAttribute('href'))).toEqual([
-    '/?id=84167665-0dc7-4088-a76f-96007dc98373',
     '/?id=ae910b6e-6854-49a8-978b-1a50ec737eff',
+    '/?id=84167665-0dc7-4088-a76f-96007dc98373',
     '/?id=126a7995-3bfe-4744-8008-c9eb39d386f5',
   ]);
   expect(examples.every(link => link.querySelector('video')?.loop && link.querySelector('video')?.muted && link.querySelector('video')?.playsInline)).toBe(true);
   const details = [
-    ['Red Mustang', 'red-mustang', '1,326', '14.4 × 34.7 × 10.3 cm', '$112.10'],
     ['Lakehouse', 'lakehouse', '478', '32.6 × 24.6 × 15.8 cm', '$73.69'],
+    ['Red Mustang', 'red-mustang', '1,326', '14.4 × 34.7 × 10.3 cm', '$112.10'],
     ['Tiger', 'tiger', '1,989', '20 × 48 × 14.4 cm', '$188.03'],
   ];
   examples.forEach((link, index) => {
@@ -325,7 +325,7 @@ it('opens the existing plans popup with all three model links when generation re
   });
   await act(async () => (examples[0].querySelector('h3') as HTMLElement).click());
   expect(container.querySelector('dialog')).toBeNull();
-  expect(posthog.capture).toHaveBeenCalledWith('generation_subscription_example_clicked', { generation_id: '84167665-0dc7-4088-a76f-96007dc98373' });
+  expect(posthog.capture).toHaveBeenCalledWith('generation_subscription_example_clicked', { generation_id: 'ae910b6e-6854-49a8-978b-1a50ec737eff' });
 });
 
 it('shows no active plan instead of a Free plan for an unsubscribed account', async () => {
