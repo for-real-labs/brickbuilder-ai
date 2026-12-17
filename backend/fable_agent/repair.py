@@ -7,7 +7,7 @@ These mistakes cost a model a whole turn although fixing them takes no judgment:
 * a part that is not stocked at all. It is replaced by the same mould under another number, or
   by a stocked part that measures the same, when there is one;
 * a part asked for in a color it is not sold in. It gets the closest color it is sold in;
-* a tall glazing pane placed just off its documented frame seat.
+* a glazing pane placed at a known approximation of its frame seat.
 
 Pip can use a spare of the same mold and transparency for an overdrawn lot in a finite
 inventory. The repaired build goes through the normal checker before publication.
@@ -31,7 +31,7 @@ from .shape import PLATE, STUD, ShapeLibrary
 from .stock import StockedParts
 
 MAX_PASSES = 3
-GLAZING_PART = "57895"
+GLAZING_PARTS = ("57895", "60603")
 GLAZING_REPAIR_DISTANCE = 4.0  # LDU, covers the old inset approximation
 
 
@@ -69,7 +69,7 @@ class Repairs:
             notes.append(f"Inventory repair: used {count} spare {part} in {color_names.get(new, new)} "
                          f"after the {color_names.get(old, old)} supply ran out.")
         if self.seated_glazing:
-            notes.append(f"Automatic repair: seated {self.seated_glazing} tall glazing pane(s) in their frames.")
+            notes.append(f"Automatic repair: seated {self.seated_glazing} glazing pane(s) in their frames.")
         return notes
 
 
@@ -102,20 +102,29 @@ class BuildRepairer:
 
     @staticmethod
     def _seat_glazing(build: Build, repairs: Repairs) -> Build:
-        panes = [(index, part) for index, part in enumerate(build.placements) if part.part == GLAZING_PART]
+        panes = [(i, p) for i, p in enumerate(build.placements) if p.part in GLAZING_PARTS]
         if not panes:
             return build
         seats = defaultdict(list)
-        for part in build.placements:
-            if (offset := seat(part.part, GLAZING_PART)) is not None:
-                position = tuple(origin + sum(part.matrix[3 * row + col] * offset[col] for col in range(3))
-                                 for row, origin in enumerate(part.position))
-                seats[part.module, part.matrix].append(position)
+        for frame in build.placements:
+            for pane_id in GLAZING_PARTS:
+                offset = seat(frame.part, pane_id)
+                if offset is None:
+                    continue
+                position = tuple(origin + sum(frame.matrix[3 * row + col] * offset[col] for col in range(3))
+                                 for row, origin in enumerate(frame.position))
+                # Before 60598 had a seat, inset() centered 60603 at local (0, 10, 0).
+                legacy = None
+                if (frame.part, pane_id) == ("60598", "60603"):
+                    legacy = tuple(origin + 10 * frame.matrix[3 * row + 1]
+                                   for row, origin in enumerate(frame.position))
+                seats[frame.module, frame.matrix, pane_id].append((position, legacy))
 
         claims = defaultdict(list)
         for index, pane in panes:
-            nearby = [position for position in seats.get((pane.module, pane.matrix), ())
-                      if dist(pane.position, position) <= GLAZING_REPAIR_DISTANCE]
+            nearby = [position for position, legacy in seats.get((pane.module, pane.matrix, pane.part), ())
+                      if dist(pane.position, position) <= GLAZING_REPAIR_DISTANCE
+                      or (legacy is not None and dist(pane.position, legacy) < 1e-6)]
             # Include already seated panes and ambiguous matches so no repair can double-book their seats.
             for position in nearby:
                 claims[pane.module, pane.matrix, position].append((index, pane, len(nearby)))

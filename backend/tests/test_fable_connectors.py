@@ -446,3 +446,29 @@ def test_free_pin_tip_flush_with_a_bore_neither_joins_nor_penetrates(review):
         result = review.review([brick, placed("3673", (x, 10, 0))])
         assert not result.joints
         assert any(i.code == "technic.invalid_seating" for i in result.technic) == error
+
+
+@pytest.mark.parametrize("matrix", [IDENTITY, X_ONTO_Z])
+def test_pip_seats_opening_window_in_deep_frame(matrix):
+    from fable_agent.repair import BuildRepairer, Repairs
+    from fable_agent.seats import seat
+
+    assert seat("60598", "60603") == (0, 8, -15)
+    frame = placed("60598", (80, -160, 650), matrix)
+    pane = placed("60603", (80, -150, 650), matrix)
+    seated = replace(pane, position=(80 - 15 * matrix[2], -152, 650 - 15 * matrix[8]))
+    fixed = BuildRepairer._seat_glazing(Build([frame, pane]), Repairs())
+    assert fixed.placements == [frame, seated]
+    for parts in ([frame, pane, seated], [frame, replace(pane, module="Other")],
+                  [frame, replace(pane, position=(80, -150, 655))]):
+        assert BuildRepairer._seat_glazing(Build(parts), Repairs()).placements == parts
+
+
+@real_parts
+def test_deep_frame_checks_require_the_actual_pane_seat(bench, review):
+    frame = placed("60598")
+    pane = placed("60603", (0, 8, -15))
+    assert not review.review([frame, replace(pane, position=(0, 10, 0))]).joints
+    assert review.review([frame, pane]).joints == {(0, 1)}
+    report = bench.checker.check(Build([frame, pane]))
+    assert report.ok and report.plan.order == (0, 1)

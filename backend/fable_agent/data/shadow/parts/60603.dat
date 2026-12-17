@@ -1,0 +1,8 @@
+0 LDCad shadow info for "Glass for Window  1 x  4 x  3 Opening"
+0 Author: BrickBuilder contributors
+0 !LICENSE CC BY-SA 4.0, see LICENSE.md
+
+0 !HISTORY 2026-12-16 {BrickBuilder contributors} Added closed glazing seat.
+
+0 60603 is the LDraw alias for 86210. Frame 60598 specifies the upper hinge at 0 8 -15.
+0 !LDCAD SNAP_GEN [group=glWnd_60603] [gender=M] [bounding=box 36 26 2] [pos=0 26 0]

@@ -15,6 +15,7 @@ from .catalog import PartFinder
 from .checks import ModelChecker, Report
 from .connectors import ConnectorLibrary
 from .detail_seating import draft_script
+from .detail_support import support_hints
 from .draft_repair import DraftRepair
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
@@ -548,6 +549,8 @@ class Toolbox:
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
         if issue.kind == "floating" and not self._session.meta["settings"].get("pip_routing"):
             section = parts[issue.placements[0]].module
+            if hints := support_hints(parts, self._report.floating_groups, section, self._shapes):
+                lines.append(hints)
             groups = [(group, [i for i in group if parts[i].module == section])
                       for group in self._report.floating_groups]
             related = [(len(group), members[0]) for group, members in groups if members]

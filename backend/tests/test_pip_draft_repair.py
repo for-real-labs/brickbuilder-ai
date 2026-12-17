@@ -92,3 +92,15 @@ def test_overlap_reseating_continues_when_the_draft_also_has_a_sequence_error(tm
     fixed, checked = repair.repair(model, report, {"Base"})
     assert checked.ok and checked.plan
     assert fixed.placements[0] == model.placements[0]
+
+
+def test_support_hints_ignore_studs_on_other_floating_groups(tmp_path):
+    from fable_agent.detail_support import support_hints
+
+    bench = workbench(tmp_path, 10)
+    model = bench.runner.run(SHELF + '\nmodule("Top")\nplace("3024", 4, 1, 13, 0)').build
+    groups = bench.checker.check(model).floating_groups
+    assert len(groups) == 2
+    # The grounded base is too far below Top. Only the loose shelf is close.
+    assert not support_hints(model.placements, groups, "Top", bench.shapes)
+    assert "gap 7 plates" in support_hints(model.placements, groups, "Shelf", bench.shapes)
