@@ -189,3 +189,13 @@ def test_suggested_steps_are_opt_in_preserve_parts_and_still_reject_duplicates()
     assert 'SUGGESTED_ORDER' not in generator.plan_instructions(STACK, 'Stack', allow_approximate=True)[0]
     with pytest.raises(ValueError, match='could not verify'):
         generator.plan_instructions(source + '\n' + BRICK, 'Duplicate', allow_approximate=True)
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/48989.dat').is_file(), reason='Requires LDraw library')
+def test_seated_cross_block_passes_without_approximate_order():
+    source = ('0 FILE pins.ldr\n'
+              '1 71 0 0 0 1 0 0 0 1 0 0 0 1 48989.dat\n'
+              '1 72 1.25 80 20 -1 0 0 0 0 1 0 1 0 32525.dat')
+    content, steps = generator.plan_instructions(source, 'Pins')
+    assert 'SUGGESTED_ORDER' not in content
+    assert sum(map(len, steps)) == 2
