@@ -2,9 +2,9 @@
   <img src="frontend/public/pets/pip.webp" alt="Pip, the BrickBuilder building buddy" width="160" />
 </p>
 
-# BrickBuilder
+# BrickBuilder AI
 
-**A LEGO® building agent.** Tell Pip what you want to build, or give it a reference image. BrickBuilder uses an LLM to design the model, checks the build, and gives you a 3D preview, building instructions, a parts list, and downloadable LDraw files. You can ask for changes and keep building from the result.
+**A LEGO® building agent and web app** Pip is an AI agent that takes text and image prompts and generates a buildable LEGO® set. BrickBuilder uses an LLM to design the model, checks the build, and gives you a 3D preview, building instructions, a parts list, and downloadable LDraw files. You can ask for changes and keep building from the result.
 
 ## Examples
 
