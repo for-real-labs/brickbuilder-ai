@@ -232,28 +232,6 @@ def migrate_pip_retry_guard(db):
     db.execute((migrations / '20261212230000_pip_validation_per_draft.sql').read_text())
 
 
-def test_signed_in_pip_edits_reserve_and_refund_fifteen_credits(db):
-    migrate_pip_retry_guard(db)
-    db.execute('ALTER TABLE generations ADD COLUMN generation_id uuid, ADD COLUMN forked_from_id uuid, ADD COLUMN saved_from_id uuid')
-    db.execute((MIGRATION.parent / '20261216000000_pip_edit_credits.sql').read_text())
-    uid = owner(db)
-    db.execute('UPDATE billing_accounts SET monthly_remaining=100 WHERE user_id=%s', (uid,))
-    original = generate(db, uid, 'pipModelCall')
-    finish(db, original, 'completed')
-    assert wallet(db, uid)['monthly_remaining'] == 80
-
-    for parent, fork, validation, expected in [(original, None, None, 15), (None, original, None, 15), (original, None, original, 20)]:
-        gid = str(uuid4())
-        db.execute("""
-            INSERT INTO generations(id,generation_id,forked_from_id,validation_source_id,user_id,user_type,
-                                    endpoint,status,billing_livemode,billing_policy_version)
-            VALUES(%s,%s,%s,%s,%s,'authenticated','pipModelCall','started',true,2)
-        """, (gid, parent or gid, fork, validation, uid))
-        assert wallet(db, uid)['monthly_remaining'] == 80 - expected
-        finish(db, gid)
-        assert wallet(db, uid)['monthly_remaining'] == 80
-
-
 def test_verify_is_once_per_draft_even_during_the_build_cooldown(db):
     migrate_pip_retry_guard(db)
     uid = owner(db)

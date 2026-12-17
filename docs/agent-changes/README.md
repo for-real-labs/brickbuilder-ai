@@ -8,7 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
-| 2026-12-16 | Pip agent | [Lower edit cost and add explicit connector options](2026-12-16-pip-agent-edit-credits-and-connector-options.md) |
+| 2026-12-16 | Pip agent | [Add explicit connector model and part options](2026-12-16-pip-agent-connector-options.md) |
 | 2026-12-12 | Pip agent | [Allow 15 failed or canceled builds before the cooldown](2026-12-12-pip-agent-retry-threshold.md) |
 | 2026-12-12 | Pip agent | [Replay edited assembly guides and verify each draft once](2026-12-12-pip-agent-guide-validation-recovery.md) |
 | 2026-12-12 | Pip agent | [Find approved starters with “with less than” piece limits](2026-12-12-pip-agent-convertible-budget-phrase.md) |

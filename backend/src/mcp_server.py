@@ -166,7 +166,7 @@ def _error(exc: Exception) -> CallToolResult:
     # Provider/storage errors can contain credentials or private request data.
     messages = {
         401: "Connect your BrickBuilder account first.",
-        402: "You need enough eligible BrickBuilder credits for this request. A new build uses 20 and an edit uses 15.",
+        402: "You need 20 eligible BrickBuilder credits to generate or edit a model.",
         403: "This option is unavailable for your account. Try the default Pip model.",
         422: "Check the build inputs. For a photo, use a JPEG, PNG, GIF or WebP up to 10 MB, or upload it in the BrickBuilder web app.",
         409: "Open the saved model in BrickBuilder to continue editing.",
@@ -218,7 +218,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
             "save the generation_id and use get_lego_model after the suggested delay. Never claim a queued "
             "model is complete or create another job just to check progress. Use edit_lego_model for changes "
             "to an existing build. Pass requested specialty elements as part_requirements and the user's model choice as model. "
-            "Tell the user a new build reserves 20 BrickBuilder credits and an edit reserves 15 before starting. Reading progress is free. "
+            "Tell the user a build or edit reserves 20 BrickBuilder credits before starting. Reading progress is free. "
             "Show the preview and available viewer, instructions and order links on completion. Geometry checks are automated diagnostics, not a guarantee of physical buildability."
         ),
         stateless_http=True, json_response=True,
@@ -284,7 +284,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         part_requirements: PartRequirements | None = None,
     ) -> CallToolResult:
         """Revise your saved LEGO model with hosted Pip using text and optional reference photos.
-        Creates a separate version and reserves 15 BrickBuilder credits.
+        Creates a separate version and reserves 20 BrickBuilder credits.
         """
         return await start(PipModelCallRequest(
             generation_id=str(generation_id), prompt=part_brief(prompt, part_requirements),

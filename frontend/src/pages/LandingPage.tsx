@@ -1281,9 +1281,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 void handleUserMessage();
               }}
             >
-              {session && landingModel.model && displayedMethod === 'nova' &&
-                allPartsAgentEndpoint(inProcessAgent(landingModel.model.generation.building_agent) ?? buildingAgent) === 'pipModelCall' &&
-                <p className="mb-1 text-right text-xs text-slate-600">Pip edit · 15 BrickBuilder credits</p>}
               {imageLanding && !landingModel.model && <>
                 <h2 className="mb-1 text-left text-xl font-semibold text-slate-900">{imageLanding.uploadTitle}</h2>
                 <p className="mb-4 text-left text-sm text-slate-600">{imageLanding.uploadDescription}</p>
