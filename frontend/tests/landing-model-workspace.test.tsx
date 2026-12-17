@@ -368,7 +368,28 @@ it('shows the headline and stats on plain landing visits and hides them on model
   expect(container.querySelector('.landing-page-intro')?.getAttribute('aria-hidden')).toBe('false');
 });
 
-it.each([true, false])('focuses the model editor and restores ruler visibility to %s on exit', async (rulerOn) => {
+it('keeps the viewer, ruler and editing controls visible while composing an edit on desktop', async () => {
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
+  await act(async () => root.render(<LandingPage />));
+
+  act(() => input().focus());
+  type('Add a drawbridge');
+
+  expect(input()).toBe(document.activeElement);
+  expect(input().value).toBe('Add a drawbridge');
+  expect(container.querySelector('.landing-page')?.hasAttribute('data-model-edit-focused')).toBe(false);
+  expect(container.querySelector('.landing-model-title-row')).not.toBeNull();
+  expect(container.querySelector('.landing-model-toolbar')).not.toBeNull();
+  expect(container.querySelector('[data-testid="viewer"]')?.getAttribute('data-ruler')).toBe('true');
+});
+
+it.each([true, false])('focuses the mobile model editor and restores ruler visibility to %s on exit', async (rulerOn) => {
+  vi.stubGlobal('matchMedia', (queryText: string) => ({
+    matches: queryText === '(max-width: 1023px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   query.value = 'id=castle&exact=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
   await act(async () => root.render(<LandingPage />));
@@ -1655,7 +1676,7 @@ it('shows the normal footer on the landing page without adding it to the model w
 
 it('starts with the ruler off on mobile and restores it after editing if enabled', async () => {
   vi.stubGlobal('matchMedia', (media: string) => ({
-    matches: media === '(max-width: 767px)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    matches: media === '(max-width: 767px)' || media === '(max-width: 1023px)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
   query.value = 'id=castle&exact=1';
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(generation('castle'));
