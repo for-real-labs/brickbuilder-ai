@@ -82,14 +82,21 @@ def test_email_failure_keeps_alert_outstanding(monkeypatch):
     ('invoice.paid', True, 0)])
 def test_verified_payment_failure_alert_before_billing_dispatch(monkeypatch, kind, live, count):
     monkeypatch.setenv('STRIPE_WEBHOOK_SECRET', 'test')
+    monkeypatch.setenv('STRIPE_SECRET_KEY_LIVE', 'test')
     monkeypatch.setenv('API_MODE', 'local')
     event = stripe.Event.construct_from({'id': 'evt_1', 'type': kind, 'livemode': live,
-        'data': {'object': {'id': 'ch_1' if kind == 'charge.failed' else 'obj', 'latest_charge': 'ch_1'}}}, None)
+        'data': {'object': {'id': 'ch_1' if kind == 'charge.failed' else 'pi_1', 'latest_charge': 'ch_1'}}}, None)
     monkeypatch.setattr(stripe.Webhook, 'construct_event', Mock(return_value=event))
-    monkeypatch.setattr(webhook, 'handle_billing_event', AsyncMock(return_value=True))
+    monkeypatch.setattr(stripe.InvoicePayment, 'list_async', AsyncMock(return_value=SimpleNamespace(data=[])))
     monkeypatch.setattr(webhook, 'track_api_call', Mock())
     report = AsyncMock()
     monkeypatch.setattr(alerts, 'report', report)
+
+    async def billing_dispatch(event):
+        assert report.await_count == count
+        return True
+
+    monkeypatch.setattr(webhook, 'handle_billing_event', billing_dispatch)
     asyncio.run(webhook.stripe_webhook(SimpleNamespace(body=AsyncMock(return_value=b''), headers={}), {}))
     assert report.await_count == count
     if kind in ('charge.failed', 'payment_intent.payment_failed') and live:
