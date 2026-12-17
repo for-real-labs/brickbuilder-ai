@@ -1,8 +1,23 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiFetch } from '../src/services/apiFetch';
+import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
+import { buildFailureMessage } from '../src/utils/buildProgress';
 import { GENERATION_SUBSCRIPTION_EVENT } from '../src/utils/generationSubscription';
 
 afterEach(() => vi.restoreAllMocks());
+
+it('shows a subscription rejection in the build chat as well as opening the subscription offer', async () => {
+  const dispatch = vi.spyOn(window, 'dispatchEvent');
+  const message = 'Subscribe to generate models with BrickBuilder AI.';
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({
+    detail: { code: 'BB_SUBSCRIPTION_REQUIRED', message },
+  }, { status: 402 }));
+
+  await expect(
+    LlmToBricksApiService.generate({ prompt: 'White cat' }, 'auth-token').catch(buildFailureMessage),
+  ).resolves.toBe(message);
+  expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: GENERATION_SUBSCRIPTION_EVENT }));
+});
 
 it('opens the subscription popup only for a subscription rejection, not for a credit shortage or a file tool', async () => {
   const dispatch = vi.spyOn(window, 'dispatchEvent');

@@ -1,4 +1,4 @@
-import { GENERATION_SUBSCRIPTION_CODE, openGenerationCreditOffer, openGenerationSubscription } from '../utils/generationSubscription';
+import { GENERATION_SUBSCRIPTION_CODE, GENERATION_SUBSCRIPTION_MESSAGE, openGenerationCreditOffer, openGenerationSubscription } from '../utils/generationSubscription';
 import { ensureAiConsent, requiresAiConsent } from '../utils/aiConsent';
 import { withGenerationEntryPage } from '../utils/generationAttribution';
 import { localizeGenerationLimit } from './generationLimit';
@@ -29,7 +29,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
       const payload = await response.clone().json().catch(() => null);
       if (payload?.detail?.code === GENERATION_SUBSCRIPTION_CODE) {
         openGenerationSubscription();
-        throw new Error('Subscribe to generate models with BrickBuilder AI.');
+        throw new Error(GENERATION_SUBSCRIPTION_MESSAGE);
       }
       openGenerationCreditOffer();
     }

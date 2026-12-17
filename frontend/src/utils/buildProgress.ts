@@ -1,3 +1,5 @@
+import { GENERATION_SUBSCRIPTION_MESSAGE } from './generationSubscription';
+
 export const BUILD_FAILURE_MESSAGE = 'Oops! I couldn’t make your build. Please try again.';
 
 export const GUEST_GENERATION_LIMIT_MESSAGE = 'You have used your 3 free guest generations. Sign in to keep building.';
@@ -13,7 +15,8 @@ export function buildFailureMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : error;
   if (message === LEGACY_GUEST_CREDITS_LIMIT_MESSAGE || message === 'You have used your free Basic guest trial. Sign in for your remaining monthly credits, usable for Basic or All parts builds.') return GUEST_CREDITS_LIMIT_MESSAGE;
   if (typeof message === 'string' && message.startsWith('You have used your available credits.')) return 'You’re out of BrickBuilder credits.';
-  if (message === 'Choose valid reference images within the supported size.'
+  if (message === GENERATION_SUBSCRIPTION_MESSAGE
+    || message === 'Choose valid reference images within the supported size.'
     || message === 'This model has no saved geometry to edit.') return message;
   if (message === 'Generation cancelled. Your AI account was not charged.') return message;
   if (typeof message === 'string' && /^Add your (OpenAI|Claude|openai|anthropic) API key in AI billing settings, or (choose BrickBuilder credits|select BrickBuilder credits)\.$/.test(message)) return message;

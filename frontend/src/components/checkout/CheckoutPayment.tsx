@@ -179,7 +179,8 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
       const actions = actionsRef.current;
       if (!actions) throw new Error('Payment unavailable');
       // Stripe rejects an email override when the server already set the session email.
-      const confirmationEmail = creditPurchase ? email : !digital && !actions.getSession().email ? details!.email.trim() : undefined;
+      const fallbackEmail = creditPurchase ? email : details?.email.trim();
+      const confirmationEmail = fallbackEmail && !actions.getSession().email ? fallbackEmail : undefined;
       const result = await actions.confirm({
         ...(confirmationEmail ? { email: confirmationEmail } : {}),
         ...(!digital && !session.shipping_address_provided ? { shippingAddress: getShippingContact(details!, country!) } : {}),
