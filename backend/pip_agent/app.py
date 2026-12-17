@@ -26,6 +26,7 @@ from .examples.vehicle_workshop import match_revision, section_removal_query, wo
 from .examples.full_vehicle import (MUSTANG, VehicleExample, find_vehicle, load_vehicle,
                                     requested_set, sian_for_reduction, vehicle_candidates)
 from .examples.retrieval import ExampleFinder, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailable, jev_scores
+from .examples.selection import prompt_reference, record_examples, starter_reference, vehicle_reference
 from .checks import ModelChecker
 from .clearance import SurfaceClearance
 from .connectors import ConnectorLibrary, ConnectorReview
@@ -305,6 +306,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             session, budget, content, query, options, on_event, supplied_client, candidates)
         if candidates and description:
             original = selected
+            if selected:
+                record_examples(session, on_event, chosen=vehicle_reference(selected))
     if description:
         query = f"{query[:1200]} {description}".strip()
     edit_vehicle = (editing and options.verify_edit and edit_source and options.validation_sections is None
@@ -326,6 +329,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             session.meta["settings"]["vehicle"] = "road"
             bench = workbench or Workbench.open(session.meta["settings"])
         budget.limit = min(budget.limit, Decimal(str(PIP_NEW_BUILD_USD)))
+        record_examples(session, on_event, starter=vehicle_reference(original))
         return run_vehicle_edit(original, query, session, client, bench, budget, content, on_event,
                                 max_seconds=options.max_seconds, revision=revision, reduce_scale=bool(reduced))
     frame = None
@@ -374,6 +378,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         if options.pip_recovery:
             script = _prepare_validation_script(bench, options, script, instruction_source, session)
     existing = agent.load(script, vehicle_start=True) if starter else agent.load(script) if editing else None
+    if starter:
+        record_examples(session, on_event, starter=starter_reference(starter))
     if frame:
         existing = agent.load(frame.script)
         content.append({"type": "text", "text": frame.brief})
@@ -468,7 +474,10 @@ def _describe_example_reference(session: Session, budget: Budget, images: list[d
         # Example discovery is optional. Use the build's provider and key with a short timeout and no transport retries.
         with httpx.Client(timeout=httpx.Timeout(18, connect=5)) as http:
             captioner = client or _client(options, budget.model, "low", http=http, max_retries=0)
-            reply = captioner.send(instruction, [], session.inflate(messages), max_tokens=limit)
+            request = session.inflate(messages)
+            if candidates:
+                record_examples(session, on_event, presented=map(vehicle_reference, candidates))
+            reply = captioner.send(instruction, [], request, max_tokens=limit)
         budget.record(reply, carried=False)
     except (BudgetExhausted, ProviderError, httpx.HTTPError):
         return "", None
@@ -521,7 +530,7 @@ def _add_examples(session: Session, budget: Budget, request: str, on_event: Even
     session.meta["settings"]["example_search"] = found.record()
     if found.examples:
         session.meta["system"] += "\n\n" + example_section(found.examples)
-    session.save()
+    record_examples(session, on_event, presented=map(prompt_reference, found.examples))
 
 
 def _record_search(session: Session, budget: Budget, on_event: Event | None,

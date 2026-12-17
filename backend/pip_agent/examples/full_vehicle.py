@@ -34,6 +34,8 @@ class VehicleExample:
     description: str = ""
     open_top: bool = False
     description_aliases: tuple[str, ...] = ()
+    source_url: str | None = None
+    preview_url: str | None = None
 
 
 def _words(value):
@@ -58,7 +60,8 @@ def catalog_vehicles():
         VehicleExample(row["set"], row["title"], tuple(_words(alias) for alias in row["aliases"]),
                        row["pieces"], row["year"], catalog="Brickwith", flat_export=True, description=row["description"],
                        open_top=row.get("open_top", False),
-                       description_aliases=tuple(_words(alias) for alias in row.get("description_aliases", ())))
+                       description_aliases=tuple(_words(alias) for alias in row.get("description_aliases", ())),
+                       source_url=row.get("source"), preview_url=row.get("preview_url"))
         for row in records
     )
 

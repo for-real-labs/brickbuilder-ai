@@ -3,6 +3,9 @@
 Every script in this folder is an adaptation of a model file, converted by `examples/importer.py`.
 See `NOTICE.md` for the licences and what was changed.
 
+`omr-links.json` lists the LDraw Official Model Repository source pages and catalog thumbnails
+by set number. Models and submodels of a set share that set's thumbnail.
+
 | Example | Model file | Model file by | Licence of the file | Parts kept |
 |---|---|---|---|---|
 | `10001-1/10001-train-2-ldr.py` | 10001-1.mpd | Zoltán Kéri [Zoltank82] | Redistributable under CCAL version 2.0 : see CAreadme.txt | 186 of 186 |

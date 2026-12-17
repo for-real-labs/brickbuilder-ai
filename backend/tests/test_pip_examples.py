@@ -333,6 +333,10 @@ def test_a_v2_build_that_asks_for_examples_is_shown_what_was_found_and_charged_f
     search = session.meta["settings"]["example_search"]
     assert session.meta["settings"]["examples"] is True and search["engine"] == "jev"
     assert search["examples"] == ["60000-1/model"] and search["seconds"] == 1.5
+    selection = session.meta["example_selection"]
+    assert [reference["id"] for reference in selection["presented"]] == ["library/60000-1/model"]
+    assert selection["chosen"] is selection["starter"] is None
+    assert [data for kind, data in events if kind == "example_selection"] == [selection]
     # The search is charged to the run and reported like a turn.
     first = session.meta["usage"][0]
     assert first["model"] == "jev-1.13.0" and first["estimated_cost_usd"] == "0.0042" and len(session.meta["usage"]) == 3
