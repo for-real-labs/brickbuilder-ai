@@ -4,8 +4,8 @@ import posthog from 'posthog-js';
 import './GenerationExamples.css';
 
 const examples = [
-  { name: 'Santa’s Workshop', id: '3164643e-974e-452a-8819-a1cc7788a628', asset: 'workshop', pieces: '1,581', dimensions: '51.2 × 38.4 × 32.6 cm', price: '$266.30' },
-  { name: 'Lighthouse', id: '4e5a6629-bdd4-46d0-97cc-d7271691e60c', asset: 'lighthouse', pieces: '777', dimensions: '38.4 × 32 × 32.8 cm', price: '$214.68' },
+  { name: 'Red Mustang', id: '84167665-0dc7-4088-a76f-96007dc98373', asset: 'red-mustang', pieces: '1,326', dimensions: '14.4 × 34.7 × 10.3 cm', price: '$112.10' },
+  { name: 'Lakehouse', id: 'ae910b6e-6854-49a8-978b-1a50ec737eff', asset: 'lakehouse', pieces: '478', dimensions: '32.6 × 24.6 × 15.8 cm', price: '$73.69' },
   { name: 'Tiger', id: '126a7995-3bfe-4744-8008-c9eb39d386f5', asset: 'tiger', pieces: '1,989', dimensions: '20 × 48 × 14.4 cm', price: '$188.03' },
 ];
 
