@@ -24,7 +24,7 @@ import { ViewerLoading } from './ViewerLoading';
 import { createInstructionStepAppearance } from '../utils/instructionStepAppearance';
 import { createRecolorMaterials, ldrawRecolorLibrary, markRecolorMaterials } from '../utils/recolorMaterials';
 import { highlightRecolorPart } from '../utils/recolorWireframe';
-import { createInstructionPartPicker, type InstructionPartHover } from '../utils/instructionPartPicking';
+import { createInstructionPartPicker, createPlacedPartPicker, type InstructionPartHover } from '../utils/instructionPartPicking';
 
 // Build a simple stylized room with a table, sized to fit the model.
 const buildRoom = (
@@ -2171,7 +2171,7 @@ export function ThreeLDRViewer({
     const { camera, renderer } = sceneRef.current;
     if (!camera || !renderer || !meshesReady || !interactionEnabled || !onRecolorPartSelect) return;
     const canvas = renderer.domElement;
-    const pick = createInstructionPartPicker(meshesRef.current, 0);
+    const pick = createPlacedPartPicker(meshesRef.current, 0);
     const pointers = new Set<number>();
     let start: PointerEvent | undefined;
     const begin = (event: PointerEvent) => {

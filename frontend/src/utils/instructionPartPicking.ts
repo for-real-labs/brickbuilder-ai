@@ -3,7 +3,6 @@ import * as THREE from 'three';
 export interface InstructionPart {
   filename: string;
   colorCode: number;
-  index: number;
 }
 
 export interface InstructionPartHover extends InstructionPart {
@@ -16,9 +15,9 @@ export function normalizeInstructionPartFilename(filename: string) {
   return filename.toLowerCase().replaceAll('\\', '/').replace(/^(parts|p|models)\//, '');
 }
 
-export function createInstructionPartPicker(groups: THREE.Object3D[], firstCurrentPartIndex: number) {
+export function createPlacedPartPicker(groups: THREE.Object3D[], firstCurrentPartIndex: number) {
   const meshes: THREE.Mesh[] = [];
-  const parts = new Map<THREE.Object3D, InstructionPart>();
+  const parts = new Map<THREE.Object3D, InstructionPart & { index: number }>();
   for (const [index, group] of groups.entries()) {
     const colorCode = Number(group.userData.colorCode);
     if (!group.visible || !group.name || !Number.isInteger(colorCode)) continue;
@@ -42,5 +41,13 @@ export function createInstructionPartPicker(groups: THREE.Object3D[], firstCurre
     const first = intersections[0];
     intersections.length = 0;
     return first ? parts.get(first.object) : undefined;
+  };
+}
+
+export function createInstructionPartPicker(groups: THREE.Object3D[], firstCurrentPartIndex: number) {
+  const pick = createPlacedPartPicker(groups, firstCurrentPartIndex);
+  return (camera: THREE.Camera, x: number, y: number): InstructionPart | undefined => {
+    const part = pick(camera, x, y);
+    return part && { filename: part.filename, colorCode: part.colorCode };
   };
 }
