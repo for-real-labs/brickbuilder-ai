@@ -109,6 +109,47 @@ def test_atlas_invoice_delivery_uses_database_without_stripe_write(
         stripe_accounts.webhook_account.reset(token)
 
 
+@pytest.mark.parametrize('account', [stripe_accounts.ATLAS, stripe_accounts.LEGACY])
+def test_credit_confirmation_records_delivery_without_stripe_write(monkeypatch, account):
+    monkeypatch.setenv('RESEND_API_KEY', 'test-key')
+    db = Mock()
+    table = db.table.return_value
+    monkeypatch.setattr(billing, 'client', lambda: db)
+    query = AsyncMock(side_effect=[SimpleNamespace(data=[]), RuntimeError('database unavailable'),
+        SimpleNamespace(data=[]), SimpleNamespace(data=[]), SimpleNamespace(data=[{}])])
+    monkeypatch.setattr(purchase_email, 'execute_query', query)
+    write = Mock(side_effect=stripe.PermissionError('PaymentIntent write denied'))
+    monkeypatch.setattr(stripe.PaymentIntent, 'modify', write)
+    request = Mock(side_effect=lambda req: httpx.Response(200, json={'id': 'email_1'}))
+    purchase = {'id': 'pi_1', 'metadata': {}}
+
+    async def send():
+        await purchase_email.send_confirmation(stripe.PaymentIntent, purchase, 'buyer@example.test',
+            api_key='read-only', kind='credits', label='753 credits', credits=753,
+            amount_cents=1000, transport=httpx.MockTransport(request))
+
+    token = stripe_accounts.webhook_account.set(account)
+    try:
+        with pytest.raises(purchase_email.PurchaseConfirmationError):
+            asyncio.run(send())
+        asyncio.run(send())
+        asyncio.run(send())
+        purchase['metadata'][purchase_email.SENT_KEY] = 'previously-recorded-in-stripe'
+        asyncio.run(send())
+    finally:
+        stripe_accounts.webhook_account.reset(token)
+
+    write.assert_not_called()
+    db.table.assert_called_with('credit_pack_email_delivery')
+    assert query.await_count == 5
+    assert request.call_count == 2
+    first, retry = [call.args[0] for call in request.call_args_list]
+    assert first.headers['Idempotency-Key'] == retry.headers['Idempotency-Key'] == 'purchase-confirmation/pi_1'
+    assert first.content == retry.content
+    table.upsert.assert_called_with({'delivery_key': 'purchase-confirmation/pi_1', 'provider_id': 'email_1'},
+        on_conflict='delivery_key', ignore_duplicates=True)
+
+
 @pytest.mark.parametrize('reason,expected', [('subscription_create', 1), ('subscription_cycle', 0), ('subscription_update', 0)])
 def test_only_new_plan_signup_sends_confirmation(monkeypatch, reason, expected):
     send = AsyncMock()
