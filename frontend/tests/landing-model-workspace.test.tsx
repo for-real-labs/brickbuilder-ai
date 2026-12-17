@@ -115,7 +115,7 @@ it('opens a previous revision beside the displayed version without switching the
 
 it('saves a manual recolor with a catalog color and opens the new version', async () => {
   vi.spyOn(GetGenerationApiService, 'getRecolorOptions').mockResolvedValueOnce([
-    { part: '3001', name: 'Brick', group: 'Roof', color: 4, placements: [7, 8], colors: [2] },
+    { part: '3001', name: 'Brick', group: 'Roof', color: 4, placements: [7, 8], colors: [2, 19] },
   ]);
   const save = vi.spyOn(GetGenerationApiService, 'recolor').mockResolvedValueOnce('recolored');
   const onView = vi.fn();
@@ -125,6 +125,7 @@ it('saves a manual recolor with a catalog color and opens the new version', asyn
   await act(async () => open.click());
   const dialog = [...container.querySelectorAll('dialog')].find(element => element.querySelector('h2')?.textContent === 'Recolor pieces')!;
   const [, placement, color] = dialog.querySelectorAll('select');
+  expect(color.querySelector('option[value="19"]')?.textContent).toBe('Tan');
   act(() => {
     placement.value = '8';
     placement.dispatchEvent(new Event('change', { bubbles: true }));

@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import posthog from 'posthog-js';
 import { GetGenerationApiService, type RecolorGroup } from '../services/getGenerationApi';
-import { getColorNameWithFallback, parseLDrawColors } from '../utils/colorParser';
+import { parseLDrawColors } from '../utils/colorParser';
+import ldrawColorNames from '../utils/ldrawColorNames.json';
 
 const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm';
 
@@ -18,7 +19,8 @@ export function ManualRecolor({ id, content, onSaved, disabled }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const colors = useMemo(() => parseLDrawColors(content), [content]);
-  const name = (code: number) => code === 16 ? 'Inherited color' : getColorNameWithFallback(code, colors);
+  const name = (code: number) => code === 16 ? 'Inherited color'
+    : colors.get(code)?.name ?? (ldrawColorNames as Record<string, string>)[code] ?? `Color ${code}`;
   const group = groups?.[groupIndex];
 
   useEffect(() => {
