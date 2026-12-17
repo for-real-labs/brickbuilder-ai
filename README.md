@@ -6,6 +6,12 @@
 
 **Pip** is an AI agent that takes text and image prompts and generates a buildable LEGO® set. The agent uses an LLM to design the model, checks the build, and gives you a 3D preview, building instructions, a parts list, and downloadable LDraw files. You can ask for changes and keep building from the result.
 
+## Live Application
+
+You can purchase credits to build with Pip in the cloud-hosted version at [BrickBuilder.ai](https://brickbuilder.ai/).
+
+BrickBuilder is free to run locally with your own API key. Your model provider may charge for usage. [Run locally](#run-locally)
+
 ## Examples
 
 | Lakehouse | Tiger | Red Mustang |
