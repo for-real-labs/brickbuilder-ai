@@ -21,6 +21,25 @@ import trimesh
 from scipy.spatial import cKDTree
 
 
+def _vertex_colors(mesh: trimesh.Trimesh) -> np.ndarray:
+    """Resolve colors before merging meshes, while each material still has its own vertex range."""
+    visual = mesh.visual
+    if visual.kind == "texture":
+        colors = visual.material.to_color(visual.uv)
+        if colors is None:
+            colors = visual.material.main_color
+    else:
+        colors = visual.vertex_colors
+
+    colors = np.asarray(colors)
+    # A solid PBR material returns a single RGBA value even for thousands of vertices.
+    if colors.shape in ((3,), (4,), (1, 3), (1, 4)):
+        return np.broadcast_to(colors, (len(mesh.vertices), colors.shape[-1]))
+    if colors.ndim != 2 or len(colors) != len(mesh.vertices) or colors.shape[1] not in (3, 4):
+        raise ValueError("GLB vertex colors do not match the mesh vertices.")
+    return colors
+
+
 def _load_colored_mesh(glb_path: str) -> trimesh.Trimesh:
     """Load a GLB and return a single Trimesh, preserving texture/UVs when possible.
 
@@ -47,10 +66,7 @@ def _load_colored_mesh(glb_path: str) -> trimesh.Trimesh:
 
     # Multiple geometries: bake to vertex colors so concatenation is lossless.
     for geom in geometries:
-        try:
-            geom.visual = geom.visual.to_color()
-        except Exception:
-            pass
+        geom.visual = trimesh.visual.ColorVisuals(mesh=geom, vertex_colors=_vertex_colors(geom))
     return trimesh.util.concatenate(geometries)
 
 
@@ -96,15 +112,7 @@ def _sample_voxel_colors(mesh: trimesh.Trimesh, points: np.ndarray) -> np.ndarra
         except Exception as exc:  # e.g. rtree not installed
             print(f"  ⚠️  Surface UV sampling unavailable ({exc}); using nearest-vertex colors")
 
-    # Fallback: nearest-vertex color. For a textured mesh, `to_color()` samples
-    # the texture at each vertex's UV to produce per-vertex colors.
-    visual_colors = visual
-    if not hasattr(visual_colors, "vertex_colors"):
-        try:
-            visual_colors = visual.to_color()
-        except Exception:
-            pass
-    vertex_colors = np.asarray(visual_colors.vertex_colors)[:, :3]
+    vertex_colors = _vertex_colors(mesh)[:, :3]
     tree = cKDTree(mesh.vertices)
     _, nearest_vertex = tree.query(points)
     return np.clip(vertex_colors[nearest_vertex].astype(int), 0, 255)
