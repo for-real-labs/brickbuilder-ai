@@ -19,7 +19,7 @@ from src.requests import pipToBricks as fable
 from src.requests import getGeneration as model_read
 from src.requests import agentSource, pipModelCall as dispatch
 from src.utils.build_design_guidance import guided_build_prompt
-from src.utils.building_agents import (PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
+from src.utils.building_agents import (FIRST_PIP_AGENT, PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
                                        in_process_agent)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
@@ -200,6 +200,7 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
 
 @pytest.mark.parametrize("missing", ["key", "tools"])
 def test_pip_is_unavailable_without_its_key_or_its_tools(monkeypatch, missing):
+    monkeypatch.setattr(fable.auth, "LOCAL_DB_ENABLED", False)
     create, _ = start_recorder(monkeypatch)
     if missing == "key":
         monkeypatch.delenv("OPENAI_API_KEY")
@@ -224,7 +225,7 @@ def test_an_unfinished_revision_is_private(monkeypatch):
     assert denied.value.status_code == 404
 
 
-def test_a_revision_starts_from_the_saved_script_of_a_completed_fable_build(monkeypatch):
+def test_a_revision_starts_from_the_saved_script_of_a_completed_pip_build(monkeypatch):
     saved = json.dumps({"agent": AGENT, "script": CABIN, "requests": ["A cabin"]}).encode()
     bucket = Mock(download=Mock(return_value=saved))
     storage = SimpleNamespace(client=SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket)))
@@ -267,8 +268,7 @@ def web_storage(monkeypatch):
 def test_a_completed_job_exports_the_model_instructions_usage_and_owner_design(tmp_path, monkeypatch):
     world = World(tmp_path / "world")
     client = FakeClient([
-        reply(tool_use("write_script", "c1", code=CABIN)),
-        reply(tool_use("render", "c2", views=["front-right"])),
+        reply(tool_use("build", "c1", code=CABIN)),
         reply(tool_use("finish", "c3", title="Cabin", summary="A small cabin.")),
     ])
     real_start = fable_app.start_build
@@ -299,21 +299,21 @@ def test_a_completed_job_exports_the_model_instructions_usage_and_owner_design(t
     prompt, options, script = options_seen[0]
     # The request carries the product's 3D default, as Nova's does; the saved design keeps the customer's words.
     assert prompt == guided_build_prompt("A small cabin") and prompt.endswith("User request:\nA small cabin")
-    assert (options.model, options.method, options.max_parts, script) == ("gpt-6.1-sol", "thorough", 400, None)
+    assert (options.model, options.method, options.max_parts, script) == ("gpt-6.2-sol", "lean-v2", 400, None)
     assert options.max_seconds == fable.BUILD_SECONDS  # every website build has a time limit
 
     saved = {call.kwargs["path"]: call.kwargs["file"] for call in publish.await_args_list}
     design = json.loads(saved[f"build/{fable.DESIGN_FILE}"])
-    assert design == {"agent": AGENT, "model": "gpt-6.1-sol", "script": CABIN, "requests": ["A small cabin"]}
-    ldraw = saved[f"build/{fable.INSTRUCTIONS_FILE}"].decode()
-    assert ldraw.startswith("0 Cabin") and "0 STEP" in ldraw and "3020.dat" in ldraw
+    assert design == {"agent": AGENT, "model": "gpt-6.2-sol", "script": CABIN, "requests": ["A small cabin"]}
+    ldraw = storage.store_model_file.await_args.args[1]
+    assert "0 STEP" in ldraw and "3020.dat" in ldraw
     storage.store_model_file.assert_awaited_once_with("build", ldraw, "ldr", raise_on_error=True)
-    storage.store_parts_list_csv.assert_awaited_once_with("build", ldraw, raise_on_error=True, supplier_parts=False)
+    storage.store_parts_list_csv.assert_awaited_once_with("build", ldraw, raise_on_error=True, supplier_parts=True)
     assert storage.store_preview_image.await_args.args[1].startswith(b"\x89PNG")
     storage.store_images.assert_not_awaited()
     storage.update_status.assert_awaited_with("build", "completed")
     # Every model call is reported to the generation's usage ledger, as the other engines do.
-    assert len(ledger.calls) == 3 and {call["model"] for call in ledger.calls} == {"claude-fable-5-2"}
+    assert len(ledger.calls) == 2 and {call["model"] for call in ledger.calls} == {"claude-fable-5-2"}
     said = [call.args[0] for call in progress.await_args_list]
     assert said[0] == "Designing your model" and "Building the model" in said
     assert said[-1] == "Saving your model and building instructions"
@@ -321,7 +321,7 @@ def test_a_completed_job_exports_the_model_instructions_usage_and_owner_design(t
 
 def test_a_build_that_never_passes_its_checks_fails_with_a_message_for_the_customer(tmp_path, monkeypatch):
     world = World(tmp_path / "world")
-    client = FakeClient([reply({"type": "text", "text": "I give up."}), reply({"type": "text", "text": "Still."})])
+    client = FakeClient([reply({"type": "text", "text": "I give up."})] * 15)
     real_start = fable_app.start_build
 
     def start_build(prompt, run_dir, options, **kwargs):
@@ -346,15 +346,16 @@ def test_a_build_that_never_passes_its_checks_fails_with_a_message_for_the_custo
 
 
 def test_a_build_that_fails_its_checks_leaves_an_unverified_draft_to_download(tmp_path, monkeypatch):
-    world = World(tmp_path / "world")
-    clash = "place('3001', 'Red', 0, 0, 0)\nplace('3001', 'White', 1, 0, 0)\n"
-    real_start = fable_app.start_build
-
     def start_build(prompt, run_dir, options, **kwargs):
-        client = FakeClient([reply(tool_use("write_script", "c1", code=clash)),
-                             reply({"type": "text", "text": "I give up."}), reply({"type": "text", "text": "Still."})])
-        bench = fable_app.Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
-        return real_start(prompt, run_dir, options, client=client, workbench=bench, **kwargs)
+        draft = run_dir / "rejected"
+        draft.mkdir(parents=True)
+        (draft / "model.ldr").write_text("0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
+        (draft / "parts.csv").write_text("part_id,color_id,quantity\n3001,4,1\n")
+        (draft / "README.txt").write_text("Unverified model")
+        (draft / "verification.json").write_text(json.dumps({
+            "passed": False, "errors": [{"kind": "overlap", "message": "Two bricks overlap"}],
+        }))
+        return SimpleNamespace(published=None, status="failed", rejected="rejected", reason="round limit")
 
     monkeypatch.setattr(fable, "start_build", start_build)
     storage, publish = web_storage(monkeypatch)
@@ -391,7 +392,7 @@ def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_sour
     storage = SimpleNamespace(get_generation=AsyncMock(return_value=generation),
                               client=SimpleNamespace(storage=SimpleNamespace(from_=lambda _: SimpleNamespace(
                                   download=download))))
-    monkeypatch.setattr(dispatch, "generation_storage", storage)
+    monkeypatch.setattr(agentSource, "generation_storage", storage)
     owner = {"user_id": "builder", "authenticated": True}
     response = asyncio.run(agentSource.get_nova_source("generation", owner))
     assert response.body == b"draft" and "nova-draft.zip" in response.headers["content-disposition"]
@@ -546,7 +547,7 @@ def test_the_pip_agent_is_lean_v2_with_a_choice_of_model():
         with pytest.raises(ValueError):
             pip.using(refused)
     with pytest.raises(ValueError):
-        PIP_CONFIGS[AGENT].using("claude-opus-5-5")  # options without a choice keep their model
+        PIP_CONFIGS[FIRST_PIP_AGENT].using("claude-opus-5-5")  # options without a choice keep their model
     # Every model it offers has a price, or its spending limit could not be enforced.
     from pip_agent.provider import PRICES
     assert set(PIP_MODELS) <= set(PRICES)
@@ -679,7 +680,7 @@ def test_a_pip_change_is_built_with_the_model_that_built_the_original(monkeypatc
                                        building_agent="fable-lean-v2-gpt-6.2-sol")
     retired = {**source, "model_used_3d": "fable-lean-v2-gpt-6.2-sol"}
     asyncio.run(fable.pip_to_bricks(request, ACCOUNT, retired))
-    assert jobs[-1][3] == "fable-lean-v2-gpt-6.2-sol"
+    assert jobs[-1][3] == PIP_AGENT
 
 
 def test_a_saved_design_remembers_its_model(monkeypatch):
@@ -1044,7 +1045,7 @@ def test_only_hosted_default_pip_uses_the_configured_route(monkeypatch, mode, ex
     assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"billing_source": "personal"})) is None
     assert fable._pip_route(PIP_AGENT, variant, request.model_copy(update={"agent_model": variant.model})) is None
     assert fable._pip_route(PIP_AGENT, variant.using("gpt-6.2-astra"), request) is None
-    assert fable._pip_route(AGENT, PIP_CONFIGS[AGENT], request) is None
+    assert fable._pip_route(FIRST_PIP_AGENT, PIP_CONFIGS[FIRST_PIP_AGENT], request) is None
 
 
 def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_path, monkeypatch):
@@ -1322,9 +1323,9 @@ def test_retired_compact_mustang_revisions_use_the_saved_customer_export():
 
 @pytest.mark.parametrize("agent,message", [
     ("nova", "Instruction verification failed. Download the unverified draft and its failed checks."),
-    (AGENT, DRAFT_ERROR),
+    (LEGACY_AGENT, DRAFT_ERROR),
 ])
-def test_nova_and_fable_drafts_are_public_by_link_and_owner_can_edit(monkeypatch, tmp_path, agent, message):
+def test_retired_agent_drafts_are_public_by_link_and_owner_can_edit(monkeypatch, tmp_path, agent, message):
     model = "0 Draft\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     (tmp_path / "model.ldr").write_text(model)
     storage, _ = web_storage(monkeypatch)

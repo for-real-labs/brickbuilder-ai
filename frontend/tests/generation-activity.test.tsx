@@ -8,7 +8,6 @@ import { GetUserGenerationsApiService } from '../src/services/getUserGenerations
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
-import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
@@ -21,10 +20,7 @@ let activity: ReturnType<typeof useGenerationActivity>;
 const open = vi.fn();
 function Harness({ owner = 'user', enabled = true }: { owner?: string; enabled?: boolean }) {
   activity = useGenerationActivity(owner, owner === 'user' ? 'token' : undefined, enabled);
-  return <GenerationActivityList {...activity} onOpen={open} onDismiss={activity.dismissGeneration} onResumed={(sourceId, newId) => {
-    const row = activity.generations.find(row => row.id === sourceId);
-    if (row) activity.trackGeneration({ ...row, id: newId, status: 'started', errorMessage: undefined }, sourceId);
-  }} onCancelled={id => {
+  return <GenerationActivityList {...activity} onOpen={open} onDismiss={activity.dismissGeneration} onCancelled={id => {
     const row = activity.generations.find(row => row.id === id);
     if (row) activity.trackGeneration({ ...row, status: 'cancelled' });
   }} />;
@@ -298,7 +294,7 @@ it('hides failed cards and the empty landing section, including restored Nova fa
   await act(async () => root.render(<GenerationActivityList generations={[
     { ...job('failed-nova'), status: 'failed', endpoint: 'novaToBricks',
       errorMessage: 'Nova session or artifact is unavailable. Check the runtime data volume.' },
-  ]} error={null} onOpen={open} onResumed={vi.fn()} />));
+  ]} error={null} onOpen={open} />));
   expect(container.querySelector('section')).toBeNull();
 });
 
