@@ -813,9 +813,13 @@ it('restores the selected quantity when reloading a model link', async () => {
   expect(GetPriceApiService.getPrice).toHaveBeenLastCalledWith('saved-model', 'auth-token', 'US', 4);
 });
 
-it('confirms one-time credits inline without subscription, shipping or product promos', async () => {
+it.each([
+  { sessionEmail: 'prefilled@example.test', confirmation: { redirect: 'if_required' } },
+  { sessionEmail: null, confirmation: { email: 'buyer@example.test', redirect: 'if_required' } },
+])('confirms one-time credits inline with session email $sessionEmail', async ({ sessionEmail, confirmation }) => {
   const assign = vi.fn();
   vi.stubGlobal('location', { ...window.location, assign });
+  mocks.getSession.mockReturnValue({ email: sessionEmail });
   mocks.confirm.mockResolvedValue({ type: 'success' });
   await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_credit', client_secret: 'secret' }} publishableKey="pk_test_example"
     creditPurchase email="buyer@example.test" totalCents={1000} onBack={vi.fn()} onRetry={vi.fn()} />));
@@ -825,7 +829,7 @@ it('confirms one-time credits inline without subscription, shipping or product p
   expect(mocks.walletCreate).toHaveBeenCalledWith(expect.objectContaining({ buttonType: { applePay: 'buy', googlePay: 'pay' } }));
   await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-  expect(mocks.confirm).toHaveBeenCalledWith({ email: 'buyer@example.test', redirect: 'if_required' });
+  expect(mocks.confirm).toHaveBeenCalledWith(confirmation);
   expect(assign).toHaveBeenCalledWith('/billing?checkout=success&session_id=cs_credit');
 });
 
