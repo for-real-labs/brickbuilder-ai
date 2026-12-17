@@ -49,6 +49,7 @@ class Report:
     warnings: list[Issue] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     section_contacts: list[tuple[int, int, str]] = field(default_factory=list, repr=False)
+    upload_pairs: set[tuple[int, int]] = field(default_factory=set, repr=False)
     vehicle_instruction_pairs: set | None = None
     instruction_review: str | None = None
     overlap_pairs: set[tuple[int, int]] = field(default_factory=set, repr=False)
@@ -253,7 +254,7 @@ class ModelChecker:
         color = names[placement.color].name if placement.color in names else placement.color
         return f"#{index} {placement.part} {color}{where} [{placement.module}]"
 
-    def check(self, build: Build) -> Report:
+    def check(self, build: Build, *, instruction_upload: bool = False) -> Report:
         report = Report()
         placements = build.placements
         report.parts = len(placements)
@@ -303,8 +304,13 @@ class ModelChecker:
         # Joints that can be measured: a peg, pin, bar or axle of one part in a hole or clip of another.
         measured = self._assembly.measure(placements) if self._assembly is not None else None
         fits = measured.fits if measured is not None else set()
+        if instruction_upload and measured is not None:
+            from .upload_sequence import cross_block_joints
+            fits.update(cross_block_joints(placements))
         self._check_overlaps(placements, boxes, cells, report, self._assembly.seated(fits) if fits else fits)
         contacts = self._check_connections(build, boxes, cells, report, fits, measured.connectors if measured else None)
+        if instruction_upload:
+            report.upload_pairs = fits | {(c.stud, c.receiver) for c in contacts}
         if build.required_joints:
             seated = fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
             missing = sorted(build.required_joints - seated)

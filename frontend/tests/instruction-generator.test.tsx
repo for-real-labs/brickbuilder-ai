@@ -19,7 +19,7 @@ vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => ({
 }) }));
 function Destination() { return <p>{useLocation().search}</p>; }
 
-it('requires an explicit 20-credit submission and opens the returned instruction job', async () => {
+it.each([false, true])('submits only after confirmation with approximate steps set to %s', async allowApproximate => {
   Object.assign(access, { credits: 19, purchased: 1 });
   const submit = vi.spyOn(UploadLdrawApiService, 'generateInstructions').mockResolvedValue({ generation_id: 'job' });
   const host = document.createElement('div');
@@ -34,9 +34,12 @@ it('requires an explicit 20-credit submission and opens the returned instruction
     const input = host.querySelector('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [file] });
     act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+    const toggle = host.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(toggle.checked).toBe(false);
+    if (allowApproximate) act(() => toggle.click());
     expect(submit).not.toHaveBeenCalled();
     await act(async () => button.click());
-    expect(submit).toHaveBeenCalledWith(file, expect.any(String), 'token', expect.any(AbortSignal));
+    expect(submit).toHaveBeenCalledWith(file, expect.any(String), 'token', expect.any(AbortSignal), allowApproximate);
     expect(host.textContent).toContain('?id=job&instructions=1&exact=1');
   } finally { act(() => root.unmount()); vi.restoreAllMocks(); }
 });

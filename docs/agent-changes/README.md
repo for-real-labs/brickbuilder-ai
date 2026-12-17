@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-17 | Pip agent | [Suggest steps for uploaded Technic models](2026-12-17-pip-agent-uploaded-instructions.md) |
 | 2026-12-17 | Pip agent | [Make Pip the only All parts building agent](2026-12-17-pip-agent-only-building-agent.md) |
 | 2026-12-16 | Pip agent | [Seat opening window panes and show gaps under loose parts](2026-12-16-pip-agent-window-supports.md) |
 | 2026-12-16 | Pip agent | [Add explicit connector model and part options](2026-12-16-pip-agent-connector-options.md) |

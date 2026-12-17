@@ -1,4 +1,4 @@
-"""Sequence an uploaded model using Pip's assembly checks, then describe its verified steps."""
+"""Sequence an uploaded model using Pip's assembly checks, then describe its steps."""
 import json
 
 import httpx
@@ -6,6 +6,7 @@ import numpy as np
 from pip_agent.app import Workbench
 from pip_agent.authored_guide import has_routes
 from pip_agent.kit import to_ldraw
+from pip_agent.upload_sequence import suggested_order
 
 from .generation_budget import GenerationBudget, input_token_bound
 from .llm_tool_conversation import OPENAI_URL, post_json
@@ -16,7 +17,7 @@ CAPTION_PREFIX = "0 !BRICKBUILDER DIRECTION "
 MODEL = "gpt-6.1-sol"
 
 
-def plan_instructions(model, title):
+def plan_instructions(model, title, *, allow_approximate=False):
     supplied = has_routes(model)
     limit = 1500 if supplied else MAX_PARTS
     build = read_source_build(model, limit, instruction_upload=True)
@@ -26,11 +27,18 @@ def plan_instructions(model, title):
             raise ValueError("Use standard, unscaled LEGO parts in your model.")
     bench = Workbench.open({"assembly_rules": True, "open_palette": True,
                             "software_rendering": True, "max_parts": limit, "pip_recovery": supplied})
-    report = bench.checker.check(build)
-    if not report.ok or not report.plan:
-        reason = report.errors[0].message if report.errors else "No connected building order was found."
-        raise ValueError(f"Pip could not verify these instructions. {reason}")
+    report = bench.checker.check(build, instruction_upload=True)
     plan = report.plan
+    approximate = not report.ok or not plan
+    recoverable = all(e.kind in {"overlap", "floating", "separate", "technic", "sequence", "fit"}
+                      for e in report.errors)
+    if approximate and allow_approximate and recoverable:
+        plan = suggested_order(build.placements, report.upload_pairs)
+    elif approximate:
+        reason = report.errors[0].message if report.errors else "No connected building order was found."
+        if not allow_approximate and recoverable:
+            reason = "Try uploading again with “Generate anyway” selected. " + reason
+        raise ValueError(f"Pip could not verify these instructions. {reason}")
     if plan.source:
         return plan.source, None  # the checked MPD already carries the instructions for each scope
     groups = [[] for _ in range(plan.step_count)]
@@ -41,7 +49,10 @@ def plan_instructions(model, title):
             "part": bench.library.description(part.part), "color": shade.name if shade else str(part.color),
             "position": [round(v, 2) for v in part.position], "build_together": position in plan.together,
         })
-    return to_ldraw(build, title, plan), groups
+    content = to_ldraw(build, title, plan)
+    if approximate:
+        content = content.replace("0 !LDRAW_ORG Unofficial_Model", "0 !LDRAW_ORG Unofficial_Model\r\n0 !BRICKBUILDER SUGGESTED_ORDER", 1)
+    return content, groups
 
 
 async def describe_steps(steps, key, on_batch):

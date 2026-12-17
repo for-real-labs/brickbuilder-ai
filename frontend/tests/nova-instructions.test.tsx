@@ -747,3 +747,20 @@ it('reads the selected draft steps for a kit instruction link', async () => {
     expect(container.querySelector('[data-testid="instructions-viewer"]')).not.toBeNull();
   } finally { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
+
+it('keeps the approximate order notice in the screen viewer and out of printed steps', async () => {
+  const content = '0 !BRICKBUILDER SUGGESTED_ORDER\r\n' + chimneyInstructions;
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...landingModel('uploaded').generation, endpoint: 'generateInstructions', ldr_content: content,
+  });
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: content } as never);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<MemoryRouter initialEntries={['/instructions?id=uploaded']}><InstructionsPage /></MemoryRouter>));
+    const note = container.querySelector('[role=note]');
+    expect(note?.textContent).toContain('Check the order');
+    expect(note?.classList.contains('print:hidden')).toBe(true);
+    expect(container.querySelector('.booklet-export-button')).not.toBeNull();
+  } finally { act(() => root.unmount()); vi.restoreAllMocks(); }
+});

@@ -22,15 +22,16 @@ export class UploadLdrawApiService {
     return this.submit(file, 'uploadLdraw', authToken, undefined, requestId);
   }
 
-  static async generateInstructions(file: File, requestId: string, authToken: string, signal?: AbortSignal) {
-    return this.submit(file, 'generateInstructions', authToken, signal, requestId);
+  static async generateInstructions(file: File, requestId: string, authToken: string, signal?: AbortSignal, allowApproximate = false) {
+    return this.submit(file, 'generateInstructions', authToken, signal, requestId, allowApproximate);
   }
 
   private static async submit(file: File, endpoint: 'uploadLdraw' | 'generateInstructions', authToken?: string,
-                              signal?: AbortSignal, requestId?: string): Promise<{ generation_id: string }> {
+                              signal?: AbortSignal, requestId?: string, allowApproximate = false): Promise<{ generation_id: string }> {
     validateLdrawFile(file);
     const body = new FormData(); body.append('file', file);
     if (requestId) body.set('request_id', requestId);
+    if (allowApproximate) body.set('allow_approximate', 'true');
     const response = await apiFetch(`${baseUrl}/${endpoint}`, {
       method: 'POST', body, signal, headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
     });

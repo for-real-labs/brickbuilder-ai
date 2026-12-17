@@ -18,7 +18,7 @@ const description = 'Generate step-by-step LEGO building instructions from a Bri
 const examples = ['Start with a dark gray 4 × 4 plate.', 'Center the red 2 × 2 brick on the plate.', 'Press the white 2 × 2 tile onto the brick.'];
 const questions = [
   ['Which model files can I upload?', 'Use a BrickLink Studio .io file, an LDraw .ldr file, or a self-contained .mpd with its submodels included. Choose one connected build with up to 1,000 standard parts and a file size of up to 16 MB.'],
-  ['How does the automatic LEGO instruction generator choose the steps?', 'Pip plans fresh steps from the connections between your pieces, even if your file already contains instructions. AI then writes a short direction for each step. If Pip cannot verify a sequence, the viewer explains which part of the build needs attention.'],
+  ['How does the automatic LEGO instruction generator choose the steps?', 'Pip plans fresh steps from the connections between your pieces, even if your file already contains instructions. AI then writes a short direction for each step. Select “Generate anyway” to get suggested steps when Pip cannot confirm a connection. Check the order before building or printing.'],
   ['Where can I find my instructions?', 'When the build is ready, the 3D viewer opens the first step. Move forward one step at a time to see the new pieces and their placement. You can reopen the build from your dashboard.'],
 ];
 const schema = [
@@ -37,6 +37,7 @@ function InstructionUpload() {
   const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
+  const [allowApproximate, setAllowApproximate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -48,6 +49,7 @@ function InstructionUpload() {
     try {
       validateLdrawFile(chosen);
       setFile(chosen);
+      setAllowApproximate(false);
       requestId.current = crypto.randomUUID();
       setError('');
       capture('instruction_generator_file_selected', { source, input_format: chosen.name.split('.').pop()?.toLowerCase() });
@@ -75,9 +77,9 @@ function InstructionUpload() {
     active.current = controller;
     setBusy(true);
     setError('');
-    capture('instruction_generator_submitted');
+    capture('instruction_generator_submitted', { allow_approximate: allowApproximate });
     try {
-      const { generation_id } = await UploadLdrawApiService.generateInstructions(file, requestId.current, session.access_token, controller.signal);
+      const { generation_id } = await UploadLdrawApiService.generateInstructions(file, requestId.current, session.access_token, controller.signal, allowApproximate);
       if (!controller.signal.aborted) {
         capture('generation_started', { input_type: 'ldraw', generation_id });
         navigate('/?id=' + encodeURIComponent(generation_id) + '&instructions=1&exact=1');
@@ -107,6 +109,16 @@ function InstructionUpload() {
       <span className="max-w-full break-words font-semibold">{file?.name || 'Choose a file or drop it here'}</span>
       <span className="text-xs text-slate-600">{file ? 'Choose another file' : '.io, .ldr or .mpd · Up to 16 MB'}</span>
     </button>
+    {file && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
+      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-red-600" checked={allowApproximate} disabled={busy}
+        onChange={event => {
+          setAllowApproximate(event.target.checked);
+          capture('instruction_generator_generate_anyway_toggled', { enabled: event.target.checked });
+        }} />
+      <span><strong>Generate anyway if Pip can’t verify every connection</strong>
+        <span className="mt-1 block text-slate-600">Pip may suggest an approximate build order. Review the steps before printing.</span>
+      </span>
+    </label>}
     {authLoading || (user && featureAccess === 'loading') ? <button className={primary} disabled>Checking subscription…</button>
       : user && featureAccess === 'unavailable' ? <button className={primary} onClick={() => { capture('instruction_generator_billing_retry'); void retryAccess(); }}>Retry subscription check</button>
       : <button type="button" className={primary} onClick={submit} disabled={busy || (subscribed && availableCredits >= 20 && !file)}>{busy ? 'Starting generation…' : 'Generate instructions · 20 credits'}</button>}
