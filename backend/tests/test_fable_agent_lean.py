@@ -513,6 +513,8 @@ def test_pip_patches_a_shared_support_for_multiple_floating_groups_in_one_round(
 
     request = state_text(client.requests[0])
     assert "Loading platform has 2 unattached groups" in request
+    assert "#1 above stud" in request and "#2 above stud" in request
+    assert request.count("gap 6 plates") == 2
     assert "Repair the common support in one patch" in request
     assert "#1 3024 at" in request and "#2 3024 at" in request
     assert result.status == "published" and result.steps == 2

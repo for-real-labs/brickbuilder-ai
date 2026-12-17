@@ -129,6 +129,35 @@ def _post_positions(parts, boxes, pending, preserved, shapes, deadline):
     return sorted(options)
 
 
+def support_hints(parts, groups, section, shapes):
+    """Suggest one short vertical gap per loose group, never anchoring to another loose part."""
+    targets = {i: n for n, group in enumerate(groups) for i in group if parts[i].module == section}
+    if not targets:
+        return ""
+    pending = {i for group in groups for i in group}
+    deadline = monotonic() + 0.5
+    boxes = {}
+    for i, part in enumerate(parts):
+        if monotonic() >= deadline:
+            return ""
+        if _axis_aligned(part.matrix):
+            try:
+                boxes[i] = world_boxes(shapes.get(part.part), part)
+            except LDrawError:
+                continue
+    hints = {}
+    for height, neg_base, index, x, z in _post_positions(parts, boxes, pending, (), shapes, deadline):
+        if index in targets:
+            level = -neg_base + height * PLATE
+            hints.setdefault(targets[index], f"#{index} above stud ({x:g}, {level:g}, {z:g}), gap {height} plates")
+            if len(hints) == 6:
+                break
+    if not hints:
+        return ""
+    return ("Possible supports from grounded studs (LDU): " + "; ".join(hints.values())
+            + ". Check clearance and socket alignment before filling each gap.")
+
+
 def _column(part, x, top, z, height, palette):
     stack = []
     for layers, mold in ((3, "3005"), (1, "3024")):

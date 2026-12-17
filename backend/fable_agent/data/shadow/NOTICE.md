@@ -12,7 +12,7 @@
   https://creativecommons.org/licenses/by-sa/4.0/. The full text is in
   `LICENSE-CC-BY-SA-4.0.md` in this folder.
 - **Changes:** BrickBuilder added the documented glazing seat for `57895` in frames `57894` and
-  `60596` using the placement offsets in the LDraw parts library. `seats.json` was
+  `60596` and for `60603` in frame `60598` using the placement offsets in the LDraw parts library. `seats.json` was
   derived from them by `fable_agent/seats.py` and lists, for each pair of parts whose seat
   connectors fit, where the nested part sits in its host.
 - **Licence of this folder:** everything in this folder, including `seats.json`, is licensed
