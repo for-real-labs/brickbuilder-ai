@@ -1,0 +1,28 @@
+{
+  "10265-1-brickwith": {
+    "source_url": "https://library.ldraw.org/omr/sets/1380",
+    "preview_url": "https://library.ldraw.org/media/omr_models/1699/conversions/10265-1-thumb.png",
+    "preview_label": "Source model preview"
+  },
+  "42115-1-brickwith": {
+    "source_url": "https://library.ldraw.org/omr/sets/1434",
+    "preview_url": "https://library.ldraw.org/media/omr_models/1773/conversions/42115-1-thumb.png",
+    "preview_label": "Source model preview"
+  },
+  "42115-1-braced": {
+    "source_url": "https://library.ldraw.org/omr/sets/1434",
+    "preview_url": "https://library.ldraw.org/media/omr_models/1773/conversions/42115-1-thumb.png",
+    "preview_label": "Source model preview"
+  },
+  "10252-1": {
+    "source_url": "https://library.ldraw.org/omr/sets/309",
+    "preview_url": "https://library.ldraw.org/media/omr_models/338/conversions/10252-1-thumb.png",
+    "preview_label": "Source model preview"
+  },
+  "harbor-tug-v1": {
+    "source_url": "https://github.com/for-real-labs/brickbuilder-ai/blob/main/backend/pip_agent/data/vehicle_models/harbor-tug-v1.ldr"
+  },
+  "research-vessel-v1": {
+    "source_url": "https://github.com/for-real-labs/brickbuilder-ai/blob/main/backend/pip_agent/data/vehicle_models/research-vessel-v1.ldr"
+  }
+}

@@ -928,6 +928,11 @@ class GenerationStorage:
                 self.client.table("generations").update(values).eq("id", generation_id)
             )
         )
+
+    async def save_example_selection(self, generation_id: str, selection: dict) -> None:
+        await execute_query(
+            self.client.table("generations").update({"example_selection": selection}).eq("id", generation_id)
+        )
     
     async def cancel_generation(self, generation_id: str) -> bool:
         from .generation_tasks import ACTIVE_STATUSES

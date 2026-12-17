@@ -198,6 +198,26 @@ def test_a_build_far_past_its_time_limit_is_abandoned_with_a_message(monkeypatch
     assert fable._in_flight == before  # the slot is released however the build ends
 
 
+def test_failed_pip_build_saves_latest_example_selection(monkeypatch):
+    storage, _ = web_storage(monkeypatch)
+    storage.save_example_selection = AsyncMock()
+    example = {"id": "vehicle/10151-1-brickwith", "title": "Hot Rod", "type": "vehicle"}
+    final = {"presented": [example], "chosen": example, "starter": example}
+
+    def run(prompt, variant, max_parts, references, script, key, on_event, *args, **kwargs):
+        on_event("example_selection", {"presented": [example], "chosen": None, "starter": None})
+        on_event("example_selection", final)
+        raise ValueError("No build produced")
+
+    monkeypatch.setattr(fable, "_run", run)
+    request = dispatch.PipModelCallRequest(prompt="A hot rod", building_agent=AGENT)
+    error = asyncio.run(fable._build("build", request, AGENT, PIP_CONFIGS[AGENT], None, None, "k",
+                                     on_progress=AsyncMock()))
+    assert error == "No build produced"
+    storage.save_example_selection.assert_awaited_once_with("build", final)
+    storage.record_failure.assert_awaited_once()
+
+
 @pytest.mark.parametrize("missing", ["key", "tools"])
 def test_pip_is_unavailable_without_its_key_or_its_tools(monkeypatch, missing):
     monkeypatch.setattr(fable.auth, "LOCAL_DB_ENABLED", False)
