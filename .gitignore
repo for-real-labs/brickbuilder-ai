@@ -9,10 +9,5 @@ __pycache__/
 supabase/.temp/
 .vercel
 
-# App Store screenshot exports are generated locally or restored from Drive.
-/mobile/app-store/screenshots/*/*.png
-/mobile/app-store/brickbuilder-*-screenshots.zip
-/mobile/app-store/preview-ipad-*.jpg
-/mobile/app-store/preview-iphone-*.jpg
-/mobile/app-store/proof/*.jpg
-/mobile/app-store/proof/*.png
+# App Store release materials are restored locally from Drive.
+/mobile/app-store/
