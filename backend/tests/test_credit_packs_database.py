@@ -70,3 +70,25 @@ def test_tiered_purchase_limits_for_both_providers(db, key, credits):
             apply(2, credits + 1)
         apply(3, 0)
         assert wallet(db, uid)['apple_remaining'] == 0
+
+
+def test_credit_email_delivery_records_once_and_is_service_only(db):
+    db.execute((MIGRATION.parent / '20261217100000_credit_pack_email_delivery.sql').read_text())
+    db.execute('GRANT USAGE ON SCHEMA public TO service_role, anon, authenticated')
+    db.execute('SET ROLE service_role')
+    try:
+        for provider_id in ('email_1', 'email_2'):
+            db.execute('INSERT INTO credit_pack_email_delivery (delivery_key, provider_id) '
+                       'VALUES (%s, %s) ON CONFLICT (delivery_key) DO NOTHING',
+                       ('purchase-confirmation/pi_test', provider_id))
+        assert db.execute('SELECT provider_id FROM credit_pack_email_delivery').fetchone()['provider_id'] == 'email_1'
+    finally:
+        db.execute('RESET ROLE')
+
+    for role in ('anon', 'authenticated'):
+        db.execute(psycopg.sql.SQL('SET ROLE {}').format(psycopg.sql.Identifier(role)))
+        try:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                db.execute('SELECT * FROM credit_pack_email_delivery')
+        finally:
+            db.execute('RESET ROLE')

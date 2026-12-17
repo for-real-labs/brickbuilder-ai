@@ -91,9 +91,14 @@ async def send_purchase_email(resource, purchase, email, content, *, api_key, ma
     if (purchase.get('metadata') or {}).get(marker):
         return
     delivery = None
-    if resource is stripe.Invoice and stripe_accounts.webhook_account.get() == stripe_accounts.ATLAS:
+    delivery_table = None
+    if resource is stripe.PaymentIntent and marker == SENT_KEY:
+        delivery_table = 'credit_pack_email_delivery'
+    elif resource is stripe.Invoice and stripe_accounts.webhook_account.get() == stripe_accounts.ATLAS:
+        delivery_table = 'atlas_invoice_email_delivery'
+    if delivery_table:
         from .billing import client
-        delivery = client().table('atlas_invoice_email_delivery')
+        delivery = client().table(delivery_table)
         recorded = await execute_query(delivery.select('delivery_key').eq('delivery_key', delivery_key).limit(1))
         if recorded.data:
             return
