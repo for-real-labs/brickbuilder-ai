@@ -1,6 +1,6 @@
 # App Store Connect screenshots
 
-Each device folder contains **exactly three** portrait marketing screenshots,
+Each device archive contains **exactly three** portrait marketing screenshots,
 numbered in upload order. The navy background and coral ribbon form one
 continuous panorama across the three images.
 
@@ -9,24 +9,21 @@ continuous panorama across the three images.
 - `iphone-6.9`: 1320 × 2868 px (portrait, 6.9-inch display)
 - `ipad-13`: 2064 × 2752 px (portrait, 12.9-inch or 13-inch display)
 
-Upload these three files in this order, replacing the previous five images:
+Upload the numbered PNGs in order.
 
-1. `01-imagine.png` — “Dream it. Brick it.” Photo/text creation and a real model.
-2. `02-create.png` — “Make it uniquely yours.” Model viewer and editing controls.
-3. `03-explore.png` — “Find your next build.” Bat Cave and community discovery.
+1. `01-buddies.png` shows Pip and the model conversation.
+2. `02-create.png` shows the model viewer and editing controls.
+3. `03-explore.png` shows community discovery.
 
-The matching `brickbuilder-*-screenshots.zip` archives are in `mobile/app-store/`.
-Only the three numbered PNGs belong in the App Store upload slots. The
-`preview-*.jpg` contact sheets are for reviewing the sequence together.
-All three captions describe LEGO-compatible models or builds, matching the
-App Store subtitle and description.
+The four upload-ready ZIPs are in Google Drive under **BrickBuilder / assets /
+App Store screenshots**. To restore the exports for local review or validation,
+place each ZIP in `mobile/app-store/` and extract its three PNGs into the matching
+device folder within `mobile/app-store/screenshots/`. The `preview-*.jpg`
+contact sheets remain available for reviewing the sequence.
 
-The accompanying English (U.S.) subtitle is in
-`../metadata/en-US/subtitle.txt`. The subtitle and screenshots were submitted
-to Apple in version 1.0.1 and are Waiting for Review; see `../metadata/README.md`.
-
-All exported PNGs are opaque RGB images. Dimensions follow
-[Apple’s screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
+Listing text lives in [the App Store metadata](../metadata/README.md). The
+exported PNGs are opaque RGB images and use
+[Apple's required screenshot dimensions](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 
 ## Recreate the assets
 

@@ -8,3 +8,7 @@ __pycache__/
 # Supabase CLI project-link metadata
 supabase/.temp/
 .vercel
+
+# App Store screenshot exports are generated locally or restored from Drive.
+/mobile/app-store/screenshots/*/*.png
+/mobile/app-store/brickbuilder-*-screenshots.zip
