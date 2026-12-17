@@ -191,8 +191,9 @@ async def generation_notification_email(generation_id: UUID, request: Notificati
 
 @app.post('/generateInstructions')
 async def generate_instructions_endpoint(file: UploadFile = File(...), request_id: UUID = Form(...),
+                                         allow_approximate: bool = Form(False),
                                          auth_info: dict = Depends(get_optional_identity)):
-    return await generate_instructions(file, request_id, auth_info)
+    return await generate_instructions(file, request_id, auth_info, allow_approximate=allow_approximate)
 
 
 @app.get('/generation/{generation_id}/original-model')

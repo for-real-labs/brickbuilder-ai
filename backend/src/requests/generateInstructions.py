@@ -3,6 +3,7 @@ import asyncio
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from hashlib import sha256
 from pathlib import PurePosixPath
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -24,11 +25,12 @@ logger = logging.getLogger(__name__)
 _planners = ThreadPoolExecutor(max_workers=2, thread_name_prefix="instruction-planner")
 
 
-async def _generate(job_id, model, title, key, on_thinking, on_progress):
+async def _generate(job_id, model, title, key, on_thinking, on_progress, *, allow_approximate=False):
     try:
         await generation_storage.update_status(job_id, "processing")
         await on_progress("Checking part connections and planning the build order")
-        future = asyncio.get_running_loop().run_in_executor(_planners, plan_instructions, model, title)
+        planner = partial(plan_instructions, allow_approximate=True) if allow_approximate else plan_instructions
+        future = asyncio.get_running_loop().run_in_executor(_planners, planner, model, title)
         try:
             while not future.done():
                 await asyncio.wait([future], timeout=30)
@@ -52,7 +54,7 @@ async def _generate(job_id, model, title, key, on_thinking, on_progress):
         return reason
 
 
-async def generate_instructions(file: UploadFile, request_id: UUID, identity: dict):
+async def generate_instructions(file: UploadFile, request_id: UUID, identity: dict, *, allow_approximate=False):
     owner = billing.account_id(identity)
     await billing.require_enabled()
     await billing.require_generation_subscription(identity)
@@ -66,7 +68,7 @@ async def generate_instructions(file: UploadFile, request_id: UUID, identity: di
             owner=owner, user_type='authenticated', entry_page='/lego-instruction-generator', rejection=reason)
 
     try:
-        model = await asyncio.to_thread(normalize_ldraw_upload, filename, data, inventory_only=True)
+        model = await asyncio.to_thread(normalize_ldraw_upload, filename, data, inventory_only=True, instructions=True)
     except (ValueError, UnicodeError) as exc:
         await retain_rejected(str(exc))
         raise HTTPException(400, str(exc)) from None
@@ -94,5 +96,6 @@ async def generate_instructions(file: UploadFile, request_id: UUID, identity: di
     except Exception:
         await generation_storage.record_failure(job_id, 'Unable to save the original upload.', 'Source upload failed')
         raise HTTPException(503, 'Unable to save the original upload. Please try again.') from None
-    start_generation_task(job_id, run_with_output(job_id, _generate, model, title, key, native_progress=True))
+    generate = partial(_generate, allow_approximate=allow_approximate)
+    start_generation_task(job_id, run_with_output(job_id, generate, model, title, key, native_progress=True))
     return result

@@ -693,6 +693,11 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
 
               {/* Step Navigation */}
               <div className="instructions-navigation bg-slate-50 p-3 sm:p-4 rounded-xl mb-4">
+                {ldrContent?.includes('0 !BRICKBUILDER SUGGESTED_ORDER') && (
+                  <p role="note" className="px-3 py-1 text-center text-xs font-medium text-amber-900 print:hidden">
+                    Pip couldn’t verify every step. Check the order before building or printing.
+                  </p>
+                )}
                 {currentStep?.direction && <p className="px-3 py-1 text-center text-sm text-slate-700">{currentStep.direction}</p>}
                 <div className="flex items-center justify-center space-x-2 sm:space-x-4">
                 <button

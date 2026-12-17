@@ -31,7 +31,7 @@ def _decode(data: bytes) -> str:
 
 
 def normalize_ldraw_upload(
-    filename: str, data: bytes, *, inventory_only: bool = False, max_expanded_geometry: int | None = None
+    filename: str, data: bytes, *, inventory_only: bool = False, instructions: bool = False, max_expanded_geometry: int | None = None
 ) -> str:
     extension = PurePosixPath(filename.replace('\\', '/')).suffix.lower()
     if extension not in {'.io', '.ldr', '.mpd'}:
@@ -58,9 +58,13 @@ def normalize_ldraw_upload(
                     raise ValueError('This Studio file does not contain model.ldr.')
                 data = archive.read(model, pwd=STUDIO_PASSWORD)
                 for entry in entries:
-                    # Studio's model2.ldr is an alternate render export with
-                    # embedded geometry and BrickLink colors, not extra bricks.
-                    if entry is model or entry.is_dir() or (inventory_only and entry.filename.lower() == 'model2.ldr'):
+                    # These alternate Studio exports can repeat the root FILE declaration.
+                    name = entry.filename.lower()
+                    if entry is model or entry.is_dir() or name == 'modelv2.ldr' or (inventory_only and name == 'model2.ldr'):
+                        continue
+                    # Studio bundles local copies of library geometry. Instructions resolve
+                    # bare part IDs against the installed library and reject unknown parts.
+                    if instructions and name.startswith('customparts/') and name.endswith('.dat'):
                         continue
                     if PurePosixPath(entry.filename).suffix.lower() in {'.dat', '.ldr', '.mpd'}:
                         additions.append((_safe_name(entry.filename), _decode(archive.read(entry, pwd=STUDIO_PASSWORD))))

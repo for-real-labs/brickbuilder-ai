@@ -149,3 +149,53 @@ def test_invalid_or_paused_attempt_retains_exact_file_without_starting_pip(monke
     assert retained.await_args.kwargs['owner'] == IDENTITY['user_id']
     assert retained.await_args.kwargs['rejection'] == failure.value.detail
     work.assert_not_called()
+
+
+def test_studio_alternate_model_and_library_copies_do_not_duplicate_the_build():
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('model.ldr', STACK)
+        archive.writestr('modelv2.ldr', STACK)
+        archive.writestr('CustomParts/3003.dat', '3 16 0 0 0 1 0 0 0 1 0')
+    source = normalize_ldraw_upload('stack.io', buffer.getvalue(), inventory_only=True, instructions=True)
+    assert len(read_source_build(source, 1000, instruction_upload=True).placements) == 2
+    with pytest.raises(ValueError, match='duplicate submodel'):
+        normalize_ldraw_upload('stack.mpd', (STACK + STACK).encode(), instructions=True)
+
+
+@pytest.mark.parametrize('offset,depth,along,fits', [
+    (1.25, 20, 80, True), (0, -20, 0, True), (1.5, 20, 0, False),
+    (0, 18, 0, False), (0, 20, 100, False), (0, 20, 10, False),
+])
+def test_cross_block_requires_both_pins_in_the_beam(offset, depth, along, fits):
+    from pip_agent.kit import Placement
+    from pip_agent.upload_sequence import cross_block_joints
+    block = Placement('48989', 71, (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1))
+    beam = Placement('32525', 72, (offset, along, depth), (-1, 0, 0, 0, 0, 1, 0, 1, 0))
+    assert list(cross_block_joints([beam, block])) == ([(0, 1)] if fits else [])
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/3003.dat').is_file(), reason='Requires LDraw library')
+def test_suggested_steps_are_opt_in_preserve_parts_and_still_reject_duplicates():
+    loose = BRICK.replace('1 4 0', '1 15 200')
+    source = '0 FILE loose.ldr\n' + BRICK + '\n' + loose
+    with pytest.raises(ValueError, match='Generate anyway'):
+        generator.plan_instructions(source, 'Loose')
+    content, steps = generator.plan_instructions(source, 'Loose', allow_approximate=True)
+    assert '0 !BRICKBUILDER SUGGESTED_ORDER' in content
+    assert [line for line in content.splitlines() if line.startswith('1 ')] == [BRICK, loose]
+    assert len(steps) == 2
+    assert 'SUGGESTED_ORDER' not in generator.plan_instructions(STACK, 'Stack', allow_approximate=True)[0]
+    with pytest.raises(ValueError, match='could not verify'):
+        generator.plan_instructions(source + '\n' + BRICK, 'Duplicate', allow_approximate=True)
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/48989.dat').is_file(), reason='Requires LDraw library')
+def test_seated_cross_block_passes_without_approximate_order():
+    source = ('0 FILE pins.ldr\n'
+              '1 71 0 0 0 1 0 0 0 1 0 0 0 1 48989.dat\n'
+              '1 72 1.25 80 20 -1 0 0 0 0 1 0 1 0 32525.dat')
+    content, steps = generator.plan_instructions(source, 'Pins')
+    assert 'SUGGESTED_ORDER' not in content
+    assert sum(map(len, steps)) == 2
