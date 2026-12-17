@@ -1,11 +1,12 @@
 """Bounded photo input shared by the AI build and mesh endpoints."""
 
 import asyncio
+import io
 import base64
 import binascii
 
 from fastapi import HTTPException
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -80,8 +81,20 @@ class ReferencePhotoRequest(BaseModel):
         return self.reference_images
 
 
+def prepare_reference(data):
+    with Image.open(io.BytesIO(data)) as im:
+        if im.width * im.height > 32_000_000:
+            raise ValueError("Reference image exceeds 32 megapixels")
+        rgba = ImageOps.exif_transpose(im).convert("RGBA")
+        rgba.thumbnail((1152, 1152), Image.Resampling.LANCZOS)
+        white = Image.new("RGB", rgba.size, "white")
+        white.paste(rgba, mask=rgba.getchannel("A"))
+        buffer = io.BytesIO()
+        white.save(buffer, "JPEG", quality=82, optimize=True)
+        return buffer.getvalue()
+
+
 async def prepare_reference_photos(photos: list[ReferencePhoto]) -> list[bytes]:
-    from ..astrology.render import prepare_reference
 
     # Process serially in a worker so multiple large source images are not decoded at once.
     def prepare():

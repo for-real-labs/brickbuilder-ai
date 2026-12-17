@@ -23,4 +23,4 @@ Physical construction and billed production generations were outside the regress
 
 ## Where it lives
 
-[Approved car catalog](../../backend/fable_agent/examples/vehicles/catalog-cars.json) · [Vintage Car MPD](../../backend/fable_agent/examples/vehicles/40448-1-brickwith.mpd) · [Vehicle regressions](../../backend/tests/test_pip_full_vehicle.py)
+[Approved car catalog](../../backend/pip_agent/examples/vehicles/catalog-cars.json) · [Vintage Car MPD](../../backend/pip_agent/examples/vehicles/40448-1-brickwith.mpd) · [Vehicle regressions](../../backend/tests/test_pip_full_vehicle.py)

@@ -27,6 +27,6 @@ The tests use a fixture in place of a paid production validation run.
 
 ## Where it lives
 
-- [Pip validation](../../backend/src/requests/fableToBricks.py)
+- [Pip validation](../../backend/src/requests/pipToBricks.py)
 - [Generation storage and ownership](../../backend/src/utils/generation_storage.py)
 - [Version history](../../backend/src/requests/getGenerationsByImage.py)

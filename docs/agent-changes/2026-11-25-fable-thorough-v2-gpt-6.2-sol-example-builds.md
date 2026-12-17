@@ -65,12 +65,12 @@ Pip on GPT-6.2 Sol, the same five requests with the option off and on, one run e
 
 ## Where it lives
 
-- `backend/fable_agent/examples/`: `__init__.py` (categories, budget, prompt section),
+- `backend/pip_agent/examples/`: `__init__.py` (categories, budget, prompt section),
   `chooser.py` (the model's choice), `importer.py` (set conversion), `library/`, `SOURCES.md`
-- `backend/scripts/build_fable_examples.py` rebuilds the official-set examples from downloaded files
-- `backend/fable_agent/app.py` (`Options.examples`), `backend/src/requests/fableToBricks.py`,
+- `backend/scripts/build_pip_examples.py` rebuilds the official-set examples from downloaded files
+- `backend/pip_agent/app.py` (`Options.examples`), `backend/src/requests/pipToBricks.py`,
   `backend/src/utils/building_agents.py` (`EXAMPLE_AGENTS`)
 - `frontend/src/pages/LandingPage.tsx` (the checkbox), `frontend/src/services/novaToBricksApi.ts`
-- Tests: `backend/tests/test_fable_examples.py`, `test_fable_web.py`;
+- Tests: `backend/tests/test_pip_examples.py`, `test_pip_web.py`;
   `frontend/tests/building-agents.test.ts`, `landing-page.test.tsx`
-- Guide: [docs/fable-agent.md](../fable-agent.md#example-builds)
+- Guide: [docs/pip-agent.md](../pip-agent.md#example-builds)

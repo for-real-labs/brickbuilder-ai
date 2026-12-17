@@ -27,7 +27,7 @@ Physical strength, balance and hand assembly were not tested. This change has no
 
 ## Where it lives
 
-- [Pip web entry point](../../backend/src/requests/fableToBricks.py)
+- [Pip web entry point](../../backend/src/requests/pipToBricks.py)
 - [Saved part limits](../../backend/src/utils/prompt_parts_limit.py)
-- [Cable splice recipe](../../backend/fable_agent/recipes/cable_splice.py)
-- [Measured Technic parts](../../backend/fable_agent/toolkit/data/technic-parts.json)
+- [Cable splice recipe](../../backend/pip_agent/recipes/cable_splice.py)
+- [Measured Technic parts](../../backend/pip_agent/toolkit/data/technic-parts.json)

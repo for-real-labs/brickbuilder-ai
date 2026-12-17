@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException, UploadFile
-from fable_agent.ldraw import default_library_dir
+from pip_agent.ldraw import default_library_dir
 from src.requests import generateInstructions as endpoint
 from src.utils import instruction_generator as generator
 from src.utils.ldraw_upload import normalize_ldraw_upload

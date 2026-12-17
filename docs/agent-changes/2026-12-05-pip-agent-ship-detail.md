@@ -22,4 +22,4 @@ Four independent icebreakers built with the new bow, bridge and plaque options e
 
 The new hull passed the real-parts checks at all 27 supported lengths, from 38 through 64 studs. The regression exercises the translated layout, railings, sideways portholes, mast, funnel, crane, foredeck profile and plaque on real parts at three hull lengths. The comparisons used digital builds. Physical assembly was not tested.
 
-[Waterline ship constructions](../../backend/fable_agent/recipes/waterline_bow.py) · [Real-parts regressions](../../backend/tests/test_pip_recipe_targets.py)
+[Waterline ship constructions](../../backend/pip_agent/recipes/waterline_bow.py) · [Real-parts regressions](../../backend/tests/test_pip_recipe_targets.py)

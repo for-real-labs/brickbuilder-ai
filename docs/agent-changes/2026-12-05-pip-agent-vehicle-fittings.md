@@ -26,4 +26,4 @@ Small samples across three subjects. Production traffic, physical assembly and b
 
 ## Where it lives
 
-`backend/fable_agent/helpers/fittings.py`, `backend/fable_agent/prompts.py`, `backend/fable_agent/recipes/waterline_bow.py`, and [Fable helpers](../fable-helpers.md).
+`backend/pip_agent/helpers/fittings.py`, `backend/pip_agent/prompts.py`, `backend/pip_agent/recipes/waterline_bow.py`, and [Fable helpers](../pip-helpers.md).

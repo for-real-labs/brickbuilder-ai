@@ -8,8 +8,8 @@ from threading import BoundedSemaphore
 
 from PIL import Image
 
-from fable_agent.ldraw import default_library_dir
-from fable_agent.render import find_leocad
+from pip_agent.ldraw import default_library_dir
+from pip_agent.render import find_leocad
 
 from .ldraw_upload import normalize_ldraw_upload
 

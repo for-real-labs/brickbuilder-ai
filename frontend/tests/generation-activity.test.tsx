@@ -8,7 +8,7 @@ import { GetUserGenerationsApiService } from '../src/services/getUserGenerations
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import posthog from 'posthog-js';
 import { LlmToBricksApiService } from '../src/services/llmToBricksApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
@@ -281,22 +281,6 @@ it('uses the saved title in preview cards when a processing job completes', asyn
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
   expect(container.querySelector('h3')?.textContent).toBe('Sunny Dachshund');
   expect(activity.generations[0].prompt).toContain('standing on a lawn');
-});
-
-it('recovers a cancelled Nova build and resumes the saved session without keeping a duplicate card', async () => {
-  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-  vi.mocked(GetUserGenerationsApiService.getResumableNovaGenerations).mockResolvedValue([
-    { ...job('cottage'), endpoint: 'novaToBricks', status: 'cancelled' },
-  ] as never);
-  const resume = vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'continued' } as never);
-  await act(async () => root.render(<Harness />));
-  expect(container.textContent).toContain('Generation cancelled');
-  const button = [...container.querySelectorAll('button')].find(b => b.textContent === 'Resume build')!;
-  await act(async () => button.click());
-  expect(resume).toHaveBeenCalledWith('cottage', expect.stringContaining('saved conversation and workspace'),
-    undefined, undefined, expect.objectContaining({ buildingAgent: 'nova' }));
-  expect(activity.generations.map(row => row.id)).toEqual(['continued']);
-  expect(activity.generations[0].status).toBe('started');
 });
 
 it('keeps resumable Nova failures in the owner cache when leaving and returning', async () => {

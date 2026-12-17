@@ -3,12 +3,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from fable_agent.app import Workbench
-from fable_agent.authored_guide import APPROACH, FINAL, Motion
-from fable_agent.guide_reach import GuideReach
-from fable_agent.kit import IDENTITY, Placement, to_ldraw
-from fable_agent.ldraw import default_library_dir
-from fable_agent.steering_fit import spindle_seated
+from pip_agent.app import Workbench
+from pip_agent.authored_guide import APPROACH, FINAL, Motion
+from pip_agent.guide_reach import GuideReach
+from pip_agent.kit import IDENTITY, Placement, to_ldraw
+from pip_agent.ldraw import default_library_dir
+from pip_agent.steering_fit import spindle_seated
 from src.utils.pip_source_model import flat_view, import_source, read_source_build
 
 # Spindle placement relative to its cup in the articulated steering column.
@@ -188,7 +188,7 @@ def test_an_edit_replays_its_recolored_bench_at_the_existing_mount(bench):
 
 
 def test_draft_recovery_restores_the_missing_bench_mount_and_keeps_an_unrelated_edit():
-    from fable_agent.guide_edits import restore_detached_bench
+    from pip_agent.guide_edits import restore_detached_bench
 
     original = read_source_build("\n".join([
         "0 FILE main.ldr",

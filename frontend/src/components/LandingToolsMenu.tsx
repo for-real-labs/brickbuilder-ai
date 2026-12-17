@@ -14,7 +14,7 @@ import { SupportDialog } from './SupportDialog';
 import type { LandingModel } from '../hooks/useLandingModel';
 import { downloadModel, type ModelExportFormat } from '../utils/modelExport';
 import { isAllPartsAgentEndpoint } from '../utils/agentGeneration';
-import { NovaToBricksApiService } from '../services/novaToBricksApi';
+import { PipAgentApiService } from '../services/pipAgentApi';
 import type { ObjectExportFormat } from '../utils/objectExport';
 import { useBilling } from '../contexts/BillingContext';
 import { PaidFeatureLock } from './PaidFeatureDialog';
@@ -94,7 +94,7 @@ export const LandingToolsMenu = React.forwardRef<LandingToolsHandle, {
         if (generation.ldr_content?.trim()) content = generation.ldr_content;
         if (isAllPartsAgentEndpoint(generation.endpoint) && !generation.is_unverified_draft) {
           try {
-            content = await NovaToBricksApiService.instructions(generation.generation_id);
+            content = await PipAgentApiService.instructions(generation.generation_id);
           } catch (cause) {
             if (!generation.ldr_content?.trim()) throw cause;
             // A legacy model can have usable geometry even when its step planner rejects it.

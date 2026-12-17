@@ -37,7 +37,7 @@
   the build's record says so. Examples keep the parts their set uses, stocked or not; the prompt says the build
   itself may use catalog parts only. The 13 hand-written examples and the category chooser are gone. Examples
   remain an option in Generation settings, off by default.
-- **Licences.** Code copied from the toolkit is in `backend/fable_agent/toolkit/` under AGPL-3.0; the connector
+- **Licences.** Code copied from the toolkit is in `backend/pip_agent/toolkit/` under AGPL-3.0; the connector
   data, the examples and the guides are in their own folders under CC BY-SA 4.0, each with the licence text and a
   notice. The backend as a whole is now offered under AGPL-3.0; the README says which files carry which licence.
 
@@ -88,7 +88,7 @@ they are not about what a build is checked for.
 | `a96b1844` | Instruction imports kept compatible; overlap publication smoke test | **Not applicable**: packaging of Nova's service. |
 | `fc111d1a` | Six-decimal rotation rounding allowed in the material check | **In Pip** (`solids.ROTATION_ROUNDING`). |
 | `1279a774` | Generation parts limits; pin moved to `767a2f08` | **In Pip** (`max_parts`, the `[limit]` error). |
-| `23e59927`, `867ae230`, `2abb762f` | Piece budgets read from the prompt and enforced | **In Pip**: `fableToBricks.py` applies the same `tighter_parts_limit`. |
+| `23e59927`, `867ae230`, `2abb762f` | Piece budgets read from the prompt and enforced | **In Pip**: `pipToBricks.py` applies the same `tighter_parts_limit`. |
 | `c3536bb7` | Rejected drafts kept; caddy Technic connections (pin moved to `d20fcdfe`) | **In Pip**: the draft download since #403; the Technic side now. |
 | `10af6bb9` | Portable Technic fingerprints (pin moved to `08ef0ced`, nothing else) | **In Pip now.** |
 | `0c809432` (#363) | Mechanical subassemblies checked while building (pin moved to `d98e9fe6`); the instruction planner counts measured axle joints and will not close a part in between two others on one axle | **In Pip now.** The axle rule was missing from the earlier port and is added to `sequence.py` with a test. The `check_assembly` tool is not needed (see `dad7154f`). |
@@ -207,12 +207,12 @@ These changes came after the 136-build measurement above, so its numbers do not 
 
 ## Where it lives
 
-- `backend/fable_agent/connectors.py` (joints and misfits from connector data), `seats.py`, `vehicle.py`, `stock.py`
-- `backend/fable_agent/toolkit/` (AGPL-3.0: Technic registry and review, connector adapter, vehicle review)
-- `backend/fable_agent/data/shadow/` (CC BY-SA 4.0: connector data, `seats.json`)
-- `backend/fable_agent/assembly.py`, `checks.py`, `joints.py`, `sequence.py`, `repair.py`, `prompts.py`
-- `backend/fable_agent/examples/` (`retrieval.py`, `importer.py`, `library/`), `backend/scripts/build_fable_examples.py`
-- `backend/fable_agent/guides/` (CC BY-SA 4.0)
-- Tests: `backend/tests/test_fable_connectors.py`, `test_fable_assembly.py`, `test_fable_examples.py`,
-  `test_fable_agent_assist.py`
-- Guide: [docs/fable-agent.md](../fable-agent.md#publication-rules-the-v2-methods)
+- `backend/pip_agent/connectors.py` (joints and misfits from connector data), `seats.py`, `vehicle.py`, `stock.py`
+- `backend/pip_agent/toolkit/` (AGPL-3.0: Technic registry and review, connector adapter, vehicle review)
+- `backend/pip_agent/data/shadow/` (CC BY-SA 4.0: connector data, `seats.json`)
+- `backend/pip_agent/assembly.py`, `checks.py`, `joints.py`, `sequence.py`, `repair.py`, `prompts.py`
+- `backend/pip_agent/examples/` (`retrieval.py`, `importer.py`, `library/`), `backend/scripts/build_pip_examples.py`
+- `backend/pip_agent/guides/` (CC BY-SA 4.0)
+- Tests: `backend/tests/test_pip_connectors.py`, `test_pip_assembly.py`, `test_pip_examples.py`,
+  `test_pip_agent_assist.py`
+- Guide: [docs/pip-agent.md](../pip-agent.md#publication-rules)

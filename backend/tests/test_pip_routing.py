@@ -3,8 +3,8 @@ from decimal import Decimal
 import pytest
 
 from experiments.pip_routing.compare import route_totals
-from fable_agent.pip_routing import ASTRA, SOL, PipRouting
-from fable_agent.provider import Budget, BudgetExhausted
+from pip_agent.pip_routing import ASTRA, SOL, PipRouting
+from pip_agent.provider import Budget, BudgetExhausted
 
 
 def test_escalated_call_reserves_astra_tokens_from_the_same_budget():

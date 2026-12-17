@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { PartsInventoryApi, inventoryQuantity } from '../src/services/partsInventoryApi';
-import { NovaToBricksApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/novaToBricksApi';
+import { PipAgentApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/pipAgentApi';
 import { apiFetch, authenticatedApiFetch } from '../src/services/apiFetch';
 vi.mock('../src/services/apiFetch', () => ({ apiFetch: vi.fn(), authenticatedApiFetch: vi.fn() }));
 const response = (data: unknown, ok = true) => ({ ok, json: async () => data }) as Response;
@@ -37,7 +37,7 @@ it('shows server errors and handles non-json failures', async () => {
 });
 it('carries the finite inventory alongside image and text prompts to Nova', async () => {
   vi.mocked(apiFetch).mockResolvedValue(response({ generation_id: 'new' }));
-  await NovaToBricksApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'A car', imageBase64: 'image', partsInventory: inventory }, 'owner');
+  await PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'A car', imageBase64: 'image', partsInventory: inventory }, 'owner');
   const body = JSON.parse(vi.mocked(apiFetch).mock.calls[0][1]?.body as string);
   expect(body.parts_inventory).toEqual(inventory);
   expect(body.prompt).toBe('A car'); expect(body.image_base64).toBe('image');

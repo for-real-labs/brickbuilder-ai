@@ -28,4 +28,4 @@ A live OpenAI generation and the effect on build quality across a set of prompts
 
 ## Where it lives
 
-[Pip renderer](../../backend/fable_agent/software_render.py) and [LDraw installer](../../backend/setup_ldraw.py).
+[Pip renderer](../../backend/pip_agent/software_render.py) and [LDraw installer](../../backend/setup_ldraw.py).

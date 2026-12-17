@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from fable_agent.kit import to_ldraw
+from pip_agent.kit import to_ldraw
 
 from ..utils.auth import LOCAL_DB_ENABLED
 from ..utils.authorization import get_owned_generation_or_403, require_generation_access

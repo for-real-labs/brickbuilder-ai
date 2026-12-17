@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 from src.utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit, without_piece_budgets
 from src.requests.llmToBricks import LlmToBricksRequest, _design_system_prompt, _direct_system_prompt
-from src.requests.novaToBricks import NovaToBricksRequest
+from src.requests.pipModelCall import PipModelCallRequest
 
 
 @pytest.mark.parametrize('prompt,maximum', [
@@ -63,7 +63,7 @@ def test_unrelated_minimum_negated_and_component_counts_are_not_total_caps(promp
     assert prompt_parts_limit(prompt) is None
 
 
-@pytest.mark.parametrize('request_type', [LlmToBricksRequest, NovaToBricksRequest])
+@pytest.mark.parametrize('request_type', [LlmToBricksRequest, PipModelCallRequest])
 def test_both_modes_apply_prompt_budget_without_extra_model_call(request_type):
     assert request_type(prompt='Use 100 pieces').max_parts == 100
     assert request_type(prompt='Under 100 pieces', max_parts=200).max_parts == 99

@@ -26,4 +26,4 @@ No paid Thorough v2 end-to-end generation or production deployment was tested fo
 
 ## Where it lives
 
-[Fable helpers](../fable-helpers.md) and `backend/fable_agent/helpers/fittings.py`.
+[Fable helpers](../pip-helpers.md) and `backend/pip_agent/helpers/fittings.py`.

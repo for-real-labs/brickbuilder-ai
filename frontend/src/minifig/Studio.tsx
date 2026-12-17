@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, ImagePlus, Sparkles } from 'lucide-react';
 import posthog from 'posthog-js';
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
+import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { OrderKit, type Accessory } from './OrderKit';
 import Figure from './Figure';

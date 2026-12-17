@@ -50,13 +50,11 @@ import { useAuth } from "../contexts/AuthContext";
 import { ProfileMenu } from "../components/ProfileMenu";
 import { GenerationActivityList } from "../components/GenerationActivityList";
 import { useGenerationActivity, isGenerationActive } from "../hooks/useGenerationActivity";
-import { LocalProviderSettings } from "../components/LocalProviderSettings";
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
-import { NovaProviderLoginModal, type NovaLoginProvider } from '../components/NovaProviderLoginModal';
 import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
-import { DEFAULT_NOVA_OPTIONS, NovaToBricksApiService, type NovaBuilderOptions as NovaOptions } from "../services/novaToBricksApi";
-import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel, isBuildingAgent,
+import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
+import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
 import {
@@ -170,15 +168,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
-  const [agentChoice, setAgentChoice] = useState<{ account: string; agent: BuildingAgent }>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
   const settingsOwner = session?.user.id ?? (localDevelopment ? 'local' : undefined);
   const accessToken = session?.access_token;
   const choices = agentChoices && agentChoices.account === settingsOwner ? agentChoices : undefined;
-  const selectableAgents = choices?.agents ?? [];
-  const canSelectAgent = selectableAgents.length > 1;
-  const buildingAgent = canSelectAgent && agentChoice && agentChoice.account === settingsOwner && selectableAgents.includes(agentChoice.agent)
-    ? agentChoice.agent : DEFAULT_BUILDING_AGENT;
+  const buildingAgent = DEFAULT_BUILDING_AGENT;
   const agentModels = choices?.models[buildingAgent] ?? [];
   const selectedModel = modelChoice && modelChoice.account === settingsOwner && modelChoice.agent === buildingAgent
     && agentModels.includes(modelChoice.model) ? modelChoice.model : undefined;
@@ -192,7 +186,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     let retry: ReturnType<typeof setTimeout>;
     const loadChoices = async () => {
       try {
-        const choices = await NovaToBricksApiService.buildingAgents(accessToken, controller.signal);
+        const choices = await PipAgentApiService.buildingAgents(accessToken, controller.signal);
         if (!controller.signal.aborted) setAgentChoices({ account: settingsOwner, ...choices });
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -259,37 +253,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [maxPartsInput, setMaxPartsInput] = useState('');
   const maxParts = maxPartsInput === '' ? undefined : Number(maxPartsInput);
   const [llmModel, setLlmModel] = useState<string>(DEFAULT_LLM_MODEL);
-  const [novaOptions, setNovaOptions] = useState<NovaOptions>(DEFAULT_NOVA_OPTIONS);
-  const showLocalNovaSettings = localDevelopment && buildingAgent === 'nova';
   const generationSettings: GenerationSettingsAction = {
     open: settingsOpen,
-    controls: showLocalNovaSettings ? 'landing-generation-settings landing-local-provider-settings' : 'landing-generation-settings',
+    controls: 'landing-generation-settings',
     onOpen: trigger => { settingsReturnFocus.current = trigger; toggleSettings(true); },
   };
 
   const { account: billingAccount } = useBilling();
-  const [providerLogin, setProviderLogin] = useState<NovaLoginProvider | null>(null);
-  const [checkingProvider, setCheckingProvider] = useState(false);
-  const providerChoices = useRef<Partial<Record<NovaLoginProvider, 'native' | 'api_key'>>>({});
-  const checkingProviderRef = useRef(false);
-
-  const checkNovaConnection = async (model: string): Promise<'native' | 'api_key' | null> => {
-    if (!localDevelopment) return 'api_key';
-    const provider = getLlmModelOption(model)?.provider as NovaLoginProvider | undefined;
-    if (!provider || checkingProviderRef.current) return null;
-    checkingProviderRef.current = true; setCheckingProvider(true);
-    try {
-      const status = await LocalProvidersApiService.getProviderStatus(provider);
-      const mode = providerChoices.current[provider] === 'api_key' && status.api_key_configured
-        ? 'api_key' : status.cli_connected ? 'native' : null;
-      if (mode) { setNovaOptions(current => ({ ...current, authMode: mode })); return mode; }
-      setProviderLogin(provider);
-      return null;
-    } catch {
-      setProviderLogin(provider);
-      return null;
-    } finally { checkingProviderRef.current = false; setCheckingProvider(false); }
-  };
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<PhotoPreview[]>([]);
   const imgFile = photos[0];
@@ -459,7 +429,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         threeDModel?: string;
         llmModel?: string;
         maxParts?: number;
-        novaOptions?: NovaOptions;
         partsInventory?: PartsInventory;
         resumeGeneration?: boolean;
         edit?: boolean;
@@ -473,9 +442,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && Boolean(payload.partsInventory));
       const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !payload.partsInventory;
       setGenerationMethod(resume3d ? '3d' : basicDraft && basicBricksEnabled && !startWithAllParts ? 'llm' : DEFAULT_GENERATION_METHOD);
-      if (payload.novaOptions && getLlmModelOption(payload.novaOptions.model)) {
-        setNovaOptions({ ...DEFAULT_NOVA_OPTIONS, ...payload.novaOptions, model: DEFAULT_LLM_MODEL, authMode: localDevelopment && payload.novaOptions.authMode === 'native' ? 'native' : 'api_key' });
-      }
       if (payload.partsInventory?.parts?.length && typeof payload.partsInventory.name === 'string') {
         setPartsInventory(payload.partsInventory);
       }
@@ -609,7 +575,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         threeDModel,
         llmModel,
         maxParts,
-        novaOptions: { ...novaOptions, model: llmModel },
         partsInventory,
         photos: draftPhotos,
         resumeGeneration: Boolean(pendingGenerateAfterLogin),
@@ -642,7 +607,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const onGenerate = async (requestedPrompt = prompt, requestedPhotos = photos, existingTurnId?: number) => {
     const requestedImage = requestedPhotos[0];
     // Prevent multiple simultaneous calls
-    if (loading || preparingImage || checkingProviderRef.current || providerLogin) return;
+    if (loading || preparingImage) return;
 
     if (imageLanding && !requestedImage && !requestedPrompt.trim()) {
       setImageUploadError('Upload an image to get started. You can add optional instructions below.');
@@ -668,13 +633,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     if (requireGenerationSignup(requestedPrompt, requestedPhotos)) return;
-
-    let novaAuthMode = novaOptions.authMode;
-    if (generationMethod === 'nova' && buildingAgent === 'nova' && localDevelopment) {
-      const mode = await checkNovaConnection(llmModel);
-      if (!mode) return;
-      novaAuthMode = mode;
-    }
 
     // Clear previous results and errors
     setGenerationError(null);
@@ -734,12 +692,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       const stream3d = threeDModel === 'sam3d';
 
       if (generationMethod === 'nova') {
-        postResponse = await NovaToBricksApiService.generate({
-          ...novaOptions,
+        postResponse = await PipAgentApiService.generate({
+          ...DEFAULT_NOVA_OPTIONS,
           partsInventory: partsInventory ?? undefined,
           maxParts,
           model: llmModel,
-          authMode: buildingAgent === 'nova' && localDevelopment ? novaAuthMode : 'api_key',
           buildingAgent,
           agentModel: localDevelopment ? selectedModel : agentModel,
           useExamples,
@@ -867,8 +824,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
       const nova = model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
       const response = nova
-        ? await NovaToBricksApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
-          model: llmModel, maxParts, authMode: localDevelopment && editAgent === 'nova' ? novaOptions.authMode : 'api_key',
+        ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
+          model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
         })
         : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
@@ -1076,7 +1033,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   // Preserve the composer stage while routing or uploading; a loading flag is
   // not evidence that the server has accepted a background generation.
   const previousConversationStage = useRef(false);
-  const waitingForSubmission = buddyChat.routing || checkingProvider || awaitingGenerationId;
+  const waitingForSubmission = buddyChat.routing || awaitingGenerationId;
   const conversationStarted = waitingForSubmission ? previousConversationStage.current : nextConversationStarted;
   useEffect(() => {
     if (!waitingForSubmission) previousConversationStage.current = nextConversationStarted;
@@ -1110,12 +1067,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     <GenerationActivityList generations={landingModel.model ? displayedGenerations.filter(row => row.status !== 'completed') : displayedGenerations} error={displayedGenerations.length || ldrawLanding ? activityError : null} onDismiss={dismissGeneration} buddyDialogue={!ldrawLanding}
       notificationPromptId={notificationPromptId} onNotificationPromptShown={() => setNotificationPromptId(null)}
       onOpen={id => { openModel(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-      onResumed={buildingAgent === 'nova' ? (sourceId, newId) => {
-        const row = generations.find(generation => generation.id === sourceId);
-        if (row) trackGeneration({ ...row, id: newId, status: 'started', errorMessage: undefined,
-          createdAt: new Date().toISOString(), durationSeconds: undefined, previewWaitUntil: undefined }, sourceId);
-        if (row) { setNotificationPromptId(newId); openModel(newId); }
-      } : undefined}
       onCancelled={id => {
         const row = generations.find(generation => generation.id === id);
         if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
@@ -1166,12 +1117,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         redirectTo={typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search}
         onBeforeOAuthRedirect={savePendingLandingState}
       />
-      <NovaProviderLoginModal provider={providerLogin} onClose={() => setProviderLogin(null)} onConnected={mode => {
-        if (providerLogin) providerChoices.current[providerLogin] = mode;
-        setNovaOptions(current => ({ ...current, authMode: mode }));
-        setProviderLogin(null);
-      }} />
-
       <div className={`mx-auto flex w-full max-w-screen-xl flex-col px-4 sm:px-6 md:px-8 lg:px-10 pt-6 relative ${ldrawLanding ? 'min-h-screen pb-8' : 'landing-page-shell'}`} style={{ zIndex: 10 }}>
         <LandingHeader toolsRef={toolsRef} model={landingModel.model} modelBusy={modelBusy} createNew={createNew} page={`/${imageLandingPath ?? ''}`} onLoginClick={() => setShowLoginModal(true)}
           generationSettings={ldrawLanding ? undefined : generationSettings} />
@@ -1385,11 +1330,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       <button key={value} type="button" value={value}
                         aria-label={label}
                         aria-pressed={(displayedMethod === '3d' ? 'llm' : displayedMethod) === value}
-                        disabled={Boolean(landingModel.model) || loading || buddyChat.routing || checkingProvider || displayedMethod === '3d'}
+                        disabled={Boolean(landingModel.model) || loading || buddyChat.routing || displayedMethod === '3d'}
                         onClick={() => {
                           if (value === displayedMethod) return;
                           setGenerationMethod(value);
-                          if (localDevelopment && value === 'nova' && buildingAgent === 'nova') void checkNovaConnection(llmModel);
                           posthog.capture('landing_generation_method_selected', { generation_method: value });
                         }}
                         className={`min-h-9 flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-50 ${(displayedMethod === '3d' ? 'llm' : displayedMethod) === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
@@ -1401,7 +1345,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
-                      max={displayedMethod === 'nova' && buildingAgent !== 'nova' ? 5000 : 100000} step="1"
+                      max={displayedMethod === 'nova' ? 5000 : 100000} step="1"
                       placeholder="No limit"
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
@@ -1409,20 +1353,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       className="mt-1 min-h-11 w-full min-w-28 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
                   </label>
                 </div>
-                {canSelectAgent && (
+                {displayedMethod === "nova" && agentModels.length > 1 && (
                   <div className="mt-3 w-full text-sm font-medium text-slate-700 sm:max-w-72">
-                    <label htmlFor="landing-building-agent">Building agent</label>
-                    <select id="landing-building-agent" value={buildingAgent}
-                      disabled={displayedMethod !== 'nova' || Boolean(inProcessAgent(landingModel.model?.generation.building_agent)) || loading || modelBusy || buddyChat.routing}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
-                      onChange={event => {
-                        const agent = isBuildingAgent(event.target.value) ? event.target.value : DEFAULT_BUILDING_AGENT;
-                        setAgentChoice(settingsOwner ? { account: settingsOwner, agent } : undefined);
-                        posthog.capture('landing_building_agent_selected', { building_agent: agent });
-                      }}>
-                      {selectableAgents.map(agent => <option key={agent} value={agent}>{BUILDING_AGENT_LABELS[agent]}</option>)}
-                    </select>
-                    {agentModels.length > 1 && (
                       <>
                         <label htmlFor="landing-agent-model" className="mt-3 block">{BUILDING_AGENT_LABELS[buildingAgent]} model</label>
                         <select id="landing-agent-model" value={agentModel}
@@ -1436,10 +1368,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                           {agentModels.map(model => <option key={model} value={model}>{AGENT_MODEL_LABELS[model]}</option>)}
                         </select>
                       </>
-                    )}
                   </div>
                 )}
-                {(localDevelopment || canSelectAgent) && offersExamples && (
+                {displayedMethod === "nova" && (localDevelopment || agentModels.length > 1) && offersExamples && (
                   <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-agent-examples" type="checkbox" checked={useExamples}
                       disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
@@ -1459,22 +1390,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   </label>
                 )}
                 {settingsOpen && (localDevelopment ? <LocalPipKeySettings /> : <AiBillingSettings key={session?.user.id || 'guest'} />)}
-                {localDevelopment && displayedMethod === 'nova' && buildingAgent === 'nova' && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-left text-sm text-slate-600">
-                    <label htmlFor="nova-connection">Provider connection</label>
-                    <select id="nova-connection" value={novaOptions.authMode} disabled={(Boolean(landingModel.model) && modelBusy) || loading || buddyChat.routing || checkingProvider} className="min-h-11 min-w-0 max-w-full rounded-full border border-slate-200 bg-white px-3" onChange={event => {
-                      const provider = getLlmModelOption(llmModel)?.provider as NovaLoginProvider;
-                      if (event.target.value === 'native') { delete providerChoices.current[provider]; void checkNovaConnection(llmModel); }
-                      else { providerChoices.current[provider] = 'api_key'; setNovaOptions(current => ({ ...current, authMode: 'api_key' })); }
-                    }}>
-                      <option value="api_key">Project API key</option>
-                      <option value="native">{getLlmModelOption(llmModel)?.provider === 'openai' ? 'Signed in to ChatGPT' : 'Signed in to Claude'} · local account</option>
-                    </select>
-                  </div>
-                )}
               </div>
               <input ref={fileInputRef} type="file" multiple accept={IMAGE_UPLOAD_ACCEPT} className="hidden" onChange={onFileChange} disabled={photoLimitReached || loading || buddyChat.routing || preparingImage || (Boolean(landingModel.model) && modelBusy)} />
-              {checkingProvider && <p role="status" className="mt-2 text-left text-sm text-slate-500">Checking provider connection…</p>}
               {/* Image thumbnail preview */}
               {!uploadFirstComposer && (!imageLanding || landingModel.model) && imagePreviewUrl && (
                 <div className="mt-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
@@ -1507,10 +1424,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
             </form> : null}
             {welcomeScreen && hasBuildsToday && <button type="button" className="landing-recent-builds pet-chat-action" onClick={showBuilds}>Recent builds</button>}
               {landingModel.error && <p role="alert" className="mt-3 text-left text-sm text-red-600">{landingModel.error}</p>}
-              {!ldrawLanding && showLocalNovaSettings && !loading && !pendingEdit && !pendingGeneration && <div id="landing-local-provider-settings" hidden={!settingsOpen} onKeyDown={handleSettingsKeyDown} className="w-full">
-                <LocalProviderSettings />
-              </div>}
-
               {(!imageLanding || landingModel.model) && imageUploadError && <p role="alert" className="text-sm text-red-600">{imageUploadError}</p>}
               {(!imageLanding || landingModel.model) && preparingImage && <p role="status" className="text-sm text-slate-500">Preparing your image…</p>}
               </LandingModelWorkspace>

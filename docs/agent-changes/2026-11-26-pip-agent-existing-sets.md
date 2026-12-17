@@ -14,6 +14,6 @@ A local smoke test loaded the production set inventory for Exotic Parrot (31136-
 a scripted build response, Pip checked and rendered a three-plate staircase using three
 exact part and color pairs from that set. Neither run measured AI cost or live model quality.
 
-See `backend/src/requests/fableToBricks.py` and `backend/tests/test_fable_web.py`.
+See `backend/src/requests/pipToBricks.py` and `backend/tests/test_pip_web.py`.
 
 [Pull request #410](https://github.com/for-real-labs/brickbuilder-ai/pull/410)

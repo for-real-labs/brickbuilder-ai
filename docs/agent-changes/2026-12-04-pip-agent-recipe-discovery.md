@@ -20,5 +20,5 @@ A separate catalog entry made it possible to write a working recipe that Pip cou
 
 Tests discover new files in a temporary recipe directory, pass multiple matched scripts into a builder prompt, and check exclusion of an unrelated recipe. They exercise missing descriptions, private utilities, and a follow-up that still matches a recipe. The real-parts tests check the existing hanger from both sides. In a live retrieval check on an imported suspension bridge, the first open-ended cable edit scored 0.89 at the existing 0.35 cutoff. A tower edit scored 0.10, a repaint 0.15, and a request about television cables 0.06.
 
-- [How to add a Pip recipe](../../backend/fable_agent/recipes/README.md#add-a-pip-recipe)
-- [Recipe discovery and search](../../backend/fable_agent/recipes/__init__.py)
+- [How to add a Pip recipe](../../backend/pip_agent/recipes/README.md#add-a-pip-recipe)
+- [Recipe discovery and search](../../backend/pip_agent/recipes/__init__.py)

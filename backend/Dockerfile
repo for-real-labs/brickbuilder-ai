@@ -1,5 +1,5 @@
 # Minimal Dockerfile for Railway deployment
-# Python 3.12: pyldraw3, which the Fable agents' connector checks read parts with, needs it.
+# Python 3.12: pyldraw3, which the Pip's connector checks read parts with, needs it.
 FROM python:3.12-slim
 
 # Install system dependencies for Open3D
@@ -20,8 +20,8 @@ RUN apt-get update && \
 # Install uv
 RUN pip install --no-cache-dir uv
 
-# jev-rerank ranks the descriptions of Fable's example builds against a request
-# (fable_agent/examples/retrieval.py). https://github.com/anteloc/jev-rerank (AGPL-3.0): a pinned release whose
+# jev-rerank ranks the descriptions of Pip's example builds against a request
+# (pip_agent/examples/retrieval.py). https://github.com/anteloc/jev-rerank (AGPL-3.0): a pinned release whose
 # archive is checksum-verified, installed as its own tool with its own locked dependencies. It needs
 # TYPESAFE_API_KEY when it runs; without the key or the command, examples are ranked by keywords instead.
 ARG JEV_RERANK_VERSION=0.5.0
@@ -46,13 +46,13 @@ RUN python /tmp/brickbuilder-setup-ldraw.py /opt/ldraw && \
     ln -s /opt/ldraw /root/ldraw && \
     rm /tmp/brickbuilder-setup-ldraw.py
 
-# Fable runs build scripts written by the model. They run as this account, which owns nothing,
+# Pip runs build scripts written by the model. They run as this account, which owns nothing,
 # has no login and cannot read the API's environment. The shape cache is written by the API and
 # only read by that account.
-RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin fable-sandbox && \
-    mkdir -p /var/cache/brickbuilder-fable
-ENV FABLE_SANDBOX_USER=fable-sandbox
-ENV FABLE_AGENT_CACHE=/var/cache/brickbuilder-fable
+RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin pip-sandbox && \
+    mkdir -p /var/cache/brickbuilder-pip
+ENV PIP_SANDBOX_USER=pip-sandbox
+ENV PIP_AGENT_CACHE=/var/cache/brickbuilder-pip
 
 # Copy project files (README.md is required for package build)
 COPY . .
@@ -60,8 +60,6 @@ COPY . .
 # Install Python dependencies
 RUN uv sync --frozen && uv run playwright install --with-deps --only-shell chromium
 
-# Nova runs in its own pinned upstream container, reached via NOVA_SERVICE_URL.
-# Astrology renders in the API container using LeoCAD and the parts library.
 ENV LDRAW_DIR=/root/ldraw
 ENV APPLE_ROOT_CERTIFICATES_DIR=/app/certificates/apple
 

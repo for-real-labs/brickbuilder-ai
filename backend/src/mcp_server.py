@@ -21,8 +21,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from pydantic import AnyHttpUrl, BaseModel, Field
 
-from .requests.novaToBricks import PipModelCallRequest, nova_to_bricks
-from .utils.building_agents import FABLE_AGENTS, PIP_AGENT, PIP_MODELS
+from .requests.pipModelCall import PipModelCallRequest, pip_model_call
+from .utils.building_agents import PIP_CONFIGS, PIP_AGENT, PIP_MODELS
 from .utils.generation_mode import IMPORTED_MODEL_ENDPOINTS
 from .utils.pip_drafts import is_pip_draft
 from .utils.mcp_photos import ChatFile, chat_photo
@@ -34,7 +34,7 @@ from .utils import auth, billing
 
 logger = logging.getLogger(__name__)
 Model = Enum("Model", {key.replace("-", "_"): key for key in PIP_MODELS}, type=str)
-DEFAULT_MODEL = FABLE_AGENTS[PIP_AGENT].model
+DEFAULT_MODEL = PIP_CONFIGS[PIP_AGENT].model
 Photos = Annotated[list[ReferencePhoto], Field(max_length=MAX_REFERENCE_PHOTOS)]
 Prompt = Annotated[str, Field(min_length=1, max_length=2000, description="Describe the subject, colors, and desired shape.")]
 PartRequirements = Annotated[list[Annotated[str, Field(min_length=1, max_length=120)]], Field(
@@ -250,7 +250,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
                 require_generation_access(source, identity)
             for photo in photos:
                 request.reference_images.append(await chat_photo(photo))
-            result = await nova_to_bricks(request, identity)
+            result = await pip_model_call(request, identity)
             return _result({
                 "generation_id": result.generation_id, "status": "started",
                 "model": request.agent_model or (request.model if not request.generation_id else None),

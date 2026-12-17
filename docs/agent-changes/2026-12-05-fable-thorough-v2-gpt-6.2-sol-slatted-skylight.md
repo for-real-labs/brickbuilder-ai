@@ -26,4 +26,4 @@ No paid Thorough v2 generation or physical assembly was tested.
 
 ## Where it lives
 
-[Vehicle fittings](../../backend/fable_agent/helpers/fittings.py) and [helper reference](../fable-helpers.md).
+[Vehicle fittings](../../backend/pip_agent/helpers/fittings.py) and [helper reference](../pip-helpers.md).

@@ -36,4 +36,4 @@ These checks are digital. Hand clearance, manufacturing tolerances and steering 
 
 ## Where it lives
 
-The source and paint manifest are in `backend/fable_agent/examples/vehicles/authored/`. Retrieval and scoped paint edits are in `examples/authored_vehicle.py`. Sol planning, review and publication are in `vehicle_edit.py`. `backend/tests/test_pip_full_vehicle.py` covers both the original donor and the authored car, including opt-in paid trials.
+The source and paint manifest are in `backend/pip_agent/examples/vehicles/authored/`. Retrieval and scoped paint edits are in `examples/authored_vehicle.py`. Sol planning, review and publication are in `vehicle_edit.py`. `backend/tests/test_pip_full_vehicle.py` covers both the original donor and the authored car, including opt-in paid trials.

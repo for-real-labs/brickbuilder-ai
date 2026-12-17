@@ -29,4 +29,4 @@ Pip's flat planner could not reproduce the supplied nested sequence. Its connect
 
 ## Where it lives
 
-[Part clearance](../../backend/fable_agent/clearance.py), [automatic repair](../../backend/fable_agent/repair.py), [sequence planning](../../backend/fable_agent/sequence.py), [regression tests](../../backend/tests/test_pip_surface_clearance.py).
+[Part clearance](../../backend/pip_agent/clearance.py), [automatic repair](../../backend/pip_agent/repair.py), [sequence planning](../../backend/pip_agent/sequence.py), [regression tests](../../backend/tests/test_pip_surface_clearance.py).

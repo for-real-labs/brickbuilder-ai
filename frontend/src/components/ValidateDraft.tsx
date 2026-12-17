@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import posthog from 'posthog-js';
-import { DraftValidationConflict, NovaToBricksApiService } from '../services/novaToBricksApi';
+import { DraftValidationConflict, PipAgentApiService } from '../services/pipAgentApi';
 import type { DraftValidationStatus } from '../services/getGenerationApi';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 
@@ -26,7 +26,7 @@ export function ValidateDraft({ id, fork = false, status, creditsReturned }: {
     setError('');
     posthog.capture('pip_validation_requested', { generation_id: id, shared_draft: fork });
     try {
-      const revision = await NovaToBricksApiService.validateDraft(id);
+      const revision = await PipAgentApiService.validateDraft(id);
       window.location.assign(getGeneratedModelPath(revision, true));
     } catch (cause) {
       if (cause instanceof DraftValidationConflict) setConflict(cause.message);

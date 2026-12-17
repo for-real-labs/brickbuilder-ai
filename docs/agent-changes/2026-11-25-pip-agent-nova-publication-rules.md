@@ -8,7 +8,7 @@
 
 Pip is now held to what Nova requires before it publishes. The rules are Nova's own files
 (`backend/nova-service/flatten.py`, `material_collision.py`, `material_surfaces.py`), loaded by
-`fable_agent/nova_rules.py`, so a later fix to Nova's rules reaches this agent too.
+`pip_agent/nova_rules.py`, so a later fix to Nova's rules reaches this agent too.
 
 - **Instructions in small connected steps.** A published model's instructions add at most five
   connected pieces per step, start with the pieces on the ground and go upward. No step asks for
@@ -33,7 +33,7 @@ Pip is now held to what Nova requires before it publishes. The rules are Nova's 
 - The prompt grew by about 200 tokens: a section on what the report now requires.
 
 **Update, 2026-11-26:** the rules were then copied into the Fable agents' own code
-(`fable_agent/solids.py`, `material.py`, `sequence.py`) and are no longer loaded from
+(`pip_agent/solids.py`, `material.py`, `sequence.py`) and are no longer loaded from
 `backend/nova-service`, so the two can change apart. Building orders and collision results were
 identical on 63 saved builds. [#404](https://github.com/for-real-labs/brickbuilder-ai/pull/404)
 
@@ -81,10 +81,10 @@ ten test buildings had waived 3 to 46.
 
 ## Where it lives
 
-- `backend/fable_agent/assembly.py`, `material.py`, `solids.py`, `joints.py`, `sequence.py`
-- `backend/fable_agent/checks.py` (the optional review), `kit.py` (`to_ldraw` with a plan),
+- `backend/pip_agent/assembly.py`, `material.py`, `solids.py`, `joints.py`, `sequence.py`
+- `backend/pip_agent/checks.py` (the optional review), `kit.py` (`to_ldraw` with a plan),
   `tools.py` (`save_rejected`), `helpers/cars.py` (axle wheels)
-- `backend/src/requests/fableToBricks.py` (draft upload, 3D default), `novaToBricks.py` (draft download)
-- Tests: `backend/tests/test_fable_assembly.py`, `test_fable_agent_assist.py`, `test_fable_helpers_real.py`,
-  `test_fable_web.py`
-- Guide: [docs/fable-agent.md](../fable-agent.md#publication-rules-the-v2-methods)
+- `backend/src/requests/pipToBricks.py` (draft upload, 3D default), `novaToBricks.py` (draft download)
+- Tests: `backend/tests/test_pip_assembly.py`, `test_pip_agent_assist.py`, `test_pip_helpers_real.py`,
+  `test_pip_web.py`
+- Guide: [docs/pip-agent.md](../pip-agent.md#publication-rules)

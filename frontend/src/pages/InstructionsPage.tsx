@@ -13,7 +13,7 @@ import { supabase } from '../lib/supabase';
 import { parseLDrawColors, getColorNameWithFallback } from '../utils/colorParser';
 import { LdrToMpdApiService } from '../services/ldrToMpdApi';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
-import { NovaToBricksApiService, NovaInstructionPlanError } from '../services/novaToBricksApi';
+import { PipAgentApiService, NovaInstructionPlanError } from '../services/pipAgentApi';
 import { GetGenerationApiService, type GetGenerationResponse } from '../services/getGenerationApi';
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
@@ -360,7 +360,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
           if (disposed || request.signal.aborted) return;
           const { prompt } = generationData;
           const ldr_content = isAllPartsAgentEndpoint(generationData.endpoint) && !generationData.is_unverified_draft
-            ? await NovaToBricksApiService.instructions(generationId, request.signal)
+            ? await PipAgentApiService.instructions(generationId, request.signal)
             : generationData.ldr_content;
           
           if (disposed || request.signal.aborted) return;

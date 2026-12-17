@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-17 | Pip agent | [Make Pip the only All parts building agent](2026-12-17-pip-agent-only-building-agent.md) |
 | 2026-12-16 | Pip agent | [Seat opening window panes and show gaps under loose parts](2026-12-16-pip-agent-window-supports.md) |
 | 2026-12-16 | Pip agent | [Add explicit connector model and part options](2026-12-16-pip-agent-connector-options.md) |
 | 2026-12-12 | Pip agent | [Allow 15 failed or canceled builds before the cooldown](2026-12-12-pip-agent-retry-threshold.md) |
@@ -103,4 +104,4 @@ New documents are written with the `agent-change-log` skill
 | 2026-11-24 | Fable Thorough v2 · GPT-6.2 Sol | [New agent that takes fewer turns](2026-11-24-fable-thorough-v2-gpt-6.2-sol-new-agent.md) |
 
 Earlier changes were not logged here. The Fable agents and their first options are described in
-[docs/fable-agent.md](../fable-agent.md); Nova in [docs/nova-agent-builder.md](../nova-agent-builder.md).
+[docs/pip-agent.md](../pip-agent.md).

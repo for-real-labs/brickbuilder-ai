@@ -24,6 +24,6 @@ The published example still uses the stock Sián. The experiment used digital ch
 
 ## Where it lives
 
-- [Vehicle examples](../../backend/fable_agent/examples/vehicles/README.md)
-- [Compact Sián geometry](../../backend/fable_agent/examples/sian_scale.py)
+- [Vehicle examples](../../backend/pip_agent/examples/vehicles/README.md)
+- [Compact Sián geometry](../../backend/pip_agent/examples/sian_scale.py)
 - [Regression tests](../../backend/tests/test_pip_sian_chassis.py)

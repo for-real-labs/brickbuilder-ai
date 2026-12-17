@@ -5,13 +5,13 @@ import pytest
 from pydantic import ValidationError
 
 from src.requests import llmToBricks as basic
-from src.requests.novaToBricks import NovaToBricksRequest
+from src.requests.pipModelCall import PipModelCallRequest
 from src.utils.parts_limit import enforce_parts_limit
 
 PART = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat"
 
 
-@pytest.mark.parametrize("request_type", [basic.LlmToBricksRequest, NovaToBricksRequest])
+@pytest.mark.parametrize("request_type", [basic.LlmToBricksRequest, PipModelCallRequest])
 def test_limits_are_optional_strict_positive_integers(request_type):
     assert request_type(prompt="castle").max_parts is None
     assert request_type(prompt="castle", max_parts=12).max_parts == 12

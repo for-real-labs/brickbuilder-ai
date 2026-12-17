@@ -1,5 +1,5 @@
 import { authenticatedApiFetch } from "./apiFetch";
-import { NOVA_API_BASE_URL } from "./novaToBricksApi";
+import { NOVA_API_BASE_URL } from "./pipAgentApi";
 
 export interface ScanMatch {
   id: string;

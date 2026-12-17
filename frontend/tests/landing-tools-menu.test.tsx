@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { PhotoScannerApi } from '../src/services/photoScannerApi';
 import { LandingToolsMenu, type LandingToolsHandle } from '../src/components/LandingToolsMenu';
-import { NovaInstructionPlanError, NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { NovaInstructionPlanError, PipAgentApiService } from '../src/services/pipAgentApi';
 import { LDrawParser } from '../src/utils/ldrawParser';
 import * as exports from '../src/utils/modelExport';
 import type { LandingModel } from '../src/hooks/useLandingModel';
@@ -66,7 +66,7 @@ it.each(['novaToBricks', 'pipModelCall'])('downloads the selected %s revision wi
   const first = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat';
   const second = first.replace('3001.dat', '3002.dat');
   const instructions = [first, '0 STEP', second].join('\n');
-  const load = vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  const load = vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
   mount({ ...model, generation: { ...model.generation, endpoint, ldr_content: [first, second].join('\n') } });
   act(() => button('Tools').click()); act(() => button('Export').click());
@@ -84,7 +84,7 @@ it.each(['novaToBricks', 'pipModelCall'])('downloads the selected %s revision wi
 });
 
 it('shows an instruction error without downloading the display model', async () => {
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new Error('Instructions unavailable'));
+  vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new Error('Instructions unavailable'));
   const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
   mount({ ...model, generation: { ...model.generation, endpoint: 'novaToBricks' } });
   act(() => button('Tools').click()); act(() => button('Export').click());
@@ -198,7 +198,7 @@ it('shows asynchronous 3D export errors and allows retrying', async () => {
  });
 
 it('exports the original LDraw of an unverified Pip draft without requesting verified instructions', async () => {
-  const load = vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new Error('No verified instructions'));
+  const load = vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new Error('No verified instructions'));
   const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
   const draft = '0 Unverified LDraw model';
   mount({ ...model, generation: { ...model.generation, endpoint: 'pipModelCall', status: 'failed',
@@ -210,7 +210,7 @@ it('exports the original LDraw of an unverified Pip draft without requesting ver
 });
 
 it.each([['ldraw', 'Download LDraw'], ['io', 'Download IO']] as const)('exports %s when construction steps fail validation', async (format, label) => {
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
+  vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
   const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
   mount({ ...model, generation: { ...model.generation, endpoint: 'novaToBricks', ldr_content: '0 Original' } });
   act(() => button('Tools').click()); act(() => button('Export').click());

@@ -11,8 +11,8 @@ from decimal import Decimal
 import json
 from pathlib import Path
 
-from fable_agent.app import Options, start_build
-from fable_agent.pip_routing import ROUTES, SOL
+from pip_agent.app import Options, start_build
+from pip_agent.pip_routing import ROUTES, SOL
 
 
 def run_case(case, route, fixtures, output):

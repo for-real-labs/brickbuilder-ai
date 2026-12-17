@@ -28,4 +28,4 @@ The change keeps the existing agent ID. The new checks apply to Pip runs with as
 
 ## Implementation
 
-See [surface clearance](../../backend/fable_agent/clearance.py), [threaded stud seats](../../backend/fable_agent/threaded_seats.py), [build repair](../../backend/fable_agent/repair.py) and the [regression controls](../../backend/tests/test_pip_surface_clearance.py).
+See [surface clearance](../../backend/pip_agent/clearance.py), [threaded stud seats](../../backend/pip_agent/threaded_seats.py), [build repair](../../backend/pip_agent/repair.py) and the [regression controls](../../backend/tests/test_pip_surface_clearance.py).

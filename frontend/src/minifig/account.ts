@@ -1,5 +1,5 @@
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
+import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
 import type { Artwork, Revision } from './design';
 
 async function revisions(path = '', init?: RequestInit) {

@@ -33,4 +33,4 @@ Handoff is the hosted default because it reached the same delivery count at a lo
 
 ## Reproducing the comparison
 
-From `backend` with the usual Pip API key and LDraw setup, run `python -m experiments.pip_routing.compare experiments/pip_routing/fixtures/cases.json /tmp/roof-runs` using a fresh output directory. The bundled example is synthetic. The runner records per-attempt costs, reasons, sessions and aggregate cost per verified edit. The routing code lives in `backend/fable_agent/pip_routing.py` and `backend/fable_agent/lean.py`.
+From `backend` with the usual Pip API key and LDraw setup, run `python -m experiments.pip_routing.compare experiments/pip_routing/fixtures/cases.json /tmp/roof-runs` using a fresh output directory. The bundled example is synthetic. The runner records per-attempt costs, reasons, sessions and aggregate cost per verified edit. The routing code lives in `backend/pip_agent/pip_routing.py` and `backend/pip_agent/lean.py`.

@@ -13,12 +13,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from fable_agent.examples.full_vehicle import (
+from pip_agent.examples.full_vehicle import (
     BRACED_SIAN, MUSTANG, SIAN, VehicleExample, catalog_vehicles, find_vehicle, load_vehicle, vehicle_candidates,
 )
-from fable_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
-from fable_agent.ldraw import default_library_dir
-from fable_agent.prompts import build_request
+from pip_agent.examples.vehicle_parts import PARTS, pack_vehicle_parts
+from pip_agent.ldraw import default_library_dir
+from pip_agent.prompts import build_request
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pip-mustang"
 BUGGY = VehicleExample("1096-1", "Race Buggy", ("dune buggy",), 19, catalog="Brickwith")
@@ -30,8 +30,8 @@ PROMPTS = ("red convertible Mustang", "make me a red 1967 Ford Mustang convertib
 
 @pytest.fixture
 def vehicle_fixtures(monkeypatch):
-    from fable_agent import vehicle_edit
-    from fable_agent.examples import full_vehicle, vehicle_accessories, vehicle_workshop
+    from pip_agent import vehicle_edit
+    from pip_agent.examples import full_vehicle, vehicle_accessories, vehicle_workshop
 
     cars = FIXTURE.parent / "pip-car-regressions"
     monkeypatch.setattr(full_vehicle, "VEHICLES", cars)
@@ -71,9 +71,9 @@ def physical_rows(mpd):
 
 
 def test_replay_saved_experiment_from_full_nested_donor(monkeypatch):
-    from fable_agent.kit import to_ldraw
+    from pip_agent.kit import to_ldraw
 
-    monkeypatch.setattr("fable_agent.examples.full_vehicle.VEHICLES", FIXTURE)
+    monkeypatch.setattr("pip_agent.examples.full_vehicle.VEHICLES", FIXTURE)
     source = load_vehicle(replace(MUSTANG, set_id="10265-1", pieces=1357, catalog=None))
     assert len(source.rows) == 1357 and max(map(len, source.paths)) > 2
     plan = json.loads((FIXTURE / "reference-plan.json").read_text())
@@ -135,9 +135,9 @@ def test_edits_use_original_ids_and_descendants(vehicle_fixtures):
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_complete_catalog_hardtop_replays_as_registered():
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_workshop import workshop
-    from fable_agent.vehicle_models import MODELS
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_workshop import workshop
+    from pip_agent.vehicle_models import MODELS
     from src.utils.supplier_catalog import get_supplier_catalog
 
     assert all("mustang" not in model.title.lower() for model in MODELS)
@@ -163,8 +163,8 @@ def test_complete_catalog_hardtop_replays_as_registered():
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_current_revision_edit_and_stocked_body_colors():
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_workshop import apply_workshop_plan, match_revision, section_removal_query, workshop
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_workshop import apply_workshop_plan, match_revision, section_removal_query, workshop
     from src.utils.supplier_catalog import get_supplier_catalog
 
     assert not section_removal_query("remove the rear seat and install a roll bar")
@@ -206,8 +206,8 @@ def test_current_revision_edit_and_stocked_body_colors():
 
 
 def test_experiment_sources_are_absent_from_both_production_libraries():
-    from fable_agent.examples import LIBRARY, entries
-    from fable_agent.examples.full_vehicle import VEHICLES
+    from pip_agent.examples import LIBRARY, entries
+    from pip_agent.examples.full_vehicle import VEHICLES
 
     exclusions = Path(__file__).resolve().parents[1] / "scripts/omr-excluded-examples.txt"
     folders = set(exclusions.read_text().splitlines())
@@ -273,7 +273,7 @@ def test_hot_rods_keep_their_mounted_tires(prompt, expected_set, tire, rim, whee
 
 @pytest.mark.parametrize("example", catalog_vehicles(), ids=lambda car: car.set_id)
 def test_curated_car_loads_edits_and_exports_with_stock_and_credit(example):
-    from fable_agent.kit import to_ldraw
+    from pip_agent.kit import to_ldraw
     from src.utils.supplier_catalog import get_supplier_catalog
 
     assert find_vehicle(example.title, example.pieces) == example
@@ -291,8 +291,8 @@ def test_curated_car_loads_edits_and_exports_with_stock_and_credit(example):
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_curated_fittings_use_studs_on_the_registered_exports():
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_accessories import workshop_options
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_accessories import workshop_options
 
     bench = Workbench.open(dict(software_rendering=True))
     for car in catalog_vehicles():
@@ -306,12 +306,12 @@ def test_curated_fittings_use_studs_on_the_registered_exports():
     ("red convertible car with less than 500 pieces", 499),
 ])
 def test_pip_publishes_the_approved_red_convertible_without_changing_placements(tmp_path, query, limit):
-    from fable_agent.app import Options, Workbench, start_build
-    from fable_agent.examples import load
-    from fable_agent.pip_routing import SOL
-    from fable_agent.sandbox import execute_script
-    from fable_agent.kit import Kit
-    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.examples import load
+    from pip_agent.pip_routing import SOL
+    from pip_agent.sandbox import execute_script
+    from pip_agent.kit import Kit
+    from pip_agent_support import FakeClient, FakeRenderer, reply
     from src.utils.pip_source_model import read_source_build
     from src.utils.prompt_parts_limit import prompt_parts_limit
 
@@ -344,9 +344,9 @@ def test_pip_publishes_the_approved_red_convertible_without_changing_placements(
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_pip_publishes_painted_curated_car_and_replays_instructions(tmp_path):
-    from fable_agent.app import Options, Workbench, start_build
-    from fable_agent.pip_routing import SOL
-    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.pip_routing import SOL
+    from pip_agent_support import FakeClient, FakeRenderer, reply
     from src.utils.pip_source_model import read_source_build
 
     query = "Repaint the Racers Ferrari F40 from red to blue"
@@ -371,9 +371,9 @@ def test_pip_publishes_painted_curated_car_and_replays_instructions(tmp_path):
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_truncated_vehicle_plan_recovers_with_checked_skull_grille(tmp_path):
-    from fable_agent.app import Options, Workbench, start_build
-    from fable_agent.pip_routing import SOL
-    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.pip_routing import SOL
+    from pip_agent_support import FakeClient, FakeRenderer, reply
     from src.utils.pip_source_model import read_source_build
     from src.utils.supplier_catalog import get_supplier_catalog
 
@@ -402,9 +402,9 @@ def test_truncated_vehicle_plan_recovers_with_checked_skull_grille(tmp_path):
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_hot_rider_photo_customizes_the_model_team_hot_rod(tmp_path):
     from PIL import Image
-    from fable_agent.app import Options, Workbench, start_build
-    from fable_agent.pip_routing import SOL
-    from fable_agent_support import FakeClient, FakeRenderer, reply
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.pip_routing import SOL
+    from pip_agent_support import FakeClient, FakeRenderer, reply
     from src.utils.pip_source_model import read_source_build
     from src.utils.supplier_catalog import get_supplier_catalog
 
@@ -433,8 +433,8 @@ def test_hot_rider_photo_customizes_the_model_team_hot_rod(tmp_path):
 
 
 def test_bodywork_changes_only_eligible_stocked_opaque_parts():
-    from fable_agent.kit import Build, Placement
-    from fable_agent.vehicle_edit import paint_bodywork
+    from pip_agent.kit import Build, Placement
+    from pip_agent.vehicle_edit import paint_bodywork
 
     colors = {1: SimpleNamespace(name="Blue", transparent=False),
               4: SimpleNamespace(name="Red", transparent=False),
@@ -471,7 +471,7 @@ def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp
 
 
 def test_structural_edit_intent_accepts_explicit_paint_only():
-    from fable_agent.vehicle_edit import _structural_request
+    from pip_agent.vehicle_edit import _structural_request
 
     assert _structural_request("Make a custom support vehicle with a storage box")
     assert _structural_request("Paint it and add a rear wing")
@@ -484,8 +484,8 @@ def test_structural_edit_intent_accepts_explicit_paint_only():
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_fleet_fittings_use_real_donor_studs_and_stock_parts(vehicle_fixtures):
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_accessories import workshop_options
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_accessories import workshop_options
     from src.utils.supplier_catalog import get_supplier_catalog
 
     bench = Workbench.open(dict(software_rendering=True))
@@ -505,9 +505,9 @@ def test_fleet_fittings_use_real_donor_studs_and_stock_parts(vehicle_fixtures):
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_centered_wing_and_raked_body_clearance(vehicle_fixtures):
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_accessories import workshop_options
-    from fable_agent.kit import Build
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_accessories import workshop_options
+    from pip_agent.kit import Build
 
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
     source = load_vehicle(MIDNIGHT)
@@ -534,9 +534,9 @@ def test_centered_wing_and_raked_body_clearance(vehicle_fixtures):
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_freeform_slope_feedback_measures_underside_from_part_origin(vehicle_fixtures):
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_accessories import seating_feedback
-    from fable_agent.kit import IDENTITY
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_accessories import seating_feedback
+    from pip_agent.kit import IDENTITY
 
     source = load_vehicle(BUGGY)
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, vehicle="road", software_rendering=True))
@@ -552,10 +552,10 @@ def test_freeform_slope_feedback_measures_underside_from_part_origin(vehicle_fix
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_last_physical_correction_gets_a_separate_visual_review(tmp_path, vehicle_fixtures, monkeypatch):
-    monkeypatch.setattr("fable_agent.examples.full_vehicle.EXAMPLES", (BUGGY,))
-    from fable_agent.app import Options, Workbench, start_build
-    from fable_agent.pip_routing import SOL
-    from fable_agent_support import FakeClient, FakeRenderer, reply
+    monkeypatch.setattr("pip_agent.examples.full_vehicle.EXAMPLES", (BUGGY,))
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.pip_routing import SOL
+    from pip_agent_support import FakeClient, FakeRenderer, reply
 
     def response(value):
         return reply({"type": "text", "text": json.dumps(value)})
@@ -574,7 +574,7 @@ def test_last_physical_correction_gets_a_separate_visual_review(tmp_path, vehicl
 
 
 def test_retained_mounts_prefer_an_installed_bracket_and_ignore_removed_members():
-    from fable_agent.examples.vehicle_workshop import retained_mounts
+    from pip_agent.examples.vehicle_workshop import retained_mounts
 
     mounts = {"1": [2, 3], "2": [4]}
     assert retained_mounts(mounts, {2, 4}) == set()  # bracket 3 is installed
@@ -584,8 +584,8 @@ def test_retained_mounts_prefer_an_installed_bracket_and_ignore_removed_members(
 
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 def test_convertible_trim_cut_preserves_rear_brick_installation():
-    from fable_agent.app import Workbench
-    from fable_agent.examples.vehicle_workshop import apply_workshop_plan, workshop
+    from pip_agent.app import Workbench
+    from pip_agent.examples.vehicle_workshop import apply_workshop_plan, workshop
     from src.utils.supplier_catalog import get_supplier_catalog
 
     source = load_vehicle(MUSTANG)
@@ -605,16 +605,16 @@ def test_convertible_trim_cut_preserves_rear_brick_installation():
 @pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
 @pytest.mark.parametrize("prompt", PROMPTS)
 def test_live_worker_converts_catalog_hardtop_and_replays_orderable_export(prompt):
-    from src.requests.fableToBricks import _run
+    from src.requests.pipToBricks import _run
     from src.utils.build_design_guidance import guided_build_prompt
-    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
+    from src.utils.building_agents import PIP_CONFIGS, PIP_AGENT
     from src.utils.pip_source_model import read_source_build
     from src.utils.supplier_catalog import get_supplier_catalog
     calls = []
     def event(kind, data):
         if kind in ("turn", "example_query"):
             calls.append(data["usage"])
-    result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
+    result = _run(guided_build_prompt(prompt), PIP_CONFIGS[PIP_AGENT], None, None, None,
                   os.environ["OPENAI_API_KEY"], event, examples=True, example_query=prompt,
                   pip_run=True, image_example_query=True)
     assert 0 < sum(Decimal(c["estimated_cost_usd"]) for c in calls) <= Decimal(".40")
@@ -672,10 +672,10 @@ def test_sian_lookup_and_brickwith_inventory():
 @pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
 @pytest.mark.parametrize("example", (SIAN, BRACED_SIAN), ids=("published", "reinforced"))
 def test_registered_sian_passes_road_checks_and_replays_stored_steps(example):
-    from fable_agent.app import Workbench
-    from fable_agent.examples.full_vehicle import VEHICLES
-    from fable_agent.instruction_replay import replay
-    from fable_agent.kit import Build
+    from pip_agent.app import Workbench
+    from pip_agent.examples.full_vehicle import VEHICLES
+    from pip_agent.instruction_replay import replay
+    from pip_agent.kit import Build
 
     rows = load_vehicle(example).rows
     bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, software_rendering=True,
@@ -691,10 +691,10 @@ def test_registered_sian_passes_road_checks_and_replays_stored_steps(example):
 
 @pytest.mark.skipif(os.environ.get("PIP_LIVE_VEHICLE") != "1", reason="opt-in billed generation")
 def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variations():
-    from fable_agent.examples.full_vehicle import VEHICLES
-    from src.requests.fableToBricks import _run
+    from pip_agent.examples.full_vehicle import VEHICLES
+    from src.requests.pipToBricks import _run
     from src.utils.build_design_guidance import guided_build_prompt
-    from src.utils.building_agents import FABLE_AGENTS, PIP_AGENT
+    from src.utils.building_agents import PIP_CONFIGS, PIP_AGENT
     from src.utils.pip_source_model import read_source_build
     from src.utils.supplier_catalog import get_supplier_catalog
 
@@ -702,7 +702,7 @@ def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variat
     digest = sha256((VEHICLES / (SIAN.set_id + ".mpd")).read_bytes()).hexdigest()
     stock = Counter((p.part, p.color, p.position, p.matrix) for p in source.rows)
     for prompt, paint, omit in SIAN_REQUESTS:
-        result = _run(guided_build_prompt(prompt), FABLE_AGENTS[PIP_AGENT], None, None, None,
+        result = _run(guided_build_prompt(prompt), PIP_CONFIGS[PIP_AGENT], None, None, None,
                       os.environ["OPENAI_API_KEY"], None, examples=True, example_query=prompt,
                       pip_run=True, image_example_query=True)
         edit = result.vehicle_edit

@@ -1,6 +1,6 @@
 import React from 'react';
 import posthog from 'posthog-js';
-import { NovaToBricksApiService } from '../services/novaToBricksApi';
+import { PipAgentApiService } from '../services/pipAgentApi';
 
 export function NovaDraftDownload({ generationId }: { generationId: string }) {
   const [busy, setBusy] = React.useState(false);
@@ -9,7 +9,7 @@ export function NovaDraftDownload({ generationId }: { generationId: string }) {
     setBusy(true);
     setError('');
     try {
-      const archive = await NovaToBricksApiService.downloadSource(generationId);
+      const archive = await PipAgentApiService.downloadSource(generationId);
       const url = URL.createObjectURL(archive);
       const link = document.createElement('a');
       link.href = url;

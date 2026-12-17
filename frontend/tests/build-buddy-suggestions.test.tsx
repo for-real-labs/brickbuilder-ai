@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import LandingPage from '../src/pages/LandingPage';
 import { BuildBuddyApi } from '../src/services/buildBuddyApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import { GIFT_PROMPT_SUGGESTION, IMAGE_PROMPT_SUGGESTION, PROMPT_EXAMPLES } from '../src/utils/promptExamples';
 import { buddyPromptSuggestion } from '../src/utils/buddyPromptSuggestion';
@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.spyOn(BuildBuddyApi, 'classify').mockImplementation(async ({ prompt, giftPlanning }) => ({
     intent: prompt === IMAGE_PROMPT_SUGGESTION ? 'upload' : prompt === GIFT_PROMPT_SUGGESTION || giftPlanning ? 'gift' : 'generate', confidence: 1,
   }));
-  vi.spyOn(NovaToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'job', message: 'Started' });
+  vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'job', message: 'Started' });
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'job', status: 'processing' } as never);
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
@@ -61,7 +61,7 @@ it.each([
   type(message); await submit();
   expect(BuildBuddyApi.classify).toHaveBeenCalledWith(expect.objectContaining({ prompt: message, hasImage: false }), undefined, expect.any(AbortSignal));
   expect(BuildBuddyApi.reply).toHaveBeenCalledWith(expect.objectContaining({ prompt: message, intent }), undefined, expect.any(AbortSignal));
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
   expect(container.querySelectorAll('.pet-chat-message--user')).toHaveLength(0);
   expect(container.querySelectorAll('.pet-chat-message:not(.pet-chat-message--user)')).toHaveLength(1);
   expect(input().value).toBe('');
@@ -76,7 +76,7 @@ it('submits the excavator brief and cab answer to Nova together', async () => {
   await act(async () => root.render(<LandingPage />));
   type('A yellow tracked excavator'); await submit();
   type('Left'); await submit();
-  expect(NovaToBricksApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+  expect(PipAgentApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     prompt: 'A yellow tracked excavator\n\nWhich side should the cab be on?\n\nLeft',
   }), undefined);
 });
@@ -96,7 +96,7 @@ it('returns a casual chat to the welcome dialogue without starting a build', asy
   expect(container.querySelector('.pet-dialogue')?.textContent || '').not.toContain('That sounds fun!');
   expect(container.querySelector('.landing-page--conversation-started')).toBeNull();
   expect(input().value).toBe('');
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
   expect(posthog.capture).toHaveBeenCalledWith('landing_chat_back_clicked', { surface: 'pet_dialogue' });
 });
 
@@ -108,13 +108,13 @@ it('routes a natural upload command to the shared image-picker action', async ()
   act(() => container.querySelector<HTMLButtonElement>('[aria-label="Upload image"]')!.click());
   expect(picker).toHaveBeenCalledOnce();
   expect(BuildBuddyApi.reply).not.toHaveBeenCalled();
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
 });
 
 it.each(['castle', 'Create a red fox in LEGO'])('starts exactly one build for the generation intent "%s"', async message => {
   await act(async () => root.render(<LandingPage />));
   type(message); await submit();
-  expect(NovaToBricksApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: message }), undefined);
+  expect(PipAgentApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: message }), undefined);
   expect(container.querySelectorAll('.pet-chat-message--user')).toHaveLength(0);
   expect(container.querySelector('[aria-label="Generation in progress actions"]')).not.toBeNull();
   expect(Array.from(container.querySelectorAll<HTMLButtonElement>('.pet-dialogue button')).some(button => button.textContent === 'Go back')).toBe(false);
@@ -132,7 +132,7 @@ it('blocks duplicate routing and keeps the prompt recoverable when Jev is unavai
   expect(input().value).toBe('castle');
   expect(container.textContent).toContain('Can you try again?');
   expect(container.textContent).not.toContain('private upstream');
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
 });
 
 it('docks the dialogue after user input while hiding the restored headline and stats', async () => {
@@ -167,7 +167,7 @@ it.each([undefined, 'photo-to-lego'] as const)('removes suggestion buttons and s
   expect(container.querySelector('.landing-page-intro')?.getAttribute('aria-hidden')).toBe('true');
   expect(container.querySelector('.pet-chat-message--user')).toBeNull();
   expect(container.querySelector('[aria-label="Generation in progress actions"]')).not.toBeNull();
-  expect(NovaToBricksApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: expected, imageBase64: undefined }), undefined);
+  expect(PipAgentApiService.generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: expected, imageBase64: undefined }), undefined);
   expect(BuildBuddyApi.reply).toHaveBeenCalledWith(expect.objectContaining({ prompt: expected }), undefined, expect.any(AbortSignal));
 });
 
@@ -253,14 +253,14 @@ it('plans a gift with follow-up context, blocks duplicate sends, and accepts a t
     { role: 'user', text: GIFT_PROMPT_SUGGESTION },
     { role: 'assistant', text: 'Who is the gift for, and what do they love?' },
   ] });
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
   expect(posthog.capture).toHaveBeenCalledWith('build_buddy_suggestion_submitted', { suggestion: 'gift' });
   expect(BuildBuddyApi.reply).not.toHaveBeenCalled();
   expect(container.querySelector('.pet-chat-action')?.textContent).toBe('Go back');
   vi.mocked(BuildBuddyApi.classify).mockResolvedValueOnce({ intent: 'generate', confidence: 1 });
   type('Build a LEGO garden with sunflowers and a purple bench for Mum’s birthday');
   await submit();
-  expect(NovaToBricksApiService.generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Build a LEGO garden with sunflowers and a purple bench for Mum’s birthday' }), undefined);
+  expect(PipAgentApiService.generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Build a LEGO garden with sunflowers and a purple bench for Mum’s birthday' }), undefined);
 });
 
 it.each([true, false])('gives device-appropriate upload guidance (desktop: %s) with a return action', async desktop => {
@@ -278,7 +278,7 @@ it.each([true, false])('gives device-appropriate upload guidance (desktop: %s) w
   expect(pick).toHaveBeenCalledOnce();
   expect(posthog.capture).toHaveBeenCalledWith('landing_image_picker_opened', { page: '/', upload_position: 'input_left_icon' });
   expect(BuildBuddyApi.reply).not.toHaveBeenCalled();
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
 });
 
 it('recovers from a gift chat failure without starting a build and starts a fresh gift conversation on reselect', async () => {
@@ -292,7 +292,7 @@ it('recovers from a gift chat failure without starting a build and starts a fres
   type(GIFT_PROMPT_SUGGESTION);
   await submit();
   expect(plan.mock.calls[2][0].history).toEqual([]);
-  expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
 });
 
 it('routes a pet download request to the tool and shows its missing-model error', async () => {
@@ -301,6 +301,6 @@ it('routes a pet download request to the tool and shows its missing-model error'
  type('Download my parts as CSV'); await submit();
  expect(container.textContent).toContain('Open or create a model first');
  expect(BuildBuddyApi.reply).not.toHaveBeenCalled();
- expect(NovaToBricksApiService.generate).not.toHaveBeenCalled();
+ expect(PipAgentApiService.generate).not.toHaveBeenCalled();
  expect(posthog.capture).toHaveBeenCalledWith('build_buddy_tool_failed', expect.objectContaining({ action: 'export_csv' }));
 });

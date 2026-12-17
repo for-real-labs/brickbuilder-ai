@@ -7,7 +7,7 @@ import { Upload, Loader2, Box } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { GlbToBricksApiService, type MeshFormat } from '../services/glbToBricksApi';
 import { GetGenerationApiService } from '../services/getGenerationApi';
-import { NovaToBricksApiService } from '../services/novaToBricksApi';
+import { PipAgentApiService } from '../services/pipAgentApi';
 
 /** Shared upload and conversion flow for the GLB and OBJ landing pages. */
 export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?: boolean; format?: MeshFormat } = {}) {
@@ -89,7 +89,7 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
       setVoxelGenerationId(generation_id);
       if (mode === 'all_parts') {
         setStatus('Designing with all LEGO parts…');
-        const result = await NovaToBricksApiService.edit(generation_id,
+        const result = await PipAgentApiService.edit(generation_id,
           'Rebuild this voxelized reference using the full LEGO parts catalog. Preserve its silhouette, proportions and colors; use suitable slopes, curves, plates and bricks with valid connections.',
           session?.access_token);
         posthog.capture('generation_started', { ...attribution, generation_id: result.generation_id, mode: 'all_parts', source_generation_id: generation_id });

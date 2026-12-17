@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { GlbUploadCard } from '../src/components/GlbUploadCard';
 import { GlbToBricksApiService } from '../src/services/glbToBricksApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 
 const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {}); // jsdom has no WebGL renderer.
   vi.spyOn(GlbToBricksApiService, 'uploadGlb').mockResolvedValue({ generation_id: 'voxel-id', message: 'started' });
   vi.spyOn(GetGenerationApiService, 'pollUntilComplete').mockResolvedValue({ status: 'completed', generation_id: 'voxel-id' } as never);
-  vi.spyOn(NovaToBricksApiService, 'edit').mockResolvedValue({ generation_id: 'all-parts-id', message: 'started' });
+  vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'all-parts-id', message: 'started' });
 });
 afterEach(() => { if (root) act(() => root.unmount()); host?.remove(); vi.restoreAllMocks(); });
 
@@ -53,7 +53,7 @@ it.each(['glb', 'obj'] as const)('converts %s in voxel mode with the selected si
   });
   await act(async () => button('Convert to bricks').click());
   expect(GlbToBricksApiService.uploadGlb).toHaveBeenCalledWith(expect.any(File), 'trimesh', 25, 'owner-token', format);
-  expect(NovaToBricksApiService.edit).not.toHaveBeenCalled();
+  expect(PipAgentApiService.edit).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith('/?id=voxel-id');
 });
 
@@ -66,10 +66,10 @@ it.each(['glb', 'obj'] as const)('voxelizes %s before passing its model to the s
   let finish!: (result: never) => void;
   vi.mocked(GetGenerationApiService.pollUntilComplete).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   await act(async () => button('Convert to bricks').click());
-  expect(NovaToBricksApiService.edit).not.toHaveBeenCalled();
+  expect(PipAgentApiService.edit).not.toHaveBeenCalled();
   expect(button('All LEGO parts').disabled).toBe(true);
   await act(async () => finish({ generation_id: 'voxel-id', status: 'completed' } as never));
-  expect(NovaToBricksApiService.edit).toHaveBeenCalledWith('voxel-id', expect.stringContaining('full LEGO parts catalog'), 'owner-token');
+  expect(PipAgentApiService.edit).toHaveBeenCalledWith('voxel-id', expect.stringContaining('full LEGO parts catalog'), 'owner-token');
   expect(navigate).toHaveBeenCalledWith('/?id=all-parts-id');
   expect(posthog.capture).toHaveBeenCalledWith('generation_started', expect.objectContaining({ mode: 'all_parts', input_type: format, source_generation_id: 'voxel-id' }));
 });
@@ -89,7 +89,7 @@ it('keeps the voxel version accessible when the all-parts editor fails', async (
   mount('glb');
   act(() => button('All LEGO parts').click());
   await select('castle.glb');
-  vi.mocked(NovaToBricksApiService.edit).mockRejectedValueOnce(new Error('Builder is unavailable'));
+  vi.mocked(PipAgentApiService.edit).mockRejectedValueOnce(new Error('Builder is unavailable'));
   await act(async () => button('Convert to bricks').click());
   expect(host.textContent).toContain('Builder is unavailable');
   act(() => button('Open voxel version').click());

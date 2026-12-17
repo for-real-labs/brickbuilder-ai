@@ -5,12 +5,12 @@ from time import monotonic
 
 import pytest
 
-from fable_agent.app import Workbench
-from fable_agent.checks import Issue, Report
-from fable_agent.detail_bonding import rebonded_courses
-from fable_agent.detail_seating import draft_script
-from fable_agent.draft_repair import DraftRepair, _improves
-from fable_agent_support import FakeRenderer, InlineRunner, World
+from pip_agent.app import Workbench
+from pip_agent.checks import Issue, Report
+from pip_agent.detail_bonding import rebonded_courses
+from pip_agent.detail_seating import draft_script
+from pip_agent.draft_repair import DraftRepair, _improves
+from pip_agent_support import FakeRenderer, InlineRunner, World
 
 
 def workbench(tmp_path, max_parts):
@@ -95,7 +95,7 @@ def test_overlap_reseating_continues_when_the_draft_also_has_a_sequence_error(tm
 
 
 def test_support_hints_ignore_studs_on_other_floating_groups(tmp_path):
-    from fable_agent.detail_support import support_hints
+    from pip_agent.detail_support import support_hints
 
     bench = workbench(tmp_path, 10)
     model = bench.runner.run(SHELF + '\nmodule("Top")\nplace("3024", 4, 1, 13, 0)').build

@@ -10,7 +10,7 @@ from fastapi import HTTPException, UploadFile
 
 from src.utils.ldraw_upload import normalize_ldraw_upload, MAX_UPLOAD_BYTES
 from src.requests import uploadLdraw as module
-from src.requests import getGeneration, getPrice, novaToBricks
+from src.requests import getGeneration, getPrice
 
 BRICK = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n'
 
@@ -107,18 +107,6 @@ def test_unfinished_upload_cannot_be_priced(monkeypatch):
         asyncio.run(getPrice.get_price(getPrice.GetPriceRequest(generation_id='g'), {}))
     assert error.value.status_code == 409
     storage.download_file_from_storage.assert_not_awaited()
-
-
-@pytest.mark.parametrize('identity', [{}, {'authenticated': True, 'user_id': 'other'}, {'authenticated': True, 'user_id': 'owner'}])
-def test_nova_edit_imports_completed_upload_as_geometry(monkeypatch, identity):
-    storage = SimpleNamespace(get_generation=AsyncMock(return_value={'user_id': 'owner', 'user_type': 'authenticated',
-        'status': 'completed', 'endpoint': 'uploadLdraw', 'ldr_url': 'source'}), download_file_from_storage=AsyncMock(return_value=BRICK.encode()))
-    monkeypatch.setattr(novaToBricks, 'generation_storage', storage)
-    session = AsyncMock(); monkeypatch.setattr(novaToBricks, '_owned_session', session)
-    request = novaToBricks.NovaToBricksRequest(prompt='Make it blue', source_generation_id='g')
-    asyncio.run(novaToBricks._prepare_edit(request, identity))
-    assert request._nova_source_ldr == BRICK and request._nova_uploaded_source is True
-    session.assert_not_called()
 
 
 def test_upload_response_marks_geometry_unorderable_and_all_parts(monkeypatch):

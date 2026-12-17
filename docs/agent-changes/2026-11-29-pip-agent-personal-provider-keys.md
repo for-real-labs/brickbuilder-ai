@@ -28,6 +28,6 @@ A complete hosted build on a personal OpenAI key remains unverified. Model quali
 
 ## Where it lives
 
-- [Pip example retrieval](../../backend/fable_agent/examples/retrieval.py)
-- [Pip web generation](../../backend/src/requests/fableToBricks.py)
+- [Pip example retrieval](../../backend/pip_agent/examples/retrieval.py)
+- [Pip web generation](../../backend/src/requests/pipToBricks.py)
 - [Encrypted account key storage](../../backend/src/utils/provider_keys.py)

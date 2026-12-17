@@ -27,5 +27,5 @@ No live build or visual review. The effect on production failure rates and AI co
 
 ## Where it lives
 
-- `backend/fable_agent/data/shadow/` and `backend/fable_agent/repair.py`
-- `backend/fable_agent/detail_support.py` and `backend/fable_agent/tools.py`
+- `backend/pip_agent/data/shadow/` and `backend/pip_agent/repair.py`
+- `backend/pip_agent/detail_support.py` and `backend/pip_agent/tools.py`

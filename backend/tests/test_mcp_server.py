@@ -143,7 +143,7 @@ def test_asymmetric_signing_and_jwks_failure(monkeypatch):
 def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, monkeypatch):
     http, server, _ = client
     start = AsyncMock(return_value=SimpleNamespace(generation_id=GENERATION_ID))
-    monkeypatch.setattr(module, "nova_to_bricks", start)
+    monkeypatch.setattr(module, "pip_model_call", start)
     for name, args in [("generate_lego_model", {"prompt": "A red castle", "detail_level": 24}),
                        ("edit_lego_model", {"generation_id": GENERATION_ID, "prompt": "Make the roof blue"})]:
         result = call(http, name, args)
@@ -168,7 +168,7 @@ def test_creation_and_edit_use_existing_pipeline_with_verified_identity(client, 
 def test_connector_forwards_specialty_part_requirements_and_selected_model(client, monkeypatch):
     http, _, _ = client
     start = AsyncMock(return_value=SimpleNamespace(generation_id=GENERATION_ID))
-    monkeypatch.setattr(module, "nova_to_bricks", start)
+    monkeypatch.setattr(module, "pip_model_call", start)
     for name, extra in [("generate_lego_model", {}), ("edit_lego_model", {"generation_id": GENERATION_ID})]:
         result = call(http, name, {"prompt": "A garden", "model": "gpt-6.2-astra",
                                    "part_requirements": ["6064 in Dark Green"], **extra})
@@ -186,7 +186,7 @@ def test_connector_forwards_specialty_part_requirements_and_selected_model(clien
 def test_invalid_generation_inputs_never_start_a_job(client, monkeypatch, args):
     http, _, _ = client
     start = AsyncMock()
-    monkeypatch.setattr(module, "nova_to_bricks", start)
+    monkeypatch.setattr(module, "pip_model_call", start)
     assert call(http, "generate_lego_model", args)["isError"] is True
     start.assert_not_called()
 
@@ -247,7 +247,7 @@ def test_interrupted_jobs_do_not_poll_forever(client, timestamp):
 def test_credit_errors_and_unexpected_errors_are_safe(client, monkeypatch):
     http, _, _ = client
     for exc, message in [(HTTPException(status_code=402), "credit"), (RuntimeError("SECRET"), "try again")]:
-        monkeypatch.setattr(module, "nova_to_bricks", AsyncMock(side_effect=exc))
+        monkeypatch.setattr(module, "pip_model_call", AsyncMock(side_effect=exc))
         result = call(http, "generate_lego_model", {"prompt": "Castle"})
         assert result["isError"] is True and message in str(result)
         assert "SECRET" not in str(result)
@@ -326,7 +326,7 @@ with TestClient(app, base_url="https://api.example.com") as client:
 def test_foreign_edits_and_invalid_image_hosts_do_not_start_jobs(client, monkeypatch):
     http, _, storage = client
     start = AsyncMock()
-    monkeypatch.setattr(module, "nova_to_bricks", start)
+    monkeypatch.setattr(module, "pip_model_call", start)
     storage.get_generation.return_value["user_id"] = str(uuid4())
     assert call(http, "edit_lego_model", {"generation_id": GENERATION_ID, "prompt": "Blue roof"})["isError"]
     args = {"prompt": "Red roof", "photos": [{"file_id": "example", "download_url": "https://example.org/photo"}]}
@@ -337,7 +337,7 @@ def test_foreign_edits_and_invalid_image_hosts_do_not_start_jobs(client, monkeyp
 def test_connector_model_choice_requires_an_allowlisted_account(monkeypatch):
     from src.utils.building_agents import can_choose_building_agent
 
-    monkeypatch.setenv("ASTROLOGY_ALLOWED_EMAILS", "builder@example.com")
+    monkeypatch.setenv("PIP_ALLOWED_EMAILS", "builder@example.com")
     identity = {"authenticated": True, "auth_method": "mcp_oauth", "user_email": "builder@example.com"}
     assert can_choose_building_agent(identity)
     assert not can_choose_building_agent({**identity, "user_email": "other@example.com"})

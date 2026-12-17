@@ -37,4 +37,4 @@ The comparison is visual. Physical strength and live customer traffic were not t
 
 ## Where it lives
 
-[Recipe catalog](../../backend/fable_agent/recipes/README.md), [Polar-class cutter](../../backend/fable_agent/recipes/polar_class_cutter.py), [engine compartment](../../backend/fable_agent/recipes/engine_compartment.py), and [helper reference](../fable-helpers.md).
+[Recipe catalog](../../backend/pip_agent/recipes/README.md), [Polar-class cutter](../../backend/pip_agent/recipes/polar_class_cutter.py), [engine compartment](../../backend/pip_agent/recipes/engine_compartment.py), and [helper reference](../pip-helpers.md).

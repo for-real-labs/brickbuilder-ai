@@ -18,4 +18,4 @@ A local test with a stubbed model exercises the default Pip configuration and pu
 
 ## Where it lives
 
-[Pip method defaults](../../backend/fable_agent/app.py) and [agent tests](../../backend/tests/test_fable_agent_assist.py).
+[Pip method defaults](../../backend/pip_agent/app.py) and [agent tests](../../backend/tests/test_pip_agent_assist.py).

@@ -75,8 +75,8 @@ means a Pip build no longer depends on the model declaring them correctly.
 
 ## Where it lives
 
-- `backend/fable_agent/fits.py` (the joints), `ldraw.py` (`cylinders`, and inside-out surfaces in `_parse`)
-- `backend/fable_agent/checks.py`, `assembly.py`, `joints.py`, `sequence.py` (where the joints are used)
-- `backend/fable_agent/examples/importer.py` (`StockedParts`, no size limit), `__init__.py` (`PROMPT_BUDGET`)
-- Tests: `backend/tests/test_fable_assembly.py`, `test_fable_examples.py`
-- Guide: [docs/fable-agent.md](../fable-agent.md#publication-rules-the-v2-methods)
+- `backend/pip_agent/fits.py` (the joints), `ldraw.py` (`cylinders`, and inside-out surfaces in `_parse`)
+- `backend/pip_agent/checks.py`, `assembly.py`, `joints.py`, `sequence.py` (where the joints are used)
+- `backend/pip_agent/examples/importer.py` (`StockedParts`, no size limit), `__init__.py` (`PROMPT_BUDGET`)
+- Tests: `backend/tests/test_pip_assembly.py`, `test_pip_examples.py`
+- Guide: [docs/pip-agent.md](../pip-agent.md#publication-rules)

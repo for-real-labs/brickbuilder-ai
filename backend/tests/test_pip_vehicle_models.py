@@ -1,9 +1,9 @@
 import pytest
 
-from fable_agent import vehicle_models
-from fable_agent.instruction_replay import InstructionError, replay
-from fable_agent.kit import BUILD_TOGETHER, Build, Placement, to_ldraw
-from fable_agent.sequence import Plan
+from pip_agent import vehicle_models
+from pip_agent.instruction_replay import InstructionError, replay
+from pip_agent.kit import BUILD_TOGETHER, Build, Placement, to_ldraw
+from pip_agent.sequence import Plan
 
 I = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
@@ -54,15 +54,15 @@ def test_replays_bench_before_mount_and_rejects_unattached_steps():
     ("A 20cm long truck", None), ("20cm wide boat", None), ("A 20cm wide tracked rover", None),
 ])
 def test_requested_rolling_chassis_width(query, width):
-    from fable_agent.set_vehicle import requested_width
+    from pip_agent.set_vehicle import requested_width
 
     assert requested_width(query) == width
 
 
 def test_selected_inventory_can_build_two_different_widths_with_replay(tmp_path):
-    from fable_agent.app import Workbench
-    from fable_agent.ldraw import default_library_dir
-    from fable_agent.set_vehicle import set_chassis
+    from pip_agent.app import Workbench
+    from pip_agent.ldraw import default_library_dir
+    from pip_agent.set_vehicle import set_chassis
 
     if not (default_library_dir() / "LDConfig.ldr").is_file():
         pytest.skip("requires official LDraw geometry")

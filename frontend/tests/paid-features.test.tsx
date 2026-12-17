@@ -16,7 +16,7 @@ import { OrderCard } from '../src/pages/UserDashboard';
 import type { GenerationWithOrder } from '../src/services/getUserGenerationsApi';
 import { billingApi, INITIAL_PLANS, type BillingAccount } from '../src/services/billingApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 import type { LandingModel } from '../src/hooks/useLandingModel';
 import * as modelExport from '../src/utils/modelExport';
 
@@ -45,7 +45,7 @@ const tools = () => <LandingToolsMenu ref={toolRef} page="/" model={model} />;
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue('model');
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue('model');
   vi.clearAllMocks(); auth.user = { id: 'member' };
   account = { plan_key: 'free', paid_features: false, monthly_credits: 300, monthly_remaining: 300, credits_remaining: 300, bonus_remaining: 0,
     period_start: '2026-10-01T00:00:00Z', period_end: '2099-11-01T00:00:00Z', subscription_status: 'none', cancel_at_period_end: false, has_subscription: false, enabled: true, history: [] };
@@ -103,7 +103,7 @@ it.each(['builder','creator','master'] as const)('allows %s exports even with no
 });
 
 it.each([false, true])('opens free embedded instructions (deep link: %s)', async deepLink => {
-  const read = vi.spyOn(NovaToBricksApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
+  const read = vi.spyOn(PipAgentApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
   await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
@@ -189,7 +189,7 @@ it('keeps instructions available across models, accounts, and logout', async () 
 
 it.each([false, true])('opens purchased instructions from the model workspace without an upgrade (deep link: %s)', async deepLink => {
   account.ordered_instruction_models = ['castle'];
-  const read = vi.spyOn(NovaToBricksApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
+  const read = vi.spyOn(PipAgentApiService, 'instructions').mockImplementation(() => new Promise(() => {}));
   await render(<LandingModelWorkspace model={model} busy={false}>Chat</LandingModelWorkspace>, deepLink ? '/?id=castle&instructions=1' : '/');
   if (!deepLink) {
     expect(button('Show instructions').querySelector('.paid-feature-lock')).toBeNull();
@@ -230,7 +230,7 @@ it('does not require a valid order key and keeps guest exports paid', async () =
   auth.user = null;
   const id = '00000000-0000-4000-8000-000000000001';
   sessionStorage.setItem(`brickbuilder:instruction-key:${id}`, 'a'.repeat(43));
-  const verify = vi.spyOn(NovaToBricksApiService, 'instructionAccess').mockRejectedValue(new Error('offline'));
+  const verify = vi.spyOn(PipAgentApiService, 'instructionAccess').mockRejectedValue(new Error('offline'));
   await render(<><InstructionsAccessGate generationId={id}><div data-steps /></InstructionsAccessGate>{tools()}</>);
   expect(host.querySelector('[data-steps]')).not.toBeNull();
   expect(verify).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { captureInstructionLink, getInstructionKey, instructionKeys, instructionsUrl } from '../src/utils/instructionLinks';
-import { NovaToBricksApiService } from '../src/services/novaToBricksApi';
+import { PipAgentApiService } from '../src/services/pipAgentApi';
 
 vi.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } }));
 const id = '00000000-0000-4000-8000-000000000001';
@@ -33,10 +33,10 @@ it('sends the key only to the matching instruction endpoints in a header', async
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{"allowed":true}', { headers: { 'Content-Type': 'application/json' } }))
     .mockResolvedValueOnce(new Response('0 STEP')).mockResolvedValueOnce(new Response('0 STEP'))
     .mockResolvedValueOnce(new Response('archive')));
-  expect(await NovaToBricksApiService.instructionAccess(id, key)).toBe(true);
-  await NovaToBricksApiService.instructions(id);
-  await NovaToBricksApiService.instructions('another-model');
-  await NovaToBricksApiService.downloadSource(id);
+  expect(await PipAgentApiService.instructionAccess(id, key)).toBe(true);
+  await PipAgentApiService.instructions(id);
+  await PipAgentApiService.instructions('another-model');
+  await PipAgentApiService.downloadSource(id);
   const calls = vi.mocked(fetch).mock.calls;
   expect(calls.every(([url]) => !String(url).includes(key))).toBe(true);
   expect(calls.map(([, init]) => new Headers(init?.headers).get('X-Instruction-Key'))).toEqual([key, key, null, null]);
@@ -46,7 +46,7 @@ it('sends the key only to the matching instruction endpoints in a header', async
 it('never treats invalid or unavailable validation responses as access', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{"allowed":false}'))
     .mockResolvedValueOnce(new Response('{"allowed":"true"}')).mockResolvedValueOnce(new Response('', { status: 503 })));
-  expect(await NovaToBricksApiService.instructionAccess(id, key)).toBe(false);
-  expect(await NovaToBricksApiService.instructionAccess(id, key)).toBe(false);
-  await expect(NovaToBricksApiService.instructionAccess(id, key)).rejects.toThrow('Could not verify');
+  expect(await PipAgentApiService.instructionAccess(id, key)).toBe(false);
+  expect(await PipAgentApiService.instructionAccess(id, key)).toBe(false);
+  await expect(PipAgentApiService.instructionAccess(id, key)).rejects.toThrow('Could not verify');
 });

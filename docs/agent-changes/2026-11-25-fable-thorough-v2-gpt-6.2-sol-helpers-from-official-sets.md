@@ -31,7 +31,7 @@ They confirmed the door, glass and small-wheel joints, showed the three wheel er
 showed how sets give tyres room under a four-wide car: a plate and an arched mudguard over each
 axle. Parts many sets use and no helper did became the new styles. The evidence and the sources
 that could not be used (BrickLink, Rebrickable fan models) are in
-[docs/fable-helpers.md](../fable-helpers.md).
+[docs/pip-helpers.md](../pip-helpers.md).
 
 ## What stayed the same
 
@@ -58,8 +58,8 @@ the stand-in tests that run in CI.
 
 ## Where it lives
 
-- `backend/fable_agent/helpers/vehicles.py` (`chassis`), `furniture.py` (`furniture`), and the
+- `backend/pip_agent/helpers/vehicles.py` (`chassis`), `furniture.py` (`furniture`), and the
   style tables in `cars.py`, `windows.py`, `railings.py`, `stairs.py`, `props.py`
-- `backend/fable_agent/kit.py`: `Kit.stand`, which joins tyres to the road under them
-- Tests: `backend/tests/test_fable_helpers.py`, `backend/tests/test_fable_helpers_real.py`
-- Evidence: [docs/fable-helpers.md](../fable-helpers.md)
+- `backend/pip_agent/kit.py`: `Kit.stand`, which joins tyres to the road under them
+- Tests: `backend/tests/test_pip_helpers.py`, `backend/tests/test_pip_helpers_real.py`
+- Evidence: [docs/pip-helpers.md](../pip-helpers.md)

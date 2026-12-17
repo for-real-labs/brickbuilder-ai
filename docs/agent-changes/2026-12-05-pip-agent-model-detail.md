@@ -24,7 +24,7 @@ Six final runs used the original icebreaker brief, photograph, 1,000-piece ceili
 
 The 902-piece, 23.8¢ example has twin inclined cranes, separate tapered funnels, round side-facing portholes, perimeter rails, a recessed hangar opening and a stern helicopter. The checker measured all 12 required joints and produced 251 instruction steps. Its bow still shows plate courses and its brick-lettered sign spans much of the base.
 
-![902-piece checked icebreaker, shown from the starboard bow](../assets/fable-agent/pip-waterline-icebreaker.png)
+![902-piece checked icebreaker, shown from the starboard bow](../assets/pip-agent/pip-waterline-icebreaker.png)
 
 With the final configuration, an orange harbor tug (15.1¢), twin-lens camera (12.2¢) and Victorian railway station (21.9¢) produced checked exports. A barn owl (13.7¢) reached the round limit with unresolved geometry. Two starting-checkout icebreaker controls at the same 40¢ budget had exhausted their allowances with assembly errors at 18.6¢ and 19.9¢. Across 99 control, exploratory and final generations plus discarded planning calls, the recorded AI spend was approximately $17.96.
 
@@ -34,4 +34,4 @@ These were local runs of the production builder with provider calls, the stocked
 
 ## Implementation
 
-[Generation settings](../../backend/fable_agent/app.py) · [Design and repair guidance](../../backend/fable_agent/prompts.py) · [Visual review and repair context](../../backend/fable_agent/lean.py) · [Ship constructions](../../backend/fable_agent/recipes/waterline_bow.py) · [Preview renderer](../../backend/fable_agent/software_render.py)
+[Generation settings](../../backend/pip_agent/app.py) · [Design and repair guidance](../../backend/pip_agent/prompts.py) · [Visual review and repair context](../../backend/pip_agent/lean.py) · [Ship constructions](../../backend/pip_agent/recipes/waterline_bow.py) · [Preview renderer](../../backend/pip_agent/software_render.py)

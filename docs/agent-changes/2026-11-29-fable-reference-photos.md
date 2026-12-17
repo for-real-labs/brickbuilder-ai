@@ -26,4 +26,4 @@ Production builds with customer photos.
 
 ## Where it lives
 
-[backend/fable_agent/app.py](../../backend/fable_agent/app.py)
+[backend/pip_agent/app.py](../../backend/pip_agent/app.py)

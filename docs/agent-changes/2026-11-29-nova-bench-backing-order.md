@@ -26,4 +26,4 @@ Physical assembly and a new AI generation were outside this check.
 
 ## Where it lives
 
-[Stud planner](../../backend/fable_agent/stud_order.py).
+[Stud planner](../../backend/pip_agent/stud_order.py).

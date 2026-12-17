@@ -25,4 +25,4 @@ A newly generated Thorough v2 model and a physical assembly were outside this ru
 
 ## Where it lives
 
-[Technic checks](../../backend/fable_agent/toolkit/technic.py), [wheel review](../../backend/fable_agent/vehicle.py), [related Pip changes](2026-12-07-pip-agent-part-clearance.md).
+[Technic checks](../../backend/pip_agent/toolkit/technic.py), [wheel review](../../backend/pip_agent/vehicle.py), [related Pip changes](2026-12-07-pip-agent-part-clearance.md).

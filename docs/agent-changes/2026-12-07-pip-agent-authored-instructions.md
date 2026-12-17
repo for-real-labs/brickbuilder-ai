@@ -21,4 +21,4 @@ The checks used local part geometry. No new physical assembly, load test or powe
 
 ## Implementation
 
-[Instruction replay](../../backend/fable_agent/authored_guide.py), [insertion clearance](../../backend/fable_agent/guide_reach.py), [steering fit](../../backend/fable_agent/steering_fit.py), [regression tests](../../backend/tests/test_pip_authored_guide.py).
+[Instruction replay](../../backend/pip_agent/authored_guide.py), [insertion clearance](../../backend/pip_agent/guide_reach.py), [steering fit](../../backend/pip_agent/steering_fit.py), [regression tests](../../backend/tests/test_pip_authored_guide.py).

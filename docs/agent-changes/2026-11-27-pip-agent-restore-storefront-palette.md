@@ -26,4 +26,4 @@ This comparison used saved catalogs and test builds. It incurred no paid model c
 
 ## Where it lives
 
-See `backend/fable_agent/palette.py`, `backend/src/requests/fableToBricks.py` and `backend/src/utils/generation_storage.py`.
+See `backend/pip_agent/palette.py`, `backend/src/requests/pipToBricks.py` and `backend/src/utils/generation_storage.py`.

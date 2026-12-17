@@ -22,5 +22,5 @@ In a local search, the exact request “a cicada” produced an empty shortlist.
 
 ## Where it lives
 
-- [Query preparation](../../backend/fable_agent/app.py)
-- [Example search tests](../../backend/tests/test_fable_examples.py)
+- [Query preparation](../../backend/pip_agent/app.py)
+- [Example search tests](../../backend/tests/test_pip_examples.py)

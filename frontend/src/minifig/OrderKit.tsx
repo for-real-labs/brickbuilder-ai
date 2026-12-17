@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import posthog from 'posthog-js';
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/novaToBricksApi';
+import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
 import { stickerSheet, type Artwork } from './design';
 
 export type Accessory = { group: string; name: string; sku: string; cents: number; part_id: string; color: number };

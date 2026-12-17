@@ -30,7 +30,7 @@ Three additional paid trials from a clean checkout also matched every expected p
 
 Each total uses recorded provider tokens and includes planning and visual review. Exact-name lookup and assembly checks run locally. Repeated source context received provider cache discounts on the final trials. The first two implementations lost rear trim or hinge details. The saved plan and finished reference live under test fixtures and are excluded from the backend image.
 
-[Front, rear and interior comparisons](../assets/fable-agent/pip-full-mustang-comparison.jpg) · [Per-call usage and validation results](../assets/fable-agent/pip-full-vehicle-trials.json)
+[Front, rear and interior comparisons](../assets/pip-agent/pip-full-mustang-comparison.jpg) · [Per-call usage and validation results](../assets/pip-agent/pip-full-vehicle-trials.json)
 
 ## Physical buildability
 
@@ -38,6 +38,6 @@ The checker flagged 87 unavailable part/color lots covering 338 placements on ea
 
 ## Where it lives
 
-- `backend/fable_agent/examples/full_vehicle.py` and `examples/vehicles/` hold the source lookup and geometry.
-- `backend/fable_agent/vehicle_edit.py` runs the edit and visual review.
+- `backend/pip_agent/examples/full_vehicle.py` and `examples/vehicles/` hold the source lookup and geometry.
+- `backend/pip_agent/vehicle_edit.py` runs the edit and visual review.
 - `backend/tests/test_pip_full_vehicle.py` replays the reference, checks portable exports and includes opt-in paid trials through the web generation worker. With an OpenAI key set, run `PIP_LIVE_VEHICLE=1 pytest tests/test_pip_full_vehicle.py` from `backend/`.

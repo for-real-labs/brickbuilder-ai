@@ -9,7 +9,7 @@ import { InstructionsPage } from '../src/pages/InstructionsPage';
 import { GeneratedModelRedirect } from '../src/components/GeneratedModelRedirect';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import { LdrToMpdApiService } from '../src/services/ldrToMpdApi';
-import { NovaToBricksApiService, NovaInstructionPlanError } from '../src/services/novaToBricksApi';
+import { PipAgentApiService, NovaInstructionPlanError } from '../src/services/pipAgentApi';
 import { LDrawParser } from '../src/utils/ldrawParser';
 import type { LandingModel } from '../src/hooks/useLandingModel';
 import { readFileSync } from 'node:fs';
@@ -84,7 +84,7 @@ it('updates only changed step ranges and restores the original materials when sw
 
 it('shows step controls and part details while the 3D conversion is still pending', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   let finishConversion!: (result: Awaited<ReturnType<typeof LdrToMpdApiService.convertLdrToMpd>>) => void;
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockReturnValue(new Promise(resolve => { finishConversion = resolve; }));
   const container = document.createElement('div');
@@ -121,7 +121,7 @@ it('keeps the chimney pair together and limits assembly metadata to its own step
 
 it('shows assemble-first guidance and both chimney pieces only on their grouped step', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed', ldr_content: 'flat preview' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(chimneyInstructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const container = document.createElement('div'); document.body.append(container);
@@ -209,7 +209,7 @@ it('picks current-step pieces but keeps occlusion from earlier pieces', () => {
 it('does not show a notification bell in the guest instructions header', async () => {
   authState.configured = true;
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'nova', endpoint: 'novaToBricks', status: 'completed', name: 'Garden cottage', prompt: 'cottage', ldr_content: 'flat preview' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div'); document.body.appendChild(container);
   const root = createRoot(container);
@@ -225,7 +225,7 @@ it('does not show a notification bell in the guest instructions header', async (
 
 it('loads Nova construction steps into the existing viewer and supports Previous/Next without playback', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'nova', endpoint: 'novaToBricks', status: 'completed', name: 'Garden cottage', prompt: 'cottage', ldr_content: 'flat preview' } as never);
-  const get = vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  const get = vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   const pack = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const styles = document.createElement('style');
   styles.textContent = readFileSync('src/pages/InstructionsViewer.css', 'utf8');
@@ -264,7 +264,7 @@ it('does not count embedded part geometry as extra building placements or steps'
 
 it('shows repair guidance when connected instruction planning fails', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ endpoint: 'novaToBricks', status: 'completed' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
+  vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
   const container = document.createElement('div'); document.body.appendChild(container);
   const root = createRoot(container);
   try {
@@ -286,7 +286,7 @@ const landingModel = (id: string): LandingModel => ({
 
 it('loads a linked instruction step and keeps standalone step links working', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -300,7 +300,7 @@ it('loads a linked instruction step and keeps standalone step links working', as
 
 it('resumes saved instructions per model and gives linked steps precedence', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => landingModel(id).generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(chimneyInstructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const container = document.createElement('div');
   document.body.append(container);
@@ -368,7 +368,7 @@ it('resumes a locally opened model without mixing progress across model contents
 
 it('lets an embedded instruction load recover without leaving the dialogue', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  const load = vi.spyOn(NovaToBricksApiService, 'instructions').mockRejectedValueOnce(new NovaInstructionPlanError()).mockResolvedValueOnce(instructions);
+  const load = vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValueOnce(new NovaInstructionPlanError()).mockResolvedValueOnce(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const container = document.createElement('div'); document.body.append(container);
@@ -385,7 +385,7 @@ it('lets an embedded instruction load recover without leaving the dialogue', asy
 it('keeps the instructions visible and allows retrying a stalled request', async () => {
   vi.useFakeTimers();
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  const load = vi.spyOn(NovaToBricksApiService, 'instructions')
+  const load = vi.spyOn(PipAgentApiService, 'instructions')
     .mockReturnValueOnce(new Promise(() => {}))
     .mockResolvedValueOnce(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
@@ -412,7 +412,7 @@ it('keeps the instructions visible and allows retrying a stalled request', async
 it('ignores instruction results from a model that has been replaced', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockImplementation(async id => landingModel(id).generation);
   let resolveOld!: (value: string) => void;
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockImplementation(id => id === 'old' ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve(instructions));
+  vi.spyOn(PipAgentApiService, 'instructions').mockImplementation(id => id === 'old' ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve(instructions));
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const container = document.createElement('div'); document.body.append(container);
@@ -431,7 +431,7 @@ it('ignores instruction results from a model that has been replaced', async () =
 
 it('opens instructions from the landing footer and preserves steps, colors and dialogue when toggling views', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  const get = vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  const get = vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -482,7 +482,7 @@ it('opens instructions from the landing footer and preserves steps, colors and d
 
 it('shows desktop and mobile 3D controls and closes the help before closing expanded instructions', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div');
   document.body.append(container);
@@ -541,7 +541,7 @@ it('shows desktop and mobile 3D controls and closes the help before closing expa
 
 it('uses left and right arrows only while landing instructions are visible and focus is outside inputs', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -579,7 +579,7 @@ it('uses left and right arrows only while landing instructions are visible and f
 
 it.each([[2, 2], [999, 1]])('opens landing instructions directly from step %s and displays step %s', async (linkedStep, expectedStep) => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue(landingModel('nova').generation);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(instructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(instructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: instructions } as never);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -596,7 +596,7 @@ it.each([[2, 2], [999, 1]])('opens landing instructions directly from step %s an
 
 it('shows the step and part count in the mobile heading and keeps both parts controls below navigation', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(chimneyInstructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const container = document.createElement('div');
@@ -635,7 +635,7 @@ it('shows the step and part count in the mobile heading and keeps both parts con
 
 it('toggles mobile step parts while keeping the complete list and step navigation available', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(chimneyInstructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const container = document.createElement('div');
@@ -682,7 +682,7 @@ it('toggles mobile step parts while keeping the complete list and step navigatio
 
 it('opens the complete parts list from embedded instructions and returns to the same step', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ generation_id: 'chimney', endpoint: 'novaToBricks', status: 'completed' } as never);
-  vi.spyOn(NovaToBricksApiService, 'instructions').mockResolvedValue(chimneyInstructions);
+  vi.spyOn(PipAgentApiService, 'instructions').mockResolvedValue(chimneyInstructions);
   vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const { InstructionsViewer } = await import('../src/pages/InstructionsPage');
   const posthog = (await import('posthog-js')).default;
@@ -735,7 +735,7 @@ it('reads the selected draft steps for a kit instruction link', async () => {
   vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
     ...landingModel('draft').generation, status: 'failed', is_unverified_draft: true, ldr_content: chimneyInstructions,
   });
-  const published = vi.spyOn(NovaToBricksApiService, 'instructions');
+  const published = vi.spyOn(PipAgentApiService, 'instructions');
   const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: chimneyInstructions } as never);
   const container = document.createElement('div');
   document.body.append(container);

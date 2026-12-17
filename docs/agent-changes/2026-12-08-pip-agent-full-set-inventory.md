@@ -20,4 +20,4 @@ The full-inventory group cost $0.3227185 including retries, reviews and cache di
 
 One local admission received HTTP 429 before it created a generation. The test account received two temporary slots to complete the comparison, then its normal local setting was restored. The skipped admission incurred zero model cost. The regression suite passed 367 tests and skipped three unrelated opt-in billed generations. Verification used digital models and local services. Physical builds and production behavior remain unverified.
 
-See the [set prompt](../../backend/src/requests/fableToBricks.py) and the [chassis planner](../../backend/fable_agent/set_vehicle.py).
+See the [set prompt](../../backend/src/requests/pipToBricks.py) and the [chassis planner](../../backend/pip_agent/set_vehicle.py).
