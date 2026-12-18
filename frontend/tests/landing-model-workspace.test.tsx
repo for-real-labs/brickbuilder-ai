@@ -1983,3 +1983,14 @@ it.each([true, false])('shows the same review status to the requester and shared
     edit.mockRestore();
   }
 });
+
+it('shows a tipping warning only on the flagged model revision', async () => {
+  const show = (id: string, content: string) => act(async () => root.render(
+    <LandingModelWorkspace model={{ generation: { ...generation(id, 'pipModelCall'), ldr_content: content }, content: 'packed model' }} busy={false}>{null}</LandingModelWorkspace>
+  ));
+  const warning = 'It was detected that this model may not stand on its own.';
+  await show('tilted', '0 FILE model.ldr\r\n0 !BRICKBUILDER TIPPING_RISK\r\n0 STEP');
+  expect(container.textContent).toContain(warning);
+  await show('stable', '0 FILE other.ldr\n0 STEP');
+  expect(container.textContent).not.toContain(warning);
+});

@@ -1553,3 +1553,19 @@ def test_vehicle_review_uses_one_call_and_keeps_the_original_when_angles_fail(tm
     else:
         assert_vehicle_review(review)
         assert [c["views"] for c in renderer.calls if c["elevation"] == 0] == [["front", "right", "top"]]
+
+
+@pytest.mark.parametrize("braced", [False, True])
+def test_pip_publishes_tipping_risk_without_blocking_delivery(tmp_path, braced):
+    code = "place('3005', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 3, 0)"
+    if braced:
+        code += "\nplace('3005', 'Red', 3, 0, 0)"
+    result, _, _, _ = run(tmp_path, [
+        reply(tool_use("build", code=code, notes="Overhang.")),
+        reply(tool_use("finish", title="Overhang", summary="A display.")),
+    ], options=Options(method="lean-v2", pip_recovery=True, examples=False, jev_key=""))
+    assert result.status == "published"
+    published = tmp_path / "run" / result.published["path"]
+    report = json.loads((published / "report.json").read_text())
+    assert report["ok"] and report["gravity"]["simulated_seconds"] == 5
+    assert ("0 !BRICKBUILDER TIPPING_RISK" in (published / "model.ldr").read_text()) == (not braced)

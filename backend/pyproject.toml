@@ -44,6 +44,8 @@ dependencies = [
     "playwright>=1.65.2",
     "pycountry>=26.2.16",
     "zxing-cpp>=3.2.0.post1",
+    "mujoco-core==4.2.0 ; python_full_version >= '3.11'",
+    "mujoco==3.3.7 ; python_full_version < '3.11'",
 ]
 
 [project.scripts]

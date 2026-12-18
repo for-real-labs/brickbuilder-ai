@@ -17,6 +17,7 @@ from .connectors import ConnectorLibrary
 from .detail_seating import draft_script
 from .detail_support import support_hints
 from .draft_repair import DraftRepair
+from .gravity import check_publication
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
@@ -746,6 +747,8 @@ class Toolbox:
             report["vehicle_instructions_replayed"] = True
             model = model.replace("0 !LDRAW_ORG Unofficial_Model", "0 !LDRAW_ORG Unofficial_Model\r\n"
                                   "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED", 1)
+        if session.meta["settings"].get("pip_recovery"):
+            model = check_publication(model, self._build.placements, self._shapes, self._palette, report)
         (target / MODEL_FILE).write_text(model, encoding="utf-8")
         (target / "build.py").write_text(session.script if script is None else script, encoding="utf-8")
         (target / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")

@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-18 | Pip agent | [Warn when a finished model may tip](2026-12-18-pip-agent-freestanding-warning.md) |
 | 2026-12-18 | Pip agent | [Check balance and Technic joints and highlight repairs](2026-12-18-pip-agent-balance-and-repairs.md) |
 | 2026-12-18 | Pip agent | [Review vehicle outlines from four angles](2026-12-18-pip-agent-vehicle-review.md) |
 | 2026-12-18 | Pip agent | [Use BrickBuilder’s own LDraw checks](2026-12-18-pip-agent-native-checks.md) |

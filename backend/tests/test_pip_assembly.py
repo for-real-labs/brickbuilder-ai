@@ -931,7 +931,7 @@ def test_balance_uses_part_mass_and_the_actual_support_polygon(tmp_path):
 
 def test_gravity_preview_keeps_parts_on_one_body_and_places_the_floor(tmp_path):
     from xml.etree import ElementTree as ET
-    from scripts.pip_gravity import rigid_model
+    from pip_agent.gravity import rigid_model
 
     world = World(tmp_path)
     rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), QUARTER)]
@@ -942,9 +942,8 @@ def test_gravity_preview_keeps_parts_on_one_body_and_places_the_floor(tmp_path):
     assert float(body.get("pos").split()[2]) == pytest.approx(24 * 0.0004)
 
 
-def test_optional_gravity_preview_distinguishes_an_overhang_from_a_braced_model(tmp_path):
-    pytest.importorskip("mujoco")
-    from scripts.pip_gravity import rigid_model, simulate
+def test_gravity_preview_distinguishes_an_overhang_from_a_braced_model(tmp_path):
+    from pip_agent.gravity import rigid_model, simulate
 
     world = World(tmp_path)
     rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), IDENTITY)]

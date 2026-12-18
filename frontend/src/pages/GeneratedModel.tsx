@@ -1,3 +1,4 @@
+import { FreestandingNotice } from '../components/FreestandingNotice';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { GenerationTitle } from '../components/GenerationTitle';
 import { GenerationDuration } from '../components/GenerationDuration';
@@ -1973,6 +1974,7 @@ export default function GeneratedModel() {
               refreshNotifications();
             }}
           />
+          <FreestandingNotice content={ldrContent} />
           {pendingGeneration?.generation_id === currentGenerationId && pendingGeneration.status === 'completed' && (
             <GenerationDuration seconds={pendingGeneration.generation_duration_seconds} />
           )}
