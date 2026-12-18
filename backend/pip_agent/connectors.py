@@ -37,11 +37,22 @@ class ConnectorLibrary:
     def __init__(self, library):
         self.parts = library
 
-    def seat_description(self, part):
+    def seat_description(self, part, *, placement=None):
         try:
             ports = self.parts.ports(part)
         except (LDrawError, OSError):
             return ""
+        if placement is not None and ports:
+            rotation = np.reshape(placement.matrix, (3, 3))
+
+            def coordinates(vector):
+                return tuple(round(float(x), 4) for x in vector)
+
+            details = [
+                f"{p.kind} at {coordinates(rotation @ p.position + placement.position)}, "
+                f"axis {coordinates(rotation @ p.axis)}" for p in ports[:8]
+            ]
+            return f"{part} connector locations (model LDU): " + "; ".join(details)
         details = [f"{p.kind} at {p.position}, axis {p.axis}" for p in ports[:8]]
         return f"{part} connector locations (part-local LDU): " + "; ".join(details) if details else ""
 

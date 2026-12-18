@@ -20,7 +20,9 @@ def test_upload_preserves_input_identity_and_queues_voxel_conversion(monkeypatch
     monkeypatch.setattr(module, 'start_generation_task', schedule)
     monkeypatch.setattr(module, 'handle_auth_and_tracking', lambda **_: {
         'user_email': 'guest', 'is_anonymous': True, 'is_developer': False})
-    file = UploadFile(filename=f'castle.{format}', file=io.BytesIO(b'geometry'))
+    import trimesh
+    content = trimesh.creation.box().export(file_type="glb") if format == "glb" else b"geometry"
+    file = UploadFile(filename=f'castle.{format}', file=io.BytesIO(content))
     response = asyncio.run(module.glb_to_bricks(file, 'trimesh', 30, {'user_id': 'guest'}, f'/{format}-to-lego', format))
     try:
         assert response.generation_id == 'mesh-id'
@@ -29,13 +31,16 @@ def test_upload_preserves_input_identity_and_queues_voxel_conversion(monkeypatch
         assert saved['entry_page'] == f'/{format}-to-lego'
         assert saved['endpoint'] == f'{format}ToBricks'
         assert scheduled[0][1]['detail_level'] == 30
-        assert Path(scheduled[0][1]['glb_path']).read_bytes() == b'geometry'
+        assert Path(scheduled[0][1]['glb_path']).read_bytes() == content
     finally:
         Path(scheduled[0][1]['glb_path']).unlink()
 
 
 @pytest.mark.parametrize('filename, content, detail, format, code', [
     ('castle.glb', b'model', 40, 'obj', 400),
+    ('castle.glb', b'{"asset":{"version":"2.0"}}', 40, 'glb', 400),
+    ('castle.glb', b'glTF' + bytes([2, 0, 0, 0, 72, 0, 0, 0]), 40, 'glb', 400),
+    ('castle.glb', b'glTF' + bytes([1, 0, 0, 0, 12, 0, 0, 0]), 40, 'glb', 400),
     ('castle.obj', b'', 40, 'obj', 400),
     ('castle.obj', b'model', float('nan'), 'obj', 400),
     ('castle.glb', b'model', float('inf'), 'glb', 400),

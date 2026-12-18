@@ -139,3 +139,38 @@ def test_recovery_preserves_live_worker_despite_stale_database_heartbeat(storage
         assert read(storage, job)["status"] == "failed"
 
     asyncio.run(run())
+
+
+def test_shutdown_waits_for_publication_and_isolates_cancelled_jobs(monkeypatch):
+    from src.utils import generation_tasks
+
+    async def exercise():
+        published = asyncio.Event()
+        job = asyncio.create_task(published.wait())
+        cancelled = asyncio.create_task(asyncio.sleep(60))
+        monkeypatch.setattr(generation_tasks, "_tasks", {"build": job, "cancel": cancelled})
+        shutdown = asyncio.create_task(generation_tasks.drain_generation_tasks())
+        await asyncio.sleep(0)
+        cancelled.cancel()
+        await asyncio.sleep(0)
+        assert not shutdown.done()
+        published.set()
+        await asyncio.wait_for(shutdown, timeout=1)
+        assert job.result() and cancelled.cancelled()
+        await generation_tasks.drain_generation_tasks()
+
+    asyncio.run(exercise())
+
+
+def test_shutdown_deadline_does_not_cancel_or_mark_jobs_failed(monkeypatch, caplog):
+    from src.utils import generation_tasks
+
+    async def exercise():
+        job = asyncio.create_task(asyncio.sleep(60))
+        monkeypatch.setattr(generation_tasks, "_tasks", {"build": job})
+        await generation_tasks.drain_generation_tasks(timeout=0)
+        assert not job.done() and "1 unfinished generations" in caplog.text
+        job.cancel()
+        await asyncio.gather(job, return_exceptions=True)
+
+    asyncio.run(exercise())

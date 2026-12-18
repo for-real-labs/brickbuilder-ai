@@ -4,6 +4,7 @@
   },
   "deploy": {
     "healthcheckPath": "/",
-    "healthcheckTimeout": 300
+    "healthcheckTimeout": 300,
+    "drainingSeconds": 2820
   }
 }

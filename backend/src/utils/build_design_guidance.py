@@ -1,5 +1,15 @@
 """BrickBuilder product defaults shared by model-building entry points."""
 
+import re
+
+TECHNIC_SUSPENSION = (
+    "For a working Technic suspension, first build one wheel station attached to a braced "
+    "frame segment. Check pin axes, beam holes, the hub and both shock mounting eyes. "
+    "Keep the shock body clear of the arms and every beam above the tire contact plane. "
+    "Fix overlaps and unattached parts in this corner before mirroring it. Recheck all "
+    "four corners and steering clearance on the assembled chassis."
+)
+
 BUILD_DESIGN_GUIDANCE = (
     "Create a three-dimensional LEGO model by default, with real depth, volume, "
     "and recognizable geometry when viewed from the front, sides, and back. "
@@ -17,5 +27,9 @@ BUILD_DESIGN_GUIDANCE = (
 
 def guided_build_prompt(prompt: str | None) -> str:
     """Keep the user's request intact while supplying the app's design default."""
-    return (BUILD_DESIGN_GUIDANCE + "\n\nUser request:\n"
+    guidance = BUILD_DESIGN_GUIDANCE
+    if (re.search(r"\btechnic\b", prompt or "", re.I)
+            and re.search(r"\b(?:suspension|wishbones?|shock absorbers?)\b", prompt or "", re.I)):
+        guidance += "\n\n" + TECHNIC_SUSPENSION
+    return (guidance + "\n\nUser request:\n"
             + (prompt or "Create a model from the reference image."))

@@ -11,6 +11,20 @@ ACTIVE_STATUSES = ("queued", "started", "processing", "ldr_processing", "resizin
 _tasks: dict[str, asyncio.Task] = {}
 
 
+# Allow one full Pip hard stop plus a minute for uploads. Railway grants
+# another minute for the remaining lifespan cleanup in backend/railway.json.
+DRAIN_SECONDS = 46 * 60
+
+
+async def drain_generation_tasks(timeout: float = DRAIN_SECONDS) -> None:
+    """After HTTP shutdown, keep workers and their heartbeats alive through publication."""
+    active = {task for task in _tasks.values() if not task.done()}
+    if active:
+        _, pending = await asyncio.wait(active, timeout=timeout)
+        if pending:
+            logger.warning("Shutdown deadline reached with %d unfinished generations", len(pending))
+
+
 def has_active_generation_task(generation_id: str) -> bool:
     task = _tasks.get(generation_id)
     return task is not None and not task.done()

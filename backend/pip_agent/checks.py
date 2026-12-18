@@ -493,7 +493,7 @@ class ModelChecker:
             more = f" and {len(group) - 3} more" if len(group) > 3 else ""
             report.errors.append(Issue(
                 "floating", f"{len(group)} part(s) are not attached to anything that reaches the ground: "
-                            f"{sample}{more}. A stud must enter the part above or below it.", tuple(group[:MAX_LISTED])))
+                            f"{sample}{more}. Seat a compatible connector or join the group with studs.", tuple(group[:MAX_LISTED])))
         if len(floating) > MAX_LISTED:
             rest = sum(len(g) for g in floating[MAX_LISTED:])
             report.errors.append(Issue("floating", f"{len(floating) - MAX_LISTED} more unattached groups "
@@ -504,6 +504,6 @@ class ModelChecker:
                                for g in grounded[1:4])
             report.warnings.append(Issue(
                 "separate", f"The model is {len(grounded)} separate free-standing assemblies; the main one has "
-                            f"{len(grounded[0])} parts. Others: {sample}. Join them with a shared base or "
-                            "overlapping plates unless they are meant to be separate.",
+                            f"{len(grounded[0])} parts. Others: {sample}. Join them with compatible connectors or "
+                            "a shared base unless they are meant to be separate.",
                             tuple(group[0] for group in grounded[1:4])))

@@ -183,6 +183,8 @@ def test_upload_route_preserves_daily_limit_and_cleans_upload(monkeypatch, tmp_p
     from src.requests import glbToBricks as module
     import tempfile
 
+    import trimesh
+    contents = trimesh.creation.box().export(file_type="glb")
     mkstemp = tempfile.mkstemp
     monkeypatch.setattr(module.tempfile, 'mkstemp', lambda **kwargs: mkstemp(dir=tmp_path, **kwargs))
     monkeypatch.setattr(module, 'handle_auth_and_tracking', lambda **_: {
@@ -192,7 +194,7 @@ def test_upload_route_preserves_daily_limit_and_cleans_upload(monkeypatch, tmp_p
     start = Mock()
     monkeypatch.setattr(module, 'start_generation_task', start)
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(module.glb_to_bricks(file=UploadFile(filename='cube.glb', file=BytesIO(b'glb')), voxelizer='trimesh', detail_level=40, auth_info={'user_id': 'owner'}))
+        asyncio.run(module.glb_to_bricks(file=UploadFile(filename='cube.glb', file=BytesIO(contents)), voxelizer='trimesh', detail_level=40, auth_info={'user_id': 'owner'}))
     assert exc.value is limit
     start.assert_not_called()
     assert not list(tmp_path.iterdir())
