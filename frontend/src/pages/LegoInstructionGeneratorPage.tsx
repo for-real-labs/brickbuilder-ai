@@ -37,7 +37,7 @@ function InstructionUpload() {
   const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
-  const [allowApproximate, setAllowApproximate] = useState(false);
+  const [allowApproximate, setAllowApproximate] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -49,7 +49,7 @@ function InstructionUpload() {
     try {
       validateLdrawFile(chosen);
       setFile(chosen);
-      setAllowApproximate(false);
+      setAllowApproximate(null);
       requestId.current = crypto.randomUUID();
       setError('');
       capture('instruction_generator_file_selected', { source, input_format: chosen.name.split('.').pop()?.toLowerCase() });
@@ -72,7 +72,7 @@ function InstructionUpload() {
       openGenerationCreditOffer();
       return;
     }
-    if (!file) return;
+    if (!file || allowApproximate === null) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -109,19 +109,24 @@ function InstructionUpload() {
       <span className="max-w-full break-words font-semibold">{file?.name || 'Choose a file or drop it here'}</span>
       <span className="text-xs text-slate-600">{file ? 'Choose another file' : '.io, .ldr or .mpd · Up to 16 MB'}</span>
     </button>
-    {file && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-800">
-      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-red-600" checked={allowApproximate} disabled={busy}
-        onChange={event => {
-          setAllowApproximate(event.target.checked);
-          capture('instruction_generator_generate_anyway_toggled', { enabled: event.target.checked });
-        }} />
-      <span><strong>Generate anyway if Pip can’t verify every connection</strong>
-        <span className="mt-1 block text-slate-600">Pip may suggest an approximate build order. Review the steps before printing.</span>
-      </span>
-    </label>}
+    {file && <fieldset className="mt-4 space-y-2 text-sm text-slate-800" disabled={busy}>
+      <legend className="font-semibold">If Pip can’t verify every connection</legend>
+      {[true, false].map(allow => <label key={String(allow)} className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3">
+        <input type="radio" name="verification" value={String(allow)} className="mt-0.5 h-5 w-5 shrink-0 accent-red-600"
+          checked={allowApproximate === allow} onChange={() => {
+            setAllowApproximate(allow);
+            capture('instruction_generator_generate_anyway_toggled', { enabled: allow });
+          }} />
+        <span><strong>{allow ? 'Generate anyway' : 'Stop and show the issue'}</strong>
+          <span className="mt-1 block text-slate-600">{allow
+            ? 'Get suggested steps for uncertain connections, common with Technic gears and chains. Review before building.'
+            : 'Only generate instructions if all checks pass.'}</span>
+        </span>
+      </label>)}
+    </fieldset>}
     {authLoading || (user && featureAccess === 'loading') ? <button className={primary} disabled>Checking subscription…</button>
       : user && featureAccess === 'unavailable' ? <button className={primary} onClick={() => { capture('instruction_generator_billing_retry'); void retryAccess(); }}>Retry subscription check</button>
-      : <button type="button" className={primary} onClick={submit} disabled={busy || (subscribed && availableCredits >= 20 && !file)}>{busy ? 'Starting generation…' : 'Generate instructions · 20 credits'}</button>}
+      : <button type="button" className={primary} onClick={submit} disabled={busy || (subscribed && availableCredits >= 20 && (!file || allowApproximate === null))}>{busy ? 'Starting generation…' : 'Generate instructions · 20 credits'}</button>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
   </section>;
 }

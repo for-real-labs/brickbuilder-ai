@@ -143,7 +143,9 @@ class Workbench:
         # Whether the publication rules apply is fixed when the session starts, like repair.
         connectors = ConnectorLibrary(library.root, cache) if settings.get("assembly_rules") else None
         pip_checks = bool(settings.get("pip_recovery"))
-        assembly = (AssemblyReview(library, shapes, ConnectorReview(connectors, articulated_steering=pip_checks),
+        assembly = (AssemblyReview(library, shapes, ConnectorReview(
+                                       connectors, articulated_steering=pip_checks,
+                                       rounded_rotations=bool(settings.get("instruction_upload"))),
                                    vehicle=settings.get("vehicle"), retry_order=pip_checks,
                                    clearance=SurfaceClearance(library, connectors) if pip_checks else None)
                     if connectors else None)
