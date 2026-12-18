@@ -23,7 +23,7 @@ def archive(files):
 
 
 @pytest.mark.parametrize('filename', ['brick.ldr', 'brick.LDR', 'brick.mpd'])
-def test_plain_geometry_becomes_nova_ready_mpd(filename):
+def test_plain_geometry_becomes_build_ready_mpd(filename):
     assert normalize_ldraw_upload(filename, ('\ufeff0 Author: Original creator\r\n' + BRICK).encode()).startswith('0 FILE model.ldr\n0 Author: Original creator\n')
 
 

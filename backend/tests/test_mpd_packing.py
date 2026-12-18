@@ -3,7 +3,7 @@ import pytest
 from src.utils.pack_ldraw_model import LDrawPacker
 
 
-def test_nova_hierarchy_and_forward_references_keep_root_and_dependencies(tmp_path):
+def test_mpd_hierarchy_and_forward_references_keep_root_and_dependencies(tmp_path):
     library = tmp_path / 'library'
     (library / 'parts').mkdir(parents=True)
     (library / 'LDConfig.ldr').write_text('0 LDraw colors\n')
