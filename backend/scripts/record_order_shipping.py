@@ -30,7 +30,7 @@ def record_observations(observations, project_ref):
         AS updates(order_id bigint, supplier_order_id text, status text, tracking_url text, observed_at timestamptz)
     """
     result = subprocess.run(
-        ['supabase', 'db', 'query', '--project-ref', project_ref, '--output', 'json', query],
+        ['supabase', 'db', 'query', '--linked', '--project-ref', project_ref, '--output', 'json', query],
         capture_output=True, text=True, timeout=90, check=True,
     )
     return json.loads(result.stdout)['rows'][0]['results']

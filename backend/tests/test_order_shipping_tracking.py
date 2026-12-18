@@ -84,7 +84,7 @@ def test_script_passes_only_shipping_fields_as_data(monkeypatch):
     from scripts import record_order_shipping
 
     def fake_run(command, **kwargs):
-        assert command[:7] == ['supabase', 'db', 'query', '--project-ref', 's' * 20, '--output', 'json']
+        assert command[:8] == ['supabase', 'db', 'query', '--linked', '--project-ref', 's' * 20, '--output', 'json']
         assert kwargs['check']
         query = command[-1]
         assert 'public.record_brickwith_shipping(' in query
