@@ -40,7 +40,12 @@ export function SEO({
     "creator": {
       "@type": "Organization",
       "name": "BrickBuilder AI",
-      "url": "https://brickbuilder.ai"
+      "url": "https://brickbuilder.ai",
+      "sameAs": [
+        "https://www.instagram.com/trybrickbuilder/",
+        "https://www.youtube.com/@trybrickbuilder",
+        "https://www.tiktok.com/@trybrickbuilder/"
+      ]
     },
     "featureList": [
         "AI-powered LEGO brick conversion",

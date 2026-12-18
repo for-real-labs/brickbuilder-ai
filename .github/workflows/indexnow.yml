@@ -1,0 +1,35 @@
+name: Notify IndexNow of public page changes
+on:
+  schedule:
+    - cron: '19 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: production-indexnow
+
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'for-real-labs/brickbuilder-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.indexnow.json
+          key: indexnow-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: indexnow-v1-
+      - run: node scripts/indexnow.mjs --submit

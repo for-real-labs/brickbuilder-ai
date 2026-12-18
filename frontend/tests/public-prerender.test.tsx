@@ -16,6 +16,17 @@ const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const sitemap = new JSDOM(readFileSync('public/sitemap.xml', 'utf8'), { contentType: 'text/xml' }).window.document;
 
 describe('public page indexing', () => {
+  it('identifies the same social profiles in the homepage markup and visible links', () => {
+    const home = new JSDOM(renderPublicDocument(shell, '/')).window.document;
+    const profiles = Array.from(home.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Social links"] a'))
+      .filter(link => link.hostname !== 'github.com').map(link => link.href);
+    expect(profiles).toHaveLength(3);
+    for (const doc of [home, new JSDOM(shell).window.document]) {
+      const data = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!);
+      expect(data.creator.sameAs).toEqual(profiles);
+    }
+  });
+
   it.each(['build-lego-with-chatgpt', 'build-lego-with-claude'])('sets the connector guide tab title to %s', (slug) => {
     const document = new JSDOM(renderPublicDocument(shell, `/blog/${slug}`)).window.document;
     expect(document.title).toBe(slug);
