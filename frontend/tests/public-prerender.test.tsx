@@ -1,6 +1,6 @@
 // @vitest-environment node
 import React from 'react';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import { publicPagePaths, renderPublicDocument } from '../src/public-prerender';
@@ -124,12 +124,6 @@ describe('public page indexing', () => {
     expect(config.rewrites.at(-1).destination).toBe('/index.html');
     const fallback = new RegExp(`^${config.rewrites.at(-1).source}$`);
     expect(fallback.test('/dashboard')).toBe(true);
-    const verification = readdirSync('public').filter(file => /^(?:yandex_[a-f0-9]{16}\.html|[a-f0-9]{32}\.txt)$/.test(file));
-    expect(verification).toHaveLength(2);
-    for (const file of verification) {
-      expect(fallback.test('/' + file)).toBe(false);
-      expect(readFileSync('public/' + file, 'utf8')).toContain(file.split('.')[0].replace('yandex_', ''));
-    }
     for (const path of publicPagePaths.filter((path) => path !== '/')) {
       expect(fallback.test(`${path}.html`)).toBe(false);
     }

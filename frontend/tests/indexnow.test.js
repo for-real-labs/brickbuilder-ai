@@ -31,6 +31,8 @@ it('submits only changed, added and removed URLs with the deployed public key', 
   const { host, key, urlList } = JSON.parse(options.body);
   expect(host).toBe('brickbuilder.ai');
   expect(readFileSync(`public/${key}.txt`, 'utf8').trim()).toBe(key);
+  const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  expect('/' + key + '.txt').not.toMatch(new RegExp(`^${config.rewrites.at(-1).source}$`));
   expect(urlList.sort()).toEqual(['blog', 'new', 'old'].map(path => home + path));
   await expect(notify({}, previous, async () => ({ status: 429 }))).rejects.toThrow('429');
 });
