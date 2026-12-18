@@ -1,6 +1,6 @@
 // @vitest-environment node
 import React from 'react';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import { publicPagePaths, renderPublicDocument } from '../src/public-prerender';
@@ -23,6 +23,9 @@ describe('public page indexing', () => {
     expect(profiles).toHaveLength(3);
     for (const doc of [home, new JSDOM(shell).window.document]) {
       const data = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!);
+      expect(data.offers).toBeUndefined();
+      expect(data.aggregateRating).toBeUndefined();
+      expect(doc.querySelectorAll('script[type="application/ld+json"]')).toHaveLength(1);
       expect(data.creator.sameAs).toEqual(profiles);
     }
   });
@@ -30,6 +33,10 @@ describe('public page indexing', () => {
   it.each(['build-lego-with-chatgpt', 'build-lego-with-claude'])('sets the connector guide tab title to %s', (slug) => {
     const document = new JSDOM(renderPublicDocument(shell, `/blog/${slug}`)).window.document;
     expect(document.title).toBe(slug);
+    const article = JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!);
+    expect(article.url).toBe(`https://brickbuilder.ai/blog/${slug}`);
+    expect(article.publisher['@id']).toBe('https://brickbuilder.ai/#organization');
+    expect(article.isPartOf.url).toBe('https://brickbuilder.ai/blog');
   });
   it.each(['app shell', ...publicPagePaths])('loads Google Tag Manager once in the head for %s', (path) => {
     const html = path === 'app shell' ? shell : renderPublicDocument(shell, path);
@@ -117,6 +124,12 @@ describe('public page indexing', () => {
     expect(config.rewrites.at(-1).destination).toBe('/index.html');
     const fallback = new RegExp(`^${config.rewrites.at(-1).source}$`);
     expect(fallback.test('/dashboard')).toBe(true);
+    const verification = readdirSync('public').filter(file => /^(?:yandex_[a-f0-9]{16}\.html|[a-f0-9]{32}\.txt)$/.test(file));
+    expect(verification).toHaveLength(2);
+    for (const file of verification) {
+      expect(fallback.test('/' + file)).toBe(false);
+      expect(readFileSync('public/' + file, 'utf8')).toContain(file.split('.')[0].replace('yandex_', ''));
+    }
     for (const path of publicPagePaths.filter((path) => path !== '/')) {
       expect(fallback.test(`${path}.html`)).toBe(false);
     }
@@ -134,6 +147,11 @@ describe('public page indexing', () => {
     const sitemapUrls = Array.from(sitemap.querySelectorAll('loc'), node => node.textContent);
     expect(guide).toMatch(/^# BrickBuilder AI\n\n> /);
     expect(links[0]).toBe('https://brickbuilder.ai/');
+    expect(links).toEqual(expect.arrayContaining([
+      'https://brickbuilder.ai/blog/build-lego-with-chatgpt',
+      'https://brickbuilder.ai/blog/build-lego-with-claude',
+      'https://brickbuilder.ai/voxel-to-lego',
+    ]));
     for (const url of links) expect(sitemapUrls).toContain(url);
   });
 
