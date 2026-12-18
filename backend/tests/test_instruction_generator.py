@@ -226,3 +226,26 @@ def test_suggested_order_installs_gears_before_wrapping_the_chain():
     plan = suggested_order(parts, {(0, 1)})
     assert plan.order == (1, 2, 0)
     assert plan.steps[-1] > plan.steps[-2]
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/32525.dat').is_file(), reason='Requires LDraw library')
+def test_strict_upload_accepts_rotation_roundoff_but_rejects_shear_and_reflection():
+    source = ('0 FILE beam.ldr\n'
+              '1 71 10 0 0 0 1 0 -1 0 0.000006 0 0 1 32525.dat\n'
+              '1 0 0 0 0 1 0 0 0 1 0 0 0 1 2780.dat')
+    content, steps = generator.plan_instructions(source, 'Beam')
+    assert 'SUGGESTED_ORDER' not in content
+    assert sum(map(len, steps)) == 2
+    assert float(next(line for line in content.splitlines() if '32525.dat' in line).split()[10]) == 6e-6
+    for distorted in (source.replace('0.000006', '0.0001'), source.replace('-1 0 0.000006', '1 0 0')):
+        with pytest.raises(ValueError, match='invalid_transform'):
+            generator.plan_instructions(distorted, 'Beam')
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/3649.dat').is_file(), reason='Requires LDraw library')
+def test_strict_upload_rejects_a_chain_pin_inside_a_gear_tooth():
+    source = ('0 FILE gear.ldr\n'
+              '1 71 0 0 0 0 0 1 0 1 0 -1 0 0 3649.dat\n'
+              '1 0 1.5 24 50 -1 0 0 0 0 -1 0 -1 0 3711.dat')
+    with pytest.raises(ValueError, match='occupies the same space'):
+        generator.plan_instructions(source, 'Gear')

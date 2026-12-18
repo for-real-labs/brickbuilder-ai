@@ -25,7 +25,7 @@ def plan_instructions(model, title, *, allow_approximate=False):
         matrix = np.reshape(part.matrix, (3, 3))
         if max(map(abs, part.position)) > 1e6 or not np.allclose(matrix.T @ matrix, np.eye(3), atol=0.01):
             raise ValueError("Use standard, unscaled LEGO parts in your model.")
-    bench = Workbench.open({"assembly_rules": True, "open_palette": True,
+    bench = Workbench.open({"assembly_rules": True, "open_palette": True, "instruction_upload": True,
                             "software_rendering": True, "max_parts": limit, "pip_recovery": supplied})
     report = bench.checker.check(build, instruction_upload=True)
     plan = report.plan

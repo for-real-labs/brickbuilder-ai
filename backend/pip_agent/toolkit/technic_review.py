@@ -7,6 +7,7 @@
 # their imports were left out; review_inspection is unchanged.
 # Modified by BrickBuilder, 2026-11-29: inspect nearby spans and reuse measured contacts.
 # Modified by BrickBuilder, 2026-12-07: distinguish flush pin tips from failed seating.
+# Modified by BrickBuilder, 2026-12-18: account for decimal rounding in uploaded rotations.
 """Conservative structural review of curated joints, required mounts and bracing."""
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from .technic import (definition, canonical, registry, managed, endpoints, fit,
 MECHANISMS = re.compile(r'\b(gear|differential|universal joint|motor|actuator|pneumatic|shock absorber|steering)\b', re.I)
 
 
-def review_inspection(inspection, *, contract=None, seating_only=False, found=None):
+def review_inspection(inspection, *, contract=None, seating_only=False, found=None, rounded_rotations=False):
     contract = contract or {}
     diagnostics = []
 
@@ -35,10 +36,15 @@ def review_inspection(inspection, *, contract=None, seating_only=False, found=No
     items = {o.index: o for o in inspection.occurrences}
     definitions = {i: definition(o.local) for i, o in items.items()}
     unknown, mechanism_parts = [], []
+    # Nested LDraw transforms accumulate rounding from several six-decimal matrices.
+    # Match the existing diagonal precision on off-diagonal entries for imports.
+    atol, rtol = (1e-5, 0) if rounded_rotations else (1e-6, 1e-5)
     for i, o in items.items():
         title = o.local.description
         matrix = np.asarray(o.occurrence.matrix.rows)
-        if not np.isfinite(matrix).all() or not np.allclose(matrix.T @ matrix, np.eye(3), atol=1e-6) or np.linalg.det(matrix) < 0:
+        if (not np.isfinite(matrix).all()
+                or not np.allclose(matrix.T @ matrix, np.eye(3), atol=atol, rtol=rtol)
+                or np.linalg.det(matrix) < 0):
             issue('technic.invalid_transform', 'Structural placements require finite proper rotations without scaling or reflection.', [i], 'error')
         if MECHANISMS.search(title):
             mechanism_parts.append(i)

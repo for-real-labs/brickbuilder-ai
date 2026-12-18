@@ -248,9 +248,10 @@ class ConnectorLibrary:
 
 
 class ConnectorReview:
-    def __init__(self, library: ConnectorLibrary, *, articulated_steering=False):
+    def __init__(self, library: ConnectorLibrary, *, articulated_steering=False, rounded_rotations=False):
         self._library = library
         self._articulated_steering = articulated_steering
+        self._rounded_rotations = rounded_rotations
 
     def review(self, placements: list[Placement]) -> ConnectorFindings:
         """Return a diagnostic on a library failure so the publication review can reject the draft."""
@@ -390,13 +391,13 @@ class ConnectorReview:
                     found.setdefault((owner, other), _station(hole, axle))
         return [(axle, other, station) for (axle, other), station in found.items()]
 
-    @staticmethod
-    def _technic(inspection, contacts) -> list[TechnicFinding]:
+    def _technic(self, inspection, contacts) -> list[TechnicFinding]:
         from .toolkit.technic_review import review_inspection
         advisory = {"technic.axial_retention", "technic.bearing_rotation", "technic.pivot_support",
                     "technic.unbraced_loop"}
         found = []
-        for item in review_inspection(inspection, found=contacts)["diagnostics"]:
+        review = review_inspection(inspection, found=contacts, rounded_rotations=self._rounded_rotations)
+        for item in review["diagnostics"]:
             error = item["severity"] == "error" and item["code"] != "technic.mechanism_scope"
             if not error and item["code"] not in advisory:
                 continue
