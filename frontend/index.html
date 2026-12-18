@@ -57,16 +57,16 @@
       "url": "https://brickbuilder.ai/",
       "applicationCategory": "DesignApplication",
       "operatingSystem": "Web Browser",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
-        "availability": "https://schema.org/InStock"
-      },
       "creator": {
         "@type": "Organization",
+        "@id": "https://brickbuilder.ai/#organization",
         "name": "BrickBuilder AI",
-        "url": "https://brickbuilder.ai"
+        "url": "https://brickbuilder.ai",
+        "sameAs": [
+          "https://www.instagram.com/trybrickbuilder/",
+          "https://www.youtube.com/@trybrickbuilder",
+          "https://www.tiktok.com/@trybrickbuilder/"
+        ]
       },
       "featureList": [
         "LEGO AI brick conversion",
@@ -82,36 +82,8 @@
       "inLanguage": "en-US"
     }
     </script>
-    
-    <!-- Additional Structured Data for Software -->
-    <script data-rh="true" type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "BrickBuilder AI",
-      "description": "Create LEGO® models from text or photos with AI. Preview models in 3D and download building instructions. Subscribe to generate your own models.",
-      "url": "https://brickbuilder.ai/",
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "Any",
-      "browserRequirements": "Modern web browser with JavaScript enabled",
-      "datePublished": "2025-10-06",
-      "publisher": {
-        "@type": "Organization",
-        "name": "BrickBuilder AI"
-      },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.8",
-        "ratingCount": "1"
-      }
-    }
-    </script>
-  </head>    <body>
+  </head>
+  <body>
       <div id="root"></div>
       <script type="module" src="/src/main.tsx"></script>
     </body>

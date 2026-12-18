@@ -290,6 +290,8 @@ def test_order_emails_link_to_landing_model_and_instructions_dialog(monkeypatch,
         if instructions:
             assert '/pets/email/nib.png' in message['html']
             assert 'https://example.com/castle.png' in message['html']
+        else:
+            assert 'href="https://example.com/castle.png">Model preview image</a>' in message['html']
         links = [urlparse(link) for link in EmailLinks(message['html']).links]
         model_links = [link for link in links if link.netloc == 'brickbuilder.ai']
         assert len(model_links) == (2 if instructions else 3)
@@ -405,7 +407,10 @@ def test_paid_cart_stores_models_and_emails_one_set_of_instruction_links(monkeyp
     monkeypatch.setattr(webhook.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
     save = AsyncMock(return_value=95)
     monkeypatch.setattr(webhook, 'generation_storage', SimpleNamespace(update_payment_status=save,
-        get_generation=AsyncMock(side_effect=[{'name': 'Frog'}, {'name': 'Castle'}])))
+        get_generation=AsyncMock(side_effect=[
+            {'name': 'Frog', 'preview_image_url': 'https://example.com/frog.png'},
+            {'name': 'Castle', 'preview_image_url': 'https://example.com/castle.png'},
+        ])))
     monkeypatch.setenv('RESEND_API_KEY', 'test-only')
     send = Mock()
     monkeypatch.setattr(webhook.resend.Emails, 'send', send)
@@ -425,3 +430,7 @@ def test_paid_cart_stores_models_and_emails_one_set_of_instruction_links(monkeyp
     purchased = [link for link in links if parse_qs(link.query).get('instructions') == ['1']]
     assert [parse_qs(link.query)['id'][0] for link in purchased] == ['first-model', 'second-model']
     assert len({link.fragment for link in purchased}) == 1
+    owner_links = EmailLinks(owner).links
+    assert 'https://example.com/frog.png' in owner_links
+    assert 'https://example.com/castle.png' in owner_links
+    assert all(link.geturl() in owner_links for link in purchased)

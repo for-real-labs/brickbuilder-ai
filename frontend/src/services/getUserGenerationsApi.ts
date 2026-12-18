@@ -19,6 +19,8 @@ const getApiUrl = () => {
 const API_BASE_URL = getApiUrl();
 
 // Types matching the backend response
+export type OrderShippingStatus = 'tracking_available' | 'shipped' | 'out_for_delivery' | 'delivered';
+
 export interface OrderInfo {
   id?: number;
   generation_id: string | null;
@@ -29,6 +31,8 @@ export interface OrderInfo {
   brickowl_wishlist_name?: string;
   fulfilled?: boolean;
   cancelled?: boolean;
+  shipping_status?: OrderShippingStatus | null;
+  tracking_url?: string | null;
   created_at?: string;
   image_url?: string;
   preview_image_url?: string | null;

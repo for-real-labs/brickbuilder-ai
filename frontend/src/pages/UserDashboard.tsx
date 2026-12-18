@@ -442,6 +442,7 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
   const previewImage = order.preview_image_url || g.preview_image_url || order.image_url
     || g.processed_image_url || g.external_image_url || g.original_image_url || g.image_url || g.thumbnail_url;
   const amountPaid = formatOrderAmount(order.amount_paid);
+  const trackingUrl = order.tracking_url;
   
   return (
     <div className="relative rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow transition-shadow">
@@ -478,8 +479,23 @@ export const OrderCard: React.FC<{g: GenerationWithOrder; onView: () => void}> =
             </div>
           </div>
 
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <OrderStatusBadge order={order} />
+            {!order.cancelled && (trackingUrl ? (
+              <a
+                href={trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => posthog.capture('dashboard_order_tracking_clicked', { shipping_status: order.shipping_status })}
+                className="relative z-10 inline-flex min-h-8 items-center gap-1 rounded text-xs font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900 focus-visible:outline focus-visible:outline-2"
+              >
+                Track package <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            ) : (
+              <p className="text-xs leading-relaxed text-slate-600">
+                Tracking link coming soon. We’ll email it to you when it’s available.
+              </p>
+            ))}
           </div>
 
           {!order.custom_minifig && <div className="mt-3 flex gap-2 flex-wrap">

@@ -21,7 +21,7 @@ from ..utils import owner_alerts, payment_failure_email, stripe_accounts
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
-from ..utils.order_email import order_email_content
+from ..utils.order_email import is_safe_preview, order_email_content
 from ..utils.purchase_email import PurchaseConfirmationError
 from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
 
@@ -381,6 +381,7 @@ async def handle_checkout_session_completed(session):
                             logger.warning("Order preview unavailable; sending confirmation without it")
                             generation = {}
                         models = []
+                        kit_previews = {}
                         for kit_id, quantity in cart_kits:
                             try:
                                 model = generation if kit_id == generation_id else (
@@ -389,6 +390,7 @@ async def handle_checkout_session_completed(session):
                             except Exception:
                                 model = {}
                             models.append((kit_id, model.get('name') or 'Custom brick model', quantity))
+                            kit_previews[kit_id] = model.get('preview_image_url')
                         content = order_email_content(order_id, generation_id, generation, metadata.get('petId'),
                             instruction_key=instruction_key, cart_kits=models)
                         
@@ -412,10 +414,20 @@ async def handle_checkout_session_completed(session):
                                 csv_url = escape(metadata['partsListCsvUrl'], quote=True)
                                 parts_note = f'<p>Fulfill using the <a href="{csv_url}">purchased parts list</a>.</p>'
                             if models:
-                                parts_note += '<ul>' + ''.join(
-                                    f'<li>{quantity} × {escape(title)} ({escape(kit_id)})</li>'
-                                    for kit_id, title, quantity in models
-                                ) + '</ul>'
+                                kit_details = []
+                                for kit_id, title, quantity in models:
+                                    kit_instructions = escape(instruction_link(kit_id, instruction_key), quote=True)
+                                    kit_preview = kit_previews[kit_id]
+                                    preview_link = (f' · <a href="{escape(kit_preview, quote=True)}">Model preview image</a>'
+                                                    if is_safe_preview(kit_preview) else '')
+                                    kit_details.append(
+                                        f'<li>{quantity} × {escape(title)} ({escape(kit_id)})'
+                                        f' · <a href="{kit_instructions}">Purchased kit instructions</a>{preview_link}</li>'
+                                    )
+                                parts_note += '<ul>' + ''.join(kit_details) + '</ul>'
+                            preview = generation.get('preview_image_url')
+                            model_preview_link = (f'<p><a href="{escape(preview, quote=True)}">Model preview image</a></p>'
+                                                  if is_safe_preview(preview) else '')
                             owner_email_html = f"""
                                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                                     <h2 style="color: #ef4444;">New Order Received!</h2>
@@ -432,6 +444,7 @@ async def handle_checkout_session_completed(session):
                                         <tr><td style="padding: 8px; font-weight: bold;">Stripe Session:</td><td style="padding: 8px;">{full_session.id}</td></tr>
                                     </table>
                                     <p style="margin-top: 16px;"><a href="{escape(model_url, quote=True)}" style="color: #ef4444;">View model in BrickBuilder</a></p>
+                                    {model_preview_link}
                                     <p><a href="{escape(instruction_link(generation_id, instruction_key), quote=True)}">Purchased instructions (no sign-in required)</a></p>
                                     <p><a href="{escape(instruction_link(generation_id, instruction_key, postcard=True), quote=True)}">Postcard preview with this order’s instruction QR code</a></p>
                                     <p style="margin-top: 16px;"><a href="https://dashboard.stripe.com/payments/{payment_intent}" style="color: #ef4444;">View in Stripe</a></p>

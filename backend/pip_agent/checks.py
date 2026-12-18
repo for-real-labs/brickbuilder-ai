@@ -308,8 +308,9 @@ class ModelChecker:
         measured = self._assembly.measure(placements) if self._assembly is not None else None
         fits = measured.fits if measured is not None else set()
         if instruction_upload and measured is not None:
-            from .upload_sequence import cross_block_joints
+            from .upload_sequence import chain_link_joints, cross_block_joints
             fits.update(cross_block_joints(placements))
+            fits.update(chain_link_joints(placements))
         self._check_overlaps(placements, boxes, cells, report, self._assembly.seated(fits) if fits else fits)
         contacts = self._check_connections(build, boxes, cells, report, fits, measured.connectors if measured else None)
         if instruction_upload:

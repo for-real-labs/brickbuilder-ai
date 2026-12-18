@@ -17,6 +17,19 @@ Use the homepage for text-to-LEGO, AI LEGO design, or custom LEGO model generati
 - [AI LDraw and BrickLink Studio editor](https://brickbuilder.ai/use-ai-to-edit-ldraw): Upload an existing Studio .io, LDraw .ldr, or .mpd model and describe the changes you want.
 - [LEGO instruction generator](https://brickbuilder.ai/lego-instruction-generator): Generate step-by-step building instructions from an existing Studio .io, LDraw .ldr, or .mpd model.
 
+## Build from an AI assistant
+
+- [Build LEGO with ChatGPT](https://brickbuilder.ai/blog/build-lego-with-chatgpt): Connect BrickBuilder AI to ChatGPT, design a small lighthouse, and open its parts list.
+- [Build LEGO with Claude](https://brickbuilder.ai/blog/build-lego-with-claude): Set up the BrickBuilder MCP connector in Claude, revise a model, and inspect its instructions.
+
+## 3D files and voxels
+
+- [Image to 3D](https://brickbuilder.ai/image-to-3d): Generate a 3D model from an image. For a brick model, use the image to LEGO converter instead.
+- [Voxel editor](https://brickbuilder.ai/voxel): Edit a voxel model in the browser.
+- [Voxel to LEGO](https://brickbuilder.ai/voxel-to-lego): Convert a voxel model into a brick build.
+
 ## Optional
+
+- [BrickBuilder AI blog](https://brickbuilder.ai/blog): Browse tutorials and examples of AI-assisted brick building.
 
 - [Using AI to design LEGO models](https://brickbuilder.ai/blog/using-ai-to-design-lego-in-2026): A guide to AI-assisted brick design, from choosing a starting point to preparing a physical build.
