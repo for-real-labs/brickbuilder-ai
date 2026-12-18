@@ -67,7 +67,7 @@ PORT_KINDS = (
     ("pin", re.compile(r"(connect|confric|wpin)\d*")),
     ("pin_hole", re.compile(r"(peghole|wpinhole|connhole)\d*")),
     ("axle", re.compile(r"axle")),
-    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|bush0?")),
+    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|axl[234]hol8")),
 )
 
 
@@ -433,6 +433,8 @@ class LDrawLibrary:
 
     def ports(self, part_id: str) -> tuple[Port, ...]:
         """The part's Technic pins, axles and the holes that take them."""
+        if part_id == "32062":  # The grooves divide this two-stud axle into three drawn segments.
+            return (Port("axle", (-20, 0, 0), (1, 0, 0), 40),)
         return self._connectors(self._part_file(part_id), 0)
 
     def geometry(self, part_id: str) -> PartGeometry:

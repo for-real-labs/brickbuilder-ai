@@ -80,7 +80,7 @@ class OutputRecorder:
         self.dirty = True
 
     async def set_progress(self, phase: str) -> None:
-        # Nova already produces progress events; no extra model request is needed.
+        # Pip already produces progress events; no extra model request is needed.
         self.summary = " ".join(phase.split())[:200]
         self.dirty = True
 

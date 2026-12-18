@@ -55,7 +55,7 @@ import { useGenerationActivity, isGenerationActive } from "../hooks/useGeneratio
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
-import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
+import { DEFAULT_PIP_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
@@ -96,14 +96,14 @@ const MODEL_QUALITY_PRESETS: { label: string; value: ModelQuality; modelOption: 
 ];
 const DEFAULT_PROMPT_OPTION = "a";
 
-type GenerationMethod = "3d" | "llm" | "nova";
+type GenerationMethod = "3d" | "llm" | "pip";
 const BUILD_MODES = [
   { value: 'llm', label: 'Basic bricks', credits: 2 },
-  { value: 'nova', label: 'All parts', credits: 20 },
+  { value: 'pip', label: 'All parts', credits: 20 },
 ] as const;
 const MinifigStudio = lazy(() => import('../minifig/Studio'));
 
-export const DEFAULT_GENERATION_METHOD: GenerationMethod = "nova";
+export const DEFAULT_GENERATION_METHOD: GenerationMethod = "pip";
 export type ThreeDModel = "sam3d" | "trellis";
 export const DEFAULT_THREE_D_MODEL: ThreeDModel = "sam3d";
 
@@ -324,7 +324,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   activeViewer.current = viewerSelection;
   const sharedDraft = Boolean(generation?.is_shared_draft);
   const displayedMethod = generation
-    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'nova' : 'llm')
+    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'pip' : 'llm')
     : generationMethod;
   const basicInventory = useBasicPartsInventory(generationMethod === 'llm' ? partsInventory : null);
   useEffect(() => {
@@ -631,7 +631,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
 
-    if (localDevelopment && existingTurnId === undefined && generationMethod === 'nova' && pipUsesOpenAi &&
+    if (localDevelopment && existingTurnId === undefined && generationMethod === 'pip' && pipUsesOpenAi &&
         await blockWithoutLocalPipKey(requestedPrompt.trim(), requestedImage ?? null)) return;
     setInputValidationMessage(null);
 
@@ -698,9 +698,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       // Trellis (non-streamed).
       const stream3d = threeDModel === 'sam3d';
 
-      if (generationMethod === 'nova') {
+      if (generationMethod === 'pip') {
         postResponse = await PipAgentApiService.generate({
-          ...DEFAULT_NOVA_OPTIONS,
+          ...DEFAULT_PIP_OPTIONS,
           partsInventory: partsInventory ?? undefined,
           maxParts,
           model: llmModel,
@@ -774,10 +774,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       // If created while logged out, remember it so it can be claimed on login.
       if (!session) recordAnonymousGeneration(generationId);
       
-      if (generationMethod === 'llm' || generationMethod === 'nova') {
+      if (generationMethod === 'llm' || generationMethod === 'pip') {
         openModel(generationId);
-        trackGeneration({ id: generationId, prompt: modelName, status: 'started', endpoint: generationMethod === 'nova' ? allPartsAgentEndpoint(buildingAgent) : 'llmToBricks',
-          buildingAgent: generationMethod === 'nova' ? inProcessAgent(buildingAgent) : undefined, createdAt: generationStartedAt });
+        trackGeneration({ id: generationId, prompt: modelName, status: 'started', endpoint: generationMethod === 'pip' ? allPartsAgentEndpoint(buildingAgent) : 'llmToBricks',
+          buildingAgent: generationMethod === 'pip' ? inProcessAgent(buildingAgent) : undefined, createdAt: generationStartedAt });
         setNotificationPromptId(generationId);
         setCreateNewStage(null);
         setLoading(false);
@@ -829,8 +829,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
-      const nova = model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
-      const response = nova
+      const pip = model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
+      const response = pip
         ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
@@ -840,8 +840,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       const id = response.generation_id;
       localStorage.setItem(STORAGE_KEYS.GENERATION_ID, id);
       if (!session) recordAnonymousGeneration(id);
-      buddyChat.updateTurn(turnId, { generationId: id, method: nova ? 'nova' : 'llm' });
-      trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: nova ? allPartsAgentEndpoint(editAgent) : 'llmToBricks',
+      buddyChat.updateTurn(turnId, { generationId: id, method: pip ? 'pip' : 'llm' });
+      trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: pip ? allPartsAgentEndpoint(editAgent) : 'llmToBricks',
         buildingAgent: inProcessAgent(editAgent), createdAt: new Date().toISOString() });
       openModel(id, true);
       clearPhotos();
@@ -897,7 +897,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       input_type: requestedPhotos.length ? 'image' : 'text',
       generation_method: generationMethod,
       model: generationMethod === '3d' ? threeDModel
-        : generationMethod === 'nova' && buildingAgent === 'pip-agent' ? agentModel ?? 'gpt-6.2-sol' : llmModel,
+        : generationMethod === 'pip' && buildingAgent === 'pip-agent' ? agentModel ?? 'gpt-6.2-sol' : llmModel,
       has_prompt: Boolean(requestedPrompt.trim()),
       has_image: Boolean(requestedPhotos.length),
       size,
@@ -1373,7 +1373,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
-                      max={displayedMethod === 'nova' ? 5000 : 100000} step="1"
+                      max={displayedMethod === 'pip' ? 5000 : 100000} step="1"
                       placeholder="No limit"
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
@@ -1381,12 +1381,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       className="mt-1 min-h-11 w-full min-w-28 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
                   </label>
                 </div>
-                {displayedMethod === "nova" && agentModels.length > 1 && (
+                {displayedMethod === "pip" && agentModels.length > 1 && (
                   <div className="mt-3 w-full text-sm font-medium text-slate-700 sm:max-w-72">
                       <>
                         <label htmlFor="landing-agent-model" className="mt-3 block">{BUILDING_AGENT_LABELS[buildingAgent]} model</label>
                         <select id="landing-agent-model" value={agentModel}
-                          disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                          disabled={displayedMethod !== 'pip' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
                           className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
                           onChange={event => {
                             const model = isAgentModel(event.target.value) ? event.target.value : agentModels[0];
@@ -1398,10 +1398,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       </>
                   </div>
                 )}
-                {displayedMethod === "nova" && (localDevelopment || agentModels.length > 1) && offersExamples && (
+                {displayedMethod === "pip" && (localDevelopment || agentModels.length > 1) && offersExamples && (
                   <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-agent-examples" type="checkbox" checked={useExamples}
-                      disabled={displayedMethod !== 'nova' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                      disabled={displayedMethod !== 'pip' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
                       className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
                       onChange={event => {
                         const on = event.target.checked;

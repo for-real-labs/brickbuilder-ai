@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { gunzipSync, strFromU8 } from 'fflate';
 import { useInstructionPartImages } from '../components/InstructionPartImages';
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 
 const definitions = new Map<string, string>();
 
@@ -18,7 +18,7 @@ async function loadPart(id: string, signal: AbortSignal) {
     content = strFromU8(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes);
   }
   if (!content) {
-    const packed = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/partToMpd`, {
+    const packed = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/partToMpd`, {
       method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ part_number: id, color: 16 }),
     });

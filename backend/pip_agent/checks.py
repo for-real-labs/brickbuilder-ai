@@ -334,8 +334,8 @@ class ModelChecker:
                                     "of plain bricks, plates and tiles is checked on them.")
             limits = ("Strength and balance are not verified." if report.plan and report.plan.source else
                       "Strength, balance and insertion clearance are not verified.")
-            report.notes.append("Checks cover overlaps, solid plastic, stud connections, connector fit, Technic "
-                                f"seating, declared joints and the building order. {limits}")
+            report.notes.append("Checks cover overlaps, solid plastic, stud connections, measured joints, "
+                                f"declared joints and the building order. {limits}")
             return report
         if free_rotation:
             report.notes.append(f"{len(free_rotation)} placements use a free rotation; their overlaps were not "
@@ -444,7 +444,7 @@ class ModelChecker:
         contacts = stud_contacts(placements, self._shapes, boxes, cells, free_rotation=self._assembly is not None)
         if connectors is None:
             return contacts
-        return [c for c in contacts if connectors.allows_stud_contact(c.receiver, placements[c.receiver], c.axis)
+        return [c for c in contacts if connectors.allows_stud_contact(placements[c.receiver], c.axis)
                 and (self._clearance is None or
                      self._clearance.possible_stud_contact(placements[c.stud], placements[c.receiver], c.axis))]
 

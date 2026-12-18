@@ -15,7 +15,7 @@ instruction is included in their existing generation conversation.
 - Multiple recognized budgets and the generation setting use the strictest cap.
   Edits may tighten a saved cap but cannot increase it.
 - The resolved cap is saved as generations.max_parts and goes through the same
-  Basic bricks final validation and Nova catalog configuration as the settings
+  Basic bricks final validation and Pip catalog configuration as the settings
   control. Inventory part/color quantities remain separate mandatory limits.
 
 This parser intentionally recognizes explicit quantity phrases. Unrecognized or

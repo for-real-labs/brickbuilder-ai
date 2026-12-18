@@ -5,7 +5,7 @@ import { PipAgentApiService } from '../src/services/pipAgentApi';
 describe('building agents', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('names every agent and treats everything but Nova as built in the API', () => {
+  it('rejects the retired agent and recognizes saved agent labels', () => {
     expect(BUILDING_AGENT_LABELS['fable-claude-fable-5-2']).toBe('Fable · Claude Fable 5.2');
     expect(BUILDING_AGENT_LABELS['fable-lean-gpt-6.1-sol']).toBe('Fable Lean · GPT-6.1 Sol');
     expect(BUILDING_AGENT_LABELS['fable-lean-gpt-6.2-sol']).toBe('Fable Lean · GPT-6.2 Sol');
@@ -20,13 +20,13 @@ describe('building agents', () => {
     expect(BUILDING_AGENT_LABELS['fable-gpt-6.2-sol']).toBe('Fable · GPT-6.2 Sol');
     expect(BUILDING_AGENT_LABELS['fable-lean-low-claude-fable-5-2']).toBe('Fable Lean · Claude Fable 5.2 (low effort)');
     expect(Object.keys(BUILDING_AGENT_LABELS).filter(agent => agent.startsWith('fable-'))).toHaveLength(9);
-    expect(Object.keys(BUILDING_AGENT_LABELS)).toHaveLength(12);
+    expect(Object.keys(BUILDING_AGENT_LABELS)).toHaveLength(11);
     expect(inProcessAgent('astrology')).toBe('astrology');
     expect(inProcessAgent('fable-gpt-6.2-sol')).toBe('fable-gpt-6.2-sol');
     for (const other of ['nova', 'toString', 'fable-unknown', undefined, null, 7]) {
       expect(inProcessAgent(other)).toBeUndefined();
     }
-    expect(isBuildingAgent('nova')).toBe(true);
+    expect(isBuildingAgent('nova')).toBe(false);
     expect(isBuildingAgent('constructor')).toBe(false);
   });
 
@@ -81,7 +81,7 @@ describe('building agents', () => {
     const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g' }), headers: new Headers() }));
     vi.stubGlobal('fetch', sent);
     await PipAgentApiService.edit('old-build', 'Add a brick');
-    await PipAgentApiService.generate({ prompt: 'Build a tower', model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'nova' });
+    await PipAgentApiService.generate({ prompt: 'Build a tower', model: 'claude-opus-5-5', authMode: 'api_key', buildingAgent: 'pip-agent' });
     expect(sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)).building_agent))
       .toEqual(['pip-agent', 'pip-agent']);
   });

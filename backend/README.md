@@ -369,7 +369,7 @@ joining a newsletter. Apply
 deploying the API. The new notification columns and durable outbox are private
 to the backend service role; public model responses never include the address.
 
-Set these on the BrickBuilder **API service**, not the Nova service:
+Set these on the BrickBuilder **API service**:
 
 - `RESEND_API_KEY`: existing Resend sending key.
 - `GENERATION_NOTIFICATION_FROM`: `BrickBuilder <no-reply@info.brickbuilder.ai>`.
@@ -523,9 +523,7 @@ JWT-authenticated users can add/remove keys via `/provider-keys/{provider}` and
 choose billing/confirmation preferences via `/provider-keys/preferences`. Reads
 return provider availability and preferences only. Key ciphertext is bound to the
 account and provider; both tables deny direct browser access. Keys are decrypted
-only on the backend and passed to the private Nova runtime or provider client.
-Nova's tenant configuration is private operational storage and must also be
-protected with encrypted volumes/backups and service-only access.
+only on the backend and passed to the provider client.
 
 Basic and All parts requests explicitly select `billing_source: personal` after
 the browser's confirmation (or saved don't-ask preference). The server requires a
@@ -535,6 +533,4 @@ but retain concurrency and per-generation safety limits. Legacy API clients that
 omit the source continue using BrickBuilder billing. Jev retains the shared key;
 image-to-3D providers and standalone buddy conversations retain existing billing.
 
-Changing keys or billing sources on a completed Nova build imports its geometry
-into a fresh private session. Unfinished builds require their original source/key
-or a new build. No subscription OAuth credentials are accepted by this feature.
+No subscription OAuth credentials are accepted by this feature.

@@ -77,7 +77,7 @@ import { GetUserGenerationsApiService } from '../src/services/getUserGenerations
 import { GetGenerationStatsApiService } from '../src/services/getGenerationStatsApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 import { GetCommunityGenerationsApiService } from '../src/services/getCommunityGenerationsApi';
-import { PipAgentApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/pipAgentApi';
+import { PipAgentApiService, DEFAULT_PIP_OPTIONS } from '../src/services/pipAgentApi';
 import { LocalProvidersApiService, type LocalProviderStatus } from '../src/services/localProvidersApi';
 import { GenerationEmailApi } from '../src/services/generationEmailApi';
 import { PetProvider } from '../src/contexts/PetContext';
@@ -164,7 +164,6 @@ describe('LandingPage', () => {
     vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
     const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -205,7 +204,6 @@ describe('LandingPage', () => {
     });
     const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
-    vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -316,11 +314,11 @@ describe('LandingPage', () => {
   });
 
   it.each([
-    { saved: undefined, expected: 'nova' },
-    { saved: 'unknown', expected: 'nova' },
-    { saved: 'nova', expected: 'nova' },
-    { saved: 'llm', expected: 'nova' },
-    { saved: '3d', expected: 'nova' },
+    { saved: undefined, expected: 'pip' },
+    { saved: 'unknown', expected: 'pip' },
+    { saved: 'nova', expected: 'pip' },
+    { saved: 'llm', expected: 'pip' },
+    { saved: '3d', expected: 'pip' },
   ])('restores saved mode $saved as $expected after login', async ({ saved, expected }) => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
@@ -352,7 +350,7 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(<LandingPage imageLandingPath="image-to-lego" />));
-      expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
     } finally {
       act(() => root.unmount());
       sessionStorage.removeItem('pendingLandingState');
@@ -640,7 +638,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
 
-    const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Test Nova request'));
+    const pip = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Test Nova request'));
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Test basic request'));
     const BrowserURL = URL;
     vi.stubGlobal('URL', class extends BrowserURL { static createObjectURL = vi.fn(() => 'blob:reference'); static revokeObjectURL = vi.fn(); });
@@ -662,8 +660,8 @@ describe('LandingPage', () => {
       });
       expect(upload.querySelector('img')?.getAttribute('src')).toBe('blob:reference');
       const create = container.querySelector<HTMLButtonElement>('button[type=submit]')!;
-      await act(async () => { create.click(); await vi.waitFor(() => expect(nova).toHaveBeenCalledTimes(1)); });
-      expect(nova).toHaveBeenCalledWith(expect.objectContaining({ imageBase64: btoa('reference'), imageMediaType: 'image/png', model: DEFAULT_LLM_MODEL }), undefined);
+      await act(async () => { create.click(); await vi.waitFor(() => expect(pip).toHaveBeenCalledTimes(1)); });
+      expect(pip).toHaveBeenCalledWith(expect.objectContaining({ imageBase64: btoa('reference'), imageMediaType: 'image/png', model: DEFAULT_LLM_MODEL }), undefined);
       expect(container.querySelector('[aria-label="Build buddy conversation"] [role="status"]')?.textContent)
         .toBe('Oops! I couldn’t make your build. Please try again.');
       expect(container.textContent).not.toContain('Test Nova request');
@@ -686,7 +684,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
 
-    const nova = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'full-set', message: 'Started' });
+    const pip = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'full-set', message: 'Started' });
     const llm = vi.spyOn(LlmToBricksApiService, 'generate');
     const poll = vi.spyOn(GetGenerationApiService, 'pollUntilComplete');
     const container = document.createElement('div');
@@ -701,14 +699,14 @@ describe('LandingPage', () => {
       expect(maximum.value).toBe('');
       expect(maximum.placeholder).toBe('No limit');
       expect(mode.querySelector('button[value="llm"] .credit-balance')?.textContent).toBe('2credits');
-      expect(mode.querySelector('button[value="nova"] .credit-balance')?.textContent).toBe('20credits');
+      expect(mode.querySelector('button[value="pip"] .credit-balance')?.textContent).toBe('20credits');
       expect(mode.querySelectorAll('.credit-balance svg')).toHaveLength(2);
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(maximum, '50');
         maximum.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
-      expect(mode.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(mode.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
       expect(mode.querySelector('button[value="llm"]')?.getAttribute('aria-pressed')).toBe('false');
       expect(Array.from(mode.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Basic bricks', 'All parts']);
       expect(model).toBeNull();
@@ -720,8 +718,8 @@ describe('LandingPage', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => findButton('Generate').click());
-      expect(nova).toHaveBeenCalledWith(expect.objectContaining({ ...DEFAULT_NOVA_OPTIONS, buildingAgent: 'pip-agent', authMode: 'api_key', model: DEFAULT_LLM_MODEL, maxParts: 50, prompt: 'Spaceport with launch tower, rover, and research lab' }), undefined);
-      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', expect.objectContaining({ generation_method: 'nova', model: 'gpt-6.2-sol' }));
+      expect(pip).toHaveBeenCalledWith(expect.objectContaining({ ...DEFAULT_PIP_OPTIONS, buildingAgent: 'pip-agent', authMode: 'api_key', model: DEFAULT_LLM_MODEL, maxParts: 50, prompt: 'Spaceport with launch tower, rover, and research lab' }), undefined);
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', expect.objectContaining({ generation_method: 'pip', model: 'gpt-6.2-sol' }));
       expect(llm).not.toHaveBeenCalled();
       expect(poll).not.toHaveBeenCalled();
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
@@ -743,12 +741,12 @@ describe('LandingPage', () => {
       });
       await act(async () => findButton('Generate').click());
       expect(llm).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Red rover', model: DEFAULT_LLM_MODEL, maxParts: 50 }), undefined);
-      expect(nova).toHaveBeenCalledTimes(1);
+      expect(pip).toHaveBeenCalledTimes(1);
 
     } finally { act(() => root.unmount()); container.remove(); }
   });
 
-  it.each(['llm', 'nova'])('sends the uploaded reference to the %s workflow from the shared bar', async modeValue => {
+  it.each(['llm', 'pip'])('sends the uploaded reference to the %s workflow from the shared bar', async modeValue => {
     vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     vi.spyOn(GenerationEmailApi, 'status').mockResolvedValue({ subscribed: false, email: null });
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
@@ -756,7 +754,7 @@ describe('LandingPage', () => {
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 12, brick_count: 400 });
 
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockResolvedValue({ generation_id: 'image-basic', message: 'Started' });
-    const nova = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'image-nova', message: 'Started' });
+    const pip = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'image-pip', message: 'Started' });
     const createUrl = vi.fn(() => 'blob:reference-image');
     Object.defineProperty(URL, 'createObjectURL', { value: createUrl, configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
@@ -772,7 +770,7 @@ describe('LandingPage', () => {
       expect(choose).toHaveBeenCalledOnce();
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_image_picker_opened', { page: '/', upload_position: 'landing_upload_card' });
       expect(llm).not.toHaveBeenCalled();
-      expect(nova).not.toHaveBeenCalled();
+      expect(pip).not.toHaveBeenCalled();
       act(() => container.querySelector<HTMLButtonElement>('[aria-label="Tools"]')!.click());
       act(() => container.querySelector<HTMLButtonElement>('ul[aria-label="Tools"] [aria-label="Generation settings"]')!.click());
       expect(container.querySelector<HTMLDivElement>('#landing-generation-settings')!.hidden).toBe(false);
@@ -788,12 +786,12 @@ describe('LandingPage', () => {
         container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
         await new Promise(resolve => setTimeout(resolve, 20));
       });
-      const selected = modeValue === 'nova' ? nova : llm;
-      const other = modeValue === 'nova' ? llm : nova;
+      const selected = modeValue === 'pip' ? pip : llm;
+      const other = modeValue === 'pip' ? llm : pip;
       expect(selected).toHaveBeenCalledWith(expect.objectContaining({
         model: DEFAULT_LLM_MODEL, prompt: undefined, imageBase64: btoa('reference'), imageMediaType: 'image/png',
       }), undefined);
-      if (modeValue === 'nova') expect(nova).toHaveBeenCalledWith(expect.objectContaining({buildingAgent:'pip-agent',authMode:'api_key'}),undefined);
+      if (modeValue === 'pip') expect(pip).toHaveBeenCalledWith(expect.objectContaining({buildingAgent:'pip-agent',authMode:'api_key'}),undefined);
       expect(other).not.toHaveBeenCalled();
       expect(container.querySelector('[aria-label="Build buddy conversation"]')?.textContent || '').not.toContain('email');
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
@@ -920,7 +918,7 @@ describe('LandingPage', () => {
   });
 
   it('keeps settings collapsed and upload available in the browser and native shell', () => {
-    expect(DEFAULT_GENERATION_METHOD).toBe('nova');
+    expect(DEFAULT_GENERATION_METHOD).toBe('pip');
     expect(DEFAULT_LLM_MODEL).toBe('claude-opus-5-5');
     const verify = () => {
       const container = document.createElement('div');
@@ -936,7 +934,7 @@ describe('LandingPage', () => {
       const mode = form.querySelector('#landing-builder-mode') as HTMLDivElement;
       const upload = form.querySelector('[aria-label="Upload image"]')!;
       expect(model).toBeNull();
-      expect(mode.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(mode.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
       expect(mode.querySelector('select')).toBeNull();
       expect(upload.closest('#landing-generation-settings')).toBeNull();
       expect(upload.parentElement).toBe(input.parentElement);
@@ -1064,7 +1062,7 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     const capture = (await import('posthog-js')).default.capture;
     try {
-      act(() => root.render(<GenerationModelSelector mode="nova" onChange={onChange} />));
+      act(() => root.render(<GenerationModelSelector mode="pip" onChange={onChange} />));
       const select = container.querySelector('select')!;
       act(() => {
         select.value = 'gpt-5.6-sol';
@@ -1074,7 +1072,7 @@ describe('LandingPage', () => {
       expect(capture).not.toHaveBeenCalledWith('landing_render_model_selected', expect.anything());
       expect(capture).not.toHaveBeenCalledWith('landing_generation_method_selected', expect.anything());
       onChange.mockClear();
-      act(() => root.render(<GenerationModelSelector mode="nova" disabled onChange={onChange} />));
+      act(() => root.render(<GenerationModelSelector mode="pip" disabled onChange={onChange} />));
       act(() => {
         select.value = 'gpt-5.5';
         select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1209,12 +1207,12 @@ it.each(['claude-haiku-5-5', 'gpt-6-astra'])('selects %s for either generation m
   const root = createRoot(container);
   const capture = (await import('posthog-js')).default.capture;
   try {
-    act(() => root.render(<GenerationModelSelector model="claude-opus-5-5" mode="nova" onChange={onChange} />));
+    act(() => root.render(<GenerationModelSelector model="claude-opus-5-5" mode="pip" onChange={onChange} />));
     const select = container.querySelector('select')!;
     act(() => { select.value = model; select.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(onChange).toHaveBeenCalledWith(model);
     expect(capture).toHaveBeenCalledWith('landing_render_model_selected', {
-      generation_method: 'nova', model, provider: model.startsWith('claude-') ? 'anthropic' : 'openai',
+      generation_method: 'pip', model, provider: model.startsWith('claude-') ? 'anthropic' : 'openai',
     });
   } finally { act(() => root.unmount()); }
 });
@@ -1228,7 +1226,7 @@ it('locks new free-trial builds to All parts', async () => {
   const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
-    expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelector('.billing-generation-quote')).toBeNull();
     expect([...container.querySelectorAll('header button')].some(button => button.textContent === 'Plans')).toBe(false);
     expect(container.querySelector('button[value="llm"]')).toBeNull();
@@ -1278,7 +1276,7 @@ it('returns from a parts upload to the existing composer and submits its exact i
   const inventory = { name: 'owned.csv', source: 'upload' as const, parts: [{ part_id: '3001', color_id: 4, quantity: 2 }] };
   vi.spyOn(PartsInventoryApi, 'basicCompatibility').mockResolvedValue({ inventory, available_count: 2, unavailable_count: 0, unavailable: [] });
   vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
-  const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const pip = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
   const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
@@ -1295,8 +1293,8 @@ it('returns from a parts upload to the existing composer and submits its exact i
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A tiny car');
       prompt.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => { container.querySelector<HTMLButtonElement>('button[type=submit]')!.click(); await vi.waitFor(() => expect(nova).toHaveBeenCalled()); });
-    expect(nova).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'A tiny car', partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[type=submit]')!.click(); await vi.waitFor(() => expect(pip).toHaveBeenCalled()); });
+    expect(pip).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'A tiny car', partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
   } finally { act(() => root.unmount()); container.remove(); }
 });
 
@@ -1308,25 +1306,25 @@ it('preserves a saved Basic inventory and opens its draft in All parts', async (
   try {
     await act(async () => root.render(<LandingPage />));
     expect(container.querySelector('h1')?.textContent).toContain('Using My set to design a new LEGO');
-    expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
   } finally { act(() => root.unmount()); sessionStorage.removeItem('pendingLandingState'); }
 });
 
 describe('generation signup gate', () => {
-  it.each(['llm', 'nova'])('blocks guest %s creation, preserves the request, and resumes with the account token', async method => {
+  it.each(['llm', 'pip'])('blocks guest %s creation, preserves the request, and resumes with the account token', async method => {
     vi.stubEnv('VITE_ENABLE_BASIC_BRICKS', 'true');
     authSettings.isSupabaseConfigured = true;
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
     vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
     vi.spyOn(LocalProvidersApiService, 'getProviderStatus').mockImplementation(async id => connectedProvider(id));
     const llm = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
-    const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
+    const pip = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('stop after submission'));
     sessionStorage.setItem('pendingLandingState', JSON.stringify({ prompt: 'A red dragon', generationMethod: method }));
     const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
     try {
       await act(async () => root.render(<LandingPage />));
       await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
-      expect(llm).not.toHaveBeenCalled(); expect(nova).not.toHaveBeenCalled();
+      expect(llm).not.toHaveBeenCalled(); expect(pip).not.toHaveBeenCalled();
       expect(container.querySelector('[role=dialog]')?.getAttribute('data-intent')).toBe('claim_credits');
       const button = (label: string) => Array.from(container.querySelectorAll('button')).find(b => b.textContent === label)!;
       await act(async () => button('Save signup draft').click());
@@ -1337,7 +1335,7 @@ describe('generation signup gate', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
       authSettings.session = { access_token: 'new-account-token', user: { id: 'new-builder' } };
       await act(async () => root.render(<LandingPage />));
-      await vi.waitFor(() => expect(method === 'llm' ? llm : nova).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'A red dragon' }), 'new-account-token'));
+      await vi.waitFor(() => expect(method === 'llm' ? llm : pip).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'A red dragon' }), 'new-account-token'));
       expect(container.querySelector('[role=dialog]')).toBeNull();
     } finally { act(() => root.unmount()); container.remove(); authSettings.isSupabaseConfigured = false; authSettings.session = null; sessionStorage.clear(); }
   });
@@ -1371,7 +1369,6 @@ describe('generation signup gate', () => {
 it.each([0, 1])('shows the dashboard shortcut only with processing generations (%s)', async count => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ stargazers_count: 0 }) } as Response);
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue(count ? [{ id: 'processing-link', prompt: 'Castle', status: 'processing', endpoint: 'textToBricks' }] as never : []);
-  vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
   vi.spyOn(GetGenerationStatsApiService, 'getGenerationStats').mockResolvedValue({ generation_count: 0, brick_count: 0 });
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -1454,7 +1451,7 @@ it.each([2, 0])('uses only %s compatible pieces in Basic bricks mode and retains
   });
   vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
   const basic = vi.spyOn(LlmToBricksApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
-  const nova = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  const pip = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
   const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
@@ -1478,11 +1475,11 @@ it.each([2, 0])('uses only %s compatible pieces in Basic bricks mode and retains
       expect(basic).not.toHaveBeenCalled();
       expect(container.textContent).toContain('No pieces match the Basic bricks palette');
     }
-    expect(nova).not.toHaveBeenCalled();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[value="nova"]')!.click());
+    expect(pip).not.toHaveBeenCalled();
+    await act(async () => container.querySelector<HTMLButtonElement>('button[value="pip"]')!.click());
     await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
-    await vi.waitFor(() => expect(nova).toHaveBeenCalled());
-    expect(nova).toHaveBeenCalledWith(expect.objectContaining({ partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
+    await vi.waitFor(() => expect(pip).toHaveBeenCalled());
+    expect(pip).toHaveBeenCalledWith(expect.objectContaining({ partsInventory: inventory, buildingAgent: 'pip-agent' }), undefined);
   } finally { act(() => root.unmount()); container.remove(); }
 });
 

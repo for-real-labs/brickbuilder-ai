@@ -161,7 +161,7 @@ it('shows text and images in order, speaks stream updates, and shows a completed
     update = onOutput; return new Promise(resolve => signal.addEventListener('abort', () => resolve(true)));
   });
   const turns = [{ id: 1, text: 'A red dragon', imageUrl: 'data:image/png;base64,eA==', imageName: 'dragon.png',
-    reply: 'Those wings will look great in bricks.', generationId: 'job', method: 'nova' }];
+    reply: 'Those wings will look great in bricks.', generationId: 'job', method: 'pip' }];
   const generations = [{ id: 'job', prompt: 'A red dragon', status: 'processing', endpoint: 'novaToBricks' }];
   await act(async () => root.render(<BuildBuddyDialogue turns={turns} generations={generations} state="building" />));
   expect(container.querySelector('.pet-chat-message--user')?.textContent).toContain('A red dragon');
@@ -183,7 +183,7 @@ it('shows text and images in order, speaks stream updates, and shows a completed
   expect(container.querySelector('a')?.getAttribute('href')).toBe('/?id=job&exact=1');
   expect(container.querySelector('.pet-notification-conversation')).toBeNull();
   await act(async () => root.render(<BuildBuddyDialogue
-    turns={[...turns, { id: 2, text: 'Make the wings blue', reply: 'Blue wings coming up!', generationId: 'edit', method: 'nova' }]}
+    turns={[...turns, { id: 2, text: 'Make the wings blue', reply: 'Blue wings coming up!', generationId: 'edit', method: 'pip' }]}
     generations={[{ ...generations[0], status: 'completed' }, { ...generations[0], id: 'edit' }]} state="building" />));
   expect(container.querySelectorAll('[role="log"]')).toHaveLength(1);
   expect(container.querySelector('[role="log"]')).toBe(dialogue);
@@ -284,7 +284,7 @@ it.each([undefined, 'job'])('shows one pet failure message without infrastructur
   const watch = vi.spyOn(LlmToBricksApiService, 'watchOutput');
   await act(async () => root.render(<BuildBuddyDialogue
     turns={[{ id: 1, text: 'A cat', reply: 'Let’s give your idea another try.',
-      error: 'Cannot reach the Nova runtime. Check the private connection.', generationId, method: 'nova' }]}
+      error: 'Cannot reach the Nova runtime. Check the private connection.', generationId, method: 'pip' }]}
     generations={generationId ? [{ id: generationId, prompt: 'A cat', endpoint: 'novaToBricks', status: 'failed' }] : []}
     state="idle" />));
   const message = container.querySelector('[role="status"]');
@@ -443,7 +443,7 @@ it('clears conversation history and cancels old-account replies on an account ch
 it('keeps older builds out of a fresh conversation and streams only current turns', async () => {
   const watch = vi.spyOn(LlmToBricksApiService, 'watchOutput').mockResolvedValue(true);
   await act(async () => root.render(<BuildBuddyDialogue state="idle"
-    turns={[{ id: 1, text: 'Newest castle', reply: 'Great idea.', generationId: 'new', method: 'nova' }]}
+    turns={[{ id: 1, text: 'Newest castle', reply: 'Great idea.', generationId: 'new', method: 'pip' }]}
     generations={[
       { id: 'new', prompt: 'Newest castle', endpoint: 'novaToBricks', status: 'processing', createdAt: '2026-10-17T13:10:00Z' },
       { id: 'old', prompt: 'Older car', endpoint: 'llmToBricks', status: 'processing', createdAt: '2026-10-17T13:00:00Z' },

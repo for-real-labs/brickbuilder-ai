@@ -1,5 +1,5 @@
 import React from 'react';
-import { NovaDraftDownload } from './NovaDraftDownload';
+import { DraftDownload } from './DraftDownload';
 import { Box, CheckCircle2, Loader2, AlertCircle, Square, X } from 'lucide-react';
 import { CancelGenerationButton } from './CancelGenerationButton';
 import posthog from 'posthog-js';
@@ -89,7 +89,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 {previewPending && <p className="mt-2 text-xs text-slate-500">Preparing preview…</p>}
                 {generation.status === 'completed' && generation.previewWaitUntil && !previewPending && <p className="mt-2 text-xs text-slate-500">Preview unavailable. You can still view your model.</p>}
                 {failed && <p className="mt-2 break-words text-xs text-red-600">{generation.errorMessage || 'Please try generating this model again.'}</p>}
-                {failed && isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft') && <NovaDraftDownload generationId={generation.id} />}
+                {failed && isAllPartsAgentEndpoint(generation.endpoint) && generation.errorMessage?.includes('Download the unverified draft') && <DraftDownload generationId={generation.id} />}
                 {active && agentGeneration && !buddyDialogue && <LlmGenerationOutput generationId={generation.id} active />}
                 {generation.status === 'completed' && <GenerationDuration seconds={generation.durationSeconds} />}
                 {active && <GenerationElapsedTime startedAt={generation.createdAt} />}

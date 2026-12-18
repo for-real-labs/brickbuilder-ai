@@ -181,7 +181,7 @@ class GenerationStorage:
                     raise ValueError('Invalid validation source')
                 generation_data['validation_source_id'] = validation_source_id
             if personal_billing:
-                if user_type != 'authenticated' or endpoint not in {'novaToBricks', 'llmToBricks', 'pipModelCall'}:
+                if user_type != 'authenticated' or endpoint not in {'llmToBricks', 'pipModelCall'}:
                     raise ValueError('Invalid personal billing generation')
                 generation_data['personal_billing'] = True
             if user_type == 'anonymous':
@@ -798,7 +798,7 @@ class GenerationStorage:
             raise
     
     async def heartbeat(self, generation_id: str) -> None:
-        """Refresh a live Nova job without changing its state or reviving a finished job."""
+        """Refresh a live Pip job without changing its state or reviving a finished job."""
         await execute_query(
             self.client.table("generations")
             .update({"updated_at": datetime.now(timezone.utc).isoformat()})

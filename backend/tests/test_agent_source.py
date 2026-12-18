@@ -14,9 +14,9 @@ def test_failed_draft_download_checks_owner_and_uses_only_draft_archive(monkeypa
         client=SimpleNamespace(storage=SimpleNamespace(from_=lambda name: SimpleNamespace(download=download))))
     monkeypatch.setattr(agentSource, 'generation_storage', storage)
     with pytest.raises(HTTPException):
-        asyncio.run(agentSource.get_nova_source('generation', {'user_id': 'other', 'authenticated': True}))
+        asyncio.run(agentSource.get_draft_archive('generation', {'user_id': 'other', 'authenticated': True}))
     download.assert_not_called()
-    response = asyncio.run(agentSource.get_nova_source('generation', {'user_id': 'owner', 'authenticated': True}))
+    response = asyncio.run(agentSource.get_draft_archive('generation', {'user_id': 'owner', 'authenticated': True}))
     assert response.body == b'draft'
     assert response.headers['cache-control'] == 'private, no-store'
     download.assert_called_once_with('generation/nova-draft.zip')

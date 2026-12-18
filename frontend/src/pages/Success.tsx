@@ -2,7 +2,7 @@ import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { CheckCircle2, Package } from "lucide-react";
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 import { SEO } from "../components/SEO";
 import { SiteFooter } from "../components/SiteFooter";
 
@@ -26,7 +26,7 @@ export default function Success() {
     (async () => {
       try {
         if (!sessionId) return;
-        const res = await fetch(minifig ? NOVA_API_BASE_URL + "/minifig/checkout/" + encodeURIComponent(sessionId) : `/api/checkout-session?session_id=${encodeURIComponent(sessionId)}`);
+        const res = await fetch(minifig ? BUILDER_API_BASE_URL + "/minifig/checkout/" + encodeURIComponent(sessionId) : `/api/checkout-session?session_id=${encodeURIComponent(sessionId)}`);
         if (!res.ok) return;
         const json = await res.json();
         setSession(json);

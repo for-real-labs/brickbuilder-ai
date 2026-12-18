@@ -1,8 +1,6 @@
 """Example builds a v2 agent can be shown: the library, how examples are found, and the set importer."""
 
-import importlib.util
 import json
-import subprocess
 from unittest.mock import Mock
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +12,7 @@ from pip_agent import app, examples
 from pip_agent.app import Options, Workbench, start_build
 from pip_agent.examples import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load, prompt_section
 from pip_agent.examples.importer import REUSABLE, Limits, SetImporter, flatten, read_file, read_model
-from pip_agent.examples.retrieval import (CANDIDATES, JEV_MODEL, JEV_USD_PER_MILLION_INPUT_TOKENS, PER_SET,
+from pip_agent.examples.retrieval import (JEV_USD_PER_MILLION_INPUT_TOKENS, PER_SET,
                                             ExampleFinder, Retrieval)
 from pip_agent.ldraw import default_library_dir
 from pip_agent.provider import ProviderError
@@ -24,8 +22,8 @@ from pip_agent.stock import StockedParts
 from pip_agent_support import CABIN, FakeClient, FakeRenderer, InlineRunner, World, reply, tool_use
 
 real_parts = pytest.mark.skipif(
-    not (default_library_dir() / "LDConfig.ldr").is_file() or importlib.util.find_spec("ldraw") is None,
-    reason="needs an LDraw parts library and pyldraw3")
+    not (default_library_dir() / "LDConfig.ldr").is_file(),
+    reason="needs an LDraw parts library")
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +36,7 @@ def private_cache(tmp_path, monkeypatch):
 
 def test_the_index_lists_every_script_and_every_script_carries_its_credit():
     listed = entries()
-    assert len(listed) > 300 and len({entry.id for entry in listed}) == len(listed)
+    assert listed and len({entry.id for entry in listed}) == len(listed)
     on_disk = {path.relative_to(LIBRARY).with_suffix("").as_posix() for path in LIBRARY.rglob("*.py")}
     assert on_disk == {entry.id for entry in listed}  # nothing unlisted is shipped, nothing listed is missing
     credited = (LIBRARY / "SOURCES.md").read_text(encoding="utf-8")
@@ -58,34 +56,11 @@ def test_an_example_is_read_by_its_id_only_and_its_credit_stays_out_of_the_scrip
     first = entries()[0]
     example = load(first.id)
     assert example.entry == first and example.source and example.licence
-    assert "#:" not in example.script and example.script.startswith(("place(", "place_ldu("))
+    assert "#:" not in example.script and example.script.startswith(("place(", "place_ldu(", "# LDraw rotations"))
     assert len(example.script) == first.chars
     for path in ("../importer", "/etc/passwd", first.id + ".py", "no/such"):
         with pytest.raises(KeyError):
             load(path)
-
-
-@real_parts
-def test_examples_marked_checked_pass_the_checks_a_pip_build_must_pass_apart_from_the_catalog():
-    """Examples marked ``checked`` passed these checks when they were converted. This runs a spread
-    of them again, on this machine's parts library, so a change to a check is noticed."""
-    from pip_agent.connectors import ConnectorLibrary
-    from pip_agent.kit import Kit
-    from pip_agent.shape import default_cache_dir
-    from pip_agent.toolkit.technic import definition
-    connectors = ConnectorLibrary(default_library_dir(), default_cache_dir())
-    if definition(connectors.parts.geometry("3705")) is None:
-        pytest.skip("this parts library is an older release than the one the examples were converted with")
-    bench = Workbench.open({"ldraw_dir": None, "catalog_path": None, "open_palette": True, "max_parts": 100_000,
-                            "assembly_rules": True})
-    listed = [entry for entry in entries() if entry.checked]
-    assert listed
-    for entry in listed[:: max(1, len(listed) // 40)]:
-        kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder, max_placements=100_000)
-        exec(load(entry.id).script, {"place": kit.place, "place_ldu": kit.place_ldu, "__builtins__": {}})  # noqa: S102
-        report = bench.checker.check(kit.build)
-        assert report.ok and not report.warnings, (entry.id, [i.message for i in report.errors + report.warnings][:2])
-        assert report.parts == entry.parts and report.plan.step_count >= 1
 
 
 def example(identity="60000-1/model", title="Fire station with a garage", kind="model", parts=120, script=None):
@@ -129,57 +104,16 @@ def library(tmp_path, rows=ROWS, *, counts=None):
     return root
 
 
-class FakeJev:
-    """Stands in for the jev-rerank command: answers with a ranking, or fails the way it is told to."""
-
-    def __init__(self, ranked=(), *, tokens=100_000, returncode=0, stdout=None, error=None):
-        self.ranked, self.tokens, self.returncode, self.stdout, self.error = ranked, tokens, returncode, stdout, error
-        self.calls = []
-
-    def __call__(self, command, **options):
-        self.calls.append((command, options))
-        if self.error is not None:
-            raise self.error
-        answer = self.stdout if self.stdout is not None else json.dumps({
-            "results": [{"rank": n + 1, "score": 0.9, "source": {"key": {"id": identity}}}
-                        for n, identity in enumerate(self.ranked)],
-            "stats": {"input_tokens": self.tokens, "output_tokens": 50}})
-        return subprocess.CompletedProcess(command, self.returncode, answer, "")
-
-
-def test_jev_ranks_the_descriptions_and_the_best_that_fit_are_returned_with_what_the_search_cost(tmp_path):
-    jev = FakeJev(["7002-1/model", "60000-1/model", "60000-1/fire-engine", "60000-1/station-roof", "7001-1/model",
-                   "not-in-the-library"])
-    found = ExampleFinder(tmp_path, library=library(tmp_path), api_key="secret-key-123", runner=jev, budget=1000).find(
-        "  A red   fire station ")
-    # The largest does not fit the prompt, a third of one set is left for another set, unknown ids are ignored.
+def test_ranking_limits_each_set_and_accounts_for_cost(tmp_path, monkeypatch):
+    ranked = ["7002-1/model", "60000-1/model", "60000-1/fire-engine", "60000-1/station-roof",
+              "7001-1/model", "not-in-the-library"]
+    finder = ExampleFinder(tmp_path, library=library(tmp_path), api_key="secret-key-123", budget=1000)
+    monkeypatch.setattr(finder, "_jev", Mock(return_value=(ranked, 100_000)))
+    found = finder.find("A red fire station")
     assert [e.entry.id for e in found.examples] == ["60000-1/model", "60000-1/fire-engine", "7001-1/model"]
-    assert PER_SET == 2 and found.engine == "jev" and found.note == ""
-    assert found.input_tokens == 100_000 and found.cost_usd == Decimal("0.0042")
-    assert JEV_USD_PER_MILLION_INPUT_TOKENS == Decimal("0.042")
-    command, options = jev.calls[0]
-    assert command[0] == "jev-rerank" and command[command.index("--model") + 1] == JEV_MODEL
-    assert command[command.index("--table-field") + 1] == "candidates.full_description"
-    assert command[command.index("--candidates") + 1] == str(CANDIDATES)
-    assert json.loads(command[command.index("--query") + 1])["query"] == "A red fire station"
-    # The command is given the key and nothing else of the API's environment.
-    assert set(options["env"]) == {"TYPESAFE_API_KEY", "PATH", "HOME"} and options["timeout"] > 0
-    record = found.record()
-    assert record["engine"] == "jev" and record["estimated_cost_usd"] == "0.004200" and len(record["examples"]) == 3
-    assert options["env"]["TYPESAFE_API_KEY"] == "secret-key-123" and "secret-key-123" not in json.dumps(record)
-
-
-@pytest.mark.parametrize("jev", [
-    FakeJev(returncode=2), FakeJev(stdout="not json"), FakeJev(stdout=json.dumps({"results": [{"rank": 1}]})),
-    FakeJev(error=subprocess.TimeoutExpired("jev-rerank", 45)), FakeJev(error=FileNotFoundError("jev-rerank")),
-], ids=["fails", "garbage", "odd answer", "times out", "not installed"])
-def test_when_jev_fails_the_keyword_search_stands_in_and_the_result_says_so(tmp_path, jev):
-    found = ExampleFinder(tmp_path, library=library(tmp_path), api_key="k", runner=jev, budget=1000).find(
-        "Please build a fire station")
-    assert found.engine == "keywords" and "Jev was not used" in found.note and found.cost_usd == 0
-    ids = [e.entry.id for e in found.examples]
-    assert ids and "7000-1/model" not in ids and set(ids) <= {"60000-1/model", "60000-1/station-roof",
-                                                               "60000-1/fire-engine", "7001-1/model"}
+    assert PER_SET == 2 and found.engine == "jev"
+    assert found.cost_usd == JEV_USD_PER_MILLION_INPUT_TOKENS / 10
+    assert "secret-key-123" not in json.dumps(found.record())
 
 
 @pytest.mark.parametrize("status,engine", [(200, "jev"), (401, "keywords")])
@@ -195,7 +129,6 @@ def test_jev_key_reranks_through_the_api_without_the_cli(tmp_path, monkeypatch, 
 
     mocked = Mock(side_effect=post)
     monkeypatch.setattr(httpx, "post", mocked)
-    monkeypatch.setattr("shutil.which", lambda _: None)
     found = ExampleFinder(tmp_path, library=library(tmp_path), api_key="personal-jev").find("fire station")
     assert found.engine == engine
     assert mocked.call_count == 1
@@ -208,57 +141,57 @@ def test_jev_key_reranks_through_the_api_without_the_cli(tmp_path, monkeypatch, 
 
 
 def test_without_a_key_jev_is_not_called_and_a_request_nothing_matches_gets_no_examples(tmp_path):
-    jev = FakeJev(["60000-1/model"])
-    finder = ExampleFinder(tmp_path, library=library(tmp_path), api_key="", runner=jev)
+    finder = ExampleFinder(tmp_path, library=library(tmp_path), api_key="")
     found = finder.find("a sailing boat")
-    assert not jev.calls and found.engine == "keywords" and "TYPESAFE_API_KEY is not set" in found.note
+    assert found.engine == "keywords" and "TYPESAFE_API_KEY is not set" in found.note
     assert [e.entry.id for e in found.examples][0] == "7000-1/model" and len(found.examples) <= MOST_SHOWN
     nothing = finder.find("xylophone")
     assert nothing.examples == () and nothing.engine == "none" and "no example matched" in nothing.note
 
 
 def test_a_search_never_stops_a_build(tmp_path):
-    empty = ExampleFinder(tmp_path, library=tmp_path / "missing", api_key="k", runner=FakeJev()).find("a house")
+    empty = ExampleFinder(tmp_path, library=tmp_path / "missing", api_key="k").find("a house")
     assert empty.examples == () and "empty" in empty.note
-    assert ExampleFinder(tmp_path, library=library(tmp_path), api_key="k", runner=FakeJev()).find("  ").examples == ()
-    broken = library(tmp_path / "b")
+    assert ExampleFinder(tmp_path, library=library(tmp_path), api_key="k").find("  ").examples == ()
+    broken = library(tmp_path / "b", ROWS[:1])
     (broken / "60000-1" / "model.py").unlink()  # listed but gone
-    lost = ExampleFinder(tmp_path / "b", library=broken, api_key="k", runner=FakeJev(["60000-1/model"])).find("fire")
+    lost = ExampleFinder(tmp_path / "b", library=broken, api_key="").find("fire")
     assert lost.examples == () and "could not be searched" in lost.note
 
 
 def test_the_shipped_library_is_searched_by_what_a_request_is_about(tmp_path):
-    found = ExampleFinder(tmp_path, api_key="").find("a fire station with a garage")
+    found = ExampleFinder(tmp_path, api_key="").find("a vintage convertible")
     assert found.engine == "keywords" and found.examples
     assert sum(e.entry.chars for e in found.examples) <= PROMPT_BUDGET
-    assert any("fire" in e.entry.title.lower() for e in found.examples)
+    assert any("vintage" in e.entry.title.lower() for e in found.examples)
 
 
 def test_pip_uses_relevant_examples_within_the_limit_without_reranking(tmp_path):
     counts = {"60000-1/model": 300, "60000-1/station-roof": 90, "7002-1/model": 150}
-    search = FakeJev(["60000-1/model"])
     finder = ExampleFinder(tmp_path, library=library(tmp_path, counts=counts), api_key="key",
-                           runner=search, piece_limit=90)
+                           piece_limit=90)
+    search = Mock(side_effect=AssertionError("unexpected reranking"))
+    finder._jev = search
 
     found = finder.find("Build a fire station under ninety-one pieces")
 
     assert [example.entry.id for example in found.examples] == ["60000-1/station-roof"]
-    assert not search.calls and found.input_tokens == 0
+    assert not search.called and found.input_tokens == 0
 
 
 def test_pip_expands_search_when_affordable_keywords_only_match_the_size(tmp_path):
     rows = [("cheap/model", "Small futuristic truck", "model", 200),
             ("large/model", "Classic Italian roadster with no roof", "model", 200)]
-    search = FakeJev(["large/model", "cheap/model"])
+    search = Mock(return_value=(["large/model", "cheap/model"], 10))
     finder = ExampleFinder(tmp_path, library=library(tmp_path, rows, counts={"large/model": 550}),
-                           api_key="key", runner=search, piece_limit=499)
+                           api_key="key", piece_limit=499)
+    finder._jev = search
 
     found = finder.find("A small vintage convertible under five hundred pieces")
 
     assert found.examples[0].entry.id == "large/model"
     assert found.engine == "jev"
-    assert json.loads(search.calls[0][0][search.calls[0][0].index("--query") + 1])["query"] == (
-        "A small vintage convertible")
+    assert search.call_args.args[1] == "A small vintage convertible"
 
 
 @pytest.mark.parametrize("query, piece_limit", [

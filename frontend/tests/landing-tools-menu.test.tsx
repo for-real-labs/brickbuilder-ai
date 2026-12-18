@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { PhotoScannerApi } from '../src/services/photoScannerApi';
 import { LandingToolsMenu, type LandingToolsHandle } from '../src/components/LandingToolsMenu';
-import { NovaInstructionPlanError, PipAgentApiService } from '../src/services/pipAgentApi';
+import { InstructionPlanError, PipAgentApiService } from '../src/services/pipAgentApi';
 import { LDrawParser } from '../src/utils/ldrawParser';
 import * as exports from '../src/utils/modelExport';
 import type { LandingModel } from '../src/hooks/useLandingModel';
@@ -210,7 +210,7 @@ it('exports the original LDraw of an unverified Pip draft without requesting ver
 });
 
 it.each([['ldraw', 'Download LDraw'], ['io', 'Download IO']] as const)('exports %s when construction steps fail validation', async (format, label) => {
-  vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new NovaInstructionPlanError());
+  vi.spyOn(PipAgentApiService, 'instructions').mockRejectedValue(new InstructionPlanError());
   const download = vi.spyOn(exports, 'downloadModel').mockImplementation(() => {});
   mount({ ...model, generation: { ...model.generation, endpoint: 'novaToBricks', ldr_content: '0 Original' } });
   act(() => button('Tools').click()); act(() => button('Export').click());

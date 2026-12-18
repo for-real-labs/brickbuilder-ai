@@ -140,7 +140,7 @@ class PartsCatalog:
         return price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), weight
 
     def to_palette_csv(self) -> str:
-        """Send availability to Nova without pricing or supplier metadata.
+        """Send availability to Pip without pricing or supplier metadata.
 
         Opaque groups preserve shared quantity limits across aliases without
         exposing the supplier's SKU. Row ordering makes the palette repeatable.
@@ -168,7 +168,7 @@ class PartsCatalog:
 
 
 def flat_model_inventory(content: str) -> dict[tuple[str, int], int]:
-    """Read only root physical placements of Nova's already-expanded export.
+    """Read only root physical placements of Pip's already-expanded export.
 
     Embedded DAT geometry is retained for rendering, never counted as inventory.
     Custom colors/geometry cannot be used to impersonate a purchasable part.

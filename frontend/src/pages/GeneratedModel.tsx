@@ -42,7 +42,7 @@ import { ResizeScaler } from "../components/ResizeScaler";
 import { ResizeModelApiService } from "../services/resizeModelApi";
 import { LlmToBricksApiService } from "../services/llmToBricksApi";
 import { isAgentGeneration, isAllPartsAgentEndpoint } from "../utils/agentGeneration";
-import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
+import { DEFAULT_PIP_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
 import { allPartsAgentEndpoint, inProcessAgent } from "../utils/buildingAgents";
 import { buildPhotoOptions, type ReferencePhoto } from "../utils/referencePhotos";
 import { VoxelPromptEditor } from "../components/VoxelPromptEditor";
@@ -313,8 +313,6 @@ export default function GeneratedModel() {
   const activeSavePreviewUploadRef = React.useRef<Promise<void> | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
   const [isExportingVideo, setIsExportingVideo] = React.useState(false);
-  const [isDownloadingNovaSource, setIsDownloadingNovaSource] = React.useState(false);
-  const [novaSourceError, setNovaSourceError] = React.useState('');
   const exportCaptureApiRef = React.useRef<ExportCaptureApi | null>(null);
   const exportMenuRef = React.useRef<HTMLDivElement | null>(null);
   const [editHistoryOpen, setEditHistoryOpen] = React.useState(false);
@@ -372,16 +370,13 @@ export default function GeneratedModel() {
   };
   const isLDrawUpload = pendingGeneration?.endpoint === 'uploadLdraw';
   const orderable = pendingGeneration?.orderable !== false && !isLDrawUpload;
-  const isNovaModel = isLDrawUpload || isAllPartsAgentEndpoint(pendingGeneration?.endpoint) ||
+  const isAllPartsModel = isLDrawUpload || isAllPartsAgentEndpoint(pendingGeneration?.endpoint) ||
     (isModelEditing && isAllPartsAgentEndpoint(stateData?.editSourceEndpoint));
-  const hasNovaGeometry = isNovaModel && pendingGeneration?.status === 'completed'
+  const hasAllPartsGeometry = isAllPartsModel && pendingGeneration?.status === 'completed'
     && pendingGeneration.generation_id === currentGenerationId;
   // The original agent handles owned edits. The API imports public geometry for forks.
   const builtBy = inProcessAgent(pendingGeneration?.building_agent);
-  const hasNovaSource = hasNovaGeometry && !isLDrawUpload && !builtBy;
 
-  React.useEffect(() => { setNovaSourceError(''); }, [currentGenerationId]);
-  
   // Function to load model data from various sources
   const getModelData = () => {
     if (stateData?.mpdContent && stateData?.ldrContent) {
@@ -544,7 +539,7 @@ export default function GeneratedModel() {
                 });
                 if (controller.signal.aborted) return;
                 setPendingGeneration(previous);
-                setEditPromptError(statusResponse.error_message?.includes('Nova session or artifact is unavailable')
+                setEditPromptError(statusResponse.error_message?.includes('session or artifact is unavailable')
                   ? 'The editing workspace was unavailable. Your saved model is intact; try your edit again.'
                   : statusResponse.error_message || 'Your edit couldn’t finish. Your previous model is ready to edit again.');
                 return;
@@ -1673,8 +1668,8 @@ export default function GeneratedModel() {
       // Start the async edit operation
       const response = builtBy
         ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
-          { ...DEFAULT_NOVA_OPTIONS, buildingAgent: builtBy })
-        : hasNovaGeometry
+          { ...DEFAULT_PIP_OPTIONS, buildingAgent: builtBy })
+        : hasAllPartsGeometry
         ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
@@ -1686,7 +1681,7 @@ export default function GeneratedModel() {
       localStorage.setItem('lastGenerationId', newGenerationId);
       if (!currentUser) recordAnonymousGeneration(newGenerationId);
       refreshNotifications();
-      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: isNovaModel ? allPartsAgentEndpoint(builtBy) : 'llmToBricks' } });
+      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: isAllPartsModel ? allPartsAgentEndpoint(builtBy) : 'llmToBricks' } });
       setEditPrompt('');
       return true;
     } catch (error) {
@@ -1697,7 +1692,7 @@ export default function GeneratedModel() {
     } finally {
       setIsPromptEditing(false);
     }
-  }, [editPrompt, accessToken, currentGenerationId, currentUser, hasNovaGeometry, builtBy, isNovaModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
+  }, [editPrompt, accessToken, currentGenerationId, currentUser, hasAllPartsGeometry, builtBy, isAllPartsModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
 
   // Guard an action (e.g. in-app navigation) behind the unsaved-changes modal.
   // If the voxel editor has unsaved changes, prompt the user; otherwise run immediately.
@@ -1788,7 +1783,7 @@ export default function GeneratedModel() {
   };
 
   const handleEditModelClick = async () => {
-    if (isModelEditing || isNovaModel) return;
+    if (isModelEditing || isAllPartsModel) return;
     posthog.capture('generated_model_edit_button_clicked', {
       generation_id: currentGenerationId,
       action: showVoxelEditor ? 'exit_editor' : 'enter_editor',
@@ -1874,19 +1869,6 @@ export default function GeneratedModel() {
         setIsExportingVideo(false);
       }
     }, [downloadBlob, getSafeExportName, isExportingVideo]);
-
-    const handleDownloadNovaSource = React.useCallback(async () => {
-      if (!currentGenerationId || !hasNovaSource || isDownloadingNovaSource) return;
-      posthog.capture('generated_model_nova_source_download_clicked', { generation_id: currentGenerationId });
-      setExportMenuOpen(false); setIsDownloadingNovaSource(true); setNovaSourceError('');
-      try {
-        const archive = await PipAgentApiService.downloadSource(currentGenerationId);
-        downloadBlob(archive, `${getSafeExportName()}_agent_source.zip`);
-      } catch (reason) {
-        setNovaSourceError(reason instanceof Error ? reason.message : 'Unable to download the agent source. Please try again.');
-      } finally { setIsDownloadingNovaSource(false); }
-    }, [currentGenerationId, hasNovaSource, isDownloadingNovaSource, downloadBlob, getSafeExportName]);
-
 
   return (
     <div className="generated-model-page min-h-screen text-slate-900" style={{ backgroundColor: "#f7f8fa" }}>
@@ -2089,11 +2071,11 @@ export default function GeneratedModel() {
             <button
               type="button"
               aria-label="Export model"
-                disabled={isSavePolling || isExportingVideo || isDownloadingNovaSource || (!ldrContent && !previewPngDataUrl)}
+                disabled={isSavePolling || isExportingVideo || (!ldrContent && !previewPngDataUrl)}
               onClick={() => setExportMenuOpen((prev) => !prev)}
               className="inline-flex items-center gap-2 rounded-full border border-slate-700/40 bg-slate-900/85 px-2.5 py-2 sm:px-4 text-xs font-semibold tracking-wide text-white shadow-lg shadow-black/30 backdrop-blur-sm transition-all duration-150 hover:bg-slate-800 hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-45"
             >
-                {isExportingVideo || isDownloadingNovaSource ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                {isExportingVideo ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
               <span className="hidden sm:inline">Export</span>
             </button>
 
@@ -2108,10 +2090,6 @@ export default function GeneratedModel() {
                   <FileText size={14} />
                   LDraw (.ldr)
                 </button>
-                {hasNovaSource && <button type="button" onClick={() => { void handleDownloadNovaSource(); }} disabled={isDownloadingNovaSource}
-                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-45">
-                  <Download aria-hidden="true" size={14} className="shrink-0" /> Download agent source
-                </button>}
                 <button
                   type="button"
                   onClick={handleExportPng}
@@ -2290,7 +2268,7 @@ export default function GeneratedModel() {
                 animateModelBuild
                 topLeftOverlay={isModelEditing ? (
                   <div className="w-fit max-w-full rounded-xl bg-white/90 px-3 pb-3 shadow-sm backdrop-blur-sm">
-                    {isNovaModel && <p className="pt-3 text-sm text-slate-600">This can take up to 30 min. You can close this window safely.</p>}
+                    {isAllPartsModel && <p className="pt-3 text-sm text-slate-600">This can take up to 30 min. You can close this window safely.</p>}
                     {editGenerationId && pendingGeneration && isAgentGeneration(pendingGeneration.endpoint)
                       ? <LlmGenerationOutput generationId={editGenerationId} active />
                       : <p role="status" className="pt-3 text-sm text-slate-500">{editGenerationId ? 'Updating your model…' : 'Starting your edit…'}</p>}
@@ -2312,7 +2290,7 @@ export default function GeneratedModel() {
           {!localTransfer.local && currentGenerationId && mpdContent && !isModelEditing && !isSavePolling && !isDemoModel &&
             <SaveModelButton key={currentGenerationId} generationId={currentGenerationId} />}
         </div>
-        {novaSourceError && <p role="alert" className="mt-2 break-words px-2 text-center text-xs text-red-600">{novaSourceError}</p>}
+
         <figcaption className="mt-1 text-xs text-slate-500 text-center">
           Drag to rotate · Pinch or scroll to zoom
         </figcaption>
@@ -2324,14 +2302,14 @@ export default function GeneratedModel() {
 
 </div>
 <aside className="model-workspace-sidebar" aria-label="Refine and order your model">
-            {!isNovaModel && (showVoxelEditor || !mpdContent || !xyzrgbUrl || !currentGenerationId) && <ModelEditControls
+            {!isAllPartsModel && (showVoxelEditor || !mpdContent || !xyzrgbUrl || !currentGenerationId) && <ModelEditControls
               isManualEditorOpen={showVoxelEditor}
               manualLoading={xyzrgbLoading}
               disabled={isModelEditing}
               onManualEdit={() => { void handleEditModelClick(); }}
             />}
 
-        {!showVoxelEditor && mpdContent && (xyzrgbUrl || hasNovaGeometry) && currentGenerationId && (
+        {!showVoxelEditor && mpdContent && (xyzrgbUrl || hasAllPartsGeometry) && currentGenerationId && (
           <VoxelPromptEditor
             authToken={session?.access_token}
             ownerId={session?.user.id || 'guest'}
@@ -2343,7 +2321,7 @@ export default function GeneratedModel() {
             loading={isModelEditing}
             disabled={isResizing || isSavePolling || isModelEditing}
             error={editPromptError}
-            manualEditControl={isNovaModel ? undefined : <ModelEditControls
+            manualEditControl={isAllPartsModel ? undefined : <ModelEditControls
               isManualEditorOpen={false}
               manualLoading={xyzrgbLoading || isPromptEditing || isResizing || isSavePolling}
               disabled={isModelEditing}
@@ -2370,7 +2348,7 @@ export default function GeneratedModel() {
               });
               navigateToOrder();
             }}
-            onResize={priceData && !isDemoModel && !isNovaModel ? () => {
+            onResize={priceData && !isDemoModel && !isAllPartsModel ? () => {
               posthog.capture('generated_model_resize_price_clicked', {
                 generation_id: currentGenerationId, is_demo_model: isDemoModel,
               });
@@ -2378,7 +2356,7 @@ export default function GeneratedModel() {
             } : undefined}
           />}
           {localTransfer.error && <p role="alert" className="mt-2 text-sm text-red-700">{localTransfer.error}</p>}
-          {!isNovaModel && showPriceResize && priceData && !priceLoading && !isSavePolling && !isDemoModel && (
+          {!isAllPartsModel && showPriceResize && priceData && !priceLoading && !isSavePolling && !isDemoModel && (
             <section className="model-refine-card" aria-label="Adjust kit size">
               <ResizeScaler
                 onResize={handleResizeModel}
@@ -2396,7 +2374,7 @@ export default function GeneratedModel() {
           style={sceneReady ? undefined : { opacity: 0 }}
         >
         {/* Resize Scaler - shown outside edit mode */}
-        {!isDemoModel && !isNovaModel && !showVoxelEditor && (showResizeScaler || pendingGeneration?.input_type === 'glb' || pendingGeneration?.input_type === 'obj') && mpdContent && (
+        {!isDemoModel && !isAllPartsModel && !showVoxelEditor && (showResizeScaler || pendingGeneration?.input_type === 'glb' || pendingGeneration?.input_type === 'obj') && mpdContent && (
           <section className="mt-12 max-w-md mx-auto space-y-6">
             <ResizeScaler
               onResize={handleResizeModel}

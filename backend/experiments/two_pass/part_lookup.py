@@ -1,12 +1,9 @@
-"""Give the two design calls bounded, local evidence from Nova's part inspector."""
+"""Give the two design calls bounded, local evidence from the local LDraw library."""
 
 import json
-import os
 import re
-import shutil
-import subprocess
 from collections import Counter
-from pathlib import Path
+from pip_agent.ldraw import LDrawLibrary, LDrawError
 
 from src.utils.parts_catalog import normalize_part_id
 
@@ -14,59 +11,21 @@ from .engine import FAMILY_PARTS, PALETTE
 
 
 def inspect_part(part):
-    root = os.getenv("LDRAW_NOVA_TOOLKIT_DIR") or os.getenv("NOVA_TOOLKIT_ROOT")
-    cli = (
-        Path(root).expanduser() / "ldraw-agent" if root else shutil.which("ldraw-agent")
-    )
-    if not cli or not os.access(cli, os.X_OK):
-        raise RuntimeError("Set LDRAW_NOVA_TOOLKIT_DIR to a configured Nova toolkit")
-    cli = Path(cli).resolve()
-    library = (
-        Path(os.getenv("LDRAW_DIR", str(Path.home() / "ldraw"))).expanduser().resolve()
-    )
-    result = subprocess.run(
-        [
-            str(cli),
-            "--library",
-            str(library),
-            "part",
-            normalize_part_id(part),
-            "--limit",
-            "64",
-        ],
-        cwd=cli.parent,
-        check=False,  # Nova returns 1 for readable but incomplete geometry.
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    library = LDrawLibrary()
+    code = normalize_part_id(part)
     try:
-        report = json.loads(result.stdout)
-    except ValueError as exc:
-        raise RuntimeError(
-            f"Nova part inspector failed for {part}: {result.stderr[:200]}"
-        ) from exc
-    if report.get("error_type") == "PartNotFoundError":
+        points = library.surface(code).reshape(-1, 3)
+        ports = library.ports(code)
+        studs = library.geometry(code).studs
+    except LDrawError:
         return {"status": "missing from local LDraw library"}
-    if result.returncode not in (0, 1) or report.get("code") != part + ".dat":
-        raise RuntimeError(
-            f"Nova part inspection failed for {part}: {report.get('error', result.returncode)}"
-        )
-    # Prioritize distinct connector types and orientations over repeated studs.
-    examples = {}
-    for connector in report["connectors"]:
-        frame = connector["frame"]
-        key = connector["kind"], connector["role"], tuple(tuple(row) for row in frame)
-        if key not in examples:
-            examples[key] = [*key[:2], connector["position"], frame]
-    return {
-        "bounds": report["bounds"],
-        "size": report["size"],
-        "geometry_complete": report["complete"],
-        "coverage": report["connection_metadata"]["coverage"],
-        "connector_count": report["connector_count"],
-        "examples": list(examples.values())[:6],
-    }
+    if not len(points):
+        return {"status": "empty geometry"}
+    low, high = points.min(axis=0), points.max(axis=0)
+    examples = [[p.kind, p.position, p.axis] for p in ports[:6]]
+    examples.extend(["stud", s[:3].tolist(), s[3:].tolist()] for s in studs[:6-len(examples)])
+    return {"bounds": {"min": low.tolist(), "max": high.tolist()}, "size": (high-low).tolist(),
+            "connector_count": len(ports) + len(studs), "examples": examples}
 
 
 def draft_parts(plan):
@@ -144,8 +103,8 @@ class PartLookup:
                 **self.measured[part],
             }
         return (
-            "Nova part measurements in local LDraw units (20 per stud, 8 per plate, -Y up). "
-            "Bounds include protrusions. Connector examples are [kind,role,position,frame]; "
+            "Part measurements in local LDraw units (20 per stud, 8 per plate, -Y up). "
+            "Bounds include protrusions. Connector examples are [kind,position,axis]; "
             "samples do not verify a join. Use measured offsets and leave clearance.\n"
             + json.dumps(facts, separators=(",", ":"))
         )

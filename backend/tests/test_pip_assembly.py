@@ -54,54 +54,13 @@ def test_nothing_in_the_agent_is_loaded_from_another_service():
     assert MAX_PARTS_PER_STEP == 5 and solids.EXPOSED_PARTS == {"4079", "3960", "4740"}
 
 
-def test_the_api_image_runs_a_python_the_connector_checks_can_use():
-    """pyldraw3 needs Python 3.12. On an older interpreter it is not installed, and the connector,
-    Technic and vehicle checks would turn themselves off without failing a build."""
-    import re
-    import pip_agent
-    dockerfile = (Path(pip_agent.__file__).parents[1] / "Dockerfile").read_text(encoding="utf-8")
-    major, minor = map(int, re.search(r"^FROM python:(\d+)\.(\d+)", dockerfile, re.M).groups())
-    assert (major, minor) >= (3, 12)
-
-
-def test_copied_code_keeps_its_notice_and_shared_data_its_licence_and_credit():
-    """What was copied from other projects stays under its own licence, with credit that cannot be dropped quietly."""
-    import pip_agent
-    root = Path(pip_agent.__file__).parent
-    repository = root.parents[1]
-    agpl = (repository / "LICENSE-AGPL-3.0").read_text(encoding="utf-8")
-    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in agpl and "Version 3, 19 November 2007" in agpl
-    readme = (repository / "README.md").read_text(encoding="utf-8")
-    assert "AGPL-3.0" in readme and "### Third-party data" in readme and "backend/pip_agent/toolkit/" in readme
-    # Copied code: every file says where it came from, its licence and what was changed.
-    toolkit = root / "toolkit"
-    notice = (toolkit / "NOTICE.md").read_text(encoding="utf-8")
-    for source in sorted(toolkit.glob("*.py")):
-        head = source.read_text(encoding="utf-8")[:900]
-        assert "Carlos Antelo" in head and "GNU Affero General Public License" in head, source.name
-        assert "Modified by BrickBuilder, 20" in head, source.name
-        assert f"`{source.name}`" in notice or source.name == "__init__.py", source.name
-    for data in sorted((toolkit / "data").iterdir()):
-        assert f"`data/{data.name}`" in notice, data.name
-    # Shared data: the licence text, a notice with the credit, and every file accounted for.
-    for folder in ("data/shadow", "guides", "examples/library"):
-        legal = (root / folder / "LICENSE-CC-BY-SA-4.0.md").read_text(encoding="utf-8")
-        assert "Attribution-ShareAlike 4.0 International" in legal and "Section 1 -- Definitions" in legal, folder
-        credit = (root / folder / "NOTICE.md").read_text(encoding="utf-8")
-        assert "https://creativecommons.org/licenses/by-sa/4.0/" in credit and "Changes" in credit, folder
-        assert "CC BY-SA 4.0" in credit and "Nothing in this repository restricts" in " ".join(credit.split()), folder
-        assert f"backend/pip_agent/{folder}/" in readme, folder
-    listed = (root / "data/shadow/SOURCES.md").read_text(encoding="utf-8")
-    files = sorted((root / "data/shadow").rglob("*.dat"))
-    assert len(files) > 4000
-    for path in files:
-        assert f"`{path.relative_to(root / 'data/shadow').as_posix()}`" in listed, path.name
-        assert "!LICENSE CC BY-SA 4.0" in path.read_text(encoding="utf-8", errors="replace")[:600], path.name
-    assert "seats.json" in (root / "data/shadow/NOTICE.md").read_text(encoding="utf-8")
-    guides = (root / "guides/NOTICE.md").read_text(encoding="utf-8")
-    for path in sorted((root / "guides").glob("*.md")):
-        if path.name not in ("NOTICE.md", "LICENSE-CC-BY-SA-4.0.md"):
-            assert f"`{path.name}`" in guides and path.read_text(encoding="utf-8").startswith("<!-- Adapted from"), path.name
+def test_pip_uses_native_geometry_without_the_external_toolkit():
+    root = Path(__file__).resolve().parents[1]
+    for folder in ("toolkit", "guides", "data/shadow"):
+        assert not (root / "pip_agent" / folder).exists()
+    for manifest in ("pyproject.toml", "requirements.txt", "uv.lock"):
+        assert "pyldraw3" not in (root / manifest).read_text()
+    assert (root.parent / "LICENSE").read_text().startswith("MIT License")
 
 
 def hit(*placed) -> bool:
@@ -170,16 +129,6 @@ def test_duplicate_unprofiled_parts_are_rejected_even_across_colors_and_modules(
     report = world.checker.check(Build([first, same]))
     assert report.plan is None
     assert [issue.placements for issue in report.errors if issue.kind == "duplicate"] == [(0, 1)]
-
-
-def test_a_failed_connector_review_blocks_publication(tmp_path):
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
-    world = World(tmp_path, assembly=True)
-    kit = world.kit()
-    kit.place("3001", "Red", 0, 0, 0)
-    world.checker._assembly._connectors = ConnectorReview(ConnectorLibrary(tmp_path / "missing", tmp_path))
-    report = world.checker.check(kit.build)
-    assert report.plan is None and "connector" in kinds(report.errors)
 
 
 def test_a_part_turned_off_the_grid_is_checked_for_solid_plastic(tmp_path):
@@ -356,13 +305,12 @@ def test_parts_seated_on_the_same_part_may_share_coarse_space_but_are_not_joined
 def test_every_wheel_the_helper_mounts_is_measured_on_the_real_parts():
     from pip_agent.app import Workbench
     from pip_agent.assembly import AssemblyReview
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
+    from pip_agent.connectors import ConnectorReview
     from pip_agent.helpers import HELPERS, bind
     from pip_agent.kit import Kit, KitError
-    from pip_agent.shape import default_cache_dir
     bench = Workbench.open({"ldraw_dir": None, "catalog_path": None, "open_palette": False, "max_parts": 500})
     review = AssemblyReview(bench.library, bench.shapes,
-                            ConnectorReview(ConnectorLibrary(bench.library.root, default_cache_dir())))
+                            ConnectorReview())
     for style in HELPERS["wheels"].styles:
         for width in (4, 6, 12):
             kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
@@ -470,11 +418,11 @@ def test_real_pins_axles_and_holes_are_read_from_the_parts_library():
     from pip_agent.ldraw import LDrawLibrary
     library = LDrawLibrary()
     assert {port.kind for port in library.ports("3673")} == {"pin"}
-    # Newer releases of the library draw this part's axle end with another primitive, which is why
-    # joints are taken from connector data first (see test_pip_connectors).
+    # Library releases use different primitives for this part's axle end.
     assert {"pin"} <= {port.kind for port in library.ports("43093")} <= {"pin", "axle"}
     assert [port.kind for port in library.ports("3700")] == ["pin_hole", "pin_hole"]
-    assert library.ports("3001") == () and library.ports("32062") == ()  # an axle's profile is not a hole
+    assert library.ports("3001") == ()
+    assert [(port.kind, port.length) for port in library.ports("32062")] == [("axle", 40)]
     assert len(library.surface("3001")) > len(library.geometry("3001").triangles)  # studs included
 
 

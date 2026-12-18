@@ -367,7 +367,6 @@ class Kit:
         from .material import MaterialReview
         from .clearance import SurfaceClearance
         from .connectors import ConnectorLibrary
-        from .shape import default_cache_dir
 
         part_id = normalize_part_id(part)
         choices = self._palette.colors_for(part_id) if colors is None else (
@@ -377,7 +376,7 @@ class Kit:
             return None
         part_id, origin, matrix = self._grid_pose(part_id, x, 0, z, rot, facing)
         if self._stack_clearance is None:
-            connectors = ConnectorLibrary(self._library.root, default_cache_dir())
+            connectors = ConnectorLibrary(self._library)
             self._stack_clearance = SurfaceClearance(self._library, connectors)
             self._stack_material = MaterialReview(self._library, self._shapes)
         position = upper_seat(Placement(part_id, code, origin, matrix), self.build.placements,

@@ -1815,7 +1815,7 @@ it.each(['llmToBricks', 'novaToBricks'])('restores and locks the saved mode and 
   });
   await act(async () => root.render(<LandingPage />));
   await vi.waitFor(() => expect(container.querySelector<HTMLInputElement>('#generation-max-parts')?.value).toBe('37'));
-  const all = container.querySelector<HTMLButtonElement>('button[value="nova"]')!;
+  const all = container.querySelector<HTMLButtonElement>('button[value="pip"]')!;
   expect(container.querySelector('button[value="llm"]')).toBeNull();
   expect(all.disabled).toBe(true);
   expect(all.getAttribute('aria-pressed')).toBe(String(endpoint === 'novaToBricks'));
@@ -1823,7 +1823,7 @@ it.each(['llmToBricks', 'novaToBricks'])('restores and locks the saved mode and 
 
   act(() => container.querySelector<HTMLButtonElement>('.landing-create-new')!.click());
   await act(async () => root.render(<LandingPage />));
-  expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(container.querySelector('button[value="llm"]')).toBeNull();
 });
 

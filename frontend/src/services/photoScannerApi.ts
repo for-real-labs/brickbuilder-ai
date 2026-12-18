@@ -1,5 +1,5 @@
 import { authenticatedApiFetch } from "./apiFetch";
-import { NOVA_API_BASE_URL } from "./pipAgentApi";
+import { BUILDER_API_BASE_URL } from "./pipAgentApi";
 import type { BrickognizeColor } from "./brickognizeApi";
 
 export interface ScanMatch {
@@ -49,7 +49,7 @@ export function groupScanRegions(regions: ScanRegion[]) {
     (a, b) => b.regions.length - a.regions.length,
   );
 }
-const base = `${NOVA_API_BASE_URL}/photo-scanner`;
+const base = `${BUILDER_API_BASE_URL}/photo-scanner`;
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await authenticatedApiFetch(base + path, init);
   const data = await response.json().catch(() => ({}));

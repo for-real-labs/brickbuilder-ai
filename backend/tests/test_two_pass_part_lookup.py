@@ -2,53 +2,18 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from unittest.mock import Mock
 from experiments.two_pass import agent, part_lookup
 
 
-def test_real_command_contract_and_bounded_connector_samples(tmp_path, monkeypatch):
-    script = tmp_path / "ldraw-agent"
-    script.touch(mode=0o755)
-    monkeypatch.setenv("LDRAW_NOVA_TOOLKIT_DIR", str(tmp_path))
-    monkeypatch.setenv("LDRAW_DIR", str(tmp_path / "library"))
-    frame = [[1, 0, 0], [0, -1, 0], [0, 0, -1]]
-    connectors = [
-        {"kind": "stud", "role": "male", "frame": frame, "position": [x, 0, 0]}
-        for x in range(20)
-    ]
-    connectors.append(
-        {"kind": "pin_hole", "role": "female", "frame": frame, "position": [0, 10, 0]}
-    )
-    report = {
-        "code": "4070.dat",
-        "bounds": {"min": [-10, -4, -10], "max": [10, 24, 10]},
-        "size": [20, 28, 20],
-        "complete": False,
-        "connection_metadata": {"coverage": "partial"},
-        "connector_count": 22,
-        "connectors": connectors,
-    }
-
-    def nova(argv, *, cwd, **kwargs):
-        assert argv == [
-            str(script),
-            "--library",
-            str(tmp_path / "library"),
-            "part",
-            "4070",
-            "--limit",
-            "64",
-        ]
-        assert cwd == tmp_path
-        return SimpleNamespace(returncode=1, stdout=json.dumps(report))
-
-    monkeypatch.setattr(part_lookup.subprocess, "run", nova)
+def test_local_inspection_bounds_connector_samples(monkeypatch):
+    import numpy as np
+    library = SimpleNamespace(surface=lambda part: np.array([[0, -4, 0], [20, 24, 20]]),
+                              ports=lambda part: (), geometry=lambda part: SimpleNamespace(studs=np.zeros((12, 6))))
+    monkeypatch.setattr(part_lookup, "LDrawLibrary", lambda: library)
     facts = part_lookup.inspect_part("4070")
-    assert facts["geometry_complete"] is False
-    assert facts["connector_count"] == 22 and facts["coverage"] == "partial"
-    assert facts["examples"] == [
-        ["stud", "male", [0, 0, 0], frame],
-        ["pin_hole", "female", [0, 10, 0], frame],
-    ]
+    assert facts["size"] == [20, 28, 20]
+    assert facts["connector_count"] == 12 and len(facts["examples"]) == 6
 
 
 def test_failed_draft_inspects_repeat_and_supplied_parts_only(tmp_path, monkeypatch):
@@ -132,14 +97,14 @@ def test_edit_reads_source_parts_once(tmp_path, monkeypatch):
     assert all('"connector_count":16' in text for text in prompts)
 
 
-def test_missing_nova_stops_before_paid_calls(tmp_path, monkeypatch):
-    monkeypatch.setenv("LDRAW_NOVA_TOOLKIT_DIR", str(tmp_path / "missing"))
+def test_missing_library_stops_before_paid_calls(tmp_path, monkeypatch):
+    monkeypatch.setattr(part_lookup, "LDrawLibrary", Mock(side_effect=RuntimeError("missing library")))
     monkeypatch.setattr(
         agent, "invoke", lambda *args: pytest.fail("unexpected provider call")
     )
     catalog = SimpleNamespace(
         parts={("3001", 4): SimpleNamespace(name="Brick", max_quantity=None)}
     )
-    with pytest.raises(RuntimeError, match="configured Nova toolkit"):
+    with pytest.raises(RuntimeError, match="missing library"):
         agent.run("astra", "brick", [], tmp_path, catalog, 10, None)
     assert not (tmp_path / "reservation.json").exists()

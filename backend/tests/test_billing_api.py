@@ -239,11 +239,11 @@ def test_instruction_endpoint_is_free_without_billing_lookups(monkeypatch,identi
         'period_end':(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})
     monkeypatch.setattr(billing,'wallet',wallet)
     steps=AsyncMock(return_value=Response('steps',headers={'Cache-Control':'private, no-store'}))
-    monkeypatch.setattr(api,'get_nova_instructions',steps)
+    monkeypatch.setattr(api,'get_build_instructions',steps)
     who=identity if caller=='member' else {'authenticated':False,'is_anonymous':True}
     api.app.dependency_overrides[auth.get_optional_identity]=lambda:who
     try:
-        response=TestClient(api.app).get(f'/generation/{uuid4()}/nova-instructions.ldr')
+        response=TestClient(api.app).get(f'/generation/{uuid4()}/build-instructions.ldr')
         assert response.status_code == 200
         steps.assert_awaited_once()
         wallet.assert_not_called()
@@ -308,9 +308,9 @@ def test_instruction_endpoint_survives_billing_outage(monkeypatch):
     config = AsyncMock(side_effect=RuntimeError('offline'))
     monkeypatch.setattr(billing, 'settings', config)
     steps = AsyncMock(return_value=Response('steps'))
-    monkeypatch.setattr(api, 'get_nova_instructions', steps)
+    monkeypatch.setattr(api, 'get_build_instructions', steps)
     model_id = str(uuid4())
-    response = TestClient(api.app).get(f'/generation/{model_id}/nova-instructions.ldr')
+    response = TestClient(api.app).get(f'/generation/{model_id}/build-instructions.ldr')
     assert response.status_code == 200
     steps.assert_awaited_once_with(model_id)
     config.assert_not_called()

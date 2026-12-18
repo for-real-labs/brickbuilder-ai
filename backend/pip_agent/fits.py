@@ -155,7 +155,9 @@ class FitFinder:
                     turn = float(axis @ line)
                     far = along + turn * depth
                     if (other != owner and abs(turn) >= PARALLEL
-                            and min(along, far) >= -AXLE_END and max(along, far) <= reach
+                            and (min(along, far) >= -AXLE_END and max(along, far) <= reach
+                                 or depth >= 18 and min(reach - AXLE_END, max(along, far))
+                                 - max(0, min(along, far)) >= 12)
                             and np.linalg.norm(offset - along * axis) <= OFF_LINE):
                         found.add((min(owner, other), max(owner, other)))
                         if single and shaft_seats is not None:

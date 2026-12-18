@@ -29,7 +29,7 @@ it('opens the subscription popup only for a subscription rejection, not for a cr
   const submit = (path: string) => apiFetch(`https://example.test/${path}`, { method: 'POST' });
 
   await expect(submit('llmToBricks/stream')).rejects.toThrow('Subscribe to generate');
-  await expect(submit('novaToBricks')).resolves.toMatchObject({ status: 402 });
+  await expect(submit('pipModelCall')).resolves.toMatchObject({ status: 402 });
   await expect(submit('objToBricks')).resolves.toMatchObject({ status: 200 });
   expect(dispatch.mock.calls.map(([event]) => event.type)).toEqual([
     GENERATION_SUBSCRIPTION_EVENT, 'brickbuilder:credits-required',

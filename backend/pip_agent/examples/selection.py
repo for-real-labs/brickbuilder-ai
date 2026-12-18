@@ -30,7 +30,7 @@ def prompt_reference(example: Example) -> dict:
     entry = example.entry
     set_number = re.match(r"^\d+-\d+(?=-|$)", entry.set)
     links = (_links(LIBRARY / "omr-links.json").get(set_number[0], {})
-             if set_number and not entry.atlas else {})
+             if set_number else {})
     return {
         "id": f"library/{entry.id}",
         "title": entry.title,

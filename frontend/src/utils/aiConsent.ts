@@ -7,7 +7,7 @@ export const AI_SHARED_DATA = 'Your text prompts and edit instructions, referenc
 
 const AI_ENDPOINTS = new Set([
   'build-buddy', 'minifig', 'generateInstructions',
-  'llmToBricks', 'novaToBricks', 'pipModelCall', 'llmRender', 'textToBricks', 'imageToBricks', 'promptEditModel', 'validate',
+  'llmToBricks', 'pipModelCall', 'llmRender', 'textToBricks', 'imageToBricks', 'promptEditModel', 'validate',
   // Conversions and saved edits can also generate an AI model title.
   'glbToBricks', 'objToBricks', 'resizeModel', 'updateModel',
 ]);
