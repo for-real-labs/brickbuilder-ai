@@ -1004,7 +1004,7 @@ def test_new_waterline_model_gets_construction_example_without_ranker():
     assert recipe_search("A display model of a cabin", "", "")[0] == []
 
 
-def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_path):
+def test_new_pip_adds_a_highlighted_closeup_and_preserves_reference_for_a_local_patch(tmp_path):
     from pip_agent.pip_routing import SOL
     from pip_agent.prompts import PIP_PATCH_SYSTEM
 
@@ -1026,7 +1026,10 @@ def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_p
     assert not review["tools"] and len(pictures(review)) == 2
     assert first["system"] == final["system"] != patch["system"] == PIP_PATCH_SYSTEM
     assert [tool["name"] for tool in patch["tools"]] == ["patch"]
-    assert len(pictures(patch)) == 2 and pictures(patch)[0] == pictures(first)[0]
+    assert len(pictures(patch)) == 3 and pictures(patch)[0] == pictures(first)[0]
+    assert "magenta" in state_text(patch)
+    with Image.open(io.BytesIO(base64.b64decode(pictures(patch)[-1]["source"]["data"]))) as image:
+        assert any(r > 150 and g < 100 and b > 100 for r, g, b in image.getdata())
     assert len(pictures(final)) == 4
     assert "Part origins in LDU" in state_text(patch) and broken in state_text(patch)
 
@@ -1514,12 +1517,9 @@ def test_visual_confirmation_publishes_checked_set_car_and_records_its_cost(tmp_
 
 def assert_vehicle_review(request):
     assert "sideways-mounted" in request["system"]
-    sheet, = pictures(request)
-    with Image.open(io.BytesIO(base64.b64decode(sheet["source"]["data"]))) as image:
-        assert image.size == (768, 836)
-        for x in (192, 576):
-            for y in (192, 610):
-                assert image.getpixel((x, y))[1:] == (90, 160)
+    assert len(pictures(request)) == 4
+    assert "front (-Z), side (+X), top, perspective" in state_text(request)
+    assert all(image["source"]["type"] == "base64" for image in pictures(request))
 
 
 @pytest.mark.parametrize("fail_angles", [False, True])

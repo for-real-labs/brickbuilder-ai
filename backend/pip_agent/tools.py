@@ -10,7 +10,6 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
@@ -444,22 +443,29 @@ class Toolbox:
             raise ToolError("There is no build to look at yet; write a script that runs first")
         return built
 
-    def vehicle_review_sheet(self, views: list[str]) -> Path:
-        """Keep the regular build views intact and send one compact review image."""
+    def vehicle_review_views(self, views: list[str]) -> list[Path]:
+        """Reuse the current perspective and keep each silhouette at review resolution."""
+        session = self._session
         built = self._current_build()
-        model = self._session.path(MODEL_FILE)
-        perspective = next((self._session.path(v) for v in views
+        model = session.path(MODEL_FILE)
+        perspective = next((session.path(v) for v in views
                             if v.endswith(("-front-right.png", "-front-left.png"))), None)
-        with TemporaryDirectory() as folder:
-            angles = self._renderer.render(model, Path(folder), ["front", "right", "top"],
-                                           built["bounds"], elevation=0)
-            if perspective is None:
-                perspective = self._renderer.render(model, Path(folder), ["front-right"], built["bounds"])[0].path
-            labels = {"front": "Front camera (-Z)", "right": "Side camera (+X)", "top": "Top"}
-            tiles = [(labels[view.name], view.path) for view in angles]
-            tiles.append(("Perspective", perspective))
-            target = self._session.unique_file("renders", f"vehicle-review-r{built['revision']}", ".png")
-            return contact_sheet(tiles, target, columns=2, cell=384)
+        prefix = session.unique_file("renders", f"vehicle-review-r{built['revision']}", "").name
+        folder = session.path("renders")
+        angles = self._renderer.render(model, folder, ["front", "right", "top"],
+                                       built["bounds"], prefix=prefix, elevation=0)
+        if perspective is None:
+            perspective = self._renderer.render(model, folder, ["front-right"], built["bounds"], prefix=prefix)[0].path
+        return [*(view.path for view in angles), perspective]
+
+    def repair_closeup(self) -> Path | None:
+        from .software_render import render_repair
+
+        issue = self._local_issue()
+        if issue is None or not issue.placements:
+            return None
+        target = self._session.unique_file("renders", "repair", ".png")
+        return render_repair(self._library, self._shapes, self._build.placements, issue.placements[:3], target)
 
     def _tool_render(self, arguments: dict) -> ToolOutput:
         built = self._current_build()

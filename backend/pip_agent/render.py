@@ -132,9 +132,9 @@ def render_published_model(renderer: Renderer, model: Path, views: Sequence[str]
         return renderer.render(snapshot, model.parent, views, bounds, prefix="view")
 
 
-def contact_sheet(tiles: Sequence[tuple[str, Path]], target: Path, columns: int = 4, *, cell: int = 250) -> Path:
+def contact_sheet(tiles: Sequence[tuple[str, Path]], target: Path, columns: int = 4) -> Path:
     """One labelled image from several small renders (used to compare candidate parts)."""
-    label = 34
+    cell, label = 250, 34
     columns = max(1, min(columns, len(tiles)))
     rows = math.ceil(len(tiles) / columns)
     sheet = Image.new("RGB", (columns * cell, rows * (cell + label)), BACKGROUND)

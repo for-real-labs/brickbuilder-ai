@@ -212,6 +212,14 @@ class LeanAgent:
             lines.append(measured["target"])
         views = state["views"][:1] if compact else state["views"]
         pictures = [session.image_block(session.path(view)) for view in views]
+        if local_repair_target:
+            try:
+                closeup = self._toolbox.repair_closeup()
+            except (LDrawError, RenderError, OSError):
+                closeup = None
+            if closeup:
+                lines.append("The last image highlights the reported pieces in magenta. Nearby parts are translucent.")
+                pictures.append(session.image_block(closeup))
         return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
@@ -245,14 +253,15 @@ class LeanAgent:
         else:
             content = list(state["brief"])
         content.append({"type": "text", "text": "Generated model for review:"})
-        image = session.path(state["views"][0])
+        images = [session.path(state["views"][0])]
         if set_car or session.meta["settings"].get("vehicle"):
             system += "\n\n" + VEHICLE_SILHOUETTE_REVIEW
             try:
-                image = self._toolbox.vehicle_review_sheet(state["views"])
+                images = self._toolbox.vehicle_review_views(state["views"])
+                content[-1]["text"] = "Generated model in grid views: front (-Z), side (+X), top, perspective."
             except (RenderError, ToolError, OSError):
                 pass  # A missing angle should not block review of the existing render.
-        content.append(session.image_block(image))
+        content.extend(session.image_block(image) for image in images)
         try:
             limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(system),
                                                   300 if set_car else 900, carried_context=False)

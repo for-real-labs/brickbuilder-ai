@@ -26,6 +26,7 @@ from .instruction_replay import InstructionError, replay
 from .kit import Build, to_ldraw
 from .ldraw import LDrawLibrary
 from .material import MaterialReview
+from .mechanics import mechanical_warnings
 from .sequence import NoSequence, SequencePlanner
 from .shape import ShapeLibrary
 from .vehicle import WheelReview
@@ -107,6 +108,8 @@ class AssemblyReview:
         for finding in self._wheels.review(build.placements, boxes, fits, label, self._vehicle):
             (report.errors if finding.error else report.warnings).append(
                 Issue("vehicle", finding.message, finding.placements))
+        report.warnings.extend(mechanical_warnings(self._library, build.placements, fits, studded,
+                                                  measured.connectors.shafts))
         self._require_one_model(report)
         if report.ok or (report.clearance_candidates and all(i.kind == "overlap" for i in report.errors)):
             self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts, measured)

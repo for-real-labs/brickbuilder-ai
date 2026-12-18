@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .balance import Balance, estimate_balance
 from .kit import Build, Placement
 from .ldraw import LDrawError, LDrawLibrary
 from .palette import Palette
@@ -58,6 +59,7 @@ class Report:
     clearance_candidates: int = 0
     clearance_unresolved: int = 0
     estimated_parts_cost: str | None = None
+    balance: Balance | None = None
     plan: Plan | None = None  # the building order, when the build was held to the publication rules
 
     @property
@@ -73,6 +75,7 @@ class Report:
             "warnings": [{"kind": i.kind, "message": i.message} for i in self.warnings],
             "notes": self.notes, "estimated_parts_cost": self.estimated_parts_cost,
             "physical_validity": "not_proven",
+            **({"balance": self.balance.to_dict()} if self.balance else {}),
             **({"instruction_review": self.instruction_review} if self.instruction_review else {}),
             **({"overlap_review": {"candidates": self.clearance_candidates,
                                    "cleared": self.clearance_candidates - self.clearance_unresolved,
@@ -329,6 +332,13 @@ class ModelChecker:
             ]
             self._assembly.review(build, boxes, contacts, measured, report,
                                   lambda i: self._label(i, placements[i], boxes))
+            if report.ok:
+                report.balance = estimate_balance(placements, self._shapes, self._palette)
+                if report.balance and report.balance.margin_studs < -0.1:
+                    x, _, z = report.balance.center_ldu
+                    report.warnings.append(Issue("tipping", f"Estimated center of mass at x={x / STUD:.1f}, "
+                                                 f"z={z / STUD:.1f} studs falls outside the base. "
+                                                 "Widen the support or shift weight inward."))
             if free_rotation:
                 report.notes.append(f"{len(free_rotation)} placements use a free rotation; only the solid plastic "
                                     "of plain bricks, plates and tiles is checked on them.")

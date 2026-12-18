@@ -841,3 +841,114 @@ def test_retry_can_seat_one_hanging_plate_while_keeping_the_other_backing_on_the
     boxes[1] = boxes[4]  # the base now obstructs both underside paths
     with pytest.raises(NoSequence):
         plan(True)
+
+
+def test_gear_spacing_checks_only_parallel_gears_in_the_same_plane(tmp_path):
+    from pip_agent.mechanics import mechanical_warnings
+
+    world = World(tmp_path, extra={"small": "0 Technic Gear 8 Tooth\n",
+                                   "large": "0 Technic Gear 24 Tooth with Single Axle Hole\n"})
+
+    def check(x, z=0, turn=IDENTITY):
+        rows = [Placement("small", 4, (0, 0, 0), IDENTITY), Placement("large", 4, (x, 0, z), turn)]
+        return list(mechanical_warnings(world.library, rows, set(), set(), {}))
+
+    assert not check(40) and not check(45, 20) and not check(45, turn=QUARTER) and not check(100)
+    for spacing in (35, 45):
+        warning, = check(spacing)
+        assert warning.kind == "gear_spacing" and "2 studs" in warning.message
+
+
+def test_rigid_beams_need_a_second_path_around_a_friction_pin(tmp_path):
+    from pip_agent.mechanics import mechanical_warnings
+
+    world = World(tmp_path, extra={"beam": "0 Technic Beam 5\n", "pin": "0 Technic Pin with Friction\n",
+                                   "pivot": "0 Technic Pin\n"})
+    rows = [Placement(part, 4, (0, 0, 0), IDENTITY) for part in ("beam", "beam", "pin", "pin", "pivot")]
+    one = {(0, 2), (1, 2)}
+    assert kinds(mechanical_warnings(world.library, rows, one, set(), {})) == ["single_pin"]
+    assert not list(mechanical_warnings(world.library, rows, one | {(0, 3), (1, 3)}, set(), {}))
+    assert not list(mechanical_warnings(world.library, rows, one, {frozenset((0, 1))}, {}))
+    assert not list(mechanical_warnings(world.library, rows, {(0, 4), (1, 4)}, set(), {}))
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_measured_technic_retention_and_gear_support():
+    from pip_agent.assembly import AssemblyReview
+    from pip_agent.ldraw import LDrawLibrary
+    from pip_agent.mechanics import mechanical_warnings
+    from pip_agent.shape import ShapeLibrary
+
+    library = LDrawLibrary()
+    review = AssemblyReview(library, ShapeLibrary(library))
+
+    def check(*seats, axle="3706"):
+        rows = [Placement(axle, 0, (0, 0, 0), QUARTER)]
+        rows.extend(Placement(part, 4, (0, -10 if part == "3700" else 0, z), IDENTITY) for part, z in seats)
+        measured = review.measure(rows)
+        return kinds(mechanical_warnings(library, rows, measured.fits, set(), measured.connectors.shafts))
+
+    bearing = ("3700", 0)
+    assert check(bearing) == ["loose_axle"]
+    assert check(bearing, ("3713", 20)) == ["loose_axle"]
+    assert check(bearing, ("3713", 20), ("3713", -20)) == []
+    assert check(("3700", -20), ("3713", 0), ("3700", 20)) == []
+    assert check(bearing, ("3713", 20), axle="24316") == []
+    assert check(bearing, ("3713", -18), axle="24316") == ["loose_axle"]
+    assert check(("3647", 20)) == ["rotor_support"]
+    assert check(bearing, ("3647", 50)) == ["loose_axle", "rotor_support"]
+    assert check(bearing, ("3647", 20), ("3713", -20)) == []
+
+
+def test_top_heavy_overhang_warns_without_rejecting_the_build(tmp_path):
+    world = World(tmp_path, assembly=True)
+    kit = world.kit()
+    kit.place("3005", "Red", 0, 0, 0)
+    kit.place("3001", "Red", 0, 3, 0)
+    report = world.checker.check(kit.build)
+    assert report.ok and kinds(report.warnings) == ["tipping"]
+    assert report.to_dict()["balance"]["margin_studs"] < 0
+    kit.place("3005", "Red", 3, 0, 0)
+    report = world.checker.check(kit.build)
+    assert report.ok and not report.warnings
+    assert report.balance.margin_studs > 0
+
+
+def test_balance_uses_part_mass_and_the_actual_support_polygon(tmp_path):
+    from types import SimpleNamespace
+    from pip_agent.balance import estimate_balance
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, point, IDENTITY) for point in [(0, 0, 0), (80, 0, 0), (0, 0, 80)]]
+    rows.append(Placement("3005", 1, (80, -24, 80), QUARTER))
+    for mass, expected in ((None, "volume"), (1, "catalog")):
+        palette = SimpleNamespace(weight_kg=lambda part, color: mass)
+        estimate = estimate_balance(rows, world.shapes, palette)
+        assert estimate.margin_studs > 0 and estimate.mass_source == expected
+    heavy = SimpleNamespace(weight_kg=lambda part, color: 20 if color == 1 else 1)
+    assert estimate_balance(rows, world.shapes, heavy).margin_studs < 0
+
+
+def test_gravity_preview_keeps_parts_on_one_body_and_places_the_floor(tmp_path):
+    from xml.etree import ElementTree as ET
+    from scripts.pip_gravity import rigid_model
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), QUARTER)]
+    scene = ET.fromstring(rigid_model(rows, world.shapes, world.palette))
+    body, = scene.findall("worldbody/body")
+    assert body.find("freejoint") is not None
+    assert len(body.findall("geom")) == 2
+    assert float(body.get("pos").split()[2]) == pytest.approx(24 * 0.0004)
+
+
+def test_optional_gravity_preview_distinguishes_an_overhang_from_a_braced_model(tmp_path):
+    pytest.importorskip("mujoco")
+    from scripts.pip_gravity import rigid_model, simulate
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), IDENTITY)]
+    result = simulate(rigid_model(rows, world.shapes, world.palette))
+    assert result["simulated_seconds"] == 5 and result["rotation_degrees"] > 10
+    rows.append(Placement("3005", 4, (60, 0, 0), IDENTITY))
+    assert simulate(rigid_model(rows, world.shapes, world.palette))["rotation_degrees"] < 2

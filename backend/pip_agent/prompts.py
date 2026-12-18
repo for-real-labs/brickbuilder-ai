@@ -224,8 +224,8 @@ def thorough_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_
                       f"{_measured_catalog(finder, shapes, palette_name, 'search_parts')}")
 
 
-PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. The last image is the actual
-generated geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
+PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. Images after the generated model
+label show the actual geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
 side faces, material transitions and the shape of the subject's distinctive components. Ignore printed
 lettering, camera angle and lighting. If a substantial visible feature is missing or crudely approximated,
 name the two most valuable feasible changes in under 85 words. For each, identify its location and the
