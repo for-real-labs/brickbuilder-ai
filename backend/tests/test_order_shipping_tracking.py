@@ -76,24 +76,26 @@ def test_rejects_merchant_order_urls_and_blocks_customer_rpc_access(db):
         assert value == (role == 'service_role',)
 
 
-def test_script_sends_only_rpc_fields_and_continues_after_an_independent_failure():
+def test_script_passes_only_shipping_fields_as_data(monkeypatch):
+    import json
+    import re
     from types import SimpleNamespace
-    from unittest.mock import Mock, call
 
-    from scripts.record_order_shipping import record_observations
+    from scripts import record_order_shipping
 
-    client = Mock()
-    client.rpc.side_effect = [Mock(execute=Mock(side_effect=RuntimeError('untrusted details'))),
-                              Mock(execute=Mock(return_value=SimpleNamespace(data='updated')))]
-    first = dict(order_id=1, supplier_order_id=SUPPLIER, status='shipped',
-                 tracking_url=LINK, observed_at=TUESDAY, buyer_email='private')
-    second = dict(first, order_id=2, tracking_url=None)
-    assert record_observations(client, [first, second]) == [
-        {'order_id': 1, 'result': 'database_error'}, {'order_id': 2, 'result': 'updated'},
-    ]
-    expected = dict(p_order_id=1, p_supplier_order_id=SUPPLIER, p_status='shipped',
-                    p_tracking_url=LINK, p_observed_at=TUESDAY)
-    assert client.rpc.call_args_list == [
-        call('record_brickwith_shipping', expected),
-        call('record_brickwith_shipping', dict(expected, p_order_id=2, p_tracking_url=None)),
-    ]
+    def fake_run(command, **kwargs):
+        assert command[:7] == ['supabase', 'db', 'query', '--project-ref', 's' * 20, '--output', 'json']
+        assert kwargs['check']
+        query = command[-1]
+        assert 'public.record_brickwith_shipping(' in query
+        payload = re.search(r"decode\('([a-f0-9]+)', 'hex'\)", query)[1]
+        assert json.loads(bytes.fromhex(payload)) == [observation]
+        return SimpleNamespace(stdout='{"rows":[{"results":[{"order_id":1,"result":"updated"}]}]}')
+
+    observation = dict(order_id=1, supplier_order_id=SUPPLIER, status='shipped',
+                       tracking_url=LINK, observed_at=TUESDAY)
+    monkeypatch.setattr(record_order_shipping.subprocess, 'run', fake_run)
+    result = record_order_shipping.record_observations([dict(observation, buyer_email='private')], 's' * 20)
+    assert result == [{'order_id': 1, 'result': 'updated'}]
+    with pytest.raises(ValueError):
+        record_order_shipping.record_observations([observation, observation], 's' * 20)
