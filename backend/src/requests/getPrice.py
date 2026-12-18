@@ -44,6 +44,8 @@ class CartKitQuote(BaseModel):
     generation_id: str
     quantity: int
     total_parts: int
+    # Retain the individual inventories only for splitting the combined Stripe line.
+    inventory: list["PartPriceDetail"] = Field(exclude=True)
 
 
 class GetPriceRequest(BaseModel):
@@ -305,7 +307,8 @@ async def _cart_price(request: GetPriceRequest, auth_info: dict) -> GetPriceResp
     except PartsUnavailable as exc:
         raise HTTPException(422, str(exc)) from None
     combined.cart_kits = [
-        CartKitQuote(generation_id=str(kit.generation_id), quantity=kit.quantity, total_parts=quote.total_parts)
+        CartKitQuote(generation_id=str(kit.generation_id), quantity=kit.quantity, total_parts=quote.total_parts,
+                     inventory=quote.parts_breakdown)
         for kit, quote in zip(kits, quotes, strict=True)
     ]
     return combined

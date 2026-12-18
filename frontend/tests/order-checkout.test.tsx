@@ -975,7 +975,7 @@ it('adds and removes sets across five-item pages and restores the selected quant
   }) as never);
   const price = vi.mocked(GetPriceApiService.getPrice).mockImplementation(async (id, _, _country, quantity, _orders, additional) => ({
     ...quote,
-    ...(additional?.length && { cart_kits: [
+    ...(additional?.length && { order_pricing: { ...quote.order_pricing, shipping_options: { standard: 580, fast: 1090 } }, cart_kits: [
       { generation_id: id, quantity, total_parts: 240 },
       ...additional.map(model => ({ ...model, total_parts: 100 * model.quantity })),
     ] }),
@@ -1012,8 +1012,13 @@ it('adds and removes sets across five-item pages and restores the selected quant
     await act(async () => root.render(<MemoryRouter initialEntries={['/order']}><OrderKit /></MemoryRouter>));
     expect(container.querySelector<HTMLSelectElement>('[aria-label="Quantity for Set 6"]')?.value).toBe('2');
     act(() => Object.entries(details).forEach(([key, value]) => fill(key, value)));
+    await selectCountry('US');
+    await act(async () => container.querySelector<HTMLInputElement>('input[value="fast"]')!.click());
+    expect(container.querySelector('.checkout-price-list')?.textContent).toContain('Fast shipping$10.90');
+    expect(container.querySelector('.checkout-total')?.textContent).toContain('$55.10');
+    expect(container.querySelector('.checkout-summary-benefits')?.textContent).toContain('7-10 days');
     await submitContact();
-    expect(checkout.mock.lastCall?.[0]).toMatchObject({ generationId: 'g', quantity: 1,
+    expect(checkout.mock.lastCall?.[0]).toMatchObject({ generationId: 'g', quantity: 1, shippingMethod: 'fast', priceCents: 5510,
       additionalKits: [{ generation_id: 'model-6', quantity: 2 }] });
     expect(container.querySelector('#checkout-step-2')?.hasAttribute('hidden')).toBe(false);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
@@ -1043,4 +1048,27 @@ it('blocks payment when an older server returns a quote for just the first set',
   } finally {
     localStorage.removeItem(key);
   }
+});
+
+it('clears Fast on destination changes and shows only supported choices', async () => {
+  vi.mocked(GetPriceApiService.getPrice).mockImplementation(async (_, __, country = 'US') => ({
+    ...quote, order_pricing: { ...orderPricing(5000, 580, 0, country),
+      shipping_method: country === 'HK' ? 'fast' : 'standard',
+      shipping_options: country === 'HK' ? { fast: 580 } : country === 'US' ? { standard: 580, fast: 900 } : { standard: 580 } },
+  }) as never);
+  await renderOrder();
+  const selected = () => container.querySelector<HTMLInputElement>('input[name="shippingMethod"]:checked')?.value;
+  await selectCountry('US');
+  expect(selected()).toBe('standard');
+  await act(async () => container.querySelector<HTMLInputElement>('input[value="fast"]')!.click());
+  expect(selected()).toBe('fast');
+  expect(posthog.capture).toHaveBeenCalledWith('order_shipping_method_changed', expect.objectContaining({ shipping_cents: 900 }));
+  await selectCountry('AE');
+  expect(container.querySelector('input[value="fast"]')).toBeNull();
+  expect(selected()).toBe('standard');
+  await selectCountry('HK');
+  expect(container.querySelector('input[value="standard"]')).toBeNull();
+  expect(selected()).toBe('fast');
+  await selectCountry('US');
+  expect(selected()).toBe('standard');
 });

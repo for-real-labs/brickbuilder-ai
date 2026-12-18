@@ -11,7 +11,11 @@ export interface PartBreakdownItem {
   sku?: string;
 }
 
+export type ShippingMethod = 'standard' | 'fast';
+
 export interface OrderPricing {
+  shipping_method?: ShippingMethod;
+  shipping_options?: Partial<Record<ShippingMethod, number>>;
   full_parts_cents: number;
   parts_cents: number;
   shipping_cents: number;

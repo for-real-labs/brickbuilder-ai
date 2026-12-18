@@ -2,9 +2,7 @@ import asyncio
 import os
 import json
 import logging
-from html import escape
 from typing import Optional
-from urllib.parse import urlencode
 
 from pydantic import BaseModel
 from fastapi import HTTPException, Request
@@ -21,9 +19,9 @@ from ..utils import owner_alerts, payment_failure_email, stripe_accounts
 from ..utils.postcard_purchase import purchased_postcard
 from ..utils.mypostcard import postcard_enabled, postcard_key
 from ..utils.order_receipt import RECEIPT_EXPAND, checkout_receipt
-from ..utils.order_email import is_safe_preview, order_email_content
+from ..utils.order_email import order_email_content, owner_order_email
 from ..utils.purchase_email import PurchaseConfirmationError
-from ..utils.instruction_links import new_instruction_key, instruction_key_hash, instruction_link
+from ..utils.instruction_links import new_instruction_key, instruction_key_hash
 
 logger = logging.getLogger(__name__)
 
@@ -304,6 +302,8 @@ async def handle_checkout_session_completed(session):
         }
     }
     
+    if metadata.get('shippingMethod') in ('standard', 'fast'):
+        shipping_info['shipping_method'] = metadata['shippingMethod']
     cart_kits = json.loads(metadata["cartKits"]) if metadata.get("cartKits") else []
     if cart_kits:
         shipping_info['cart_kits'] = [
@@ -374,14 +374,12 @@ async def handle_checkout_session_completed(session):
                     if resend_api_key:
                         resend.api_key = resend_api_key
                         
-                        model_url = 'https://brickbuilder.ai/?' + urlencode({'id': generation_id, 'exact': '1'})
                         try:
                             generation = await generation_storage.get_generation(generation_id, include_deleted=True) or {}
                         except Exception:
                             logger.warning("Order preview unavailable; sending confirmation without it")
                             generation = {}
                         models = []
-                        kit_previews = {}
                         for kit_id, quantity in cart_kits:
                             try:
                                 model = generation if kit_id == generation_id else (
@@ -390,7 +388,6 @@ async def handle_checkout_session_completed(session):
                             except Exception:
                                 model = {}
                             models.append((kit_id, model.get('name') or 'Custom brick model', quantity))
-                            kit_previews[kit_id] = model.get('preview_image_url')
                         content = order_email_content(order_id, generation_id, generation, metadata.get('petId'),
                             instruction_key=instruction_key, cart_kits=models)
                         
@@ -406,51 +403,9 @@ async def handle_checkout_session_completed(session):
                         
                         # Send internal notification email to owner
                         try:
-                            shipping_addr = shipping_info.get('address', {}) if shipping_info else {}
-                            addr_str = f"{shipping_addr.get('line1', '')}, {shipping_addr.get('city', '')}, {shipping_addr.get('state', '')} {shipping_addr.get('postal_code', '')}, {shipping_addr.get('country', '')}"
-                            
-                            parts_note = ''
-                            if shipping_info.get('missing_parts_only') or cart_kits:
-                                csv_url = escape(metadata['partsListCsvUrl'], quote=True)
-                                parts_note = f'<p>Fulfill using the <a href="{csv_url}">purchased parts list</a>.</p>'
-                            if models:
-                                kit_details = []
-                                for kit_id, title, quantity in models:
-                                    kit_instructions = escape(instruction_link(kit_id, instruction_key), quote=True)
-                                    kit_preview = kit_previews[kit_id]
-                                    preview_link = (f' · <a href="{escape(kit_preview, quote=True)}">Model preview image</a>'
-                                                    if is_safe_preview(kit_preview) else '')
-                                    kit_details.append(
-                                        f'<li>{quantity} × {escape(title)} ({escape(kit_id)})'
-                                        f' · <a href="{kit_instructions}">Purchased kit instructions</a>{preview_link}</li>'
-                                    )
-                                parts_note += '<ul>' + ''.join(kit_details) + '</ul>'
-                            preview = generation.get('preview_image_url')
-                            model_preview_link = (f'<p><a href="{escape(preview, quote=True)}">Model preview image</a></p>'
-                                                  if is_safe_preview(preview) else '')
-                            owner_email_html = f"""
-                                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                                    <h2 style="color: #ef4444;">New Order Received!</h2>
-                                    {parts_note}
-                                    <table style="width: 100%; border-collapse: collapse;">
-                                        <tr><td style="padding: 8px; font-weight: bold;">Order ID:</td><td style="padding: 8px;">{order_id}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Generation ID:</td><td style="padding: 8px;">{generation_id}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px;">${amount_total/100:.2f}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Customer:</td><td style="padding: 8px;">{shipping_info.get('name', 'N/A') if shipping_info else 'N/A'}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Email:</td><td style="padding: 8px;">{customer_email}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Ship To:</td><td style="padding: 8px;">{addr_str}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Model quantity:</td><td style="padding: 8px;">{shipping_info.get("model_quantity", 1)}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Instructions Post Card:</td><td style="padding: 8px;">{"Queued for automatic MyPostcard delivery" if queue_postcard else "Include 6 × 4 inch QR instructions postcard" if shipping_info.get("instructions_postcard") else "Not requested"}</td></tr>
-                                        <tr><td style="padding: 8px; font-weight: bold;">Stripe Session:</td><td style="padding: 8px;">{full_session.id}</td></tr>
-                                    </table>
-                                    <p style="margin-top: 16px;"><a href="{escape(model_url, quote=True)}" style="color: #ef4444;">View model in BrickBuilder</a></p>
-                                    {model_preview_link}
-                                    <p><a href="{escape(instruction_link(generation_id, instruction_key), quote=True)}">Purchased instructions (no sign-in required)</a></p>
-                                    <p><a href="{escape(instruction_link(generation_id, instruction_key, postcard=True), quote=True)}">Postcard preview with this order’s instruction QR code</a></p>
-                                    <p style="margin-top: 16px;"><a href="https://dashboard.stripe.com/payments/{payment_intent}" style="color: #ef4444;">View in Stripe</a></p>
-                                </div>
-                            """
-                            
+                            owner_models = models or [(generation_id, generation.get('name') or 'Custom brick model',
+                                                       shipping_info['model_quantity'])]
+                            owner_email_html = owner_order_email(order_id, owner_models, full_session, shipping_info)
                             owner_email_params = {
                                 "from": "BrickBuilder <no-reply@info.brickbuilder.ai>",
                                 "to": ["jakejohnson3700@gmail.com"],

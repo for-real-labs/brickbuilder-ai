@@ -488,6 +488,7 @@ def test_cart_missing_parts_are_applied_once_across_all_models(cart_catalog, mon
     assert quote.total_parts == 20
     assert quote.missing_parts.owned_count == 30
     assert [kit.quantity for kit in quote.cart_kits] == [2, 3]
+    assert checkout.cart_price_weights(quote) == [4000000, 0]
     owned.assert_awaited_once()
 
 
@@ -503,3 +504,33 @@ def test_cart_rejects_incompatible_selections(cart_catalog, case, status):
     assert error.value.status_code == status
     if case == 'unowned':
         assert all(SECOND_MODEL not in call.args[0] for call in fetch.call_args_list)
+
+
+def test_fast_cart_uses_combined_weight_and_one_server_shipping_charge(setup, cart_catalog, monkeypatch):
+    storage, create, _ = setup
+    storage.return_value = cart_catalog[0][FIRST_MODEL]
+    monkeypatch.setattr(checkout, 'get_price', price_module.get_price)
+    displayed = asyncio.run(price_module.get_price(cart_quote(), CART_BUYER)).order_pricing
+    assert displayed.shipping_options['fast'] == 694  # 110 g of parts, 126.5 g packed
+    result = asyncio.run(checkout.create_checkout_session(checkout.CreateCheckoutSessionRequest(
+        generationId=FIRST_MODEL, quantity=2, additionalKits=[{'generation_id': SECOND_MODEL, 'quantity': 3}],
+        shippingMethod='fast', priceCents=1694,
+    ), CART_BUYER))
+    params = create.call_args.kwargs
+    assert result.price_data.order_pricing.total_cents == 1694
+    assert params['metadata']['shippingMethod'] == 'fast'
+    assert json.loads(params['metadata']['kitPriceWeights']) == [4000000, 6000000]
+    assert params['shipping_options'] == [{'shipping_rate_data': {
+        'type': 'fixed_amount', 'fixed_amount': {'amount': 694, 'currency': 'usd'}, 'display_name': 'Fast shipping'}}]
+
+
+def test_invalid_or_stale_shipping_never_starts_checkout(setup):
+    _, create, _ = setup
+    with pytest.raises(ValidationError):
+        run(shippingMethod='express')
+    with pytest.raises(HTTPException, match='shipping quote changed'):
+        run(shippingMethod='fast', priceCents=1)
+    checkout.get_price.return_value.order_pricing = price_order(50, .1, 'AE')
+    with pytest.raises(HTTPException, match='Shipping method unavailable'):
+        run(shippingMethod='fast')
+    create.assert_not_called()

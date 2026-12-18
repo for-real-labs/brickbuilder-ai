@@ -4,6 +4,8 @@ import re
 import asyncio
 import json
 from hashlib import sha256
+from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -22,6 +24,7 @@ from ..utils.database import execute_query
 from ..utils.supplier_catalog import brickwith_csv
 from .getPrice import CartKit, GetPriceRequest, GetPriceResponse, MAX_ADDITIONAL_KITS, OrderIds, get_price
 
+from ..utils.order_pricing import ShippingMethod
 from ..utils import owner_alerts
 from ..utils.postcard_purchase import POSTCARD_PRODUCT
 
@@ -85,6 +88,7 @@ class CreateCheckoutSessionRequest(BaseModel):
     missingPartsOnly: StrictBool = False
     shipInstructionsPostcard: StrictBool = False
     petId: Optional[Literal["pip", "nib", "clik"]] = None
+    shippingMethod: ShippingMethod | None = None
     shippingAddress: Optional[ShippingContact] = None
     # Validate in the handler so a 422 response cannot echo the submitted phone number.
     deliveryPhone: Any = Field(default=None, repr=False, exclude=True)
@@ -100,6 +104,22 @@ class CreateCheckoutSessionResponse(BaseModel):
     price_data: Optional[GetPriceResponse] = None
     shipping_address_provided: bool = False
     argentina_tax_id_saved: bool = False
+
+
+def cart_price_weights(quote: GetPriceResponse) -> list[int]:
+    """Allocate purchased pieces once in cart order, including missing-parts orders."""
+    remaining = Counter()
+    for item in quote.parts_breakdown:
+        remaining[item.sku] += item.quantity
+    weights = []
+    for kit in quote.cart_kits:
+        cost = Decimal(0)
+        for part in kit.inventory:
+            count = min(remaining[part.sku], part.quantity)
+            remaining[part.sku] -= count
+            cost += count * Decimal(str(part.unit_price))
+        weights.append(int(cost * 1_000_000))
+    return weights
 
 
 def checkout_price_cents(quote: GetPriceResponse) -> int:
@@ -162,7 +182,11 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         postcard_cents = POSTCARD_PRODUCT['unit_amount'] if request.shipInstructionsPostcard else 0
         if request.missingPartsOnly and not quote.total_parts:
             raise HTTPException(409, "You already own every part in this kit.")
+        if quote.order_pricing and request.shippingMethod:
+            quote.order_pricing = quote.order_pricing.with_shipping(request.shippingMethod)
         amount = checkout_price_cents(quote) + postcard_cents
+        if request.shippingMethod and request.priceCents is not None and request.priceCents != amount:
+            raise HTTPException(409, "The shipping quote changed. Refresh your quote.")
         if request.missingPartsOnly and amount != request.priceCents:
             raise HTTPException(409, "Your missing-parts price has changed. Refresh your quote.")
         if not quote.parts_breakdown:
@@ -177,6 +201,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
                     "quantity": str(request.quantity),
                     "shipInstructionsPostcard": str(request.shipInstructionsPostcard).lower()}
         if quote.cart_kits:
+            metadata["kitPriceWeights"] = json.dumps(cart_price_weights(quote))
             metadata["cartKits"] = json.dumps(
                 [[kit.generation_id, kit.quantity] for kit in quote.cart_kits], separators=(",", ":"),
             )
@@ -191,6 +216,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         metadata.update({"fullPartsCents": str(pricing.full_parts_cents),
                          "memberDiscountCents": str(pricing.member_discount_cents),
                          "memberDiscountPercent": str(pricing.member_discount_percent),
+                         "shippingMethod": pricing.shipping_method,
                          "shippingCents": str(pricing.shipping_cents),
                          "shippingCountry": pricing.shipping_country})
         if request.brickowlCartId:
@@ -211,7 +237,7 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             }, "quantity": 1}],
             "shipping_options": [{"shipping_rate_data": {
                 "type": "fixed_amount", "fixed_amount": {"amount": pricing.shipping_cents, "currency": "usd"},
-                "display_name": "Standard shipping",
+                "display_name": f"{pricing.shipping_method.title()} shipping",
             }}],
             "mode": "payment", "ui_mode": request.uiMode,
             "allow_promotion_codes": True,

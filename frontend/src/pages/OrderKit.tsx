@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Info, LockKeyhole, Package, 
 import posthog from "posthog-js";
 import { paymentDiagnostics } from "../utils/paymentDiagnostics";
 import { CreateCheckoutSessionApiService, type CreateCheckoutSessionResponse } from "../services/createCheckoutSessionApi";
-import { GetPriceApiService } from "../services/getPriceApi";
+import { GetPriceApiService, type ShippingMethod } from "../services/getPriceApi";
 import { AdditionalOrderCartModel, OrderCartModel, useOrderModel } from "../components/checkout/OrderCartModel";
 import { OrderModelPicker } from "../components/checkout/OrderModelPicker";
 import { matchesQuotedCart, MAX_CART_KITS, readOrderCart, validKitQuantity, type CartKit, type CartModel } from "../utils/orderCart";
@@ -118,8 +118,9 @@ function OrderCheckout() {
   const chosenOrders = selectedOrderIds ?? offer?.orders?.map(order => order.id) ?? [];
   const useMissing = Boolean(missingOnly && offer);
   const allOwned = useMissing && offer?.missing_count === 0;
+  const [shippingPreference, setShippingPreference] = React.useState<ShippingMethod>('standard');
   const pricing = getOrderPricing(useMissing && offer?.order_pricing && quote
-    ? { ...quote, order_pricing: offer.order_pricing } : allOwned ? null : quote);
+    ? { ...quote, order_pricing: offer.order_pricing } : allOwned ? null : quote, shippingPreference);
   const postcardCents = shipInstructionsPostcard ? INSTRUCTIONS_POSTCARD_CENTS : 0;
   const totalCents = (pricing?.totalCents ?? 0) + postcardCents;
   const fullTotalCents = (pricing?.fullTotalCents ?? 0) + postcardCents;
@@ -127,7 +128,7 @@ function OrderCheckout() {
   const [country, setCountry] = React.useState('');
   const quoteCountry = country || 'US';
   const regionRequired = shippingCountries.find(destination => destination.code === country)?.requiresRegion === true;
-  const shippingDays = getShippingDays(country);
+  const shippingDays = getShippingDays(country, pricing?.shippingCountry === country ? pricing.shippingMethod : undefined);
   const [argentinaTaxId, setArgentinaTaxId] = React.useState('');
   const [deliveryPhone, setDeliveryPhone] = React.useState('');
   const [taxIdHelpOpen, setTaxIdHelpOpen] = React.useState(false);
@@ -252,7 +253,7 @@ function OrderCheckout() {
           brickowlCartId: (generationId === state.generation_id ? state.cart_id : undefined) || localStorage.getItem('current_cart_id') || undefined,
         }),
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
-        shippingAddress, customerEmail: delivery.email.trim(),
+        shippingAddress, shippingMethod: pricing.shippingMethod, customerEmail: delivery.email.trim(),
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
         ...(country === 'AE' ? { deliveryPhone: compactPhone } : {}),
       };
@@ -275,7 +276,7 @@ function OrderCheckout() {
       setSession(data); setPromotion(null); setStep(1);
       posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward' });
     } catch (cause) {
-      if (useMissing && (cause as { status?: number })?.status === 409) {
+      if ((cause as { status?: number })?.status === 409) {
         setQuoteAttempt(value => value + 1);
         setError('Your purchased parts or price changed. Review the updated quote before continuing.');
         return;
@@ -398,7 +399,7 @@ function OrderCheckout() {
               <dl className="checkout-price-list">
                 <div><dt><CompatibleBricks source="order_summary" /></dt><dd>{formatOrderPrice(pricing.fullPartSubtotalCents)}</dd></div>
                 {pricing.memberDiscountCents > 0 && <div className="checkout-member-discount"><dt>{pricing.memberDiscountPercent}% subscriber discount</dt><dd>−{formatOrderPrice(pricing.memberDiscountCents)}</dd></div>}
-                <div><dt>Standard shipping</dt><dd>{formatOrderPrice(pricing.shippingCents)}</dd></div>
+                <div><dt>{pricing.shippingMethod === 'fast' ? 'Fast' : 'Standard'} shipping</dt><dd>{formatOrderPrice(pricing.shippingCents)}</dd></div>
                 {shipInstructionsPostcard && <div><dt>Instructions postcard</dt><dd>{formatOrderPrice(postcardCents)}</dd></div>}
                 {discountedTotal !== null && discountedTotal < totalCents && <div><dt>Promo discount</dt><dd>−{formatOrderPrice(totalCents - discountedTotal)}</dd></div>}
                 <div className="checkout-total"><dt>Total</dt><dd><span>USD</span>{pricing.memberDiscountCents > 0 && <del>{formatOrderPrice(fullTotalCents)}</del>}{formatOrderPrice(discountedTotal ?? totalCents)}</dd></div>
@@ -426,6 +427,8 @@ function OrderCheckout() {
                 {field('lastName', 'Last Name', 'shipping family-name')}
                 <label className="checkout-field checkout-field-full"><span>Country/Region</span><select name="country" value={country} autoComplete="shipping country" required disabled={loading} onChange={event => {
                   setCountry(event.target.value);
+                  setShippingPreference('standard');
+                  setPromotion(null);
                   setArgentinaTaxId('');
                   setDeliveryPhone('');
                   setTaxIdHelpOpen(false);
@@ -474,6 +477,30 @@ function OrderCheckout() {
                 {field('city', 'City', 'shipping address-level2')}
                 {field('postalCode', 'Postal Code', 'shipping postal-code')}
               </div>
+              {country && !quoteLoading && pricing?.shippingCountry === country && (
+                <fieldset className="checkout-shipping" disabled={loading}>
+                  <legend>Shipping method</legend>
+                  {(['standard', 'fast'] as const).map(method => {
+                    const cents = pricing.shippingOptions[method];
+                    if (cents === undefined) return null;
+                    const days = getShippingDays(country, method);
+                    return <label key={method}>
+                      <input type="radio" name="shippingMethod" value={method} checked={pricing.shippingMethod === method}
+                        onChange={() => {
+                          setShippingPreference(method);
+                          setSession(null);
+                          setPromotion(null);
+                          setError(null);
+                          posthog.capture('order_shipping_method_changed', {
+                            generation_id: generationId, country, shipping_method: method, shipping_cents: cents,
+                          });
+                        }} />
+                      <span>{method === 'fast' ? 'Fast' : 'Standard'}{days && <small>Estimated {days}</small>}</span>
+                      <strong>{formatOrderPrice(cents)}</strong>
+                    </label>;
+                  })}
+                </fieldset>
+              )}
               <InstructionsPostcard key={generationId} modelContent={preview?.mpd || null} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage || null} generationId={generationId} />
               {cart.length > 1 && <p className="checkout-section-note">The optional postcard is for {name}. Digital instructions are included for every set.</p>}
               {error && <p className="checkout-error" role="alert">{error}</p>}

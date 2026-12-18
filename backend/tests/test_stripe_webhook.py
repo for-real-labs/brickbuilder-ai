@@ -158,10 +158,9 @@ def test_paid_order_saves_postcard_choice_and_instructions_link(monkeypatch, sel
     assert instruction_key_hash(key) == save.call_args.kwargs['instructions_key_hash']
     assert key not in str(save.call_args)
     owner_message = send.call_args.args[0]['html']
-    assert instructions in EmailLinks(owner_message).links
-    assert any(urlparse(url).path == '/order' and parse_qs(urlparse(url).fragment) == {'access': [key]}
-               for url in EmailLinks(owner_message).links)
-    assert ('Include 6 × 4 inch QR instructions postcard' if expected else 'Not requested') in owner_message
+    assert EmailLinks(owner_message).links == ['https://brickbuilder.ai/?id=g%2F123&exact=1']
+    assert key not in owner_message
+    assert 'shipping_method' not in info
 
 
 @pytest.mark.parametrize('expanded', [True, False])
@@ -291,10 +290,10 @@ def test_order_emails_link_to_landing_model_and_instructions_dialog(monkeypatch,
             assert '/pets/email/nib.png' in message['html']
             assert 'https://example.com/castle.png' in message['html']
         else:
-            assert 'href="https://example.com/castle.png">Model preview image</a>' in message['html']
+            assert 'castle.png' not in message['html']
         links = [urlparse(link) for link in EmailLinks(message['html']).links]
         model_links = [link for link in links if link.netloc == 'brickbuilder.ai']
-        assert len(model_links) == (2 if instructions else 3)
+        assert len(model_links) == (2 if instructions else 1)
         assert model_links[0].scheme == 'https'
         assert model_links[0].path == '/'
         expected = {'id': [generation_id], 'exact': ['1']}
@@ -399,7 +398,9 @@ def test_paid_cart_stores_models_and_emails_one_set_of_instruction_links(monkeyp
     manifest = [['first-model', 2], ['second-model', 3]]
     session = stripe.StripeObject.construct_from({
         'id': 'cs_cart', 'metadata': {'generationId': 'first-model', 'quantity': '2',
-            'partsListCsvUrl': 'https://example.com/combined.csv', 'cartKits': json.dumps(manifest)},
+            'partsListCsvUrl': 'https://example.com/combined.csv', 'cartKits': json.dumps(manifest),
+            'shippingMethod': 'fast', 'shippingCents': '500', 'fullPartsCents': '10000',
+            'memberDiscountCents': '2000', 'kitPriceWeights': '[4, 6]'},
         'payment_status': 'paid', 'amount_total': 7500, 'payment_intent': 'pi_cart',
         'customer_details': {'email': 'buyer@example.com'},
         'collected_information': {'shipping_details': {'name': 'Builder', 'address': {'line1': '123 Main'}}},
@@ -425,12 +426,15 @@ def test_paid_cart_stores_models_and_emails_one_set_of_instruction_links(monkeyp
     assert send.call_count == 2
     customer, owner = [call.args[0]['html'] for call in send.call_args_list]
     assert '2 × Frog' in customer and '3 × Castle' in customer
-    assert '3 × Castle' in owner and 'https://example.com/combined.csv' in owner
+    assert '3 × Castle' in owner and 'combined.csv' not in owner
+    assert save.call_args.kwargs['shipping_info']['shipping_method'] == 'fast'
+    for text in ['$28.00', '$42.00', '$40.00 less $12.00', '$60.00 less $18.00', '$14.00 each', '$20.00 member savings', '$10.00 promo savings',
+                 'Fast shipping', '$5.00', '$75.00']:
+        assert text in owner
     links = [urlparse(url) for url in EmailLinks(customer).links]
     purchased = [link for link in links if parse_qs(link.query).get('instructions') == ['1']]
     assert [parse_qs(link.query)['id'][0] for link in purchased] == ['first-model', 'second-model']
     assert len({link.fragment for link in purchased}) == 1
     owner_links = EmailLinks(owner).links
-    assert 'https://example.com/frog.png' in owner_links
-    assert 'https://example.com/castle.png' in owner_links
-    assert all(link.geturl() in owner_links for link in purchased)
+    assert owner_links == ['https://brickbuilder.ai/?id=first-model&exact=1',
+                           'https://brickbuilder.ai/?id=second-model&exact=1']
