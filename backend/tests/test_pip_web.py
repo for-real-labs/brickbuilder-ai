@@ -1454,3 +1454,12 @@ def test_set_chassis_uses_the_request_title_inside_the_generation_budget(monkeyp
     built = fable._run("Build guidance", PIP_CONFIGS[PIP_AGENT], None, None, None, "key", lambda *_: None,
                        pip_run=True, example_query="Create a 20cm wide off road car")
     assert built.vehicle_title == "Off road car"
+
+
+def test_technic_suspension_checks_one_corner_before_repeating_it():
+    request = "Technic-only chassis with double-wishbone suspension. No body."
+    brief = guided_build_prompt(request)
+    assert "before mirroring" in brief and "shock mounting eyes" in brief
+    assert brief.endswith(request)
+    for other in ("A suspension bridge", "Technic crane", None):
+        assert "shock mounting eyes" not in guided_build_prompt(other)

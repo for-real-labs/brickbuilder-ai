@@ -266,3 +266,18 @@ def test_deep_frame_checks_require_the_actual_pane_seat(bench, review):
     assert review.review([frame, pane]).joints == {(0, 1)}
     report = bench.checker.check(Build([frame, pane]))
     assert report.ok and report.plan.order == (0, 1)
+
+
+def test_repair_seats_rotate_axes_and_translate_only_positions():
+    from unittest.mock import Mock
+    from pip_agent.connectors import ConnectorLibrary
+    from pip_agent.ldraw import Port
+
+    library = Mock()
+    library.ports.return_value = [Port("pin_hole", (0, 110, 10), (0, 0, -1))]
+    connectors = ConnectorLibrary(library)
+    shock = placed("76537", (20, -10, 140), X_ONTO_Z)
+    assert "part-local LDU" in connectors.seat_description(shock.part)
+    mounted = connectors.seat_description(shock.part, placement=shock)
+    assert "model LDU" in mounted
+    assert "at (10.0, 100.0, 140.0), axis (1.0, 0.0, 0.0)" in mounted

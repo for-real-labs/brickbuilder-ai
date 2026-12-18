@@ -600,8 +600,10 @@ class Toolbox:
                 lines.append("Assembly order also fails in this section. Keep the mounting faces accessible "
                              "as you clear the collisions. " + sequence)
         if self._connectors:
-            part_ids = dict.fromkeys(parts[i].part for i in issue.placements[:3])
-            lines.extend(filter(None, (self._connectors.seat_description(part) for part in part_ids)))
+            for i in issue.placements[:3]:
+                seats = self._connectors.seat_description(parts[i].part, placement=parts[i])
+                if seats:
+                    lines.append(f"#{i} {seats}")
         return "\n".join(lines)
 
     def section_anchors(self, section: str) -> str:

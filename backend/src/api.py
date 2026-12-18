@@ -44,6 +44,7 @@ from .utils.owner_alerts import start_owner_alert_worker
 from .utils.mypostcard import start_postcard_worker, start_postage_monitor
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
+from .utils.generation_tasks import drain_generation_tasks
 from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.agentSource import get_draft_archive
@@ -134,6 +135,7 @@ async def lifespan(app: FastAPI):
         else:
             yield
     finally:
+        await drain_generation_tasks()
         if postage_task:
             postage_task.cancel()
             await asyncio.gather(postage_task, return_exceptions=True)

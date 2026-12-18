@@ -237,6 +237,13 @@ async def glb_to_bricks(
     if not contents:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
+    if input_format == "glb" and (
+        len(contents) < 12 or contents[:4] != b"glTF"
+        or int.from_bytes(contents[4:8], "little") != 2
+        or int.from_bytes(contents[8:12], "little") != len(contents)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid GLB header. Export as binary glTF 2.0 (.glb) and upload again.")
+
     user_info = handle_auth_and_tracking(
         auth_info=auth_info,
         endpoint=f"/{input_format}ToBricks",
