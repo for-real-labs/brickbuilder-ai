@@ -5,6 +5,7 @@ import { CopyableArticle } from '../components/CopyableArticle';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import posthog from 'posthog-js';
 import { ArrowLeft } from 'lucide-react';
+import { brickBuilderOrganization } from '../organization';
 import { SEO } from '../components/SEO';
 import { SiteFooter } from '../components/SiteFooter';
 import { findSubstackPost } from '../utils/blog-posts';
@@ -20,10 +21,11 @@ export default function SubstackPostPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
       <SEO title={pageTitle} description={post.description} url={url} type="article" structuredData={{
-        '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title,
+        '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, url,
+        isPartOf: { '@type': 'Blog', url: 'https://brickbuilder.ai/blog' },
         description: post.description, datePublished: post.publishedAt, mainEntityOfPage: url,
         author: { '@type': 'Person', name: post.author || 'AI and LEGO' },
-        publisher: { '@type': 'Organization', name: 'BrickBuilder AI' },
+        publisher: brickBuilderOrganization,
       }} />
       <div className="mx-auto max-w-screen-xl px-4 pb-10 pt-6 sm:px-6 md:px-8 lg:px-10">
         <header><Link to="/" className="inline-flex items-center gap-2 font-semibold"><img src="/brickbuilder-logo.PNG" alt="" className="h-8 w-auto" /><BrickBuilderWordmark className="font-extrabold tracking-tight" /></Link></header>

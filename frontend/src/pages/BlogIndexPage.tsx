@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
 
 import { ProfileMenu } from "../components/ProfileMenu";
+import { brickBuilderOrganization } from '../organization';
 import { SEO } from "../components/SEO";
 import { getBlogPosts } from "../utils/blog-posts";
 import { SiteFooter } from "../components/SiteFooter";
@@ -18,11 +19,7 @@ const structuredData = {
   description:
     "Articles about using AI to design LEGO-compatible brick models, convert images and 3D files into bricks, and build with BrickBuilder AI.",
   url: "https://brickbuilder.ai/blog",
-  publisher: {
-    "@type": "Organization",
-    name: "BrickBuilder AI",
-    url: "https://brickbuilder.ai",
-  },
+  publisher: brickBuilderOrganization,
 };
 
 export default function BlogIndexPage() {

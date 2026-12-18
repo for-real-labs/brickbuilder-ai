@@ -1,5 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
+import { brickBuilderOrganization } from '../organization';
 
 interface SEOProps {
   title?: string;
@@ -31,17 +32,7 @@ export function SEO({
     "url": url,
     "applicationCategory": "DesignApplication",
     "operatingSystem": "Web Browser",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD",
-      "availability": "https://schema.org/InStock"
-    },
-    "creator": {
-      "@type": "Organization",
-      "name": "BrickBuilder AI",
-      "url": "https://brickbuilder.ai"
-    },
+    "creator": brickBuilderOrganization,
     "featureList": [
         "AI-powered LEGO brick conversion",
         "Turn images into actual LEGO models",
