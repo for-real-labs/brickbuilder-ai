@@ -6,7 +6,7 @@ afterEach(() => { window.history.replaceState({}, '', '/'); vi.restoreAllMocks()
 it.each(['/image-to-lego', '/photo-to-lego', '/', '/generated-model'])('attributes JSON requests from %s without URL query data', async page => {
   window.history.replaceState({}, '', `${page}?token=private`);
   const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{}'));
-  await apiFetch('http://localhost:8002/novaToBricks', { method: 'POST', body: JSON.stringify({ prompt: 'castle' }) });
+  await apiFetch('http://localhost:8002/pipModelCall', { method: 'POST', body: JSON.stringify({ prompt: 'castle' }) });
   expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({ prompt: 'castle', entry_page: page });
 });
 it.each(['/glbToBricks', '/objToBricks', '/uploadLdraw'])('attributes multipart %s without changing original form', endpoint => {

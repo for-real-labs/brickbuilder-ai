@@ -18,11 +18,11 @@ export interface BuildingAgentChoices {
   models: Partial<Record<BuildingAgent, AgentModel[]>>;
   examples: BuildingAgent[];
 }
-export type NovaAuthMode = 'api_key' | 'native';
+export type PipAuthMode = 'api_key' | 'native';
 
-export interface NovaBuilderOptions {
+export interface PipBuilderOptions {
   model: string;
-  authMode: NovaAuthMode;
+  authMode: PipAuthMode;
   maxParts?: number;
   buildingAgent?: BuildingAgent;
   agentModel?: AgentModel;
@@ -31,12 +31,12 @@ export interface NovaBuilderOptions {
   savedPartsListId?: string;
 }
 
-export const DEFAULT_NOVA_OPTIONS: NovaBuilderOptions = {
+export const DEFAULT_PIP_OPTIONS: PipBuilderOptions = {
   model: DEFAULT_LLM_MODEL,
   authMode: 'api_key',
 };
 
-export interface NovaToBricksRequest extends NovaBuilderOptions {
+export interface PipBuildRequest extends PipBuilderOptions {
   partsInventory?: PartsInventory;
   sourceGenerationId?: string;
   prompt?: string;
@@ -47,23 +47,23 @@ export interface NovaToBricksRequest extends NovaBuilderOptions {
 }
 
 const API_MODE = import.meta.env.VITE_API_MODE || 'local';
-export const NOVA_API_BASE_URL = API_MODE === 'local'
+export const BUILDER_API_BASE_URL = API_MODE === 'local'
   ? import.meta.env.VITE_LOCAL_API_URL || 'http://127.0.0.1:8002'
   : API_MODE === 'railway_staging'
     ? import.meta.env.VITE_RAILWAY_API_URL_STAGING || 'https://brickai-backend-staging.up.railway.app'
     : import.meta.env.VITE_RAILWAY_API_URL || 'https://brickai-backend-production.up.railway.app';
 
-export class NovaInstructionPlanError extends Error {
+export class InstructionPlanError extends Error {
   constructor() {
     super('Some pieces have no verified connection or cannot be inserted in order. Edit the model to repair those connections or placements, then reopen instructions.');
-    this.name = 'NovaInstructionPlanError';
+    this.name = 'InstructionPlanError';
   }
 }
 
 export class PipAgentApiService {
   /** The agents this account may choose, in the order to offer them. */
   static async buildingAgents(authToken: string | undefined, signal: AbortSignal): Promise<BuildingAgentChoices> {
-    const response = await apiFetch(`${NOVA_API_BASE_URL}/generation-settings/building-agents`, {
+    const response = await apiFetch(`${BUILDER_API_BASE_URL}/generation-settings/building-agents`, {
       headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined, signal, cache: 'no-store',
     });
     if (!response.ok) return { agents: [DEFAULT_BUILDING_AGENT], models: {}, examples: [] };
@@ -81,26 +81,26 @@ export class PipAgentApiService {
   }
   static async instructions(generationId: string, signal?: AbortSignal): Promise<string> {
     const key = getInstructionKey(generationId);
-    const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/nova-instructions.ldr`,
+    const response = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/build-instructions.ldr`,
       { signal, ...(key && { headers: { 'X-Instruction-Key': key } }) });
     if (response.status === 409) {
       const error = await response.json().catch(() => ({}));
       if (['Repair disconnected parts before opening instructions.',
-        'Repair disconnected or blocked parts before opening instructions.'].includes(error.detail)) throw new NovaInstructionPlanError();
+        'Repair disconnected or blocked parts before opening instructions.'].includes(error.detail)) throw new InstructionPlanError();
     }
     if (!response.ok) throw new Error('Unable to load construction steps. Please try again.');
     return response.text();
   }
 
   static async instructionAccess(generationId: string, key: string): Promise<boolean> {
-    const response = await apiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/instruction-access`,
+    const response = await apiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/instruction-access`,
       { cache: 'no-store', headers: { 'X-Instruction-Key': key } });
     if (!response.ok) throw new Error('Could not verify this instruction link.');
     return (await response.json()).allowed === true;
   }
 
   static async validateDraft(id: string): Promise<string> {
-    const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, { method: 'POST' });
+    const response = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, { method: 'POST' });
     const data = await response.json();
     if (response.status === 409 && data.detail?.validation_status && typeof data.detail.message === 'string') {
       throw new DraftValidationConflict(data.detail.message);
@@ -109,28 +109,28 @@ export class PipAgentApiService {
     return data.generation_id;
   }
 
-  static async downloadSource(generationId: string): Promise<Blob> {
-    const response = await authenticatedApiFetch(`${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/nova-source`);
+  static async downloadDraft(generationId: string): Promise<Blob> {
+    const response = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/draft-archive`);
     if (!response.ok) {
-      throw new Error(response.status === 403 ? 'Only the owner can download this agent source.'
-        : response.status === 404 ? 'The agent source archive is unavailable for this model.'
-        : 'Unable to download the agent source. Please try again.');
+      throw new Error(response.status === 403 ? 'Only the owner can download this draft.'
+        : response.status === 404 ? 'The draft archive is unavailable for this model.'
+        : 'Unable to download the draft. Please try again.');
     }
     return response.blob();
   }
 
-  static async edit(generationId: string, prompt: string, authToken?: string, image?: Pick<NovaToBricksRequest, 'imageBase64' | 'imageMediaType' | 'referencePhotos'>, options: NovaBuilderOptions = DEFAULT_NOVA_OPTIONS): Promise<LlmToBricksResponse> {
+  static async edit(generationId: string, prompt: string, authToken?: string, image?: Pick<PipBuildRequest, 'imageBase64' | 'imageMediaType' | 'referencePhotos'>, options: PipBuilderOptions = DEFAULT_PIP_OPTIONS): Promise<LlmToBricksResponse> {
     return this.generate({ ...options, sourceGenerationId: generationId, prompt, ...image }, authToken);
   }
 
-  static async generate(request: NovaToBricksRequest, authToken?: string): Promise<LlmToBricksResponse> {
+  static async generate(request: PipBuildRequest, authToken?: string): Promise<LlmToBricksResponse> {
     validateMaxParts(request.maxParts);
     if (!request.prompt?.trim() && !request.imageBase64 && !request.referencePhotos?.length) throw new Error('A prompt or image is required');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const endpoint = 'pipModelCall';
     const inventory = request.partsInventory;
-    const response = await (authToken ? apiFetch : authenticatedApiFetch)(`${NOVA_API_BASE_URL}/${endpoint}`, {
+    const response = await (authToken ? apiFetch : authenticatedApiFetch)(`${BUILDER_API_BASE_URL}/${endpoint}`, {
       method: 'POST', headers,
       body: JSON.stringify({
         source_generation_id: request.sourceGenerationId,

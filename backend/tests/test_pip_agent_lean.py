@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 from decimal import Decimal
 from types import SimpleNamespace
@@ -1002,7 +1004,7 @@ def test_new_waterline_model_gets_construction_example_without_ranker():
     assert recipe_search("A display model of a cabin", "", "")[0] == []
 
 
-def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_path):
+def test_new_pip_adds_a_highlighted_closeup_and_preserves_reference_for_a_local_patch(tmp_path):
     from pip_agent.pip_routing import SOL
     from pip_agent.prompts import PIP_PATCH_SYSTEM
 
@@ -1024,7 +1026,10 @@ def test_new_pip_uses_one_render_and_preserves_reference_for_a_local_patch(tmp_p
     assert not review["tools"] and len(pictures(review)) == 2
     assert first["system"] == final["system"] != patch["system"] == PIP_PATCH_SYSTEM
     assert [tool["name"] for tool in patch["tools"]] == ["patch"]
-    assert len(pictures(patch)) == 2 and pictures(patch)[0] == pictures(first)[0]
+    assert len(pictures(patch)) == 3 and pictures(patch)[0] == pictures(first)[0]
+    assert "magenta" in state_text(patch)
+    with Image.open(io.BytesIO(base64.b64decode(pictures(patch)[-1]["source"]["data"]))) as image:
+        assert any(r > 150 and g < 100 and b > 100 for r, g, b in image.getdata())
     assert len(pictures(final)) == 4
     assert "Part origins in LDU" in state_text(patch) and broken in state_text(patch)
 
@@ -1507,3 +1512,60 @@ def test_visual_confirmation_publishes_checked_set_car_and_records_its_cost(tmp_
     session = Session.load(tmp_path / "run")
     assert [u.get("purpose") for u in session.meta["usage"]] == [None, "visual design review"]
     assert session.meta["set_chassis_request"] == query
+    assert_vehicle_review(client.requests[1])
+
+
+def assert_vehicle_review(request):
+    assert "sideways-mounted" in request["system"]
+    assert len(pictures(request)) == 4
+    assert "front (-Z), side (+X), top, perspective" in state_text(request)
+    assert all(image["source"]["type"] == "base64" for image in pictures(request))
+
+
+@pytest.mark.parametrize("fail_angles", [False, True])
+def test_vehicle_review_uses_one_call_and_keeps_the_original_when_angles_fail(tmp_path, fail_angles):
+    from pip_agent.pip_routing import SOL
+    from pip_agent.render import RenderError
+
+    class VehicleRenderer(FakeRenderer):
+        def render(self, model, out_dir, views, bounds, **kwargs):
+            if kwargs.get("elevation") == 0 and fail_angles:
+                raise RenderError("Side view unavailable")
+            return super().render(model, out_dir, views, bounds, **kwargs)
+
+    world = World(tmp_path / "world")
+    renderer = VehicleRenderer()
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=renderer)
+    client = FakeClient([
+        reply(tool_use("build", code="place('3001', 'Red', 0, 0, 0)", notes="Hull.")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", title="Boat", summary="Small hull.")),
+    ])
+    client.model = SOL
+    result = start_build("A small red boat", tmp_path / "run",
+                         Options(method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+                         client=client, workbench=workbench)
+    assert result.status == "published"
+    _, review, finish = client.requests
+    assert not review["tools"]
+    if fail_angles:
+        assert pictures(review) == pictures(finish)[:1]
+    else:
+        assert_vehicle_review(review)
+        assert [c["views"] for c in renderer.calls if c["elevation"] == 0] == [["front", "right", "top"]]
+
+
+@pytest.mark.parametrize("braced", [False, True])
+def test_pip_publishes_tipping_risk_without_blocking_delivery(tmp_path, braced):
+    code = "place('3005', 'Red', 0, 0, 0)\nplace('3001', 'Red', 0, 3, 0)"
+    if braced:
+        code += "\nplace('3005', 'Red', 3, 0, 0)"
+    result, _, _, _ = run(tmp_path, [
+        reply(tool_use("build", code=code, notes="Overhang.")),
+        reply(tool_use("finish", title="Overhang", summary="A display.")),
+    ], options=Options(method="lean-v2", pip_recovery=True, examples=False, jev_key=""))
+    assert result.status == "published"
+    published = tmp_path / "run" / result.published["path"]
+    report = json.loads((published / "report.json").read_text())
+    assert report["ok"] and report["gravity"]["simulated_seconds"] == 5
+    assert ("0 !BRICKBUILDER TIPPING_RISK" in (published / "model.ldr").read_text()) == (not braced)

@@ -1815,7 +1815,7 @@ it.each(['llmToBricks', 'novaToBricks'])('restores and locks the saved mode and 
   });
   await act(async () => root.render(<LandingPage />));
   await vi.waitFor(() => expect(container.querySelector<HTMLInputElement>('#generation-max-parts')?.value).toBe('37'));
-  const all = container.querySelector<HTMLButtonElement>('button[value="nova"]')!;
+  const all = container.querySelector<HTMLButtonElement>('button[value="pip"]')!;
   expect(container.querySelector('button[value="llm"]')).toBeNull();
   expect(all.disabled).toBe(true);
   expect(all.getAttribute('aria-pressed')).toBe(String(endpoint === 'novaToBricks'));
@@ -1823,7 +1823,7 @@ it.each(['llmToBricks', 'novaToBricks'])('restores and locks the saved mode and 
 
   act(() => container.querySelector<HTMLButtonElement>('.landing-create-new')!.click());
   await act(async () => root.render(<LandingPage />));
-  expect(container.querySelector('button[value="nova"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(container.querySelector('button[value="llm"]')).toBeNull();
 });
 
@@ -1982,4 +1982,15 @@ it.each([true, false])('shows the same review status to the requester and shared
     convert.mockRestore();
     edit.mockRestore();
   }
+});
+
+it('shows a tipping warning only on the flagged model revision', async () => {
+  const show = (id: string, content: string) => act(async () => root.render(
+    <LandingModelWorkspace model={{ generation: { ...generation(id, 'pipModelCall'), ldr_content: content }, content: 'packed model' }} busy={false}>{null}</LandingModelWorkspace>
+  ));
+  const warning = 'It was detected that this model may not stand on its own.';
+  await show('tilted', '0 FILE model.ldr\r\n0 !BRICKBUILDER TIPPING_RISK\r\n0 STEP');
+  expect(container.textContent).toContain(warning);
+  await show('stable', '0 FILE other.ldr\n0 STEP');
+  expect(container.textContent).not.toContain(warning);
 });

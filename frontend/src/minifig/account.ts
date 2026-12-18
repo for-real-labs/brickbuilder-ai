@@ -1,10 +1,10 @@
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 import type { Artwork, Revision } from './design';
 
 async function revisions(path = '', init?: RequestInit) {
   const res = await authenticatedApiFetch(
-    NOVA_API_BASE_URL + '/minifig/revisions' + path,
+    BUILDER_API_BASE_URL + '/minifig/revisions' + path,
     init
   );
   if (!res.ok)

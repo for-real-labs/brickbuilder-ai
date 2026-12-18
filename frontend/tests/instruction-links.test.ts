@@ -36,7 +36,7 @@ it('sends the key only to the matching instruction endpoints in a header', async
   expect(await PipAgentApiService.instructionAccess(id, key)).toBe(true);
   await PipAgentApiService.instructions(id);
   await PipAgentApiService.instructions('another-model');
-  await PipAgentApiService.downloadSource(id);
+  await PipAgentApiService.downloadDraft(id);
   const calls = vi.mocked(fetch).mock.calls;
   expect(calls.every(([url]) => !String(url).includes(key))).toBe(true);
   expect(calls.map(([, init]) => new Headers(init?.headers).get('X-Instruction-Key'))).toEqual([key, key, null, null]);

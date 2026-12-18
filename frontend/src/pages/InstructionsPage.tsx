@@ -13,7 +13,7 @@ import { supabase } from '../lib/supabase';
 import { parseLDrawColors, getColorNameWithFallback } from '../utils/colorParser';
 import { LdrToMpdApiService } from '../services/ldrToMpdApi';
 import { isAllPartsAgentEndpoint } from "../utils/agentGeneration";
-import { PipAgentApiService, NovaInstructionPlanError } from '../services/pipAgentApi';
+import { PipAgentApiService, InstructionPlanError } from '../services/pipAgentApi';
 import { GetGenerationApiService, type GetGenerationResponse } from '../services/getGenerationApi';
 import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
@@ -402,7 +402,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
         } catch (err) {
           if (disposed || request.signal.aborted) return;
           console.error('Failed to fetch generation data:');
-          setError(err instanceof NovaInstructionPlanError ? err.message : 'Failed to load building instructions.');
+          setError(err instanceof InstructionPlanError ? err.message : 'Failed to load building instructions.');
           setLoading(false);
           return;
         }

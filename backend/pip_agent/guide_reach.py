@@ -40,6 +40,8 @@ class GuideReach:
     def __init__(self, library, placements, connectors, contacts=()):
         self.stud_pairs = {tuple(sorted((c.stud, c.receiver))) for c in contacts}
         self.connectors = connectors
+        from .examples.vehicle_joints import reviewed_paths
+        self.original = reviewed_paths(placements)
         self.pairs_checked = 0
         self.library = library
         self.placements = placements
@@ -101,15 +103,12 @@ class GuideReach:
         order = np.argsort(low[:, 0])
         return triangles[order], low[order], high[order], normals[order]
 
-    def tyre_on_rim(self, index, rim_index):
+    def tyre_on_rim(self, index, rim_index, motion=None):
+        from .examples.vehicle_joints import reviewed_pair
+        if motion and reviewed_pair(self.original, index, rim_index, motion):
+            return True
         from .helpers.cars import STYLES
 
-        pair = tuple(sorted((index, rim_index)))
-        seats = self.connectors.seats.get(pair, ())
-        if any({a.kind.name, b.kind.name} == {"TYRE_BEAD", "RIM_SEAT"} for a, b in seats):
-            return self.library.description(self.placements[index].part).lstrip("~_=").startswith("Tyre")
-        # Some compatible wheel sets have no bead metadata. Use the measured
-        # relative placement from the wheel catalogue, including its axial offset.
         rim, tyre = self.placements[rim_index], self.placements[index]
         frame = np.reshape(rim.matrix, (3, 3))
         tyre_axis = np.reshape(tyre.matrix, (3, 3))[:, 2]
@@ -121,6 +120,7 @@ class GuideReach:
         )
 
     def obstacle(self, members, fixed, motion, neighbors):
+        from .examples.vehicle_joints import reviewed_pair
         outward = tuple(-v for v in motion.direction)
         stop = motion.distance if motion.approach else np.inf
         legs = [(outward, np.zeros(3), stop)]
@@ -140,6 +140,8 @@ class GuideReach:
                     & (low[indices, 2] < hi[2] + end)
                 )
                 for j in indices[mask]:
+                    if reviewed_pair(self.original, i, j, motion):
+                        continue
                     p, q = self.placements[i], self.placements[j]
                     mating = not leg and j in neighbors[i]
                     start = self.mating_travel(i, j, direction) if mating else DEPTH_PLAY
@@ -175,51 +177,6 @@ class GuideReach:
             axis = np.reshape(self.placements[cup].matrix, (3, 3))[:, 2]
             if (1 if cup != i else -1) * np.dot(axis, direction) > 0.999:
                 return 12.05
-        for a, b in self.connectors.seats.get(pair, ()):
-            kinds = {a.kind.name, b.kind.name}
-            if kinds == {"HINGE"}:
-                if names == {"4592", "4593"}:
-                    # The open slot in the lever base reaches 5.603 LDU above its
-                    # pivot. Only entry through that opening can flex the detent.
-                    base = i if self.placements[i].part == "4592" else j
-                    opening = -np.reshape(self.placements[base].matrix, (3, 3))[:, 1]
-                    if (1 if base == j else -1) * np.dot(opening, direction) < 0.999:
-                        return DEPTH_PLAY
-                    return 5.603 + min(a.profile.radius, b.profile.radius) + EDGE_PLAY
-                return 2 * min(a.profile.radius, b.profile.radius) + 0.1
-            if kinds == {"PIN", "PIN_HOLE"}:
-                peg, socket = (a, b) if a.kind.name == "PIN" else (b, a)
-                if abs(np.dot(direction, (peg.axis.x, peg.axis.y, peg.axis.z))) > 0.999 and any(
-                    s.flexible and s.radius <= 4.5 for s in peg.profile.sections
-                ):
-                    return min(peg.length, socket.length) + EDGE_PLAY
-            if kinds == {"BAR", "CLIP"}:
-                clip = a if a.kind.name == "CLIP" else b
-                return 2 * max((s.radius for s in clip.profile.sections), default=0) + 0.1
-            if kinds == {"GENERIC"} and all(
-                getattr(getattr(f.profile, "bounds", None), "kind", None) == "sphere" for f in (a, b)
-            ):
-                return min(a.profile.bounds.dimensions[0], b.profile.bounds.dimensions[0]) + EDGE_PLAY
-        # A 3.2 mm handle is sometimes represented by two round pin features.
-        # The clip has to straddle that handle and approach across its axis.
-        for clip_owner, handle_owner in ((i, j), (j, i)):
-            for clip in self.connectors._features.get(clip_owner, ()):
-                if clip.kind.name != "CLIP":
-                    continue
-                axis = np.array((clip.axis.x, clip.axis.y, clip.axis.z))
-                if abs(axis @ direction) > 0.01:
-                    continue
-                for handle in self.connectors._features.get(handle_owner, ()):
-                    if handle.kind.name != "PIN" or abs(clip.axis.dot(handle.axis)) < 0.999:
-                        continue
-                    delta = clip.position - handle.position
-                    along = delta.dot(handle.axis) + (handle.length / 2 if handle.profile.centered else 0)
-                    if (
-                        abs(delta - handle.axis * delta.dot(handle.axis)) <= 0.25
-                        and 0 <= along <= handle.length
-                        and all(abs(s.radius - 4) < 0.1 for s in handle.profile.sections)
-                    ):
-                        return 4 + EDGE_PLAY
         if pair in self.stud_pairs:
             return 4.05  # standard stud height
         return 2.05 if self.shanks(i, j, direction) or self.shanks(j, i, direction) else DEPTH_PLAY
@@ -228,51 +185,22 @@ class GuideReach:
         """Compress only an aligned, seated pin/axle shank. Keep its housing and collars."""
         p = self.placements[i]
         turn = np.reshape(p.matrix, (3, 3))
-        holes = [f for f in self.connectors._features.get(j, ()) if f.kind.name in ("PIN_HOLE", "AXLE_HOLE")]
         other = self.placements[j]
         other_turn = np.reshape(other.matrix, (3, 3))
-        lines = [
-            (
-                np.array([h.position.x, h.position.y, h.position.z]),
-                np.array([h.axis.x, h.axis.y, h.axis.z]),
-                h.length,
-                getattr(h.profile, "centered", True),
-            )
-            for h in holes
-        ]
-        for h in self.library.cylinders(other.part):
-            if h.inside and 5.5 <= h.radius <= 7 and h.length > 1:
-                lines.append((other_turn @ h.base + other.position, other_turn @ h.axis, h.length, False))
+        holes = [(other_turn @ h.base + other.position, other_turn @ h.axis)
+                 for h in self.library.cylinders(other.part) if h.inside and 5.5 <= h.radius <= 7]
+        holes.extend((other_turn @ h.position + other.position, other_turn @ h.axis)
+                     for h in self.library.ports(other.part) if h.kind.endswith("_hole"))
         spans = []
-        for f in self.connectors._features.get(i, ()):
-            if f.kind.name not in ("AXLE", "PIN") or f.length < 5:
+        for port in self.library.ports(p.part):
+            if port.kind != "axle" or port.length < 5:
                 continue
-            axis = np.array([f.axis.x, f.axis.y, f.axis.z])
+            axis = turn @ port.axis
             if abs(axis @ direction) < 0.999:
                 continue
-            centre = np.array([f.position.x, f.position.y, f.position.z], dtype=float)
-            if not f.profile.centered:
-                centre += f.length / 2 * axis
-            for base, bore, length, centered in lines:
-                if abs(axis @ bore) < 0.999:
-                    continue
-                delta = base - centre if centered else base + length / 2 * bore - centre
-                along = delta @ axis
-                # A long pin's leading section also travels through the bore,
-                # even when a different section occupies it in the final pose.
-                if np.linalg.norm(delta - along * axis) > 0.5:
-                    continue
-                # A mixed axle/pin has separate keyed, spring and collar
-                # sections on the same line. Leave the solid collar intact.
-                offset = -f.length / 2
-                for section in f.profile.sections:
-                    middle = centre + axis * (offset + section.length / 2)
-                    offset += section.length
-                    if not 5.5 <= section.radius <= 6.5:
-                        continue
-                    radial_limit = 7.22 if section.shape.value == "round" else 6.15
-                    spans.append(
-                        (tuple(turn.T @ (middle - p.position)), tuple(turn.T @ axis), section.length, radial_limit)
-                    )
-                break
+            origin = turn @ port.position + p.position
+            if any(abs(axis @ bore) > 0.999 and np.linalg.norm(np.cross(base - origin, axis)) < 0.5
+                   for base, bore in holes):
+                centre = port.position + np.asarray(port.axis) * (port.length / 2)
+                spans.append((tuple(centre), port.axis, port.length, 6.15))
         return tuple(spans)

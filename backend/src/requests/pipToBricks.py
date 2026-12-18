@@ -61,8 +61,6 @@ from .imageToBricks import ImageToBricksResponse
 
 DESIGN_FILE = "pip-design.json"
 LEGACY_DESIGN_FILE = "fable-design.json"
-# A build that failed its checks is kept in the slot Nova's rejected drafts use, so the same
-# download serves both.
 DRAFT_FILES = (DRAFT_MODEL, "parts.csv", "verification.json", "README.txt")
 MAX_PARTS = 5000
 # Builds are long and each holds a worker thread, so they get their own small pool: a rush of

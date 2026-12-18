@@ -1,4 +1,4 @@
-"""Persist unvalidated LDraw uploads for preview and catalog-constrained Nova edits."""
+"""Persist unvalidated LDraw uploads for preview and catalog-constrained Pip edits."""
 import asyncio
 import logging
 from pathlib import PurePosixPath

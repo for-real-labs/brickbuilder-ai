@@ -38,7 +38,7 @@ from .requests.resizeModel import resize_model, ResizeModelRequest, ResizeModelR
 from .requests.promptEditModel import prompt_edit_model, PromptEditModelRequest
 from .requests.llmRender import llm_render, llm_render_stream, LlmRenderRequest, LlmRenderResponse
 from .requests.llmToBricks import llm_to_bricks, llm_to_bricks_stream, LlmToBricksRequest
-from .requests.novaInstructions import get_nova_instructions
+from .requests.buildInstructions import get_build_instructions
 from .requests.generationEmail import NotificationEmailRequest, save_notification_email, notification_status
 from .utils.owner_alerts import start_owner_alert_worker
 from .utils.mypostcard import start_postcard_worker, start_postage_monitor
@@ -46,7 +46,7 @@ from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
-from .requests.agentSource import get_nova_source
+from .requests.agentSource import get_draft_archive
 from .requests.pipModelCall import PipModelCallRequest, pip_model_call
 from .utils.building_agents import PIP_MODELS, PIP_AGENT, can_choose_building_agent
 from .requests.localProviders import router as local_providers_router
@@ -246,17 +246,17 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
     return await pip.pip_to_bricks(request, auth_info, source, validate=True)
 
 
-@app.get("/generation/{generation_id}/nova-source")
-async def nova_source_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
-    return await get_nova_source(str(generation_id), auth_info)
+@app.get("/generation/{generation_id}/draft-archive")
+async def draft_archive_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
+    return await get_draft_archive(str(generation_id), auth_info)
 
 
-@app.get("/generation/{generation_id}/nova-instructions.ldr")
-async def nova_instructions_endpoint(generation_id: UUID, x_instruction_key: Annotated[str | None, Header(max_length=128)] = None):
+@app.get("/generation/{generation_id}/build-instructions.ldr")
+async def build_instructions_endpoint(generation_id: UUID, x_instruction_key: Annotated[str | None, Header(max_length=128)] = None):
     revision_id = str(generation_id)
     if x_instruction_key and await has_instruction_key(revision_id, x_instruction_key):
-        return await get_nova_instructions(revision_id, instruction_access=True)
-    return await get_nova_instructions(revision_id)
+        return await get_build_instructions(revision_id, instruction_access=True)
+    return await get_build_instructions(revision_id)
 
 
 @app.get('/generation/{generation_id}/instruction-access')

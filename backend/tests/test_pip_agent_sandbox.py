@@ -102,6 +102,6 @@ def test_bundled_example_scripts_stay_within_the_dialect():
     folder = Path(pip_agent.__file__).parent / "examples"
     # The scripts, not the package's own modules: the lake house of the guide and the example library.
     examples = [folder / "lakehouse.py", *sorted((folder / "library").glob("*/*.py"))]
-    assert len(examples) > 20
+    assert folder / "library" / "40448-1" / "brickwith.py" in examples
     for example in examples:
         validate_script(example.read_text(encoding="utf-8"))

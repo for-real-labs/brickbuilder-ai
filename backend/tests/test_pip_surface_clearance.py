@@ -75,15 +75,11 @@ def test_closed_axle_hole_checks_the_actual_stud_seat_and_allows_a_legal_order()
     from pip_agent.stud_order import BlockedStudPlacement, StudMounts
     from pip_agent.threaded_seats import threaded_stud_stops
 
-    def feature(kind, axis):
-        return SimpleNamespace(kind=SimpleNamespace(name=kind), position=SimpleNamespace(x=0, y=0, z=0),
-                               axis=SimpleNamespace(x=axis[0], y=axis[1], z=axis[2]),
-                               profile=SimpleNamespace(sections=[SimpleNamespace(radius=6)]))
-
+    from pip_agent.ldraw import Port
     x, up = (1, 0, 0), (0, -1, 0)
-    geometry = {"axle": [feature("AXLE", x)], "beam": [feature("AXLE_HOLE", x), feature("STUD_RECEPTACLE", up)],
-                "plate": [feature("STUD", up)]}
-    library = SimpleNamespace(geometry=lambda part: SimpleNamespace(connections=geometry[part]))
+    geometry = {"axle": [Port("axle", (0, 0, 0), x)], "beam": [Port("axle_hole", (0, 0, 0), x)], "plate": []}
+    library = SimpleNamespace(ports=geometry.__getitem__, geometry=lambda part: SimpleNamespace(
+        studs=[] if part == "axle" else [(0, 0, 0, *up)], triangles=np.zeros((1, 3, 3))))
     placements = [at("plate"), at("axle"), at("beam")]
     contacts = [StudContact(0, 2, up)]
     stops = threaded_stud_stops(library, placements, {1: [(0, 2)]}, contacts)
@@ -97,7 +93,7 @@ def test_closed_axle_hole_checks_the_actual_stud_seat_and_allows_a_legal_order()
     assert order == [0, 2, 1]
     # A coarse probe that missed the socket cannot establish an insertion axis.
     assert not threaded_stud_stops(library, [at("plate", (2, 0, 0)), *placements[1:]], {1: [(0, 2)]}, contacts)
-    geometry["beam"][0] = feature("CLIP", x)
+    geometry["beam"][0] = Port("clip", (0, 0, 0), x)
     assert not threaded_stud_stops(library, placements, {1: [(0, 2)]}, contacts)
 
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import posthog from 'posthog-js';
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 import { stickerSheet, type Artwork } from './design';
 
 export type Accessory = { group: string; name: string; sku: string; cents: number; part_id: string; color: number };
@@ -17,7 +17,7 @@ export function OrderKit({ art, pendingUpload, selected, onSelect, owner }: {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    authenticatedApiFetch(NOVA_API_BASE_URL + '/minifig/catalog', {signal: controller.signal})
+    authenticatedApiFetch(BUILDER_API_BASE_URL + '/minifig/catalog', {signal: controller.signal})
       .then(async r => { if (!r.ok) throw new Error(); return await r.json() as Catalog; })
       .then(data => {
         if (controller.signal.aborted) return;
@@ -34,7 +34,7 @@ export function OrderKit({ art, pendingUpload, selected, onSelect, owner }: {
     setError(''); setOpening(true);
     posthog.capture('minifig_checkout_started', { accessory_count: selected.length, total_cents: total });
     try {
-      const result = await authenticatedApiFetch(NOVA_API_BASE_URL + '/minifig/checkout', {
+      const result = await authenticatedApiFetch(BUILDER_API_BASE_URL + '/minifig/checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sheet: await stickerSheet(art), accessories: selected.map(p => p.sku), total_cents: total })
       });

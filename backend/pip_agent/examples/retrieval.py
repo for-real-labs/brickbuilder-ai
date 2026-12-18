@@ -1,7 +1,7 @@
 """Finding the examples closest to a request.
 
 Every example has a plain-English description of what it is. A request is matched against them
-in two steps, the way the toolkit's reference discovery does it: a keyword search shortlists the
+in two steps: a keyword search shortlists the
 descriptions that share words with the request, and Jev, a semantic reranker, scores how well
 each of those matches what was asked. The best few that fit the prompt are returned, at most two
 from one set, so a request for a fire station gets fire stations and not whichever buildings
@@ -19,12 +19,9 @@ import json
 import math
 import os
 import re
-import shutil
 import sqlite3
-import subprocess
 import time
 from collections import Counter
-from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -36,9 +33,7 @@ from src.utils.prompt_parts_limit import without_piece_budgets
 from . import LIBRARY, MOST_SHOWN, PROMPT_BUDGET, Entry, Example, entries, load
 
 JEV_MODEL = "jev-1.13.0"
-JEV_COMMAND = "jev-rerank"
 JEV_USD_PER_MILLION_INPUT_TOKENS = Decimal("0.042")  # output tokens are free (docs.typesafe.ai/models, 2026-11)
-CANDIDATES = 300  # descriptions the keyword search hands to Jev; its cost grows with this
 POOL = 40  # ranked results asked for, enough to fill the prompt after leaving out what does not fit
 PER_SET = 2
 TIMEOUT_SECONDS = 45
@@ -89,19 +84,13 @@ def jev_scores(query: str, questions: dict, api_key: str, *, timeout: float) -> 
     return scores, tokens
 
 
-Runner = Callable[..., subprocess.CompletedProcess]
-
-
 class ExampleFinder:
     def __init__(self, cache_dir: Path | str, *, library: Path = LIBRARY, api_key: str | None = None,
-                 command: str = JEV_COMMAND, runner: Runner = subprocess.run, budget: int = PROMPT_BUDGET,
+                 budget: int = PROMPT_BUDGET,
                  piece_limit: int | None = None):
         self._cache = Path(cache_dir) / "examples"
         self._library = library
         self._key = os.environ.get("TYPESAFE_API_KEY", "") if api_key is None else api_key
-        self._use_direct = api_key is not None and runner is subprocess.run
-        self._command = command
-        self._runner = runner
         self._budget = budget
         self._piece_limit = piece_limit
 
@@ -183,32 +172,6 @@ class ExampleFinder:
     def _jev(self, database: Path, query: str) -> tuple[list[str], int]:
         if not self._key:
             raise JevUnavailable("TYPESAFE_API_KEY is not set")
-        if self._use_direct or (self._runner is subprocess.run and shutil.which(self._command) is None):
-            return self._jev_api(database, query)
-        command = [self._command, "--db", str(database), "--table-field", "candidates.full_description",
-                   "--query", json.dumps({"query": query, "yes": "a LEGO model or part of one that would help build this",
-                                          "no": "an unrelated model"}),
-                   "--top", str(POOL), "--candidates", str(CANDIDATES), "--model", JEV_MODEL,
-                   "--cache-dir", str(self._cache / "jev"), "--json", "--show", "--quiet"]
-        # The command gets the key and a home for its files; nothing else of the API's environment.
-        environment = {"TYPESAFE_API_KEY": self._key, "PATH": os.environ.get("PATH", ""),
-                       "HOME": os.environ.get("HOME", str(self._cache))}
-        try:
-            done = self._runner(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, env=environment)
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise JevUnavailable(type(exc).__name__) from None
-        if done.returncode:
-            raise JevUnavailable(f"the search failed with status {done.returncode}")
-        try:
-            data = json.loads(done.stdout)
-            ranked = [str(row["source"]["key"]["id"]) for row in data["results"]]
-            tokens = int(data.get("stats", {}).get("input_tokens", 0))
-        except (ValueError, KeyError, TypeError):
-            raise JevUnavailable("the search returned an answer that could not be read") from None
-        return ranked, tokens
-
-    def _jev_api(self, database: Path, query: str) -> tuple[list[str], int]:
-        # A bounded shortlist fits in one System One request, without installing a second CLI.
         candidates = self._keywords(database, query)[:POOL]
         if not candidates:
             return [], 0

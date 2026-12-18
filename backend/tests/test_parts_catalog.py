@@ -121,7 +121,7 @@ def test_shipped_snapshot_is_complete_and_matches_its_provenance():
     assert catalog.parts[('3001', 36)].unit_price == Decimal('.22')
 
 
-def test_nova_palette_removes_prices_and_supplier_metadata_but_preserves_limits():
+def test_pip_palette_removes_prices_and_supplier_metadata_but_preserves_limits():
     catalog = PartsCatalog.from_csv(CATALOG + '3001a,4,Alias,A,0.15,0.00219,4\n')
     palette = catalog.to_palette_csv()
     assert palette == catalog.to_palette_csv()

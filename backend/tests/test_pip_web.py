@@ -391,7 +391,7 @@ def test_a_build_that_fails_its_checks_leaves_an_unverified_draft_to_download(tm
     assert "overlap:" in storage.record_failure.await_args.args[2]
     storage.store_model_file.assert_not_awaited()
     saved = publish.await_args.kwargs
-    assert (saved["path"], saved["content_type"]) == ("build/nova-draft.zip", "application/zip")
+    assert (saved["path"], saved["content_type"]) == ("build/pip-draft.zip", "application/zip")
     with zipfile.ZipFile(io.BytesIO(saved["file"])) as archive:
         assert sorted(archive.namelist()) == ["README.txt", "model.ldr", "parts.csv", "verification.json"]
         checks = json.loads(archive.read("verification.json"))
@@ -414,14 +414,14 @@ def test_a_rejected_draft_of_an_in_process_agent_is_served_but_never_a_nova_sour
                                   download=download))))
     monkeypatch.setattr(agentSource, "generation_storage", storage)
     owner = {"user_id": "builder", "authenticated": True}
-    response = asyncio.run(agentSource.get_nova_source("generation", owner))
-    assert response.body == b"draft" and "nova-draft.zip" in response.headers["content-disposition"]
+    response = asyncio.run(agentSource.get_draft_archive("generation", owner))
+    assert response.body == b"draft" and "model-draft.zip" in response.headers["content-disposition"]
     download.assert_called_once_with("generation/nova-draft.zip")
     with pytest.raises(HTTPException):
-        asyncio.run(agentSource.get_nova_source("generation", {"user_id": "someone-else", "authenticated": True}))
+        asyncio.run(agentSource.get_draft_archive("generation", {"user_id": "someone-else", "authenticated": True}))
     generation["status"] = "completed"
     with pytest.raises(HTTPException) as refused:
-        asyncio.run(agentSource.get_nova_source("generation", owner))
+        asyncio.run(agentSource.get_draft_archive("generation", owner))
     assert refused.value.status_code == 404 and download.call_count == 1
 
 
@@ -519,7 +519,7 @@ def test_failed_pip_draft_is_viewable_and_editable_as_a_separate_copy(tmp_path, 
     row["error_message"] = "Generation interrupted"
     recovered = asyncio.run(model_read.get_generation(request, outsider))
     assert recovered.ldr_content == model and recovered.is_shared_draft and not recovered.orderable
-    bucket.download.assert_called_once_with("draft/nova-draft.zip")
+    bucket.download.assert_called_once_with("draft/pip-draft.zip")
 
 
 def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
@@ -1229,7 +1229,7 @@ def test_failed_fork_can_recover_geometry_only_from_an_available_shared_draft(so
     fork = {"id": "fork", "generation_id": "fork", "user_id": "viewer", "user_type": "authenticated",
             "validation_source_id": "original"}
     bucket = Mock()
-    bucket.download.side_effect = [FileNotFoundError(), b"saved draft"]
+    bucket.download.side_effect = [FileNotFoundError(), FileNotFoundError(), b"saved draft"]
     storage = SimpleNamespace(
         get_generation=AsyncMock(return_value=original),
         client=SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket)),
@@ -1237,10 +1237,10 @@ def test_failed_fork_can_recover_geometry_only_from_an_available_shared_draft(so
     if source_deleted:
         with pytest.raises(FileNotFoundError):
             asyncio.run(draft_archive(storage, fork))
-        bucket.download.assert_called_once_with("fork/nova-draft.zip")
+        assert [call.args[0] for call in bucket.download.call_args_list] == ["fork/pip-draft.zip", "fork/nova-draft.zip"]
     else:
         assert asyncio.run(draft_archive(storage, fork)) == b"saved draft"
-        assert bucket.download.call_args.args == ("original/nova-draft.zip",)
+        assert bucket.download.call_args.args == ("original/pip-draft.zip",)
 
 
 def test_validation_rejects_changes_to_unaffected_sections():

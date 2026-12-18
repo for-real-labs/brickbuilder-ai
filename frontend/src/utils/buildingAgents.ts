@@ -1,10 +1,7 @@
 /**
- * Agents that can build an "All parts" model. The Pip agent is the default for every account. Nova
- * runs in its own service; the others run in the API. Agent and model choices are available locally and to
- * allowlisted hosted accounts (GET /generation-settings/building-agents).
+ * Current and historical agent labels for saved builds.
  */
 export const BUILDING_AGENT_LABELS = {
-  nova: 'Nova',
   astrology: 'Astrology',
   'fable-claude-fable-5-2': 'Fable · Claude Fable 5.2',
   'fable-gpt-6.2-sol': 'Fable · GPT-6.2 Sol',
@@ -26,7 +23,7 @@ export function allPartsAgentEndpoint(_agent?: BuildingAgent) {
   return 'pipModelCall';
 }
 
-export type InProcessAgent = Exclude<BuildingAgent, 'nova'>;
+export type InProcessAgent = BuildingAgent;
 
 export const isBuildingAgent = (value: unknown): value is BuildingAgent =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(BUILDING_AGENT_LABELS, value);
@@ -45,6 +42,5 @@ export type AgentModel = keyof typeof AGENT_MODEL_LABELS;
 export const isAgentModel = (value: unknown): value is AgentModel =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(AGENT_MODEL_LABELS, value);
 
-/** The agent when it is not Nova: such builds have no Nova source, resume or provider connection. */
 export const inProcessAgent = (value: unknown): InProcessAgent | undefined =>
-  isBuildingAgent(value) && value !== 'nova' ? value : undefined;
+  isBuildingAgent(value) ? value : undefined;

@@ -91,7 +91,7 @@ def test_legacy_key_validation_does_not_restrict_free_instructions(db, monkeypat
     monkeypatch.setattr(billing, 'local_unmetered', lambda: False)
     monkeypatch.setattr(billing, 'settings', AsyncMock(return_value={'enabled': True}))
     steps = AsyncMock(return_value=Response('steps', headers={'Cache-Control': 'private, no-store'}))
-    monkeypatch.setattr(api, 'get_nova_instructions', steps)
+    monkeypatch.setattr(api, 'get_build_instructions', steps)
     api.app.dependency_overrides[auth.get_optional_identity] = lambda: {'authenticated': False, 'is_anonymous': True}
     try:
         client = TestClient(api.app)
@@ -99,7 +99,7 @@ def test_legacy_key_validation_does_not_restrict_free_instructions(db, monkeypat
         access = client.get(f'/generation/{generation_id}/instruction-access', headers=headers)
         assert access.json() == {'allowed': allowed}
         assert access.headers['cache-control'] == 'private, no-store'
-        response = client.get(f'/generation/{generation_id}/nova-instructions.ldr', headers=headers)
+        response = client.get(f'/generation/{generation_id}/build-instructions.ldr', headers=headers)
         assert response.status_code == 200
         steps.assert_awaited_once_with(generation_id, **({'instruction_access': True} if allowed else {}))
         assert key not in response.text

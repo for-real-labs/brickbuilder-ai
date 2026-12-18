@@ -38,7 +38,7 @@ function restoreDismissed(owner: string): Set<string> {
   } catch { return new Set(); }
 }
 const keepActivity = (row: GenerationActivity) => isGenerationActive(row.status) || isPreviewPending(row)
-  || row.isUnverifiedDraft || (row.endpoint === 'novaToBricks' && !inProcessAgent(row.buildingAgent) && ['failed', 'cancelled'].includes(row.status));
+  || row.isUnverifiedDraft;
 
 function restore(owner: string): GenerationActivity[] {
   try {
@@ -99,7 +99,6 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
   }, [owner]);
 
   useEffect(() => {
-    let recoveredResumable = false;
     if (currentOwner.current !== owner || rows.current.length === 0) {
       dismissed.current = restoreDismissed(owner);
       rows.current = restore(owner).filter(row => !dismissed.current.has(row.id));
@@ -111,13 +110,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
 
     const refresh = async (signal: AbortSignal) => {
       try {
-        const recovery = !recoveredResumable
-          ? GetUserGenerationsApiService.getResumableNovaGenerations(authToken, signal).catch(() => [])
-          : Promise.resolve([]);
-        recoveredResumable = true;
-        const [active, resumable] = await Promise.all([
-          GetUserGenerationsApiService.getProcessingGenerations(authToken, signal), recovery,
-        ]);
+        const active = await GetUserGenerationsApiService.getProcessingGenerations(authToken, signal);
         if (signal.aborted) return;
         const activeIds = new Set(active.map(row => row.id));
         // Jobs absent from the active list may have completed while this page
@@ -138,7 +131,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
             errorMessage: status.error_message || undefined };
         }));
         if (signal.aborted) return;
-        const updates = new Map<string, GenerationActivity>([...resumable, ...active].map(row => [row.id, {
+        const updates = new Map<string, GenerationActivity>(active.map(row => [row.id, {
           durationSeconds: row.generation_duration_seconds,
           id: row.id, prompt: row.prompt, name: row.name, status: row.status, endpoint: row.endpoint,
           buildingAgent: inProcessAgent(row.model_used_3d),

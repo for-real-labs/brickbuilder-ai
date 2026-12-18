@@ -1,5 +1,4 @@
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
-import { inProcessAgent } from '../utils/buildingAgents';
 // API Configuration
 const API_MODE = import.meta.env.VITE_API_MODE || 'local';
 const LOCAL_API_URL = import.meta.env.VITE_LOCAL_API_URL || 'http://127.0.0.1:8002';
@@ -139,12 +138,6 @@ export class GetUserGenerationsApiService {
     const rows = new Map(active.map(row => [row.id, row]));
     for (const row of page.generations) rows.set(row.id, row);
     return { ...page, generations: [...rows.values()] };
-  }
-
-  static async getResumableNovaGenerations(authToken?: string, signal?: AbortSignal): Promise<GenerationWithOrder[]> {
-    const page = await this.getUserGenerations(authToken, 50, 0, false, signal, false);
-    return page.generations.filter(row => row.endpoint === 'novaToBricks' && !inProcessAgent(row.model_used_3d)
-      && ['failed', 'cancelled'].includes(row.status));
   }
 
   static async getProcessingGenerations(authToken?: string, signal?: AbortSignal): Promise<GenerationWithOrder[]> {

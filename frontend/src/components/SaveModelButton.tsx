@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import posthog from 'posthog-js';
 import { useAuth } from '../contexts/AuthContext';
 import { apiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 import LoginModal from './LoginModal';
 
 export function SaveModelButton({ generationId }: { generationId: string }) {
@@ -13,7 +13,7 @@ export function SaveModelButton({ generationId }: { generationId: string }) {
   const account = session?.user.id;
   const token = session?.access_token;
   const signInIntent = `brickbuilder.save-model:${generationId}`;
-  const saveUrl = `${NOVA_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/save`;
+  const saveUrl = `${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(generationId)}/save`;
   const target = JSON.stringify([account, generationId, location.key]);
   const currentTarget = useRef(target);
   currentTarget.current = target;

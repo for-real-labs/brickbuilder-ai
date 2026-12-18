@@ -19,19 +19,10 @@ def threaded_stud_stops(parts, placements, stations, contacts):
             return features[index]
         part = placements[index]
         if part.part not in local:
-            found = []
-            try:
-                connections = parts.geometry(part.part).connections
-            except (ValueError, KeyError, OSError):
-                connections = ()  # No positive seating evidence for this placement.
-            for f in connections:
-                kind = f.kind.name
-                if kind not in {"AXLE", "AXLE_HOLE", "STUD", "STUD_RECEPTACLE"}:
-                    continue
-                if kind.startswith("STUD") and not any(abs(s.radius - 6) < 0.12
-                                                       for s in getattr(f.profile, "sections", ())):
-                    continue
-                found.append((kind, (f.position.x, f.position.y, f.position.z), (f.axis.x, f.axis.y, f.axis.z)))
+            from .connectors import stud_sockets
+            found = [(p.kind.upper(), p.position, p.axis) for p in parts.ports(part.part)]
+            found.extend(("STUD", s[:3], s[3:]) for s in parts.geometry(part.part).studs)
+            found.extend(("STUD_RECEPTACLE", base, axis) for base, axis in stud_sockets(parts, part.part))
             local[part.part] = found
         matrix = np.reshape(part.matrix, (3, 3))
         by_kind = defaultdict(list)

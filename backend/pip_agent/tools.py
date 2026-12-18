@@ -17,6 +17,7 @@ from .connectors import ConnectorLibrary
 from .detail_seating import draft_script
 from .detail_support import support_hints
 from .draft_repair import DraftRepair
+from .gravity import check_publication
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
@@ -443,6 +444,30 @@ class Toolbox:
             raise ToolError("There is no build to look at yet; write a script that runs first")
         return built
 
+    def vehicle_review_views(self, views: list[str]) -> list[Path]:
+        """Reuse the current perspective and keep each silhouette at review resolution."""
+        session = self._session
+        built = self._current_build()
+        model = session.path(MODEL_FILE)
+        perspective = next((session.path(v) for v in views
+                            if v.endswith(("-front-right.png", "-front-left.png"))), None)
+        prefix = session.unique_file("renders", f"vehicle-review-r{built['revision']}", "").name
+        folder = session.path("renders")
+        angles = self._renderer.render(model, folder, ["front", "right", "top"],
+                                       built["bounds"], prefix=prefix, elevation=0)
+        if perspective is None:
+            perspective = self._renderer.render(model, folder, ["front-right"], built["bounds"], prefix=prefix)[0].path
+        return [*(view.path for view in angles), perspective]
+
+    def repair_closeup(self) -> Path | None:
+        from .software_render import render_repair
+
+        issue = self._local_issue()
+        if issue is None or not issue.placements:
+            return None
+        target = self._session.unique_file("renders", "repair", ".png")
+        return render_repair(self._library, self._shapes, self._build.placements, issue.placements[:3], target)
+
     def _tool_render(self, arguments: dict) -> ToolOutput:
         built = self._current_build()
         views = arguments.get("views") or ["front-right", "front-left", "back-left"]
@@ -722,6 +747,8 @@ class Toolbox:
             report["vehicle_instructions_replayed"] = True
             model = model.replace("0 !LDRAW_ORG Unofficial_Model", "0 !LDRAW_ORG Unofficial_Model\r\n"
                                   "0 !BRICKBUILDER VEHICLE_INSTRUCTIONS_REPLAYED", 1)
+        if session.meta["settings"].get("pip_recovery"):
+            model = check_publication(model, self._build.placements, self._shapes, self._palette, report)
         (target / MODEL_FILE).write_text(model, encoding="utf-8")
         (target / "build.py").write_text(session.script if script is None else script, encoding="utf-8")
         (target / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")

@@ -11,14 +11,14 @@ from .authorization import owns_generation
 from .building_agents import PIP_AGENTS
 from .database import execute_query
 
-DRAFT_ARCHIVE = "nova-draft.zip"
+DRAFT_ARCHIVE = "pip-draft.zip"
 DRAFT_MODEL = "model.ldr"
 MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 # Persisted discriminator used by existing Supabase migrations.
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
                "Download the unverified draft and its failed checks.")
 
-NOVA_DRAFT_ERROR = "Instruction verification failed. Download the unverified draft and its failed checks."
+LEGACY_DRAFT_ERROR = "Instruction verification failed. Download the unverified draft and its failed checks."
 
 VALIDATION_FAILED = "Validation failed. The BrickBuilder AI team will review this model within 24 hours."
 VALIDATION_MESSAGES = {
@@ -114,7 +114,7 @@ def is_pip_draft(generation: dict) -> bool:
 def is_model_draft(row: dict) -> bool:
     return is_pip_draft(row) or (
         row.get("endpoint") == "novaToBricks" and row.get("status") == "failed"
-        and row.get("error_message") in (DRAFT_ERROR, NOVA_DRAFT_ERROR)
+        and row.get("error_message") in (DRAFT_ERROR, LEGACY_DRAFT_ERROR)
     )
 
 
@@ -134,6 +134,15 @@ def _read_model(archive: bytes) -> str | None:
         return None
 
 
+def download_archive(bucket, artifact_id, endpoint):
+    if endpoint != "novaToBricks":
+        try:
+            return bucket.download(f"{artifact_id}/{DRAFT_ARCHIVE}")
+        except Exception:
+            pass
+    return bucket.download(f"{artifact_id}/nova-draft.zip")
+
+
 async def draft_archive(storage, row: dict) -> bytes:
     """A failed validation can be interrupted before it writes its own archive."""
     bucket = storage.client.storage.from_("generation-output")
@@ -141,7 +150,7 @@ async def draft_archive(storage, row: dict) -> bytes:
     while row["id"] not in seen:
         seen.add(row["id"])
         try:
-            return await asyncio.to_thread(bucket.download, f"{row['id']}/{DRAFT_ARCHIVE}")
+            return await asyncio.to_thread(download_archive, bucket, row["id"], row.get("endpoint"))
         except Exception:
             parent = row.get("validation_source_id")
             previous = await storage.get_generation(parent, include_deleted=True) if parent else None

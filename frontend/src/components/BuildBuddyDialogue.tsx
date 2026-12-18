@@ -188,7 +188,7 @@ export function BuildBuddyDialogue({ turns, generations, state, username, authLo
             : <PetChatMessage state={turn.reply ? 'idle' : 'listening'}>
               {turn.reply ? <p>{turn.reply}</p> : <PetTypingIndicator />}
             </PetChatMessage>}
-          {!turn.error && turn.generationId && (turn.method === 'llm' || turn.method === 'nova') && <BuddyBuildMessages
+          {!turn.error && turn.generationId && (turn.method === 'llm' || turn.method === 'pip') && <BuddyBuildMessages
             generationId={turn.generationId} status={generation?.status || 'started'} />}
         </div>;
       })}

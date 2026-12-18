@@ -3,7 +3,7 @@ import { apiFetch } from '../src/services/apiFetch';
 vi.mock('../src/utils/aiConsent', () => ({ requiresAiConsent: () => false }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it.each(['novaToBricks', 'pipModelCall'])('handles credit events for %s', async endpoint => {
+it.each(['pipModelCall'])('handles credit events for %s', async endpoint => {
   const events = vi.spyOn(window, 'dispatchEvent');
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('No credits', { status: 402 })).mockResolvedValueOnce(new Response('ok')));
   const rejected = await apiFetch(new URL(endpoint, "https://api.example.test").href, { method: 'POST' });

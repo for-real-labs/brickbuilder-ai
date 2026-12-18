@@ -55,10 +55,6 @@ jobs:
           unzip -q "$RUNNER_TEMP/ldraw.zip" -d "$RUNNER_TEMP"
           python setup_ldraw.py "$RUNNER_TEMP/ldraw"
           echo "LDRAW_DIR=$RUNNER_TEMP/ldraw" >> "$GITHUB_ENV"
-      - name: Load the historical caddy model from the pinned Nova fork
-        run: |
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/jjohnson5253/ldraw-nova/d98e9fe6b82ea725322db0dbc74519159f204f5e/tests/fixtures/technic-card-caddy.mpd -o "$RUNNER_TEMP/technic-card-caddy.mpd"
-          echo "NOVA_CADDY_FIXTURE=$RUNNER_TEMP/technic-card-caddy.mpd" >> "$GITHUB_ENV"
       - name: Check assembly, vehicle and wheel regressions with real geometry
         run: >-
           uv run --group dev pytest -q tests/test_pip_assembly.py tests/test_pip_connectors.py tests/test_pip_recipe_targets.py

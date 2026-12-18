@@ -1,13 +1,10 @@
 """What a v2 build must also pass before it is published.
 
-The rules began as Nova's publication checks and now belong to the Pip agent. Three reviews
-run after the ordinary checks and add to the same report:
+Pip runs these reviews after the ordinary checks:
 
 * solid plastic that intersects, which no script can declare intended (``material``);
 * joints that can be measured without being told: from connector data where a part has it
-  (``connectors``), from its shape otherwise (``fits``); parts that sit on each other without
-  fitting; Technic pins and axles that are not seated (``toolkit``); and declared joints that
-  have no evidence (``joints``);
+  (``connectors``), from its shape otherwise (``fits``), and declared joints without evidence;
 * vehicles: wheels that do not stand on one road or have no room to turn, and planes and boats
   that are not mirror images (``vehicle``); errors only where the request is a wheeled vehicle;
 * a building order of small connected steps (``sequence``), kept on the report for the
@@ -19,6 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from .checks import MAX_LISTED, Issue, Report, StudContact
 from .connectors import ConnectorFindings, ConnectorReview
 from .fits import FitFinder, around_a_fit
@@ -27,6 +26,7 @@ from .instruction_replay import InstructionError, replay
 from .kit import Build, to_ldraw
 from .ldraw import LDrawLibrary
 from .material import MaterialReview
+from .mechanics import mechanical_warnings
 from .sequence import NoSequence, SequencePlanner
 from .shape import ShapeLibrary
 from .vehicle import WheelReview
@@ -73,13 +73,15 @@ class AssemblyReview:
             if reason is not None:
                 refuted[pair] = reason
         fits = (shaped - set(refuted)) | found.joints
-        # Connector anchors may be at the lip of a wheel, level with the neighbouring brick.
-        # Use the measured centre of the rim or bore for ordering when we have both.
-        for shaft, stack in found.shafts.items():
-            found.shafts[shaft] = [(at, part) for at, part in stack if (shaft, part) not in seats]
         for (shaft, part), station in seats.items():
             if (min(shaft, part), max(shaft, part)) in fits:
                 found.shafts.setdefault(shaft, []).append((station, part))
+                placement = placements[shaft]
+                for port in self._library.ports(placement.part):
+                    if port.kind == "axle":
+                        axis = np.reshape(placement.matrix, (3, 3)) @ port.axis
+                        found.insertion_axes[tuple(sorted((shaft, part)))] = tuple(axis)
+                        break
         return Measured(fits, refuted, len(found.joints), found)
 
     def fits(self, placements) -> set[tuple[int, int]]:
@@ -99,21 +101,15 @@ class AssemblyReview:
         if fits:
             report.notes.append(f"{len(fits)} joints were measured ({measured.by_data} from connector data): a pin, "
                                 "bar, hinge, axle, tyre or pane of one part seated in another. They need no connect().")
-        if measured.connectors.skipped:
-            report.errors.append(Issue("connector", "The connector review could not finish: "
-                                       f"{measured.connectors.skipped}."))
-        if measured.connectors.unreviewed:
-            report.notes.append(f"{measured.connectors.unreviewed} Technic part(s) are a different release of the "
-                                "part than the one whose holes were measured; their joints were measured from "
-                                "their shape only.")
         self._review_material(build, report, label)
         studded = {frozenset((c.stud, c.receiver)) for c in contacts}
         self._review_misfits(measured, studded, report, label)
-        self._review_technic(measured, report, label)
         self._review_joints(build, boxes, studded, measured, report, label)
         for finding in self._wheels.review(build.placements, boxes, fits, label, self._vehicle):
             (report.errors if finding.error else report.warnings).append(
                 Issue("vehicle", finding.message, finding.placements))
+        report.warnings.extend(mechanical_warnings(self._library, build.placements, fits, studded,
+                                                  measured.connectors.shafts))
         self._require_one_model(report)
         if report.ok or (report.clearance_candidates and all(i.kind == "overlap" for i in report.errors)):
             self._plan(build, boxes, contacts, fits, report, label, measured.connectors.shafts, measured)
@@ -160,25 +156,6 @@ class AssemblyReview:
         if len(wrong) > MAX_LISTED:
             report.errors.append(Issue("fit", f"{len(wrong) - MAX_LISTED} more pairs of parts sit on each other "
                                               "without fitting."))
-
-    @staticmethod
-    def _review_technic(measured: Measured, report: Report, label: Label) -> None:
-        found = measured.connectors
-        errors = [item for item in found.technic if item.error]
-        for item in errors[:MAX_LISTED]:
-            parts = " and ".join(label(index) for index in item.placements[:3])
-            report.errors.append(Issue("technic", f"{parts}: {item.message} [{item.code}]", item.placements))
-        if len(errors) > MAX_LISTED:
-            report.errors.append(Issue("technic", f"{len(errors) - MAX_LISTED} more Technic joints are not seated."))
-        # An axle is held by whatever is fixed on it. The registry knows bushes; a wheel or a gear it
-        # has not measured holds an axle too, so an axle that carries one is not called loose.
-        carried = {index for pair in measured.fits for index in pair
-                   if not found.is_measured_technic(pair[0]) or not found.is_measured_technic(pair[1])}
-        advice = [item for item in found.technic if not item.error
-                  and not (item.code == "technic.axial_retention" and set(item.placements) & carried)]
-        for item in advice[:MAX_LISTED]:
-            parts = " and ".join(label(index) for index in item.placements[:3])
-            report.warnings.append(Issue("technic", f"{parts}: {item.message} [{item.code}]", item.placements))
 
     def _review_joints(self, build: Build, boxes, studded, measured: Measured, report: Report, label: Label) -> None:
         if not build.links:
@@ -233,7 +210,9 @@ class AssemblyReview:
         try:
             if route_failure is not None and guide is build.guide:
                 raise route_failure
-            stops = measured.connectors.threaded_stops(build.placements, contacts) if self._review_clearance and measured else {}
+            from .threaded_seats import threaded_stud_stops
+            stops = (threaded_stud_stops(self._library, build.placements, measured.connectors.shafts, contacts)
+                     if self._review_clearance and measured else {})
             options = {"threaded_stops": stops} if stops else {}
             report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts, **options) if shafts
                            else self._sequence.plan(build, contacts, boxes, fits))

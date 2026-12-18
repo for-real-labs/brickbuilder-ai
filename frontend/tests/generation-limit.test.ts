@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { localizeGenerationLimit } from '../src/services/generationLimit';
-import { PipAgentApiService, DEFAULT_NOVA_OPTIONS } from '../src/services/pipAgentApi';
+import { PipAgentApiService, DEFAULT_PIP_OPTIONS } from '../src/services/pipAgentApi';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -13,7 +13,7 @@ it('shows the reset date and time in the browser timezone through the generation
   vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((locale, options) =>
     new formatter('en-US', { ...options, timeZone: 'America/Chicago' }));
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(limitResponse()));
-  await expect(PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'castle' }, 'token'))
+  await expect(PipAgentApiService.generate({ ...DEFAULT_PIP_OPTIONS, prompt: 'castle' }, 'token'))
     .rejects.toThrow('Please wait until October 21, 2026 at 7:00 PM CDT to generate again.');
 });
 

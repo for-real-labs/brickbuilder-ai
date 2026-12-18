@@ -41,7 +41,7 @@ Direct instruction links, postcard previews and Build Buddy export actions use t
 A paid account keeps these features through its paid period, even with zero credits
 or cancellation scheduled. Unknown account state does not unlock a feature.
 
-The Nova instructions endpoint checks the requesting account's model order or paid period and uses
+The Pip instructions endpoint checks the requesting account's model order or paid period and uses
 private, non-cacheable responses. Display geometry still reaches the browser for
 3D previews: these are app feature restrictions, not DRM for already-public model data.
 

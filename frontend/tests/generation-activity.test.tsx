@@ -52,7 +52,6 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([]);
 });
 
 it('shows the saved notification recipient inside the landing generation card conversation', async () => {
@@ -279,11 +278,11 @@ it('uses the saved title in preview cards when a processing job completes', asyn
   expect(activity.generations[0].prompt).toContain('standing on a lawn');
 });
 
-it('keeps resumable Nova failures in the owner cache when leaving and returning', async () => {
+it('does not keep obsolete failures in the owner cache when leaving and returning', async () => {
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   await act(async () => root.render(<Harness />));
   act(() => activity.trackGeneration({ id: 'cottage', prompt: 'Cottage', endpoint: 'novaToBricks', status: 'failed' }));
-  expect(JSON.parse(localStorage.getItem('pending_generations:v2:user')!)[0].id).toBe('cottage');
+  expect(localStorage.getItem('pending_generations:v2:user') || '').not.toContain('cottage');
   act(() => root.unmount());
   root = createRoot(container);
   await act(async () => root.render(<Harness />));
@@ -358,8 +357,8 @@ it('carries the final stored duration from polling to the completed landing card
 it('dismisses cancelled cards across refreshes and return visits without deleting the generation', async () => {
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   const cancelled = { ...job('old'), status: 'cancelled', endpoint: 'novaToBricks' };
-  vi.spyOn(GetUserGenerationsApiService, 'getResumableNovaGenerations').mockResolvedValue([cancelled] as any);
   await act(async () => root.render(<Harness />));
+  act(() => activity.trackGeneration(cancelled));
   const dismiss = container.querySelector('[aria-label="Dismiss Build old"]') as HTMLButtonElement;
   expect(dismiss).not.toBeNull();
   await act(async () => dismiss.click());

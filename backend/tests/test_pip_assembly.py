@@ -54,54 +54,13 @@ def test_nothing_in_the_agent_is_loaded_from_another_service():
     assert MAX_PARTS_PER_STEP == 5 and solids.EXPOSED_PARTS == {"4079", "3960", "4740"}
 
 
-def test_the_api_image_runs_a_python_the_connector_checks_can_use():
-    """pyldraw3 needs Python 3.12. On an older interpreter it is not installed, and the connector,
-    Technic and vehicle checks would turn themselves off without failing a build."""
-    import re
-    import pip_agent
-    dockerfile = (Path(pip_agent.__file__).parents[1] / "Dockerfile").read_text(encoding="utf-8")
-    major, minor = map(int, re.search(r"^FROM python:(\d+)\.(\d+)", dockerfile, re.M).groups())
-    assert (major, minor) >= (3, 12)
-
-
-def test_copied_code_keeps_its_notice_and_shared_data_its_licence_and_credit():
-    """What was copied from other projects stays under its own licence, with credit that cannot be dropped quietly."""
-    import pip_agent
-    root = Path(pip_agent.__file__).parent
-    repository = root.parents[1]
-    agpl = (repository / "LICENSE-AGPL-3.0").read_text(encoding="utf-8")
-    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in agpl and "Version 3, 19 November 2007" in agpl
-    readme = (repository / "README.md").read_text(encoding="utf-8")
-    assert "AGPL-3.0" in readme and "### Third-party data" in readme and "backend/pip_agent/toolkit/" in readme
-    # Copied code: every file says where it came from, its licence and what was changed.
-    toolkit = root / "toolkit"
-    notice = (toolkit / "NOTICE.md").read_text(encoding="utf-8")
-    for source in sorted(toolkit.glob("*.py")):
-        head = source.read_text(encoding="utf-8")[:900]
-        assert "Carlos Antelo" in head and "GNU Affero General Public License" in head, source.name
-        assert "Modified by BrickBuilder, 20" in head, source.name
-        assert f"`{source.name}`" in notice or source.name == "__init__.py", source.name
-    for data in sorted((toolkit / "data").iterdir()):
-        assert f"`data/{data.name}`" in notice, data.name
-    # Shared data: the licence text, a notice with the credit, and every file accounted for.
-    for folder in ("data/shadow", "guides", "examples/library"):
-        legal = (root / folder / "LICENSE-CC-BY-SA-4.0.md").read_text(encoding="utf-8")
-        assert "Attribution-ShareAlike 4.0 International" in legal and "Section 1 -- Definitions" in legal, folder
-        credit = (root / folder / "NOTICE.md").read_text(encoding="utf-8")
-        assert "https://creativecommons.org/licenses/by-sa/4.0/" in credit and "Changes" in credit, folder
-        assert "CC BY-SA 4.0" in credit and "Nothing in this repository restricts" in " ".join(credit.split()), folder
-        assert f"backend/pip_agent/{folder}/" in readme, folder
-    listed = (root / "data/shadow/SOURCES.md").read_text(encoding="utf-8")
-    files = sorted((root / "data/shadow").rglob("*.dat"))
-    assert len(files) > 4000
-    for path in files:
-        assert f"`{path.relative_to(root / 'data/shadow').as_posix()}`" in listed, path.name
-        assert "!LICENSE CC BY-SA 4.0" in path.read_text(encoding="utf-8", errors="replace")[:600], path.name
-    assert "seats.json" in (root / "data/shadow/NOTICE.md").read_text(encoding="utf-8")
-    guides = (root / "guides/NOTICE.md").read_text(encoding="utf-8")
-    for path in sorted((root / "guides").glob("*.md")):
-        if path.name not in ("NOTICE.md", "LICENSE-CC-BY-SA-4.0.md"):
-            assert f"`{path.name}`" in guides and path.read_text(encoding="utf-8").startswith("<!-- Adapted from"), path.name
+def test_pip_uses_native_geometry_without_the_external_toolkit():
+    root = Path(__file__).resolve().parents[1]
+    for folder in ("toolkit", "guides", "data/shadow"):
+        assert not (root / "pip_agent" / folder).exists()
+    for manifest in ("pyproject.toml", "requirements.txt", "uv.lock"):
+        assert "pyldraw3" not in (root / manifest).read_text()
+    assert (root.parent / "LICENSE").read_text().startswith("MIT License")
 
 
 def hit(*placed) -> bool:
@@ -170,16 +129,6 @@ def test_duplicate_unprofiled_parts_are_rejected_even_across_colors_and_modules(
     report = world.checker.check(Build([first, same]))
     assert report.plan is None
     assert [issue.placements for issue in report.errors if issue.kind == "duplicate"] == [(0, 1)]
-
-
-def test_a_failed_connector_review_blocks_publication(tmp_path):
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
-    world = World(tmp_path, assembly=True)
-    kit = world.kit()
-    kit.place("3001", "Red", 0, 0, 0)
-    world.checker._assembly._connectors = ConnectorReview(ConnectorLibrary(tmp_path / "missing", tmp_path))
-    report = world.checker.check(kit.build)
-    assert report.plan is None and "connector" in kinds(report.errors)
 
 
 def test_a_part_turned_off_the_grid_is_checked_for_solid_plastic(tmp_path):
@@ -356,13 +305,12 @@ def test_parts_seated_on_the_same_part_may_share_coarse_space_but_are_not_joined
 def test_every_wheel_the_helper_mounts_is_measured_on_the_real_parts():
     from pip_agent.app import Workbench
     from pip_agent.assembly import AssemblyReview
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
+    from pip_agent.connectors import ConnectorReview
     from pip_agent.helpers import HELPERS, bind
     from pip_agent.kit import Kit, KitError
-    from pip_agent.shape import default_cache_dir
     bench = Workbench.open({"ldraw_dir": None, "catalog_path": None, "open_palette": False, "max_parts": 500})
     review = AssemblyReview(bench.library, bench.shapes,
-                            ConnectorReview(ConnectorLibrary(bench.library.root, default_cache_dir())))
+                            ConnectorReview())
     for style in HELPERS["wheels"].styles:
         for width in (4, 6, 12):
             kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
@@ -470,11 +418,14 @@ def test_real_pins_axles_and_holes_are_read_from_the_parts_library():
     from pip_agent.ldraw import LDrawLibrary
     library = LDrawLibrary()
     assert {port.kind for port in library.ports("3673")} == {"pin"}
-    # Newer releases of the library draw this part's axle end with another primitive, which is why
-    # joints are taken from connector data first (see test_pip_connectors).
+    # Library releases use different primitives for this part's axle end.
     assert {"pin"} <= {port.kind for port in library.ports("43093")} <= {"pin", "axle"}
     assert [port.kind for port in library.ports("3700")] == ["pin_hole", "pin_hole"]
-    assert library.ports("3001") == () and library.ports("32062") == ()  # an axle's profile is not a hole
+    assert library.ports("3001") == ()
+    shaft, = library.ports("24316")
+    assert shaft.kind == "axle" and shaft.length == 58
+    assert {shaft.position[0], shaft.position[0] + shaft.axis[0] * shaft.length} == {-30, 28}
+    assert [(port.kind, port.length) for port in library.ports("32062")] == [("axle", 40)]
     assert len(library.surface("3001")) > len(library.geometry("3001").triangles)  # studs included
 
 
@@ -890,3 +841,113 @@ def test_retry_can_seat_one_hanging_plate_while_keeping_the_other_backing_on_the
     boxes[1] = boxes[4]  # the base now obstructs both underside paths
     with pytest.raises(NoSequence):
         plan(True)
+
+
+def test_gear_spacing_checks_only_parallel_gears_in_the_same_plane(tmp_path):
+    from pip_agent.mechanics import mechanical_warnings
+
+    world = World(tmp_path, extra={"small": "0 Technic Gear 8 Tooth\n",
+                                   "large": "0 Technic Gear 24 Tooth with Single Axle Hole\n"})
+
+    def check(x, z=0, turn=IDENTITY):
+        rows = [Placement("small", 4, (0, 0, 0), IDENTITY), Placement("large", 4, (x, 0, z), turn)]
+        return list(mechanical_warnings(world.library, rows, set(), set(), {}))
+
+    assert not check(40) and not check(45, 20) and not check(45, turn=QUARTER) and not check(100)
+    for spacing in (35, 45):
+        warning, = check(spacing)
+        assert warning.kind == "gear_spacing" and "2 studs" in warning.message
+
+
+def test_rigid_beams_need_a_second_path_around_a_friction_pin(tmp_path):
+    from pip_agent.mechanics import mechanical_warnings
+
+    world = World(tmp_path, extra={"beam": "0 Technic Beam 5\n", "pin": "0 Technic Pin with Friction\n",
+                                   "pivot": "0 Technic Pin\n"})
+    rows = [Placement(part, 4, (0, 0, 0), IDENTITY) for part in ("beam", "beam", "pin", "pin", "pivot")]
+    one = {(0, 2), (1, 2)}
+    assert kinds(mechanical_warnings(world.library, rows, one, set(), {})) == ["single_pin"]
+    assert not list(mechanical_warnings(world.library, rows, one | {(0, 3), (1, 3)}, set(), {}))
+    assert not list(mechanical_warnings(world.library, rows, one, {frozenset((0, 1))}, {}))
+    assert not list(mechanical_warnings(world.library, rows, {(0, 4), (1, 4)}, set(), {}))
+
+
+@pytest.mark.skipif(not (default_library_dir() / "LDConfig.ldr").is_file(), reason="needs an LDraw parts library")
+def test_measured_technic_retention_and_gear_support():
+    from pip_agent.assembly import AssemblyReview
+    from pip_agent.ldraw import LDrawLibrary
+    from pip_agent.mechanics import mechanical_warnings
+    from pip_agent.shape import ShapeLibrary
+
+    library = LDrawLibrary()
+    review = AssemblyReview(library, ShapeLibrary(library))
+
+    def check(*seats, axle="3706"):
+        rows = [Placement(axle, 0, (0, 0, 0), QUARTER)]
+        rows.extend(Placement(part, 4, (0, -10 if part == "3700" else 0, z), IDENTITY) for part, z in seats)
+        measured = review.measure(rows)
+        return kinds(mechanical_warnings(library, rows, measured.fits, set(), measured.connectors.shafts))
+
+    bearing = ("3700", 0)
+    assert check(bearing) == ["loose_axle"]
+    assert check(bearing, ("3713", 20)) == ["loose_axle"]
+    assert check(bearing, ("3713", 20), ("3713", -20)) == []
+    assert check(("3700", -20), ("3713", 0), ("3700", 20)) == []
+    assert check(bearing, ("3713", 20), axle="24316") == []
+    assert check(bearing, ("3713", -18), axle="24316") == ["loose_axle"]
+    assert check(("3647", 20)) == ["rotor_support"]
+    assert check(bearing, ("3647", 50)) == ["loose_axle", "rotor_support"]
+    assert check(bearing, ("3647", 20), ("3713", -20)) == []
+
+
+def test_top_heavy_overhang_warns_without_rejecting_the_build(tmp_path):
+    world = World(tmp_path, assembly=True)
+    kit = world.kit()
+    kit.place("3005", "Red", 0, 0, 0)
+    kit.place("3001", "Red", 0, 3, 0)
+    report = world.checker.check(kit.build)
+    assert report.ok and kinds(report.warnings) == ["tipping"]
+    assert report.to_dict()["balance"]["margin_studs"] < 0
+    kit.place("3005", "Red", 3, 0, 0)
+    report = world.checker.check(kit.build)
+    assert report.ok and not report.warnings
+    assert report.balance.margin_studs > 0
+
+
+def test_balance_uses_part_mass_and_the_actual_support_polygon(tmp_path):
+    from types import SimpleNamespace
+    from pip_agent.balance import estimate_balance
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, point, IDENTITY) for point in [(0, 0, 0), (80, 0, 0), (0, 0, 80)]]
+    rows.append(Placement("3005", 1, (80, -24, 80), QUARTER))
+    for mass, expected in ((None, "volume"), (1, "catalog")):
+        palette = SimpleNamespace(weight_kg=lambda part, color: mass)
+        estimate = estimate_balance(rows, world.shapes, palette)
+        assert estimate.margin_studs > 0 and estimate.mass_source == expected
+    heavy = SimpleNamespace(weight_kg=lambda part, color: 20 if color == 1 else 1)
+    assert estimate_balance(rows, world.shapes, heavy).margin_studs < 0
+
+
+def test_gravity_preview_keeps_parts_on_one_body_and_places_the_floor(tmp_path):
+    from xml.etree import ElementTree as ET
+    from pip_agent.gravity import rigid_model
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), QUARTER)]
+    scene = ET.fromstring(rigid_model(rows, world.shapes, world.palette))
+    body, = scene.findall("worldbody/body")
+    assert body.find("freejoint") is not None
+    assert len(body.findall("geom")) == 2
+    assert float(body.get("pos").split()[2]) == pytest.approx(24 * 0.0004)
+
+
+def test_gravity_preview_distinguishes_an_overhang_from_a_braced_model(tmp_path):
+    from pip_agent.gravity import rigid_model, simulate
+
+    world = World(tmp_path)
+    rows = [Placement("3005", 4, (0, 0, 0), IDENTITY), Placement("3001", 4, (30, -24, 10), IDENTITY)]
+    result = simulate(rigid_model(rows, world.shapes, world.palette))
+    assert result["simulated_seconds"] == 5 and result["rotation_degrees"] > 10
+    rows.append(Placement("3005", 4, (60, 0, 0), IDENTITY))
+    assert simulate(rigid_model(rows, world.shapes, world.palette))["rotation_degrees"] < 2

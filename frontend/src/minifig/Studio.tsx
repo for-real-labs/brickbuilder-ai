@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, ImagePlus, Sparkles } from 'lucide-react';
 import posthog from 'posthog-js';
 import { authenticatedApiFetch } from '../services/apiFetch';
-import { NOVA_API_BASE_URL } from '../services/pipAgentApi';
+import { BUILDER_API_BASE_URL } from '../services/pipAgentApi';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { OrderKit, type Accessory } from './OrderKit';
 import Figure from './Figure';
@@ -144,7 +144,7 @@ export default function Studio({
     await act('Designing', async () => {
       const id = (request.current ||= crypto.randomUUID());
       const response = await authenticatedApiFetch(
-        NOVA_API_BASE_URL + '/minifig/edit',
+        BUILDER_API_BASE_URL + '/minifig/edit',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

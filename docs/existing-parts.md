@@ -2,8 +2,8 @@
 
 The landing page's **Design from existing set** tab accepts Studio `.io`, LDraw
 `.ldr`/`.mpd`, Rebrickable or LDraw `.csv`, and BrickLink inventory `.xml` files.
-After selection, the normal image/text composer runs Nova against a finite palette.
-Quantities are ceilings: Nova may leave pieces unused, but cannot add extra parts,
+After selection, the normal image/text composer runs Pip against a finite palette.
+Quantities are ceilings: Pip may leave pieces unused, but cannot add extra parts,
 substitute colors, or exceed the quantity of any part/color pair.
 
 ## Inventory formats
@@ -54,7 +54,7 @@ file upload works without a seeded catalog.
 
 ## Enforcement and persistence
 
-Nova receives a protected per-chat palette with `max_quantity` for every exact pair.
+Pip receives a protected per-chat palette with `max_quantity` for every exact pair.
 Its existing publication gate enforces that palette, and BrickBuilder independently
 validates the final expanded model before storage, instructions or credit deduction.
 The supplier catalog continues to apply to ordinary builds without an owned inventory.
@@ -63,7 +63,7 @@ The original normalized inventory is saved privately as
 `generation-output/<generation-id>/parts-inventory.json`; the generation stores only a
 `has_parts_inventory` flag. Owned edits and resumes restore it before changing providers
 or recovering lost sessions. An unavailable inventory blocks continuation instead of
-silently removing limits. Nova session metadata also retains a copy. Public-model copies
+silently removing limits. Public-model copies
 do not expose another owner's private unused inventory.
 
 ## Previous orders

@@ -31,6 +31,8 @@ class Palette(Protocol):
 
     def unit_price(self, part_id: str, color: int) -> Decimal | None: ...
 
+    def weight_kg(self, part_id: str, color: int) -> Decimal | None: ...
+
 
 class OpenPalette:
     """Every library part in every standard color; used when no inventory applies."""
@@ -60,6 +62,9 @@ class OpenPalette:
         return None
 
     def unit_price(self, part_id: str, color: int) -> Decimal | None:
+        return None
+
+    def weight_kg(self, part_id: str, color: int) -> None:
         return None
 
 
@@ -95,6 +100,10 @@ class CatalogPalette:
     def unit_price(self, part_id: str, color: int) -> Decimal | None:
         entry = self._by_part.get(part_id, {}).get(color)
         return entry.unit_price if entry is not None else None
+
+    def weight_kg(self, part_id: str, color: int) -> Decimal | None:
+        entry = self._by_part.get(part_id, {}).get(color)
+        return entry.weight_kg if entry is not None else None
 
 
 def nearest_color(library: LDrawLibrary, palette: Palette, part_id: str, color: int, *,

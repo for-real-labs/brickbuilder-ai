@@ -28,43 +28,16 @@ Pip can look up finished reference builds before it starts. Use the checkbox in 
 `use_examples` in an API request, or `--examples` from the command line.
 
 1. The request is matched against a plain-English description of every example
-   (`pip_agent/examples/retrieval.py`). A keyword search shortlists up to 300 descriptions
+   (`pip_agent/examples/retrieval.py`). A keyword search shortlists up to 40 descriptions
    that share words with the request, and [Jev](https://docs.typesafe.ai/models), a semantic
-   reranker, scores how well each matches. This is how the Nova toolkit finds its references.
+   reranker, scores how well each matches.
 2. The best five that fit are added to the end of the prompt, at most two from one set, up
    to 40,000 characters (about 11,000 tokens). A whole model shows proportions and colors; a
    submodel, such as a bogie or a roof, shows how one piece is built.
 
-Jev is a paid service reached through the `jev-rerank` command (installed in the API image)
-and needs `TYPESAFE_API_KEY`. One search costs about half a cent ($0.042 per million input
-tokens) and takes about five seconds; the cost is charged to the build and listed with its
-model calls. When the command, the key or the service is missing, the keyword ranking is used
-alone and the build's record says so (`settings.example_search` in `session.json`). A search
-never stops a build.
-
-The examples are in `backend/pip_agent/examples/library/`, one script per example and
-`index.jsonl` with the descriptions:
-
-- **Official sets** from the [LDraw Official Model Repository](https://library.ldraw.org/omr),
-  each model and each described submodel on its own, with the descriptions written for the
-  annotated copies in ldraw-nova.
-- **The example atlases** of ldraw-nova: buildings, vehicles, spaceships and mechanisms.
-
-An example keeps the parts its set uses, whether or not BrickBuilder stocks them, and only its
-minifigures are left out. Examples are references, not builds Pip may copy: many use joints Pip's
-checks cannot follow (clips, hinges, Technic parts that were not measured, parts set at an angle),
-and those are marked in the prompt as using joints its report cannot verify. The prompt says the
-build itself may use catalog parts only and is held to every check. `index.jsonl` records which
-examples also pass the checks (`checked`). Technic models are included. Sections of fewer than 3
-pieces and models of more than 1,200 pieces are left out, the first as too small to teach
-anything and the second because they would not fit a prompt; a large model's sections are kept.
-Files licensed for non-commercial use only are never used.
-
-`backend/scripts/build_pip_examples.py --source <checkout>` rebuilds the library from a
-local checkout of the annotated models. `NOTICE.md` and `SOURCES.md` in the folder give the
-licences and credit every file, and each script repeats its own credit in its first lines.
-`tests/test_pip_examples.py` checks the credits of every script and builds a spread of the
-examples with the real parts under the publication rules.
+Jev uses the Typesafe API when configured. Without a key, Pip uses keyword search.
+The searchable library now contains the Brickwith Vintage Car. Its [source and credit](../backend/pip_agent/examples/library/SOURCES.md) are recorded alongside its build script.
+Pip also has a separate collection of vehicle starters.
 
 ## How a build works
 
@@ -159,18 +132,15 @@ degrees are not overlap-checked. Reports say this, and every report carries
 
 ### Publication rules
 
-Pip checks physical connections and assembly order before publishing. These checks began as
-Nova's publication checks and are part of Pip's own code: nothing is loaded from
-`backend/nova-service`, and the two can change apart.
+Pip checks physical connections and assembly order before publishing.
 
 | Rule | What it refuses | Code |
 |---|---|---|
 | Solid plastic | Two plain bricks, plates or tiles in the same place at any rotation, and anything that cuts into a seat back, dish rim, curved tile or side stud. `allow_overlap` does not excuse it. | `material.py`, `solids.py` |
 | Duplicate placements | The same part at the same position and rotation, across colors and modules. | `assembly.py` |
 | Measured joints | Nothing: these are found, not refused. A connector of one part seated in a connector of another counts as attached without `connect()`, and the space the two share is not called an overlap: a Technic pin or axle in a hole, a bar in a clip or a hollow stud, hinge halves, a wheel on its pin or axle, a tyre on its rim, a pane or door in its frame. | `connectors.py`, `fits.py` |
-| Fit | A tyre on a rim of another size and a pane in a frame it was not made for, however well it is centred (`[fit]`). | `connectors.py` |
-| Technic seating | A pin that is not centred in its holes, an axle that does not reach through a hole, two parts in one hole (`[technic]`). An axle with no stop at both ends and a single pin that leaves a pivot are warnings. | `toolkit/technic.py`, `toolkit/technic_review.py` |
-| Vehicles | A tyre off the ground the others stand on and bodywork below the tyres: errors when the request is a car, truck or other wheeled vehicle, warnings otherwise (`[vehicle]`). Warnings: a part inside the space a tyre turns in (measured on the part's real surface), an axle that is not a mirrored pair, and a plane or boat that is not a mirror image left to right. The kind of vehicle is read from the request's words. | `vehicle.py`, `toolkit/vehicle_review.py` |
+| Fit | An incompatible frame insert or a misaligned steering joint. | `connectors.py` |
+| Vehicles | A tyre off the ground the others stand on and bodywork below the tyres: errors when the request is a car, truck or other wheeled vehicle, warnings otherwise (`[vehicle]`). Warnings: a part inside the space a tyre turns in (measured on the part's real surface), an axle that is not a mirrored pair, and a plane or boat that is not a mirror image left to right. The kind of vehicle is read from the request's words. | `vehicle.py` |
 | Declared joints | A `connect()` between parts that do not touch, between parts whose seats do not fit, or a Technic pin or axle that is in none of the other part's holes. | `joints.py` |
 | One model | Free-standing pieces. They were a warning; a model needs one building order. | `assembly.py` |
 | Building order | A model that cannot be built one piece at a time: each piece must attach to what is already built, must not be closed in first, and must go onto an axle before parts sit on both sides of its place. | `sequence.py` |
@@ -180,26 +150,7 @@ then upward, in steps of at most five connected pieces. A piece that hangs under
 shown as built together with it (`0 !BRICKBUILDER BUILD_TOGETHER`, which the instruction viewer
 already reads). `step()` and `module()` only suggest where steps break.
 
-Joints are measured from connector data first. `backend/pip_agent/data/shadow/` is Pip's own
-copy of the LDCad shadow library, which names the connectors of about 4,600 parts: studs, clips
-and bars, pins and axles with their holes, hinge fingers, and the seats of tyres, panes and
-doors with the groups that say which fits which. `connectors.py` reads it with the
-[pyldraw3](https://github.com/hbmartin/pyldraw3) library. For 51 Technic parts the holes and
-grips were measured by hand (`toolkit/data/technic-parts.json`); those are used instead, and
-each is tied to the geometry they were measured on. A part a later release of the parts library
-redraws is still recognised when its outline (within 0.6 LDU) and its holes match what was
-recorded in `toolkit/data/technic-sizes.json`; otherwise its checks are off and the report says
-how many parts that is. `Kit.inset()` puts a
-pane or door on the seat the data gives (`data/shadow/seats.json`).
-
-Only seats prove a misfit: a tyre whose rim is not the size of any rim it is sold on, a pane
-whose group is not the frame's. A pin or bar beside a hole it could fit is left to the other
-checks. Where the data knows nothing about a part, `fits.py` still measures the joint from the
-part's shape, as before: a peg and a hole of the same radius on one line.
-
-The code in `toolkit/` was copied from the Nova toolkit and is licensed AGPL-3.0; the connector
-data is CC BY-SA 4.0. See the [README](../README.md#license). Pip imports nothing from the Nova
-service or its toolkit, and a test keeps it that way.
+Pip reads cylinders, studs and axle primitives from local LDraw files. It uses known placement offsets for supported window and door frames. Complex Technic connections may need manual review.
 
 A declared joint needs measured support to carry the next piece in a plan. For example, the
 trolley wheel's spindle fits the clip in its holder, and a wheel can rest on the road. A

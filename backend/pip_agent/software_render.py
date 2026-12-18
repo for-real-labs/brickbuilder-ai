@@ -220,3 +220,33 @@ class SoftwareRenderer:
             observer.save(target)
             results.append(RenderedView(observer.name, target))
         return results
+
+
+def render_repair(library, shapes, rows, selected, target: Path) -> Path:
+    """Draw the exact reported placements, independent of LDraw export order."""
+    def bounds(row):
+        shape = shapes.get(row.part)
+        matrix = np.reshape(row.matrix, (3, 3))
+        center = matrix @ ((np.asarray(shape.lo) + shape.hi) / 2) + row.position
+        radius = np.abs(matrix) @ ((np.asarray(shape.hi) - shape.lo) / 2)
+        return center - radius, center + radius
+
+    boxes = [bounds(rows[i]) for i in selected]
+    low = np.min([a for a, _ in boxes], axis=0) - 20
+    high = np.max([b for _, b in boxes], axis=0) + 20
+    view = _View("front-right", (640, 512), (*low, *high), None)
+    count = 0
+    for i, row in enumerate(rows):
+        if i not in selected:
+            a, b = bounds(row)
+            if np.any(a > high) or np.any(b < low):
+                continue
+        triangles, _ = library.colored_surface(row.part)
+        count += len(triangles)
+        if count > _MAX_TRIANGLES:
+            raise RenderError("Too much geometry for a repair close-up")
+        color = (245, 20, 175, 255) if i in selected else (90, 120, 150, 90)
+        colors = np.full((len(triangles), 4), color, dtype=np.uint8)
+        view.draw(triangles @ np.reshape(row.matrix, (3, 3)).T + row.position, colors, i + 1)
+    view.save(target)
+    return target

@@ -161,27 +161,8 @@ class SurfaceClearance:
         )
 
     def _part_sockets(self, part):
-        try:
-            from ldraw.connection_types import ConnectionKind, CylindricalProfile
-            from ldraw.errors import PartError
-        except ImportError:
-            return ()
-        from .connectors import _authored
-
-        try:
-            features = self._connectors.parts.geometry(part).connections
-        except (PartError, KeyError, ValueError, OSError):
-            return ()  # Missing socket data cannot justify removing a stud.
-        return [
-            (np.array((f.position.x, f.position.y, f.position.z)), np.array((f.axis.x, f.axis.y, f.axis.z)))
-            for f in features
-            if f.kind is ConnectionKind.STUD_RECEPTACLE
-            and _authored(f)
-            and isinstance(f.profile, CylindricalProfile)
-            and f.profile.sections
-            and abs(f.profile.sections[0].radius - 6) < 0.01
-            and f.profile.sections[0].length >= 4
-        ]
+        from .connectors import stud_sockets
+        return stud_sockets(self._library, part)
 
     def _single_stud_socket(self, part):
         """Use a measured socket on one-stud plates with a single mating point."""
@@ -311,6 +292,15 @@ class SurfaceClearance:
         return np.linalg.norm(points[..., :2], axis=2).max() + SEAM_PRECISION < opening
 
     def separates(self, first, second):
+        if {first.part, second.part} == {"56898", "56904"}:
+            # Adjacent dual wheels share a spindle. The tyre is 36 LDU wide
+            # and the adjacent rim projects into the hollow centre at its lip.
+            tyre, rim = (first, second) if first.part == "56898" else (second, first)
+            frame = np.reshape(tyre.matrix, (3, 3))
+            shift = frame.T @ np.subtract(rim.position, tyre.position)
+            if (np.linalg.norm(shift[:2]) < 0.01 and abs(abs(shift[2]) - 36) < 0.01
+                    and abs(frame[:, 2] @ np.reshape(rim.matrix, (3, 3))[:, 2]) > 0.99999):
+                return True
         guard, other = (first, second) if first.part == "18974" else (second, first)
         if guard.part == "18974":
             try:

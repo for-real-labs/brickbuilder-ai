@@ -1,9 +1,5 @@
 """Vehicles reviewed for what makes them one: wheels that stand and turn, wings and hulls that match.
 
-The wheel rules are the toolkit's vehicle review (``toolkit/vehicle_review``). This module measures
-a build for it: where each tyre is and how large, what reaches lower than the tyres, and what
-stands in the space a tyre turns in, measured on the parts' real surfaces.
-
 What the request asks for decides how strict the review is (``vehicle_kind``). For a car, truck or
 other wheeled vehicle, a tyre off the ground and bodywork below the tyres are errors. For anything
 else they are warnings, so a cart with one axle or a car on a display base is not refused. A plane
@@ -37,7 +33,6 @@ KINDS = {  # what a request is about, by the first of these words it uses
     "boat": r"boats?|ships?|yachts?|tugs?|tugboats?|ferr(?:y|ies)|sailboats?|canoes?|kayaks?|submarines?|"
             r"icebreakers?|vessels?|steamboats?|galleons?|catamarans?|speedboats?|rafts?",
 }
-STRICT = {"vehicle.ground_contact", "vehicle.below_road"}  # errors when the request is a wheeled vehicle
 MESSAGES = {
     "vehicle.ground_contact": "{0} is a tyre that does not stand on the ground the other tyres stand on "
                               "(off by {ground_error_ldu:.0f} LDU). Put every axle at a height that suits its tyre.",
@@ -77,6 +72,15 @@ class WheelFinding:
     error: bool = False
 
 
+@dataclass(frozen=True)
+class Wheel:
+    instance: int
+    centre: tuple
+    axis: tuple
+    radius: float
+    width: float
+
+
 class WheelReview:
     def __init__(self, library: LDrawLibrary):
         self._library = library
@@ -92,11 +96,6 @@ class WheelReview:
         return findings
 
     def _wheels(self, placements, boxes, fits, label, *, strict: bool) -> list[WheelFinding]:
-        try:
-            from .toolkit.vehicle_review import Wheel, review_wheels
-        except ImportError:  # the toolkit needs pyldraw3, which needs Python 3.12
-            return []
-
         wheels = []
         for index, placement in enumerate(placements):
             tyre = self._tyre(placement.part)
@@ -119,20 +118,33 @@ class WheelReview:
                         key=lambda a: sum(abs(float(a @ np.array(o.axis))) > 0.9999 for o in rolling))
             rolling = [w for w in rolling if abs(float(along @ np.array(w.axis))) > 0.9999]
         findings = self._wheel_space(placements, boxes, rolling, mounted, label)
-        if len(wheels) < 2:
+        if len(rolling) < 2:
             return findings
-        others = [(index, min(box[1] for box in own), max(box[4] for box in own))
-                  for index, own in boxes.items() if index not in mounted]
-        for item in review_wheels(wheels, others, tolerance=COARSE):
-            if item["code"] not in MESSAGES:
-                continue  # a tyre on another axis (a spare, a steering wheel) is not a fault to report
-            instances = tuple(item.get("instances", ()))
-            names = [label(i) for i in instances] + ["", ""]
-            text = MESSAGES[item["code"]]
-            if item["code"] == "vehicle.axle_pair":
-                names[0] = "; ".join(label(i) for i in instances)
-            findings.append(WheelFinding(item["code"], text.format(*names, **item), instances,
-                                         strict and item["code"] in STRICT))
+        # LDraw y increases downwards. Measure the road at the lowest tread.
+        road = max(w.centre[1] + w.radius for w in rolling)
+        forward = np.cross(along, (0, 1, 0))
+        for wheel in rolling:
+            gap = road - wheel.centre[1] - wheel.radius
+            i = wheel.instance
+            if gap > COARSE:
+                findings.append(WheelFinding("vehicle.ground_contact", MESSAGES["vehicle.ground_contact"].format(
+                    label(i), ground_error_ldu=gap), (i,), strict))
+            for other in rolling:
+                if other.instance <= i:
+                    continue
+                delta = np.subtract(other.centre, wheel.centre)
+                if abs(delta @ forward) <= COARSE and abs(delta @ along) > COARSE and (
+                        abs(delta[1]) > COARSE or abs(other.radius - wheel.radius) > COARSE):
+                    pair = (i, other.instance)
+                    findings.append(WheelFinding("vehicle.axle_symmetry",
+                        MESSAGES["vehicle.axle_symmetry"].format(*map(label, pair)), pair))
+        below = [(max(b[4] for b in own) - road, i) for i, own in boxes.items() if own and i not in mounted
+                 and min(b[1] for b in own) < road - GROUND_CONTACT]
+        low = [(depth, i) for depth, i in below if depth > COARSE]
+        if low:
+            depth, i = max(low)
+            findings.append(WheelFinding("vehicle.below_road", MESSAGES["vehicle.below_road"].format(
+                label(i), below_ldu=depth, count=len(low)), (i,), strict))
         return findings
 
     def _wheel_space(self, placements, boxes, wheels, mounted, label) -> list[WheelFinding]:

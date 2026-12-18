@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-from pathlib import Path
 from typing import Callable
 
 from .catalog import PartEntry, PartFinder
@@ -163,28 +161,10 @@ REPAIR = """# Automatic repair
 Automatic repair runs on your build before it is checked. Where a plain brick, plate or tile runs into another part, it is cut back to the cells that are free. A part the catalog does not stock is replaced by the same part under its current number, or by a stocked part that measures the same, when there is one; otherwise it stays an error for you to fix. A part asked for in a color it does not come in is placed in the closest color it does come in. The report says what was repaired. You need not subtract every cut-out by hand, but look at the repaired places in the pictures. Shaped parts (slopes, windows, fences, plants) are never cut and nothing is moved: keep those clear of each other yourself, and unattached parts are still yours to fix."""
 
 
-GUIDES = Path(__file__).parent / "guides"
-GUIDE_ORDER = ("design", "vehicles", "spacecraft", "joints")
-
-
-@lru_cache(maxsize=1)
-def guides() -> str:
-    """The building guides in ``guides/``, without the credit line each file starts with.
-
-    The text is adapted from another project's guides and keeps its own licence, so it lives in
-    its own files and is read from there (see ``guides/NOTICE.md``).
-    """
-    texts = []
-    for name in GUIDE_ORDER:
-        lines = (GUIDES / f"{name}.md").read_text(encoding="utf-8").splitlines()
-        texts.append("\n".join(line for line in lines if not line.startswith("<!--")).strip())
-    return "# Building guides\n\n" + "\n\n".join(texts)
-
-
 def assisted() -> str:
     """What the v2 prompts add: the helpers a script may call, the repair that follows it, the
-    publication rules and the building guides."""
-    return f"{HELPERS_INTRO}\n\n{prompt_section()}\n\n{REPAIR}\n\n{ASSEMBLY}\n\n{guides()}"
+    publication rules."""
+    return f"{HELPERS_INTRO}\n\n{prompt_section()}\n\n{REPAIR}\n\n{ASSEMBLY}"
 
 
 # The v2 methods are held to the publication rules (see ``assembly``).
@@ -193,8 +173,8 @@ ASSEMBLY = """# What the report also requires
 These go beyond the notes under "What holds together" and cannot be argued away:
 
 - Solid plastic. Two plain bricks, plates or tiles that share space are an error at any rotation, and so is anything that cuts into a seat back, a dish rim, a curved tile or a side stud. `allow_overlap` does not excuse these: it is only for a part made to nest in another.
-- Measured joints. The report finds these itself and counts them as attached: a Technic pin or axle seated in a hole, a bar in a clip or in a hollow stud, hinge halves that mesh, a wheel on its pin, a tyre on its rim, a pane or door in its frame. They need no `connect` and no `allow_overlap`. They are measured from connector data, so the part must be on its real seat: `inset()` and the helpers put it there. If such a part is reported as floating or overlapping, it is not on its seat.
-- Parts that do not fit. A tyre on a rim of another size, or a pane in a frame it was not made for, is an error marked `[fit]` however well it is centred. A Technic pin or axle that is not seated is an error marked `[technic]`. Use the part made for the seat, or seat it.
+- Measured joints. The report finds these itself and counts them as attached: a Technic pin or axle seated in a hole, a bar in a clip or in a hollow stud, hinge halves that mesh, a wheel on its pin, a tyre on its rim, a pane or door in its frame. They need no `connect` and no `allow_overlap`. Pip uses the local LDraw geometry and known frame offsets to find these joints. Check dimensions before using a pin, axle or tyre.
+- Parts that do not fit. If the report flags a frame or steering joint with `[fit]`, check the part number, orientation and offset.
 - Declared joints. `connect(a, b)` is for what cannot be measured, and it needs evidence. The two parts must touch, their connectors must fit each other where the connector data knows them, and a Technic pin or axle must lie in a hole of the other part, on the hole's own line. Never use `connect` to hold up a part that is not really attached.
 - Vehicles, marked `[vehicle]`. Every tyre must stand on the ground the others stand on, nothing but the tyres may reach below them, and no part may be inside the space a tyre turns in. When the request is a car, truck or other wheeled vehicle, the first two are errors; otherwise they are warnings. An axle that is not a mirrored pair is a warning. A plane or a boat should be a mirror image left to right: wings, engines and hull sides that do not match are a warning.
 - One model. Everything must be one connected model. Free-standing pieces need a shared base.
@@ -244,13 +224,20 @@ def thorough_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_
                       f"{_measured_catalog(finder, shapes, palette_name, 'search_parts')}")
 
 
-PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. The last image is the actual
-generated geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
+PIP_VISUAL_REVIEW = """Review this checked brick model as a scale model designer. Images after the generated model
+label show the actual geometry. Earlier images, if present, are the user's references. Compare silhouette, depth on
 side faces, material transitions and the shape of the subject's distinctive components. Ignore printed
 lettering, camera angle and lighting. If a substantial visible feature is missing or crudely approximated,
 name the two most valuable feasible changes in under 85 words. For each, identify its location and the
 specific 3D construction to change. Honor the user's inventory, size and style, including simple designs.
 If the model already captures the brief at this scale, answer only READY."""
+
+
+VEHICLE_SILHOUETTE_REVIEW = """Inspect the vehicle outline from each available angle. Camera labels
+refer to the build grid. Identify the vehicle’s actual orientation from its features. Where a rounded
+contour looks blocky at this scale, suggest a specific curved slope, wedge or sideways-mounted brick
+that fits the available parts and budget. Preserve intentional flat or angular shapes. Only request a
+change if it materially improves the likeness. Keep the same response format and length limit."""
 
 
 PIP_NEW_BUILD_DETAIL = """Build the subject's distinctive silhouette and small features into the first draft. A display model can sit on its own footprint. Add scenery, lettering or a separate stand only when requested. When a scene or nameplate is requested, size it to keep the subject visible. Build large background areas with a few bonded plates and place small accents at the edges. A waterline hull ends at the waterline.

@@ -1,3 +1,4 @@
+import { FreestandingNotice } from './FreestandingNotice';
 import { allPartsAgentEndpoint } from '../utils/buildingAgents';
 import { isImportedModel } from '../utils/agentGeneration';
 import { ValidateDraft } from './ValidateDraft';
@@ -256,6 +257,7 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
           canEdit={canRename && !busy} accessToken={accessToken} onEditRequest={onRenameRequest}
           onSaved={name => onNameSaved?.(generation.generation_id, name)} />}
       </div>}
+      {!pendingEdit && !showingInstructions && <FreestandingNotice content={generation.ldr_content || model.content} />}
       <section className="landing-model-workspace" data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label="Your model workspace">
         <div ref={stage} id={stageId} className="landing-model-stage" data-recolor={recolor.active || undefined} data-view={pendingEdit ? 'building' : showingInstructions ? 'instructions' : 'model'} aria-label={pendingEdit ? 'Building your edited model' : showingInstructions ? 'Instructions viewer' : '3D model viewer'}>
           {pendingEdit ? <LdrawGenerationAnimation /> : <>

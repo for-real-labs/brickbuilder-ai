@@ -67,7 +67,7 @@ PORT_KINDS = (
     ("pin", re.compile(r"(connect|confric|wpin)\d*")),
     ("pin_hole", re.compile(r"(peghole|wpinhole|connhole)\d*")),
     ("axle", re.compile(r"axle")),
-    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|bush0?")),
+    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|axl[234]hol8")),
 )
 
 
@@ -80,7 +80,14 @@ def _bevelled_axle(start, span, tips, base_edges):
     end = start + span + 2.5 * axis
     far = any(np.linalg.norm(at - end) < 0.01 and np.linalg.norm(inward + axis) < 0.01 for at, inward in tips)
     if not far:
-        return None
+        # Some stopped shafts are drawn from the bevel toward the stop.
+        if len(tips) != 1:
+            return None
+        start, axis = start + span, -axis
+        end = start + (length + 2.5) * axis
+        at, inward = tips[0]
+        if np.linalg.norm(at - end) >= 0.01 or np.linalg.norm(inward + axis) >= 0.01:
+            return None
     if len(tips) == 2:
         start = start - 2.5 * axis
         if not any(np.linalg.norm(at - start) < 0.01 and np.linalg.norm(inward - axis) < 0.01 for at, inward in tips):
@@ -433,6 +440,8 @@ class LDrawLibrary:
 
     def ports(self, part_id: str) -> tuple[Port, ...]:
         """The part's Technic pins, axles and the holes that take them."""
+        if part_id == "32062":  # The grooves divide this two-stud axle into three drawn segments.
+            return (Port("axle", (-20, 0, 0), (1, 0, 0), 40),)
         return self._connectors(self._part_file(part_id), 0)
 
     def geometry(self, part_id: str) -> PartGeometry:

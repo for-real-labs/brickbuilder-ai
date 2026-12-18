@@ -17,7 +17,7 @@ def _load(path: str, modified: int) -> PartsCatalog:
 
 
 def catalog_path() -> Path:
-    return Path(os.getenv("NOVA_PARTS_CATALOG", str(DEFAULT_CATALOG)))
+    return Path(os.getenv("BRICKBUILDER_PARTS_CATALOG", str(DEFAULT_CATALOG)))
 
 
 def get_supplier_catalog() -> PartsCatalog:

@@ -1,6 +1,6 @@
-"""Read Studio archives and normalize uploaded geometry to Nova-ready MPD.
+"""Read Studio archives and normalize uploaded geometry to Pip-ready MPD.
 
-No files are extracted or executed. Nova retains ownership of model editing,
+No files are extracted or executed. Pip retains ownership of model editing,
 physical-part classification, and catalog validation when publishing an edit.
 """
 import io
@@ -117,7 +117,7 @@ def normalize_ldraw_upload(
                 raise ValueError('This model contains too many placements.')
     if not placements:
         raise ValueError('This model contains no parts.')
-    # Reject recursive/overdeep submodels before the viewer or Nova sees them.
+    # Reject recursive/overdeep submodels before the viewer or Pip sees them.
     visited = {}
     def visit(name, active):
         if name in active or len(active) >= 64:

@@ -141,7 +141,7 @@ class AuthoredGuide:
                         len(fixed) != 1
                         or len(members) != 1
                         or not mates
-                        or not paths.tyre_on_rim(next(iter(members)), next(iter(fixed)))
+                        or not paths.tyre_on_rim(next(iter(members)), next(iter(fixed)), m)
                     ):
                         op.fail("stretch the tyre onto its free matching rim at the bench")
                 else:

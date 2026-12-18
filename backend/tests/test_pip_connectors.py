@@ -1,9 +1,6 @@
 """Joints from connector data, Technic seating and the wheel review of the v2 methods."""
 
-import importlib.util
-import os
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,8 +11,8 @@ from pip_agent.ldraw import default_library_dir
 IDENTITY = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
 X_ONTO_Z = (0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0)  # turns a part's x axis onto z
 real_parts = pytest.mark.skipif(
-    not (default_library_dir() / "LDConfig.ldr").is_file() or importlib.util.find_spec("ldraw") is None,
-    reason="needs an LDraw parts library and pyldraw3")
+    not (default_library_dir() / "LDConfig.ldr").is_file(),
+    reason="needs an LDraw parts library")
 
 
 def placed(part, position=(0.0, 0.0, 0.0), matrix=IDENTITY):
@@ -30,10 +27,9 @@ def bench():
 
 
 @pytest.fixture(scope="module")
-def review(bench):
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
-    from pip_agent.shape import default_cache_dir
-    return ConnectorReview(ConnectorLibrary(bench.library.root, default_cache_dir()))
+def review():
+    from pip_agent.connectors import ConnectorReview
+    return ConnectorReview()
 
 
 def kinds(issues):
@@ -41,23 +37,6 @@ def kinds(issues):
 
 
 # ----- what fits what ----------------------------------------------------------
-
-@real_parts
-def test_a_tyre_is_joined_to_the_rim_made_for_it_and_refused_on_another(review, bench):
-    right = review.review([placed("4624"), placed("3641")])
-    assert right.joints == {(0, 1)} and not right.unseated()
-    wrong = review.review([placed("4624"), placed("6015")])
-    assert not wrong.joints
-    # The right tyre beside its seat is told how far to move, and one turned off the rim's axis to turn.
-    aside = review.review([placed("4624"), placed("3641", (0, 6, 0))])
-    assert "move it by (+0.0, -6.0, +0.0) LDU" in aside.misfit(0, 1)
-    turned = review.review([placed("4624"), placed("3641", (0, 0, 0), X_ONTO_Z)])
-    assert "not turned the same way" in turned.misfit(0, 1)
-    assert [(a, b) for a, b, _ in wrong.unseated()] == [(0, 1)]
-    assert "fit" not in kinds(bench.checker.check(Build([placed("4624"), placed("3641")])).errors)
-    report = bench.checker.check(Build([placed("4624"), placed("6015")]))
-    assert "fit" in kinds(report.errors) and "does not fit" in report.to_text()
-
 
 @real_parts
 def test_a_pane_is_joined_to_its_own_frame_and_refused_in_another(review, bench):
@@ -149,111 +128,6 @@ def test_every_window_and_door_the_helpers_build_seats_its_pane(bench, review):
 
 
 @real_parts
-def test_the_quick_inspection_finds_the_joints_a_full_inspection_finds(review):
-    from ldraw import inspect_model, parse_model_result
-    from ldraw.connection_types import ConnectionKind as Kind
-    from pip_agent.toolkit.connection_adapter import connection_contacts
-    from pip_agent.toolkit.technic import curate
-    placements = [placed("3700"), placed("3700", (0, 0, 20)), placed("2780", (0, 10, 10), X_ONTO_Z),
-                  placed("4624", (100, 0, 0)), placed("3641", (100, 0, 0)), placed("60592", (200, 0, 0)),
-                  placed("60601", (200, -0.5, 0)), placed("3001", (300, 0, 0)), placed("3001", (300, -24, 0))]
-    text = "\n".join(f"1 7 {' '.join(str(v) for v in (*p.position, *p.matrix))} {p.part}.dat" for p in placements)
-    parts = review._library.parts
-    full = curate(inspect_model(parse_model_result(text, name="m.ldr", source="m.ldr", parts=parts).model, parts))
-    studs = (Kind.STUD, Kind.STUD_RECEPTACLE)
-    expected = {tuple(sorted((c.first_occurrence.index, c.second_occurrence.index)))
-                for c in connection_contacts(full) if c.first.kind not in studs and c.second.kind not in studs}
-    assert review.review(placements).joints == expected == {(0, 2), (1, 2), (3, 4), (5, 6)}
-
-
-def test_a_build_is_still_checked_when_the_connector_data_cannot_be_read(tmp_path):
-    from pip_agent.connectors import ConnectorLibrary, ConnectorReview
-    found = ConnectorReview(ConnectorLibrary(tmp_path / "no-library", tmp_path)).review([placed("3001")])
-    assert not found.joints and "LDraw library missing" in found.skipped and found.misfit(0, 0) is None
-
-
-# ----- Technic -------------------------------------------------------------------
-
-@real_parts
-def test_a_technic_pin_joins_two_bricks_only_when_it_is_seated_in_their_holes(review, bench):
-    bricks = [placed("3700"), placed("3700", (0, 0, 20))]
-    seated = review.review([*bricks, placed("2780", (0, 10, 10), X_ONTO_Z)])
-    assert seated.joints == {(0, 2), (1, 2)} and not [item for item in seated.technic if item.error]
-    shifted = review.review([*bricks, placed("2780", (0, 10, 14), X_ONTO_Z)])
-    assert not shifted.joints
-    assert {item.code for item in shifted.technic if item.error} == {"technic.invalid_seating"}
-    report = bench.checker.check(Build([*bricks, placed("2780", (0, 10, 14), X_ONTO_Z)]))
-    assert "technic" in kinds(report.errors)
-
-
-def recognised(review, *codes) -> bool:
-    """Whether this parts library has the exact geometry the registry measured these parts on."""
-    from pip_agent.toolkit.technic import definition
-    return all(definition(review._library.parts.geometry(code)) is not None for code in codes)
-
-
-@real_parts
-def test_an_axle_too_short_for_its_hole_is_reported_with_the_length_it_needs(review):
-    if not recognised(review, "3700", "32062"):
-        pytest.skip("this parts library is not the release the Technic axles were measured on")
-    centred = review.review([placed("3700"), placed("32062", (0, 10, 10), X_ONTO_Z)])
-    assert centred.joints == {(0, 1)} and not [item for item in centred.technic if item.error]
-    assert {item.code for item in centred.technic} == {"technic.axial_retention", "technic.bearing_rotation"}
-    # Pushed 4 LDU along: the 2-long shaft no longer reaches through the brick.
-    found = review.review([placed("3700"), placed("32062", (0, 10, 14), X_ONTO_Z)])
-    seating = [item for item in found.technic if item.code == "technic.invalid_seating"]
-    assert not found.joints and seating and "needs at least 48" in seating[0].message
-
-
-@real_parts
-@pytest.mark.parametrize("slope", [-0.46, 0.46])
-def test_nine_stud_axle_seats_the_cross_block_on_a_sloping_run(review, slope):
-    run = (1 - slope**2) ** 0.5
-    shaft = placed("60485", matrix=(0, 1, 0, slope, 0, run, run, 0, -slope))
-    collar = (0, 0, -1, slope, run, 0, run, -slope, 0)
-    seated = placed("6536", (0, 59 * slope, 59 * run), collar)
-    off_axis = placed("6536", (3, 59 * slope, 59 * run), collar)
-    beyond_end = placed("6536", (0, 92 * slope, 92 * run), collar)
-    assert review.review([shaft, seated]).joints == {(0, 1)}
-    assert not review.review([shaft, off_axis]).joints
-    assert not review.review([shaft, beyond_end]).joints
-
-
-@real_parts
-def test_what_sits_along_a_measured_axle_is_recorded_for_the_building_order(review):
-    if not recognised(review, "3700", "3705"):
-        pytest.skip("this parts library is not the release the Technic axles were measured on")
-    # A 4-long axle through two Technic bricks 40 LDU apart, with a wheel between them.
-    placements = [placed("3705", (0, 10, 40), X_ONTO_Z), placed("3700", (0, 0, 10)), placed("3700", (0, 0, 50)),
-                  placed("4624", (0, 10, 40), IDENTITY)]
-    found = review.review(placements)
-    assert {(0, 1), (0, 2)} <= found.joints
-    stations = {part: round(station) for station, part in found.shafts[0]}
-    assert stations[1] < stations[2] and set(stations) >= {1, 2}
-
-
-@real_parts
-def test_seating_and_shaft_order_are_reviewed_above_300_technic_parts(review):
-    bricks = [placed("3700", (i * 100, 0, 0)) for i in range(300)]
-    found = review.review([*bricks, placed("32062", (0, 10, 14), X_ONTO_Z),
-                           placed("32062", (100, 10, 10), X_ONTO_Z)])
-    assert found.reviewed == 302
-    assert any(item.code == "technic.invalid_seating" and item.placements == (300, 0)
-               for item in found.technic)
-    assert {part for _, part in found.shafts[301]} == {1}
-
-
-@real_parts
-def test_technic_parts_this_library_does_not_match_are_counted_not_guessed(review, monkeypatch):
-    from pip_agent.toolkit import technic
-    assert review.review([placed("3700"), placed("32062", (0, 10, 10), X_ONTO_Z)]).unreviewed == 0
-    monkeypatch.setattr(technic, "definition", lambda local: None)
-    assert review.review([placed("3700"), placed("32062", (0, 10, 10), X_ONTO_Z)]).unreviewed == 2
-
-
-# ----- studs the connector data taught Nova, which Pip measures by shape ---------
-
-@real_parts
 def test_wing_plates_stack_on_a_single_stud_at_any_angle(bench):
     angle = np.radians(17)
     turn = np.array([[np.cos(angle), 0, np.sin(angle)], [0, 1, 0], [-np.sin(angle), 0, np.cos(angle)]])
@@ -266,37 +140,6 @@ def test_wing_plates_stack_on_a_single_stud_at_any_angle(bench):
 
 
 # ----- wheels as running gear ---------------------------------------------------
-
-def wheel(instance, x, z, *, bottom=0.0, radius=15.0):
-    from pip_agent.toolkit.vehicle_review import Wheel
-    return Wheel(instance, (x, bottom - radius, z), (1.0, 0.0, 0.0), radius, 14.0)
-
-
-needs_toolkit = pytest.mark.skipif(importlib.util.find_spec("ldraw") is None, reason="needs pyldraw3")
-
-
-@needs_toolkit
-def test_four_wheels_on_one_road_in_mirrored_pairs_raise_nothing():
-    from pip_agent.toolkit.vehicle_review import review_wheels
-    car = [wheel(0, -30, 0), wheel(1, 30, 0), wheel(2, -30, 100), wheel(3, 30, 100)]
-    base = [(9, 0.0, 8.0)]  # a plate wholly under the road plane: what the car stands on
-    assert review_wheels(car, base) == []
-    assert review_wheels([wheel(0, 0, 0), wheel(1, 0, 60)]) == []  # a motorcycle: one wheel per station
-
-
-@needs_toolkit
-def test_a_wheel_off_the_road_an_odd_axle_and_bodywork_below_the_tyres_are_reported():
-    from pip_agent.toolkit.vehicle_review import review_wheels
-    car = [wheel(0, -30, 0), wheel(1, 30, 0), wheel(2, -30, 100), wheel(3, 30, 100, bottom=-8.0)]
-    assert {d["code"] for d in review_wheels(car)} == {"vehicle.ground_contact", "vehicle.axle_symmetry"}
-    three = [wheel(0, -30, 0), wheel(1, 30, 0), wheel(2, -30, 100)]
-    assert "vehicle.axle_pair" in {d["code"] for d in review_wheels(three)}
-    square = [wheel(0, -30, 0), wheel(1, 30, 0), wheel(2, -30, 100), wheel(3, 30, 100)]
-    low = review_wheels(square, [(7, -20.0, 6.0)])  # crosses the road plane
-    assert [(d["code"], d["instances"]) for d in low] == [("vehicle.below_road", [7])]
-    lopsided = [wheel(0, -30, 0), wheel(1, 40, 0), wheel(2, -30, 100), wheel(3, 30, 100)]
-    assert "vehicle.axle_symmetry" in {d["code"] for d in review_wheels(lopsided)}
-
 
 @real_parts
 def test_wheel_findings_are_warnings_on_a_build_and_name_the_parts(bench):
@@ -395,57 +238,8 @@ def test_saved_truck_rims_are_outside_the_bricks_even_when_connector_anchors_coi
 
 
 @real_parts
-def test_original_nova_caddy_refuses_the_unmounted_motor_drive(bench):
-    from ldraw import parse_model_result
-
-    source = os.environ.get("NOVA_CADDY_FIXTURE")
-    if not source:
-        pytest.skip("requires the pinned Nova caddy model")
-    path = Path(source)
-    model = parse_model_result(path.read_text(), name=path.name, source=str(path),
-                               parts=bench.checker._assembly._connectors._library.parts).model
-    build = Build([Placement(p.part_code.lower(), p.colour.code, (p.position.x, p.position.y, p.position.z),
-                             tuple(value for row in p.matrix.rows for value in row))
-                   for p in model.iter_occurrences()])
-    assert len(build.placements) == 258
-    report = bench.checker.check(build)
-    assert report.plan is None
-    assert [issue.placements for issue in report.errors if issue.kind == "floating"] == [(232, 233)]
-    assert [build.placements[i].part for i in (232, 233)] == ["4716", "4519"]
-
-
-@real_parts
-def test_lookup_uses_the_checkers_clip_and_bar_axes(bench):
-    clip = bench.connectors.seat_description("11090")
-    bar = bench.connectors.seat_description("4095")
-    assert "clip at (0, 0, 0), axis (0, 0, 1)" in clip
-    assert "bar at" in bar and "axis (0, 1, 0)" in bar
-
-
-@real_parts
-def test_two_axles_can_share_a_keyed_bush_without_sharing_its_material(review):
-    bush = placed("3713", matrix=X_ONTO_Z)
-    right = placed("4519", (30, 0, 0))
-    left = placed("4519", (-30, 0, 0), (-1, 0, 0, 0, -1, 0, 0, 0, 1))
-    seated = review.review([bush, right, left])
-    assert seated.joints == {(0, 1), (0, 2)}
-    assert not [i for i in seated.technic if i.error]
-
-    overlapping = review.review([bush, placed("4519", (28, 0, 0)), left])
-    assert any(i.code == "technic.occupied_hole" for i in overlapping.technic)
-    shallow = review.review([bush, placed("4519", (33, 0, 0))])
-    assert not shallow.joints
-    assert any(i.code == "technic.invalid_seating" for i in shallow.technic)
-
-
-@real_parts
-def test_free_pin_tip_flush_with_a_bore_neither_joins_nor_penetrates(review):
-    brick = placed("3700", matrix=X_ONTO_Z)
-    # The brick's bore spans x=-10..10. The 2L pin has its near tip at x=10.
-    for x, error in ((30, False), (29, True)):
-        result = review.review([brick, placed("3673", (x, 10, 0))])
-        assert not result.joints
-        assert any(i.code == "technic.invalid_seating" for i in result.technic) == error
+def test_lookup_uses_ldraw_ports(bench):
+    assert "axle at" in bench.connectors.seat_description("3707")
 
 
 @pytest.mark.parametrize("matrix", [IDENTITY, X_ONTO_Z])

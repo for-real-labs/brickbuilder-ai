@@ -453,23 +453,6 @@ def test_bodywork_changes_only_eligible_stocked_opaque_parts():
             paint_bodywork(original, invalid, bench)
 
 
-def test_library_rebuild_excludes_the_removed_car_but_keeps_other_alternates(tmp_path):
-    import sqlite3
-    from scripts.build_pip_examples import records
-
-    data = tmp_path / "data"
-    models = data / "models-annotated"
-    models.mkdir(parents=True)
-    names = ("31027-1_Kart.mpd", "31027-1_Snow-Groomer.mpd", "10265-1.mpd")
-    with sqlite3.connect(data / "ldraw-info.db") as db:
-        for table in ("MODELS_DESCRIPTIONS_JEV", "SUBMODELS_DESCRIPTIONS_JEV"):
-            db.execute(f"CREATE TABLE {table}(full_description TEXT)")
-        for name in names:
-            (models / name).touch()
-            db.execute("INSERT INTO MODELS_DESCRIPTIONS_JEV VALUES (?)", (name + "|Model",))
-    assert set(records(tmp_path)) == {models / "31027-1_Snow-Groomer.mpd"}
-
-
 def test_structural_edit_intent_accepts_explicit_paint_only():
     from pip_agent.vehicle_edit import _structural_request
 
@@ -715,3 +698,38 @@ def test_live_worker_recreates_stock_sian_then_generates_five_consecutive_variat
         assert exported == expected, prompt
         assert (exported != stock) == bool(paint or omit), prompt
         get_supplier_catalog().validate(Counter((p.part, p.color) for p in rows))
+
+
+def test_registered_mounts_survive_repaints_but_not_moved_or_replaced_parts():
+    from pip_agent.examples.vehicle_joints import retained_mounts
+
+    rows = list(load_vehicle(MUSTANG).rows)
+    rows[0] = replace(rows[0], color=4)
+    assert (0, 1) in retained_mounts(rows)
+    original = rows[0]
+    rows[0] = replace(original, position=(10000, 0, 0))
+    assert (0, 1) not in retained_mounts(rows)
+    rows[0] = replace(original, part="3001" if original.part != "3001" else "3002")
+    assert (0, 1) not in retained_mounts(rows)
+
+
+def test_registered_motion_requires_same_path_and_obstacle():
+    from pip_agent.examples.vehicle_joints import reviewed_pair, reviewed_paths
+    from pip_agent.examples.vehicle_workshop import workshop
+
+    model = workshop(MUSTANG.set_id)["model"]
+    rows = list(model.placements)
+    original = reviewed_paths(rows)
+    installed = {}
+    for op in model.guide.operations:
+        fixed = installed.setdefault(op.scope, set())
+        if fixed and op.members:
+            moving, obstacle = next(iter(op.members)), min(fixed)
+            assert reviewed_pair(original, moving, obstacle, op.motion)
+            changed = replace(op.motion, distance=op.motion.distance + 1000)
+            assert not reviewed_pair(original, moving, obstacle, changed)
+            rows[obstacle] = replace(rows[obstacle], position=(10000, 0, 0))
+            assert not reviewed_pair(reviewed_paths(rows), moving, obstacle, op.motion)
+            return
+        fixed.update(op.members)
+    pytest.fail("Expected a registered installation with a prior obstacle")

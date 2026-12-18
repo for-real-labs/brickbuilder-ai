@@ -33,7 +33,7 @@ class GetGenerationResponse(BaseModel):
     version: int = 1
     previous_completed_generation_id: Optional[str] = None
     endpoint: Optional[str] = None
-    building_agent: str | None = None  # set when an agent other than Nova built it
+    building_agent: str | None = None
     orderable: bool = True
     vehicle_instructions_checked: bool = False
     is_unverified_draft: bool = False

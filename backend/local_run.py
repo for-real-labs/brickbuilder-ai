@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 
 def configure_local_runtime(environment=None, backend_dir=None, home_dir=None):
-    """Attach the isolated Nova runtime and enable loopback-only provider setup."""
+    """Enable loopback-only provider setup."""
     environment = os.environ if environment is None else environment
     backend_dir = Path(backend_dir or Path(__file__).parent).resolve()
     environment.setdefault("BRICKBUILDER_LOCAL_PROVIDERS", "true")

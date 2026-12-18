@@ -1,4 +1,4 @@
-"""A per-generation USD budget shared by direct calls and the Nova runtime."""
+"""A per-generation USD budget shared by direct calls and the Pip runtime."""
 from __future__ import annotations
 
 import json

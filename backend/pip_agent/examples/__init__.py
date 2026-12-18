@@ -1,15 +1,6 @@
 """Finished builds a v2 agent can be shown before it writes its own.
 
-``library/`` holds build scripts converted from public model files: official sets from the LDraw
-Official Model Repository, each model and each described submodel on its own, and the example
-models of the toolkit's atlases. ``importer`` converts them and ``scripts/build_pip_examples.py``
-builds the folder; ``NOTICE.md`` and ``SOURCES.md`` in it give the licences and credit every
-file. ``index.jsonl`` lists every example with the plain-English description it is found by.
-
-An example keeps the parts its set uses, stocked or not. It is a reference, not a build Pip may
-copy: many use joints Pip's checks cannot follow (clips, hinges, most Technic, parts set at an
-angle). ``checked`` says whether one also passes every check a Pip build must pass, apart from the
-catalog; ``tests/test_pip_examples.py`` holds those to it on the real parts.
+The library index lists curated scripts. Each script carries its source and license.
 
 Examples are an option of a build, off unless asked for. When it is on, the examples closest to
 the request are found by ``retrieval`` and added to the prompt, as many as fit ``PROMPT_BUDGET``.
@@ -46,7 +37,6 @@ class Entry:
     set: str  # the file it comes from; examples of one set share it
     parts: int
     chars: int  # the length of its script
-    atlas: bool = False  # from the toolkit's example atlases, not an official set
     checked: bool = True  # also passes every check a Pip build must pass, apart from the catalog
     keywords: str = ""  # additional search terms, separate from the displayed title
 
