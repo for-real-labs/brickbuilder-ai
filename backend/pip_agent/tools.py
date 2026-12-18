@@ -10,6 +10,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .catalog import PartFinder
 from .checks import ModelChecker, Report
@@ -442,6 +443,23 @@ class Toolbox:
         if not built or built.get("error") or not self._session.path(MODEL_FILE).is_file():
             raise ToolError("There is no build to look at yet; write a script that runs first")
         return built
+
+    def vehicle_review_sheet(self, views: list[str]) -> Path:
+        """Keep the regular build views intact and send one compact review image."""
+        built = self._current_build()
+        model = self._session.path(MODEL_FILE)
+        perspective = next((self._session.path(v) for v in views
+                            if v.endswith(("-front-right.png", "-front-left.png"))), None)
+        with TemporaryDirectory() as folder:
+            angles = self._renderer.render(model, Path(folder), ["front", "right", "top"],
+                                           built["bounds"], elevation=0)
+            if perspective is None:
+                perspective = self._renderer.render(model, Path(folder), ["front-right"], built["bounds"])[0].path
+            labels = {"front": "Front camera (-Z)", "right": "Side camera (+X)", "top": "Top"}
+            tiles = [(labels[view.name], view.path) for view in angles]
+            tiles.append(("Perspective", perspective))
+            target = self._session.unique_file("renders", f"vehicle-review-r{built['revision']}", ".png")
+            return contact_sheet(tiles, target, columns=2, cell=384)
 
     def _tool_render(self, arguments: dict) -> ToolOutput:
         built = self._current_build()

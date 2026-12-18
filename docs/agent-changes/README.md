@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-18 | Pip agent | [Review vehicle outlines from four angles](2026-12-18-pip-agent-vehicle-review.md) |
 | 2026-12-18 | Pip agent | [Use BrickBuilder’s own LDraw checks](2026-12-18-pip-agent-native-checks.md) |
 | 2026-12-17 | Pip agent | [Refresh linked parts lists on edit](2026-12-17-pip-agent-refresh-saved-parts-lists.md) |
 | 2026-12-17 | Pip agent | [Suggest steps for uploaded Technic models](2026-12-17-pip-agent-uploaded-instructions.md) |

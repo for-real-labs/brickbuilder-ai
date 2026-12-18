@@ -22,7 +22,7 @@ from pathlib import Path
 from .agent import Event, RunResult, close_run
 from .edit_review import EditDelta, placements
 from .pip_routing import REQUEST_REDESIGN, SOL, PipRouting
-from .prompts import PIP_PATCH_SYSTEM, PIP_VISUAL_REVIEW
+from .prompts import PIP_PATCH_SYSTEM, PIP_VISUAL_REVIEW, VEHICLE_SILHOUETTE_REVIEW
 from .provider import Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .recovery import PipRecovery
 from .ldraw import LDrawError
@@ -245,7 +245,14 @@ class LeanAgent:
         else:
             content = list(state["brief"])
         content.append({"type": "text", "text": "Generated model for review:"})
-        content.extend(session.image_block(session.path(v)) for v in state["views"][:2 if set_car else 1])
+        image = session.path(state["views"][0])
+        if set_car or session.meta["settings"].get("vehicle"):
+            system += "\n\n" + VEHICLE_SILHOUETTE_REVIEW
+            try:
+                image = self._toolbox.vehicle_review_sheet(state["views"])
+            except (RenderError, ToolError, OSError):
+                pass  # A missing angle should not block review of the existing render.
+        content.append(session.image_block(image))
         try:
             limit = self._budget.output_allowance(estimate_tokens(content) + estimate_tokens(system),
                                                   300 if set_car else 900, carried_context=False)

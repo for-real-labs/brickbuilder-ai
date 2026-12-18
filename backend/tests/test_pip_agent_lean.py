@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 from decimal import Decimal
 from types import SimpleNamespace
@@ -1507,3 +1509,47 @@ def test_visual_confirmation_publishes_checked_set_car_and_records_its_cost(tmp_
     session = Session.load(tmp_path / "run")
     assert [u.get("purpose") for u in session.meta["usage"]] == [None, "visual design review"]
     assert session.meta["set_chassis_request"] == query
+    assert_vehicle_review(client.requests[1])
+
+
+def assert_vehicle_review(request):
+    assert "sideways-mounted" in request["system"]
+    sheet, = pictures(request)
+    with Image.open(io.BytesIO(base64.b64decode(sheet["source"]["data"]))) as image:
+        assert image.size == (768, 836)
+        for x in (192, 576):
+            for y in (192, 610):
+                assert image.getpixel((x, y))[1:] == (90, 160)
+
+
+@pytest.mark.parametrize("fail_angles", [False, True])
+def test_vehicle_review_uses_one_call_and_keeps_the_original_when_angles_fail(tmp_path, fail_angles):
+    from pip_agent.pip_routing import SOL
+    from pip_agent.render import RenderError
+
+    class VehicleRenderer(FakeRenderer):
+        def render(self, model, out_dir, views, bounds, **kwargs):
+            if kwargs.get("elevation") == 0 and fail_angles:
+                raise RenderError("Side view unavailable")
+            return super().render(model, out_dir, views, bounds, **kwargs)
+
+    world = World(tmp_path / "world")
+    renderer = VehicleRenderer()
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=renderer)
+    client = FakeClient([
+        reply(tool_use("build", code="place('3001', 'Red', 0, 0, 0)", notes="Hull.")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", title="Boat", summary="Small hull.")),
+    ])
+    client.model = SOL
+    result = start_build("A small red boat", tmp_path / "run",
+                         Options(method="lean-v2", model=SOL, pip_recovery=True, examples=False, jev_key=""),
+                         client=client, workbench=workbench)
+    assert result.status == "published"
+    _, review, finish = client.requests
+    assert not review["tools"]
+    if fail_angles:
+        assert pictures(review) == pictures(finish)[:1]
+    else:
+        assert_vehicle_review(review)
+        assert [c["views"] for c in renderer.calls if c["elevation"] == 0] == [["front", "right", "top"]]

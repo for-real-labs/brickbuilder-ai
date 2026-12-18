@@ -233,6 +233,13 @@ specific 3D construction to change. Honor the user's inventory, size and style, 
 If the model already captures the brief at this scale, answer only READY."""
 
 
+VEHICLE_SILHOUETTE_REVIEW = """Inspect the vehicle outline from each available angle. Camera labels
+refer to the build grid. Identify the vehicle’s actual orientation from its features. Where a rounded
+contour looks blocky at this scale, suggest a specific curved slope, wedge or sideways-mounted brick
+that fits the available parts and budget. Preserve intentional flat or angular shapes. Only request a
+change if it materially improves the likeness. Keep the same response format and length limit."""
+
+
 PIP_NEW_BUILD_DETAIL = """Build the subject's distinctive silhouette and small features into the first draft. A display model can sit on its own footprint. Add scenery, lettering or a separate stand only when requested. When a scene or nameplate is requested, size it to keep the subject visible. Build large background areas with a few bonded plates and place small accents at the edges. A waterline hull ends at the waterline.
 
 Read the reference from end to end. Count and position repeated landmarks and preserve the gaps between them. Give exposed sides the same attention as the roof or deck. For openings visible in the reference, build the sill, uprights and lintel around empty space. Choose a scale that gives the subject's landmarks room. Choose stocked shaped parts for the most visible contours, then size the bonded core around them. Vary width and height along an outline. Use paired wedges or curves for a taper, recessed glazing and side-facing fittings on vertical surfaces, and hinges or angled elements where the real silhouette has diagonals. Keep requested bracing and leave visible attachment points. Tile exposed panels selectively around fittings. Repeat fittings with a short loop where the subject actually has them. Leave naturally plain areas quiet. Follow the user's scale, simplicity, inventory and part limit.
