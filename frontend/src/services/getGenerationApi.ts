@@ -44,6 +44,7 @@ export interface GetGenerationResponse {
   max_parts?: number | null;
   build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
   can_recolor?: boolean;
+  can_link_parts_list?: boolean;
   mode?: 'basic_bricks' | 'all_parts';
   input_type?: 'text' | 'image' | 'glb' | 'obj' | 'ldraw' | 'unknown';
   generation_id: string;

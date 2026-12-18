@@ -17,7 +17,9 @@ import {
 } from "../utils/prepareImageUpload";
 import { usePhotoScannerAccess } from "../hooks/usePhotoScannerAccess";
 import "./PhotoScannerPage.css";
-import { ScannerPartsList } from "../components/PartsListEditor";
+import { PhotoScanDestination, ScannerPartsList, usePhotoScanList } from "../components/PhotoScanDestination";
+import { PhotoScanListTransfer } from "../components/PhotoScanListTransfer";
+import type { InventoryPart } from "../services/partsInventoryApi";
 
 const FAST_SCAN_DIMENSION = 960;
 const DETAILED_SCAN_DIMENSION = 1600;
@@ -213,7 +215,17 @@ function ReviewRegion({
   );
 }
 
-function ScannerWorkspace({ owner }: { owner: string }) {
+type ScannerWorkspaceProps = {
+  owner: string;
+} & ({ destination: ReturnType<typeof usePhotoScanList>; draft?: never } | {
+  draft: { id: string; name: string; disabled: boolean; add: (parts: InventoryPart[]) => boolean };
+  destination?: never;
+});
+
+export function ScannerWorkspace({ owner, destination, draft }: ScannerWorkspaceProps) {
+  const listName = draft ? draft.name.trim() : destination?.list?.name;
+  const listReady = Boolean(listName && !destination?.choosing);
+  const saving = Boolean(destination?.saving || draft?.disabled);
   const [scan, setScan] = useState<PhotoScan>();
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState("");
@@ -233,7 +245,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
   }, [selected]);
   const alive = useRef(true);
   const photo = useAsset(scan?.id, "photo");
-  const key = `photo-scanner:${owner}`;
+  const key = draft ? `photo-scanner:${owner}:list:${draft.id}` : `photo-scanner:${owner}`;
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
@@ -286,6 +298,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
     };
   }, [scan?.id, scan?.status, pollAttempt]);
   async function upload(file: File, maxDimension = FAST_SCAN_DIMENSION) {
+    if (!listReady || saving) return;
     setBusy(true);
     setError("");
     try {
@@ -325,7 +338,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
   };
   return (
     <>
-      <div className="scanner-title">
+      {!draft && <div className="scanner-title">
         <div>
           <span className="scanner-eyebrow">
             <LockKeyhole size={13} /> PRIVATE PROTOTYPE
@@ -338,7 +351,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
         <span className="scanner-title-icon">
           <Camera size={30} />
         </span>
-      </div>
+      </div>}
       {error && (
         <div role="alert" className="scanner-error">
           {error}{" "}
@@ -355,7 +368,10 @@ function ScannerWorkspace({ owner }: { owner: string }) {
           )}
         </div>
       )}
-      <ScannerPartsList owner={owner} />
+      {destination && <PhotoScanDestination owner={owner} destination={destination} disabled={busy || Boolean(running)} />}
+      {destination && listReady && <ScannerPartsList key={destination.list?.id} disabled={saving}
+        onAdd={rows => destination.add(rows, 'single')} />}
+      {draft && !listReady && <p role="status">Name your parts list to start scanning.</p>}
       <div className="scanner-toolbar">
         <div>
           <strong>Photo Scanner</strong>
@@ -366,6 +382,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
           type="file"
           aria-label="Choose a photo"
           accept={IMAGE_UPLOAD_ACCEPT}
+          disabled={!listReady || saving || busy || Boolean(running)}
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -375,14 +392,14 @@ function ScannerWorkspace({ owner }: { owner: string }) {
         />
         <div className="scanner-upload-actions">
           {retryPhoto && scan && !running && (
-            <button disabled={busy} onClick={() => {
+            <button disabled={!listReady || saving || busy} onClick={() => {
               track("higher_resolution_retry_clicked");
               void upload(retryPhoto, DETAILED_SCAN_DIMENSION);
             }}>Retry with more detail</button>
           )}
           <button
             className="scanner-primary"
-            disabled={busy || Boolean(running)}
+            disabled={!listReady || saving || busy || Boolean(running)}
             onClick={() => {
               input.current?.click();
               track("upload_clicked");
@@ -396,8 +413,7 @@ function ScannerWorkspace({ owner }: { owner: string }) {
       <p className="scanner-disclosure">
         Your photo is sent to fal.ai; isolated crops are sent to
         Brickognize. Results are private and temporary (up to one hour;
-        server restarts clear them). Colors and inventory completeness are
-        not verified.
+        server restarts clear them). Review the suggested part numbers and colors before saving.
       </p>
       {!scan && !preview ? (
         <div className="scanner-empty">
@@ -568,6 +584,13 @@ function ScannerWorkspace({ owner }: { owner: string }) {
               Quantities count regions, not alternative matches. Similarity
               scores are not verified accuracy.
             </p>
+            {scan && scanFinished(scan) && identified > 0 && (listName ? (
+              <PhotoScanListTransfer key={scan.id} scanKey={`${key}:added:${scan.id}`}
+                listName={listName} regions={scan.regions} persistSaved={!draft}
+                disabled={!listReady || saving || busy}
+                onAdd={async rows => draft ? draft.add(rows) : destination!.add(rows, 'spread')}
+                crop={region => <Crop scanId={scan.id} region={region.id} />} />
+            ) : <a href="#scan-destination">Choose a parts list to save matches</a>)}
             <div className="scanner-parts-grid">
               {groups.map((group) => (
                 <article className="scanner-part" key={group.match.id}>
@@ -649,6 +672,12 @@ function ScannerWorkspace({ owner }: { owner: string }) {
     </>
   );
 }
+
+function StandaloneScanner({ owner }: { owner: string }) {
+  const destination = usePhotoScanList(owner);
+  return <ScannerWorkspace owner={owner} destination={destination} />;
+}
+
 export default function PhotoScannerPage() {
   const { user, loading, isSupabaseConfigured, signOut } = useAuth();
   const scannerAccess = usePhotoScannerAccess(user);
@@ -669,7 +698,7 @@ export default function PhotoScannerPage() {
         ) : scannerAccess === "unavailable" ? (
           <p role="alert">Photo Scanner is unavailable. Please try again.</p>
         ) : scannerAccess === "allowed" && user ? (
-          <ScannerWorkspace key={user.id} owner={user.id} />
+          <StandaloneScanner key={user.id} owner={user.id} />
         ) : (
           <div className="scanner-private">
             <LockKeyhole />

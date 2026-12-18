@@ -28,6 +28,7 @@ export interface NovaBuilderOptions {
   agentModel?: AgentModel;
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
+  savedPartsListId?: string;
 }
 
 export const DEFAULT_NOVA_OPTIONS: NovaBuilderOptions = {
@@ -128,11 +129,13 @@ export class PipAgentApiService {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const endpoint = 'pipModelCall';
+    const inventory = request.partsInventory;
     const response = await (authToken ? apiFetch : authenticatedApiFetch)(`${NOVA_API_BASE_URL}/${endpoint}`, {
       method: 'POST', headers,
       body: JSON.stringify({
         source_generation_id: request.sourceGenerationId,
-        parts_inventory: request.partsInventory,
+        parts_inventory: inventory ? { name: inventory.name, source: inventory.source, parts: inventory.parts } : undefined,
+        saved_parts_list_id: request.savedPartsListId ?? inventory?.savedListId,
         prompt: request.prompt?.trim() || undefined,
         image_base64: request.imageBase64,
         image_media_type: request.imageMediaType || 'image/png',

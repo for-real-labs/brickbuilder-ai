@@ -50,11 +50,11 @@ from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive,
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_model_draft, is_pip_draft, read_draft_model
 from ..utils.pip_source_model import flat_view, import_source
 from ..utils.agent_artifacts import INSTRUCTIONS_FILE
-from ..utils.parts_catalog import flat_model_inventory
+from ..utils.parts_catalog import PartsUnavailable, flat_model_inventory
 from ..utils.parts_inventory import PartsInventory
 from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
 from ..utils.reference_photos import prepare_reference_photos
-from ..utils.saved_parts_inventory import load_inventory, save_inventory
+from ..utils.saved_parts_inventory import load_inventory_snapshot, load_owned_parts_list, save_inventory
 from ..utils.storage_upload import upload_artifact
 from ..utils.provider_keys import pip_keys
 from .imageToBricks import ImageToBricksResponse
@@ -451,6 +451,14 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         """Runs on a build thread once one is free; time spent waiting for it does not count."""
         clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
         build_prompt = design.validation_prompt if design and design.validation_prompt else _change_request(guided_build_prompt(prompt), design)
+        if request.saved_parts_list_id and request.parts_inventory and design and design.source_ldraw and not design.validation_prompt:
+            try:
+                request.parts_inventory.catalog().validate(flat_model_inventory(flat_view(design.source_ldraw)))
+            except PartsUnavailable as shortage:
+                build_prompt += ("\n\nThe previous model needs changes to fit the current parts list. "
+                                 "Replace or remove the unavailable pieces and reduce any excess quantities, "
+                                 "preserving the previous design where possible. Keep the result connected. "
+                                 f"Inventory differences: {shortage}")
         built = _run(build_prompt, variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
@@ -614,6 +622,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
     if variant is None:
         raise HTTPException(422, "Unknown building agent.")
     auth.require_generation_account(auth_info)
+    if request.saved_parts_list_id and source and not owned:
+        require_generation_access(source, auth_info)
     if validate:
         await _require_unused_validation(source, auth_info)
     personal = request.billing_source == "personal"
@@ -645,9 +655,17 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
             design = await _source_design(source, auth_info)
         else:
             design = await _import_geometry(source, auth_info)
-    if owned and source.get("has_parts_inventory"):
-        request.parts_inventory = await load_inventory(
-            generation_storage, source.get("restored_from_id") or request.generation_id)
+    snapshot = None
+    if request.saved_parts_list_id:
+        snapshot = await load_owned_parts_list(generation_storage, request.saved_parts_list_id, auth_info)
+    elif owned and source.get("has_parts_inventory"):
+        snapshot = await load_inventory_snapshot(generation_storage, source.get("restored_from_id") or request.generation_id)
+        if snapshot.saved_list and not validate:
+            snapshot = await load_owned_parts_list(generation_storage, snapshot.saved_list.id, auth_info)
+    if snapshot:
+        request.parts_inventory = snapshot.inventory
+        if snapshot.saved_list and not validate:
+            request.saved_parts_list_id = snapshot.saved_list.id
     chosen_model = connector_model or (design.model if use_saved_design else request.agent_model)
     try:
         variant = variant.using(chosen_model)
@@ -693,7 +711,10 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
         if validate:
             # A worker crash or refusal should still leave the selected model viewable.
             await upload_artifact(bucket, path=f"{job_id}/{DRAFT_ARCHIVE}", file=archive, content_type="application/zip")
-        await save_inventory(generation_storage, job_id, request.parts_inventory)
+        if snapshot and snapshot.saved_list:
+            await save_inventory(generation_storage, job_id, request.parts_inventory, saved_list=snapshot.saved_list)
+        else:
+            await save_inventory(generation_storage, job_id, request.parts_inventory)
     except Exception as exc:
         await generation_storage.record_failure(job_id, "Could not prepare the model for this build.",
                                                 f"{type(exc).__name__} while saving the build inputs.", validation=validate)

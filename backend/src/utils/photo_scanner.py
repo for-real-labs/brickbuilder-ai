@@ -91,6 +91,20 @@ def retry_delay(value: str | None, attempt: int) -> float:
     return max(1, min(60, seconds))
 
 
+def color_candidates(values: object) -> list[dict]:
+    if not isinstance(values, list):
+        return []
+    candidates = []
+    for value in values[:50]:
+        if not isinstance(value, dict):
+            continue
+        color_id, score = value.get('id'), value.get('score')
+        if (isinstance(color_id, str) and re.fullmatch(r'[0-9]{1,8}', color_id)
+                and type(score) in (int, float) and 0 <= score <= 1):
+            candidates.append({'id': color_id, 'score': score})
+    return sorted(candidates, key=lambda candidate: candidate['score'], reverse=True)[:5]
+
+
 @dataclass
 class Scan:
     owner: str
@@ -216,13 +230,16 @@ class Scanner:
             for attempt in range(4):
                 await asyncio.sleep(max(0, self.cooldown_until - time.monotonic()))
                 response = await client.post('https://api.brickognize.com/predict/parts/',
+                    params={'predict_color': 'true'},
                     files={'query_image': ('piece.jpg', scan.assets[region['id']], 'image/jpeg')})
                 if response.status_code in (429, 503) and attempt < 3:
                     self.cooldown_until = max(self.cooldown_until, time.monotonic() + retry_delay(response.headers.get('Retry-After'), attempt))
                     scan.retries += 1
                     continue
                 response.raise_for_status()
-                region['candidates'] = matches(response.json())
+                result = response.json()
+                region['candidates'] = matches(result)
+                region['color_candidates'] = color_candidates(result.get('colors'))
                 region['match'] = next(iter(region['candidates']), None)
                 region['status'] = 'identified' if region['match'] else 'unmatched'
                 break

@@ -94,12 +94,18 @@ def test_partial_recognition_failure_and_rate_limit(monkeypatch):
         async def respond(request):
             nonlocal calls
             calls += 1
+            assert request.url.params['predict_color'] == 'true'
             if calls == 1: return httpx.Response(429, headers={'Retry-After': '0'})
-            return httpx.Response(200, json={'items': [{'id': '3001', 'type': 'part', 'name': 'Brick', 'score': .9}]})
+            return httpx.Response(200, json={
+                'items': [{'id': '3001', 'type': 'part', 'name': 'Brick', 'score': .9}],
+                'colors': [{'id': '5', 'name': 'Red', 'score': .7}, {'id': '11', 'score': .8},
+                           {'id': '8', 'score': True}, {'id': 'bad', 'score': .9}],
+            })
         monkeypatch.setattr(pipeline, 'retry_delay', lambda *_: 0)
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
             await scanner.recognize(scan, http, scan.regions[0])
         assert scan.completed == 1 and scan.retries == 1 and scan.regions[0]['match']['id'] == '3001'
+        assert scan.regions[0]['color_candidates'] == [{'id': '11', 'score': .8}, {'id': '5', 'score': .7}]
         region = {'id': '2', 'status': 'pending', 'match': None}
         scan.assets['2'] = b'crop'
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(500))) as http:

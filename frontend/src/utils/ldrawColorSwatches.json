@@ -1,0 +1,1282 @@
+{
+  "0": [
+    "Black",
+    "#1B2A34"
+  ],
+  "1": [
+    "Blue",
+    "#1E5AA8"
+  ],
+  "2": [
+    "Green",
+    "#00852B"
+  ],
+  "3": [
+    "Dark Turquoise",
+    "#069D9F"
+  ],
+  "4": [
+    "Red",
+    "#B40000"
+  ],
+  "5": [
+    "Dark Pink",
+    "#D3359D"
+  ],
+  "6": [
+    "Brown",
+    "#543324"
+  ],
+  "7": [
+    "Light Grey",
+    "#8A928D"
+  ],
+  "8": [
+    "Dark Grey",
+    "#545955"
+  ],
+  "9": [
+    "Light Blue",
+    "#97CBD9"
+  ],
+  "10": [
+    "Bright Green",
+    "#58AB41"
+  ],
+  "11": [
+    "Light Turquoise",
+    "#00AAA4"
+  ],
+  "12": [
+    "Salmon",
+    "#F06D61"
+  ],
+  "13": [
+    "Pink",
+    "#F6A9BB"
+  ],
+  "14": [
+    "Yellow",
+    "#FAC80A"
+  ],
+  "15": [
+    "White",
+    "#F4F4F4"
+  ],
+  "17": [
+    "Light Green",
+    "#ADD9A8"
+  ],
+  "18": [
+    "Light Yellow",
+    "#FFD67F"
+  ],
+  "19": [
+    "Tan",
+    "#D7BA8C"
+  ],
+  "20": [
+    "Light Violet",
+    "#AFBED6"
+  ],
+  "22": [
+    "Purple",
+    "#671F81"
+  ],
+  "23": [
+    "Dark Blue Violet",
+    "#0E3E9A"
+  ],
+  "25": [
+    "Orange",
+    "#D67923"
+  ],
+  "26": [
+    "Magenta",
+    "#901F76"
+  ],
+  "27": [
+    "Lime",
+    "#A5CA18"
+  ],
+  "28": [
+    "Dark Tan",
+    "#897D62"
+  ],
+  "29": [
+    "Bright Pink",
+    "#FF9ECD"
+  ],
+  "30": [
+    "Medium Lavender",
+    "#A06EB9"
+  ],
+  "31": [
+    "Lavender",
+    "#CDA4DE"
+  ],
+  "68": [
+    "Very Light Orange",
+    "#FDC383"
+  ],
+  "69": [
+    "Bright Reddish Lilac",
+    "#8A12A8"
+  ],
+  "70": [
+    "Reddish Brown",
+    "#5F3109"
+  ],
+  "71": [
+    "Light Bluish Grey",
+    "#969696"
+  ],
+  "72": [
+    "Dark Bluish Grey",
+    "#646464"
+  ],
+  "73": [
+    "Medium Blue",
+    "#7396C8"
+  ],
+  "74": [
+    "Medium Green",
+    "#7FC475"
+  ],
+  "77": [
+    "Light Pink",
+    "#FECCCF"
+  ],
+  "78": [
+    "Light Nougat",
+    "#FFC995"
+  ],
+  "84": [
+    "Medium Nougat",
+    "#AA7D55"
+  ],
+  "85": [
+    "Medium Lilac",
+    "#441A91"
+  ],
+  "86": [
+    "Light Brown",
+    "#7B5D41"
+  ],
+  "89": [
+    "Blue Violet",
+    "#1C58A7"
+  ],
+  "92": [
+    "Nougat",
+    "#BB805A"
+  ],
+  "100": [
+    "Light Salmon",
+    "#F9B7A5"
+  ],
+  "110": [
+    "Violet",
+    "#26469A"
+  ],
+  "112": [
+    "Medium Violet",
+    "#4861AC"
+  ],
+  "115": [
+    "Medium Lime",
+    "#B7D425"
+  ],
+  "118": [
+    "Aqua",
+    "#9CD6CC"
+  ],
+  "120": [
+    "Light Lime",
+    "#DEEA92"
+  ],
+  "121": [
+    "Light Orange",
+    "#F89A39"
+  ],
+  "123": [
+    "Dark Salmon",
+    "#EE5434"
+  ],
+  "125": [
+    "Spud Orange",
+    "#F9A777"
+  ],
+  "128": [
+    "Dark Nougat",
+    "#AD6140"
+  ],
+  "151": [
+    "Very Light Bluish Grey",
+    "#C8C8C8"
+  ],
+  "180": [
+    "Dark Yellow",
+    "#DD982E"
+  ],
+  "191": [
+    "Bright Light Orange",
+    "#FCAC00"
+  ],
+  "212": [
+    "Bright Light Blue",
+    "#9DC3F7"
+  ],
+  "213": [
+    "Medium Blue Violet",
+    "#476FB6"
+  ],
+  "216": [
+    "Rust",
+    "#872B17"
+  ],
+  "218": [
+    "Reddish Lilac",
+    "#8E5597"
+  ],
+  "219": [
+    "Lilac",
+    "#564E9D"
+  ],
+  "220": [
+    "Light Lilac",
+    "#9195CA"
+  ],
+  "225": [
+    "Warm Yellowish Orange",
+    "#FAA964"
+  ],
+  "226": [
+    "Bright Light Yellow",
+    "#FFEC6C"
+  ],
+  "232": [
+    "Sky Blue",
+    "#77C9D8"
+  ],
+  "272": [
+    "Dark Blue",
+    "#19325A"
+  ],
+  "288": [
+    "Dark Green",
+    "#00451A"
+  ],
+  "295": [
+    "Flamingo Pink",
+    "#FF94C2"
+  ],
+  "308": [
+    "Dark Brown",
+    "#352100"
+  ],
+  "313": [
+    "Maersk Blue",
+    "#ABD9FF"
+  ],
+  "320": [
+    "Dark Red",
+    "#720012"
+  ],
+  "321": [
+    "Dark Azure",
+    "#469BC3"
+  ],
+  "322": [
+    "Medium Azure",
+    "#68C3E2"
+  ],
+  "323": [
+    "Light Aqua",
+    "#D3F2EA"
+  ],
+  "326": [
+    "Yellowish Green",
+    "#E2F99A"
+  ],
+  "330": [
+    "Olive Green",
+    "#77774E"
+  ],
+  "335": [
+    "Sand Red",
+    "#88605E"
+  ],
+  "351": [
+    "Medium Dark Pink",
+    "#F785B1"
+  ],
+  "353": [
+    "Coral",
+    "#FF6D77"
+  ],
+  "366": [
+    "Earth Orange",
+    "#D86D2C"
+  ],
+  "368": [
+    "Neon Yellow",
+    "#EDFF21"
+  ],
+  "370": [
+    "Medium Brown",
+    "#755945"
+  ],
+  "371": [
+    "Medium Tan",
+    "#CCA373"
+  ],
+  "373": [
+    "Sand Purple",
+    "#75657D"
+  ],
+  "378": [
+    "Sand Green",
+    "#708E7C"
+  ],
+  "379": [
+    "Sand Blue",
+    "#70819A"
+  ],
+  "402": [
+    "Reddish Orange",
+    "#CA4C0B"
+  ],
+  "422": [
+    "Sienna Brown",
+    "#915C3C"
+  ],
+  "423": [
+    "Umber Brown",
+    "#543F33"
+  ],
+  "424": [
+    "Ochre Yellow",
+    "#DD9E47"
+  ],
+  "430": [
+    "Warm Pink",
+    "#F79B9B"
+  ],
+  "431": [
+    "Bright Blue Violet",
+    "#665EA7"
+  ],
+  "450": [
+    "Fabuland Brown",
+    "#D27744"
+  ],
+  "462": [
+    "Medium Orange",
+    "#F58624"
+  ],
+  "484": [
+    "Dark Orange",
+    "#91501C"
+  ],
+  "503": [
+    "Very Light Grey",
+    "#BCB4A5"
+  ],
+  "508": [
+    "Fabuland Red",
+    "#C65127"
+  ],
+  "509": [
+    "Fabuland Orange",
+    "#CF8A47"
+  ],
+  "510": [
+    "Fabuland Lime",
+    "#ACE35A"
+  ],
+  "10015": [
+    "Lemon",
+    "#FFF230"
+  ],
+  "10017": [
+    "Rose Pink",
+    "#FF9494"
+  ],
+  "10022": [
+    "Yellowish Dark Pink",
+    "#D05098"
+  ],
+  "32": [
+    "Trans Black IR Lens",
+    "#000000"
+  ],
+  "33": [
+    "Trans Dark Blue",
+    "#0020A0"
+  ],
+  "34": [
+    "Trans Green",
+    "#237841"
+  ],
+  "35": [
+    "Trans Bright Green",
+    "#56E646"
+  ],
+  "36": [
+    "Trans Red",
+    "#C91A09"
+  ],
+  "37": [
+    "Trans Dark Pink",
+    "#DF6695"
+  ],
+  "38": [
+    "Trans Neon Orange",
+    "#FF800D"
+  ],
+  "39": [
+    "Trans Very Light Blue",
+    "#C1DFF0"
+  ],
+  "40": [
+    "Trans Brown",
+    "#635F52"
+  ],
+  "41": [
+    "Trans Medium Blue",
+    "#559AB7"
+  ],
+  "42": [
+    "Trans Neon Green",
+    "#C0FF00"
+  ],
+  "43": [
+    "Trans Light Blue",
+    "#AEE9EF"
+  ],
+  "44": [
+    "Trans Bright Reddish Lilac",
+    "#96709F"
+  ],
+  "45": [
+    "Trans Pink",
+    "#FC97AC"
+  ],
+  "46": [
+    "Trans Yellow",
+    "#F5CD2F"
+  ],
+  "47": [
+    "Trans Clear",
+    "#FCFCFC"
+  ],
+  "52": [
+    "Trans Purple",
+    "#A5A5CB"
+  ],
+  "54": [
+    "Trans Neon Yellow",
+    "#DAB000"
+  ],
+  "57": [
+    "Trans Orange",
+    "#F08F1C"
+  ],
+  "158": [
+    "Trans Neon Red",
+    "#F18EBB"
+  ],
+  "227": [
+    "Trans Bright Light Green",
+    "#B5D96C"
+  ],
+  "231": [
+    "Trans Bright Light Orange",
+    "#FCB76D"
+  ],
+  "234": [
+    "Trans Fire Yellow",
+    "#FBE890"
+  ],
+  "284": [
+    "Trans Reddish Lilac",
+    "#C281A5"
+  ],
+  "285": [
+    "Trans Light Green",
+    "#7DC291"
+  ],
+  "293": [
+    "Trans Light Blue Violet",
+    "#6BABE4"
+  ],
+  "10375": [
+    "Trans Black",
+    "#212121"
+  ],
+  "11015": [
+    "Trans White",
+    "#F4F4F4"
+  ],
+  "11019": [
+    "Trans Tan",
+    "#D7BA8C"
+  ],
+  "60": [
+    "Chrome Antique Brass",
+    "#645A4C"
+  ],
+  "61": [
+    "Chrome Blue",
+    "#6C96BF"
+  ],
+  "62": [
+    "Chrome Green",
+    "#3CB371"
+  ],
+  "63": [
+    "Chrome Pink",
+    "#AA4D8E"
+  ],
+  "64": [
+    "Chrome Black",
+    "#1B2A34"
+  ],
+  "334": [
+    "Chrome Gold",
+    "#DFC176"
+  ],
+  "383": [
+    "Chrome Silver",
+    "#CECECE"
+  ],
+  "83": [
+    "Pearl Black",
+    "#0A1327"
+  ],
+  "134": [
+    "Copper",
+    "#764D3B"
+  ],
+  "135": [
+    "Pearl Light Grey",
+    "#A0A0A0"
+  ],
+  "137": [
+    "Metallic Blue",
+    "#5B7590"
+  ],
+  "142": [
+    "Pearl Light Gold",
+    "#DEAC66"
+  ],
+  "147": [
+    "Pearl Dark Gold",
+    "#83724F"
+  ],
+  "148": [
+    "Pearl Dark Grey",
+    "#484D48"
+  ],
+  "150": [
+    "Pearl Very Light Grey",
+    "#989B99"
+  ],
+  "176": [
+    "Pearl Red",
+    "#945148"
+  ],
+  "178": [
+    "Pearl Yellow",
+    "#AB673A"
+  ],
+  "179": [
+    "Pearl Silver",
+    "#898788"
+  ],
+  "183": [
+    "Pearl White",
+    "#F6F2DF"
+  ],
+  "184": [
+    "Metallic Bright Red",
+    "#D60026"
+  ],
+  "185": [
+    "Metallic Bright Blue",
+    "#0059A3"
+  ],
+  "186": [
+    "Metallic Dark Green",
+    "#008E3C"
+  ],
+  "187": [
+    "Pearl Brown",
+    "#57392C"
+  ],
+  "189": [
+    "Reddish Gold",
+    "#AC8247"
+  ],
+  "200": [
+    "Lemon Metallic",
+    "#708224"
+  ],
+  "296": [
+    "Cool Silver",
+    "#ADADAD"
+  ],
+  "297": [
+    "Pearl Gold",
+    "#AA7F2E"
+  ],
+  "315": [
+    "Flat Silver",
+    "#8C8C8C"
+  ],
+  "316": [
+    "Titanium Metallic",
+    "#3E3C39"
+  ],
+  "342": [
+    "Conductive Black",
+    "#3E3C39"
+  ],
+  "346": [
+    "Reddish Copper",
+    "#803D07"
+  ],
+  "80": [
+    "Metallic Silver",
+    "#767676"
+  ],
+  "81": [
+    "Metallic Green",
+    "#C2C06F"
+  ],
+  "82": [
+    "Metallic Gold",
+    "#DBAC34"
+  ],
+  "87": [
+    "Metallic Dark Grey",
+    "#3E3C39"
+  ],
+  "300": [
+    "Metallic Copper",
+    "#C27F53"
+  ],
+  "10045": [
+    "Metallic Light Blue",
+    "#97CBD9"
+  ],
+  "10046": [
+    "Metallic Pink",
+    "#AD659A"
+  ],
+  "10049": [
+    "Metallic Light Pink",
+    "#FECCCF"
+  ],
+  "332": [
+    "Fluorescent Red Ink",
+    "#D06D4F"
+  ],
+  "333": [
+    "Fluorescent Green Ink",
+    "#DBEA7A"
+  ],
+  "21": [
+    "Glow In Dark Opaque",
+    "#E0FFB0"
+  ],
+  "79": [
+    "Milky White",
+    "#EEEEEE"
+  ],
+  "294": [
+    "Glow In Dark Trans",
+    "#BDC6AD"
+  ],
+  "329": [
+    "Glow In Dark White",
+    "#F5F3D7"
+  ],
+  "114": [
+    "Glitter Trans Dark Pink",
+    "#DF6695"
+  ],
+  "117": [
+    "Glitter Trans Clear",
+    "#EEEEEE"
+  ],
+  "129": [
+    "Glitter Trans Purple",
+    "#640061"
+  ],
+  "302": [
+    "Glitter Trans Light Blue",
+    "#AEE9EF"
+  ],
+  "339": [
+    "Glitter Trans Neon Green",
+    "#C0FF00"
+  ],
+  "341": [
+    "Glitter Trans Orange",
+    "#F08F1C"
+  ],
+  "10351": [
+    "Glitter Trans Bright Green",
+    "#56E646"
+  ],
+  "360": [
+    "Opal Trans Clear",
+    "#FCFCFC"
+  ],
+  "362": [
+    "Opal Trans Light Blue",
+    "#AEE9EF"
+  ],
+  "363": [
+    "Opal Trans Black",
+    "#635F52"
+  ],
+  "364": [
+    "Opal Trans Dark Pink",
+    "#DF6695"
+  ],
+  "365": [
+    "Opal Trans Purple",
+    "#671F81"
+  ],
+  "367": [
+    "Opal Trans Bright Green",
+    "#56E646"
+  ],
+  "376": [
+    "Opal Trans Yellow",
+    "#F5CD2F"
+  ],
+  "10366": [
+    "Opal Trans Dark Blue",
+    "#0020A0"
+  ],
+  "75": [
+    "Speckle Black Copper",
+    "#000000"
+  ],
+  "76": [
+    "Speckle Dark Bluish Grey Silver",
+    "#635F61"
+  ],
+  "132": [
+    "Speckle Black Silver",
+    "#000000"
+  ],
+  "133": [
+    "Speckle Black Gold",
+    "#000000"
+  ],
+  "30000": [
+    "Modulex Clear",
+    "#FCFCFC"
+  ],
+  "30001": [
+    "Modulex White",
+    "#F4F4F4"
+  ],
+  "30002": [
+    "Modulex Light Grey",
+    "#8A928D"
+  ],
+  "30003": [
+    "Modulex Black",
+    "#34434D"
+  ],
+  "30004": [
+    "Modulex Terracotta",
+    "#D27744"
+  ],
+  "30005": [
+    "Modulex Buff",
+    "#D7BA8C"
+  ],
+  "30006": [
+    "Modulex Ochre Yellow",
+    "#FED557"
+  ],
+  "30007": [
+    "Modulex Olive Green",
+    "#7C9051"
+  ],
+  "30008": [
+    "Modulex Teal Blue",
+    "#467083"
+  ],
+  "30009": [
+    "Modulex Brown",
+    "#907450"
+  ],
+  "30010": [
+    "Modulex Strong Red",
+    "#B40000"
+  ],
+  "30011": [
+    "Modulex Pastel Blue",
+    "#ABD9FF"
+  ],
+  "30012": [
+    "Modulex Orange",
+    "#D86D2C"
+  ],
+  "30013": [
+    "Modulex Red",
+    "#C65127"
+  ],
+  "30014": [
+    "Modulex Pastel Green",
+    "#78FC78"
+  ],
+  "30015": [
+    "Modulex Lemon",
+    "#FFF230"
+  ],
+  "30016": [
+    "Modulex Pink",
+    "#F785B1"
+  ],
+  "30032": [
+    "Modulex Light Bluish Grey",
+    "#AFB5C7"
+  ],
+  "30033": [
+    "Modulex Pink Red",
+    "#F45C40"
+  ],
+  "30034": [
+    "Modulex Aqua Green",
+    "#27867E"
+  ],
+  "30035": [
+    "Modulex Light Yellow",
+    "#FFE371"
+  ],
+  "30037": [
+    "Modulex Violet",
+    "#BD7D85"
+  ],
+  "30038": [
+    "Modulex Medium Blue",
+    "#61AFFF"
+  ],
+  "30039": [
+    "Modulex Light Orange",
+    "#F7AD63"
+  ],
+  "30040": [
+    "Modulex Charcoal Grey",
+    "#595D60"
+  ],
+  "30054": [
+    "Modulex Dark Brown",
+    "#330000"
+  ],
+  "30080": [
+    "Modulex Foil White",
+    "#F4F4F4"
+  ],
+  "30081": [
+    "Modulex Foil Black",
+    "#34434D"
+  ],
+  "30082": [
+    "Modulex Foil Dark Grey",
+    "#595D60"
+  ],
+  "30083": [
+    "Modulex Foil Light Grey",
+    "#9C9C9C"
+  ],
+  "30084": [
+    "Modulex Foil Dark Green",
+    "#006400"
+  ],
+  "30085": [
+    "Modulex Foil Light Green",
+    "#7DB538"
+  ],
+  "30086": [
+    "Modulex Foil Dark Blue",
+    "#0057A6"
+  ],
+  "30087": [
+    "Modulex Foil Light Blue",
+    "#68AECE"
+  ],
+  "30088": [
+    "Modulex Foil Violet",
+    "#4B0082"
+  ],
+  "30089": [
+    "Modulex Foil Dark Red",
+    "#8B0000"
+  ],
+  "30090": [
+    "Modulex Foil Yellow",
+    "#FED557"
+  ],
+  "30091": [
+    "Modulex Foil Orange",
+    "#F7AD63"
+  ],
+  "31000": [
+    "Modulex Dark Grey",
+    "#6B5A5A"
+  ],
+  "31001": [
+    "Modulex Blue",
+    "#0057A6"
+  ],
+  "31002": [
+    "Modulex Very Light Grey",
+    "#D9D5CC"
+  ],
+  "65": [
+    "Rubber Yellow",
+    "#FAC80A"
+  ],
+  "256": [
+    "Rubber Black",
+    "#1B2A34"
+  ],
+  "273": [
+    "Rubber Blue",
+    "#1E5AA8"
+  ],
+  "324": [
+    "Rubber Red",
+    "#B40000"
+  ],
+  "350": [
+    "Rubber Orange",
+    "#D67923"
+  ],
+  "375": [
+    "Rubber Light Grey",
+    "#8A928D"
+  ],
+  "406": [
+    "Rubber Dark Blue",
+    "#19325A"
+  ],
+  "449": [
+    "Rubber Purple",
+    "#671F81"
+  ],
+  "490": [
+    "Rubber Lime",
+    "#A5CA18"
+  ],
+  "496": [
+    "Rubber Light Bluish Grey",
+    "#969696"
+  ],
+  "504": [
+    "Rubber Flat Silver",
+    "#898788"
+  ],
+  "511": [
+    "Rubber White",
+    "#F4F4F4"
+  ],
+  "10002": [
+    "Rubber Green",
+    "#00852B"
+  ],
+  "10003": [
+    "Rubber Dark Turquoise",
+    "#069D9F"
+  ],
+  "10005": [
+    "Rubber Dark Pink",
+    "#D3359D"
+  ],
+  "10008": [
+    "Rubber Dark Grey",
+    "#545955"
+  ],
+  "10010": [
+    "Rubber Bright Green",
+    "#58AB41"
+  ],
+  "10019": [
+    "Rubber Tan",
+    "#D7BA8C"
+  ],
+  "10026": [
+    "Rubber Magenta",
+    "#901F76"
+  ],
+  "10028": [
+    "Rubber Dark Tan",
+    "#897D62"
+  ],
+  "10029": [
+    "Rubber Bright Pink",
+    "#FF9ECD"
+  ],
+  "10030": [
+    "Rubber Medium Lavender",
+    "#A06EB9"
+  ],
+  "10031": [
+    "Rubber Lavender",
+    "#CDA4DE"
+  ],
+  "10070": [
+    "Rubber Reddish Brown",
+    "#5F3109"
+  ],
+  "10072": [
+    "Rubber Dark Bluish Grey",
+    "#646464"
+  ],
+  "10073": [
+    "Rubber Medium Blue",
+    "#7396C8"
+  ],
+  "10078": [
+    "Rubber Light Nougat",
+    "#FFC995"
+  ],
+  "10084": [
+    "Rubber Medium Nougat",
+    "#AA7D55"
+  ],
+  "10085": [
+    "Rubber Medium Lilac",
+    "#441A91"
+  ],
+  "10092": [
+    "Rubber Nougat",
+    "#BB805A"
+  ],
+  "10135": [
+    "Rubber Pearl Light Grey",
+    "#A0A0A0"
+  ],
+  "10137": [
+    "Rubber Metallic Blue",
+    "#5B7590"
+  ],
+  "10147": [
+    "Rubber Pearl Dark Gold",
+    "#83724F"
+  ],
+  "10148": [
+    "Rubber Pearl Dark Grey",
+    "#484D48"
+  ],
+  "10150": [
+    "Rubber Pearl Very Light Grey",
+    "#989B99"
+  ],
+  "10151": [
+    "Rubber Very Light Bluish Grey",
+    "#C8C8C8"
+  ],
+  "10189": [
+    "Rubber Reddish Gold",
+    "#AC8247"
+  ],
+  "10191": [
+    "Rubber Bright Light Orange",
+    "#FCAC00"
+  ],
+  "10200": [
+    "Rubber Lemon Metallic",
+    "#708224"
+  ],
+  "10212": [
+    "Rubber Bright Light Blue",
+    "#9DC3F7"
+  ],
+  "10226": [
+    "Rubber Bright Light Yellow",
+    "#FFEC6C"
+  ],
+  "10288": [
+    "Rubber Dark Green",
+    "#00451A"
+  ],
+  "10297": [
+    "Rubber Pearl Gold",
+    "#AA7F2E"
+  ],
+  "10308": [
+    "Rubber Dark Brown",
+    "#352100"
+  ],
+  "10320": [
+    "Rubber Dark Red",
+    "#720012"
+  ],
+  "10321": [
+    "Rubber Dark Azure",
+    "#469BC3"
+  ],
+  "10322": [
+    "Rubber Medium Azure",
+    "#68C3E2"
+  ],
+  "10323": [
+    "Rubber Light Aqua",
+    "#D3F2EA"
+  ],
+  "10326": [
+    "Rubber Yellowish Green",
+    "#E2F99A"
+  ],
+  "10330": [
+    "Rubber Olive Green",
+    "#77774E"
+  ],
+  "10378": [
+    "Rubber Sand Green",
+    "#708E7C"
+  ],
+  "10484": [
+    "Rubber Dark Orange",
+    "#91501C"
+  ],
+  "66": [
+    "Rubber Trans Yellow",
+    "#F5CD2F"
+  ],
+  "67": [
+    "Rubber Trans Clear",
+    "#FCFCFC"
+  ],
+  "10035": [
+    "Rubber Trans Bright Green",
+    "#56E646"
+  ],
+  "10036": [
+    "Rubber Trans Red",
+    "#C91A09"
+  ],
+  "10043": [
+    "Rubber Trans Light Blue",
+    "#AEE9EF"
+  ],
+  "10057": [
+    "Rubber Trans Orange",
+    "#F08F1C"
+  ],
+  "10079": [
+    "Rubber Milky White",
+    "#EEEEEE"
+  ],
+  "20000": [
+    "Canvas Black",
+    "#1B2A34"
+  ],
+  "20001": [
+    "Canvas Blue",
+    "#1E5AA8"
+  ],
+  "20002": [
+    "Canvas Green",
+    "#00852B"
+  ],
+  "20004": [
+    "Canvas Red",
+    "#B40000"
+  ],
+  "20006": [
+    "Canvas Brown",
+    "#543324"
+  ],
+  "20007": [
+    "Canvas Light Grey",
+    "#8A928D"
+  ],
+  "20010": [
+    "Canvas Bright Green",
+    "#58AB41"
+  ],
+  "20014": [
+    "Canvas Yellow",
+    "#FAC80A"
+  ],
+  "20015": [
+    "Canvas White",
+    "#F4F4F4"
+  ],
+  "20019": [
+    "Canvas Tan",
+    "#D7BA8C"
+  ],
+  "20022": [
+    "Canvas Purple",
+    "#671F81"
+  ],
+  "20028": [
+    "Canvas Dark Tan",
+    "#897D62"
+  ],
+  "20070": [
+    "Canvas Reddish Brown",
+    "#5F3109"
+  ],
+  "20071": [
+    "Canvas Light Bluish Grey",
+    "#969696"
+  ],
+  "20072": [
+    "Canvas Dark Bluish Grey",
+    "#646464"
+  ],
+  "20086": [
+    "Canvas Light Brown",
+    "#7B5D41"
+  ],
+  "20288": [
+    "Canvas Dark Green",
+    "#00451A"
+  ],
+  "20320": [
+    "Canvas Dark Red",
+    "#720012"
+  ],
+  "20335": [
+    "Canvas Sand Red",
+    "#88605E"
+  ],
+  "20500": [
+    "Canvas Cream",
+    "#F8F3E4"
+  ],
+  "507": [
+    "Obsolete Light Orange Brown",
+    "#FA9C1C"
+  ],
+  "493": [
+    "Magnet",
+    "#656761"
+  ],
+  "494": [
+    "Electric Contact Alloy",
+    "#D0D0D0"
+  ],
+  "495": [
+    "Electric Contact Copper",
+    "#AE7A59"
+  ],
+  "10047": [
+    "Trans Sticker",
+    "#FFFFFF"
+  ]
+}

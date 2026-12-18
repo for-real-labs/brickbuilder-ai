@@ -813,6 +813,71 @@ def test_pip_edits_keep_the_original_inventory_even_after_restore(monkeypatch):
     assert create.await_args.kwargs["model_3d"] == PIP_AGENT
 
 
+@pytest.mark.parametrize('editing', [False, True])
+def test_pip_snapshots_the_latest_owned_list_on_start_and_edit(monkeypatch, editing):
+    create, _ = start_recorder(monkeypatch)
+    list_id = '48dbf91d-1411-4c90-a610-26894b523a02'
+    original = {'name': 'My bricks', 'source': 'upload', 'parts': [
+        {'part_id': '3005', 'color_id': 4, 'quantity': 2},
+    ]}
+    linked = {**original, 'saved_list': {'id': list_id, 'revision': 1}}
+    latest = {'name': 'My bricks', 'parts': [{'part_id': '3005', 'color_id': 1, 'quantity': 8}], 'revision': 3}
+    source = {'id': 'source', 'user_id': ACCOUNT['user_id'], 'user_type': 'authenticated',
+              'status': 'completed', 'model_used_3d': PIP_AGENT, 'has_parts_inventory': True}
+    bucket = Mock(download=Mock(side_effect=[json.dumps({'script': CABIN, 'requests': []}).encode(),
+                                            json.dumps(linked).encode()]))
+    table = Mock()
+    table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[latest])
+    fable.generation_storage.client = SimpleNamespace(storage=SimpleNamespace(from_=lambda _: bucket), table=Mock(return_value=table))
+    monkeypatch.setattr(dispatch, 'generation_storage', SimpleNamespace(get_generation=AsyncMock(return_value=source)))
+    upload = AsyncMock()
+    monkeypatch.setattr('src.utils.saved_parts_inventory.upload_artifact', upload)
+    request = dispatch.PipModelCallRequest(prompt='Build a small house', **(
+        {'source_generation_id': 'source'} if editing else {'saved_parts_list_id': list_id, 'parts_inventory': original}
+    ))
+
+    asyncio.run(dispatch.pip_model_call(request, {**ACCOUNT, 'aal': 'aal2'}))
+
+    table.select.return_value.eq.assert_called_once_with('id', list_id)
+    table.select.return_value.eq.return_value.eq.assert_called_once_with('owner_id', ACCOUNT['user_id'])
+    assert request.parts_inventory.model_dump() == {**original, 'parts': latest['parts']}
+    assert json.loads(upload.await_args.kwargs['file']) == {
+        **original, 'parts': latest['parts'], 'saved_list': {'id': list_id, 'revision': 3},
+    }
+    assert create.await_count == 1
+
+
+def test_unavailable_saved_parts_list_blocks_build_before_credit_reservation(monkeypatch):
+    create, _ = start_recorder(monkeypatch)
+    table = Mock()
+    table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+    fable.generation_storage.client = SimpleNamespace(table=Mock(return_value=table))
+    request = dispatch.PipModelCallRequest(prompt='Build a small house', saved_parts_list_id='48dbf91d-1411-4c90-a610-26894b523a02')
+    with pytest.raises(HTTPException, match='Choose another parts list') as denied:
+        asyncio.run(dispatch.pip_model_call(request, {**ACCOUNT, 'aal': 'aal2'}))
+    assert denied.value.status_code == 409
+    create.assert_not_awaited()
+
+
+def test_linked_inventory_edit_reports_parts_removed_from_the_list(monkeypatch):
+    storage, _ = web_storage(monkeypatch)
+    previous = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n'
+    updated = '1 1 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n'
+    design = fable.Design(CABIN, (), source_ldraw=previous)
+    build = Mock(return_value=fable.Built(updated, CABIN, None))
+    monkeypatch.setattr(fable, '_run', build)
+    request = dispatch.PipModelCallRequest(prompt='Keep the shape',
+        saved_parts_list_id='48dbf91d-1411-4c90-a610-26894b523a02',
+        parts_inventory={'name': 'My bricks', 'parts': [{'part_id': '3005', 'color_id': 1, 'quantity': 1}]})
+
+    error = asyncio.run(fable._build('edit', request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT], design, None, 'test', on_progress=AsyncMock()))
+
+    assert error is None
+    assert 'Replace or remove the unavailable pieces' in build.call_args.args[0]
+    assert '3005.dat color 4 (x1)' in build.call_args.args[0]
+    assert storage.store_model_file.await_args.args[1] == updated
+
+
 @pytest.mark.parametrize(("source_agent", "source_endpoint", "request_type"), [
     (None, "novaToBricks", dispatch.PipModelCallRequest),
     (PIP_AGENT, "pipModelCall", dispatch.PipModelCallRequest),
