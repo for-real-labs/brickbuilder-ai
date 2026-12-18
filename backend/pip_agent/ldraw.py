@@ -80,7 +80,14 @@ def _bevelled_axle(start, span, tips, base_edges):
     end = start + span + 2.5 * axis
     far = any(np.linalg.norm(at - end) < 0.01 and np.linalg.norm(inward + axis) < 0.01 for at, inward in tips)
     if not far:
-        return None
+        # Some stopped shafts are drawn from the bevel toward the stop.
+        if len(tips) != 1:
+            return None
+        start, axis = start + span, -axis
+        end = start + (length + 2.5) * axis
+        at, inward = tips[0]
+        if np.linalg.norm(at - end) >= 0.01 or np.linalg.norm(inward + axis) >= 0.01:
+            return None
     if len(tips) == 2:
         start = start - 2.5 * axis
         if not any(np.linalg.norm(at - start) < 0.01 and np.linalg.norm(inward - axis) < 0.01 for at, inward in tips):

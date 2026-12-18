@@ -422,6 +422,9 @@ def test_real_pins_axles_and_holes_are_read_from_the_parts_library():
     assert {"pin"} <= {port.kind for port in library.ports("43093")} <= {"pin", "axle"}
     assert [port.kind for port in library.ports("3700")] == ["pin_hole", "pin_hole"]
     assert library.ports("3001") == ()
+    shaft, = library.ports("24316")
+    assert shaft.kind == "axle" and shaft.length == 58
+    assert {shaft.position[0], shaft.position[0] + shaft.axis[0] * shaft.length} == {-30, 28}
     assert [(port.kind, port.length) for port in library.ports("32062")] == [("axle", 40)]
     assert len(library.surface("3001")) > len(library.geometry("3001").triangles)  # studs included
 
