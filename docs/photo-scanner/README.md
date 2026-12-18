@@ -12,7 +12,7 @@ SAM 3.1 gets up to nine overlapping tiles. Each requests up to 32 masks, along w
 
 Brickognize receives one isolated crop per region, with two workers, 30-second HTTP timeouts and up to four attempts on 429/503. Workers share a cooldown honoring numeric or HTTP-date Retry-After, bounded to 1–60 seconds. A failed crop remains visible while other crops finish. Alternatives belong to a single region and never increase quantity. Cancellation stops workers, requests fal queue cancellation where possible, and retains completed and detected partial results. Already-running provider work may still incur charges.
 
-The UI groups selected identities, keeps unresolved regions visible, links quantities to photo regions, and supports candidate selection, a manual part-number/name correction, clear-match and reversible exclusion. Similarity is shown as the provider's score, not a calibrated accuracy probability. The 0.8 UI review flag is a heuristic. Colors are not predicted or claimed. An identified region is not proof of a correct part or a complete inventory.
+The UI groups selected identities, keeps unresolved regions visible, links quantities to photo regions, and supports candidate selection, a manual part-number/name correction, clear-match and reversible exclusion. Similarity is shown as the provider's score, not a calibrated accuracy probability. The 0.8 UI review flag is a heuristic. PhotoScan maps Brickognize's suggested colors to LDraw and prefills a color for each piece when a mapped suggestion is available. Review or change the colors before saving a parts list. An identified region is not proof of a correct part or a complete inventory.
 
 ## Storage and deployment
 
@@ -31,4 +31,4 @@ See [evaluation.md](evaluation.md). The prototype is useful for measuring failur
 - [Brickognize API documentation](https://api.brickognize.com/docs)
 - [Brickognize OpenAPI schema](https://api.brickognize.com/openapi.json)
 
-The parts endpoint currently identifies itself as legacy/deprecated but remains available, matching the existing integration. Its `query_image` multipart field is used without requesting color predictions.
+The parts endpoint currently identifies itself as legacy/deprecated but remains available. PhotoScan sends images in the `query_image` multipart field and requests color guesses with `predict_color=true`.

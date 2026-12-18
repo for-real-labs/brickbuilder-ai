@@ -1,5 +1,6 @@
 """Dispatch a new build or edit to Pip."""
 from typing import Literal
+from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import Field, field_validator, model_validator
@@ -19,6 +20,7 @@ class PipModelCallRequest(LlmToBricksRequest):
     use_examples: bool = False
     auth_mode: Literal["api_key"] = "api_key"
     parts_inventory: PartsInventory | None = None
+    saved_parts_list_id: UUID | None = None
     model: str = PIP_CONFIGS[PIP_AGENT].model
 
     @field_validator("model")

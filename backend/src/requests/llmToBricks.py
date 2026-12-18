@@ -18,7 +18,7 @@ from ..utils.parts_limit import enforce_parts_limit
 from ..utils.prompt_parts_limit import prompt_parts_limit, saved_parts_limit, tighter_parts_limit, PARTS_BUDGET_GUIDANCE
 from ..utils.parts_inventory import PartsInventory
 from ..utils.basic_parts_inventory import basic_inventory, validate_inventory_model
-from ..utils.saved_parts_inventory import save_inventory
+from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
 from ..utils.auth import deduct_credits, get_user_with_optional_auth, handle_auth_and_tracking
 from ..utils.brick_design import (
@@ -681,12 +681,8 @@ async def _load_edit_source(request: LlmToBricksRequest, auth_info: dict) -> Non
             request._source_ldr = validate_ldr_content(content.decode('utf-8'))
             return
         try:
-            bucket = generation_storage.client.storage.from_('generation-output')
             inventory_id = generation.get('restored_from_id') or request.generation_id
-            data = await asyncio.to_thread(bucket.download, f'{inventory_id}/parts-inventory.json')
-            if len(data) > 2 * 1024 * 1024:
-                raise ValueError('Oversized inventory')
-            request.parts_inventory = basic_inventory(PartsInventory.model_validate_json(data))
+            request.parts_inventory = basic_inventory(await load_inventory(generation_storage, inventory_id))
         except Exception:
             raise HTTPException(409, 'The original parts inventory is unavailable in Basic bricks mode. Upload it again or choose All parts.') from None
         if generation.get('status') != 'completed' or not generation.get('ldr_url'):

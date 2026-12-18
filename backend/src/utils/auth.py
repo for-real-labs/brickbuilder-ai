@@ -122,9 +122,9 @@ def extract_user_from_token(token: str) -> Dict[str, Any]:
     except (jwt.PyJWTError, ValueError, TypeError) as e:
         raise AuthError("Invalid authentication token", 401) from e
 
-async def require_account_mfa(user_info: Dict[str, Any]) -> None:
+async def require_account_mfa(user_info: Dict[str, Any], *, required: bool = False) -> None:
     if (user_info.get("aal") == "aal2"
-            or os.getenv("AUTH_MFA_ENFORCEMENT_ENABLED") != "true"):
+            or (not required and os.getenv("AUTH_MFA_ENFORCEMENT_ENABLED") != "true")):
         return
     try:
         result = await execute_query(supabase_client.rpc(
@@ -353,6 +353,7 @@ async def get_optional_identity(
                     "user_email": user_info["email"],
                     "user_id": user_info["user_id"],
                     "guest_user_id": guest_user_id,
+                    "aal": user_info.get("aal"),
                     "auth_method": "jwt",
                     "is_developer": False,
                     "is_anonymous": False

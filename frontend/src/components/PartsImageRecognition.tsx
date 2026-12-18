@@ -50,7 +50,9 @@ export function PartsImageRecognition({ disabled = false, onMatch }: { disabled?
     </div>
     <input ref={input} type="file" hidden accept={IMAGE_UPLOAD_ACCEPT} capture={onMatch ? 'environment' : undefined} aria-label="Upload a photo of LEGO parts" disabled={disabled || busy}
       onChange={event => { void upload(event.target.files?.[0]); event.target.value = ''; }} />
-    <p className="parts-image-help">Photos are sent to Brickognize. Results are possible matches for one part; colors and quantities aren’t counted.</p>
+    <p className="parts-image-help">Photos are sent to Brickognize. {onMatch
+      ? 'Review the suggested part and color before adding it to your list.'
+      : 'Results are possible matches for one part.'}</p>
     {busy && <p role="status" className="existing-parts-note">Looking for matching LEGO parts…</p>}
     {error && <p role="alert" className="existing-parts-error">{error}</p>}
     {parts?.length === 0 && <p role="status" className="existing-parts-note">No matching parts found. Try a closer, well-lit photo of a single brick.</p>}

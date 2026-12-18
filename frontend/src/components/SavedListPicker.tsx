@@ -68,7 +68,7 @@ export function SavedListImport({ onSelect, onLogin, disabled }: {
     {open && (session?.user ? <>
       <SavedListPicker key={session.user.id} owner={session.user.id} disabled={disabled} onChoose={list => {
         posthog.capture('existing_parts_saved_list_imported', { piece_count: list.piece_count });
-        onSelect({ name: list.name, source: 'upload', parts: list.parts });
+        onSelect({ name: list.name, source: 'upload', parts: list.parts, savedListId: list.id });
       }} />
       <a href="/dashboard?tab=parts-lists" onClick={() => posthog.capture('existing_parts_manage_lists_clicked')}>Manage parts lists</a>
     </> : <button type="button" className="previous-order-tag" onClick={() => {

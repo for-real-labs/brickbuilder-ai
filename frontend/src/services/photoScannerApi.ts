@@ -1,5 +1,6 @@
 import { authenticatedApiFetch } from "./apiFetch";
 import { NOVA_API_BASE_URL } from "./pipAgentApi";
+import type { BrickognizeColor } from "./brickognizeApi";
 
 export interface ScanMatch {
   id: string;
@@ -12,6 +13,7 @@ export interface ScanRegion {
   box: [number, number, number, number];
   status: string;
   candidates: ScanMatch[];
+  color_candidates?: BrickognizeColor[];
   match: ScanMatch | null;
   excluded: boolean;
   reviewed: boolean;

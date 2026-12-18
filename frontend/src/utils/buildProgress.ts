@@ -17,6 +17,8 @@ export function buildFailureMessage(error: unknown): string {
   if (typeof message === 'string' && message.startsWith('You have used your available credits.')) return 'You’re out of BrickBuilder credits.';
   if (message === GENERATION_SUBSCRIPTION_MESSAGE
     || message === 'Choose valid reference images within the supported size.'
+    || message === 'The saved parts list is unavailable. Choose another parts list to continue.'
+    || message === 'Could not load the saved parts list. Try again.'
     || message === 'This model has no saved geometry to edit.') return message;
   if (message === 'Generation cancelled. Your AI account was not charged.') return message;
   if (typeof message === 'string' && /^Add your (OpenAI|Claude|openai|anthropic) API key in AI billing settings, or (choose BrickBuilder credits|select BrickBuilder credits)\.$/.test(message)) return message;

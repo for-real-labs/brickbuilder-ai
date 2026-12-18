@@ -4,6 +4,20 @@ import { DEFAULT_NOVA_OPTIONS, PipAgentApiService } from '../src/services/pipAge
 import { LocalProvidersApiService, safeProviderLoginUrl } from '../src/services/localProvidersApi';
 import { isAgentGeneration } from '../src/utils/agentGeneration';
 
+it('sends the saved list ID alongside a compatible inventory snapshot, and lets an edit select a list', async () => {
+  const savedListId = '48dbf91d-1411-4c90-a610-26894b523a02';
+  const inventory = { name: 'My bricks', source: 'upload' as const,
+    parts: [{ part_id: '3005', color_id: 4, quantity: 2 }] };
+  vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'set' }));
+  await PipAgentApiService.generate({ ...DEFAULT_NOVA_OPTIONS, prompt: 'Build a house',
+    partsInventory: { ...inventory, savedListId } }, 'owner-token');
+  await PipAgentApiService.edit('source', 'Use the updated pieces', 'owner-token', undefined,
+    { ...DEFAULT_NOVA_OPTIONS, savedPartsListId: savedListId });
+  const payloads = vi.mocked(fetch).mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
+  expect(payloads[0]).toMatchObject({ parts_inventory: inventory, saved_parts_list_id: savedListId });
+  expect(payloads[0].parts_inventory).not.toHaveProperty('savedListId');
+  expect(payloads[1]).toMatchObject({ source_generation_id: 'source', saved_parts_list_id: savedListId });
+});
 const response = (data: unknown, status = 200) => ({
   ok: status < 400, status, json: vi.fn().mockResolvedValue(data),
 }) as unknown as Response;

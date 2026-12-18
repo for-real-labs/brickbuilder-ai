@@ -15,10 +15,19 @@ it('uploads the prepared photo using the documented field without account creden
   vi.stubGlobal('fetch', fetcher);
   expect(await recognizeParts(file, signal())).toEqual([{ id: '3001', name: 'Brick 2 x 4', score: 0.95, imageUrl: item.img_url }]);
   const [url, options] = fetcher.mock.calls[0];
-  expect(url).toBe('https://api.brickognize.com/predict/parts/');
+  expect(url).toBe('https://api.brickognize.com/predict/parts/?predict_color=true');
   expect(options.body.get('query_image')).toBe(converted);
   expect(options.credentials).toBe('omit');
   expect(options.headers).toBeUndefined();
+});
+
+it('maps ranked BrickLink color IDs to LDraw, skipping unsupported and malformed guesses', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [item], colors: [
+    { id: '11', score: 0.6 }, { id: '5', score: 0.8 }, { id: '11', score: 0.7 },
+    { id: '999999', score: 0.95 }, { id: '7', score: '0.9' }, null,
+  ] }) }));
+  const [part] = await recognizeParts(file, signal());
+  expect(part.colorSuggestions).toEqual([{ colorId: 4, score: 0.8 }, { colorId: 0, score: 0.7 }]);
 });
 
 it('filters invalid and duplicate candidates, sorts matches and rejects unsafe thumbnails', async () => {

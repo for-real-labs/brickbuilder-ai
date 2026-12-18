@@ -2,7 +2,7 @@ import { apiFetch, authenticatedApiFetch } from './apiFetch';
 import { NOVA_API_BASE_URL } from './pipAgentApi';
 
 export interface InventoryPart { part_id: string; color_id: number; quantity: number }
-export interface PartsInventory { name: string; source: 'upload' | 'set' | 'order'; parts: InventoryPart[] }
+export interface PartsInventory { name: string; source: 'upload' | 'set' | 'order'; parts: InventoryPart[]; savedListId?: string }
 export interface InventoryResult {
   inventory: PartsInventory;
   unavailable: InventoryPart[];
@@ -25,9 +25,9 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 export const PartsInventoryApi = {
-  async basicCompatibility(inventory: PartsInventory, signal?: AbortSignal): Promise<BasicInventoryCompatibility> {
+  async basicCompatibility({ name, source, parts }: PartsInventory, signal?: AbortSignal): Promise<BasicInventoryCompatibility> {
     return readResponse(await apiFetch(`${NOVA_API_BASE_URL}/parts-inventory/basic-compatibility`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inventory), signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, source, parts }), signal,
     }));
   },
   async purchasedCsv(): Promise<Blob> {

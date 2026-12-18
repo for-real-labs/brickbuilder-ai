@@ -1,10 +1,10 @@
 .dashboard-parts-lists { max-width: 850px; color: #263244; }
-.dashboard-parts-lists > header, .list-totals, .list-contents li, .saved-list-picker li button, .scan-list-toggle, .part-entry-match { display: flex; align-items: center; gap: 12px; }
+.dashboard-parts-lists > header, .list-totals, .saved-list-picker li button, .scan-list-toggle, .part-entry-match { display: flex; align-items: center; gap: 12px; }
 .dashboard-parts-lists > header { justify-content: space-between; flex-wrap: wrap; margin: 0 0 20px; }
 .dashboard-parts-lists h1 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -.035em; }
 .parts-list-editor, .dashboard-parts-lists > .saved-list-picker, .single-part-scanner { border: 1px solid #dce2e9; border-radius: 18px; padding: clamp(14px, 3vw, 24px); background: white; }
 .single-part-scanner { padding: 0; margin-bottom: 16px; }
-.single-part-scanner .parts-list-editor { border: 0; }
+.scanner-single-entry { padding: 0 clamp(14px, 3vw, 24px) 18px; }
 .photo-scanner button.scan-list-toggle { border: 0; border-radius: 18px; width: 100%; text-align: left; padding: 16px 20px; }
 .scan-list-toggle svg { flex: none; color: #bd4237; }
 .scan-list-toggle span { flex: 1; }
@@ -14,6 +14,7 @@
 .list-name input, .part-entry input, .part-entry select { border: 1px solid #cbd5e1; border-radius: 9px; width: 100%; min-height: 44px; background: white; color: #263244; padding: 8px 10px; font-size: 16px; font-weight: 400; }
 .list-name { margin-bottom: 16px; }
 .part-entry { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+fieldset.part-entry { min-width: 0; border: 0; padding: 0; margin: 0; }
 .part-entry label { flex: 1 1 115px; }
 .part-entry-match { width: 100%; margin: 16px 0 4px; overflow-wrap: anywhere; }
 .part-entry-match img { width: 60px; height: 60px; object-fit: contain; border-radius: 8px; }
@@ -29,8 +30,40 @@ button.parts-list-primary, .photo-scanner button.parts-list-primary { background
 .list-actions a, .saved-list-import a { color: #a03930; font-size: 14px; text-decoration: underline; }
 .list-contents, .saved-list-picker ul { list-style: none; margin: 8px 0; padding: 0; }
 .list-contents li { padding: 8px 0; border-bottom: 1px solid #e8ecf0; }
-.list-contents li > span, .saved-list-picker li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.saved-list-picker li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list-contents button { font-size: 12px; }
+.parts-list-spread.photo-scanner { min-height: 0; padding: 0; background: transparent; }
+.parts-list-browser { margin-top: 16px; }
+.parts-list-browser > p { margin: 12px 0; color: #475569; }
+.parts-list-filters, .parts-list-detail-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.parts-list-filters label, .parts-list-detail-form label, .parts-color-dropdown { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.parts-list-filters select, .parts-list-detail-form input, .parts-color-options input, button.parts-color-trigger {
+  width: 100%; min-height: 44px; min-width: 0; border: 1px solid #cbd5e1; border-radius: 9px;
+  padding: 8px 10px; background: #fff; color: #263244; font-size: 16px; font-weight: 400;
+}
+.parts-list-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+.parts-list-row strong, .parts-list-detail-heading h3 { overflow-wrap: anywhere; }
+.parts-list-row small { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.parts-list-picture { display: grid; place-items: center; width: 60px; height: 55px; background: #f1f5f9; color: #64748b; border-radius: 8px; overflow: hidden; }
+.parts-list-picture img { width: 100%; height: 100%; object-fit: contain; }
+.parts-list-detail { margin: 8px 0; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.parts-list-detail-heading { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.parts-list-detail-heading h3 { font-size: 16px; margin: 0; }
+.parts-list-detail-heading p { color: #475569; font-size: 13px; margin: 3px 0 0; }
+.parts-list-detail-form { margin-top: 12px; }
+.parts-list-replace-photo { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
+.parts-list-detail button.parts-list-remove { margin-top: 12px; color: #a03930; }
+.parts-color-dropdown { position: relative; }
+button.parts-color-trigger, .parts-color-options button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.parts-color-trigger > svg { margin-left: auto; flex: none; }
+.parts-color-swatch { display: inline-block; flex: none; width: 15px; height: 15px; border-radius: 4px; border: 1px solid #64748b66; }
+.parts-color-options {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; max-height: 230px; overflow-y: auto;
+  padding: 4px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 8px 22px #0f172a22;
+}
+.parts-color-options > button { width: 100%; min-height: 39px; padding: 8px; border: 0; border-radius: 6px; background: #fff; overflow-wrap: anywhere; }
+.parts-color-options > button:hover, .parts-color-options > button[aria-pressed="true"] { background: #eef2f7; }
+.parts-color-options input { position: sticky; top: 0; }
 .saved-list-picker li button { width: 100%; text-align: left; margin: 4px 0; }
 .parts-list-editor .existing-parts-card { box-shadow: none; margin: 0; max-width: none; }
 .saved-list-import { margin-bottom: 12px; }
@@ -42,4 +75,10 @@ button.parts-list-primary, .photo-scanner button.parts-list-primary { background
   .part-entry button { flex: 1 1 45%; }
   .list-modes { gap: 5px; }
   .list-modes button { font-size: 12px; padding: 6px 9px; }
+  .parts-list-filters, .parts-list-detail-form { grid-template-columns: minmax(0, 1fr); }
+  .parts-list-row { grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 6px; }
+  .parts-list-row .parts-list-picture { width: 44px; height: 48px; }
+  .parts-list-detail-heading { grid-template-columns: 50px minmax(0, 1fr); }
+  .parts-list-detail-heading .parts-list-picture { width: 50px; }
+  .parts-list-detail-heading > button { grid-column: 2; justify-self: start; }
 }
