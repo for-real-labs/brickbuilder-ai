@@ -1,0 +1,98 @@
+{
+  "AT": [
+    {"max_g": 500, "cents_per_kg": 2354, "fee_cents": 354},
+    {"max_g": 5000, "cents_per_kg": 2377, "fee_cents": 354},
+    {"max_g": 20000, "cents_per_kg": 2377, "fee_cents": 354}
+  ],
+  "AU": [
+    {"max_g": 300, "cents_per_kg": 662, "fee_cents": 1293},
+    {"max_g": 500, "cents_per_kg": 662, "fee_cents": 1324},
+    {"max_g": 1000, "cents_per_kg": 662, "fee_cents": 1954},
+    {"max_g": 3000, "cents_per_kg": 1016, "fee_cents": 1954},
+    {"max_g": 20000, "cents_per_kg": 1016, "fee_cents": 2108}
+  ],
+  "BE": [
+    {"max_g": 300, "cents_per_kg": 2170, "fee_cents": 447},
+    {"max_g": 2000, "cents_per_kg": 2124, "fee_cents": 416},
+    {"max_g": 20000, "cents_per_kg": 1985, "fee_cents": 416}
+  ],
+  "CA": [
+    {"max_g": 150, "cents_per_kg": 1524, "fee_cents": 385, "min_g": 50},
+    {"max_g": 300, "cents_per_kg": 1539, "fee_cents": 385, "min_g": 50},
+    {"max_g": 450, "cents_per_kg": 1539, "fee_cents": 385, "min_g": 50},
+    {"max_g": 750, "cents_per_kg": 1570, "fee_cents": 385, "min_g": 50},
+    {"max_g": 1000, "cents_per_kg": 1616, "fee_cents": 385, "min_g": 50},
+    {"max_g": 1500, "cents_per_kg": 1647, "fee_cents": 416, "min_g": 50},
+    {"max_g": 2000, "cents_per_kg": 1708, "fee_cents": 462, "min_g": 50},
+    {"max_g": 30000, "cents_per_kg": 1770, "fee_cents": 462, "min_g": 50}
+  ],
+  "CN": [
+    {"max_g": 30000, "cents_per_kg": 142, "fee_cents": 0, "step_g": 1000}
+  ],
+  "DE": [
+    {"max_g": 1000, "cents_per_kg": 1985, "fee_cents": 416},
+    {"max_g": 2000, "cents_per_kg": 1870, "fee_cents": 416},
+    {"max_g": 5000, "cents_per_kg": 1893, "fee_cents": 416},
+    {"max_g": 30000, "cents_per_kg": 1916, "fee_cents": 416}
+  ],
+  "DK": [
+    {"max_g": 300, "cents_per_kg": 2285, "fee_cents": 416},
+    {"max_g": 2000, "cents_per_kg": 2170, "fee_cents": 416}
+  ],
+  "ES": [
+    {"max_g": 5000, "cents_per_kg": 1800, "fee_cents": 293}
+  ],
+  "FR": [
+    {"max_g": 250, "cents_per_kg": 1893, "fee_cents": 400},
+    {"max_g": 1000, "cents_per_kg": 2077, "fee_cents": 416},
+    {"max_g": 2000, "cents_per_kg": 2077, "fee_cents": 416},
+    {"max_g": 5000, "cents_per_kg": 2077, "fee_cents": 416},
+    {"max_g": 30000, "cents_per_kg": 2077, "fee_cents": 416}
+  ],
+  "GB": [
+    {"max_g": 300, "cents_per_kg": 1262, "fee_cents": 277},
+    {"max_g": 500, "cents_per_kg": 1293, "fee_cents": 277},
+    {"max_g": 1000, "cents_per_kg": 1293, "fee_cents": 277},
+    {"max_g": 2000, "cents_per_kg": 1324, "fee_cents": 277},
+    {"max_g": 5000, "cents_per_kg": 1354, "fee_cents": 277},
+    {"max_g": 15000, "cents_per_kg": 1785, "fee_cents": 277},
+    {"max_g": 20000, "cents_per_kg": 1862, "fee_cents": 277}
+  ],
+  "HK": [
+    {"max_g": 30000, "cents_per_kg": 420, "fee_cents": 0, "step_g": 500}
+  ],
+  "IT": [
+    {"max_g": 5000, "cents_per_kg": 2216, "fee_cents": 400}
+  ],
+  "JP": [
+    {"max_g": 2000, "cents_per_kg": 508, "fee_cents": 77, "min_g": 500, "step_g": 500},
+    {"max_g": 5000, "cents_per_kg": 508, "fee_cents": 93, "min_g": 500, "step_g": 500}
+  ],
+  "NL": [
+    {"max_g": 200, "cents_per_kg": 2377, "fee_cents": 354},
+    {"max_g": 1000, "cents_per_kg": 2147, "fee_cents": 385},
+    {"max_g": 5000, "cents_per_kg": 2147, "fee_cents": 385},
+    {"max_g": 20000, "cents_per_kg": 1916, "fee_cents": 385}
+  ],
+  "PL": [
+    {"max_g": 5000, "cents_per_kg": 2239, "fee_cents": 231},
+    {"max_g": 20000, "cents_per_kg": 2239, "fee_cents": 231}
+  ],
+  "SE": [
+    {"max_g": 300, "cents_per_kg": 2170, "fee_cents": 324},
+    {"max_g": 2000, "cents_per_kg": 2100, "fee_cents": 324}
+  ],
+  "TW": [
+    {"max_g": 30000, "cents_per_kg": 420, "fee_cents": 0, "step_g": 500}
+  ],
+  "US": [
+    {"max_g": 100, "cents_per_kg": 2093, "fee_cents": 416},
+    {"max_g": 200, "cents_per_kg": 2077, "fee_cents": 431},
+    {"max_g": 300, "cents_per_kg": 2047, "fee_cents": 462},
+    {"max_g": 450, "cents_per_kg": 2047, "fee_cents": 477},
+    {"max_g": 900, "cents_per_kg": 2062, "fee_cents": 631},
+    {"max_g": 1350, "cents_per_kg": 2047, "fee_cents": 631},
+    {"max_g": 2000, "cents_per_kg": 2047, "fee_cents": 631},
+    {"max_g": 30000, "cents_per_kg": 2047, "fee_cents": 631}
+  ]
+}

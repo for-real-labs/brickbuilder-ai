@@ -126,3 +126,29 @@ def test_active_apple_plan_determines_discount_independently_of_free_wallet(monk
         'plan_key':'free','subscription_status':'none','period_end':end,
         'apple_plan':apple_plan,'apple_expires_at':end}))
     assert asyncio.run(pricing.get_member_discount_percent({'authenticated':True,'user_id':'11111111-1111-4111-8111-111111111111'})) == expected
+
+
+@pytest.mark.parametrize('country,kg,cents', [
+    ('US', .016, 455), ('US', .55, 1935), ('US', 1.9, 5104),
+    ('CA', .001, 461), ('JP', .782257, 585), ('HK', .782257, 420),
+    ('CN', 1, 284), ('DK', 2.2, None), ('AE', .55, None),
+])
+def test_fast_shipping_uses_supplier_bands_and_packing(country, kg, cents):
+    quote = pricing.price_order(50, kg, country)
+    assert quote.shipping_options.get('fast') == cents
+    if country in ('CN', 'HK'):
+        assert quote.shipping_options == {'fast': cents}
+        assert quote.shipping_method == 'fast'
+    if cents:
+        assert quote.with_shipping('fast').total_cents == quote.parts_cents + cents
+    else:
+        with pytest.raises(HTTPException):
+            quote.with_shipping('fast')
+
+
+def test_fast_shipping_bands_match_checkout_transit_coverage():
+    import json
+    from pathlib import Path
+    transit = json.loads((Path(__file__).resolve().parents[2] / 'frontend/src/data/brickwithTransitDays.json').read_text())
+    assert set(pricing.FAST_RATES) == {code for code, methods in transit.items() if 'fast' in methods}
+    assert pricing.FAST_ONLY == {code for code, methods in transit.items() if 'standard' not in methods}

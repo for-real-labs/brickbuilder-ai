@@ -1,38 +1,40 @@
 # Order checkout
 
 `/order` has two editable stages: Contact & delivery, and Payment.
-Standard shipping is included automatically; the delivery country is part of the
+Standard is the default where offered. The delivery country is part of the
 address form, using Brickwith’s first/last name and address field order.
 Address line 2 and State/Province are optional; no phone number is collected. The model preview stays visible above the form on mobile, with
 only the price breakdown collapsible. Checkout previews hide ruler/explode controls.
 It offers all 249 countries and regions listed in Brickwith’s checkout, verified
-on October 9, 2026, with the standard shipping calculation. Kits are charged at full price without a launch discount.
+on October 9, 2026, with destination-specific shipping estimates. Kits are charged at full price without a launch discount.
 The frontend/backend country snapshots are checked for parity by tests.
 
-The truck row shows an estimated arrival window based on the selected
-destination. `frontend/src/data/brickwithTransitDays.json` contains the
-English transit ranges from Brickwith's checkout quote service. On November 27,
-2026, all 249 destinations were rechecked using one 616-piece, 509.740 g kit.
-Brickwith returned the same ranges as the November 19 snapshot, with a method
-for 152 destinations and Fast for 18. The remaining 97 show that an estimate is
-unavailable. The sample's Utah ZIP returned 7–10 days for Fast and 8–15 for
-Standard. Postal codes, parcel weights, and carrier availability can affect quotes.
+The delivery form shows the server's available shipping methods and prices for
+the combined cart. The truck row displays the selected method's transit range.
+The December 18, 2026 check used Brickwith's shipping_rules/find_list quote
+service with a blank postal code for all 249 destinations at 16 g, 782.257 g
+and 2,200 g. At 782.257 g, 152 destinations returned quotes and 18 offered Fast.
+China and Hong Kong only offered Fast. The other 97 retain their previous
+Standard estimates without a transit time. ZIP-specific availability can vary.
 
-The estimate uses Fast where available and labels it in the checkout summary.
-Standard supplies the estimate for destinations without Fast. The shipping
-charge still uses the standard pricing calculation. The arrival window combines
-1–5 warehouse business days for typical processing, the published busy-period
-extensions, and the quoted transit range. In 16 matched order confirmations,
-dispatch notices, and delivery notices, warehouse processing took 1–2 weekdays
-and median carrier transit was about 8 calendar days. Brickwith allows up to 12
-business days for normal fulfillment of 1–99 copies. Its checkout does not
-specify a unit beyond days for carrier transit, so the estimate assumes calendar
-days based on the shipment history.
+To refresh `backend/src/data/brickwith_fast_shipping.json`, start at 1 g of
+parts in each Fast country, then quote the first whole gram above each returned
+packed upper bound divided by 1.15 until Fast disappears. Use the Fast row's
+upper bound, minimum billing weight and step in grams, plus weight price and
+registration fee in USD cents. Compare results with shipping_cost. All current
+bands exclude the lower bound, include the upper bound and have zero surcharge.
+Select the band after adding 15% packaging, then apply the billing minimum and
+round weight up to the billing step, if any. Round the final charge to cents.
+Fast is omitted beyond the verified limit. No live supplier call or customer
+address is needed to price a cart.
 
-The warehouse date uses China Standard Time and skips weekends and published
-China holidays through 2027. The supplier's Nov 27–Dec 9 and Dec 25–Jan 6 order
-windows add 7–10 business days. Its Jan 27–Feb 27 window adds 10–20 business
-days. Refresh the quotes and holiday schedule when Brickwith changes its guidance.
+The server recalculates shipping from the purchased parts at session creation.
+Stripe receives one shipping rate and the paid webhook stores the method in
+`orders.shipping_info.shipping_method`. Legacy sessions have no recorded choice.
+The owner email links only to each purchased model. It splits Stripe's combined
+parts line in proportion to purchased catalog cost, assigning shared purchased
+pieces in cart order for missing-parts purchases. Cumulative rounding keeps the
+kit totals aligned with the payment. Shipping and postcards appear separately.
 
 Sources: [Brickwith shipping policy](https://www.brickwith.com/en/about/help/article/shipping-and-delivery),
 [Brickwith busy periods](https://www.brickwith.com/en/about/help/article/busy-periods-and-holidays-processing-updates),
@@ -111,7 +113,7 @@ shows that state rather than substituting another model.
 The choice is sent as the boolean `shipInstructionsPostcard` in checkout creation.
 Stripe metadata carries it through payment to the webhook, which saves
 `instructions_postcard` and, when selected, `instructions_url` in the order’s
-`shipping_info`. The owner notification includes whether to pack the card.
+`shipping_info`. The owner notification itemizes the paid postcard.
 Requests without a selection default to no postcard. Selecting it
 adds a $3.99 USD line item once per order. Selection and preview analytics omit names,
 contact details, and model images.

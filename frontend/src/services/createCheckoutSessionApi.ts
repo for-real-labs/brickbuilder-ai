@@ -1,3 +1,4 @@
+import type { ShippingMethod } from './getPriceApi';
 import type { CartKit } from '../utils/orderCart';
 import type { PetId } from '../pets';
 import { apiFetch } from './apiFetch';
@@ -17,6 +18,7 @@ export interface CreateCheckoutSessionRequest {
   customerEmail?: string;
   shipInstructionsPostcard?: boolean;
   petId?: PetId;
+  shippingMethod?: ShippingMethod;
   shippingAddress?: ReturnType<typeof getShippingContact>;
   argentinaTaxId?: string;
   deliveryPhone?: string;

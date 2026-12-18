@@ -1,4 +1,5 @@
 """Email-safe, responsive order confirmation rendering."""
+import json
 from html import escape
 from urllib.parse import urlencode, urlsplit
 
@@ -81,3 +82,63 @@ def render_order_email(title, preheader, content, pet_id):
 <p style="margin:24px 0 0;color:#475569;font-size:15px;line-height:1.6;">Happy building!<br>The BrickBuilder Team</p>
 </td></tr><tr><td align="center" style="padding:24px 12px;color:#64748b;font-size:13px;line-height:1.7;">Need a hand with your order?<br><a href="mailto:support@brickbuilder.ai" style="color:#ef4444;text-decoration:none;">support@brickbuilder.ai</a></td></tr>
 </table></td></tr></table></body></html>'''
+
+
+def _split_cents(total, weights):
+    """Round cumulative shares so that the last line reconciles to Stripe exactly."""
+    denominator = sum(weights)
+    previous = cumulative = 0
+    for weight in weights:
+        cumulative += weight
+        current = (total * cumulative + denominator // 2) // denominator
+        yield current - previous
+        previous = current
+
+
+def owner_order_email(order_id, models, session, shipping_info):
+    """One model link per kit. Stripe charges all kit parts as one line."""
+    metadata = session.get('metadata') or {}
+    total = session['amount_total']
+    shipping = (session.get('shipping_cost') or {}).get('amount_total', int(metadata.get('shippingCents', 0)))
+    postcard = shipping_info['receipt'].get('postcard_cents') or 0
+    lines = (session.get('line_items') or {}).get('data') or []
+    paid = lines[0]['amount_total'] if lines and 'amount_total' in lines[0] else total - shipping - postcard
+    full = int(metadata.get('fullPartsCents', paid))
+    member = int(metadata.get('memberDiscountCents', 0))
+    weights = json.loads(metadata.get('kitPriceWeights', '[1]'))
+    split = len(weights) == len(models) and sum(weights) > 0
+    rows = []
+
+    def row(label, cents):
+        value = '' if cents is None else f'${cents / 100:,.2f}'
+        rows.append(f'<tr><td style="padding:8px 0">{label}</td>'
+                    f'<td align="right" style="white-space:nowrap">{value}</td></tr>')
+
+    amounts = list(_split_cents(paid, weights)) if split else [None] * len(models)
+    originals = list(_split_cents(full, weights)) if split else [None] * len(models)
+    for (model_id, title, quantity), amount, original in zip(models, amounts, originals, strict=True):
+        query = urlencode({'id': model_id, 'exact': '1'})
+        label = f'<a href="https://brickbuilder.ai/?{escape(query)}">{quantity} × {escape(title)}</a>'
+        if quantity > 1 and amount is not None and amount % quantity == 0 and not shipping_info.get('missing_parts_only'):
+            label += f'<br><small>${amount // quantity / 100:,.2f} each</small>'
+        if original is not None and original > amount:
+            label += f'<br><small>${original / 100:,.2f} less ${(original - amount) / 100:,.2f} in discounts</small>'
+        row(label, amount)
+    if not split:
+        row('Combined kits', paid)
+    if member or full > paid:
+        savings = [f'${full / 100:,.2f} before discounts']
+        if member:
+            savings.append(f'${member / 100:,.2f} member savings')
+        if full - member > paid:
+            savings.append(f'${(full - member - paid) / 100:,.2f} promo savings')
+        row('<small>' + ' · '.join(savings) + '</small>', None)
+    if postcard:
+        row('Instructions postcard', postcard)
+    method = shipping_info.get('shipping_method')
+    row(f'{method.title()} shipping' if method else 'Shipping', shipping)
+    row('<strong>Total paid</strong>', total)
+    heading = 'Missing parts' if shipping_info.get('missing_parts_only') else 'Kits'
+    return (f'<div style="font-family:Arial,sans-serif;max-width:560px">'
+            f'<h2>Order #{escape(str(order_id))} · {heading}</h2>'
+            f'<table style="width:100%;border-collapse:collapse">{"".join(rows)}</table></div>')
