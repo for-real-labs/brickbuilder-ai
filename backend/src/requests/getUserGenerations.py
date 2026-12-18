@@ -1,7 +1,8 @@
 import logging
-from typing import Optional, List
+import re
+from typing import Literal, Optional, List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from fastapi import HTTPException, Request
 
 from ..utils.database import execute_query
@@ -9,6 +10,7 @@ from ..utils.generation_mode import GenerationMode, generation_mode
 from ..utils.pip_drafts import VALIDATION_FAILED, is_model_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_api_call, track_error
+from ..utils.shipping_email import TRACKING_URL_PATTERN
 
 logger = logging.getLogger(__name__)
 ACTIVE_GENERATION_STATUSES = ["processing", "queued", "started", "ldr_processing", "resizing"]
@@ -25,11 +27,20 @@ class OrderInfo(BaseModel):
     brickowl_wishlist_name: Optional[str] = None
     fulfilled: Optional[bool] = False
     cancelled: bool = False
+    shipping_status: Literal['tracking_available', 'shipped', 'out_for_delivery', 'delivered'] | None = None
+    tracking_url: str | None = None
     created_at: Optional[str] = None
     image_url: Optional[str] = None  # Image URL from the generation
     preview_image_url: Optional[str] = None
     name: Optional[str] = None
     prompt: Optional[str] = None  # Prompt from the generation
+
+    @field_validator('tracking_url')
+    @classmethod
+    def public_tracking_url(cls, url: str | None) -> str | None:
+        if url and re.fullmatch(TRACKING_URL_PATTERN, url):
+            return url
+        return None
 
 
 class GenerationWithOrder(BaseModel):
