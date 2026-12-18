@@ -34,9 +34,14 @@ it.each([false, true])('submits only after confirmation with approximate steps s
     const input = host.querySelector('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [file] });
     act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
-    const toggle = host.querySelector<HTMLInputElement>('input[type=checkbox]')!;
-    expect(toggle.checked).toBe(false);
-    if (allowApproximate) act(() => toggle.click());
+    expect(button.disabled).toBe(true);
+    expect(host.querySelector('input[type=radio]:checked')).toBeNull();
+    const choice = host.querySelector<HTMLInputElement>(`input[type=radio][value="${allowApproximate}"]`)!;
+    act(() => choice.click());
+    expect(button.disabled).toBe(false);
+    act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(button.disabled).toBe(true);
+    act(() => choice.click());
     expect(submit).not.toHaveBeenCalled();
     await act(async () => button.click());
     expect(submit).toHaveBeenCalledWith(file, expect.any(String), 'token', expect.any(AbortSignal), allowApproximate);

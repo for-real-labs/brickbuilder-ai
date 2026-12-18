@@ -9,6 +9,28 @@ BEAM_LENGTHS = {"32523": 3, "32316": 5, "32524": 7, "40490": 9, "32525": 11, "41
 PIN_PLAY = 1.3
 
 
+def chain_link_joints(parts):
+    """Match a 3711 link's transverse pin to the next link's socket in LDraw units."""
+    links = [(i, np.asarray(p.position), np.reshape(p.matrix, (3, 3)))
+             for i, p in enumerate(parts) if p.part == "3711"]
+    if len(links) < 2:
+        return
+    sockets = np.array([position for _, position, _ in links])
+    pins = sockets + 16 * np.array([frame[:, 2] for _, _, frame in links])
+    for index, origin, frame in links:
+        # The pin is 16 LDU along local Z. Both hinge axes run along local X.
+        pin = origin + 16 * frame[:, 2]
+        candidates = np.flatnonzero(np.linalg.norm(sockets - pin, axis=1) <= 0.5)
+        if len(candidates) != 1:
+            continue
+        if np.count_nonzero(np.linalg.norm(pins - sockets[candidates[0]], axis=1) <= 0.5) != 1:
+            continue
+        other, _, axes = links[candidates[0]]
+        if abs(frame[:, 0] @ axes[:, 0]) < 0.9999 or frame[:, 2] @ axes[:, 2] < 0.7:
+            continue
+        yield min(index, other), max(index, other)
+
+
 def cross_block_joints(parts):
     beams = [(i, np.asarray(p.position), np.reshape(p.matrix, (3, 3)), BEAM_LENGTHS[p.part])
              for i, p in enumerate(parts) if p.part in BEAM_LENGTHS]
@@ -43,7 +65,11 @@ def suggested_order(parts, pairs):
         neighbors[b].add(a)
     points = np.array([p.position for p in parts])
     remaining = set(range(len(parts)))
-    current = max(remaining, key=lambda i: (points[i, 1], len(neighbors[i]), -i))
+    # Fit the drive before wrapping the chain. This is an ordering hint only,
+    # never evidence that the teeth mesh or that the chain is tensioned.
+    chain = {i for i, part in enumerate(parts) if part.part == "3711"} if any(
+        part.part == "3649" for part in parts) else set()
+    current = max(remaining - chain, key=lambda i: (points[i, 1], len(neighbors[i]), -i))
     distance = np.full(len(parts), np.inf)
     frontier = set()
     order, steps = [], []
@@ -52,8 +78,9 @@ def suggested_order(parts, pairs):
     nearby = distance
     while remaining:
         # Keep nearby placements together even where connector data is missing.
+        start_chain = current in chain and group.isdisjoint(chain)
         distant = nearby[current] > 45 and not neighbors[current].intersection(group)
-        if group and (len(group) >= MAX_PARTS_PER_STEP or distant):
+        if group and (len(group) >= MAX_PARTS_PER_STEP or start_chain or distant):
             step += 1
             group.clear()
         group.add(current)
@@ -66,6 +93,7 @@ def suggested_order(parts, pairs):
             break
         nearby = np.linalg.norm(points - points[current], axis=1)
         distance = np.minimum(distance, nearby)
-        current = min(frontier or remaining, key=lambda i: (
-            -len(neighbors[i] - remaining), nearby[i] if frontier else distance[i], -points[i, 1], i))
+        eligible = remaining - chain or remaining
+        current = min(frontier & eligible or eligible, key=lambda i: (
+            -len(neighbors[i] - remaining), nearby[i] if i in frontier else distance[i], -points[i, 1], i))
     return Plan(tuple(order), tuple(steps), frozenset())

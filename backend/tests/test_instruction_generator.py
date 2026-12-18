@@ -199,3 +199,30 @@ def test_seated_cross_block_passes_without_approximate_order():
     content, steps = generator.plan_instructions(source, 'Pins')
     assert 'SUGGESTED_ORDER' not in content
     assert sum(map(len, steps)) == 2
+
+
+@pytest.mark.parametrize('position,matrix,connected', [
+    ((0, 0, 16), (1, 0, 0, 0, 1, 0, 0, 0, 1), True),
+    ((0, 0, 16.2), (1, 0, 0, 0, 0.966, -0.259, 0, 0.259, 0.966), True),
+    ((1, 0, 16), (1, 0, 0, 0, 1, 0, 0, 0, 1), False),
+    ((0, 0, 16), (0, -1, 0, 1, 0, 0, 0, 0, 1), False),
+    ((0, 0, 16), (1, 0, 0, 0, -1, 0, 0, 0, -1), False),
+])
+def test_chain_links_require_aligned_pins_and_clear_bodies(position, matrix, connected):
+    from pip_agent.kit import Placement
+    from pip_agent.upload_sequence import chain_link_joints
+    first = Placement('3711', 0, (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1))
+    second = Placement('3711', 0, position, matrix)
+    assert list(chain_link_joints([second, first])) == ([(0, 1)] if connected else [])
+
+
+def test_suggested_order_installs_gears_before_wrapping_the_chain():
+    from pip_agent.kit import Placement
+    from pip_agent.upload_sequence import suggested_order
+    identity = (1, 0, 0, 0, 1, 0, 0, 0, 1)
+    parts = [Placement('3711', 0, (0, 51, 0), identity),
+             Placement('3649', 71, (0, 0, 0), identity),
+             Placement('3649', 71, (0, -740, 0), identity)]
+    plan = suggested_order(parts, {(0, 1)})
+    assert plan.order == (1, 2, 0)
+    assert plan.steps[-1] > plan.steps[-2]
