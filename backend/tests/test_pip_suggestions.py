@@ -32,14 +32,16 @@ def pages(request, *chunks):
 
 
 def test_stream_only_forwards_complete_unique_trios_in_order():
-    request = ideas.SuggestionRequest()
+    request = ideas.SuggestionRequest(parts_inventory={'name': 'Bin', 'parts': [
+        {'part_id': '3001', 'color_id': 4, 'quantity': 8}]})
     text = trio(1) + trio(2) + trio(3) + trio(4)
+    text = text.replace(' | -', ' | 3001')
     result = pages(request, 'unstructured output\n', text[:4], text[4:57], text[57:])
     assert len(result) == 3
     assert [idea['category'] for idea in result[0]] == list(ideas.CATEGORIES)
     assert result[2][-1]['title'] == 'animal 3'
-    assert pages(request, trio(), httpx.ReadTimeout('private error')) == result[:1]
-    assert pages(request, trio(), trio()) == result[:1]
+    assert pages(request, trio(part='3001'), httpx.ReadTimeout('private error')) == result[:1]
+    assert pages(request, trio(part='3001'), trio(part='3001')) == result[:1]
     assert not pages(ideas.SuggestionRequest(recent=['BUILDING 1']), trio())
 
 
@@ -97,7 +99,7 @@ def test_rejects_invalid_inputs(data):
 
 def test_limits_requests_before_calling_the_model(monkeypatch):
     generate = AsyncMock()
-    monkeypatch.setattr(buildBuddy, 'suggestions', generate)
+    monkeypatch.setattr(buildBuddy, 'generate_set', generate)
 
     def refuse(request, identity):
         assert identity == {'user_id': 'test'}
@@ -123,3 +125,21 @@ def test_never_forwards_reasoning_or_failed_partial_output(monkeypatch):
     async def collect():
         return [chunk async for chunk in ideas.text_deltas({}, 'test-key')]
     assert asyncio.run(collect()) == ['visible', '\n']
+
+
+def test_existing_parts_always_mix_categories_including_with_a_building_prompt():
+    request = ideas.SuggestionRequest(prompt='A cottage', parts_inventory={'name': 'Test 4', 'parts': [
+        {'part_id': '3001', 'color_id': 4, 'quantity': 5}]})
+    assert not request.has_subject
+    assert 'only inspiration' in ideas.instructions(request)
+    lines = [trio(i, part='3001').splitlines(keepends=True) for i in range(3)]
+    assert not pages(request, *[row[0] for row in lines])
+    assert not pages(request, trio(category='variation', part='3001'))
+    result = pages(request, *[row[i] for i in range(3) for row in lines])
+    assert [[idea['category'] for idea in page] for page in result] == [list(ideas.CATEGORIES)] * 3
+
+
+def test_regular_pip_only_offers_three_variations():
+    request = ideas.SuggestionRequest(prompt='A red London bus')
+    assert 'only 3 lines' in ideas.instructions(request)
+    assert len(pages(request, trio(1, 'variation'), trio(2, 'variation'))) == 1

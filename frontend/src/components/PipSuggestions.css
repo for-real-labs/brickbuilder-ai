@@ -6,36 +6,51 @@
 .pip-suggest:hover:enabled { border-color: #ef6b60; background: #ffefeb; }
 .pip-suggest:focus-visible, .pip-ideas button:focus-visible { outline: 2px solid #ed5c50; outline-offset: 2px; }
 .pip-ideas {
-  position: fixed; margin: auto; width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 40px);
+  position: fixed; margin: auto; width: min(570px, calc(100vw - 28px)); max-height: calc(100dvh - 40px);
   border: none; padding: 0; border-radius: 24px; background: white; color: #172335; text-align: left;
   box-shadow: 0 20px 80px #18233333; overscroll-behavior: contain;
 }
 .pip-ideas::backdrop { background: #14202f59; backdrop-filter: blur(4px); }
 body:has(.pip-ideas[open]) { overflow: hidden; }
-.pip-ideas section { padding: 14px 20px 10px; }
+.pip-ideas > section { padding: 14px 20px 10px; }
 .pip-ideas header, .pip-ideas footer, .pip-ideas footer span, .pip-ideas button, .pip-ideas p {
   display: flex; align-items: center; gap: 8px;
 }
 .pip-ideas header, .pip-ideas footer { justify-content: space-between; }
 .pip-ideas header { margin: 0 -8px 10px 2px; }
 .pip-ideas h2 { font-size: 21px; font-weight: 650; letter-spacing: -.03em; }
-.pip-ideas button { min-height: 44px; border-radius: 14px; cursor: pointer; }
+.pip-ideas button:where(:not(.pip-idea-stage *)) { min-height: 44px; border-radius: 14px; cursor: pointer; }
 .pip-ideas button:disabled { opacity: .45; cursor: default; }
 .pip-ideas header button { width: 44px; justify-content: center; color: #64748b; }
 .pip-ideas header button:hover { background: #f5f7fa; }
 .pip-ideas-list { display: grid; gap: 10px; }
 .pip-ideas-list p { min-height: 160px; justify-content: center; color: #475569; font-size: 15px; }
 .pip-ideas p svg { color: #e4564d; }
-.pip-ideas .pip-idea {
-  border: 1px solid #e3e8ef; background: #fff; padding: 15px; text-align: left; align-items: flex-start; gap: 12px;
-  color: #526176; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere;
-}
-.pip-idea strong { display: block; font-size: 16px; line-height: 1.35; margin-bottom: 3px; color: #1e293b; }
-.pip-idea > svg { margin-top: 3px; flex-shrink: 0; color: #8995a7; }
-.pip-idea-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 11px; background: #ffede8; color: #c94238; }
-.pip-idea:nth-child(2) .pip-idea-icon { background: #eaf3ff; color: #3466a6; }
-.pip-idea:nth-child(3) .pip-idea-icon { background: #e7f6ef; color: #207559; }
-.pip-ideas .pip-idea:hover { background: #fff9f7; border-color: #f4978c; }
+.pip-ideas-list { touch-action: pan-y pinch-zoom; }
+.pip-idea-row { display: flex; gap: 13px; align-items: center; border: 1px solid #e3e8ef; border-radius: 17px; padding: 9px; }
+.pip-idea-row:has(button:hover) { border-color: #f4978c; }
+.pip-idea-thumb { position: relative; flex: 0 0 122px; background: #f4f5f7; overflow: hidden; justify-content: center; }
+.pip-idea-thumb img { width: 100%; height: 110px; object-fit: contain; transition: transform .16s; }
+.pip-idea-thumb:hover img { transform: scale(1.06); }
+.pip-idea-thumb span { position: absolute; bottom: 5px; right: 5px; padding: 3px 6px; display: flex; align-items: center; gap: 3px;
+  background: #172335df; color: white; border-radius: 8px; font-size: 11px; font-weight: 600; }
+.pip-ideas .pip-idea { flex: 1; min-width: 0; align-self: stretch; text-align: left; color: #526176; font-size: 14px; line-height: 1.42; overflow-wrap: anywhere; }
+.pip-idea strong { display: block; font-size: 16px; line-height: 1.3; margin-bottom: 4px; color: #1e293b; }
+.pip-idea > svg { flex-shrink: 0; color: #8995a7; }
+.pip-idea:hover strong { color: #c94238; }
+.pip-idea-actions { display: flex; gap: 8px; margin: 16px 0 8px; }
+.pip-idea-actions button { flex: 1; justify-content: center; font-size: 14px; font-weight: 600; background: #f1f4f7; }
+.pip-idea-actions button.pip-primary { flex: 1.7; color: white; background: linear-gradient(110deg, #fa6456, #e6313b); padding: 0 8px; }
+.pip-idea-actions button:hover { filter: brightness(.96); }
+.pip-idea-description, .pip-idea-brief { font-size: 15px; color: #475569; line-height: 1.45; overflow-wrap: anywhere; }
+.pip-idea-description small { display: block; margin-top: 3px; font-size: 13px; color: #64748b; }
+.pip-ideas.pip-ideas-expanded { width: min(800px, calc(100vw - 24px)); }
+.pip-idea-stage { height: clamp(190px, 54dvh, 550px); overflow: hidden; border-radius: 16px; background: #f4f5f7; touch-action: none; }
+.pip-idea-stage canvas { touch-action: none; }
+.pip-idea-still { width: 100%; height: 100%; object-fit: contain; }
+.pip-idea-caption { margin: 12px 0 4px; font-size: 12px; color: #64748b; font-weight: 600; }
+.pip-ideas h2 { overflow-wrap: anywhere; }
+.pip-ideas header button { flex-shrink: 0; }
 .pip-ideas footer { margin-top: 6px; position: relative; }
 .pip-ideas footer button { font-size: 14px; font-weight: 600; padding: 0 3px; color: #64748b; }
 .pip-ideas footer button:last-child { color: #be3832; margin-left: auto; }
@@ -46,14 +61,34 @@ body:has(.pip-ideas[open]) { overflow: hidden; }
   .landing-create-input .landing-generate-actions { gap: 7px; }
   .landing-create-input .landing-generation-settings-button { flex-basis: 46px; }
   .pip-suggest { font-size: 14px; gap: 5px; padding: 0 11px; }
-  .pip-ideas section { padding: 10px 12px 6px; }
-  .pip-ideas .pip-idea { padding: 12px 10px; gap: 9px; }
+  .pip-ideas > section { padding: 10px 12px 6px; }
+  .pip-idea-row { gap: 10px; padding: 8px; }
+  .pip-idea-thumb { flex-basis: 31%; }
+  .pip-idea-thumb img { height: 106px; }
+  .pip-ideas .pip-idea { font-size: 13px; }
+  .pip-idea strong { font-size: 15px; }
+  .pip-idea-brief { font-size: 14px; }
+  .pip-idea-actions button.pip-primary { font-size: 13px; gap: 4px; }
+  .pip-idea-actions button.pip-primary > svg:first-child { display: none; }
   .pip-ideas h2 { font-size: 19px; margin-left: 3px; }
   .pip-idea > svg { display: none; }
-  .pip-idea-icon { flex-basis: 31px; height: 31px; }
+
 }
 @media (max-width: 359px) {
   .pip-suggest > svg { display: none; }
   .pip-suggest { padding: 0 8px; font-size: 13px; }
   .pip-ideas footer span { display: none; }
 }
+@media (max-width: 600px) {
+  .pip-idea-row:only-child { flex-direction: column; padding: 10px; }
+  .pip-idea-row:only-child .pip-idea-thumb { flex: auto; width: 100%; }
+  .pip-idea-row:only-child img { height: clamp(150px, 33dvh, 295px); }
+  .pip-idea-row:only-child .pip-idea { flex: auto; padding: 4px; font-size: 14px; }
+  .pip-idea-row:only-child strong { font-size: 17px; }
+}
+@media (max-height: 530px) {
+  .pip-idea-stage { height: 46dvh; }
+  .pip-idea-actions { position: sticky; bottom: 0; background: white; padding: 6px 0; z-index: 21; }
+}
+
+.pip-ideas .pip-original { width: 100%; justify-content: center; background: #f1f4f7; margin-bottom: 6px; color: #334155; font-weight: 600; font-size: 14px; }

@@ -10,7 +10,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -24,7 +24,7 @@ from ..utils.auth import get_optional_identity, get_anonymous_user_id, check_ano
 from ..utils.llm_tool_conversation import OPENAI_URL, post_json
 from ..utils.buddy_intent import classify_buddy_message
 from ..utils.pet_language import PET_LANGUAGE_INSTRUCTIONS
-from ..utils.pip_suggestions import SuggestionRequest, suggestions
+from ..utils.pip_idea_sets import IdeaSetRequest, generate_set, paid_set
 
 router = APIRouter()
 
@@ -422,11 +422,15 @@ async def buddy_viewer_reply(request: BuddyViewerRequest, http_request: Request,
 
 
 @router.post('/build-buddy/suggestions')
-async def build_suggestions(request: SuggestionRequest, http_request: Request,
+async def build_suggestions(request: IdeaSetRequest, http_request: Request,
                             identity: dict = Depends(get_optional_identity)):
     limit_buddy_requests(http_request, identity)
-    return StreamingResponse(await suggestions(request), media_type='application/x-ndjson',
-                             headers={'Cache-Control': 'private, no-store', 'X-Accel-Buffering': 'no'})
+    local = billing.local_unmetered() and http_request.client and http_request.client.host in ('127.0.0.1', '::1')
+    if local:
+        ideas = await generate_set(request)
+    else:
+        ideas = await paid_set(request, billing.account_id(identity), http_request)
+    return JSONResponse({'ideas': ideas, 'credits': 0 if local else request.credits}, headers={'Cache-Control': 'private, no-store'})
 
 
 @router.post('/build-buddy/random-idea')

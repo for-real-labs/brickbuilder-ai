@@ -4,7 +4,7 @@ import { BasicInventorySummary } from '../components/BasicInventorySummary';
 import { useBilling } from '../contexts/BillingContext';
 import { openGenerationSubscription } from '../utils/generationSubscription';
 import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
-import { PipSuggestions } from '../components/PipSuggestions';
+import { PipSuggestions, type PipOffer } from '../components/PipSuggestions';
 import { ExistingPartsDesigner } from '../components/ExistingPartsDesigner';
 import { SavedListPicker } from '../components/SavedListPicker';
 import { inventoryQuantity, type PartsInventory } from '../services/partsInventoryApi';
@@ -211,6 +211,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [recentBuildRefresh, setRecentBuildRefresh] = useState(0);
   const completedBuilds = useRecentCompletedBuilds(session?.access_token, session?.user.id, `${recentBuildRefresh}:${notifications.map(row => `${row.id}:${row.status}`).join(',')}`);
   const [prompt, setPrompt] = useState("");
+  const previewOffer = useRef<PipOffer>(null);
   const [chosenIdea, setChosenIdea] = useState<string | null>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [minifigOpen, setMinifigOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('design') === 'minifig');
@@ -957,6 +958,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     const text = prompt.trim();
+    const mayPreview = !partsInventory && !landingModel.model && generationMethod === 'pip'
+      && !chosenIdea && !buddyChat.turns.length;
+    if (imgFile && mayPreview && previewOffer.current?.open()) return;
     setFocused(false);
     setHasEnteredChat(true);
     // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
@@ -997,6 +1001,12 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       buddyChat.updateTurn(result.id, { reply });
     } else if (result.intent === 'generate') {
       setGiftPlanning(false);
+      if (mayPreview && previewOffer.current?.open()) {
+        // Return the first routed prompt to its composer until a build is explicitly chosen.
+        buddyChat.resetConversation();
+        setHasEnteredChat(false);
+        return;
+      }
       if (landingModel.model) void submitModelEdit(result.id, result.buildPrompt ?? text, photos);
       else submitGeneration(result.buildPrompt ?? text, photos, result.id);
     } else if (result.intent === 'upload') {
@@ -1070,7 +1080,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     if (!prompt && !focused) setChosenIdea(null);
   }, [prompt, focused]);
   const suggestions = generationMethod === 'pip' && !landingModel.model && (uploadFirstComposer || imageLanding)
-    ? <PipSuggestions input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
+    ? <PipSuggestions ref={previewOffer} input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
+        onBuild={() => submitGeneration(prompt.trim(), photos)}
         busy={loading || buddyChat.routing || preparingImage || modelBusy}
         onSelect={idea => {
           setChosenIdea(idea);
