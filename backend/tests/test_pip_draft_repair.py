@@ -104,3 +104,47 @@ def test_support_hints_ignore_studs_on_other_floating_groups(tmp_path):
     # The grounded base is too far below Top. Only the loose shelf is close.
     assert not support_hints(model.placements, groups, "Top", bench.shapes)
     assert "gap 7 plates" in support_hints(model.placements, groups, "Shelf", bench.shapes)
+
+
+def test_smooth_sill_below_a_stranded_stack_gets_one_matching_plate(tmp_path):
+    bench = workbench(tmp_path, 16)
+    model = bench.runner.run("""
+place("3020", 0, 0, 0, 0)
+module("Sill")
+place("3070b", 4, 0, 1, 0)
+place("3024", 0, 2, 1, 0)
+module("Facade")
+for y in range(2, 17, 3):
+    place("3005", 4, 2, y, 0)
+    if y in (2, 11):
+        place("3005", 4, 0, y, 0)
+        place("3005", 4, 1, y, 0)
+    else:
+        place("3004", 4, 0, y, 0)
+place("3010", 4, 0, 17, 0)
+""").build
+    report = bench.checker.check(model)
+    assert report.unplaced and [e.kind for e in report.errors] == ["sequence"]
+    repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette)
+    fixed, checked = repair.repair(model, report)
+    assert checked.ok and checked.plan and checked.bounds == report.bounds
+    assert fixed.placements[1].part == "3024" and fixed.placements[1].color == 4
+    assert fixed.placements[2:] == model.placements[2:]
+    assert repair.repair(model, report, {"Sill"}) is None
+
+
+def test_locked_loose_piece_gets_a_bridge_instead_of_moving(tmp_path):
+    bench = workbench(tmp_path, 10)
+    model = bench.runner.run("""
+place("3020", 0, 0, 0, 0)
+place("3024", 4, 3, 1, 0)
+place("3024", 4, 4, 1, 0)
+place("3005", 0, 0, 1, 0)
+""").build
+    report = bench.checker.check(model)
+    assert report.floating_groups == [[2]]
+    repair = DraftRepair(bench.checker, bench.shapes, bench.finder, bench.palette, locked=frozenset({2}))
+    fixed, checked = repair.repair(model, report)
+    assert checked.ok and checked.plan
+    assert fixed.placements[:-1] == model.placements
+    assert fixed.placements[-1].part == "3023"

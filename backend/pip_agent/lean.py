@@ -106,6 +106,7 @@ class LeanAgent:
         self._loaded_placements = None
         self._vehicle_start_revision = None
         self._showed_first_change = False
+        self._unchanged_edit = False
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
         self._session = session
         self._client = client
@@ -123,6 +124,7 @@ class LeanAgent:
                  design_review: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
+        self._unchanged_edit = False
         left = self._max_rounds - number
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
@@ -158,9 +160,16 @@ class LeanAgent:
             if built.get("parts") and (not self._showed_first_change or built.get("ok")):
                 candidate = placements(session.path(MODEL_FILE))
                 delta = EditDelta.compare(self._loaded_placements, candidate)
-                if number > 1 and built.get("ok") and candidate in (self._baseline, self._loaded_placements):
+                if (number > 1 and built.get("ok") and self._vehicle_start_revision is None
+                        and candidate in (self._baseline, self._loaded_placements)):
+                    self._unchanged_edit = True
                     lines.append("The edited build matches the starting model. Change the requested feature "
                                  "with build or patch before finishing. Check that the edited code runs.")
+                    if limit := session.meta["settings"].get("max_parts"):
+                        lines.append(f"The current model uses {built['parts']} of {limit} pieces. "
+                                     "Replace existing sections in the same patch to stay within the limit.")
+                    if not left:
+                        lines[0] = f"Round {number}. Last chance to apply the requested change. Use build or patch."
                 if not self._showed_first_change and delta.geometry_changed():
                     self._showed_first_change = True
                     try:
@@ -421,6 +430,9 @@ class LeanAgent:
 
     def _round_tools(self, target, number):
         tools = self._session.meta["tools"]
+        if self._unchanged_edit and not self._routing:
+            excluded = {"finish", "look_up"} if number == self._max_rounds else {"finish"}
+            tools = [tool for tool in tools if tool["name"] not in excluded]
         if target:
             tools = [tool for tool in tools if tool["name"] == "patch"]
         elif self._recovery and self._recovery.pause_lookups:

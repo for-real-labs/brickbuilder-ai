@@ -11,7 +11,7 @@ from .palette import Palette
 from .shape import ShapeLibrary
 from .detail_bonding import rebonded_courses
 from .detail_seating import reseated_details
-from .detail_support import support_columns
+from .detail_support import studded_supports, support_columns
 
 _REPAIRABLE = {"overlap", "material", "floating", "sequence"}
 _MAX_CHECKS = 64
@@ -24,6 +24,7 @@ class DraftRepair:
     shapes: ShapeLibrary
     finder: PartFinder
     palette: Palette
+    locked: frozenset[int] = frozenset()
 
     def _proposals(self, build, report, preserved, deadline):
         if report.overlap_pairs or report.floating_groups:
@@ -32,6 +33,8 @@ class DraftRepair:
                 yield moved
         if report.floating_groups and not report.overlap_pairs:
             yield from islice(rebonded_courses(build, report, self, preserved, deadline), 24)
+        if report.unplaced and not report.overlap_pairs:
+            yield from islice(studded_supports(build, report, self, preserved, deadline), 4)
         if (report.floating_groups or report.unplaced) and not report.overlap_pairs:
             yield from support_columns(build, report, self, preserved, deadline)
 
@@ -60,6 +63,8 @@ class DraftRepair:
                 if monotonic() >= deadline or checks >= _MAX_CHECKS:
                     break
                 if len(candidate.placements) > maximum:
+                    continue
+                if any(candidate.placements[i] != original.placements[i] for i in self.locked):
                     continue
                 # The same unreachable column can be proposed at several consecutive assembly stops.
                 if candidate.placements[: len(build.placements)] == build.placements:

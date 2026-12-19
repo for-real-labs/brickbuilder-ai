@@ -1604,18 +1604,53 @@ def test_unchanged_edit_gets_feedback_before_finish(tmp_path):
     changed = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red")))
     result, client = run_edit(tmp_path, "Make the walls red", [same, changed], 2)
     assert "matches the starting model" in state_text(client.requests[1])
+    assert "of 500 pieces" in state_text(client.requests[1])
+    assert {tool["name"] for tool in client.requests[1]["tools"]} == {"build", "patch"}
     assert result.status == "published"
 
 
-def test_pip_rejects_automatic_edit_repair_that_moves_a_retained_piece(tmp_path):
+@pytest.mark.parametrize("limit", [2, 3])
+def test_pip_can_only_bridge_a_retained_piece_within_the_part_limit(tmp_path, limit):
+    from pip_agent.edit_review import placements
+
     world = World(tmp_path / "world", assembly=True)
-    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    workbench = Workbench.open({**world.settings(), "max_parts": limit}, runner=InlineRunner(world), renderer=FakeRenderer())
     source = 'place("3024", 4, 1, 2, 0)'
     # Same repairable gap as above, but this time the loose piece belongs to the source.
     script = 'place("3020", 0, 0, 0, 0)\n' + source
     client = FakeClient([reply(tool_use("build", code=script))])
     result = start_build("Add a base", tmp_path / "run",
-                         Options(method="lean-v2", max_steps=1, verify_edit=True, pip_recovery=True,
+                         Options(method="lean-v2", max_parts=limit, max_steps=1, verify_edit=True, pip_recovery=True,
                                  examples=False, jev_key=""), client=client, workbench=workbench, script=source)
-    assert result.status == "failed" and not result.published
-    assert Session.load(tmp_path / "run").script == script
+    if limit == 2:
+        assert result.status == "failed" and not result.published
+        assert Session.load(tmp_path / "run").script == script
+    else:
+        assert result.status == "published" and result.published["parts"] == 3
+        directory = tmp_path / "run"
+        assert placements(directory / "edit-source.ldr") < placements(directory / result.published["path"] / "model.ldr")
+
+
+def test_sequence_feedback_excludes_unplaced_pieces_as_supports(tmp_path, monkeypatch):
+    from pip_agent.checks import Issue
+
+    world = World(tmp_path / "world", assembly=True)
+    workbench = bench(world)
+    check = workbench.checker.check
+
+    def blocked_floor(build):
+        report = check(build)
+        report.errors = [Issue("sequence", "No connected order", (1, 2))]
+        report.unplaced = (1, 2)
+        return report
+
+    monkeypatch.setattr(workbench.checker, "check", blocked_floor)
+    source = ('place("3020", 4, 0, 0, 0)\nmodule("Floor")\n'
+              'place("3024", 4, 1, 7, 0)\nplace("3024", 4, 1, 13, 0)')
+    client = FakeClient([reply(tool_use("patch", edits=[{"old": "missing", "new": "unused"}]))])
+    start_build("Support the floor", tmp_path / "run", Options(method="lean-v2", pip_recovery=True, max_steps=1,
+                verify_edit=True), workbench=workbench, script=source, client=client)
+    request = state_text(client.requests[0])
+    assert "2 pieces remain unplaced" in request and "smooth tiles" in request
+    assert "#1 above stud" in request and "gap 6 plates" in request
+    assert "#2 above stud" not in request

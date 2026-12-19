@@ -93,6 +93,8 @@ def _bridge_group(group, entries, loose, bench, bounds, deadline):
             break
         proposed = entries.copy()
         if any(shift):
+            if bench.locked.intersection(group):
+                break
             for i in group:
                 part, boxes = entries[i]
                 moved = replace(part, position=tuple(p + d for p, d in zip(part.position, shift)))
@@ -124,7 +126,7 @@ def reseated_details(build, report, bench, preserved, deadline):
 
     def move(group):
         cluster = [parts[i] for i in group]
-        if len(group) > _MAX_GROUP_SIZE or any(p.module in preserved for p in cluster):
+        if len(group) > _MAX_GROUP_SIZE or bench.locked.intersection(group) or any(p.module in preserved for p in cluster):
             return False
         excluded = set(group)
         fixed = [entry for i, entry in enumerate(geometry_by_index) if i not in excluded and i not in loose]

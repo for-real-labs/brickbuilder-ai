@@ -573,6 +573,14 @@ class Toolbox:
                            "and where its studs or sockets actually sit. If the same placement rule caused "
                            "other collisions in the report, fix that rule for all affected copies in this patch.")
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
+        if issue.kind == "sequence" and self._report.unplaced:
+            pending = self._report.unplaced
+            lines.append(f"{len(pending)} pieces remain unplaced. Start at the lowest unsupported course. "
+                         "Check for smooth tiles underneath it. Use a matching studded plate or bridge to a "
+                         "supported wall before closing a floor. Preserve requested openings.")
+            section = parts[issue.placements[0]].module
+            if hints := support_hints(parts, [(i,) for i in pending], section, self._shapes):
+                lines.append(hints)
         if issue.kind == "floating" and not self._session.meta["settings"].get("pip_routing"):
             section = parts[issue.placements[0]].module
             if hints := support_hints(parts, self._report.floating_groups, section, self._shapes):
@@ -676,7 +684,13 @@ class Toolbox:
         self._repair_current_build(retained=current & (baseline | loaded))
 
     def _repair_current_build(self, retained: Counter | None = None) -> None:
-        result = DraftRepair(self._checker, self._shapes, self._finder, self._palette).repair(self._build, self._report)
+        locked = frozenset()
+        if retained:
+            locked = frozenset(i for i, p in enumerate(self._build.placements)
+                               if (p.part.lower() + ".dat", tuple(round(v, 4) for v in (*p.position, *p.matrix)),
+                                   p.color) in retained)
+        repair = DraftRepair(self._checker, self._shapes, self._finder, self._palette, locked)
+        result = repair.repair(self._build, self._report)
         if not result or not result[1].ok:
             return
         # Rebuild the saved script before replacing the last viewable revision.

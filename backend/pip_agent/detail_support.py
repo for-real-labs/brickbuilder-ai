@@ -202,3 +202,45 @@ def support_columns(build, report, repair, preserved, deadline):
             a < top and close[a] not in pending and b == bottom for a, b in pairs
         ):
             yield replace(build, placements=parts + stack)
+
+
+def studded_supports(build, report, repair, preserved, deadline):
+    """Try a matching studded plate where a smooth tile strands a stack above it."""
+    tiles = {part: size for size, ids in repair.finder.basic_alternatives("tile").items() for part in ids}
+    plates = repair.finder.basic_alternatives("plate")
+    parts = build.placements
+    pending = set(report.unplaced)
+    bottoms = defaultdict(list)
+    for i in pending:
+        p = parts[i]
+        if p.matrix[4] == 1 and _axis_aligned(p.matrix):
+            for box in world_boxes(repair.shapes.get(p.part), p):
+                bottoms[round(box[4], 3)].append((i, box))
+    # Start under the lowest stranded course. One joint can unlock the entire facade.
+    for i in sorted(range(len(parts)), key=lambda i: -parts[i].position[1]):
+        if monotonic() >= deadline:
+            return
+        p = parts[i]
+        if (i in pending or i in repair.locked or p.part not in tiles or p.module in preserved
+                or p.matrix[4] != 1 or not _axis_aligned(p.matrix)):
+            continue
+        shape = repair.shapes.get(p.part)
+        targets = {j for box in world_boxes(shape, p) for j, other in bottoms.get(round(box[1], 3), ())
+                   if min(box[3], other[3]) > max(box[0], other[0]) and min(box[5], other[5]) > max(box[2], other[2])}
+        if not targets:
+            continue
+        for mold in plates.get(tiles[p.part], ()):
+            if not repair.palette.allows(mold, p.color):
+                continue
+            try:
+                plate = repair.shapes.get(mold)
+            except LDrawError:
+                continue
+            if (plate.lo, plate.hi) != (shape.lo, shape.hi):
+                continue
+            replacement = replace(p, part=mold)
+            if any(repair.checker.measured_joint_pairs([replacement, parts[j]]) for j in targets):
+                candidate = parts.copy()
+                candidate[i] = replacement
+                yield replace(build, placements=candidate)
+                break
