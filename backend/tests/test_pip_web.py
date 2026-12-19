@@ -757,6 +757,8 @@ def test_pip_builds_with_only_the_supplied_set_colors_and_counts(tmp_path, monke
                                      on_progress=AsyncMock()))
     assert error is None
     observed = json.dumps(client.requests, ensure_ascii=False)
+    assert "Use as many available pieces as improve the design" in observed
+    assert "Use fewer whenever" in observed and "No minimum" in observed
     assert "From the first placement, you may use every copy of each part and color" in observed
     assert "span the same supports with smaller in-set plates" in observed
     assert "4073 46 20" in observed

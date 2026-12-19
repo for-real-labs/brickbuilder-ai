@@ -10,6 +10,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -23,6 +24,7 @@ from ..utils.auth import get_optional_identity, get_anonymous_user_id, check_ano
 from ..utils.llm_tool_conversation import OPENAI_URL, post_json
 from ..utils.buddy_intent import classify_buddy_message
 from ..utils.pet_language import PET_LANGUAGE_INSTRUCTIONS
+from ..utils.pip_suggestions import SuggestionRequest, suggestions
 
 router = APIRouter()
 
@@ -417,6 +419,14 @@ async def buddy_viewer_reply(request: BuddyViewerRequest, http_request: Request,
             raise HTTPException(402, 'You need 1 available credit for a viewer reply.') from None
         raise HTTPException(503, 'Credit billing is unavailable. Try this request again.') from None
     return {'reply': 'Your set is already visible in the 3D viewer.', 'credits_charged': credits}
+
+
+@router.post('/build-buddy/suggestions')
+async def build_suggestions(request: SuggestionRequest, http_request: Request,
+                            identity: dict = Depends(get_optional_identity)):
+    limit_buddy_requests(http_request, identity)
+    return StreamingResponse(await suggestions(request), media_type='application/x-ndjson',
+                             headers={'Cache-Control': 'private, no-store', 'X-Accel-Buffering': 'no'})
 
 
 @router.post('/build-buddy/random-idea')
