@@ -62,9 +62,12 @@ def recipient(shipping):
 
 def print_photo(path, expected_link):
     with Image.open(path) as source:
-        if source.format != 'PNG' or source.size != (1800, 1200):
+        if source.format != 'PNG' or source.size not in ((1748, 1240), (1800, 1200)):
             raise ValueError('Unexpected postcard export')
-        photo = ImageOps.pad(source.convert('RGB'), (1748, 1240), color='white')
+        photo = source.convert('RGB')
+        # Older frontend deployments export a wider canvas with spare side margins.
+        if photo.size == (1800, 1200):
+            photo = ImageOps.fit(photo, (1748, 1240), method=Image.Resampling.LANCZOS)
     qr = zxingcpp.read_barcode(photo, formats=zxingcpp.BarcodeFormat.QRCode)
     if not qr or qr.text != expected_link:
         raise ValueError('Postcard instruction QR mismatch')

@@ -106,8 +106,7 @@ QR code linking to `https://brickbuilder.ai/instructions?id=<generation id>`.
 When model data is available, the popup’s image area uses a transparent 3D viewer.
 The model stays at the default print angle, and the viewer mounts only while the popup is open.
 
-The card is a 6 × 4 inch landscape example preview with a consistent 3:2 aspect
-ratio on desktop and mobile. Fulfillment records the size as `6x4in`. If its model image is unavailable, the preview
+The landscape A6 preview uses the 1748 × 1240 print ratio on desktop and mobile. Fulfillment records the size as `6x4in`. If its model image is unavailable, the preview
 shows that state rather than substituting another model.
 
 The choice is sent as the boolean `shipInstructionsPostcard` in checkout creation.
@@ -207,7 +206,7 @@ Existing orders stay on their original fulfillment workflow.
 
 The worker opens the paid order’s preview in headless Chromium, downloads its normal front export and decodes
 the QR before sending the print file and delivery address. MyPostcard’s standard A6 image is 1748 × 1240 pixels.
-The worker fits the full 6 × 4 artwork inside it. The job ID and fixed $4 postcard cost are recorded on confirmation.
+The frontend renders at that size so the worker sends it without resizing or padding. The job ID and fixed $4 postcard cost are recorded on confirmation.
 Parts fulfillment is tracked separately.
 
 Check `orders.postcard_status` before fulfilling the kit. A null status uses manual postcard handling.

@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import jsQR from 'jsqr';
 import posthog from 'posthog-js';
-import { InstructionsPostcard, getPostcardTheme } from '../src/components/checkout/InstructionsPostcard';
-import { postcardModelBounds } from '../src/utils/postcardFront';
+import { InstructionsPostcard } from '../src/components/checkout/InstructionsPostcard';
+import { postcardModelBounds, postcardTitleLayout } from '../src/utils/postcardFront';
 
 const orderKitStyles = readFileSync('src/pages/OrderKit.css', 'utf8');
 const billing = vi.hoisted(() => ({ featureAccess: 'allowed', getFeatureAccess: () => billing.featureAccess, requireFeature: vi.fn(() => true) }));
@@ -47,11 +47,11 @@ afterEach(() => { act(() => root.unmount()); container.remove(); });
 const render = (overrides = {}) => act(() => root.render(<InstructionsPostcard {...props} {...overrides} />));
 const open = () => act(() => container.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click());
 
-it('opens a model-themed postcard with its actual image and requested explanation', () => {
+it('opens a branded postcard with its actual image and requested explanation', () => {
   render(); open();
   expect(container.querySelector('dialog')!.open).toBe(true);
   expect(container.textContent).toContain('Select this option to ship a post card with a QR code link to the instructions.');
-  expect(container.querySelector('.checkout-postcard-space')).not.toBeNull();
+  expect(container.querySelector('.checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('h3')?.textContent).toBe('Galaxy Explorer');
   expect(container.querySelector('img')?.getAttribute('src')).toBe(props.modelImage);
   expect(container.querySelector('img')?.alt).toContain('Galaxy Explorer');
@@ -134,13 +134,20 @@ it('replaces an unavailable image without substituting an unrelated model', () =
   expect(container.querySelector('img')!.src).toBe('https://example.com/new-model.png');
 });
 
-it('adapts the card style to the model’s subject', () => {
-  expect(getPostcardTheme('Coral Island')).toBe('ocean');
-  expect(getPostcardTheme('Garden Cottage')).toBe('nature');
-  expect(getPostcardTheme('City Skyline')).toBe('architecture');
-  expect(getPostcardTheme('Race Car')).toBe('studio');
+it('prints short names at 95px and fits longer names above the QR code', () => {
+  const ctx = {
+    font: '',
+    measureText(text: string) {
+      return { width: text.length * parseFloat(this.font.split(' ')[1]) * 0.6 } as TextMetrics;
+    },
+  };
+  expect(postcardTitleLayout(ctx, 'Octopus')).toMatchObject({ lines: ['Octopus'], titleSize: 95 });
+  const title = 'A very long custom model name that wraps across multiple lines';
+  const { lines, spacing } = postcardTitleLayout(ctx, title);
+  expect(lines.join(' ')).toBe(title);
+  expect(lines.length * spacing).toBeLessThanOrEqual(270);
+  expect(lines.every(line => ctx.measureText(line).width <= 680)).toBe(true);
 });
-
 
 it('removes the extra popup headings and caption while keeping an accessible label and explanation', () => {
   render(); open();
@@ -151,21 +158,21 @@ it('removes the extra popup headings and caption while keeping an accessible lab
   expect(dialog.querySelector('h2, figcaption')).toBeNull();
   expect(dialog.textContent).not.toMatch(/keepsake|Your instructions, on a post card|Example post card for|your custom build/i);
   expect(dialog.querySelector('h3')?.textContent).toBe(props.modelName);
-  expect(dialog.textContent).not.toContain('BRICKBUILDER');
+  expect(dialog.textContent).not.toContain('brickbuilder.ai');
   expect(dialog.textContent).not.toContain('Made to be built.');
   expect(dialog.querySelector('.checkout-postcard-brand, .checkout-postcard-art-caption')).toBeNull();
 });
 
 
-it('keeps the Vistaprint bleed aspect ratio with a long title and unavailable model', () => {
+it('keeps the A6 print aspect ratio with a long title and unavailable model', () => {
   render({ modelName: 'A very long custom model name that wraps across multiple lines', modelImage: null }); open();
   const style = document.createElement('style');
   style.textContent = orderKitStyles;
   document.head.append(style);
   try {
     const cardRule = Array.from(style.sheet!.cssRules).find(rule => (rule as CSSStyleRule).selectorText === '.checkout-postcard') as CSSStyleRule;
-    expect(cardRule.style.getPropertyValue('aspect-ratio')).toBe('7.12 / 5.12');
-    expect(container.querySelector('figure')?.getAttribute('aria-label')).toBe('7 by 5 inch instructions postcard with bleed (7.12 by 5.12 inches)');
+    expect(cardRule.style.getPropertyValue('aspect-ratio')).toBe('1748 / 1240');
+    expect(container.querySelector('figure')?.getAttribute('aria-label')).toBe('A6 instructions postcard');
   } finally { style.remove(); }
   expect(container.querySelector('figcaption')).toBeNull();
 });
@@ -225,7 +232,7 @@ it('downloads the 3D artwork with the purchased instruction link and keeps the k
     expect(viewer.captureCurrentViewPng).toHaveBeenCalledWith(1024);
     expect(print.render).toHaveBeenCalledWith('data:image/png;base64,fixed-view', props.modelName,
       `https://brickbuilder.ai/?id=${generationId}&exact=1&instructions=1#access=${key}`,
-      { paper: '#f0f0fb', ink: '#282f61', art: ['#252943', '#3c4066', '#565883'] });
+      { paper: '#ffd6d6', ink: '#0f172a', art: '#fff1f1' });
     expect(click).toHaveBeenCalledOnce();
     expect(posthog.capture).toHaveBeenCalledWith('order_instructions_postcard_front_downloaded', { generation_id: generationId });
     expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain(key);

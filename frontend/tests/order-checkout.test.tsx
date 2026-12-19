@@ -574,7 +574,7 @@ it('uses the restored generation’s name and render in the postcard rather than
     generation_id: 'g', name: 'Garden Cottage', status: 'completed', preview_image_url: 'https://example.com/cottage.png', ldr_content: '0 Cottage',
   } as never);
   await renderOrder({ generation_id: 'g', priceData: quote, name: 'Outdated model', screenshots: { angle1: 'https://example.com/outdated.png' } });
-  expect(container.querySelector('.checkout-postcard-nature')).not.toBeNull();
+  expect(container.querySelector('.checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('.checkout-postcard h3')?.textContent).toBe('Garden Cottage');
   expect(container.querySelector('.checkout-postcard img')?.getAttribute('src')).toBe('https://example.com/cottage.png');
 });

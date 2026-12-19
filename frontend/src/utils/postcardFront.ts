@@ -1,10 +1,10 @@
 import QRCode from 'qrcode';
 
-const WIDTH = 1800;
-const HEIGHT = 1200;
-const ART_WIDTH = 980;
+const WIDTH = 1748;
+const HEIGHT = 1240;
+const ART_WIDTH = 950;
 
-type PostcardPalette = { paper: string; ink: string; art: [string, string, string] };
+type PostcardPalette = { paper: string; ink: string; art: string };
 
 export function postcardModelBounds(pixels: ImageData) {
   const { data, width, height } = pixels;
@@ -23,6 +23,27 @@ export function postcardModelBounds(pixels: ImageData) {
   }
   if (!hasTransparency || right < left) return null;
   return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+export function postcardTitleLayout(ctx: Pick<CanvasRenderingContext2D, 'font' | 'measureText'>, title: string) {
+  const words = title.trim().split(/\s+/);
+  let lines: string[] = [];
+  let titleSize = 95;
+  for (; titleSize > 30; titleSize--) {
+    ctx.font = `700 ${titleSize}px Arial, sans-serif`;
+    lines = [''];
+    for (const word of words) {
+      const last = lines.length - 1;
+      const next = lines[last] ? `${lines[last]} ${word}` : word;
+      if (lines[last] && ctx.measureText(next).width > 680) lines.push(word);
+      else lines[last] = next;
+    }
+    if (lines.length * titleSize <= 252 && lines.every(line => ctx.measureText(line).width <= 680)) break;
+  }
+  titleSize = Math.min(titleSize, 252 / lines.length);
+  ctx.font = `700 ${titleSize}px Arial, sans-serif`;
+  const spacing = Math.min(titleSize * 1.08, 270 / lines.length);
+  return { lines, spacing, titleSize };
 }
 
 export async function renderPostcardFront(modelPng: string, title: string, instructionsUrl: string, palette: PostcardPalette): Promise<Blob> {
@@ -47,12 +68,7 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
 
   ctx.fillStyle = palette.paper;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const gradient = ctx.createLinearGradient(0, 0, ART_WIDTH, HEIGHT);
-  const [start, middle, end] = palette.art;
-  gradient.addColorStop(0, start);
-  gradient.addColorStop(0.5, middle);
-  gradient.addColorStop(1, end);
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = palette.art;
   ctx.fillRect(0, 0, ART_WIDTH, HEIGHT);
 
   const scale = Math.min(790 / bounds.width, 900 / bounds.height);
@@ -70,13 +86,8 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
   ctx.fillStyle = palette.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const normalizedTitle = title.trim().replace(/\s+/g, ' ');
-  const lines = normalizedTitle.length > 22
-    ? normalizedTitle.match(/.{1,25}(?:\s|$)|.{1,25}/gu)?.map(line => line.trim()) ?? []
-    : [normalizedTitle];
-  const titleSize = Math.min(76, 204 / Math.max(1, lines.length));
-  ctx.font = `${titleSize}px Georgia, serif`;
-  lines.forEach((line, index) => ctx.fillText(line, center, 249 + (index - (lines.length - 1) / 2) * titleSize, 650));
+  const { lines, spacing } = postcardTitleLayout(ctx, title);
+  lines.forEach((line, index) => ctx.fillText(line, center, 218 + (index - (lines.length - 1) / 2) * spacing, 680));
 
   const qr = await QRCode.toCanvas(instructionsUrl, {
     errorCorrectionLevel: 'M',
@@ -85,10 +96,18 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
     color: { dark: '#17202a', light: '#ffffff' },
   });
   ctx.drawImage(qr, Math.round(center - qr.width / 2), 378);
-  ctx.font = '600 36px Arial, sans-serif';
-  ctx.fillText('Scan to start building', center, 878);
-  ctx.font = '29px Arial, sans-serif';
-  ctx.fillText('brickbuilder.ai', center, 970);
+  ctx.font = '700 54px Arial, sans-serif';
+  ctx.fillText('Scan to start building', center, 902);
+
+  ctx.font = '800 46px Arial, sans-serif';
+  ctx.letterSpacing = '-1.75px';
+  ctx.textAlign = 'right';
+  let right = WIDTH - 72;
+  for (const part of [' AI', 'BUILDER', 'BRICK']) {
+    ctx.fillStyle = part === 'BUILDER' ? palette.ink : '#ff4b4b';
+    ctx.fillText(part, right, HEIGHT - 94);
+    right -= ctx.measureText(part).width;
+  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not save the postcard artwork.')), 'image/png');
