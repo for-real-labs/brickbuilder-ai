@@ -52,7 +52,7 @@ it('opens a model-themed postcard with its actual image and requested explanatio
   expect(container.querySelector('dialog')!.open).toBe(true);
   expect(container.textContent).toContain('Select this option to ship a post card with a QR code link to the instructions.');
   expect(container.querySelector('.checkout-postcard-space')).not.toBeNull();
-  expect(container.querySelector('h3')?.textContent).toBe('Galaxy Explorer');
+  expect(container.querySelector('.checkout-postcard-details')?.textContent).toBe('');
   expect(container.querySelector('img')?.getAttribute('src')).toBe(props.modelImage);
   expect(container.querySelector('img')?.alt).toContain('Galaxy Explorer');
   expect(props.onChange).not.toHaveBeenCalled();
@@ -150,7 +150,7 @@ it('removes the extra popup headings and caption while keeping an accessible lab
   expect(description?.textContent).toBe('Select this option to ship a post card with a QR code link to the instructions.');
   expect(dialog.querySelector('h2, figcaption')).toBeNull();
   expect(dialog.textContent).not.toMatch(/keepsake|Your instructions, on a post card|Example post card for|your custom build/i);
-  expect(dialog.querySelector('h3')?.textContent).toBe(props.modelName);
+  expect(dialog.querySelector('.checkout-postcard-qr')?.getAttribute('aria-label')).toContain(props.modelName);
   expect(dialog.textContent).not.toContain('BRICKBUILDER');
   expect(dialog.textContent).not.toContain('Made to be built.');
   expect(dialog.querySelector('.checkout-postcard-brand, .checkout-postcard-art-caption')).toBeNull();
@@ -223,9 +223,9 @@ it('downloads the 3D artwork with the purchased instruction link and keeps the k
     await act(async () => download().click());
     expect(print.verify).toHaveBeenCalledWith(generationId, key);
     expect(viewer.captureCurrentViewPng).toHaveBeenCalledWith(1024);
-    expect(print.render).toHaveBeenCalledWith('data:image/png;base64,fixed-view', props.modelName,
+    expect(print.render).toHaveBeenCalledWith('data:image/png;base64,fixed-view',
       `https://brickbuilder.ai/?id=${generationId}&exact=1&instructions=1#access=${key}`,
-      { paper: '#f0f0fb', ink: '#282f61', art: ['#252943', '#3c4066', '#565883'] });
+      { paper: '#f0f0fb', art: ['#252943', '#3c4066', '#565883'] });
     expect(click).toHaveBeenCalledOnce();
     expect(posthog.capture).toHaveBeenCalledWith('order_instructions_postcard_front_downloaded', { generation_id: generationId });
     expect(JSON.stringify(vi.mocked(posthog.capture).mock.calls)).not.toContain(key);
