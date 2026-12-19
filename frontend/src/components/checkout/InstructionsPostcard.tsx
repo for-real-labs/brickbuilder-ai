@@ -83,8 +83,8 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
       if (!modelPng) throw new Error('Model capture failed.');
       const style = getComputedStyle(card.current);
       const color = (name: string) => style.getPropertyValue(`--postcard-${name}`).trim();
-      const front = await renderPostcardFront(modelPng, instructionsUrl, {
-        paper: color('paper'),
+      const front = await renderPostcardFront(modelPng, modelName, instructionsUrl, {
+        paper: color('paper'), ink: color('ink'),
         art: [color('art-start'), color('art-middle'), color('art-end')],
       });
       const url = URL.createObjectURL(front);
@@ -133,10 +133,13 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
               </div>
             </div>
             <div className="checkout-postcard-details">
+              <h3 title={modelName}>{modelName}</h3>
               <a className="checkout-postcard-qr ph-no-capture" href={instructionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open instructions for ${modelName}${featureAccess !== 'allowed' ? ' · Access required' : ''}`} onClick={event => {
                 if (!requireFeature('instructions', 'postcard_preview', generationId)) { event.preventDefault(); return; }
                 posthog.capture('order_instructions_postcard_link_clicked', { generation_id: generationId });
               }}><InstructionsQrCode url={instructionsUrl} /></a>
+              <span className="checkout-postcard-scan">Scan to start building</span>
+              <span className="checkout-postcard-site">brickbuilder.ai</span>
             </div>
           </div>
         </figure>
