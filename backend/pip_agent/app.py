@@ -39,7 +39,7 @@ from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, l
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .render import LeoCadRenderer, Renderer
-from .recipes import RECIPE_GUIDANCE, edit_target, matched_starter, recipe_search
+from .recipes import PINNED_PYLON, RECIPE_GUIDANCE, edit_target, matched_starter, pylon_rebuild, recipe_search
 from .repair import BuildRepairer
 from .runner import KitSettings, ScriptRunner, SubprocessScriptRunner
 from .session import MODEL_FILE, Session
@@ -387,6 +387,14 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         existing = "Use the current build report below."
     else:
         _add_recipes(session, recipe_query, options.jev_key, budget, on_event, bench.checker, edit_source)
+    built = session.meta.get("built") or {}
+    if (PINNED_PYLON in session.meta.get("active_recipes", ()) and editing and options.verify_edit
+            and not validation_source and not options.pip_routing and options.inventory_csv is None and not built.get("ok")
+            and (options.max_parts is None or options.max_parts >= 29)
+            and 0 < built.get("parts", 0) <= 120):
+        replacement = pylon_rebuild(recipe_query, edit_source or session.path(MODEL_FILE).read_text(encoding="utf-8"))
+        if replacement:
+            existing = agent.review_rebuild(replacement, existing)
     blueprint = None
     if new_pip and not starter and not pictures and options.inventory_csv is None and options.max_parts is None:
         blueprint = matched_starter(session.meta.get("active_recipes", []), query)

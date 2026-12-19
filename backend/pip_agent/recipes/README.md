@@ -40,6 +40,7 @@ module docstring tells search when to use it.
 | [Waterline bow](waterline_bow.py) | Hulls, deckhouses, paired derricks and marked flight decks. |
 | [Polar-class cutter](polar_class_cutter.py) | A checked station-by-station layout for the named heavy icebreakers. |
 | [Cable splice](cable_splice.py) | Join adjacent angled Technic axle runs. |
+| [Pinned pylon](pinned_pylon.py) | Build a narrow roof support with rigid 5-12-13 and 6-8-10 braces. |
 | [Pinned hanger](pinned_hanger.py) | Seat a bridge hanger at the deck and cable. |
 | [Attached diorama details](attached_diorama_details.py) | Seat small details and translucent effects on the terrain or figure core. |
 | [Sculpted diorama figures](sculpted_diorama_figures.py) | Add distinguishable silhouettes and surface detail using measured stud mounts. |

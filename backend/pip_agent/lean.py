@@ -425,6 +425,18 @@ class LeanAgent:
         self._state["outcome"] = "This is the model as it stands, before your change.\n" + outcome.text
         return outcome.text
 
+    def review_rebuild(self, script: str, original: str) -> str:
+        """Keep the loaded edit baseline, and show a checked replacement for a delivery decision."""
+        previous = self._session.script
+        outcome = self._rebuild(script, self._views({}))
+        if outcome.failed or not (self._session.meta.get("built") or {}).get("ok"):
+            if self._session.script != previous:
+                self._rebuild(previous, self._views({}))
+            return original
+        self._session.meta["named_blueprint_revision"] = self._session.meta["revision"]
+        self._state["outcome"] = "Replacement assembly for review. Check the requested geometry.\n" + outcome.text
+        return self._state["outcome"]
+
     def _can_request_redesign(self, number):
         return number == 1 and self._baseline is not None and not self._routing.escalated
 
@@ -621,7 +633,9 @@ class LeanAgent:
             # A later styling pass may fail. Rebuild the last checked body and run the normal finish checks.
             self._rebuild(checked_car_script, self._views({}))
         if self._baseline is not None or (self._routing and self._routing.escalated):
-            can_finish = reason in {"round limit reached", "AI budget used up"}
+            # A prebuilt replacement needs the reviewer's explicit delivery decision.
+            can_finish = (reason in {"round limit reached", "AI budget used up"}
+                          and not session.meta.get("named_blueprint_revision"))
             if (can_finish and self._recovery and self._baseline is not None and not self._vehicle_start_revision
                     and not session.meta.get("set_chassis_width_studs") and not self._validating):
                 self._toolbox.repair_changed_edit(self._baseline, self._loaded_placements)

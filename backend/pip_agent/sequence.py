@@ -38,10 +38,11 @@ class Plan:
     source: str = ""  # a verified hierarchy that must be exported with its instructions
     source_steps: int = 0
     motions: int = 0
+    panels: tuple[Plan, ...] = ()
 
     @property
     def step_count(self) -> int:
-        return self.source_steps or (self.steps[-1] if self.steps else 0)
+        return self.source_steps or (self.steps[-1] if self.steps else 0) + len(self.panels)
 
 
 class NoSequence(ValueError):

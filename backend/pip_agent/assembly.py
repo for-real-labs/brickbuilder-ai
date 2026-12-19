@@ -229,6 +229,12 @@ class AssemblyReview:
             report.errors.append(Issue("sequence", str(exc)))
             return
         except NoSequence as exc:
+            if self._retry_order and not guide and not self._vehicle and not shafts and not route_failure:
+                from .turntable import turntable_plan
+                report.plan = turntable_plan(self._sequence, build, boxes, contacts, fits)
+                if report.plan:
+                    report.notes.append("Build the panels separately, then lower each onto its turntable.")
+                    return
             exc = route_failure or exc
             report.plan = None
             report.unplaced = exc.remaining

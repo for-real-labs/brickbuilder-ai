@@ -1654,3 +1654,39 @@ def test_sequence_feedback_excludes_unplaced_pieces_as_supports(tmp_path, monkey
     assert "2 pieces remain unplaced" in request and "smooth tiles" in request
     assert "#1 above stud" in request and "gap 6 plates" in request
     assert "#2 above stud" not in request
+
+
+def test_pinned_pylon_rebuild_needs_matching_request_and_source():
+    from pip_agent.recipes import PINNED_PYLON, pylon_rebuild
+
+    source = "0 // Yellow mast\n0 // Outer stay\n0 // Horizontal outrigger"
+    request = "Rebuild single stadium pylon with mast and pin braces, 5-12-13 and 6-8-10."
+    assert PINNED_PYLON in recipe_search(request, source, "")[0]
+    assert "pinned_pylon()" in pylon_rebuild(request, source)
+    assert pylon_rebuild(request.replace("5-12-13", "3-4-5"), source) is None
+    assert pylon_rebuild(request, "0 // Stadium seating") is None
+    assert pylon_rebuild("Paint the pylon mast blue", source) is None
+    assert PINNED_PYLON not in recipe_search("Paint the pylon mast blue", source, "")[0]
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_failed_standalone_pylon_rebuild_requires_delivery_review(tmp_path, monkeypatch, approved):
+    from pip_agent import recipes
+
+    source = ('module("Mast")\nplace("3020", 4, 0, 0, 0)\n'
+              'module("Outrigger")\nplace("3024", 4, 0, 1, 0)\n'
+              'module("Outer stay")\nplace("3024", 4, 0, 25, 0)')
+    monkeypatch.setitem(recipes.CATALOG, recipes.PINNED_PYLON, recipes.Recipe(
+        "Pinned pylon", 'def truss():\n    place("3004", 4, 0, 0, 0)', interface="truss()", starter="truss()"))
+    replies = ([reply(tool_use("finish", title="Pylon", summary="Reviewed."))] if approved else [
+        reply({"type": "text", "text": "The outer brace is missing."}),
+        reply(tool_use("patch", edits=[{"old": "missing", "new": "unused"}])),
+    ])
+    client = FakeClient(replies)
+    result = start_build("Rebuild single pylon, mast and stays with 5-12-13 and 6-8-10 pin joints.",
+                         tmp_path / "run", Options(method="lean-v2", pip_recovery=True, verify_edit=True,
+                                                  max_parts=110, max_steps=1, examples=False, jev_key=""),
+                         client=client, workbench=bench(World(tmp_path / "world", assembly=True)), script=source)
+    assert "Review the rendered" in client.requests[0]["system"]
+    assert (result.status == "published") is approved
+    assert bool(result.rejected) is not approved

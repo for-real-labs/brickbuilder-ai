@@ -14,6 +14,7 @@ from ..examples.retrieval import JEV_USD_PER_MILLION_INPUT_TOKENS, JevUnavailabl
 RECIPE_GUIDANCE = ("Before placing parts, check the suggested recipes. If one addresses the construction "
                    "problem, use it to test one complete connection before repeating it.")
 CABLE_SPLICE = "cable splice recipe"
+PINNED_PYLON = "pinned pylon recipe"
 PINNED_HANGER = "pinned hanger recipe"
 DIORAMA_ATTACHMENTS = "attached diorama details recipe"
 DIORAMA_FIGURES = "sculpted diorama figures recipe"
@@ -33,6 +34,26 @@ _FIT = re.compile(r"\b(?:loos\w*|dangl\w*|float\w*|reach\w*|meet\w*|touch\w*|(?:
                   r"rebuild\w*|replac\w*|redesign\w*|fix(?:ing)?|repair\w*|different construction)\b", re.I)
 _PAINT_CLAUSE = re.compile(r"\b(?:paint|repaint|recolou?r)\b.*?(?=\band\b|\bthen\b|[.;!?]|$)", re.I)
 _NEW_BRIDGE = re.compile(r"\b(?:build|create|design|model of)\b.*\bsuspension bridge\b", re.I)
+
+
+def _pylon_request(request: str) -> bool:
+    return bool(re.search(r"\b(?:pylon|eckpylon)\b", request, re.I)
+                and re.search(r"\b(?:mast|pier|facade)\b", request, re.I)
+                and re.search(r"\b(?:stays?|braces?|pins?|hinges?)\b", request, re.I))
+
+
+def pylon_rebuild(request: str, source: str) -> str | None:
+    """Offer a complete replacement only for an explicitly requested standalone truss rebuild."""
+    words = _subject_words(request)
+    if (not _pylon_request(request) or "rebuild" not in words.split()
+            or not re.search(r"\b(?:single|from scratch)\b", words)
+            or not re.search(r"\b5\b.*\b12\b.*\b13\b", words)
+            or not re.search(r"\b6\b.*\b8\b.*\b10\b", words)):
+        return None
+    sections = " ".join(line[5:] for line in source.splitlines() if line.startswith("0 // ")).lower()
+    if "mast" not in sections or "stay" not in sections or "outrigger" not in sections:
+        return None
+    return f"# include: {PINNED_PYLON}\n{CATALOG[PINNED_PYLON].starter}"
 
 
 def _hanger_matches(request: str, source: str) -> bool:
@@ -192,6 +213,8 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
             and re.search(r"\b(?:add|mount|install|attach|place|put|fit|piece|ornament)\b", intent, re.I)
             and "molded skull recipe" in candidates):
         declared.append("molded skull recipe")
+    if PINNED_PYLON in candidates and _pylon_request(intent):
+        declared.append(PINNED_PYLON)
     if _DIORAMA.search(" ".join((request, model_name, *labels))):
         if _DIORAMA_SEATING.search(intent) and DIORAMA_ATTACHMENTS in CATALOG:
             declared.append(DIORAMA_ATTACHMENTS)

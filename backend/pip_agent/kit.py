@@ -15,7 +15,7 @@ import difflib
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from .catalog import PartFinder
@@ -34,6 +34,7 @@ FACINGS = {"front": 0, "left": 90, "back": 180, "right": 270}
 KIND_HEIGHT = {"brick": 3, "plate": 1, "tile": 1}
 Matrix = tuple[float, float, float, float, float, float, float, float, float]
 IDENTITY: Matrix = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+PANEL_HEADER = "0 FILE turntable-model.ldr"
 BUILD_TOGETHER = "0 !BRICKBUILDER BUILD_TOGETHER"  # the instruction viewer's mark for a sub-assembly
 
 
@@ -565,6 +566,16 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
     """
     if plan is not None and getattr(plan, "source", ""):
         return plan.source
+    if plan and getattr(plan, "panels", ()):
+        count = len(plan.order) - sum(len(panel.order) for panel in plan.panels)
+        base = replace(plan, order=plan.order[:count], steps=plan.steps[:count], panels=())
+        root = [PANEL_HEADER, to_ldraw(build, title, base).rstrip()]
+        sections = []
+        for i, panel in enumerate(plan.panels, 1):
+            name = f"Panel-{i}.ldr"
+            root.extend((f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}", "0 STEP"))
+            sections.extend((f"0 FILE {name}", to_ldraw(build, f"Panel {i}", panel).rstrip()))
+        return "\r\n".join([*root, *sections, "0 NOFILE", ""])
     safe_title = " ".join(re.sub(r"[^\w .,'()&+-]", " ", title).split())[:80] or "BrickBuilder model"
     lines = [f"0 {safe_title}", "0 Name: model.ldr", "0 Author: BrickBuilder Pip agent",
              "0 !LDRAW_ORG Unofficial_Model", ""]

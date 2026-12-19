@@ -292,6 +292,11 @@ class SurfaceClearance:
         return np.linalg.norm(points[..., :2], axis=2).max() + SEAM_PRECISION < opening
 
     def separates(self, first, second):
+        # The closed door uses the box's exact origin and frame in helpers.furniture.
+        # Flat LDraw drafts lose the attach() metadata for this nested pair.
+        if ({first.part, second.part} == {"4345b", "4346"} and first.position == second.position
+                and first.matrix == second.matrix):
+            return True
         if {first.part, second.part} == {"56898", "56904"}:
             # Adjacent dual wheels share a spindle. The tyre is 36 LDU wide
             # and the adjacent rim projects into the hollow centre at its lip.
