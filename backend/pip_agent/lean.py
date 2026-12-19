@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from collections import Counter
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
@@ -252,6 +253,12 @@ class LeanAgent:
                        *(block for block in state["brief"] if block.get("type") == "image")]
         else:
             content = list(state["brief"])
+            if session.meta["settings"].get("small_inventory"):
+                system += ("\nPrioritize explicit part roles, recognizable shape and visible expression. "
+                           "Identify only changes possible with the actual stock. Accept clean stylization. "
+                           "Check whether a claimed hinge is actually present.")
+                counts = Counter(part for part, _, _ in placements(session.path(MODEL_FILE)).elements())
+                content.append({"type": "text", "text": "Actual part counts: " + str(dict(counts))})
         content.append({"type": "text", "text": "Generated model for review:"})
         images = [session.path(state["views"][0])]
         if set_car or session.meta["settings"].get("vehicle"):

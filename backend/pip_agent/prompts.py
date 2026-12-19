@@ -141,13 +141,16 @@ def _measured_catalog(finder: PartFinder, shapes: ShapeLibrary, palette_name: st
             f"{finder.color_sheet()}")
 
 
-def lean_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str) -> str:
+def lean_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str, *,
+                       catalog: str | None = None, assistance: str = "") -> str:
     """The lean method's prompt: the same building knowledge, a different way of working."""
     role = SYSTEM[:SYSTEM.index("# How you work")].rstrip()
     knowledge = SYSTEM[SYSTEM.index("# The grid"):SYSTEM.index("# Rules")].rstrip().replace(
         _HEIGHT_MAP, "The catalog marks that side as `low:`, and `look_up` shows a height map of the part.")
+    if assistance:
+        knowledge = knowledge.replace("# What holds together", f"{assistance}\n\n# What holds together")
     return (f"{role}\n\n{LEAN_HOW}\n\n{knowledge}\n\n{LEAN_RULES}\n\n"
-            f"{_measured_catalog(finder, shapes, palette_name, 'look_up')}")
+            f"{catalog or _measured_catalog(finder, shapes, palette_name, 'look_up')}")
 
 
 HELPERS_INTRO = """# Helpers

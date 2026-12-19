@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .ldraw import LDrawLibrary, LDrawError
-from .seats import FRAMES, seat
+from .seats import DOOR_LEAVES, DOUBLE_DOOR, OPEN_LEAVES, FRAMES, seat
 
 
 @dataclass
@@ -83,6 +83,14 @@ class ConnectorReview:
                 pair = tuple(sorted((i, j)))
                 offset = seat(host.part, pane.part)
                 delta = rotation.T @ np.subtract(pane.position, host.position)
+                if (host.part, pane.part) == DOUBLE_DOOR:
+                    if any(np.linalg.norm(delta - shift) < 0.25 and
+                           np.allclose(rotation @ np.reshape(turn, (3, 3)), np.reshape(pane.matrix, (3, 3)))
+                           for shift, turn in DOOR_LEAVES + OPEN_LEAVES):
+                        found.joints.add(pair)
+                    else:
+                        found.rejected[pair] = "the door pivot must match a free hinge on the frame"
+                    continue
                 if host.part == "60596" and offset == HUNG["left"][0]:
                     if any(np.linalg.norm(delta - shift) <= 0.25 and
                            np.allclose(rotation @ np.reshape(turn, (3, 3)), np.reshape(pane.matrix, (3, 3)))
@@ -139,6 +147,10 @@ def stud_sockets(library: LDrawLibrary, part):
         return [(np.array((x, y, -20)), np.array((0, 0, -1))) for x in (-10, 10) for y in (-10, -30)]
     elif part == "4081b":
         grid = [(0, 8, 0)]
+    elif part == "87580":
+        # The jumper shares the 3068b underside. Its single top stud hides
+        # four regular underside positions and the tube accepts a centered stud.
+        grid = [(0, 8, 0)] + [(x, 8, z) for x in (-10, 10) for z in (-10, 10)]
     elif part == "18674":
         grid = [(x, 8, z) for x in (-10, 10) for z in (-10, 10)]
     elif not seats and geometry.triangles.any() and library.description(part).startswith("Tile "):
