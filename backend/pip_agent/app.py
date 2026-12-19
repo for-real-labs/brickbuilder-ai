@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 
 from src.utils.prompt_parts_limit import prompt_parts_limit, tighter_parts_limit
 
+from . import small_inventory
 from .agent import BuildAgent, Event, RunResult
 from .assembly import AssemblyReview
 from .authored_guide import has_routes
@@ -236,6 +237,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     if not prompt.strip():
         raise ValueError("Describe what to build")
     editing = bool(script and script.strip())
+    # Keep explicit caller limits while allowing a small inventory two more repair rounds.
+    step_limit = options.max_steps
     options = options.resolved(options.method, edit=editing)
     if options.pip_routing and (options.pip_routing not in ROUTES or options.model != SOL
                                 or options.method != "lean-v2" or not options.pip_recovery):
@@ -264,7 +267,18 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     settings["ldraw_dir"] = str(bench.library.root)
     supplied_client = client
     client = client or _client(options, options.model, options.effort)
-    if options.method == "lean":
+    small_bin = (options.inventory_csv is not None and not editing and options.pip_recovery
+                 and options.method == "lean-v2" and options.model == SOL and not options.pip_routing
+                 and settings.get("vehicle") not in {"road", "motorcycle"} and not (reference or references)
+                 and small_inventory.fits(bench.palette))
+    if small_bin:
+        system = small_inventory.inventory_system(bench.finder, bench.shapes, bench.library, bench.palette)
+        tools = LEAN_TOOLS
+        rounds = small_inventory.MAX_ROUNDS
+        options = replace(options, budget_usd=min(options.budget_usd, small_inventory.MAX_SPEND),
+                          max_steps=rounds if step_limit is None else min(step_limit, rounds))
+        settings["small_inventory"] = True
+    elif options.method == "lean":
         system, tools = lean_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
     elif options.method == "lean-v2":
         system, tools = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
@@ -404,7 +418,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             "Use the exact section names in the script. Preserve recognizable features and measured mounts. "
             "Render and check the edited result.")})
     elif new_pip and not blueprint:
-        content.append({"type": "text", "text": PIP_NEW_BUILD_DETAIL})
+        content.append({"type": "text", "text": small_inventory.BRIEF if small_bin else PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
     result = agent.run(content)

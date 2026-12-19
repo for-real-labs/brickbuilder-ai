@@ -234,3 +234,17 @@ def test_tooth_plate_connects_at_its_socket_and_cannot_float_one_stud_over():
     assert any(issue.kind == "floating" for issue in bench.checker.check(Build([support, misplaced])).errors)
     assert bench.checker.measured_joint_pairs([support, seated]) == {(0, 1)}
     assert bench.checker.check(Build([support, seated])).ok
+
+
+@pytest.mark.parametrize("offset,connected", [((0, 0), True), ((10, 10), True), ((-10, 10), True),
+                                               ((0, 10), False), ((10, 8), False)])
+def test_2x2_jumper_accepts_standard_and_centered_stud_positions(offset, connected):
+    from pip_agent.app import Workbench
+    from pip_agent.ldraw import default_library_dir
+
+    if not all((default_library_dir() / "parts" / name).is_file() for name in ("87580.dat", "3024.dat")):
+        pytest.skip("Full LDraw parts library required")
+    bench = Workbench.open({"open_palette": True, "assembly_rules": True, "pip_recovery": True})
+    support = at("3024")
+    part = at("87580", (offset[0], -8, offset[1]), QUARTER)
+    assert bool(bench.checker.measured_joint_pairs([support, part])) is connected

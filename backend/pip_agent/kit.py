@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 from .catalog import PartFinder
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import RESERVED_COLORS, Palette, nearest_color
-from .seats import seat
+from .seats import DOOR_LEAVES, DOUBLE_DOOR, OPEN_LEAVES, seat
 from .shape import PLATE, STUD, PartShape, ShapeLibrary
 
 if TYPE_CHECKING:
@@ -407,10 +407,12 @@ class Kit:
             raise KitError("The matrix must be a pure rotation: parts cannot be mirrored, scaled or sheared")
         return self._add(part_id, code, origin, rotation, allow_overlap)
 
-    def inset(self, part, color, host: int, note: str = "") -> int:
+    def inset(self, part, color, host: int, note: str = "", *, opened: bool = False) -> int:
         """Seat a part made to nest in another (glass in its window frame, a door in its frame).
 
         The part takes the host's orientation and the seat the connector data gives for the pair.
+        In a 42205 frame each 80683 leaf uses the next free hinge. Set opened=True to
+        rotate that leaf outward by 90 degrees.
         A pair the data does not know is centered in the host's width and height, because frames
         have equal borders, and keeps its own depth where that lies inside the host. The pair is
         recorded as an intended overlap and a connection.
@@ -420,6 +422,15 @@ class Kit:
         part_id, inner = self._shape(part)
         frame = self.build.placements[host]
         outer = self._shapes.get(frame.part)
+        if (frame.part, part_id) == DOUBLE_DOOR:
+            for offset, turn in (OPEN_LEAVES if opened else DOOR_LEAVES):
+                pivot = tuple(frame.position[r] + sum(frame.matrix[3*r+c] * offset[c] for c in range(3))
+                              for r in range(3))
+                if not any(p.part == part_id and math.dist(p.position, pivot) < 0.25 for p in self.build.placements):
+                    return self.attach(part_id, color, host, offset, turn, note or "door hinge")
+            raise KitError("Both hinges of this door frame are occupied")
+        if opened:
+            raise KitError("opened=True requires an 80683 leaf and a 42205 frame")
         shift = seat(frame.part, part_id)  # the seat the connector data gives, when it has one
         if shift is None:
             shift = [(outer.lo[axis] + outer.hi[axis] - inner.lo[axis] - inner.hi[axis]) / 2 for axis in range(3)]
