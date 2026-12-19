@@ -1690,3 +1690,67 @@ def test_failed_standalone_pylon_rebuild_requires_delivery_review(tmp_path, monk
     assert "Review the rendered" in client.requests[0]["system"]
     assert (result.status == "published") is approved
     assert bool(result.rejected) is not approved
+
+
+def test_small_inventory_presents_each_lot_and_reviews_actual_parts(tmp_path):
+    from pip_agent.pip_routing import SOL
+
+    world = World(tmp_path / "world")
+    inventory = "part_id,color_id,max_quantity\n3001,4,3\n3001,15,1\n3039,71,2\n"
+    workbench = Workbench.open({**world.settings(), "inventory_csv": inventory},
+                               runner=InlineRunner(world), renderer=FakeRenderer())
+    client = FakeClient([
+        reply(tool_use("build", code="place('3001',4,0,0,0)", notes="Red brick.")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", title="Brick", summary="Red brick.")),
+    ])
+    client.model = SOL
+    result = start_build("A red brick", tmp_path / "run",
+                         Options(model=SOL, method="lean-v2", pip_recovery=True, inventory_csv=inventory, jev_key=""),
+                         client=client, workbench=workbench)
+    assert result.status == "published"
+    first, review, _ = client.requests
+    assert "3001 4 Red x3" in first["system"] and "3001 15 White x1" in first["system"]
+    assert "3039 71 Light_Bluish_Grey x2" in first["system"] and "low:" in first["system"]
+    assert "# Helpers" not in first["system"] and "80683" not in first["system"]
+    assert "7 more rounds" in state_text(first)
+    assert "miniature sculpture" in str(first["messages"])
+    assert "Actual part counts: {'3001.dat': 1}" in str(review["messages"])
+
+
+@pytest.mark.parametrize("kind", ["full", "small", "photo", "road"])
+def test_inventory_budget_and_round_scope(tmp_path, monkeypatch, kind):
+    from pip_agent import app
+
+    world = World(tmp_path / "world")
+    inventory = None if kind == "full" else "part_id,color_id,max_quantity\n3001,4,3\n"
+    workbench = Workbench.open({**world.settings(), "inventory_csv": inventory},
+                               runner=InlineRunner(world), renderer=FakeRenderer())
+    captured = []
+    original = app._agent
+
+    def capture(options, *args, **kwargs):
+        captured.append((options.budget_usd, options.max_steps))
+        return original(options, *args, **kwargs)
+
+    monkeypatch.setattr(app, "_agent", capture)
+    photo = None
+    if kind == "photo":
+        photo = tmp_path / "reference.png"
+        Image.new("RGB", (8, 8), "red").save(photo)
+    for index, budget in enumerate((float("inf"), 0.17)):
+        client = FakeClient([reply(stop_reason="refusal")])
+        client.model = app.SOL
+        start_build("A car" if kind == "road" else "A sculpture", tmp_path / str(index),
+                    Options(model=app.SOL, method="lean-v2", pip_recovery=True, inventory_csv=inventory, jev_key="",
+                            budget_usd=budget, max_steps=2), reference=photo,
+                    client=client, workbench=workbench)
+    assert captured == [(0.30 if kind == "small" else float("inf"), 2), (0.17, 2)]
+
+
+def test_small_inventory_limit_counts_colors_separately():
+    from pip_agent.small_inventory import MAX_LOTS, fits
+
+    for count in (MAX_LOTS, MAX_LOTS + 1):
+        palette = SimpleNamespace(part_ids=lambda: ["single"], colors_for=lambda part: list(range(count)))
+        assert fits(palette) == (count == MAX_LOTS)

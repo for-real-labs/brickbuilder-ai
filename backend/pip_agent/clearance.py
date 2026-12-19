@@ -220,6 +220,9 @@ class SurfaceClearance:
         normal = other.T @ np.asarray(axis, dtype=float)
         normal /= np.linalg.norm(normal)
         bases = (matching[:, :3] @ turn.T + np.subtract(stud.position, receiver.position)) @ other
+        if receiver.part == "87580" and self._connectors is not None:
+            return any(normal @ inward > 0.99999 and (np.linalg.norm(bases - base, axis=1) < SEAM_PRECISION).any()
+                       for base, inward in self._sockets(receiver.part))
         socket = self._single_socket(receiver.part) if self._connectors is not None else None
         if socket is not None:
             base, inward = socket

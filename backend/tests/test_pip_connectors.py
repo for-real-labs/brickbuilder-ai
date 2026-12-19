@@ -281,3 +281,45 @@ def test_repair_seats_rotate_axes_and_translate_only_positions():
     mounted = connectors.seat_description(shock.part, placement=shock)
     assert "model LDU" in mounted
     assert "at (10.0, 100.0, 140.0), axis (1.0, 0.0, 0.0)" in mounted
+
+
+@real_parts
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_double_door_occupies_opposite_hinges(bench, review, rotation):
+    from pip_agent.kit import Kit, KitError
+
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    frame = kit.place("42205", 15, 2, 0, 3, rot=rotation)
+    left = kit.inset("80683", 70, frame)
+    right = kit.inset("80683", 308, frame)
+    parts = kit.build.placements
+    assert review.review(parts).joints == {(frame, left), (frame, right)}
+    local = np.reshape(parts[frame].matrix, (3, 3)).T
+    for index, sign in ((left, -1), (right, 1)):
+        assert np.allclose(local @ np.subtract(parts[index].position, parts[frame].position), (sign * 52, 0, 5))
+        assert np.allclose(local @ np.reshape(parts[index].matrix, (3, 3))[:, 0], (-sign, 0, 0))
+    from pip_agent.app import Workbench
+    pip = Workbench.open({"assembly_rules": True, "pip_recovery": True, "open_palette": True})
+    assert pip.checker.check(kit.build).ok
+    with pytest.raises(KitError, match="occupied"):
+        kit.inset("80683", 70, frame)
+    wrong = replace(parts[right], matrix=parts[left].matrix)
+    assert not review.review([parts[frame], wrong]).joints
+    assert not review.review([parts[frame], replace(parts[left], position=parts[frame].position)]).joints
+
+
+@real_parts
+def test_horizontal_double_door_supports_two_open_panels(bench, review):
+    from pip_agent.app import Workbench
+    from pip_agent.kit import Kit, KitError
+
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    kit.place("22885", 19, 1, 0, 0, rot=180)
+    frame = kit.place_ldu("42205", 15, (40, -30, 164), (-1, 0, 0, 0, 0, -1, 0, -1, 0))
+    leaves = [kit.inset("80683", 308, frame, opened=True) for _ in range(2)]
+    assert review.review(kit.build.placements).joints == {(frame, leaf) for leaf in leaves}
+    assert {kit.build.placements[leaf].position for leaf in leaves} == {(-12, -35, 164), (92, -35, 164)}
+    pip = Workbench.open({"assembly_rules": True, "pip_recovery": True, "open_palette": True})
+    assert pip.checker.check(kit.build).ok
+    with pytest.raises(KitError, match="opened"):
+        kit.inset("60601", 15, frame, opened=True)
