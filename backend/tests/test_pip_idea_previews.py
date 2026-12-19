@@ -80,3 +80,14 @@ def test_partial_set_is_not_sold_and_order_is_preserved(monkeypatch):
         asyncio.run(sets.generate_set(request(credits=10, parts_inventory=STOCK)))
     results = asyncio.run(sets.generate_set(request()))
     assert [i['prompt'][-1] for i in results] == ['0', '1', '2']
+
+
+def test_closes_visual_gaps_without_spending_extra_parts_or_splitting_groups():
+    from pip_agent.kit import Build, IDENTITY, Placement
+
+    build = Build([Placement('3005', 4, (x, 0, 0), IDENTITY) for x in (0, 20, 40, 100, 120)])
+    shapes = Mock()
+    shapes.get.return_value.boxes = [(-10, 0, -10, 10, 24, 10)]
+    previews.close_gaps(build, shapes)
+    assert [p.position[0] for p in build.placements] == [0, 20, 40, 60, 80]
+    assert all(p.color == 4 and p.matrix == IDENTITY for p in build.placements)

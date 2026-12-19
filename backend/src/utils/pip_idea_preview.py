@@ -5,6 +5,7 @@ import base64
 import json
 import os
 from collections import Counter, defaultdict
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -128,12 +129,55 @@ def _block_model(kit: Kit, lines: list[str]):
             kit.place_ldu('3941', 0, (sign*(x*20+12), -y*24, z*20), (0,-sign,0,sign,0,0,0,0,1))
 
 
+def close_gaps(build: Build, shapes: ShapeLibrary) -> None:
+    """Bring disconnected groups together in a concept. This does not validate physical joints."""
+    boxes = []
+    for part in build.placements:
+        shape = shapes.get(part.part)
+        # Keep measured slope and curve profiles but cap the work for intricate molds.
+        local = (np.array(shape.boxes).reshape(-1, 2, 3) if len(shape.boxes) <= 64
+                 else np.array([[shape.lo, shape.hi]]))
+        world = local @ np.reshape(part.matrix, (3, 3)).T + part.position
+        boxes.append(np.sort(world, axis=1))
+
+    def separation(i, j):
+        a, b = boxes[i], boxes[j]
+        delta = np.maximum(a[:, None, 0] - b[None, :, 1], 0) - np.maximum(b[None, :, 0] - a[:, None, 1], 0)
+        distance = np.sum(delta ** 2, axis=2)
+        pos = np.unravel_index(np.argmin(distance), distance.shape)
+        return distance[pos], delta[pos]
+
+    # Merge touching pieces first. Translate the smaller group as a whole to preserve its silhouette.
+    groups = [[i] for i in range(len(boxes))]
+    pairs = {(i, j): separation(i, j) for i in range(len(boxes)) for j in range(i)}
+    while pairs:
+        i, j = min(pairs, key=lambda pair: pairs[pair][0])
+        distance, offset = pairs[i, j]
+        left, right = groups[i], groups[j]
+        if len(left) < len(right):
+            left, right, offset = right, left, -offset
+        if distance > 1:
+            for k in right:
+                p = build.placements[k]
+                build.placements[k] = replace(p, position=tuple(np.round(p.position + offset, 4)))
+                boxes[k] += offset
+        left.extend(right)
+        for k in right:
+            groups[k] = left
+        for a, b in list(pairs):
+            if groups[a] is groups[b]:
+                del pairs[a, b]
+            elif distance > 1 and (a in right or b in right):
+                pairs[a, b] = separation(a, b)
+
+
 def sketch(text: str, inventory: PartsInventory | None, library: LDrawLibrary, shapes: ShapeLibrary) -> Build:
     palette = SketchPalette(library)
     kit = Kit(library, shapes, palette, PartFinder(library, palette), max_placements=_MAX_PARTS)
     lines = text.strip().splitlines()[:48]
     if inventory:
         _stock_model(kit, inventory, lines)
+        close_gaps(kit.build, shapes)
     else:
         _block_model(kit, lines)
     if not kit.build.placements:
