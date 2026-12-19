@@ -549,15 +549,15 @@ it('labels the postcard price and updates the summary and payment when the selec
   const postcard = container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!;
   const summary = container.querySelector('[aria-label="Order summary"]')!;
   const summaryTotal = summary.querySelector('.checkout-total dd')!;
-  expect(postcard.labels?.[0].textContent).toContain('+ $3.99');
+  expect(postcard.labels?.[0].textContent).toContain('+ $4.99');
   expect(postcard.checked).toBe(false);
   expect(summaryTotal.textContent).toBe('USD$50.00');
   act(() => { postcard.click(); Object.entries(details).forEach(([name, value]) => fill(name, value)); });
-  expect(summary.textContent).toContain('Instructions postcard$3.99');
-  expect(summaryTotal.textContent).toBe('USD$53.99');
+  expect(summary.textContent).toContain('Instructions postcard$4.99');
+  expect(summaryTotal.textContent).toBe('USD$54.99');
   await submitContact();
-  expect(create).toHaveBeenCalledWith(expect.objectContaining({ shipInstructionsPostcard: true, priceCents: 5399, petId: 'clik' }), 'auth-token');
-  expect(container.querySelector('#checkout-step-2 button[type="submit"]')?.textContent).toBe('Pay $53.99');
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ shipInstructionsPostcard: true, priceCents: 5499, petId: 'clik' }), 'auth-token');
+  expect(container.querySelector('#checkout-step-2 button[type="submit"]')?.textContent).toBe('Pay $54.99');
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to contact and delivery"]')!.click());
   expect(container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!.checked).toBe(true);
   act(() => container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!.click());
@@ -574,7 +574,7 @@ it('uses the restored generation’s name and render in the postcard rather than
     generation_id: 'g', name: 'Garden Cottage', status: 'completed', preview_image_url: 'https://example.com/cottage.png', ldr_content: '0 Cottage',
   } as never);
   await renderOrder({ generation_id: 'g', priceData: quote, name: 'Outdated model', screenshots: { angle1: 'https://example.com/outdated.png' } });
-  expect(container.querySelector('.checkout-postcard-nature')).not.toBeNull();
+  expect(container.querySelector('.checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('.checkout-postcard h3')?.textContent).toBe('Garden Cottage');
   expect(container.querySelector('.checkout-postcard img')?.getAttribute('src')).toBe('https://example.com/cottage.png');
 });

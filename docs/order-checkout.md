@@ -106,8 +106,7 @@ QR code linking to `https://brickbuilder.ai/instructions?id=<generation id>`.
 When model data is available, the popup’s image area uses a transparent 3D viewer.
 The model stays at the default print angle, and the viewer mounts only while the popup is open.
 
-The card is a 6 × 4 inch landscape example preview with a consistent 3:2 aspect
-ratio on desktop and mobile. Fulfillment records the size as `6x4in`. If its model image is unavailable, the preview
+The landscape A6 preview uses the 1748 × 1240 print ratio on desktop and mobile. Fulfillment records the size as `6x4in`. If its model image is unavailable, the preview
 shows that state rather than substituting another model.
 
 The choice is sent as the boolean `shipInstructionsPostcard` in checkout creation.
@@ -115,7 +114,7 @@ Stripe metadata carries it through payment to the webhook, which saves
 `instructions_postcard` and, when selected, `instructions_url` in the order’s
 `shipping_info`. The owner notification itemizes the paid postcard.
 Requests without a selection default to no postcard. Selecting it
-adds a $3.99 USD line item once per order. Selection and preview analytics omit names,
+adds a $4.99 USD line item once per order. Selection and preview analytics omit names,
 contact details, and model images.
 
 Postcard checks: `npm --prefix frontend test` and
@@ -202,12 +201,12 @@ After applying migration `20261130020000_mypostcard_orders.sql`, set the Railway
 `MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`
 and `MYPOSTCARD_LINK_SECRET` (a stable random secret of at least 32 bytes).
 Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option. The webhook verifies the selection and a positive post-discount amount on the Stripe postcard line item.
-Live submissions use campaign 382 on BrickBuilder’s prepaid B2B account. The initial top-up covered 100 standard A6 postcards. MyPostcard accounts for the credit when it processes the API order. Sandbox submissions use campaign 377. If the supplier rejects a purchase, reconcile it against the B2B account before retrying. Retail checkout uses a separate balance. Keep the link secret stable across deployments.
+The worker requests an envelope with MyPostcard option `t6Ja0` on each submission. Live submissions use campaign 382 on BrickBuilder’s prepaid B2B account. The initial top-up covered 100 standard A6 postcards. MyPostcard accounts for the credit when it processes the API order. Sandbox submissions use campaign 377. If the supplier rejects a purchase, reconcile it against the B2B account before retrying. Retail checkout uses a separate balance. Keep the link secret stable across deployments.
 Existing orders stay on their original fulfillment workflow.
 
 The worker opens the paid order’s preview in headless Chromium, downloads its normal front export and decodes
 the QR before sending the print file and delivery address. MyPostcard’s standard A6 image is 1748 × 1240 pixels.
-The worker fits the full 6 × 4 artwork inside it. The job ID and fixed $4 postcard cost are recorded on confirmation.
+The frontend renders at that size so the worker sends it without resizing or padding. The job ID and fixed $4 postcard cost are recorded on confirmation.
 Parts fulfillment is tracked separately.
 
 Check `orders.postcard_status` before fulfilling the kit. A null status uses manual postcard handling.

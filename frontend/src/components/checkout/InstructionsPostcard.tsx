@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrickBuilderWordmark } from '../BrickBuilderWordmark';
 import { Download, Info, Package, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import posthog from 'posthog-js';
@@ -6,16 +7,8 @@ import { ThreeLDRViewer, type ExportCaptureApi } from '../ThreeLDRViewer';
 import { useBilling } from '../../contexts/BillingContext';
 import { PipAgentApiService } from '../../services/pipAgentApi';
 import { getInstructionKey, instructionsUrl as getInstructionsUrl } from '../../utils/instructionLinks';
-import { renderPostcardFront } from '../../utils/postcardFront';
+import { POSTCARD_PIP, renderPostcardFront } from '../../utils/postcardFront';
 import { formatOrderPrice, INSTRUCTIONS_POSTCARD_CENTS } from '../../utils/orderCheckout';
-
-export function getPostcardTheme(name: string) {
-  if (/\b(space|galaxy|cosmic|star|rocket|planet|moon)\b/i.test(name)) return 'space';
-  if (/\b(ocean|sea|beach|water|boat|ship|island|coral)\b/i.test(name)) return 'ocean';
-  if (/\b(forest|garden|tree|flower|plant|mountain|cottage|nature)\b/i.test(name)) return 'nature';
-  if (/\b(city|skyline|building|tower|street|house|castle)\b/i.test(name)) return 'architecture';
-  return 'studio';
-}
 
 function InstructionsQrCode({ url }: { url: string }) {
   const { size, path } = React.useMemo(() => {
@@ -29,7 +22,6 @@ function InstructionsQrCode({ url }: { url: string }) {
     return { size: modules.size + 8, path: cells.join('') };
   }, [url]);
   return <svg role="img" aria-label="QR code linking to this model’s instructions" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
-    <rect width={size} height={size} fill="#fff" />
     <path d={path} fill="#17202a" />
   </svg>;
 }
@@ -85,7 +77,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
       const color = (name: string) => style.getPropertyValue(`--postcard-${name}`).trim();
       const front = await renderPostcardFront(modelPng, modelName, instructionsUrl, {
         paper: color('paper'), ink: color('ink'),
-        art: [color('art-start'), color('art-middle'), color('art-end')],
+        art: color('art'),
       });
       const url = URL.createObjectURL(front);
       const link = document.createElement('a');
@@ -120,10 +112,10 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
       }}>
       <div className="checkout-postcard-dialog-content">
         <button type="button" className="checkout-postcard-close" aria-label="Close postcard preview" onClick={close}><X size={20} aria-hidden="true" /></button>
-        <p id={descriptionId} className="checkout-postcard-description">Select this option to ship a post card with a QR code link to the instructions.</p>
+        <p id={descriptionId} className="checkout-postcard-description">Your postcard arrives in an envelope. Scan the QR code to open your building instructions.</p>
         {featureAccess !== 'allowed' && <p className="checkout-postcard-access">Instructions are included with your kit. After purchase, open the link in your confirmation email or scan your postcard.</p>}
-        <figure className="checkout-postcard-example" aria-label="7 by 5 inch instructions postcard with bleed (7.12 by 5.12 inches)">
-          <div ref={card} className={`checkout-postcard checkout-postcard-${getPostcardTheme(modelName)}`}>
+        <figure className="checkout-postcard-example" aria-label="A6 instructions postcard">
+          <div ref={card} className="checkout-postcard">
             <div className="checkout-postcard-art">
               <div className="checkout-postcard-model">
                 {open && viewerVisible && modelContent ? <ThreeLDRViewer modelContent={modelContent} modelName={modelName} presentation="model" autoRotate={false} showModelControls={false} showBaseplate={false}
@@ -131,6 +123,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
                   : image ? <img src={image} alt={`${modelName} model on the example postcard`} onError={() => setFailedImage(image)} />
                   : <div className="checkout-postcard-placeholder"><Package size={38} aria-hidden="true" /><span>Model preview unavailable</span></div>}
               </div>
+              <BrickBuilderWordmark className="checkout-postcard-wordmark" />
             </div>
             <div className="checkout-postcard-details">
               <h3 title={modelName}>{modelName}</h3>
@@ -139,7 +132,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
                 posthog.capture('order_instructions_postcard_link_clicked', { generation_id: generationId });
               }}><InstructionsQrCode url={instructionsUrl} /></a>
               <span className="checkout-postcard-scan">Scan to start building</span>
-              <span className="checkout-postcard-site">brickbuilder.ai</span>
+              <img className="checkout-postcard-pip" src={POSTCARD_PIP} alt="" />
             </div>
           </div>
         </figure>

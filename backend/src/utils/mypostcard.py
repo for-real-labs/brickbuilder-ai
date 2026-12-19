@@ -62,9 +62,12 @@ def recipient(shipping):
 
 def print_photo(path, expected_link):
     with Image.open(path) as source:
-        if source.format != 'PNG' or source.size != (1800, 1200):
+        if source.format != 'PNG' or source.size not in ((1748, 1240), (1800, 1200)):
             raise ValueError('Unexpected postcard export')
-        photo = ImageOps.pad(source.convert('RGB'), (1748, 1240), color='white')
+        photo = source.convert('RGB')
+        # Older frontend deployments export a wider canvas with spare side margins.
+        if photo.size == (1800, 1200):
+            photo = ImageOps.fit(photo, (1748, 1240), method=Image.Resampling.LANCZOS)
     qr = zxingcpp.read_barcode(photo, formats=zxingcpp.BarcodeFormat.QRCode)
     if not qr or qr.text != expected_link:
         raise ValueError('Postcard instruction QR mismatch')
@@ -106,7 +109,7 @@ async def place_order(http, token, photo, destination):
     response = await http.post(API + 'place_order', data={
         'api_key': os.environ['MYPOSTCARD_API_KEY'], 'auth_token': token,
         'campaign_id': PREPAID_CAMPAIGN if owner_alerts.production() else SANDBOX_CAMPAIGN,
-        'product_code': 'J9GCU',
+        'product_code': 'J9GCU', 'job_option': 't6Ja0',
         'image_type': 'png', 'lang': 'en', 'email': 'jake@brickbuilder.ai', 'notification': '1',
         'job_data': json.dumps({'job_details': {'text': MESSAGE, 'textColor': 'black',
                                                 'framecolor': 'clearframe'}, 'recipients': [destination]}),

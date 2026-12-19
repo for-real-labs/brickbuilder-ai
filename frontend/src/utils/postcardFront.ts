@@ -1,10 +1,11 @@
 import QRCode from 'qrcode';
 
-const WIDTH = 1800;
-const HEIGHT = 1200;
-const ART_WIDTH = 980;
+export const POSTCARD_PIP = '/pets/pip-postcard-v1.webp';
+const WIDTH = 1748;
+const HEIGHT = 1240;
+const ART_WIDTH = 950;
 
-type PostcardPalette = { paper: string; ink: string; art: [string, string, string] };
+type PostcardPalette = { paper: string; ink: string; art: string };
 
 export function postcardModelBounds(pixels: ImageData) {
   const { data, width, height } = pixels;
@@ -25,10 +26,33 @@ export function postcardModelBounds(pixels: ImageData) {
   return { left, top, width: right - left + 1, height: bottom - top + 1 };
 }
 
+export function postcardTitleLayout(ctx: Pick<CanvasRenderingContext2D, 'font' | 'measureText'>, title: string) {
+  const words = title.trim().split(/\s+/);
+  let lines: string[] = [];
+  let titleSize = 95;
+  for (; titleSize > 30; titleSize--) {
+    ctx.font = `700 ${titleSize}px Arial, sans-serif`;
+    lines = [''];
+    for (const word of words) {
+      const last = lines.length - 1;
+      const next = lines[last] ? `${lines[last]} ${word}` : word;
+      if (lines[last] && ctx.measureText(next).width > 680) lines.push(word);
+      else lines[last] = next;
+    }
+    if (lines.length * titleSize <= 252 && lines.every(line => ctx.measureText(line).width <= 680)) break;
+  }
+  titleSize = Math.min(titleSize, 252 / lines.length);
+  ctx.font = `700 ${titleSize}px Arial, sans-serif`;
+  const spacing = Math.min(titleSize * 1.08, 270 / lines.length);
+  return { lines, spacing, titleSize };
+}
+
 export async function renderPostcardFront(modelPng: string, title: string, instructionsUrl: string, palette: PostcardPalette): Promise<Blob> {
   const model = new Image();
   model.src = modelPng;
-  await model.decode();
+  const pip = new Image();
+  pip.src = POSTCARD_PIP;
+  await Promise.all([model.decode(), pip.decode()]);
 
   const source = document.createElement('canvas');
   source.width = model.naturalWidth;
@@ -47,48 +71,53 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
 
   ctx.fillStyle = palette.paper;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const gradient = ctx.createLinearGradient(0, 0, ART_WIDTH, HEIGHT);
-  const [start, middle, end] = palette.art;
-  gradient.addColorStop(0, start);
-  gradient.addColorStop(0.5, middle);
-  gradient.addColorStop(1, end);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, ART_WIDTH, HEIGHT);
+  ctx.fillStyle = palette.art;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, ART_WIDTH, HEIGHT, [0, 96, 96, 0]);
+  ctx.fill();
 
-  const scale = Math.min(790 / bounds.width, 900 / bounds.height);
+  const scale = Math.min(818 / bounds.width, 960 / bounds.height);
   const width = bounds.width * scale;
   const height = bounds.height * scale;
   ctx.save();
-  ctx.shadowColor = '#25202b55';
-  ctx.shadowBlur = 32;
+  ctx.shadowColor = '#0f172a38';
+  ctx.shadowBlur = 44;
   ctx.shadowOffsetY = 22;
   ctx.drawImage(model, bounds.left, bounds.top, bounds.width, bounds.height,
-    (ART_WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
+    (ART_WIDTH - width) / 2, (HEIGHT - height) / 2 - 38, width, height);
   ctx.restore();
 
   const center = (ART_WIDTH + WIDTH) / 2;
   ctx.fillStyle = palette.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const normalizedTitle = title.trim().replace(/\s+/g, ' ');
-  const lines = normalizedTitle.length > 22
-    ? normalizedTitle.match(/.{1,25}(?:\s|$)|.{1,25}/gu)?.map(line => line.trim()) ?? []
-    : [normalizedTitle];
-  const titleSize = Math.min(76, 204 / Math.max(1, lines.length));
-  ctx.font = `${titleSize}px Georgia, serif`;
-  lines.forEach((line, index) => ctx.fillText(line, center, 249 + (index - (lines.length - 1) / 2) * titleSize, 650));
+  ctx.letterSpacing = '-0.04em';
+  const { lines, spacing } = postcardTitleLayout(ctx, title);
+  lines.forEach((line, index) => ctx.fillText(line, center, 224 + (index - (lines.length - 1) / 2) * spacing, 680));
 
   const qr = await QRCode.toCanvas(instructionsUrl, {
     errorCorrectionLevel: 'M',
     width: 428,
     margin: 4,
-    color: { dark: '#17202a', light: '#ffffff' },
+    color: { dark: '#17202a', light: palette.paper },
   });
-  ctx.drawImage(qr, Math.round(center - qr.width / 2), 378);
-  ctx.font = '600 36px Arial, sans-serif';
-  ctx.fillText('Scan to start building', center, 878);
-  ctx.font = '29px Arial, sans-serif';
-  ctx.fillText('brickbuilder.ai', center, 970);
+  ctx.drawImage(qr, Math.round(center - qr.width / 2), 388);
+  ctx.letterSpacing = '-1.35px';
+  ctx.font = '700 54px Arial, sans-serif';
+  ctx.fillText('Scan to start building', center, 856);
+
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(pip, center - 124, HEIGHT - 310, 248, 248);
+
+  ctx.font = '800 46px Arial, sans-serif';
+  ctx.letterSpacing = '-1.75px';
+  ctx.textAlign = 'left';
+  let left = 72;
+  for (const part of ['BRICK', 'BUILDER', ' AI']) {
+    ctx.fillStyle = part === 'BUILDER' ? palette.ink : '#ff4b4b';
+    ctx.fillText(part, left, HEIGHT - 94);
+    left += ctx.measureText(part).width;
+  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not save the postcard artwork.')), 'image/png');

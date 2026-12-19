@@ -12,16 +12,20 @@ from PIL import Image
 from src.utils import mypostcard as cards
 
 
-def test_artwork_keeps_complete_front_and_checks_printed_link(tmp_path):
+@pytest.mark.parametrize('size', [(1748, 1240), (1800, 1200)])
+def test_artwork_fills_front_and_checks_printed_link(tmp_path, size):
     url = 'https://brickbuilder.ai/?id=fixture&exact=1&instructions=1#access=fixture'
-    source = Image.new('RGB', (1800, 1200), 'navy')
+    source = Image.new('RGB', size, 'navy')
     qr = zxingcpp.create_barcode(url, zxingcpp.BarcodeFormat.QRCode)
     source.paste(Image.fromarray(zxingcpp.write_barcode_to_image(qr, scale=10)), (1050, 370))
     path = tmp_path / 'front.png'
     source.save(path)
     photo = Image.open(io.BytesIO(cards.print_photo(path, url)))
     assert photo.size == (1748, 1240)
-    assert photo.getpixel((0, 0)) == (255, 255, 255)
+    if size == photo.size:
+        assert photo.tobytes() == source.tobytes()
+    for corner in ((0, 0), (1747, 0), (0, 1239), (1747, 1239)):
+        assert photo.getpixel(corner) == (0, 0, 128)
     assert photo.getpixel((0, 620)) == (0, 0, 128)
     assert photo.getpixel((1747, 620)) == (0, 0, 128)
     with pytest.raises(ValueError, match='QR mismatch'):
@@ -52,6 +56,7 @@ def test_print_api_request(monkeypatch, status, job_id, environment, mode, campa
     assert http.post.call_args.args == ('https://www.mypostcard.com/api/v1/place_order',)
     assert fields['data']['campaign_id'] == campaign
     assert fields['data']['product_code'] == 'J9GCU'
+    assert fields['data']['job_option'] == 't6Ja0'
     assert fields['files']['photo'][1] == b'photo'
 
 
