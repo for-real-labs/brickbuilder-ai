@@ -123,6 +123,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
                   : image ? <img src={image} alt={`${modelName} model on the example postcard`} onError={() => setFailedImage(image)} />
                   : <div className="checkout-postcard-placeholder"><Package size={38} aria-hidden="true" /><span>Model preview unavailable</span></div>}
               </div>
+              <BrickBuilderWordmark className="checkout-postcard-wordmark" />
             </div>
             <div className="checkout-postcard-details">
               <h3 title={modelName}>{modelName}</h3>
@@ -132,7 +133,6 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
               }}><InstructionsQrCode url={instructionsUrl} /></a>
               <span className="checkout-postcard-scan">Scan to start building</span>
               <img className="checkout-postcard-pip" src={POSTCARD_PIP} alt="" />
-              <BrickBuilderWordmark className="checkout-postcard-wordmark" />
             </div>
           </div>
         </figure>

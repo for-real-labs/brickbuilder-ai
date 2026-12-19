@@ -84,7 +84,7 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
   ctx.shadowBlur = 44;
   ctx.shadowOffsetY = 22;
   ctx.drawImage(model, bounds.left, bounds.top, bounds.width, bounds.height,
-    (ART_WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
+    (ART_WIDTH - width) / 2, (HEIGHT - height) / 2 - 38, width, height);
   ctx.restore();
 
   const center = (ART_WIDTH + WIDTH) / 2;
@@ -104,19 +104,19 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
   ctx.drawImage(qr, Math.round(center - qr.width / 2), 388);
   ctx.letterSpacing = '-1.35px';
   ctx.font = '700 54px Arial, sans-serif';
-  ctx.fillText('Scan to start building', center, 928);
+  ctx.fillText('Scan to start building', center, 856);
 
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(pip, ART_WIDTH + 26, HEIGHT - 276, 248, 248);
+  ctx.drawImage(pip, center - 124, HEIGHT - 310, 248, 248);
 
   ctx.font = '800 46px Arial, sans-serif';
   ctx.letterSpacing = '-1.75px';
-  ctx.textAlign = 'right';
-  let right = WIDTH - 72;
-  for (const part of [' AI', 'BUILDER', 'BRICK']) {
+  ctx.textAlign = 'left';
+  let left = 72;
+  for (const part of ['BRICK', 'BUILDER', ' AI']) {
     ctx.fillStyle = part === 'BUILDER' ? palette.ink : '#ff4b4b';
-    ctx.fillText(part, right, HEIGHT - 94);
-    right -= ctx.measureText(part).width;
+    ctx.fillText(part, left, HEIGHT - 94);
+    left += ctx.measureText(part).width;
   }
 
   return new Promise((resolve, reject) => {

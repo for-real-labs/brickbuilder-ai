@@ -51,8 +51,8 @@ it('opens a branded postcard with its actual image and requested explanation', (
   render(); open();
   expect(container.querySelector('dialog')!.open).toBe(true);
   expect(container.textContent).toContain('Your postcard arrives in an envelope. Scan the QR code to open your building instructions.');
-  expect(container.querySelector('.checkout-postcard-pip')?.getAttribute('src')).toBe('/pets/pip-postcard-v1.webp');
-  expect(container.querySelector('.checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
+  expect(container.querySelector('.checkout-postcard-scan + .checkout-postcard-pip')?.getAttribute('src')).toBe('/pets/pip-postcard-v1.webp');
+  expect(container.querySelector('.checkout-postcard-art > .checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('h3')?.textContent).toBe('Galaxy Explorer');
   expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')?.getAttribute('src')).toBe(props.modelImage);
   expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')?.alt).toContain('Galaxy Explorer');
