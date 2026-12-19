@@ -155,9 +155,13 @@ class LeanAgent:
                              "the fixed anchors, tested fit, measured result and remaining copies or failed joint. "
                              "For a simple edit, change it directly.")
             built = session.meta.get("built") or {}
-            if not self._showed_first_change and built.get("parts"):
-                delta = EditDelta.compare(self._loaded_placements, placements(session.path(MODEL_FILE)))
-                if delta.geometry_changed():
+            if built.get("parts") and (not self._showed_first_change or built.get("ok")):
+                candidate = placements(session.path(MODEL_FILE))
+                delta = EditDelta.compare(self._loaded_placements, candidate)
+                if number > 1 and built.get("ok") and candidate in (self._baseline, self._loaded_placements):
+                    lines.append("The edited build matches the starting model. Change the requested feature "
+                                 "with build or patch before finishing. Check that the edited code runs.")
+                if not self._showed_first_change and delta.geometry_changed():
                     self._showed_first_change = True
                     try:
                         comparison = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds(),
@@ -605,7 +609,11 @@ class LeanAgent:
             # A later styling pass may fail. Rebuild the last checked body and run the normal finish checks.
             self._rebuild(checked_car_script, self._views({}))
         if self._baseline is not None or (self._routing and self._routing.escalated):
-            if reason in {"round limit reached", "AI budget used up"} and (session.meta.get("built") or {}).get("ok"):
+            can_finish = reason in {"round limit reached", "AI budget used up"}
+            if (can_finish and self._recovery and self._baseline is not None and not self._vehicle_start_revision
+                    and not session.meta.get("set_chassis_width_studs") and not self._validating):
+                self._toolbox.repair_changed_edit(self._baseline, self._loaded_placements)
+            if can_finish and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
                                              "summary": "The model passed the build checks."}, automatic_finish=True)
                 if final.finished:

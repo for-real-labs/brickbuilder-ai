@@ -1569,3 +1569,53 @@ def test_pip_publishes_tipping_risk_without_blocking_delivery(tmp_path, braced):
     report = json.loads((published / "report.json").read_text())
     assert report["ok"] and report["gravity"]["simulated_seconds"] == 5
     assert ("0 !BRICKBUILDER TIPPING_RISK" in (published / "model.ldr").read_text()) == (not braced)
+
+
+@pytest.mark.parametrize("height, expected", [(2, "published"), (99, "failed")])
+def test_pip_rechecks_changed_edit_after_last_round_without_moving_source(tmp_path, height, expected):
+    from pip_agent.edit_review import placements
+    from pip_agent.kit import to_ldraw
+    from src.utils.pip_source_model import read_source_build
+
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    source = 'place("3020", 0, 0, 0, 0)'
+    script = source + f'\nplace("3024", 4, 1, {height}, 0)'
+    client = FakeClient([reply(tool_use("build", code=script))])
+    directory = tmp_path / "run"
+    result = start_build("Add a red plate", directory,
+                         Options(method="lean-v2", max_steps=1, verify_edit=True, pip_recovery=True,
+                                 examples=False, jev_key=""), client=client, workbench=bench, script=source)
+    assert len(client.requests) == 1
+    assert result.status == expected
+    if expected == "failed":
+        assert result.rejected and not result.published
+        return
+    output = directory / result.published["path"]
+    assert placements(directory / "edit-source.ldr") < placements(output / "model.ldr")
+    actual = read_source_build((output / "model.ldr").read_text(), 10)
+    replay = bench.runner.run((output / "build.py").read_text()).build
+    assert to_ldraw(actual) == to_ldraw(replay)
+    assert bench.checker.check(actual).plan and len(actual.placements) == 2
+
+
+def test_unchanged_edit_gets_feedback_before_finish(tmp_path):
+    same = reply(tool_use("build", code="# renamed only\n" + CABIN))
+    changed = reply(tool_use("build", code=CABIN.replace("Sand_Blue", "Red")))
+    result, client = run_edit(tmp_path, "Make the walls red", [same, changed], 2)
+    assert "matches the starting model" in state_text(client.requests[1])
+    assert result.status == "published"
+
+
+def test_pip_rejects_automatic_edit_repair_that_moves_a_retained_piece(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    workbench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    source = 'place("3024", 4, 1, 2, 0)'
+    # Same repairable gap as above, but this time the loose piece belongs to the source.
+    script = 'place("3020", 0, 0, 0, 0)\n' + source
+    client = FakeClient([reply(tool_use("build", code=script))])
+    result = start_build("Add a base", tmp_path / "run",
+                         Options(method="lean-v2", max_steps=1, verify_edit=True, pip_recovery=True,
+                                 examples=False, jev_key=""), client=client, workbench=workbench, script=source)
+    assert result.status == "failed" and not result.published
+    assert Session.load(tmp_path / "run").script == script

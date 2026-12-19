@@ -17,6 +17,7 @@ from .connectors import ConnectorLibrary
 from .detail_seating import draft_script
 from .detail_support import support_hints
 from .draft_repair import DraftRepair
+from .edit_review import placement_counts, placements
 from .gravity import check_publication
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
@@ -663,6 +664,18 @@ class Toolbox:
                 or settings.get("verify_edit") or settings.get("validate_draft") or self._build is None
                 or self._report is None or self._session.meta.get("clean_revision")):
             return
+        self._repair_current_build()
+
+    def repair_changed_edit(self, baseline: Counter, loaded: Counter) -> None:
+        """Only repair an actual edit, keeping every source placement it retained."""
+        if self._build is None or self._report is None or self._report.ok:
+            return
+        current = placements(self._session.path(MODEL_FILE))
+        if current in (baseline, loaded):
+            return
+        self._repair_current_build(retained=current & (baseline | loaded))
+
+    def _repair_current_build(self, retained: Counter | None = None) -> None:
         result = DraftRepair(self._checker, self._shapes, self._finder, self._palette).repair(self._build, self._report)
         if not result or not result[1].ok:
             return
@@ -672,6 +685,8 @@ class Toolbox:
         if replayed is not None:
             build, report = self._checked(replayed)
             if report.ok:
+                if retained is not None and not retained <= placement_counts(to_ldraw(build)):
+                    return
                 self._save_build(self._session.write_script(script), build, report)
 
     def publish_draft(self, reason: str) -> bool:
