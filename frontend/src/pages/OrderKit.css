@@ -206,7 +206,7 @@
 .checkout-postcard-description { font-size: 14px; line-height: 1.6; color: #686c73; margin: 0; max-width: 510px; padding-right: 28px; }
 .checkout-postcard-example { margin: 24px 0; container-type: inline-size; }
 .checkout-postcard { --postcard-ink: #0f172a; --postcard-paper: #ffd6d6; --postcard-art: #fff1f1; display: grid; grid-template-columns: minmax(0, 950fr) minmax(0, 798fr); width: 100%; aspect-ratio: 1748 / 1240; grid-template-rows: minmax(0, 1fr); min-height: 0; border-radius: 4px; background: var(--postcard-paper); box-shadow: 0 8px 24px #252b3614, 0 0 0 1px #252b3614; overflow: hidden; color: var(--postcard-ink); font-family: Arial, sans-serif; }
-.checkout-postcard-art { padding: clamp(8px, 3cqw, 18px); min-height: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 2cqw; background: var(--postcard-art); min-width: 0; }
+.checkout-postcard-art { padding: clamp(8px, 3cqw, 18px); min-height: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 2cqw; background: var(--postcard-art); border-radius: 0 5.49cqw 5.49cqw 0; min-width: 0; }
 .checkout-postcard-model { width: 100%; height: 0; flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .checkout-postcard-model > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 12px #0002); }
 .checkout-postcard-model .bg-gray-100 { background: transparent; border-radius: 0; }
@@ -217,11 +217,12 @@
 .checkout-postcard-download button:disabled { opacity: .45; cursor: default; }
 .checkout-postcard-download p { margin: 8px 0 0; color: #8a3026; font-size: 12px; }
 .checkout-postcard-details { position: relative; text-align: center; min-width: 0; }
-.checkout-postcard-details h3 { position: absolute; inset: 17.58% 7% auto; transform: translateY(-50%); font-size: 5.43cqw; font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.checkout-postcard-qr { position: absolute; top: 30.48%; left: 50%; transform: translateX(-50%); width: 24.49cqw; aspect-ratio: 1; background: #fff; }
+.checkout-postcard-details h3 { position: absolute; letter-spacing: -.04em; inset: 18.06% 7% auto; transform: translateY(-50%); font-size: 5.43cqw; font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.checkout-postcard-qr { position: absolute; top: 31.29%; left: 50%; transform: translateX(-50%); width: 24.49cqw; aspect-ratio: 1; }
 .checkout-postcard-qr svg { width: 100%; height: 100%; }
 .checkout-postcard-access { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 16px; color:#8b6555; font-size:13px; line-height:1.5; }
-.checkout-postcard-scan { position: absolute; top: 72.74%; left: 0; width: 100%; transform: translateY(-50%); font-size: 3.09cqw; font-weight: 700; }
+.checkout-postcard-scan { position: absolute; letter-spacing: -.025em; top: 74.84%; left: 0; width: 100%; transform: translateY(-50%); font-size: 3.09cqw; font-weight: 700; }
+.checkout-postcard-pip { position: absolute; left: 1.49cqw; bottom: 1.6cqw; width: 14.19cqw; height: 14.19cqw; }
 .checkout-postcard-wordmark { position: absolute; right: 4.12cqw; bottom: 5.38cqw; transform: translateY(50%); font-size: 2.63cqw; font-weight: 800; letter-spacing: -.038em; }
 .checkout-postcard-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #202124; font-size: 11px; text-align: center; }
 @media (max-width: 480px) {

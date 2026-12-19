@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 
+export const POSTCARD_PIP = '/pets/pip-postcard-v1.webp';
 const WIDTH = 1748;
 const HEIGHT = 1240;
 const ART_WIDTH = 950;
@@ -49,7 +50,9 @@ export function postcardTitleLayout(ctx: Pick<CanvasRenderingContext2D, 'font' |
 export async function renderPostcardFront(modelPng: string, title: string, instructionsUrl: string, palette: PostcardPalette): Promise<Blob> {
   const model = new Image();
   model.src = modelPng;
-  await model.decode();
+  const pip = new Image();
+  pip.src = POSTCARD_PIP;
+  await Promise.all([model.decode(), pip.decode()]);
 
   const source = document.createElement('canvas');
   source.width = model.naturalWidth;
@@ -69,14 +72,16 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
   ctx.fillStyle = palette.paper;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.fillStyle = palette.art;
-  ctx.fillRect(0, 0, ART_WIDTH, HEIGHT);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, ART_WIDTH, HEIGHT, [0, 96, 96, 0]);
+  ctx.fill();
 
-  const scale = Math.min(790 / bounds.width, 900 / bounds.height);
+  const scale = Math.min(818 / bounds.width, 960 / bounds.height);
   const width = bounds.width * scale;
   const height = bounds.height * scale;
   ctx.save();
-  ctx.shadowColor = '#25202b55';
-  ctx.shadowBlur = 32;
+  ctx.shadowColor = '#0f172a38';
+  ctx.shadowBlur = 44;
   ctx.shadowOffsetY = 22;
   ctx.drawImage(model, bounds.left, bounds.top, bounds.width, bounds.height,
     (ART_WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
@@ -86,18 +91,23 @@ export async function renderPostcardFront(modelPng: string, title: string, instr
   ctx.fillStyle = palette.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.letterSpacing = '-0.04em';
   const { lines, spacing } = postcardTitleLayout(ctx, title);
-  lines.forEach((line, index) => ctx.fillText(line, center, 218 + (index - (lines.length - 1) / 2) * spacing, 680));
+  lines.forEach((line, index) => ctx.fillText(line, center, 224 + (index - (lines.length - 1) / 2) * spacing, 680));
 
   const qr = await QRCode.toCanvas(instructionsUrl, {
     errorCorrectionLevel: 'M',
     width: 428,
     margin: 4,
-    color: { dark: '#17202a', light: '#ffffff' },
+    color: { dark: '#17202a', light: palette.paper },
   });
-  ctx.drawImage(qr, Math.round(center - qr.width / 2), 378);
+  ctx.drawImage(qr, Math.round(center - qr.width / 2), 388);
+  ctx.letterSpacing = '-1.35px';
   ctx.font = '700 54px Arial, sans-serif';
-  ctx.fillText('Scan to start building', center, 902);
+  ctx.fillText('Scan to start building', center, 928);
+
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(pip, ART_WIDTH + 26, HEIGHT - 276, 248, 248);
 
   ctx.font = '800 46px Arial, sans-serif';
   ctx.letterSpacing = '-1.75px';

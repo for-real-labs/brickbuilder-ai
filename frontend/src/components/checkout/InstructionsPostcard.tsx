@@ -7,7 +7,7 @@ import { ThreeLDRViewer, type ExportCaptureApi } from '../ThreeLDRViewer';
 import { useBilling } from '../../contexts/BillingContext';
 import { PipAgentApiService } from '../../services/pipAgentApi';
 import { getInstructionKey, instructionsUrl as getInstructionsUrl } from '../../utils/instructionLinks';
-import { renderPostcardFront } from '../../utils/postcardFront';
+import { POSTCARD_PIP, renderPostcardFront } from '../../utils/postcardFront';
 import { formatOrderPrice, INSTRUCTIONS_POSTCARD_CENTS } from '../../utils/orderCheckout';
 
 function InstructionsQrCode({ url }: { url: string }) {
@@ -22,7 +22,6 @@ function InstructionsQrCode({ url }: { url: string }) {
     return { size: modules.size + 8, path: cells.join('') };
   }, [url]);
   return <svg role="img" aria-label="QR code linking to this model’s instructions" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
-    <rect width={size} height={size} fill="#fff" />
     <path d={path} fill="#17202a" />
   </svg>;
 }
@@ -113,7 +112,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
       }}>
       <div className="checkout-postcard-dialog-content">
         <button type="button" className="checkout-postcard-close" aria-label="Close postcard preview" onClick={close}><X size={20} aria-hidden="true" /></button>
-        <p id={descriptionId} className="checkout-postcard-description">Select this option to ship a post card with a QR code link to the instructions.</p>
+        <p id={descriptionId} className="checkout-postcard-description">Your postcard arrives in an envelope. Scan the QR code to open your building instructions.</p>
         {featureAccess !== 'allowed' && <p className="checkout-postcard-access">Instructions are included with your kit. After purchase, open the link in your confirmation email or scan your postcard.</p>}
         <figure className="checkout-postcard-example" aria-label="A6 instructions postcard">
           <div ref={card} className="checkout-postcard">
@@ -132,6 +131,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
                 posthog.capture('order_instructions_postcard_link_clicked', { generation_id: generationId });
               }}><InstructionsQrCode url={instructionsUrl} /></a>
               <span className="checkout-postcard-scan">Scan to start building</span>
+              <img className="checkout-postcard-pip" src={POSTCARD_PIP} alt="" />
               <BrickBuilderWordmark className="checkout-postcard-wordmark" />
             </div>
           </div>

@@ -50,11 +50,12 @@ const open = () => act(() => container.querySelector<HTMLButtonElement>('[aria-h
 it('opens a branded postcard with its actual image and requested explanation', () => {
   render(); open();
   expect(container.querySelector('dialog')!.open).toBe(true);
-  expect(container.textContent).toContain('Select this option to ship a post card with a QR code link to the instructions.');
+  expect(container.textContent).toContain('Your postcard arrives in an envelope. Scan the QR code to open your building instructions.');
+  expect(container.querySelector('.checkout-postcard-pip')?.getAttribute('src')).toBe('/pets/pip-postcard-v1.webp');
   expect(container.querySelector('.checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('h3')?.textContent).toBe('Galaxy Explorer');
-  expect(container.querySelector('img')?.getAttribute('src')).toBe(props.modelImage);
-  expect(container.querySelector('img')?.alt).toContain('Galaxy Explorer');
+  expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')?.getAttribute('src')).toBe(props.modelImage);
+  expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')?.alt).toContain('Galaxy Explorer');
   expect(props.onChange).not.toHaveBeenCalled();
   expect(posthog.capture).toHaveBeenCalledWith('order_instructions_postcard_preview_opened', { generation_id: props.generationId });
 });
@@ -68,6 +69,10 @@ it.each([false, true])('renders a decodable QR for the selected model, including
   const size = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
   const scale = 8, width = size * scale;
   const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
+  expect(svg.querySelector('rect')).toBeNull();
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i + 1] = pixels[i + 2] = 214; // #ffd6d6 paper behind the transparent SVG
+  }
   const path = svg.querySelector('path')!.getAttribute('d')!;
   for (const [, x, y] of path.matchAll(/M(\d+),(\d+)h1v1h-1z/g)) {
     for (let row = Number(y) * scale; row < (Number(y) + 1) * scale; row++) {
@@ -127,11 +132,11 @@ it('closes with its button or Escape and restores focus and scrolling', () => {
 
 it('replaces an unavailable image without substituting an unrelated model', () => {
   render(); open();
-  act(() => container.querySelector('img')!.dispatchEvent(new Event('error')));
-  expect(container.querySelector('img')).toBeNull();
+  act(() => container.querySelector<HTMLImageElement>('.checkout-postcard-model img')!.dispatchEvent(new Event('error')));
+  expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')).toBeNull();
   expect(container.textContent).toContain('Model preview unavailable');
   render({ modelImage: 'https://example.com/new-model.png' });
-  expect(container.querySelector('img')!.src).toBe('https://example.com/new-model.png');
+  expect(container.querySelector<HTMLImageElement>('.checkout-postcard-model img')!.src).toBe('https://example.com/new-model.png');
 });
 
 it('prints short names at 95px and fits longer names above the QR code', () => {
@@ -154,7 +159,7 @@ it('removes the extra popup headings and caption while keeping an accessible lab
   const dialog = container.querySelector('dialog')!;
   expect(dialog.getAttribute('aria-label')).toBe('Instructions post card preview');
   const description = document.getElementById(dialog.getAttribute('aria-describedby')!);
-  expect(description?.textContent).toBe('Select this option to ship a post card with a QR code link to the instructions.');
+  expect(description?.textContent).toBe('Your postcard arrives in an envelope. Scan the QR code to open your building instructions.');
   expect(dialog.querySelector('h2, figcaption')).toBeNull();
   expect(dialog.textContent).not.toMatch(/keepsake|Your instructions, on a post card|Example post card for|your custom build/i);
   expect(dialog.querySelector('h3')?.textContent).toBe(props.modelName);

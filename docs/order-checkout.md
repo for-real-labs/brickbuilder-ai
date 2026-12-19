@@ -114,7 +114,7 @@ Stripe metadata carries it through payment to the webhook, which saves
 `instructions_postcard` and, when selected, `instructions_url` in the order’s
 `shipping_info`. The owner notification itemizes the paid postcard.
 Requests without a selection default to no postcard. Selecting it
-adds a $3.99 USD line item once per order. Selection and preview analytics omit names,
+adds a $4.99 USD line item once per order. Selection and preview analytics omit names,
 contact details, and model images.
 
 Postcard checks: `npm --prefix frontend test` and
@@ -201,7 +201,7 @@ After applying migration `20261130020000_mypostcard_orders.sql`, set the Railway
 `MYPOSTCARD_API_KEY`, `MYPOSTCARD_USERNAME`, `MYPOSTCARD_PASSWORD`
 and `MYPOSTCARD_LINK_SECRET` (a stable random secret of at least 32 bytes).
 Set `MYPOSTCARD_ENABLED=true` to start queuing new live, paid Stripe orders with the postcard option. The webhook verifies the selection and a positive post-discount amount on the Stripe postcard line item.
-Live submissions use campaign 382 on BrickBuilder’s prepaid B2B account. The initial top-up covered 100 standard A6 postcards. MyPostcard accounts for the credit when it processes the API order. Sandbox submissions use campaign 377. If the supplier rejects a purchase, reconcile it against the B2B account before retrying. Retail checkout uses a separate balance. Keep the link secret stable across deployments.
+The worker requests an envelope with MyPostcard option `t6Ja0` on each submission. Live submissions use campaign 382 on BrickBuilder’s prepaid B2B account. The initial top-up covered 100 standard A6 postcards. MyPostcard accounts for the credit when it processes the API order. Sandbox submissions use campaign 377. If the supplier rejects a purchase, reconcile it against the B2B account before retrying. Retail checkout uses a separate balance. Keep the link secret stable across deployments.
 Existing orders stay on their original fulfillment workflow.
 
 The worker opens the paid order’s preview in headless Chromium, downloads its normal front export and decodes
