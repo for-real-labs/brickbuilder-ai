@@ -9,16 +9,17 @@ import type { GenerationSettingsAction } from './LandingToolsMenu';
 
 /** Upload-first entry point; the parent form owns submission and generation state. */
 export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef, previewUrl, fileName, extraPhotos = [], photoLimitReached = false, onRemoveExtra,
-  onPick, onRemove, onOpenExample, busy, validationId, generationSettings }: {
+  onPick, onRemove, onOpenExample, busy, validationId, generationSettings, suggestions, multiline }: {
   prompt: string; onChange: (value: string) => void; onFocus: () => void; onBlur: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>; previewUrl: string | null; fileName?: string;
   extraPhotos?: PhotoPreview[]; photoLimitReached?: boolean; onRemoveExtra?: (index: number) => void;
   onPick: () => void; onRemove: () => void;
   onOpenExample: (id: string) => void;
   generationSettings: GenerationSettingsAction;
-  busy: boolean; validationId?: string;
+  busy: boolean; validationId?: string; suggestions?: React.ReactNode; multiline?: boolean;
 }) {
   const [textFirst, setTextFirst] = useState(Boolean(prompt));
+  useLayoutEffect(() => { if (multiline) setTextFirst(true); }, [multiline]);
   const [suggesting, setSuggesting] = useState(false);
   const showExample = suggesting && !busy && matchesLamborghiniExample(prompt);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -70,8 +71,14 @@ export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef
         <span>{previewUrl ? fileName || 'Change image' : textFirst ? 'Upload image' : 'Upload an image'}</span>
       </button>
       {previewUrl && <button type="button" className="landing-upload-remove" aria-label="Remove image" onClick={onRemove} disabled={busy}><X size={16} aria-hidden="true" /></button>}
-      <div className="landing-input-divider" aria-hidden="true"><span />or<span /></div>
-      <input id="landing-build-prompt" ref={inputRef} aria-label="Describe your model" aria-describedby={validationId}
+      <div className="landing-input-divider" aria-hidden="true"><span />{previewUrl && prompt ? 'and' : 'or'}<span /></div>
+      {multiline ? <textarea id="landing-build-prompt" aria-label="Describe your model" aria-describedby={validationId}
+        maxLength={2000} value={prompt} rows={4} placeholder="Describe your idea" disabled={busy} onChange={event => onChange(event.target.value)}
+        onFocus={onFocus} onBlur={onBlur} onKeyDown={event => {
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.form?.requestSubmit();
+        }} /> : <input id="landing-build-prompt" ref={inputRef} aria-label="Describe your model" aria-describedby={validationId}
         value={prompt} maxLength={2000} placeholder={previewUrl ? 'Add optional image instructions' : 'Describe your idea'}
         onChange={event => { setSuggesting(true); onChange(event.target.value); }} onFocus={focusPrompt} onBlur={onBlur} disabled={busy}
         onKeyDown={event => {
@@ -79,7 +86,7 @@ export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef
           event.preventDefault();
           if (event.repeat || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           event.currentTarget.form?.requestSubmit();
-        }} />
+        }} />}
       {showExample && <button type="button" className="landing-example-match" onClick={() => {
         setSuggesting(false);
         posthog.capture('landing_example_opened', { set_id: '42115-1', source: 'prompt' });
@@ -92,6 +99,7 @@ export function LandingCreateInput({ prompt, onChange, onFocus, onBlur, inputRef
     </div>
     {onRemoveExtra && <AdditionalPhotoPreviews photos={extraPhotos} busy={busy} onRemove={onRemoveExtra} />}
     <div className="landing-generate-actions">
+      {suggestions}
       <button type="submit" aria-label="Generate" className="landing-generate-button" disabled={busy}>
         {busy ? 'Preparing…' : 'Generate'}
       </button>

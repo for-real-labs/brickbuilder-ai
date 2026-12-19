@@ -4,6 +4,7 @@ import { BasicInventorySummary } from '../components/BasicInventorySummary';
 import { useBilling } from '../contexts/BillingContext';
 import { openGenerationSubscription } from '../utils/generationSubscription';
 import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
+import { PipSuggestions } from '../components/PipSuggestions';
 import { ExistingPartsDesigner } from '../components/ExistingPartsDesigner';
 import { SavedListPicker } from '../components/SavedListPicker';
 import { inventoryQuantity, type PartsInventory } from '../services/partsInventoryApi';
@@ -210,6 +211,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [recentBuildRefresh, setRecentBuildRefresh] = useState(0);
   const completedBuilds = useRecentCompletedBuilds(session?.access_token, session?.user.id, `${recentBuildRefresh}:${notifications.map(row => `${row.id}:${row.status}`).join(',')}`);
   const [prompt, setPrompt] = useState("");
+  const [chosenIdea, setChosenIdea] = useState<string | null>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [minifigOpen, setMinifigOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('design') === 'minifig');
   const [partsInventory, setPartsInventory] = useState<PartsInventory | null>(null);
@@ -958,7 +960,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     setFocused(false);
     setHasEnteredChat(true);
     // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
-    if (imgFile || (partsInventory && !landingModel.model)) {
+    if (imgFile || (!landingModel.model && (partsInventory || (generationMethod === 'pip' && text === chosenIdea)))) {
       if (landingModel.model) void submitModelEdit(undefined, text, photos);
       else submitGeneration(text, photos);
       return;
@@ -1064,6 +1066,20 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   }, [modelEditFocused]);
   const footerEnabled = !ldrawLanding && !conversationStarted && !pendingGeneration && !inventoryOpen && !minifigOpen;
   const uploadFirstComposer = welcomeScreen && !landingModel.model;
+  useEffect(() => {
+    if (!prompt && !focused) setChosenIdea(null);
+  }, [prompt, focused]);
+  const suggestions = generationMethod === 'pip' && !landingModel.model && (uploadFirstComposer || imageLanding)
+    ? <PipSuggestions input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
+        busy={loading || buddyChat.routing || preparingImage || modelBusy}
+        onSelect={idea => {
+          setChosenIdea(idea);
+          setPrompt(idea);
+          setInputValidationMessage(null);
+          setGiftPlanning(false);
+          if (settingsOpen) toggleSettings(false);
+        }} />
+    : null;
   const createNew = (requestedModelId || landingModel.model) ? <button type="button" className="landing-create-new landing-action-button"
     disabled={editSubmitting || buddyChat.routing} onClick={createNewModel}>
     <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Create new</span>
@@ -1151,11 +1167,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 <div className={`landing-hero-heading${welcomeScreen ? ' landing-hero-heading--with-pet' : ''}${nativeIosApp ? ' landing-hero-heading--compatible' : ''}`}>
                   {welcomeScreen && <div className="landing-hero-pet landing-fade-in landing-delay-2"><PetAvatar state={focused ? 'listening' : petState} /></div>}
                   <h1 className={`landing-hero-title landing-fade-in landing-delay-2${partsInventory ? ' landing-inventory-title' : ''}`}>{partsInventory
-                    ? <>Using <span>{partsInventory.name}</span> to design a new LEGO</>
+                    ? <>Build with <span>{partsInventory.name}</span></>
                     : <>The Easiest Way to <span>{nativeIosApp ? 'Make LEGO-compatible Models' : 'Make LEGO®'}</span></>}</h1>
                 </div>
                 {partsInventory ? <div className="existing-parts-summary">
-                  <span>{inventoryQuantity(partsInventory).toLocaleString()} pieces · Exact parts and colors · No extra pieces</span>
+                  <span>{inventoryQuantity(partsInventory).toLocaleString()} pieces · Your parts and colors only</span>
                   {generationMethod === 'llm' && <BasicInventorySummary {...basicInventory} />}
                   <button type="button" onClick={() => { setInventoryOpen(true); posthog.capture('existing_parts_change_clicked'); }}>Change parts</button>
                   <button type="button" onClick={() => { setPartsInventory(null); posthog.capture('existing_parts_removed'); }}>Remove</button>
@@ -1261,7 +1277,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 <ImageUploadSection previewUrl={imagePreviewUrl} fileName={imgFile?.name} extraPhotos={photoPreviews.slice(1)} photoLimitReached={photoLimitReached} onRemoveExtra={index => removePhoto(index + 1)} busy={loading || buddyChat.routing || preparingImage}
                   error={imageUploadError} onPick={() => onPickImage('image_upload_section')} onRemove={() => removePhoto(0)} />
               </>}
-              {uploadFirstComposer ? <LandingCreateInput onOpenExample={openModel} prompt={prompt} onChange={value => {
+              {uploadFirstComposer ? <LandingCreateInput suggestions={suggestions} multiline={Boolean(chosenIdea)} onOpenExample={openModel} prompt={prompt} onChange={value => {
                 setPrompt(value);
                 if (settingsOpen) toggleSettings(false);
                 if (value.trim()) setInputValidationMessage(null);
@@ -1323,7 +1339,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                     <ArrowUp aria-hidden="true" className="h-5 w-5" />
                   </button>
                 </div>
-              </div></>}
+              </div>
+              {suggestions && <div className="mt-3">{suggestions}</div>}</>}
 
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
                 {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}

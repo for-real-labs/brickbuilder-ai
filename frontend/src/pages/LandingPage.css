@@ -451,3 +451,9 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
 }
 .landing-edit-parts .pet-chat-action { margin: 0 8px 4px 0; }
 .landing-edit-parts p { margin: 0 0 6px; color: #475569; font-size: 13px; }
+
+.landing-upload-prompt > textarea {
+  order: -3; width: 100%; min-height: 108px; max-height: 230px; field-sizing: content; padding: 20px 22px;
+  border: 0; background: transparent; color: #334155; font-size: 16px; line-height: 1.5;
+  outline: none; resize: vertical;
+}

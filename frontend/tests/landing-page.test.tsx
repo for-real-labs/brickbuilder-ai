@@ -84,6 +84,7 @@ import { PetProvider } from '../src/contexts/PetContext';
 import { PetCompanion } from '../src/components/PetCompanion';
 import { BuildBuddyApi } from '../src/services/buildBuddyApi';
 import { PartsInventoryApi } from '../src/services/partsInventoryApi';
+import * as suggestions from '../src/services/pipSuggestions';
 
 beforeEach(() => {
   billingSettings.enabled = false;
@@ -1285,7 +1286,7 @@ it('returns from a parts upload to the existing composer and submits its exact i
     const picker = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
     Object.defineProperty(picker, 'files', { value: [new File(['parts'], 'owned.csv')] });
     await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
-    expect(container.querySelector('h1')?.textContent).toContain('Using owned.csv to design a new LEGO');
+    expect(container.querySelector('h1')?.textContent).toContain('Build with owned.csv');
     expect(container.querySelector('button[value="llm"]')).toBeNull();
     expect(PartsInventoryApi.basicCompatibility).not.toHaveBeenCalled();
     const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
@@ -1305,7 +1306,7 @@ it('preserves a saved Basic inventory and opens its draft in All parts', async (
   const container = document.createElement('div'); const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
-    expect(container.querySelector('h1')?.textContent).toContain('Using My set to design a new LEGO');
+    expect(container.querySelector('h1')?.textContent).toContain('Build with My set');
     expect(container.querySelector('button[value="pip"]')?.getAttribute('aria-pressed')).toBe('true');
   } finally { act(() => root.unmount()); sessionStorage.removeItem('pendingLandingState'); }
 });
@@ -1544,5 +1545,39 @@ it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with 
     act(() => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+
+it('lets a user review an idea before sending its exact text to Pip', async () => {
+  vi.stubEnv('VITE_API_MODE', 'production');
+  authSettings.user = { id: 'designer' };
+  authSettings.session = { user: authSettings.user, access_token: 'designer-token' };
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
+  vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
+  const generate = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
+  generate.mockClear();
+  const text = 'Build a small canal house with a stepped gable, shutters and a flower box.';
+  const stream = vi.spyOn(suggestions, 'streamIdeas').mockImplementation(async (_, __, ___, page) => {
+    page([{ title: 'Canal house', category: 'building', prompt: text }]);
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    const dialog = container.querySelector<HTMLDialogElement>('.pip-ideas')!;
+    Object.defineProperty(dialog, "showModal", { value: () => { dialog.open = true; } });
+    Object.defineProperty(dialog, "close", { value: () => { dialog.open = false; } });
+    await act(async () => container.querySelector<HTMLButtonElement>('.pip-suggest')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.pip-idea')!.click());
+    expect(generate).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe your model"]')!.value).toBe(text);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Generate"]')!.click());
+    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: text, buildingAgent: 'pip-agent' }), 'designer-token');
+  } finally {
+    stream.mockRestore();
+    act(() => root.unmount());
+    container.remove();
   }
 });

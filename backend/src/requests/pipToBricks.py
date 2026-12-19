@@ -48,6 +48,7 @@ from ..utils.llm_output import run_with_output
 from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
                                validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_model_draft, is_pip_draft, read_draft_model
+from ..utils.pip_suggestions import USE_PARTS
 from ..utils.pip_source_model import flat_view, import_source
 from ..utils.agent_artifacts import INSTRUCTIONS_FILE
 from ..utils.parts_catalog import PartsUnavailable, flat_model_inventory
@@ -317,7 +318,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
             inventory_csv = inventory.catalog().to_palette_csv()
             # Keep the brief bounded on large sets. Every row is also accessible through lookup.
             rows = [f"{p.part_id} {p.color_id} {p.quantity}" for p in inventory.parts[:150]]
-            prompt += ("\n\nBuild only with the supplied parts. You may use fewer pieces. "
+            preference = "" if script or edit_source or validation else USE_PARTS + " "
+            prompt += ("\n\nBuild only with the supplied parts. You may use fewer pieces. " + preference +
                        "Each row gives part ID, LDraw color and available quantity. From the first placement, "
                        "you may use every copy of each part and color. Plan repeated features within those quantities. "
                        "In your script, parts_left(part, color) returns the copies still "
