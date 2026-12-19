@@ -17,6 +17,7 @@ from .connectors import ConnectorLibrary
 from .detail_seating import draft_script
 from .detail_support import support_hints
 from .draft_repair import DraftRepair
+from .edit_review import placement_counts, placements
 from .gravity import check_publication
 from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
@@ -572,6 +573,14 @@ class Toolbox:
                            "and where its studs or sockets actually sit. If the same placement rule caused "
                            "other collisions in the report, fix that rule for all affected copies in this patch.")
         lines = [instruction, issue.message, "Part origins in LDU: " + "; ".join(locations)]
+        if issue.kind == "sequence" and self._report.unplaced:
+            pending = self._report.unplaced
+            lines.append(f"{len(pending)} pieces remain unplaced. Start at the lowest unsupported course. "
+                         "Check for smooth tiles underneath it. Use a matching studded plate or bridge to a "
+                         "supported wall before closing a floor. Preserve requested openings.")
+            section = parts[issue.placements[0]].module
+            if hints := support_hints(parts, [(i,) for i in pending], section, self._shapes):
+                lines.append(hints)
         if issue.kind == "floating" and not self._session.meta["settings"].get("pip_routing"):
             section = parts[issue.placements[0]].module
             if hints := support_hints(parts, self._report.floating_groups, section, self._shapes):
@@ -663,7 +672,25 @@ class Toolbox:
                 or settings.get("verify_edit") or settings.get("validate_draft") or self._build is None
                 or self._report is None or self._session.meta.get("clean_revision")):
             return
-        result = DraftRepair(self._checker, self._shapes, self._finder, self._palette).repair(self._build, self._report)
+        self._repair_current_build()
+
+    def repair_changed_edit(self, baseline: Counter, loaded: Counter) -> None:
+        """Only repair an actual edit, keeping every source placement it retained."""
+        if self._build is None or self._report is None or self._report.ok:
+            return
+        current = placements(self._session.path(MODEL_FILE))
+        if current in (baseline, loaded):
+            return
+        self._repair_current_build(retained=current & (baseline | loaded))
+
+    def _repair_current_build(self, retained: Counter | None = None) -> None:
+        locked = frozenset()
+        if retained:
+            locked = frozenset(i for i, p in enumerate(self._build.placements)
+                               if (p.part.lower() + ".dat", tuple(round(v, 4) for v in (*p.position, *p.matrix)),
+                                   p.color) in retained)
+        repair = DraftRepair(self._checker, self._shapes, self._finder, self._palette, locked)
+        result = repair.repair(self._build, self._report)
         if not result or not result[1].ok:
             return
         # Rebuild the saved script before replacing the last viewable revision.
@@ -672,6 +699,8 @@ class Toolbox:
         if replayed is not None:
             build, report = self._checked(replayed)
             if report.ok:
+                if retained is not None and not retained <= placement_counts(to_ldraw(build)):
+                    return
                 self._save_build(self._session.write_script(script), build, report)
 
     def publish_draft(self, reason: str) -> bool:

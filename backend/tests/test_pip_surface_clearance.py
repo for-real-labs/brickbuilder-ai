@@ -236,6 +236,19 @@ def test_tooth_plate_connects_at_its_socket_and_cannot_float_one_stud_over():
     assert bench.checker.check(Build([support, seated])).ok
 
 
+def test_imported_container_door_requires_its_exact_closed_pose():
+    def missing(part):
+        raise LDrawError("missing")
+
+    separates = SurfaceClearance(SimpleNamespace(complete_surface=missing)).separates
+    box = at("4345b", (40, -72, 480), QUARTER)
+    door = at("4346", box.position, QUARTER)
+    assert separates(box, door) and separates(door, box)
+    assert not separates(box, at("4346", box.position))
+    assert not separates(box, at("4346", (40, -72, 481), QUARTER))
+    assert not separates(box, at("4345b", box.position, QUARTER))
+
+
 @pytest.mark.parametrize("offset,connected", [((0, 0), True), ((10, 10), True), ((-10, 10), True),
                                                ((0, 10), False), ((10, 8), False)])
 def test_2x2_jumper_accepts_standard_and_centered_stud_positions(offset, connected):

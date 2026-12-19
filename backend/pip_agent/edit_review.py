@@ -5,9 +5,13 @@ from pathlib import Path
 
 
 def placements(model: Path) -> Counter:
+    return placement_counts(model.read_text(encoding="utf-8"))
+
+
+def placement_counts(model: str) -> Counter:
     result = Counter()
     from src.utils.pip_source_model import flat_view
-    for line in flat_view(model.read_text(encoding="utf-8")).splitlines():
+    for line in flat_view(model).splitlines():
         fields = line.split()
         if fields[:1] == ["1"]:
             transform = tuple(round(float(value), 4) for value in fields[2:14])

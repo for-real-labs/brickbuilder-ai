@@ -403,3 +403,18 @@ mount_skull(support, (60,-112,50))
     assert result.build.required_joints == {(0, 1), (1, 2)}
     report = workbench.checker.check(result.build)
     assert report.ok, report.errors
+
+
+def test_pinned_roof_braces_measure_both_ends_and_share_one_elbow_pin():
+    from pip_agent.app import Workbench
+    from pip_agent.recipes import PINNED_PYLON, recipe_code
+
+    bench = Workbench.open(dict(assembly_rules=True, pip_recovery=True, max_parts=29))
+    model = bench.runner.run(recipe_code(PINNED_PYLON) + "\npinned_pylon()").build
+    report = bench.checker.check(model)
+    assert report.ok and report.plan and len(model.placements) == 29
+    assert len(model.required_joints) == 13
+    pairs = bench.checker.measured_joint_pairs(model.placements)
+    assert model.required_joints <= pairs
+    elbow, = [i for i, part in enumerate(model.placements) if part.part == "6558"]
+    assert {model.placements[a+b-elbow].part for a, b in pairs if elbow in (a, b)} == {"32278", "32525", "3702"}

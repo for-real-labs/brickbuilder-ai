@@ -951,3 +951,30 @@ def test_gravity_preview_distinguishes_an_overhang_from_a_braced_model(tmp_path)
     assert result["simulated_seconds"] == 5 and result["rotation_degrees"] > 10
     rows.append(Placement("3005", 4, (60, 0, 0), IDENTITY))
     assert simulate(rigid_model(rows, world.shapes, world.palette))["rotation_degrees"] < 2
+
+
+def test_turntable_panel_replays_on_bench_and_exports_each_part_once(tmp_path):
+    from pip_agent.checks import StudContact
+    from pip_agent.edit_review import placement_counts
+    from pip_agent.turntable import turntable_plan
+    from src.utils.pip_source_model import flat_view
+
+    world = World(tmp_path)
+    planner = SequencePlanner(world.shapes, retry_order=True)
+    parts = [Placement(part, 4, (x, y, 0), IDENTITY) for part, x, y in (
+        ("3680", 0, -8), ("3679", 0, -8), ("3024", 0, -16), ("3024", 20, -16), ("3023", 10, -24))]
+    build = Build(parts)
+    boxes = {i: [(x-10, y, -10, x+10, y+8, 10)] for i, (_, (x, y, _)) in
+             enumerate((p.part, p.position) for p in parts)}
+    boxes[4] = [(-10, -24, -10, 30, -16, 10)]
+    contacts = [StudContact(i, j, (0, -1, 0)) for i, j in [(1, 2), (2, 4), (3, 4)]]
+    plan = turntable_plan(planner, build, boxes, contacts, {(0, 1)})
+    assert plan and len(plan.panels) == 1 and set(plan.panels[0].order) == {2, 3, 4}
+    model = to_ldraw(build, plan=plan)
+    assert "0 FILE Panel-1.ldr" in model and model.count("0 STEP") == plan.step_count
+    assert placement_counts(model) == placement_counts(to_ldraw(build))
+    assert "Panel-1.ldr" not in flat_view(model)
+    # A second anchor to the building or a blocked approach rules out a separate panel.
+    assert turntable_plan(planner, build, boxes, contacts, {(0, 1), (0, 3)}) is None
+    boxes[0].append((15, -40, -5, 25, -32, 5))
+    assert turntable_plan(planner, build, boxes, contacts, {(0, 1)}) is None

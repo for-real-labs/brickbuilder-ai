@@ -107,6 +107,7 @@ class LeanAgent:
         self._loaded_placements = None
         self._vehicle_start_revision = None
         self._showed_first_change = False
+        self._unchanged_edit = False
         self._deadline = deadline  # a time.monotonic() value after which no new round starts
         self._session = session
         self._client = client
@@ -124,6 +125,7 @@ class LeanAgent:
                  design_review: str = "") -> list[dict]:
         """Everything the model needs to act, and nothing it has already dealt with."""
         state, session = self._state, self._session
+        self._unchanged_edit = False
         left = self._max_rounds - number
         lines = [f"Round {number}. " + (f"{left} more round{'s' if left != 1 else ''} after this one."
                                        if left else "This is the last round: finish if the report is clean, "
@@ -156,9 +158,20 @@ class LeanAgent:
                              "the fixed anchors, tested fit, measured result and remaining copies or failed joint. "
                              "For a simple edit, change it directly.")
             built = session.meta.get("built") or {}
-            if not self._showed_first_change and built.get("parts"):
-                delta = EditDelta.compare(self._loaded_placements, placements(session.path(MODEL_FILE)))
-                if delta.geometry_changed():
+            if built.get("parts") and (not self._showed_first_change or built.get("ok")):
+                candidate = placements(session.path(MODEL_FILE))
+                delta = EditDelta.compare(self._loaded_placements, candidate)
+                if (number > 1 and built.get("ok") and self._vehicle_start_revision is None
+                        and candidate in (self._baseline, self._loaded_placements)):
+                    self._unchanged_edit = True
+                    lines.append("The edited build matches the starting model. Change the requested feature "
+                                 "with build or patch before finishing. Check that the edited code runs.")
+                    if limit := session.meta["settings"].get("max_parts"):
+                        lines.append(f"The current model uses {built['parts']} of {limit} pieces. "
+                                     "Replace existing sections in the same patch to stay within the limit.")
+                    if not left:
+                        lines[0] = f"Round {number}. Last chance to apply the requested change. Use build or patch."
+                if not self._showed_first_change and delta.geometry_changed():
                     self._showed_first_change = True
                     try:
                         comparison = self._toolbox.edit_views(session.path("edit-source.ldr"), delta.bounds(),
@@ -419,11 +432,26 @@ class LeanAgent:
         self._state["outcome"] = "This is the model as it stands, before your change.\n" + outcome.text
         return outcome.text
 
+    def review_rebuild(self, script: str, original: str) -> str:
+        """Keep the loaded edit baseline, and show a checked replacement for a delivery decision."""
+        previous = self._session.script
+        outcome = self._rebuild(script, self._views({}))
+        if outcome.failed or not (self._session.meta.get("built") or {}).get("ok"):
+            if self._session.script != previous:
+                self._rebuild(previous, self._views({}))
+            return original
+        self._session.meta["named_blueprint_revision"] = self._session.meta["revision"]
+        self._state["outcome"] = "Replacement assembly for review. Check the requested geometry.\n" + outcome.text
+        return self._state["outcome"]
+
     def _can_request_redesign(self, number):
         return number == 1 and self._baseline is not None and not self._routing.escalated
 
     def _round_tools(self, target, number):
         tools = self._session.meta["tools"]
+        if self._unchanged_edit and not self._routing:
+            excluded = {"finish", "look_up"} if number == self._max_rounds else {"finish"}
+            tools = [tool for tool in tools if tool["name"] not in excluded]
         if target:
             tools = [tool for tool in tools if tool["name"] == "patch"]
         elif self._recovery and self._recovery.pause_lookups:
@@ -612,7 +640,13 @@ class LeanAgent:
             # A later styling pass may fail. Rebuild the last checked body and run the normal finish checks.
             self._rebuild(checked_car_script, self._views({}))
         if self._baseline is not None or (self._routing and self._routing.escalated):
-            if reason in {"round limit reached", "AI budget used up"} and (session.meta.get("built") or {}).get("ok"):
+            # A prebuilt replacement needs the reviewer's explicit delivery decision.
+            can_finish = (reason in {"round limit reached", "AI budget used up"}
+                          and not session.meta.get("named_blueprint_revision"))
+            if (can_finish and self._recovery and self._baseline is not None and not self._vehicle_start_revision
+                    and not session.meta.get("set_chassis_width_studs") and not self._validating):
+                self._toolbox.repair_changed_edit(self._baseline, self._loaded_placements)
+            if can_finish and (session.meta.get("built") or {}).get("ok"):
                 final = self._act("finish", {"title": session.meta.get("title") or "Edited model",
                                              "summary": "The model passed the build checks."}, automatic_finish=True)
                 if final.finished:

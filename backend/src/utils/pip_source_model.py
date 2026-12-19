@@ -121,9 +121,9 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
 
 def flat_view(text: str) -> str:
     """Existing image and edit-comparison consumers read physical world-space rows."""
-    if not has_routes(text):
+    from pip_agent.kit import MAX_PLACEMENTS, PANEL_HEADER
+    if not has_routes(text) and not text.startswith(PANEL_HEADER):
         return text
-    from pip_agent.kit import MAX_PLACEMENTS
     build = read_source_build(text, MAX_PLACEMENTS)
     return "\n".join(
         "1 {} {} {}.dat".format(p.color, " ".join(format(v, ".12g") for v in (*p.position, *p.matrix)), p.part)
