@@ -299,7 +299,7 @@ it('continues Nova AI edits while keeping the completed model, instructions, and
   expect(llm).not.toHaveBeenCalled();
   const viewer = container.querySelector('[data-testid="viewer"]')!;
   expect(viewer.textContent).toContain('Garden cottage');
-  expect(viewer.closest('figure')?.textContent).toContain('This can take up to 30 min. You can close this window safely.');
+  expect(viewer.closest('figure')?.textContent).toContain('Your edit will be ready in minutes. You can close this window safely.');
   expect(viewer.closest('figure')?.textContent).toContain('I’m refining the roof…');
   expect(container.querySelector<HTMLButtonElement>('[aria-label="View instructions"]')!.disabled).toBe(false);
   expect(container.querySelector('[aria-label="Manually edit model"]')).toBeNull();
@@ -308,7 +308,7 @@ it('continues Nova AI edits while keeping the completed model, instructions, and
     await polling;
   });
   expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('Red-roof cottage');
-  expect(container.textContent).not.toContain('This can take up to 30 min.');
+  expect(container.textContent).not.toContain('Your edit will be ready in minutes.');
 });
 
 const pendingDashboardEdit = {

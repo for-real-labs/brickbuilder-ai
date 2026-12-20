@@ -3,7 +3,7 @@ import posthog from 'posthog-js';
 import { isLocalDevelopment } from '../services/localProvidersApi';
 import { PetChatMessage } from './PetCompanion';
 
-export const BUILD_DURATION_NOTICE = 'This may take up to 30 minutes to generate.';
+export const BUILD_DURATION_NOTICE = 'This takes around 2-5 minutes typically.';
 export const CLOSE_WINDOW_NOTICE = 'You can safely close this window.';
 
 export function GetNotifiedButton({ generationId, promptOnStart = false, onPromptShown, showLocalDuration = true }: {

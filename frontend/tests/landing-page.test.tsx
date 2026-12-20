@@ -620,7 +620,7 @@ describe('LandingPage', () => {
       await act(async () => generate().click());
       expect(container.querySelector('[aria-label="Build progress workspace"] [aria-label="Bricks falling onto a table"]')).not.toBeNull();
       expect(container.querySelector('#landing-build-prompt')).toBeNull();
-      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
+      expect(container.querySelector('[aria-label="Generation in progress actions"]')?.textContent).toContain('This takes around 2-5 minutes typically. You can safely close this window.');
       act(() => Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation in progress actions"] button')).find(button => button.textContent === 'Start new')!.click());
       expect(container.querySelector('.landing-hero-pet .pet-avatar')).not.toBeNull();
       const nextInput = container.querySelector('input[aria-label="Describe your model"]') as HTMLInputElement;
@@ -920,7 +920,7 @@ describe('LandingPage', () => {
     expect(markup).toContain('landing-header-brand');
     expect(markup).toContain('BRICK</span><span class="text-slate-900">BUILDER</span> <span class="text-[#ff4b4b]">AI</span>');
     expect(markup).not.toContain('Try something random');
-    expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes');
+    expect(markup).toContain('BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in minutes');
     expect(markup).toContain('Upload an image');
     expect(markup).toContain('Describe your idea');
     expect(markup).not.toContain('Show builds');
@@ -1312,7 +1312,7 @@ it('returns from a parts upload to the existing composer and submits its exact i
     await act(async () => root.render(<LandingPage />));
     act(() => container.querySelectorAll<HTMLButtonElement>('.existing-parts-tabs button')[1].click());
     expect(container.textContent).toContain('Design LEGO from your existing sets');
-    expect(container.textContent).not.toContain('Your parts lists');
+    expect(container.textContent).toContain('Your parts lists');
     expect(container.querySelector('[aria-label="Search LEGO sets"]')).not.toBeNull();
     const picker = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
     Object.defineProperty(picker, 'files', { value: [new File(['parts'], 'owned.csv')] });
@@ -1471,7 +1471,7 @@ it.each(['image', 'text'] as const)('keeps the %s form visible until the server 
     await act(async () => accept({ generation_id: 'accepted-dog', message: 'Started' }));
     expect(container.querySelector('form[aria-label="Create a brick model"]')).toBeNull();
     expect(container.querySelector('[aria-label="Build progress workspace"]')).not.toBeNull();
-    expect(container.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
+    expect(container.textContent).toContain('This takes around 2-5 minutes typically. You can safely close this window.');
     expect(container.textContent).not.toContain('Keep this page open');
   } finally { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
 });

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DashboardPartsLists } from '../src/components/PartsListEditor';
 import { ScannerPartsList } from '../src/components/PhotoScanDestination';
+import { ExistingPartsDesigner } from '../src/components/ExistingPartsDesigner';
 import { SavedListPicker } from '../src/components/SavedListPicker';
 import { mergeParts, SavedLists, SaveConflict } from '../src/services/savedPartsLists';
 import { PartsInventoryApi } from '../src/services/partsInventoryApi';
@@ -165,6 +166,17 @@ it('opens a saved list for the owner', async () => {
   await render(<SavedListPicker owner="owner" onChoose={choose} />); await click('Bulk bin');
   expect(SavedLists.get).toHaveBeenCalledWith('owner', 'saved', expect.any(AbortSignal));
   expect(choose).toHaveBeenCalledWith(list);
+});
+
+it('selects a saved list as the inventory in Design from Existing Parts', async () => {
+  const onSelect = vi.fn();
+  await render(<ExistingPartsDesigner onSelect={onSelect} />);
+  expect(SavedLists.page).not.toHaveBeenCalled();
+  await click('Your parts lists');
+  expect(SavedLists.page).toHaveBeenCalledWith('owner', 0, expect.any(AbortSignal));
+  await click('Bulk bin');
+  expect(SavedLists.get).toHaveBeenCalledWith('owner', 'saved', expect.any(AbortSignal));
+  expect(onSelect).toHaveBeenCalledWith({ name: 'Bulk bin', source: 'upload', parts: [brick], savedListId: list.id });
 });
 
 it('sets the quantity to the amount entered in the part details', async () => {

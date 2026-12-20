@@ -22,7 +22,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 DEFAULT_MODEL = "claude-fable-5-2"
 RETRY_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504, 529})
 # USD per million tokens, standard tier: input, output, cache read, default cache write
-# (5 minutes for Claude, 30 minutes for OpenAI). Checked 2026-11-22 against
+# (300 seconds for Claude, 1,800 seconds for OpenAI). Checked 2026-11-22 against
 # https://platform.claude.com/docs/en/about-claude/pricing and
 # https://developers.openai.com/api/docs/pricing
 PRICES = {

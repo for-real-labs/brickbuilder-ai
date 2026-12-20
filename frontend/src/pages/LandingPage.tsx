@@ -1179,8 +1179,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   <button type="button" onClick={() => { setInventoryOpen(true); posthog.capture('existing_parts_change_clicked'); }}>Change parts</button>
                   <button type="button" onClick={() => { setPartsInventory(null); posthog.capture('existing_parts_removed'); }}>Remove</button>
                 </div> : <p className="landing-hero-description landing-fade-in landing-delay-5">{nativeIosApp
-                  ? 'BrickBuilder is an AI brick model generator that turns text or images into ready-to-build LEGO-compatible models in under 30 minutes'
-                  : 'BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in under 30 minutes'}</p>}
+                  ? 'BrickBuilder is an AI brick model generator that turns text or images into ready-to-build LEGO-compatible models in minutes'
+                  : 'BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in minutes'}</p>}
 
               </div>
             </div>}
