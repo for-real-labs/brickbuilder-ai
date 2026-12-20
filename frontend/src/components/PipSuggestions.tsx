@@ -96,7 +96,8 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
     try {
       const result = await getIdeas(input, ideas.map(i => i.title), requestId.current, controller.signal);
       if (controller.signal.aborted) return;
-      setIdeas(result);
+      // Group the entire set before paging, keeping Pip's order within each group.
+      setIdeas([...result.filter(idea => !idea.preview_failed), ...result.filter(idea => idea.preview_failed)]);
       setIndex(0);
       setStage('ready');
       requestId.current = undefined;

@@ -181,7 +181,19 @@ it('keeps failed prompts selectable for free without requesting missing geometry
   expect(choose).toHaveBeenCalledWith(failed[1].prompt, []);
 });
 
-it('keeps a partial 3D model, edits the draft and preserves existing photos until confirmed', async () => {
+it('shows successful variations first even when an incomplete preview has an image', async () => {
+  const [first, second, third] = ideas(3);
+  vi.mocked(apiFetch).mockResolvedValueOnce(new Response(JSON.stringify({ credits: 5, ideas: [
+    { ...first, preview_failed: true }, second, third,
+  ] })));
+  await click('.pip-suggest');
+  await click('.pip-primary');
+  expect(Array.from(host.querySelectorAll('.pip-idea strong'), el => el.textContent))
+    .toEqual([second.title, third.title, first.title]);
+  expect(host.querySelector('[data-preview="2"] .pip-warning-icon')).toBeTruthy();
+});
+
+it('keeps partial 3D models last across pages and preserves photos while editing', async () => {
   class PhotoURL extends URL {}
   Object.defineProperties(PhotoURL, { createObjectURL: { value: (file: File) => 'blob:' + file.name },
     revokeObjectURL: { value: vi.fn() } });
@@ -191,19 +203,26 @@ it('keeps a partial 3D model, edits the draft and preserves existing photos unti
   render({ ...stock, photos: [original] });
   const mixed = ideas(9);
   vi.mocked(apiFetch).mockResolvedValueOnce(new Response(JSON.stringify({ credits: 10, ideas: [
-    { ...mixed[0], png: undefined, preview_failed: true }, ...mixed.slice(1),
+    { ...mixed[0], png: undefined, preview_failed: true }, ...mixed.slice(1, 4),
+    { ...mixed[4], preview_failed: true }, ...mixed.slice(5),
   ] })));
   await click('.pip-suggest');
   await click('.pip-primary');
   await act(async () => { await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledOnce()); });
-  expect(host.textContent).toContain('8 of 9 previews ready');
-  await click('.pip-idea');
+  expect(host.textContent).toContain('7 of 9 previews ready');
+  const titles = () => Array.from(host.querySelectorAll('.pip-idea strong'), el => el.textContent);
+  expect(titles()).toEqual(['Idea 1', 'Idea 2', 'Idea 3']);
+  swipe(200, 80);
+  expect(titles()).toEqual(['Idea 5', 'Idea 6', 'Idea 7']);
+  swipe(200, 80);
+  expect(titles()).toEqual(['Idea 8', 'Idea 0', 'Idea 4']);
+  await click('[data-preview="7"]');
   expect(host.querySelector('.pip-idea-warning')?.textContent).toContain('incomplete');
   expect(host.querySelector('[data-viewer]')?.textContent).toBe('packed');
   await click('.pip-idea-photo');
   await click('.pip-idea-actions button:first-child');
   expect(choose).not.toHaveBeenCalled();
-  await click('.pip-idea');
+  await click('[data-preview="7"]');
   expect(host.querySelectorAll('.pip-idea-photo')).toHaveLength(1);
   const extra = ['a','b','c','d'].map(photo);
   const picker = host.querySelector<HTMLInputElement>('input[type=file]')!;
