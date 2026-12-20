@@ -2049,7 +2049,7 @@ it.each(['ready', 'sent', undefined] as const)('shows the admin email action onl
       expect(queue).toHaveBeenCalledExactlyOnceWith('reviewed-model');
       expect(delivery).toHaveBeenCalledWith('reviewed-model', expect.any(AbortSignal));
     }
-    expect(validation?.querySelector('[role="status"]')?.textContent).toBe('Email sent. You were copied.');
+    expect(validation?.querySelector('[role="status"]')?.textContent).toBe('Email sent. Support was copied.');
     expect(validation?.querySelector('button')).toBeNull();
   } finally {
     get.mockRestore();

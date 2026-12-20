@@ -5,7 +5,7 @@ import { startPolling } from '../utils/polling';
 
 const messages = {
   pending: 'Email queued.',
-  sent: 'Email sent. You were copied.',
+  sent: 'Email sent. Support was copied.',
   failed: 'The email could not be delivered.',
 };
 
