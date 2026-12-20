@@ -3,13 +3,14 @@ alter table public.generations add column admin_validation boolean not null defa
 create or replace function public.enforce_single_draft_validation() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  new.admin_validation := false;
-  if new.user_type = 'authenticated' then
+  if new.admin_validation and new.user_type = 'authenticated' then
     new.admin_validation := exists (
       select 1 from auth.users
       where id = new.user_id::uuid and lower(email) = 'jakejohnson3700@gmail.com'
         and email_confirmed_at is not null and is_anonymous is not true
     );
+  else
+    new.admin_validation := false;
   end if;
 
   perform 1 from public.generations where id = new.validation_source_id

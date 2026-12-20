@@ -701,7 +701,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
             max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
             input_format=(source or {}).get("input_format"),
             entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal,
-            **({"validation_source_id": source["id"], "generation_id": validation_id} if validate else {}))
+            **({"validation_source_id": source["id"], "generation_id": validation_id,
+                "admin_validation": repeat_validation} if validate else {}))
     except Exception:
         # Simultaneous clicks race on the deterministic job ID. A rejected insert
         # rolls back its credit reservation together with the generation record.

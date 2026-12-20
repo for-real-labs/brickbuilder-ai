@@ -330,15 +330,17 @@ def test_admin_validation_keeps_the_regular_attempt_and_cancellation_refund(db):
     with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
         verify(admin, draft)
     db.execute("UPDATE auth.users SET email_confirmed_at = now() WHERE id = %s", (admin,))
+    with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+        verify(admin, draft)
 
     for source in (draft, first, draft):
-        attempt = verify(admin, source)
+        attempt = verify(admin, source, claimed_admin=True)
         finish(db, attempt, 'failed')
     assert db.execute('SELECT count(*) AS n FROM generations WHERE admin_validation').fetchone()['n'] == 3
 
     another_draft = generate(db, customer, 'pipModelCall')
     finish(db, another_draft)
-    finish(db, verify(admin, another_draft), 'failed')
+    finish(db, verify(admin, another_draft, claimed_admin=True), 'failed')
     attempt = verify(customer, another_draft, claimed_admin=True)
     assert wallet(db, customer)['monthly_remaining'] == 280
     finish(db, attempt, 'cancelled')

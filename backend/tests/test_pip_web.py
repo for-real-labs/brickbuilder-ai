@@ -1184,7 +1184,7 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     assert retry.value.status_code == 409
     storage.create_generation.assert_awaited_once()
     fields = storage.create_generation.await_args.kwargs
-    assert fields["endpoint"] == "pipModelCall" and not fields["personal_billing"]
+    assert fields["endpoint"] == "pipModelCall" and not fields["personal_billing"] and not fields["admin_validation"]
     assert fields["edit_generation_id"] == fields["validation_source_id"] == str(source_id)
     assert fields["max_parts"] == 50 and len(jobs) == 1
     design = jobs[0][5]
@@ -1229,6 +1229,7 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     first_admin_job = asyncio.run(validate_pip_endpoint(source_id, admin))
     second_admin_job = asyncio.run(validate_pip_endpoint(source_id, admin))
     retry_cancelled_job = asyncio.run(validate_pip_endpoint(UUID(result.generation_id), admin))
+    assert storage.create_generation.await_args.kwargs["admin_validation"]
     assert len({job.generation_id for job in (result, first_admin_job, second_admin_job, retry_cancelled_job)}) == 4
 
     source["status"] = "processing"
