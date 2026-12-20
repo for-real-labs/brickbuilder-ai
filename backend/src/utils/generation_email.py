@@ -7,6 +7,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, urlsplit
 
 import httpx
+from postgrest.exceptions import APIError
+
+from .pip_drafts import VALIDATION_ADMIN_EMAIL
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,14 @@ def email_payload(row):
     )
     preheader = description if draft else 'Your model is ready. Open it and bring your build to life.'
     action = 'View your draft' if draft else 'See your model'
+    footer = 'You asked us to let you know when this model was ready.'
+    review = row.get('validation_review', False)
+    if review:
+        headline = f'{title} passed validation'
+        description = 'The BrickBuilder AI team reviewed your draft. The updated model passed our build checks and is ready to view.'
+        preheader = description
+        action = 'View your validated model'
+        footer = 'The BrickBuilder Team sent you this update about your validation.'
     preview = None if draft else row.get('preview_image_url')
     # Only embed a public web image; older jobs and unavailable previews still send.
     image = ''
@@ -74,29 +85,41 @@ def email_payload(row):
         </td></tr>
         <tr><td align="center" style="padding:24px 12px 0;color:#64748b;font-size:14px;line-height:1.6;">
           <p style="margin:0 0 12px;">Have any questions? Email us at<br><a href="mailto:support@brickbuilder.ai" style="color:#ef4444;text-decoration:none;">support@brickbuilder.ai</a></p>
-          <p style="margin:0;font-size:12px;">You asked us to let you know when this model was ready.</p>
+          <p style="margin:0;font-size:12px;">{footer}</p>
         </td></tr>
       </table>
     </td></tr>
   </table>
 </body>
 </html>'''
-    return {'from': sender(), 'to': [row['email']], 'reply_to': 'support@brickbuilder.ai',
-            'subject': headline,
-            'text': f'{headline}\n\n{description}\n\n{action}: {url}\n\nHappy building!\nThe BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\nYou asked us to let you know when this model was ready.',
-            'html': email_html}
+    message = {'from': sender(), 'to': [row['email']], 'reply_to': 'support@brickbuilder.ai',
+               'subject': headline,
+               'text': (f'{headline}\n\n{description}\n\n{action}: {url}\n\nHappy building!\n'
+                        f'The BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\n{footer}'),
+               'html': email_html}
+    if review and row['email'].casefold() != VALIDATION_ADMIN_EMAIL:
+        message['bcc'] = [VALIDATION_ADMIN_EMAIL]
+    return message
 
 
 async def deliver_one(client, transport=None):
-    row = await asyncio.to_thread(lambda: client.rpc('claim_generation_email', {'p_origin': notification_origin()}).execute())
+    params = {'p_origin': notification_origin()}
+    try:
+        row = await asyncio.to_thread(lambda: client.rpc(
+            'claim_generation_email_for_delivery', {**params, 'p_include_reviews': True}).execute())
+    except APIError as exc:
+        if exc.code != 'PGRST202':
+            raise
+        row = await asyncio.to_thread(lambda: client.rpc('claim_generation_email', params).execute())
     if not row.data:
         return False
     row = row.data[0]
+    delivery = 'validation-review' if row.get('validation_review') else 'generation-ready'
     try:
         async with httpx.AsyncClient(transport=transport, timeout=20) as http:
             response = await http.post('https://api.resend.com/emails', json=email_payload(row),
                 headers={'Authorization': 'Bearer ' + os.environ['RESEND_API_KEY'],
-                         'Idempotency-Key': 'generation-ready/' + row['generation_id']})
+                         'Idempotency-Key': delivery + '/' + row['generation_id']})
         if response.is_success and response.json().get('id'):
             update = {'state': 'sent', 'sent_at': datetime.now(timezone.utc).isoformat(), 'provider_id': response.json()['id']}
         elif response.status_code in (408,429) or response.status_code >= 500:

@@ -22,3 +22,17 @@ export const GenerationEmailApi = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
   }),
 };
+
+export type ValidationReviewEmailStatus = 'ready' | 'pending' | 'sent' | 'failed';
+
+async function validationReview(id: string, init: RequestInit): Promise<ValidationReviewEmailStatus> {
+  const response = await authenticatedApiFetch(`${base}/generation/${encodeURIComponent(id)}/validation-review-email`, init);
+  const data = await response.json().catch(() => ({}));
+  if (response.ok && ['ready', 'pending', 'sent', 'failed'].includes(data.status)) return data.status;
+  throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not email the user. Try again.');
+}
+
+export const ValidationReviewEmailApi = {
+  status: (id: string, signal: AbortSignal) => validationReview(id, { signal }),
+  queue: (id: string) => validationReview(id, { method: 'POST' }),
+};

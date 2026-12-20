@@ -42,6 +42,7 @@ from .requests.buildInstructions import get_build_instructions
 from .requests.generationEmail import NotificationEmailRequest, save_notification_email, notification_status
 from .utils.owner_alerts import start_owner_alert_worker
 from .utils.mypostcard import start_postcard_worker, start_postage_monitor
+from .requests.validationReviewEmail import validation_review_email
 from .utils.generation_email import start_email_worker
 from .utils.generation_recovery import start_recovery_worker
 from .utils.generation_tasks import drain_generation_tasks
@@ -189,6 +190,18 @@ async def generation_notification_status(generation_id: UUID, auth_info: dict = 
 async def generation_notification_email(generation_id: UUID, request: NotificationEmailRequest,
                                         auth_info: dict = Depends(get_optional_identity)):
     return await save_notification_email(str(generation_id), request, auth_info)
+
+
+@app.get('/generation/{generation_id}/validation-review-email')
+async def get_validation_review_email(generation_id: UUID, response: Response,
+                                      auth_info: dict = Depends(get_optional_identity)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return await validation_review_email(str(generation_id), auth_info)
+
+
+@app.post('/generation/{generation_id}/validation-review-email')
+async def queue_validation_review_email(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
+    return await validation_review_email(str(generation_id), auth_info, queue=True)
 
 
 @app.post('/generateInstructions')

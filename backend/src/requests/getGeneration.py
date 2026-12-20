@@ -4,6 +4,7 @@ from typing import Dict, Literal, Optional
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
+from .validationReviewEmail import validation_review_state
 from ..utils.pip_drafts import DRAFT_ERROR as pip_draft_error
 from ..utils.pip_drafts import (VALIDATION_MESSAGES, can_read_draft, can_repeat_validation, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
@@ -43,6 +44,7 @@ class GetGenerationResponse(BaseModel):
     validation_status: Literal["in_progress", "failed", "completed", "cancelled"] | None = None
     validation_credits_returned: bool = False
     can_repeat_validation: bool = False
+    validation_review_email_status: Literal["ready", "pending", "sent", "failed"] | None = None
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
     build_details: BuildDetails | None = None
@@ -213,6 +215,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             validation_source_id=generation.get("validation_source_id"),
             validation_status=attempt_status,
             can_repeat_validation=can_repeat,
+            validation_review_email_status=await validation_review_state(generation_storage, generation, auth_info),
             error_message=validation_message or error_message,
             mpd_url=None if draft_content else mpd_url,
             glb_url=generation.get("glb_url") if status == "completed" else None,
