@@ -281,9 +281,9 @@ def test_automatic_registration_is_atomic_and_queues_each_completed_edit(tmp_pat
         server.cleanup()
 
 
-def test_validation_review_email_reuses_brand_preview_and_copies_the_admin(email_config):
-    id = str(uuid4())
-    row = {'generation_id': id, 'email': 'customer@example.com', 'origin': 'https://brickbuilder.ai',
+def test_validation_review_email_links_to_the_customer_revision_and_copies_support(email_config):
+    id, customer_revision = str(uuid4()), str(uuid4())
+    row = {'generation_id': id, 'review_revision_id': customer_revision, 'email': 'customer@example.com', 'origin': 'https://brickbuilder.ai',
            'title': 'Brick tower', 'preview_image_url': 'https://example.com/tower.png',
            'validation_review': True, 'attempts': 1, 'lease_id': str(uuid4())}
     client = Mock()
@@ -292,10 +292,10 @@ def test_validation_review_email_reuses_brand_preview_and_copies_the_admin(email
     def respond(request):
         payload = json.loads(request.content)
         assert payload['to'] == ['customer@example.com']
-        assert payload['bcc'] == ['jakejohnson3700@gmail.com']
+        assert payload['bcc'] == ['support@brickbuilder.ai']
         assert payload['subject'] == 'Brick tower passed validation'
         assert 'https://example.com/tower.png' in payload['html']
-        assert payload['html'].count(f'https://brickbuilder.ai/?id={id}&amp;exact=1') == 2
+        assert payload['html'].count(f'https://brickbuilder.ai/?id={customer_revision}&amp;exact=1') == 2
         assert 'The BrickBuilder AI team reviewed your draft.' in payload['text']
         assert 'You asked us' not in payload['html']
         assert request.headers['idempotency-key'] == 'validation-review/' + id
@@ -305,7 +305,7 @@ def test_validation_review_email_reuses_brand_preview_and_copies_the_admin(email
     assert client.table.return_value.update.call_args.args[0]['state'] == 'sent'
 
 
-def test_validation_review_queue_is_admin_only_and_freezes_one_email_per_result(tmp_path):
+def test_validation_review_queues_email_and_appends_one_customer_revision_atomically(tmp_path):
     migrations = Path(__file__).resolve().parents[2] / 'supabase/migrations'
     server = pgserver.get_server(tmp_path / 'review-mail-db', cleanup_mode='delete')
     try:
@@ -316,12 +316,26 @@ def test_validation_review_queue_is_admin_only_and_freezes_one_email_per_result(
                 create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean);
                 create table public.generations(id uuid primary key, generation_id uuid, user_id text, user_type text,
                   status text, endpoint text, name text, preview_image_url text, deleted_at timestamptz,
+                  version integer, saved_from_id uuid, notification_seen boolean, billing_policy_version integer,
+                  billing_livemode boolean, prompt text, detail_level real, mode text, max_parts integer,
+                  max_parts_configured boolean, model_used_3d text, input_type text, input_format text,
+                  entry_page text, ldr_url text, mpd_url text, parts_list_csv_url text, brick_count integer,
                   admin_validation boolean default false, validation_source_id uuid)""")
             for migration in ('20261005010000_generation_notification_email.sql',
                               '20261005140000_generation_email_preview.sql', '20261220180000_validation_review_email.sql'):
                 db.execute((migrations / migration).read_text())
 
-            admin, customer, draft, previous, result, own_draft, own_result = map(lambda _: uuid4(), range(7))
+            guard = (migrations / '20261130010000_save_model_to_profile.sql').read_text()
+            db.execute(guard[guard.index('create function public.guard_saved_generation'):
+                             guard.index('create or replace function public.enforce_generation_daily_limit')])
+            versions = (migrations / '20261118020000_delete_generation_revision.sql').read_text()
+            db.execute(versions[versions.index('create or replace view public.latest_generations'):
+                                versions.index('create function public.delete_generation_revision')])
+            db.execute("create trigger generations_assign_version before insert on public.generations "
+                       "for each row execute function public.assign_generation_version()")
+            db.execute((migrations / '20261220183000_validation_review_profile.sql').read_text())
+
+            admin, customer, draft, previous, result, own_draft, own_result, later = [uuid4() for _ in range(8)]
             db.execute("""insert into auth.users values
                 (%s,'jakejohnson3700@gmail.com',now(),false), (%s,'customer@example.com',now(),false)""", (admin, customer))
             db.execute("""insert into generations(id,user_id,user_type,status,endpoint,name,preview_image_url,
@@ -338,6 +352,9 @@ def test_validation_review_queue_is_admin_only_and_freezes_one_email_per_result(
                 return db.execute("select validation_review_email(%s,%s,'https://brickbuilder.ai',%s)",
                                   (job, operator, queue)).fetchone()[0]
 
+            db.execute("update generations set ldr_url='https://example.com/model.ldr' where id in (%s,%s)", (result, own_result))
+            db.execute("insert into generations(id,generation_id,user_id,user_type,status,endpoint)"
+                       " values (%s,%s,%s,'authenticated','completed','updateModel')", (later, draft, str(customer)))
             assert review(result, customer, True) is None
             assert review(previous, admin, True) is None
             assert review(own_result, admin, True) is None
@@ -346,16 +363,44 @@ def test_validation_review_queue_is_admin_only_and_freezes_one_email_per_result(
             assert db.execute('select count(*) from generation_email_outbox').fetchone() == (0,)
 
             db.execute("update generations set preview_image_url='https://example.com/tower.png' where id=%s", (result,))
+            with pytest.raises(psycopg.errors.RaiseException, match='BB_SAVED_SOURCE_FORBIDDEN'):
+                db.execute("insert into generations(id,generation_id,saved_from_id,user_id,user_type,status,endpoint)"
+                           " values (%s,%s,%s,%s,'authenticated','completed','updateModel')",
+                           (uuid4(), draft, result, str(customer)))
+            with db.transaction(force_rollback=True):
+                assert review(result, admin, True) == 'pending'
+                assert db.execute('select count(*) from generation_email_outbox').fetchone() == (1,)
+            assert db.execute('select count(*) from generation_email_outbox').fetchone() == (0,)
+            assert db.execute("select id from latest_generations where generation_id=%s", (draft,)).fetchone() == (later,)
             assert review(result, admin, True) == 'pending'
             assert review(result, admin, True) == 'pending'
+            revision = db.execute("select review_revision_id from generation_email_outbox").fetchone()[0]
+            latest = db.execute("""select id, version, endpoint, saved_from_id, ldr_url, name, validation_source_id
+                from latest_generations where generation_id=%s and user_id=%s""", (draft, str(customer))).fetchone()
+            assert latest == (revision, 3, 'pipModelCall', result, 'https://example.com/model.ldr', 'Draft', None)
+            assert db.execute("select count(*) from generations where saved_from_id=%s", (result,)).fetchone() == (1,)
             db.execute("update generations set preview_image_url='https://example.com/later.png' where id=%s", (result,))
             assert db.execute("select count(*) from claim_generation_email('https://brickbuilder.ai')").fetchone() == (0,)
+            assert db.execute("select count(*) from claim_generation_email_for_delivery('https://brickbuilder.ai',true)").fetchone() == (0,)
             queued = db.execute("""select email,title,preview_image_url,validation_review
-                from claim_generation_email_for_delivery('https://brickbuilder.ai',true)""").fetchall()
-            assert queued == [('customer@example.com', 'Brick tower', 'https://example.com/tower.png', True)]
+                from claim_generation_email_for_delivery('https://brickbuilder.ai',true,true)""").fetchall()
+            assert queued == [('customer@example.com', 'Draft', 'https://example.com/tower.png', True)]
             assert review(result, admin, True) == 'pending'
             db.execute("update generation_email_outbox set state='sent'")
             assert review(result, admin, True) == 'sent'
+
+            guest_draft, guest_result = uuid4(), uuid4()
+            db.execute("insert into generations(id,user_id,user_type,status,endpoint,notification_email)"
+                       " values (%s,'guest-session','anonymous','failed','pipModelCall','guest@example.com')", (guest_draft,))
+            db.execute("""insert into generations(id,user_id,user_type,status,endpoint,preview_image_url,ldr_url,
+                                                admin_validation,validation_source_id)
+                values (%s,%s,'authenticated','completed','pipModelCall','https://example.com/guest.png',
+                        'https://example.com/guest.ldr',true,%s)""", (guest_result, str(admin), guest_draft))
+            assert review(guest_result, admin, True) == 'pending'
+            assert db.execute("select review_revision_id from generation_email_outbox where generation_id=%s",
+                              (guest_result,)).fetchone() == (guest_result,)
+            assert db.execute("select count(*) from generations where generation_id=%s", (guest_draft,)).fetchone() == (1,)
+
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 with db.transaction():
                     db.execute('set local role authenticated')

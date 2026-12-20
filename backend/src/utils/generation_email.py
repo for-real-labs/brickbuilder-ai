@@ -9,9 +9,8 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 from postgrest.exceptions import APIError
 
-from .pip_drafts import VALIDATION_ADMIN_EMAIL
-
 logger = logging.getLogger(__name__)
+REVIEW_COPY_EMAIL = 'support@brickbuilder.ai'
 
 
 def notification_origin():
@@ -30,7 +29,8 @@ def sender():
 
 def email_payload(row):
     title = ' '.join(row['title'].split())[:120] or 'Your brick model'
-    url = row['origin'].rstrip('/') + '/?' + urlencode({'id': row['generation_id'], 'exact': '1'})
+    revision_id = row.get('review_revision_id') or row['generation_id']
+    url = row['origin'].rstrip('/') + '/?' + urlencode({'id': revision_id, 'exact': '1'})
     escaped_url = html.escape(url, quote=True)
     draft = row.get('unverified_draft', False)
     headline = f'{title} draft is ready' if draft else f'{title} is ready!'
@@ -97,8 +97,8 @@ def email_payload(row):
                'text': (f'{headline}\n\n{description}\n\n{action}: {url}\n\nHappy building!\n'
                         f'The BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\n{footer}'),
                'html': email_html}
-    if review and row['email'].casefold() != VALIDATION_ADMIN_EMAIL:
-        message['bcc'] = [VALIDATION_ADMIN_EMAIL]
+    if review and row['email'].casefold() != REVIEW_COPY_EMAIL:
+        message['bcc'] = [REVIEW_COPY_EMAIL]
     return message
 
 
@@ -106,11 +106,18 @@ async def deliver_one(client, transport=None):
     params = {'p_origin': notification_origin()}
     try:
         row = await asyncio.to_thread(lambda: client.rpc(
-            'claim_generation_email_for_delivery', {**params, 'p_include_reviews': True}).execute())
+            'claim_generation_email_for_delivery',
+            {**params, 'p_include_reviews': True, 'p_include_profile_reviews': True}).execute())
     except APIError as exc:
         if exc.code != 'PGRST202':
             raise
-        row = await asyncio.to_thread(lambda: client.rpc('claim_generation_email', params).execute())
+        try:
+            row = await asyncio.to_thread(lambda: client.rpc(
+                'claim_generation_email_for_delivery', {**params, 'p_include_reviews': True}).execute())
+        except APIError as fallback_error:
+            if fallback_error.code != 'PGRST202':
+                raise
+            row = await asyncio.to_thread(lambda: client.rpc('claim_generation_email', params).execute())
     if not row.data:
         return False
     row = row.data[0]
