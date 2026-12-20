@@ -160,7 +160,13 @@ describe('LandingPage', () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A red boat');
         prompt.dispatchEvent(new Event('input', { bubbles: true }));
       });
-      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      let resolveKey!: () => void;
+      vi.mocked(LocalProvidersApiService.getApiKeyStatus).mockImplementationOnce(() =>
+        new Promise(resolve => { resolveKey = () => resolve({ api_key_configured: true }); }));
+      act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
+      expect(container.querySelector('.pip-suggest')).toBeTruthy();
+      await act(async () => resolveKey());
+      expect(generate).not.toHaveBeenCalled();
       await buildWithoutPreviews(container);
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ buildingAgent: 'pip-agent', useExamples }), undefined);
     } finally {

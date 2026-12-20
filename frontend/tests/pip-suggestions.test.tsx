@@ -233,3 +233,23 @@ it('retains the receipt ID on retry and clears stale requests when input changes
   expect(vi.mocked(apiFetch).mock.calls[1][1]?.signal?.aborted).toBe(true);
   expect(host.querySelector('dialog')!.open).toBe(false);
 });
+
+it.each([input, stock])('confirms a fresh purchase before replacing the current ideas', async args => {
+  render(args);
+  const count = args.inventory ? 9 : 3;
+  vi.mocked(apiFetch).mockResolvedValueOnce(reply(count)).mockResolvedValueOnce(reply(count));
+  await click('.pip-suggest');
+  await click('.pip-primary');
+  if (args.inventory) { swipe(240, 80); swipe(240, 80); }
+  await click('footer button:last-child');
+  expect(host.textContent).toContain(args.inventory ? '10 credits' : '5 credits');
+  await click('.pip-idea-actions button:first-child');
+  expect(host.querySelector('strong')?.textContent).toBe(args.inventory ? 'Idea 6' : 'Idea 0');
+  await click('footer button:last-child');
+  expect(apiFetch).toHaveBeenCalledOnce();
+  await click('.pip-primary');
+  expect(request(1).request_id).not.toBe(request(0).request_id);
+  expect(request(1).recent).toEqual(ideas(count).map(idea => idea.title));
+  expect(request(1).prompt).toBe(request(0).prompt);
+  expect(request(1).parts_inventory).toEqual(request(0).parts_inventory);
+});

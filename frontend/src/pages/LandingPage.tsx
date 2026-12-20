@@ -950,15 +950,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       && !chosenIdea && !buddyChat.turns.length;
     if (imgFile && mayPreview && previewOffer.current?.open()) return;
     setFocused(false);
-    setHasEnteredChat(true);
     // Attaching a reference is an explicit build or edit request. Keep the written brief intact.
     if (imgFile || (!landingModel.model && (partsInventory || (generationMethod === 'pip' && text === chosenIdea)))) {
+      setHasEnteredChat(true);
       if (landingModel.model) void submitModelEdit(undefined, text, photos);
       else submitGeneration(text, photos);
       return;
     }
     // Edits use the saved design's model. The backend checks its provider key.
     if (localDevelopment && !landingModel.model && pipUsesOpenAi && await blockWithoutLocalPipKey(text, null)) return;
+    // Keep the preview dialog mounted while the local key check is in flight.
+    setHasEnteredChat(true);
     const result = await buddyChat.routeMessage(text, null,
       landingModel.model ? landingModel.model.generation.name || landingModel.model.generation.prompt || 'Current model' : undefined,
       giftPlanning);

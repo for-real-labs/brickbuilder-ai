@@ -99,7 +99,6 @@ body:has(.pip-ideas[open]) { overflow: hidden; }
   .pip-idea-editor textarea { height: 5.4em; resize: none; }
   .pip-idea-stage { height: clamp(180px, min(54dvh, 100dvh - 392px), 550px); }
   .pip-idea-stage:has(+ .pip-idea-warning) { height: clamp(170px, min(54dvh, 100dvh - 455px), 550px); }
-  .pip-idea-editor:only-of-type textarea { height: 7em; }
   .pip-idea-row:only-child { flex-direction: column; padding: 10px; }
   .pip-idea-row:only-child .pip-idea-thumb { flex: auto; width: 100%; }
   .pip-idea-row:only-child img { height: clamp(150px, 33dvh, 295px); }
