@@ -66,7 +66,7 @@ it('shows the duration estimate once and lets local users close the window', asy
   vi.stubEnv('VITE_API_MODE', 'local');
   await act(async () => root.render(<GenerationActivityList generations={[job('local-build')]} error={null} onOpen={open} />));
   const text = container.querySelector('article')!.textContent!;
-  expect(text.match(/This may take up to 30 minutes to generate\./g)).toHaveLength(1);
+  expect(text.match(/This takes around 2-5 minutes typically\./g)).toHaveLength(1);
   expect(text).toContain('You can safely close this window.');
   expect(text).not.toMatch(/email/i);
 });
@@ -98,7 +98,7 @@ it('uses live agent output for Nova full set jobs', async () => {
   await act(async () => root.render(<GenerationActivityList generations={[
     { id: 'nova', prompt: 'Spaceport', status: 'processing', endpoint: 'novaToBricks' },
   ]} error={null} onOpen={open} />));
-  expect(container.querySelector('article')!.textContent).toContain('This may take up to 30 minutes to generate.');
+  expect(container.querySelector('article')!.textContent).toContain('This takes around 2-5 minutes typically.');
   expect(output).toHaveBeenCalledWith('nova', expect.any(Function), expect.any(AbortSignal));
   expect(container.textContent).toContain('I’m searching LDraw parts and validating the launch tower…');
   expect(container.querySelector('.brick-build-scene')).not.toBeNull();
@@ -112,7 +112,7 @@ it('prompts only for the newly started card and keeps all active cards clear abo
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
   expect(container.querySelectorAll('.pet-notification-conversation')).toHaveLength(2);
   expect(Array.from(container.querySelectorAll('article')).every(card =>
-    card.textContent?.includes('This may take up to 30 minutes to generate.'))).toBe(true);
+    card.textContent?.includes('This takes around 2-5 minutes typically.'))).toBe(true);
   expect(posthog.capture).toHaveBeenCalledWith('generation_email_notification_notice_shown', { generation_id: 'new-build' });
   expect(open).not.toHaveBeenCalled();
 });

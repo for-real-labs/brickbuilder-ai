@@ -66,6 +66,8 @@ button.parts-color-trigger, .parts-color-options button { display: flex; align-i
 .parts-color-options input { position: sticky; top: 0; }
 .saved-list-picker li button { width: 100%; text-align: left; margin: 4px 0; }
 .parts-list-editor .existing-parts-card { box-shadow: none; margin: 0; max-width: none; }
+.saved-list-import { margin-bottom: 12px; }
+.saved-list-import > :not(:first-child) { margin-top: 10px; }
 .saved-list-picker p, .parts-list-editor > p { font-size: 14px; color: #475569; margin-top: 10px; }
 .saved-list-picker p[role=alert], .parts-list-editor > p[role=alert] { color: #b42318; }
 @media (max-width: 480px) {

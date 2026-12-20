@@ -6,6 +6,8 @@ import './ExistingPartsDesigner.css';
 import { PreviousOrderParts } from './PreviousOrderParts';
 import { PartsImageRecognition } from './PartsImageRecognition';
 
+import { SavedListImport } from './SavedListPicker';
+
 type SourceProps = { onSelect: (inventory: PartsInventory) => void; onLogin?: () => void };
 export function ExistingPartsDesigner(props: SourceProps) {
   return <main className="existing-parts-screen" aria-labelledby="existing-parts-title">
@@ -74,6 +76,7 @@ export function InventorySources({ onSelect, onLogin, designer = false }: Source
 
   return <div className="existing-parts-card" onDragOver={event => { event.preventDefault(); event.stopPropagation(); }}
       onDragEnter={event => event.stopPropagation()} onDrop={event => { event.preventDefault(); event.stopPropagation(); upload(event.dataTransfer.files[0]); }}>
+      {designer && <SavedListImport onSelect={choose} onLogin={onLogin} disabled={busy} />}
       <PreviousOrderParts onSelect={choose} onLogin={onLogin} disabled={busy} />
       <div className="existing-parts-divider"><span />or<span /></div>
       <label className="existing-parts-search"><Search size={19} aria-hidden="true" />

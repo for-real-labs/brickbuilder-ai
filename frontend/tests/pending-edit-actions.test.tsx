@@ -38,7 +38,7 @@ it.each([true, false])('shows local build progress without a notification promis
   vi.stubEnv('VITE_API_MODE', 'local');
   await act(async () => root.render(<PendingEditActions generationId="local-build" isEdit={isEdit}
     onCancelled={vi.fn()} onStartNew={vi.fn()} />));
-  expect(container.textContent).toContain('This may take up to 30 minutes to generate. You can safely close this window.');
+  expect(container.textContent).toContain('This takes around 2-5 minutes typically. You can safely close this window.');
   expect(container.textContent).not.toMatch(/email|notification/i);
   expect(button('Cancel')).toBeDefined();
   expect(button('Start new')).toBeDefined();
