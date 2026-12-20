@@ -582,6 +582,8 @@ def _add_recipes(session: Session, request: str, key: str | None, budget: Budget
     session.meta["recipe_search"] = {"engine": engine, "recipes": names, "input_tokens": tokens,
                                      "estimated_cost_usd": str(cost)}
     session.meta["active_recipes"] = list(names)
+    if on_event is not None:
+        on_event("recipe_suggestions", {"suggested": list(names)})
     session.meta["measured_edit_target"] = edit_target(names, request, source, checker)
 
 

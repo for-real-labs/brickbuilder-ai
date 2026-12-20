@@ -27,6 +27,7 @@ from pip_agent.ldraw import default_library_dir
 from pip_agent.provider import ProviderError
 from pip_agent.render import find_leocad
 from pip_agent.pip_routing import ROUTES, SOL
+from pip_agent.recipes import included_recipes
 from pip_agent.runner import SandboxError, script_account
 from pip_agent.sandbox import validate_script
 from pip_agent.set_vehicle import vehicle_subject
@@ -364,12 +365,15 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                 (published / "verification.json").write_text(json.dumps(report), encoding="utf-8")
                 (published / "bom.csv").rename(published / "parts.csv")
                 raise RejectedDraft(_draft_archive(published), _rejection_reason(published, str(exc))) from exc
+        build_script = (published / "build.py").read_text(encoding="utf-8")
+        if pip_run and on_event is not None:
+            on_event("recipe_usage", {"included": included_recipes(build_script)})
         preview = published / "preview.png"
         title = result.published.get("title") if result.published.get("vehicle_start") else None
         if result.published.get("set_chassis"):
             title = fallback_title(vehicle_subject(example_query or prompt))
         return Built(pack_vehicle_parts(model),
-                     (published / "build.py").read_text(encoding="utf-8"),
+                     build_script,
                      preview.read_bytes() if preview.is_file() else None,
                      title,
                      result.published.get("vehicle_edit"))
@@ -386,19 +390,20 @@ def _change_request(prompt: str, design: Design | None) -> str:
 
 async def _build(generation_id, request, agent_id, variant, design, references, key, jev_key=None, _on_thinking=None, *,
                  on_progress):
-    example_selection = saved_selection = None
+    selection_metadata = {}
+    saved_selection = None
     selection_lock = asyncio.Lock()
 
     async def save_selection():
         nonlocal saved_selection
         async with selection_lock:
-            selection = example_selection
-            if selection is None or selection == saved_selection:
+            selection = selection_metadata
+            if not selection or selection == saved_selection:
                 return
             try:
                 await generation_storage.save_example_selection(generation_id, selection)
             except Exception:
-                logger.warning("Pip example selection save failed for %s", generation_id, exc_info=True)
+                logger.warning("Pip selection metadata save failed for %s", generation_id, exc_info=True)
             else:
                 saved_selection = selection
 
@@ -424,7 +429,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
 
     def on_event(kind: str, data: dict) -> None:
         """Called on the agent's worker thread for every step it takes."""
-        nonlocal exhausted, stop_reason, example_selection
+        nonlocal exhausted, stop_reason, selection_metadata
         if kind == "done":
             stop_reason = data.get("reason")
         if kind == "round_limit" and agent_id in PIP_AGENTS:
@@ -440,7 +445,10 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"pip-example-query-{generation_id}", [data["usage"]])
         elif kind == "example_selection":
-            example_selection = data
+            selection_metadata = {**selection_metadata, **data}
+        elif kind in ("recipe_suggestions", "recipe_usage"):
+            recipes = {**selection_metadata.get("recipes", {}), **data}
+            selection_metadata = {**selection_metadata, "recipes": recipes}
         elif kind == "tool_call":
             text = PROGRESS.get(data.get("name"))
             if text and shown[-1:] != [text]:

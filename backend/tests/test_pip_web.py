@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import psycopg
 from pip_agent import app as fable_app
+from pip_agent import recipes
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from fastapi.testclient import TestClient
@@ -206,7 +207,9 @@ def test_failed_pip_build_saves_latest_example_selection(monkeypatch):
 
     def run(prompt, variant, max_parts, references, script, key, on_event, *args, **kwargs):
         on_event("example_selection", {"presented": [example], "chosen": None, "starter": None})
+        on_event("recipe_suggestions", {"suggested": ["open cockpit recipe"]})
         on_event("example_selection", final)
+        on_event("recipe_suggestions", {"suggested": ["open cockpit recipe", "bird driver recipe"]})
         raise ValueError("No build produced")
 
     monkeypatch.setattr(fable, "_run", run)
@@ -214,8 +217,35 @@ def test_failed_pip_build_saves_latest_example_selection(monkeypatch):
     error = asyncio.run(fable._build("build", request, AGENT, PIP_CONFIGS[AGENT], None, None, "k",
                                      on_progress=AsyncMock()))
     assert error == "No build produced"
-    storage.save_example_selection.assert_awaited_once_with("build", final)
+    storage.save_example_selection.assert_awaited_once_with(
+        "build", {**final, "recipes": {"suggested": ["open cockpit recipe", "bird driver recipe"]}}
+    )
     storage.record_failure.assert_awaited_once()
+
+
+def test_pip_saves_recipe_usage_even_without_example_retrieval(monkeypatch):
+    storage, _ = web_storage(monkeypatch)
+    storage.save_example_selection = AsyncMock()
+    ship = "polar class cutter recipe"
+    bow = "waterline bow recipe"
+
+    def publish(prompt, folder, options, *, on_event, **kwargs):
+        on_event("recipe_suggestions", {"suggested": [ship, bow, "open cockpit recipe"]})
+        target = folder / "published"
+        target.mkdir(parents=True)
+        (target / "model.ldr").write_text("0 Test ship\n")
+        script = recipes.script_with_recipes(f"# include: {ship}\npolar_class_display(0,0,0)", [ship, bow])
+        (target / "build.py").write_text(script)
+        return SimpleNamespace(published={"path": "published"})
+
+    monkeypatch.setattr(fable, "start_build", publish)
+    request = dispatch.PipModelCallRequest(prompt="A cutter", building_agent=AGENT, use_examples=False)
+    result = asyncio.run(fable._build("build", request, AGENT, PIP_CONFIGS[AGENT], None, None, "k",
+                                      on_progress=AsyncMock()))
+    assert result is None
+    storage.save_example_selection.assert_awaited_once_with("build", {
+        "recipes": {"suggested": [ship, bow, "open cockpit recipe"], "included": [ship, bow]}
+    })
 
 
 @pytest.mark.parametrize("missing", ["key", "tools"])
