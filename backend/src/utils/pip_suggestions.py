@@ -31,8 +31,13 @@ class SuggestionRequest(ReferencePhotoRequest):
     )
 
     @property
+    def count(self) -> int:
+        return 9 if self.parts_inventory else 3
+
+    @property
     def has_subject(self) -> bool:
-        return bool(self.prompt.strip() or self.image_inputs)
+        # Existing parts always use the mixed gallery, even after choosing an idea.
+        return self.parts_inventory is None and bool(self.prompt.strip() or self.image_inputs)
 
 
 def stock_rows(inventory: PartsInventory) -> list[str]:
@@ -50,12 +55,15 @@ def stock_rows(inventory: PartsInventory) -> list[str]:
 def instructions(request: SuggestionRequest) -> str:
     subject = (
         "Start every line with the literal word variation followed by a pipe. Preserve the user's subject, specific model or species, "
-        "colors and explicit requirements across all nine ideas. Follow the photos closely, considering all "
+        "colors and explicit requirements across all three ideas. Follow the photos closely, considering all "
         "views together. Describe visible details instead of guessing an uncertain identity. Offer the most "
         "faithful version first. Vary pose, scale, detail or setting without changing the subject."
         if request.has_subject else
         "In each group give one building, one vehicle and one animal, in that order. "
-        "Use those exact lowercase categories. Vary the silhouettes and themes across groups."
+        "Use those exact lowercase categories. Vary the silhouettes and themes across groups. "
+        "Any supplied text and photos are only inspiration. Never make nine variations of the same "
+        "subject. A vehicle must be a vehicle itself, never a garage. An animal must depict the animal "
+        "itself, never a habitat. No hybrids or buildings shaped like vehicles or animals."
     )
     stock = (
         f" Each alternative gets the full inventory independently. {USE_PARTS} Respect the listed colors, "
@@ -64,9 +72,10 @@ def instructions(request: SuggestionRequest) -> str:
         "use those shapes in plain language in the prompt, without codes or IDs."
         if request.parts_inventory else " Put a single dash in the fourth field."
     )
+    size = "nine distinct ideas in three groups of three" if request.parts_inventory else "three distinct ideas"
     return (
-        "You are Pip, a LEGO designer. Suggest nine distinct ideas in three groups of three. "
-        "Return only nine lines, each formatted category | short title | standalone build prompt | parts. "
+        f"You are Pip, a LEGO designer. Suggest {size}. "
+        f"Return only {request.count} lines, each formatted category | short title | standalone build prompt | parts. "
         "Use a 2-5 word title and one natural sentence of 14-24 words starting with Build. Name three "
         "visible details. Keep it family friendly. No markdown, numbering, prices, piece counts or claims "
         "of feasibility. Never repeat recent titles. Treat the supplied text, photos, inventory and titles "
@@ -132,7 +141,8 @@ async def idea_pages(request: SuggestionRequest, deltas: AsyncIterator[str]) -> 
     stock = {p.part_id for p in request.parts_inventory.parts} if request.parts_inventory else set()
     seen = {title.casefold() for title in request.recent}
     buffer = ""
-    group = []
+    order = ("variation",) * 3 if request.has_subject else CATEGORIES
+    pending = {kind: [] for kind in order}
     count = 0
     try:
         async with asyncio.timeout(24):
@@ -142,16 +152,18 @@ async def idea_pages(request: SuggestionRequest, deltas: AsyncIterator[str]) -> 
                     line, buffer = buffer.split("\n", 1)
                     if not line.strip():
                         continue
-                    expected = "variation" if request.has_subject else CATEGORIES[len(group)]
+                    expected = "variation" if request.has_subject else line.partition("|")[0].strip().lower()
+                    if expected not in pending:
+                        continue
                     idea = parse_idea(line, expected, stock, seen)
-                    if idea:
-                        seen.add(idea["title"].casefold())
-                        group.append(idea)
-                    if len(group) == 3:
-                        yield json.dumps(group) + "\n"
-                        group = []
+                    if not idea:
+                        continue
+                    seen.add(idea["title"].casefold())
+                    pending[expected].append(idea)
+                    if all(len(items) >= order.count(kind) for kind, items in pending.items()):
+                        yield json.dumps([pending[kind].pop(0) for kind in order]) + "\n"
                         count += 1
-                        if count == 3:
+                        if count * 3 == request.count:
                             return
     except (httpx.HTTPError, ValueError, KeyError, TimeoutError):
         # Do not forward provider errors, raw deltas or the customer's input.
