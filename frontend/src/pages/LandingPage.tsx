@@ -167,6 +167,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const imageLanding = imageLandingPath ? IMAGE_LANDING_PAGES[imageLandingPath] : null;
   const landingViewportRef = useLandingViewport(!ldrawLanding);
   const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
+  const canSeeRegularIdeas = session?.user.email?.toLowerCase() === 'jakejohnson3700@gmail.com';
   const localDevelopment = isLocalDevelopment();
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
@@ -946,7 +947,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     const text = prompt.trim();
-    const mayPreview = !partsInventory && !landingModel.model && generationMethod === 'pip'
+    const mayPreview = canSeeRegularIdeas && !partsInventory && !landingModel.model && generationMethod === 'pip'
       && !chosenIdea && !buddyChat.turns.length;
     if (imgFile && mayPreview && previewOffer.current?.open()) return;
     setFocused(false);
@@ -1069,7 +1070,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   useEffect(() => {
     if (!prompt && !focused) setChosenIdea(null);
   }, [prompt, focused]);
-  const suggestions = generationMethod === 'pip' && !landingModel.model && (uploadFirstComposer || imageLanding)
+  const suggestions = (canSeeRegularIdeas || partsInventory) && generationMethod === 'pip'
+    && !landingModel.model && (uploadFirstComposer || imageLanding)
     ? <PipSuggestions ref={previewOffer} input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
         onBuild={() => submitGeneration(prompt.trim(), photos)}
         busy={loading || buddyChat.routing || preparingImage || modelBusy}
