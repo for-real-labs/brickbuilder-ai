@@ -1239,6 +1239,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 const row = generations.find(generation => generation.id === pendingGenerationId);
                 if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
                 setNotificationPromptId(null);
+                if (landingModel.pendingValidation) return; // Keep the attempt open so polling can show its cancellation status.
                 if (pendingEdit && landingModel.model) openModel(landingModel.model.generation.generation_id, true);
                 else { generationAbortRef.current?.abort(); resetToWelcome(); setLoading(false); setActiveGenerationId(null); }
               }}

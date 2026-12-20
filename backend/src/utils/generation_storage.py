@@ -129,6 +129,7 @@ class GenerationStorage:
         max_parts: Optional[int] = None,
         generation_id: Optional[str] = None,
         local_recolor: bool = False,
+        admin_validation: bool = False,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -180,6 +181,8 @@ class GenerationStorage:
                 if validation_source_id != edit_generation_id or endpoint != 'pipModelCall':
                     raise ValueError('Invalid validation source')
                 generation_data['validation_source_id'] = validation_source_id
+                if admin_validation:
+                    generation_data['admin_validation'] = True
             if personal_billing:
                 if user_type != 'authenticated' or endpoint not in {'llmToBricks', 'pipModelCall'}:
                     raise ValueError('Invalid personal billing generation')

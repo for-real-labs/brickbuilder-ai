@@ -7,7 +7,7 @@ from fastapi import HTTPException, Request
 
 from ..utils.database import execute_query
 from ..utils.generation_mode import GenerationMode, generation_mode
-from ..utils.pip_drafts import VALIDATION_FAILED, is_model_draft
+from ..utils.pip_drafts import VALIDATION_MESSAGES, is_model_draft
 from ..utils.generation_storage import generation_storage
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.shipping_email import TRACKING_URL_PATTERN
@@ -230,8 +230,8 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 created_at=gen.get("created_at", ""),
                 status=gen.get("status", ""),
                 validation_source_id=gen.get("validation_source_id"),
-                error_message=VALIDATION_FAILED if gen.get("validation_source_id") and gen.get("status") == "failed"
-                else gen.get("error_message"),
+                error_message=(VALIDATION_MESSAGES.get(gen.get("status")) if gen.get("validation_source_id")
+                               and gen.get("status") in {"failed", "cancelled"} else gen.get("error_message")),
                 is_unverified_draft=is_model_draft(gen),
                 uploaded_filename=gen.get("uploaded_filename"),
                 ldr_url=gen.get("ldr_url"),

@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, uuid4, uuid5
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,7 +45,7 @@ from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.generation_titles import fallback_title
 from ..utils.llm_output import run_with_output
-from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, draft_archive, draft_credit_refunded,
+from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, can_repeat_validation, draft_archive, draft_credit_refunded,
                                validate_preserved_sections, validation_attempt, validation_findings, validation_status)
 from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_model_draft, is_pip_draft, read_draft_model
 from ..utils.pip_suggestions import USE_PARTS
@@ -624,7 +624,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
     auth.require_generation_account(auth_info)
     if request.saved_parts_list_id and source and not owned:
         require_generation_access(source, auth_info)
-    if validate:
+    repeat_validation = validate and can_repeat_validation(auth_info)
+    if validate and not repeat_validation:
         await _require_unused_validation(source, auth_info)
     personal = request.billing_source == "personal"
     user_type = "anonymous" if auth_info.get("is_anonymous") else "authenticated"
@@ -636,7 +637,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
     validation_id = None
     archive = None
     if validate:
-        validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
+        validation_id = str(uuid4() if repeat_validation else uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
         bucket = generation_storage.client.storage.from_("generation-output")
         try:
             archive = await draft_archive(generation_storage, source)
@@ -700,11 +701,12 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
             max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
             input_format=(source or {}).get("input_format"),
             entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal,
-            **({"validation_source_id": source["id"], "generation_id": validation_id} if validate else {}))
+            **({"validation_source_id": source["id"], "generation_id": validation_id,
+                "admin_validation": repeat_validation} if validate else {}))
     except Exception:
         # Simultaneous clicks race on the deterministic job ID. A rejected insert
         # rolls back its credit reservation together with the generation record.
-        if validate:
+        if validate and not repeat_validation:
             await _require_unused_validation(source, auth_info)
         raise
     try:

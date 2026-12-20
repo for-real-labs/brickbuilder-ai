@@ -1933,6 +1933,16 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     expect(validate.textContent).toBe('Validate');
     expect(validate.disabled).toBe(false);
     await act(async () => validate.click());
+    const confirmation = validation.querySelector<HTMLDialogElement>('dialog[open]')!;
+    expect(confirmation.textContent).toContain('You get one validation attempt per draft.');
+    expect(confirmation.textContent).toContain('you’ll use 20 credits');
+    expect(confirmation.textContent).toContain('your credits will be returned');
+    expect(confirmation.textContent).toContain('within 24 hours');
+    await act(async () => confirmation.querySelector('button')!.click());
+    expect(confirmation.open).toBe(false);
+    expect(validateDraft).not.toHaveBeenCalled();
+    await act(async () => validate.click());
+    await act(async () => confirmation.querySelectorAll('button')[1].click());
     expect(validateDraft).toHaveBeenCalledOnce();
     expect(validateDraft).toHaveBeenCalledWith('shared-draft');
     expect(validation.querySelector('[role="alert"]')?.textContent).toBe('Sign in to generate.');
@@ -1964,6 +1974,7 @@ it.each([true, false])('shows the same review status to the requester and shared
     expect(container.querySelector('[data-testid="viewer"]')?.textContent).toBe('last draft geometry');
     const validation = container.querySelector('[aria-label="Draft validation"]')!;
     expect(validation.textContent).toContain('The BrickBuilder AI team will review this model within 24 hours.');
+    expect(validation.textContent).toContain('support@brickbuilder.ai');
     expect(validation.textContent?.includes('Your validation credits were refunded.')).toBe(!shared);
     expect(validation.querySelector('button')).toBeNull();
     expect(container.querySelector('.pip-draft-notice')?.textContent ?? '').not.toContain('Validate');
@@ -1977,6 +1988,29 @@ it.each([true, false])('shows the same review status to the requester and shared
     get.mockRestore();
     convert.mockRestore();
     edit.mockRestore();
+  }
+});
+
+it.each([true, false])('opens a cancelled validation draft and shows Validate only for the admin (%s)', async canRepeat => {
+  query.value = 'id=cancelled-validation&exact=1';
+  const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('cancelled-validation', 'pipModelCall'), status: 'cancelled', is_unverified_draft: true,
+    orderable: true, validation_status: 'cancelled', validation_source_id: 'source-draft',
+    can_repeat_validation: canRepeat, validation_credits_returned: true, ldr_content: 'draft ldr', mpd_url: null,
+  });
+  const convert = vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockResolvedValue({ mpd_content: 'draft geometry' } as never);
+  try {
+    await act(async () => root.render(<LandingPage />));
+    const validation = container.querySelector('[aria-label="Draft validation"]')!;
+    const status = validation.querySelector('[role="status"]')?.textContent;
+    expect(status).toContain('Validation attempt cancelled.');
+    expect(status).toContain('one free validation attempt before BrickBuilder AI is notified');
+    expect(status).toContain('within 24 hours, reach out at support@brickbuilder.ai');
+    expect(status).toContain('Your validation credits were refunded.');
+    expect(validation.querySelector('button')?.textContent).toBe(canRepeat ? 'Validate' : undefined);
+  } finally {
+    get.mockRestore();
+    convert.mockRestore();
   }
 });
 

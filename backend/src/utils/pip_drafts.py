@@ -20,13 +20,22 @@ DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
 
 LEGACY_DRAFT_ERROR = "Instruction verification failed. Download the unverified draft and its failed checks."
 
-VALIDATION_FAILED = "Validation failed. The BrickBuilder AI team will review this model within 24 hours."
+VALIDATION_FAILED = ("Validation failed. The BrickBuilder AI team will review this model within 24 hours. "
+                     "If you haven’t heard back by then, reach out at support@brickbuilder.ai.")
+VALIDATION_CANCELLED = ("Validation attempt cancelled. You get one free validation attempt before BrickBuilder AI is "
+                        "notified. The team will take a look. If you don’t hear back within 24 hours, "
+                        "reach out at support@brickbuilder.ai.")
 VALIDATION_MESSAGES = {
     "failed": VALIDATION_FAILED,
     "in_progress": "Validation is already in progress.",
     "completed": "Validation has already completed for this draft.",
-    "cancelled": "The validation attempt was cancelled.",
+    "cancelled": VALIDATION_CANCELLED,
 }
+
+
+def can_repeat_validation(auth_info: dict) -> bool:
+    return bool(auth_info.get("authenticated") and not auth_info.get("is_anonymous")
+                and (auth_info.get("user_email") or "").lower() == "jakejohnson3700@gmail.com")
 
 
 async def validation_attempt(storage, draft: dict) -> dict | None:
@@ -34,7 +43,7 @@ async def validation_attempt(storage, draft: dict) -> dict | None:
         return draft
     rows = await execute_query(storage.client.table("generations")
         .select("id,status,user_id,user_type,billing_livemode")
-        .eq("validation_source_id", draft["id"]).order("created_at").order("id").limit(1))
+        .eq("validation_source_id", draft["id"]).eq("admin_validation", False).order("created_at").order("id").limit(1))
     return next(iter(rows.data), None)
 
 
@@ -106,9 +115,12 @@ logger = logging.getLogger(__name__)
 
 def is_pip_draft(generation: dict) -> bool:
     # The worker records this message after saving the private archive.
-    return (generation.get("status") == "failed"
-            and generation.get("model_used_3d") in PIP_AGENTS
-            and (generation.get("error_message") == DRAFT_ERROR or bool(generation.get("validation_source_id"))))
+    if generation.get("model_used_3d") not in PIP_AGENTS:
+        return False
+    status = generation.get("status")
+    if generation.get("validation_source_id"):
+        return status in {"failed", "cancelled"}
+    return status == "failed" and generation.get("error_message") == DRAFT_ERROR
 
 
 def is_model_draft(row: dict) -> bool:

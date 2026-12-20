@@ -9,6 +9,7 @@ import { LlmGenerationOutput } from './LlmGenerationOutput';
 import { GenerationDuration } from './GenerationDuration';
 import { GenerationElapsedTime } from './GenerationElapsedTime';
 import { isAgentGeneration, isAllPartsAgentEndpoint } from '../utils/agentGeneration';
+import { draftValidationMessages } from '../utils/draftValidation';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
 import { BUILD_DURATION_NOTICE, GetNotifiedButton } from './GetNotifiedButton';
 
@@ -45,9 +46,10 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
             posthog.capture('landing_generation_opened', { generation_id: generation.id, status: generation.status });
             onOpen(generation.id);
           };
-          const label = generation.status === 'queued' ? 'Queued'
+          const validationCancelled = cancelled && generation.isValidation;
+          const label = validationCancelled ? draftValidationMessages.cancelled : generation.status === 'queued' ? 'Queued'
             : generation.status === 'completed' ? 'Ready to build'
-            : cancelled ? 'Generation cancelled' : failed ? 'Generation failed'
+            : cancelled ? 'Generation cancelled' : failed ? (generation.isValidation ? 'Validation failed' : 'Generation failed')
             : isAllPartsAgentEndpoint(generation.endpoint) ? 'Building your full set'
             : agentGeneration ? 'Designing bricks' : 'Building your model';
           return (

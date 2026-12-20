@@ -101,7 +101,8 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
           settled = true;
           polling.stop();
           setBusy(false);
-          setError(generation.status === 'cancelled' ? 'This build was cancelled.' : generation.error_message || 'Unable to finish this build.');
+          setError(generation.error_message || (generation.status === 'cancelled'
+            ? 'This build was cancelled.' : 'Unable to finish this build.'));
           return;
         }
         if (generation.status !== 'completed' && !generation.is_unverified_draft) return;
