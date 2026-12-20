@@ -31,7 +31,7 @@ def pages(request, *chunks):
     return asyncio.run(collect())
 
 
-def test_stream_only_forwards_complete_unique_trios_in_order():
+def test_stream_preserves_valid_unique_ideas_in_order():
     request = ideas.SuggestionRequest(parts_inventory={'name': 'Bin', 'parts': [
         {'part_id': '3001', 'color_id': 4, 'quantity': 8}]})
     text = trio(1) + trio(2) + trio(3) + trio(4)
@@ -42,7 +42,10 @@ def test_stream_only_forwards_complete_unique_trios_in_order():
     assert result[2][-1]['title'] == 'animal 3'
     assert pages(request, trio(part='3001'), httpx.ReadTimeout('private error')) == result[:1]
     assert pages(request, trio(part='3001'), trio(part='3001')) == result[:1]
-    assert not pages(ideas.SuggestionRequest(recent=['BUILDING 1']), trio())
+    partial = pages(ideas.SuggestionRequest(recent=['BUILDING 1']), trio())
+    assert [i['category'] for i in partial[0]] == ['vehicle', 'animal']
+    interrupted = pages(request, trio(part='3001'), trio(2, part='3001').splitlines(True)[0], httpx.ReadTimeout('private'))
+    assert interrupted == [result[0], result[1][:1]]
 
 
 def test_subject_and_reference_stay_attached_and_instructions_are_separate():
@@ -133,7 +136,8 @@ def test_existing_parts_always_mix_categories_including_with_a_building_prompt()
     assert not request.has_subject
     assert 'only inspiration' in ideas.instructions(request)
     lines = [trio(i, part='3001').splitlines(keepends=True) for i in range(3)]
-    assert not pages(request, *[row[0] for row in lines])
+    partial = pages(request, *[row[0] for row in lines] * 2)
+    assert [idea['category'] for page in partial for idea in page] == ['building'] * 3
     assert not pages(request, trio(category='variation', part='3001'))
     result = pages(request, *[row[i] for i in range(3) for row in lines])
     assert [[idea['category'] for idea in page] for page in result] == [list(ideas.CATEGORIES)] * 3

@@ -24,7 +24,7 @@ from ..utils.auth import get_optional_identity, get_anonymous_user_id, check_ano
 from ..utils.llm_tool_conversation import OPENAI_URL, post_json
 from ..utils.buddy_intent import classify_buddy_message
 from ..utils.pet_language import PET_LANGUAGE_INSTRUCTIONS
-from ..utils.pip_idea_sets import IdeaSetRequest, generate_set, paid_set
+from ..utils.pip_idea_sets import IdeaSetRequest, generate_set, paid_set, preview_count
 
 router = APIRouter()
 
@@ -430,7 +430,8 @@ async def build_suggestions(request: IdeaSetRequest, http_request: Request,
         ideas = await generate_set(request)
     else:
         ideas = await paid_set(request, billing.account_id(identity), http_request)
-    return JSONResponse({'ideas': ideas, 'credits': 0 if local else request.credits}, headers={'Cache-Control': 'private, no-store'})
+    credits = request.credits if not local and preview_count(ideas) else 0
+    return JSONResponse({'ideas': ideas, 'credits': credits}, headers={'Cache-Control': 'private, no-store'})
 
 
 @router.post('/build-buddy/random-idea')

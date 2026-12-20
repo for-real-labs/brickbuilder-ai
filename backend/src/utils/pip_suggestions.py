@@ -117,7 +117,8 @@ async def text_deltas(payload: dict, key: str) -> AsyncIterator[str]:
                     yield "\n"
                     return
                 elif event["type"] in {"error", "response.failed", "response.incomplete"}:
-                    return
+                    break
+            raise ValueError("Suggestion stream ended before completion")
 
 
 def parse_idea(line: str, expected: str, stock: set[str], seen: set[str]) -> dict | None:
@@ -137,13 +138,13 @@ def parse_idea(line: str, expected: str, stock: set[str], seen: set[str]) -> dic
 
 
 async def idea_pages(request: SuggestionRequest, deltas: AsyncIterator[str]) -> AsyncIterator[str]:
-    """Only send complete, validated trios. Earlier pages survive an interrupted response."""
+    """Stream mixed trios first, then keep valid leftovers from a short or interrupted response."""
     stock = {p.part_id for p in request.parts_inventory.parts} if request.parts_inventory else set()
     seen = {title.casefold() for title in request.recent}
     buffer = ""
     order = ("variation",) * 3 if request.has_subject else CATEGORIES
     pending = {kind: [] for kind in order}
-    count = 0
+    remaining = {kind: request.count // 3 * order.count(kind) for kind in order}
     try:
         async with asyncio.timeout(24):
             async for delta in deltas:
@@ -153,21 +154,23 @@ async def idea_pages(request: SuggestionRequest, deltas: AsyncIterator[str]) -> 
                     if not line.strip():
                         continue
                     expected = "variation" if request.has_subject else line.partition("|")[0].strip().lower()
-                    if expected not in pending:
+                    if not remaining.get(expected):
                         continue
                     idea = parse_idea(line, expected, stock, seen)
                     if not idea:
                         continue
                     seen.add(idea["title"].casefold())
+                    remaining[expected] -= 1
                     pending[expected].append(idea)
                     if all(len(items) >= order.count(kind) for kind, items in pending.items()):
                         yield json.dumps([pending[kind].pop(0) for kind in order]) + "\n"
-                        count += 1
-                        if count * 3 == request.count:
+                        if not any(remaining.values()):
                             return
     except (httpx.HTTPError, ValueError, KeyError, TimeoutError):
         # Do not forward provider errors, raw deltas or the customer's input.
-        return
+        pass
+    while any(pending.values()):
+        yield json.dumps([pending[kind].pop(0) for kind in order if pending[kind]]) + "\n"
 
 
 async def suggestions(request: SuggestionRequest):

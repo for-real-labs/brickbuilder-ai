@@ -85,6 +85,7 @@ import { PetCompanion } from '../src/components/PetCompanion';
 import { BuildBuddyApi } from '../src/services/buildBuddyApi';
 import { PartsInventoryApi } from '../src/services/partsInventoryApi';
 import * as suggestions from '../src/services/pipSuggestions';
+import { LdrToMpdApiService } from '../src/services/ldrToMpdApi';
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
@@ -1583,7 +1584,11 @@ it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with 
 });
 
 
-it('lets a user review an idea before sending its exact text to Pip', async () => {
+it.each([false, true])('uses the edited suggestion and photo for the build (restricted %s)', async restricted => {
+  vi.spyOn(LdrToMpdApiService, 'convertLdrToMpd').mockRejectedValue(new Error('Use still'));
+  class PreviewURL extends URL {}
+  Object.defineProperties(PreviewURL, { createObjectURL: { value: vi.fn(() => 'blob:photo') }, revokeObjectURL: { value: vi.fn() } });
+  vi.stubGlobal('URL', PreviewURL);
   vi.stubEnv('VITE_API_MODE', 'production');
   authSettings.user = { id: 'designer' };
   authSettings.session = { user: authSettings.user, access_token: 'designer-token' };
@@ -1592,6 +1597,9 @@ it('lets a user review an idea before sending its exact text to Pip', async () =
   const generate = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
   generate.mockClear();
   const text = 'Build a small canal house with a stepped gable, shutters and a flower box.';
+  const edited = text + ' Use a red roof.';
+  const inventory = { name: 'Test 4', source: 'upload' as const, parts: [{ part_id: '3001', color_id: 4, quantity: 8 }] };
+  vi.spyOn(PartsInventoryApi, 'upload').mockResolvedValue({ inventory, unavailable: [] });
   const stream = vi.spyOn(suggestions, 'getIdeas').mockResolvedValue([
     { title: 'Canal house', category: 'building', prompt: text, png: 'image', ldr: 'model' },
   ]);
@@ -1600,18 +1608,39 @@ it('lets a user review an idea before sending its exact text to Pip', async () =
   const root = createRoot(container);
   try {
     await act(async () => root.render(<LandingPage />));
+    if (restricted) {
+      act(() => container.querySelectorAll<HTMLButtonElement>('.existing-parts-tabs button')[1].click());
+      const list = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
+      Object.defineProperty(list, 'files', { value: [new File(['parts'], 'stock.csv')] });
+      await act(async () => list.dispatchEvent(new Event('change', { bubbles: true })));
+    }
     const dialog = container.querySelector<HTMLDialogElement>('.pip-ideas')!;
     Object.defineProperty(dialog, "showModal", { value: () => { dialog.open = true; } });
     Object.defineProperty(dialog, "close", { value: () => { dialog.open = false; } });
     await act(async () => container.querySelector<HTMLButtonElement>('.pip-suggest')!.click());
     await act(async () => container.querySelector<HTMLButtonElement>('.pip-primary')!.click());
     await act(async () => container.querySelector<HTMLButtonElement>('.pip-idea')!.click());
+    const edit = dialog.querySelector('textarea')!;
+    expect(edit.value).toBe(text);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(edit, edited);
+      edit.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const picker = dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(picker, 'files', { value: [new File(['photo'], 'house.png', { type: 'image/png' })] });
+    await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+    await act(async () => dialog.querySelector<HTMLButtonElement>('.pip-primary')!.click());
     expect(generate).not.toHaveBeenCalled();
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe your model"]')!.value).toBe(text);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe your model"]')!.value).toBe(edited);
+    expect(container.querySelector('[alt="Uploaded preview"]')).toBeTruthy();
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Generate"]')!.click());
-    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: text, buildingAgent: 'pip-agent' }), 'designer-token');
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledOnce());
+    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ prompt: edited, buildingAgent: 'pip-agent',
+      imageBase64: btoa('photo'), ...(restricted ? { partsInventory: inventory } : {}) }), 'designer-token');
+    expect(stream).toHaveBeenCalledOnce();
   } finally {
     stream.mockRestore();
+    vi.unstubAllGlobals();
     act(() => root.unmount());
     container.remove();
   }

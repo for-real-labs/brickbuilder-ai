@@ -17,7 +17,8 @@ import { isBuddyToolIntent } from '../utils/buddyTools';
 import { LDrawUploadSection } from '../components/LDrawUploadSection';
 import { ImageUploadSection } from '../components/ImageUploadSection';
 import { IMAGE_UPLOAD_ACCEPT } from '../utils/prepareImageUpload';
-import { MAX_REFERENCE_PHOTOS, buildPhotoOptions, encodeReferencePhoto, prepareReferencePhoto, type PhotoPreview } from '../utils/referencePhotos';
+import { MAX_REFERENCE_PHOTOS, buildPhotoOptions, encodeReferencePhoto, prepareReferencePhoto } from '../utils/referencePhotos';
+import { usePhotoPreviews } from '../hooks/usePhotoPreviews';
 import { AdditionalPhotoPreviews } from '../components/AdditionalPhotoPreviews';
 import { IMAGE_LANDING_PAGES, type ImageLandingPath } from '../imageLandingPages';
 import { GIFT_PROMPT_SUGGESTION } from '../utils/promptExamples';
@@ -265,7 +266,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
 
   const { account: billingAccount } = useBilling();
   const [photos, setPhotos] = useState<File[]>([]);
-  const [photoPreviews, setPhotoPreviews] = useState<PhotoPreview[]>([]);
+  const photoPreviews = usePhotoPreviews(photos);
   const imgFile = photos[0];
   const imagePreviewUrl = photoPreviews[0]?.url ?? null;
   const photoLimitReached = photos.length >= MAX_REFERENCE_PHOTOS;
@@ -412,12 +413,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     posthog.capture('generation_signup_gate_shown', { surface: 'landing', input_type: requestedPhotos.length ? 'image' : 'text', is_edit: edit });
     return true;
   };
-
-  useEffect(() => {
-    const previews = photos.map(file => ({ url: URL.createObjectURL(file), name: file.name }));
-    setPhotoPreviews(previews);
-    return () => previews.forEach(photo => URL.revokeObjectURL(photo.url));
-  }, [photos]);
 
   // Restore pending form state after returning from a login redirect
   useEffect(() => {
@@ -1076,9 +1071,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     ? <PipSuggestions ref={previewOffer} input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
         onBuild={() => submitGeneration(prompt.trim(), photos)}
         busy={loading || buddyChat.routing || preparingImage || modelBusy}
-        onSelect={idea => {
+        onSelect={(idea, references) => {
           setChosenIdea(idea);
           setPrompt(idea);
+          setPhotos(references);
+          setImageUploadError(null);
           setInputValidationMessage(null);
           setGiftPlanning(false);
           if (settingsOpen) toggleSettings(false);
