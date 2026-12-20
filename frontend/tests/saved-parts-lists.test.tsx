@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DashboardPartsLists } from '../src/components/PartsListEditor';
 import { ScannerPartsList } from '../src/components/PhotoScanDestination';
-import { SavedListImport } from '../src/components/SavedListPicker';
+import { SavedListPicker } from '../src/components/SavedListPicker';
 import { mergeParts, SavedLists, SaveConflict } from '../src/services/savedPartsLists';
 import { PartsInventoryApi } from '../src/services/partsInventoryApi';
 import { recognizeParts } from '../src/services/brickognizeApi';
@@ -160,11 +160,11 @@ it('reviews and stages a multi-part scan inside the selected list', async () => 
   expect(SavedLists.save).toHaveBeenCalledWith('owner', 'saved', 1, 'Bulk bin', [{ ...brick, quantity: 3 }]);
 });
 
-it('imports the owner’s stored parts into the designer', async () => {
+it('opens a saved list for the owner', async () => {
   const choose = vi.fn();
-  await render(<SavedListImport onSelect={choose} />); await click('Your parts lists'); await click('Bulk bin');
+  await render(<SavedListPicker owner="owner" onChoose={choose} />); await click('Bulk bin');
   expect(SavedLists.get).toHaveBeenCalledWith('owner', 'saved', expect.any(AbortSignal));
-  expect(choose).toHaveBeenCalledWith({ name: 'Bulk bin', source: 'upload', parts: [brick], savedListId: list.id });
+  expect(choose).toHaveBeenCalledWith(list);
 });
 
 it('sets the quantity to the amount entered in the part details', async () => {

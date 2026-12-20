@@ -6,7 +6,6 @@ import { openGenerationSubscription } from '../utils/generationSubscription';
 import { getNativeMobileShellInfo } from '../utils/mobileShellAnalytics';
 import { PipSuggestions, type PipOffer } from '../components/PipSuggestions';
 import { ExistingPartsDesigner } from '../components/ExistingPartsDesigner';
-import { SavedListPicker } from '../components/SavedListPicker';
 import { inventoryQuantity, type PartsInventory } from '../services/partsInventoryApi';
 import { LandingCreateInput } from '../components/LandingCreateInput';
 import { isBuildFromToday } from '../utils/recentBuilds';
@@ -216,8 +215,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [minifigOpen, setMinifigOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('design') === 'minifig');
   const [partsInventory, setPartsInventory] = useState<PartsInventory | null>(null);
-  const [editPartsList, setEditPartsList] = useState<{ generationId: string; owner: string; id: string; name: string }>();
-  const [partsListPickerFor, setPartsListPickerFor] = useState<string>();
   const [hasEnteredChat, setHasEnteredChat] = useState(false);
   const [giftPlanning, setGiftPlanning] = useState(false);
   const giftReplyPending = buddyChat.turns.some(turn => turn.kind === 'gift' && !turn.reply);
@@ -319,9 +316,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [linkedModelId] = useState(requestedModelId);
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
   const generation = landingModel.model?.generation;
-  const selectedEditList = editPartsList && editPartsList.generationId === generation?.generation_id
-    && editPartsList.owner === session?.user.id ? editPartsList : undefined;
-  const editListPickerOpen = Boolean(generation && partsListPickerFor === generation.generation_id);
   const viewerSelection = `${session?.user.id || 'guest'}:${generation?.generation_id || ''}`;
   const activeViewer = useRef(viewerSelection);
   activeViewer.current = viewerSelection;
@@ -837,7 +831,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
-          savedPartsListId: selectedEditList?.id,
         })
         : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
       const id = response.generation_id;
@@ -1221,7 +1214,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 selectedGenerationId={requestedModelId || landingModel.targetId}
                 model={landingModel.model ? { id: landingModel.model.generation.generation_id,
                   orderable: landingModel.model.generation.orderable !== false && !isImportedModel(landingModel.model.generation.endpoint) } : null}
-                reasoningOnly={pendingEdit} currentOnly showGenerationElapsedTime={!pendingEdit && !pendingGeneration} showOpeningMessage={Boolean(linkedModelId && requestedModelId === linkedModelId && !landingModel.model && !pendingGeneration)}
+                reasoningOnly={pendingEdit} currentOnly showModelGreeting={false} showGenerationElapsedTime={!pendingEdit && !pendingGeneration} showOpeningMessage={Boolean(linkedModelId && requestedModelId === linkedModelId && !landingModel.model && !pendingGeneration)}
                 welcomeMessage={hasBuildsToday ? 'You have some recent builds, want to see them?' : `Hi! I’m ${pet.name}, your brick building buddy.`}
                 showBuildsScrollHint={Boolean(createNewStage && !landingModel.model)}
                 currentMessage={createNewStage && !landingModel.model ? <CreateNewBuildsPrompt
@@ -1251,25 +1244,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 else { generationAbortRef.current?.abort(); resetToWelcome(); setLoading(false); setActiveGenerationId(null); }
               }}
               onStartNew={createNewModel} /> : null}
-            {session && generation?.can_link_parts_list && !pendingEdit && !pendingGeneration && (
-              <section className="landing-edit-parts" aria-label="Parts for this edit">
-                {selectedEditList && <p>Using the latest saved version of <strong>{selectedEditList.name}</strong> for the next edit.</p>}
-                <button type="button" className="pet-chat-action" aria-expanded={editListPickerOpen} disabled={modelBusy || buddyChat.routing}
-                  onClick={() => {
-                    setPartsListPickerFor(editListPickerOpen ? undefined : generation.generation_id);
-                    posthog.capture('landing_edit_parts_list_picker_toggled', { expanded: !editListPickerOpen });
-                  }}>{selectedEditList ? 'Change parts list' : 'Use a saved parts list'}</button>
-                {selectedEditList && <button type="button" className="pet-chat-action" disabled={modelBusy || buddyChat.routing}
-                  onClick={() => { setEditPartsList(undefined); setPartsListPickerFor(undefined); posthog.capture('landing_edit_parts_list_selection_cleared'); }}>
-                  Undo list selection
-                </button>}
-                {editListPickerOpen && <SavedListPicker owner={session.user.id} disabled={modelBusy || buddyChat.routing} onChoose={list => {
-                  setEditPartsList({ generationId: generation.generation_id, owner: session.user.id, id: list.id, name: list.name });
-                  setPartsListPickerFor(undefined);
-                  posthog.capture('landing_edit_parts_list_selected', { piece_count: list.piece_count });
-                }} />}
-              </section>
-            )}
             {!pendingEdit && !pendingGeneration && createNewStage !== 'list' ? <form
               aria-label={landingModel.model ? "Edit your brick model" : "Create a brick model"}
               className="w-full"

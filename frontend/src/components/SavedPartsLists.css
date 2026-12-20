@@ -27,7 +27,7 @@ fieldset.part-entry { min-width: 0; border: 0; padding: 0; margin: 0; }
 .list-modes button[aria-pressed=true] { color: #ac382d; border-color: #e7b1a9; background: #fff3f0; }
 button.parts-list-primary, .photo-scanner button.parts-list-primary { background: #b63e31; color: white; border: 1px solid #b63e31; font-weight: 600; min-height: 44px; }
 .list-actions button:disabled, .parts-list-primary:disabled { opacity: .55; cursor: default; }
-.list-actions a, .saved-list-import a { color: #a03930; font-size: 14px; text-decoration: underline; }
+.list-actions a { color: #a03930; font-size: 14px; text-decoration: underline; }
 .list-contents, .saved-list-picker ul { list-style: none; margin: 8px 0; padding: 0; }
 .list-contents li { padding: 8px 0; border-bottom: 1px solid #e8ecf0; }
 .saved-list-picker li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -66,8 +66,6 @@ button.parts-color-trigger, .parts-color-options button { display: flex; align-i
 .parts-color-options input { position: sticky; top: 0; }
 .saved-list-picker li button { width: 100%; text-align: left; margin: 4px 0; }
 .parts-list-editor .existing-parts-card { box-shadow: none; margin: 0; max-width: none; }
-.saved-list-import { margin-bottom: 12px; }
-.saved-list-import > :not(:first-child) { margin-top: 10px; }
 .saved-list-picker p, .parts-list-editor > p { font-size: 14px; color: #475569; margin-top: 10px; }
 .saved-list-picker p[role=alert], .parts-list-editor > p[role=alert] { color: #b42318; }
 @media (max-width: 480px) {
