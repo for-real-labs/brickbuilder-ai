@@ -1,15 +1,16 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpLeft, Expand, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, Expand, Loader2, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
 import posthog from 'posthog-js';
 import { getIdeas, ideaPrice, SuggestionError, type PipIdea, type SuggestionInput } from '../services/pipSuggestions';
 import { ensureAiConsent, hasAiConsent, requiresAiConsent } from '../utils/aiConsent';
 import { openGenerationCreditOffer, openGenerationSubscription } from '../utils/generationSubscription';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { PipIdeaViewer } from './PipIdeaViewer';
+import { PipIdeaEditor } from './PipIdeaEditor';
 import './PipSuggestions.css';
 
 export type PipOffer = { open: () => boolean };
-type Props = { input: SuggestionInput; busy: boolean; onSelect: (prompt: string) => void; onBuild: () => void };
+type Props = { input: SuggestionInput; busy: boolean; onSelect: (prompt: string, photos: File[]) => void; onBuild: () => void };
 type Stage = 'offer' | 'loading' | 'ready' | 'retry' | 'limited';
 
 export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestions({ input, busy, onSelect, onBuild }, ref) {
@@ -17,7 +18,7 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
   const dialog = useRef<HTMLDialogElement>(null);
   const operation = useRef<AbortController | null>(null);
   const requestId = useRef<string>();
-  const selectedBrief = useRef<string>();
+  const selected = useRef<{ idea: PipIdea; prompt: string; photos: File[] }>();
   const swipe = useRef<{ x: number; y: number }>();
   const [ideas, setIdeas] = useState<PipIdea[]>([]);
   const [stage, setStage] = useState<Stage>('offer');
@@ -29,17 +30,19 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
   const mobile = useMediaQuery('(max-width: 600px)');
   const size = mobile && !inventory ? 1 : 3;
   const page = Math.floor(index / size);
+  const pageCount = Math.ceil(ideas.length / size);
   const count = inventory ? 9 : 3;
+  const successful = ideas.filter(idea => !idea.preview_failed).length;
   const price = ideaPrice(inventory);
   const ready = stage === 'ready';
 
   useEffect(() => {
-    selectedBrief.current = undefined;
-  }, [photos, inventory, token]);
+    selected.current = undefined;
+  }, [inventory, token]);
 
   useEffect(() => {
-    if (selectedBrief.current !== prompt) {
-      selectedBrief.current = undefined;
+    if (selected.current?.prompt !== prompt || selected.current.photos !== photos) {
+      selected.current = undefined;
       setIdeas([]);
       setStage('offer');
       setIndex(0);
@@ -115,11 +118,12 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
     }
   }
 
-  function choose(idea: PipIdea) {
-    posthog.capture('landing_idea_selected', { ...context, category: idea.category, position: ideas.indexOf(idea) + 1, expanded: !!expanded });
+  function choose(idea: PipIdea, text: string, references: File[]) {
+    posthog.capture('landing_idea_selected', { ...context, category: idea.category, position: ideas.indexOf(idea) + 1,
+      expanded: true, edited: idea.prompt !== text, photo_count: references.length });
     close();
-    selectedBrief.current = idea.prompt;
-    onSelect(idea.prompt);
+    selected.current = { idea, prompt: text, photos: references };
+    onSelect(text, references);
   }
   function back() {
     posthog.capture('landing_idea_preview_back', context);
@@ -155,11 +159,12 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
         </header>
         {expanded ? <>
           <PipIdeaViewer key={expanded.title} idea={expanded} token={token} />
-          <div className="pip-idea-actions">
-            <button type="button" autoFocus onClick={back}><ArrowLeft size={16} />Back</button>
-            <button type="button" className="pip-primary" onClick={() => choose(expanded)}>Choose this<ArrowRight size={16} /></button>
-          </div>
+          <PipIdeaEditor prompt={selected.current?.idea === expanded ? prompt : expanded.prompt}
+            photos={photos} onBack={back} onChoose={(text, files) => choose(expanded, text, files)} />
         </> : ready ? <>
+          {successful < count && <div className="pip-idea-brief" role="status">
+            {successful ? `${successful} of ${count} previews ready` : 'No previews ready. No credits charged.'}
+          </div>}
           <div className="pip-ideas-list" aria-live="polite"
             onTouchStart={e => {
               const touch = e.touches[0];
@@ -175,25 +180,29 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
               if (Math.abs(dx) > Math.max(42, 1.5 * Math.abs(clientY - start.y))) move(dx < 0 ? 1 : -1, 'swipe');
             }}>
             {ideas.slice(page * size, (page + 1) * size).map(idea =>
-              <div className="pip-idea-row" key={idea.title}>
-                <button className="pip-idea-thumb" type="button" data-preview={ideas.indexOf(idea)}
-                  aria-label={`View ${idea.title} in 3D`} onClick={() => {
-                    setExpanded(idea);
-                    posthog.capture('landing_idea_preview_opened', { ...context, position: ideas.indexOf(idea) + 1 });
-                  }}>
+              <button type="button" className="pip-idea-row" key={idea.title} data-preview={ideas.indexOf(idea)}
+                aria-label={`Preview and edit ${idea.title}${idea.preview_failed ? ', incomplete preview' : ''}`} onClick={() => {
+                  setExpanded(idea);
+                  if (dialog.current) dialog.current.scrollTop = 0;
+                  posthog.capture('landing_idea_preview_opened', { ...context, position: ideas.indexOf(idea) + 1,
+                    preview_failed: !!idea.preview_failed });
+                }}>
+                {idea.png && <span className="pip-idea-thumb">
                   <img src={`data:image/png;base64,${idea.png}`} alt="" draggable={false} />
-                  <span><Expand size={13} />3D</span>
-                </button>
-                <button type="button" className="pip-idea" onClick={() => choose(idea)}>
-                  <span><strong>{idea.title}</strong><span>{idea.prompt}</span></span>
-                  <ArrowUpLeft size={17} aria-hidden="true" />
-                </button>
-              </div>)}
+                  {idea.ldr && <span><Expand size={13} />3D</span>}
+                </span>}
+                <span className="pip-idea">
+                  <span><strong>{idea.title}{idea.preview_failed && <TriangleAlert className="pip-warning-icon"
+                    size={17} aria-label="Incomplete preview" />}</strong><span>{idea.prompt}</span></span>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </span>
+              </button>)}
           </div>
           <footer>
             {size < ideas.length && <>
               <button type="button" disabled={!page} onClick={() => move(-1, 'button')}><ArrowLeft size={16} />Back</button>
-              <span aria-label={`Page ${page+1} of ${ideas.length/size}`}>{[0, 1, 2].map(i => <i key={i} data-current={i === page} />)}</span>
+              <span aria-label={`Page ${page+1} of ${pageCount}`}>{Array.from({ length: pageCount }, (_, i) =>
+                <i key={i} data-current={i === page} />)}</span>
             </>}
             {(page + 1) * size < ideas.length
               ? <button type="button" onClick={() => move(1, 'button')}>Next<ArrowRight size={16} /></button>
@@ -208,7 +217,7 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
             {offer ? (inventory ? 'Preview three buildings, three vehicles and three animals using your parts.'
               : variations ? 'Compare three 3D variations before building.' : 'Preview a building, a vehicle and an animal in 3D.')
               : stage === 'limited' ? 'Please wait a minute before trying again.' : 'Couldn’t load previews. Please try again.'}
-            {offer && <small>The full build is separate.</small>}
+            <small>Full price if at least one preview is ready. The build is separate.</small>
           </div>
           <div className="pip-idea-actions">
             {ideas.length > 0 && <button type="button" onClick={() => {

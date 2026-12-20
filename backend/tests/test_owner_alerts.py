@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
@@ -26,6 +27,7 @@ def test_failure_transitions_and_delivery_leases(tmp_path):
             db.execute('create table orders(id int primary key, cancelled boolean, fulfilled boolean)')
             db.execute((MIGRATIONS / '20261130020000_mypostcard_orders.sql').read_text())
             db.execute((MIGRATIONS / '20261130030000_owner_failure_alerts.sql').read_text())
+            db.execute((MIGRATIONS / '20261220002001_pip_alert_attachments.sql').read_text())
             generation = uuid4()
             db.execute("insert into generations values (%s,'failed')", (generation,))
             db.execute("update generations set status='failed'")
@@ -47,6 +49,10 @@ def test_failure_transitions_and_delivery_leases(tmp_path):
             again = db.execute("select incident,lease from claim_owner_failure_alert()").fetchone()
             assert first[0] == again[0] and first[1] != again[1]
             assert not db.execute("select has_table_privilege('anon','owner_failure_alerts','select')").fetchone()[0]
+            db.execute("update owner_failure_alerts set sent_at=now()")
+            db.execute("insert into owner_failure_alerts(incident,subject,detail,attachments) values('preview','Pip suggestions failed','prompt',%s)",
+                       (json.dumps([{'filename': 'preview-1.png', 'content': 'AAAA'}]),))
+            assert db.execute("select attachments from claim_owner_failure_alert()").fetchone()[0][0]['filename'] == 'preview-1.png'
     finally:
         server.cleanup()
 
@@ -74,6 +80,27 @@ def test_email_failure_keeps_alert_outstanding(monkeypatch):
     monkeypatch.setattr(alerts, 'send', AsyncMock())
     assert asyncio.run(alerts.deliver_one(client))
     assert 'sent_at' in client.table.return_value.update.call_args.args[0]
+
+
+def test_preview_failure_uses_gmail_and_removes_queued_files_only_after_receipt(monkeypatch):
+    client, http = MagicMock(), httpx.AsyncClient
+    files = [{'filename': 'preview-1.png', 'content': 'AAAA'}]
+    row = {'incident': 'ideas/1', 'detail': 'Prompt: tower', 'subject': alerts.PIP_PREVIEW_FAILURE,
+           'lease': 'lease', 'attachments': files}
+    sent = []
+    def capture(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={'id': 'receipt'})
+    monkeypatch.setenv('RESEND_API_KEY', 'test')
+    monkeypatch.setattr(alerts.httpx, 'AsyncClient', lambda **kw: http(transport=httpx.MockTransport(capture)))
+    monkeypatch.setattr(alerts, 'execute_query', AsyncMock(return_value=SimpleNamespace(data=[row])))
+    assert asyncio.run(alerts.deliver_one(client))
+    assert sent[0]['to'] == ['jakejohnson3700@gmail.com']
+    assert sent[0]['text'] == 'Prompt: tower' and sent[0]['attachments'] == files
+    update = client.table.return_value.update.call_args.args[0]
+    assert update['attachments'] is None and 'tower' not in update['detail']
+    asyncio.run(alerts.send({'incident': 'build', 'subject': 'Generation failed', 'detail': 'model'}))
+    assert sent[1]['to'] == ['jake@brickbuilder.ai'] and 'attachments' not in sent[1]
 
 
 @pytest.mark.parametrize('kind,live,count', [('payment_intent.payment_failed', True, 1),

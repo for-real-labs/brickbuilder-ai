@@ -57,6 +57,16 @@ class IdeaPreviewRequest(BaseModel):
     parts_inventory: PartsInventory | None = None
 
 
+class PreviewUnavailable(HTTPException):
+    """Keep a failed render's model for the owner without exposing it in the API error."""
+
+    def __init__(self, reason: str, model: str | None = None, png: str | None = None):
+        super().__init__(503, 'Preview unavailable.')
+        self.reason = reason
+        self.model = model
+        self.png = png
+
+
 class SketchPalette(OpenPalette):
     """Keep the packer's search on a small set of plain bricks."""
 
@@ -171,18 +181,24 @@ def close_gaps(build: Build, shapes: ShapeLibrary) -> None:
                 pairs[a, b] = separation(a, b)
 
 
-def sketch(text: str, inventory: PartsInventory | None, library: LDrawLibrary, shapes: ShapeLibrary) -> Build:
+def sketch(text: str, inventory: PartsInventory | None, library: LDrawLibrary, shapes: ShapeLibrary) -> tuple[Build, bool]:
     palette = SketchPalette(library)
     kit = Kit(library, shapes, palette, PartFinder(library, palette), max_placements=_MAX_PARTS)
     lines = text.strip().splitlines()[:48]
-    if inventory:
-        _stock_model(kit, inventory, lines)
-        close_gaps(kit.build, shapes)
-    else:
-        _block_model(kit, lines)
+    try:
+        if inventory:
+            _stock_model(kit, inventory, lines)
+            close_gaps(kit.build, shapes)
+        else:
+            _block_model(kit, lines)
+    except ValueError:
+        # A later placement can hit a limit after valid bricks have already been placed.
+        if not kit.build.placements:
+            raise
+        return kit.build, False
     if not kit.build.placements:
         raise ValueError('Empty sketch')
-    return kit.build
+    return kit.build, True
 
 
 def render(text: str, inventory: PartsInventory | None) -> dict:
@@ -190,19 +206,29 @@ def render(text: str, inventory: PartsInventory | None) -> dict:
 
     library = LDrawLibrary()
     shapes = ShapeLibrary(library, default_cache_dir())
-    build = sketch(text, inventory, library, shapes)
+    build, complete = sketch(text, inventory, library, shapes)
+    model = to_ldraw(build, 'Pip concept')
+    try:
+        png = _render_png(SoftwareRenderer(library, size=(400, 400)), model, build, shapes)
+    except Exception as exc:
+        raise PreviewUnavailable(f'Render failed ({type(exc).__name__})', model) from exc
+    if not complete:
+        raise PreviewUnavailable('Placement stopped early', model, png)
+    return {'ldr': model, 'png': png}
+
+
+def _render_png(renderer, model: str, build: Build, shapes: ShapeLibrary) -> str:
     corners = []
     for part in build.placements:
         shape = shapes.get(part.part)
         # Every allowed transform is a signed permutation of the three axes.
         corners.extend(np.asarray([shape.lo, shape.hi]) @ np.reshape(part.matrix, (3, 3)).T + part.position)
     bounds = (*np.min(corners, axis=0), *np.max(corners, axis=0))
-    model = to_ldraw(build, 'Pip concept')
     with TemporaryDirectory(prefix='pip-idea-') as directory:
         source = Path(directory) / 'concept.ldr'
         source.write_text(model, encoding='utf-8')
-        view, = SoftwareRenderer(library, size=(400, 400)).render(source, source.parent, ['front-left'], bounds)
-        return {'ldr': model, 'png': base64.b64encode(view.path.read_bytes()).decode('ascii')}
+        view, = renderer.render(source, source.parent, ['front-left'], bounds)
+        return base64.b64encode(view.path.read_bytes()).decode('ascii')
 
 
 async def idea_preview(request: IdeaPreviewRequest) -> dict:
@@ -211,9 +237,21 @@ async def idea_preview(request: IdeaPreviewRequest) -> dict:
         try:
             async with asyncio.timeout(20):
                 params = await asyncio.to_thread(payload, request)
-                text = ''.join([chunk async for chunk in text_deltas(params, key)])
+                chunks = []
+                interrupted = False
+                try:
+                    async with asyncio.timeout(18):
+                        async for chunk in text_deltas(params, key):
+                            chunks.append(chunk)
+                except (httpx.HTTPError, KeyError, ValueError, TimeoutError):
+                    if not chunks:
+                        raise
+                    interrupted = True
                 async with _RENDER_SLOTS:
-                    return await asyncio.to_thread(render, text, request.parts_inventory)
-        except (httpx.HTTPError, KeyError, OSError, ValueError, RenderError, TimeoutError):
-            pass
-    raise HTTPException(503, 'Preview unavailable.')
+                    preview = await asyncio.to_thread(render, ''.join(chunks), request.parts_inventory)
+                if interrupted:
+                    raise PreviewUnavailable('Sketch stream interrupted', preview['ldr'], preview['png'])
+                return preview
+        except (httpx.HTTPError, KeyError, OSError, ValueError, RenderError, TimeoutError) as exc:
+            raise PreviewUnavailable(f'Sketch failed ({type(exc).__name__})') from exc
+    raise PreviewUnavailable('Preview service unavailable')
