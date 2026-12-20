@@ -1,0 +1,42 @@
+.payment-status {
+  position: fixed; inset: 0; z-index: 10000; display: flex; overflow: auto; overscroll-behavior: contain;
+  background: white; color: #1c1e24; text-align: center; outline: none; padding: 24px 20px;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+.payment-status-content { width: min(100%, 400px); margin: auto; }
+.payment-status h1 { margin: 18px 0 0; font-size: clamp(24px, 5vw, 30px); font-weight: 700; line-height: 1.15; letter-spacing: -.04em; text-wrap: balance; }
+.payment-status p { margin: 9px 0 0; color: #64666c; font-size: 15px; }
+.brick-reader { display: block; margin: auto; width: min(260px, 70vw, 37vh); overflow: visible; }
+.reader-bricks { transform-origin: center; }
+.is-processing .reader-bricks, .is-checking .reader-bricks { animation: reader-float 2s ease-in-out infinite alternate; }
+.is-confirmed .brick-reader { animation: reader-lift .65s cubic-bezier(.25,1.12,.4,1) both; }
+.reader-card { animation: insert-card .55s cubic-bezier(.2,.85,.4,1.12) both; }
+.reader-body { transform-origin: 150px 175px; animation: reader-wiggle 1.6s .5s infinite; }
+.reader-ring { animation: reader-rotate .85s linear infinite; }
+.payment-status:not(.is-processing) .reader-card, .is-confirmed .reader-body { animation: none; }
+.reader-check { animation: reader-pop .42s cubic-bezier(.3,1.65,.48,1) both; }
+.reader-sparks { transform-origin: center; animation: reader-pop .55s cubic-bezier(.2,1.4,.4,1) both; }
+.payment-receipt {
+  margin: 26px 0 20px; padding: 20px; text-align: left; border: 1px solid #e6e6e6; border-radius: 22px;
+  box-shadow: 0 6px 24px #1913280b, 0 2px 5px #19132806;
+}
+.payment-item, .payment-amount { display: flex; align-items: center; gap: 14px; }
+.payment-item span { display: grid; place-items: center; background: #fff0ed; color: #df3020; width: 50px; height: 50px; border-radius: 14px; flex-shrink: 0; }
+.payment-item p { margin: 3px 0 0; font-size: 14px; }
+.payment-item strong { overflow-wrap: anywhere; font-size: 17px; }
+.payment-amount { justify-content: space-between; margin-top: 17px; padding-top: 16px; border-top: 1px dashed #ddd; }
+.payment-status button { width: 100%; margin-top: 16px; border: none; background: none; padding: 16px; border-radius: 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.payment-status .payment-done { background: #202124; color: #fff; }
+.payment-done:hover { background: #383a40; }
+.payment-status button:focus-visible { outline: 3px solid #ff5140; outline-offset: 4px; }
+.is-confirmed .payment-done { margin-top: 0; animation: receipt-rise .5s .38s both; }
+.is-confirmed h1, .payment-receipt { animation: receipt-rise .58s .24s cubic-bezier(.2,1.24,.38,1) both; }
+@keyframes reader-float { from { transform: translateY(-6px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
+@keyframes reader-lift { from { transform: translateY(min(110px, 15vh)); } }
+@keyframes reader-rotate { to { transform: rotate(360deg); } }
+@keyframes insert-card { from { transform: translateY(-75px); opacity: 0; } 40% { opacity: 1; } }
+@keyframes reader-wiggle { 10%, 28% { transform: rotate(-2deg); } 20% { transform: rotate(2deg); } 40% { transform: rotate(0); } }
+@keyframes reader-pop { from { transform: scale(.45); opacity: 0; } }
+@keyframes receipt-rise { from { transform: translateY(34px); opacity: 0; } }
+@media (max-height: 620px) { .is-confirmed .brick-reader { width: 24vh; } }
+@media (prefers-reduced-motion: reduce) { .payment-status * { animation: none !important; } }

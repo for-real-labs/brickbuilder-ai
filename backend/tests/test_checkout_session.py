@@ -534,3 +534,35 @@ def test_invalid_or_stale_shipping_never_starts_checkout(setup):
     with pytest.raises(HTTPException, match='Shipping method unavailable'):
         run(shippingMethod='fast')
     create.assert_not_called()
+
+
+@pytest.mark.parametrize("owner, identity", [
+    ({"buyerAccountId": "owner"}, {"authenticated": True, "user_id": "owner"}),
+    ({"buyerGuestId": "guest"}, {"guest_user_id": "guest"}),
+])
+@pytest.mark.parametrize("status, payment, paid", [
+    ("complete", "paid", True), ("complete", "no_payment_required", True),
+    ("open", "paid", False), ("complete", "unpaid", False),
+])
+def test_kit_receipt_requires_completed_payment(monkeypatch, setup, owner, identity, status, payment, paid):
+    session = {"mode": "payment", "livemode": False, "status": status, "payment_status": payment,
+               "amount_total": 3400, "currency": "usd", "customer_email": "private@example.test",
+               "metadata": {"generationId": "g", **owner}}
+    monkeypatch.setattr(checkout.stripe_accounts, "retrieve_session", AsyncMock(return_value=("legacy", session)))
+    result = asyncio.run(checkout.kit_checkout_result("cs_test_abc", identity))
+    assert result == {"paid": paid, "amount_total": 3400, "currency": "usd"}
+
+
+@pytest.mark.parametrize("override", [
+    {"metadata": {"generationId": "g", "buyerAccountId": "another"}},
+    {"metadata": {"generationId": "g", "buyerGuestId": "another"}},
+    {"metadata": {"generationId": "g"}}, {"metadata": {"buyerAccountId": "owner"}},
+    {"mode": "subscription"}, {"livemode": True},
+])
+def test_kit_receipt_hides_unrelated_sessions(monkeypatch, setup, override):
+    session = {"mode": "payment", "livemode": False, "status": "complete", "payment_status": "paid",
+               "metadata": {"generationId": "g", "buyerAccountId": "owner"}, **override}
+    monkeypatch.setattr(checkout.stripe_accounts, "retrieve_session", AsyncMock(return_value=("legacy", session)))
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(checkout.kit_checkout_result("cs_test_abc", {"authenticated": True, "user_id": "owner"}))
+    assert error.value.status_code == 404

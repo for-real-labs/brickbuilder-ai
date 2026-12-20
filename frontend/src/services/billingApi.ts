@@ -14,6 +14,9 @@ export interface BillingAccount {
   payment_status_version?: number | null;
   trial_expires_at?: string | null;
   purchase_confirmed?: boolean;
+  checkout_total?: number;
+  checkout_currency?: string;
+  checkout_credits?: number;
   subscription_checkout_confirmed?: boolean;
   subscription_transaction_id?: string;
   subscription_provider?: 'apple' | 'stripe' | 'external_tester' | null; apple_remaining?: number; apple_plan?: PlanKey; apple_expires_at?: string;

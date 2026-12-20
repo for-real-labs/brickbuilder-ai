@@ -332,7 +332,7 @@ it('uses the Stripe account key returned by the server', async () => {
   await renderOrder();
   act(() => Object.entries(details).forEach(([name, value]) => fill(name, value)));
   await submitContact();
-  expect(mocks.loadStripe).toHaveBeenCalledWith('pk_live_atlas');
+  expect(mocks.loadStripe).toHaveBeenCalledWith('pk_live_atlas', { developerTools: { assistant: { enabled: false } } });
 });
 
 it('rejects a hosted session instead of switching to a separate checkout', async () => {
@@ -357,8 +357,10 @@ it('locks completed steps during confirmation and releases them after a recovera
   act(() => container.querySelector('#checkout-step-2 form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   const contactEdit = container.querySelector<HTMLButtonElement>('.checkout-step-bar.is-complete')!;
   expect(contactEdit.disabled).toBe(true);
+  expect(document.querySelector('.payment-status')?.textContent).toContain('Processing your payment');
   await act(async () => finish({ type: 'error', error: { message: 'Please try another card.', code: 'paymentFailed' } }));
   expect(contactEdit.disabled).toBe(false);
+  expect(document.querySelector('.payment-status')).toBeNull();
 });
 
 it('bounds a stalled payment load and provides a retry', async () => {
@@ -817,12 +819,16 @@ it.each([
   { sessionEmail: 'prefilled@example.test', confirmation: { redirect: 'if_required' } },
   { sessionEmail: null, confirmation: { email: 'buyer@example.test', redirect: 'if_required' } },
 ])('confirms one-time credits inline with session email $sessionEmail', async ({ sessionEmail, confirmation }) => {
-  const assign = vi.fn();
-  vi.stubGlobal('location', { ...window.location, assign });
+  function ReturnLocation() {
+    const location = useLocation();
+    return <span>{location.pathname + location.search}</span>;
+  }
   mocks.getSession.mockReturnValue({ email: sessionEmail });
   mocks.confirm.mockResolvedValue({ type: 'success' });
-  await act(async () => root.render(<CheckoutPayment session={{ session_id: 'cs_credit', client_secret: 'secret' }} publishableKey="pk_test_example"
-    creditPurchase email="buyer@example.test" totalCents={1000} onBack={vi.fn()} onRetry={vi.fn()} />));
+  await act(async () => root.render(<MemoryRouter><Routes>
+    <Route path="/billing" element={<ReturnLocation />} />
+    <Route path="/" element={<CheckoutPayment session={{ session_id: 'cs_credit', client_secret: 'secret' }} publishableKey="pk_test_example"
+    creditPurchase email="buyer@example.test" totalCents={1000} onBack={vi.fn()} onRetry={vi.fn()} />} /></Routes></MemoryRouter>));
   expect(container.textContent).toContain('Pay $10.00');
   expect(container.querySelector('#order-promo')).toBeNull();
   expect(container.querySelector('.checkout-back')).toBeNull();
@@ -830,7 +836,7 @@ it.each([
   await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(mocks.confirm).toHaveBeenCalledWith(confirmation);
-  expect(assign).toHaveBeenCalledWith('/billing?checkout=success&session_id=cs_credit');
+  expect(container.textContent).toBe('/billing?checkout=success&session_id=cs_credit');
 });
 
 

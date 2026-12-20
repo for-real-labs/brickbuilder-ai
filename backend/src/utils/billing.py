@@ -522,16 +522,19 @@ async def sync_checkout(identity, session_id=None):
         if (session.get("client_reference_id") != user_id or session.get("metadata", {}).get("integration") not in (BILLING_TAG, "brickbuilder_credit_pack_v1")
                 or session.get("livemode") is not live_mode()):
             raise HTTPException(403, "This checkout belongs to another account.")
+        total = {"checkout_total": session.get("amount_total"), "checkout_currency": session.get("currency")}
         if (session.get("metadata") or {}).get("integration") == "brickbuilder_credit_pack_v1":
             from . import credit_packs
             paid = bool(session.get('payment_intent')) and await credit_packs.reconcile(object_id(session['payment_intent']), user_id, account=account_name)
-            return {**await account(identity), "purchase_confirmed": paid}
+            pack = credit_packs.PURCHASE_PACKS.get(session["metadata"].get("pack_key"))
+            return {**await account(identity), "purchase_confirmed": paid, **total,
+                    "checkout_credits": pack["credits"] if pack else None}
         subscription_id = object_id(session.get("subscription"))
         receipt = await sync_subscription(subscription_id, account=account_name) if subscription_id else None
         if session.get("mode") == "subscription":
             confirmed = bool(receipt and session.get("status") == "complete"
                              and session.get("payment_status") in ("paid", "no_payment_required"))
-            result = {**await account(identity), "subscription_checkout_confirmed": confirmed}
+            result = {**await account(identity), "subscription_checkout_confirmed": confirmed, **total}
             if confirmed and session.get("payment_status") == "paid":
                 invoice = receipt["invoice"]
                 if (invoice.id == object_id(session.get("invoice"))
