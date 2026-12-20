@@ -1,3 +1,4 @@
+import type { ValidationReviewEmailStatus } from './generationEmailApi';
 import { authenticatedApiFetch } from './apiFetch';
 import { getInstructionKey } from '../utils/instructionLinks';
 import type { InProcessAgent } from '../utils/buildingAgents';
@@ -42,6 +43,7 @@ export interface GetGenerationResponse {
   validation_status?: DraftValidationStatus | null;
   validation_credits_returned?: boolean;
   can_repeat_validation?: boolean;
+  validation_review_email_status?: ValidationReviewEmailStatus | null;
   max_parts?: number | null;
   build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
   can_recolor?: boolean;

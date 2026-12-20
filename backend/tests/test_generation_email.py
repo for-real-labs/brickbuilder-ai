@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -278,3 +279,109 @@ def test_automatic_registration_is_atomic_and_queues_each_completed_edit(tmp_pat
             assert db.execute("SELECT notification_email FROM public.generations WHERE user_type='anonymous'").fetchone()[0] is None
     finally:
         server.cleanup()
+
+
+def test_validation_review_email_reuses_brand_preview_and_copies_the_admin(email_config):
+    id = str(uuid4())
+    row = {'generation_id': id, 'email': 'customer@example.com', 'origin': 'https://brickbuilder.ai',
+           'title': 'Brick tower', 'preview_image_url': 'https://example.com/tower.png',
+           'validation_review': True, 'attempts': 1, 'lease_id': str(uuid4())}
+    client = Mock()
+    client.rpc.return_value.execute.return_value = SimpleNamespace(data=[row])
+
+    def respond(request):
+        payload = json.loads(request.content)
+        assert payload['to'] == ['customer@example.com']
+        assert payload['bcc'] == ['jakejohnson3700@gmail.com']
+        assert payload['subject'] == 'Brick tower passed validation'
+        assert 'https://example.com/tower.png' in payload['html']
+        assert payload['html'].count(f'https://brickbuilder.ai/?id={id}&amp;exact=1') == 2
+        assert 'The BrickBuilder AI team reviewed your draft.' in payload['text']
+        assert 'You asked us' not in payload['html']
+        assert request.headers['idempotency-key'] == 'validation-review/' + id
+        return httpx.Response(200, json={'id': 'review-receipt'})
+
+    assert asyncio.run(mail.deliver_one(client, httpx.MockTransport(respond)))
+    assert client.table.return_value.update.call_args.args[0]['state'] == 'sent'
+
+
+def test_validation_review_queue_is_admin_only_and_freezes_one_email_per_result(tmp_path):
+    migrations = Path(__file__).resolve().parents[2] / 'supabase/migrations'
+    server = pgserver.get_server(tmp_path / 'review-mail-db', cleanup_mode='delete')
+    try:
+        with psycopg.connect(server.get_uri(), autocommit=True) as db:
+            for role in ['anon', 'authenticated', 'service_role']:
+                db.execute(f'CREATE ROLE {role}')
+            db.execute("""create schema auth;
+                create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean);
+                create table public.generations(id uuid primary key, generation_id uuid, user_id text, user_type text,
+                  status text, endpoint text, name text, preview_image_url text, deleted_at timestamptz,
+                  admin_validation boolean default false, validation_source_id uuid)""")
+            for migration in ('20261005010000_generation_notification_email.sql',
+                              '20261005140000_generation_email_preview.sql', '20261220180000_validation_review_email.sql'):
+                db.execute((migrations / migration).read_text())
+
+            admin, customer, draft, previous, result, own_draft, own_result = map(lambda _: uuid4(), range(7))
+            db.execute("""insert into auth.users values
+                (%s,'jakejohnson3700@gmail.com',now(),false), (%s,'customer@example.com',now(),false)""", (admin, customer))
+            db.execute("""insert into generations(id,user_id,user_type,status,endpoint,name,preview_image_url,
+                                                admin_validation,validation_source_id)
+                values (%s,%s,'authenticated','failed','pipModelCall','Draft',null,false,null),
+                       (%s,%s,'authenticated','failed','pipModelCall','First try',null,true,%s),
+                       (%s,%s,'authenticated','completed','pipModelCall','Brick tower',null,true,%s),
+                       (%s,%s,'authenticated','failed','pipModelCall','Own draft',null,false,null),
+                       (%s,%s,'authenticated','completed','pipModelCall','Own result',null,true,%s)""",
+                       (draft, str(customer), previous, str(admin), draft, result, str(admin), previous,
+                        own_draft, str(admin), own_result, str(admin), own_draft))
+
+            def review(job, operator, queue=False):
+                return db.execute("select validation_review_email(%s,%s,'https://brickbuilder.ai',%s)",
+                                  (job, operator, queue)).fetchone()[0]
+
+            assert review(result, customer, True) is None
+            assert review(previous, admin, True) is None
+            assert review(own_result, admin, True) is None
+            assert review(result, admin) == 'ready'
+            assert review(result, admin, True) == 'preview_missing'
+            assert db.execute('select count(*) from generation_email_outbox').fetchone() == (0,)
+
+            db.execute("update generations set preview_image_url='https://example.com/tower.png' where id=%s", (result,))
+            assert review(result, admin, True) == 'pending'
+            assert review(result, admin, True) == 'pending'
+            db.execute("update generations set preview_image_url='https://example.com/later.png' where id=%s", (result,))
+            assert db.execute("select count(*) from claim_generation_email('https://brickbuilder.ai')").fetchone() == (0,)
+            queued = db.execute("""select email,title,preview_image_url,validation_review
+                from claim_generation_email_for_delivery('https://brickbuilder.ai',true)""").fetchall()
+            assert queued == [('customer@example.com', 'Brick tower', 'https://example.com/tower.png', True)]
+            assert review(result, admin, True) == 'pending'
+            db.execute("update generation_email_outbox set state='sent'")
+            assert review(result, admin, True) == 'sent'
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                with db.transaction():
+                    db.execute('set local role authenticated')
+                    review(result, admin, True)
+    finally:
+        server.cleanup()
+
+
+def test_validation_review_endpoint_prepares_a_missing_preview_and_does_not_accept_a_recipient(monkeypatch, email_config):
+    from src.requests import validationReviewEmail as review
+
+    id, admin = str(uuid4()), str(uuid4())
+    row = {'id': id, 'status': 'completed', 'admin_validation': True,
+           'user_type': 'authenticated', 'user_id': admin}
+    storage = SimpleNamespace(get_generation=AsyncMock(return_value=row), client=Mock(), ensure_generation_preview=AsyncMock())
+    rpc = storage.client.rpc
+    rpc.return_value.execute.side_effect = [SimpleNamespace(data=state) for state in ('ready', 'preview_missing', 'pending')]
+    monkeypatch.setattr(review, 'generation_storage', storage)
+    admin_auth = {'authenticated': True, 'user_id': admin, 'user_email': 'jakejohnson3700@gmail.com'}
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(review.validation_review_email(id, {**admin_auth, 'user_email': 'customer@example.com'}, queue=True))
+    assert denied.value.status_code == 404
+    rpc.assert_not_called()
+    assert asyncio.run(review.validation_review_email(id, admin_auth, queue=True)) == {'status': 'pending'}
+    storage.ensure_generation_preview.assert_awaited_once_with(row)
+    assert [call.args[1] for call in rpc.call_args_list] == [
+        {'p_id': id, 'p_admin_id': admin, 'p_origin': 'https://brickbuilder.ai', 'p_queue': queue}
+        for queue in (False, True, True)
+    ]

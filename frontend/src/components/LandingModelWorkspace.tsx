@@ -2,6 +2,7 @@ import { FreestandingNotice } from './FreestandingNotice';
 import { allPartsAgentEndpoint } from '../utils/buildingAgents';
 import { isImportedModel } from '../utils/agentGeneration';
 import { ValidateDraft } from './ValidateDraft';
+import { ValidationReviewEmail } from './ValidationReviewEmail';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BookOpen, ChevronLeft, ExternalLink, Maximize2, Minimize2, Ruler } from 'lucide-react';
@@ -225,11 +226,16 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
     setLinkAttempt(attempt => attempt + 1);
     onRetryModelLink?.(requestedInstructionsId);
   };
-  const validation = pipDraft && generation && !busy && !pendingEdit && <div className="mt-2" role="group" aria-label="Draft validation">
-    <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
-      status={generation.validation_status} creditsReturned={generation.validation_credits_returned}
-      canRepeat={generation.can_repeat_validation} />
-  </div>;
+  const reviewEmailStatus = generation?.validation_review_email_status;
+  const validation = generation && !busy && !pendingEdit && (pipDraft || reviewEmailStatus) && (
+    <div className="mt-2" role="group" aria-label="Draft validation">
+      {pipDraft ? <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
+        status={generation.validation_status} creditsReturned={generation.validation_credits_returned}
+        canRepeat={generation.can_repeat_validation} />
+        : reviewEmailStatus && <ValidationReviewEmail key={generation.generation_id}
+          id={generation.generation_id} initialStatus={reviewEmailStatus} />}
+    </div>
+  );
 
   return <>
     {loadingInstructions && <dialog open className="landing-model-panel" data-expanded="true" data-view="instructions"

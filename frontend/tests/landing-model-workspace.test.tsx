@@ -2024,3 +2024,36 @@ it('shows a tipping warning only on the flagged model revision', async () => {
   await show('stable', '0 FILE other.ldr\n0 STEP');
   expect(container.textContent).not.toContain(warning);
 });
+
+it.each(['ready', 'sent', undefined] as const)('shows the admin email action only on eligible validation results (%s)', async status => {
+  query.value = 'id=reviewed-model&exact=1';
+  const get = vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('reviewed-model', 'pipModelCall'), status: 'completed',
+    validation_source_id: 'source-draft', validation_review_email_status: status,
+    ldr_content: 'validated ldr',
+  });
+  const { ValidationReviewEmailApi } = await import('../src/services/generationEmailApi');
+  const queue = vi.spyOn(ValidationReviewEmailApi, 'queue').mockResolvedValue('pending');
+  const delivery = vi.spyOn(ValidationReviewEmailApi, 'status').mockResolvedValue('sent');
+  try {
+    await act(async () => root.render(<LandingPage />));
+    const validation = container.querySelector('[aria-label="Draft validation"]');
+    if (!status) {
+      expect(validation).toBeNull();
+      return;
+    }
+    if (status === 'ready') {
+      const button = validation?.querySelector('button');
+      expect(button?.textContent).toBe('Email user');
+      await act(async () => button?.click());
+      expect(queue).toHaveBeenCalledExactlyOnceWith('reviewed-model');
+      expect(delivery).toHaveBeenCalledWith('reviewed-model', expect.any(AbortSignal));
+    }
+    expect(validation?.querySelector('[role="status"]')?.textContent).toBe('Email sent. You were copied.');
+    expect(validation?.querySelector('button')).toBeNull();
+  } finally {
+    get.mockRestore();
+    queue.mockRestore();
+    delivery.mockRestore();
+  }
+});

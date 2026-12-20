@@ -13,6 +13,7 @@ from .database import execute_query
 
 DRAFT_ARCHIVE = "pip-draft.zip"
 DRAFT_MODEL = "model.ldr"
+VALIDATION_ADMIN_EMAIL = "jakejohnson3700@gmail.com"
 MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 # Persisted discriminator used by existing Supabase migrations.
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "
@@ -35,7 +36,7 @@ VALIDATION_MESSAGES = {
 
 def can_repeat_validation(auth_info: dict) -> bool:
     return bool(auth_info.get("authenticated") and not auth_info.get("is_anonymous")
-                and (auth_info.get("user_email") or "").lower() == "jakejohnson3700@gmail.com")
+                and (auth_info.get("user_email") or "").lower() == VALIDATION_ADMIN_EMAIL)
 
 
 async def validation_attempt(storage, draft: dict) -> dict | None:
