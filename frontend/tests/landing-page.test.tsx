@@ -1312,7 +1312,7 @@ it('returns from a parts upload to the existing composer and submits its exact i
     await act(async () => root.render(<LandingPage />));
     act(() => container.querySelectorAll<HTMLButtonElement>('.existing-parts-tabs button')[1].click());
     expect(container.textContent).toContain('Design LEGO from your existing sets');
-    expect(container.textContent).not.toContain('Your parts lists');
+    expect(container.textContent).toContain('Your parts lists');
     expect(container.querySelector('[aria-label="Search LEGO sets"]')).not.toBeNull();
     const picker = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
     Object.defineProperty(picker, 'files', { value: [new File(['parts'], 'owned.csv')] });
