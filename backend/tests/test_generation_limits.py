@@ -464,3 +464,49 @@ def test_raising_concurrency_limit_admits_two_more_jobs(server):
         assert conn.execute("SELECT count(*) FROM generations WHERE status='processing'").fetchone()[0] == 3
         with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'):
             insert()
+
+
+def test_concurrency_exemption_requires_verified_admin_identity(server):
+    migrations = Path(__file__).parents[2] / 'supabase/migrations'
+    with psycopg.connect(server.get_uri()) as conn:
+        conn.execute('DROP TABLE IF EXISTS generations CASCADE')
+        conn.execute('CREATE TABLE generations (id uuid primary key, user_id text, user_type text, endpoint text, status text)')
+        conn.execute('CREATE SCHEMA IF NOT EXISTS auth')
+        conn.execute('DROP TABLE IF EXISTS auth.users')
+        conn.execute('CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, email_confirmed_at timestamptz, is_anonymous boolean)')
+        for role in ('anon', 'authenticated'):
+            if not conn.execute('SELECT 1 FROM pg_roles WHERE rolname=%s', (role,)).fetchone():
+                conn.execute(f'CREATE ROLE {role}')
+        conn.execute((migrations / '20261109000000_generation_concurrency_limit_3.sql').read_text())
+        conn.execute((migrations / '20261220190000_admin_generation_concurrency_exemption.sql').read_text())
+
+        admin_id, other_id = uuid4(), uuid4()
+        admin_email = 'JakeJohnson3700@gmail.com'
+        conn.execute('INSERT INTO auth.users VALUES (%s, %s, NULL, false), (%s, %s, now(), false)',
+                     (admin_id, admin_email, other_id, 'other@example.com'))
+
+        def start_generation(owner, user_type='authenticated'):
+            conn.execute(
+                "INSERT INTO generations VALUES (%s, %s, %s, 'llmToBricks', 'started')",
+                (uuid4(), str(owner), user_type),
+            )
+
+        def assert_capped(owner, user_type='authenticated'):
+            with pytest.raises(psycopg.errors.RaiseException, match='BB_GENERATION_CONCURRENCY_LIMIT'):
+                with conn.transaction():
+                    start_generation(owner, user_type)
+
+        for owner, user_type in ((admin_id, 'authenticated'), (admin_id, 'anonymous'),
+                                 (other_id, 'authenticated'), (admin_email.lower(), 'authenticated')):
+            for _ in range(3):
+                start_generation(owner, user_type)
+            assert_capped(owner, user_type)
+
+        conn.execute('UPDATE auth.users SET email_confirmed_at = now(), is_anonymous = true WHERE id = %s', (admin_id,))
+        assert_capped(admin_id)
+        conn.execute('UPDATE auth.users SET is_anonymous = false WHERE id = %s', (admin_id,))
+        for _ in range(8):
+            start_generation(admin_id)
+        assert_capped(admin_id, 'anonymous')
+        assert_capped(other_id)
+        conn.rollback()
