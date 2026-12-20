@@ -375,9 +375,9 @@ def test_validation_review_queues_email_and_appends_one_customer_revision_atomic
             assert review(result, admin, True) == 'pending'
             assert review(result, admin, True) == 'pending'
             revision = db.execute("select review_revision_id from generation_email_outbox").fetchone()[0]
-            latest = db.execute("""select id, version, endpoint, saved_from_id, ldr_url, name, validation_source_id
+            latest = db.execute("""select id, version, endpoint, mode, saved_from_id, ldr_url, name, validation_source_id
                 from latest_generations where generation_id=%s and user_id=%s""", (draft, str(customer))).fetchone()
-            assert latest == (revision, 3, 'pipModelCall', result, 'https://example.com/model.ldr', 'Draft', None)
+            assert latest == (revision, 3, 'pipModelCall', 'all_parts', result, 'https://example.com/model.ldr', 'Draft', None)
             assert db.execute("select count(*) from generations where saved_from_id=%s", (result,)).fetchone() == (1,)
             db.execute("update generations set preview_image_url='https://example.com/later.png' where id=%s", (result,))
             assert db.execute("select count(*) from claim_generation_email('https://brickbuilder.ai')").fetchone() == (0,)

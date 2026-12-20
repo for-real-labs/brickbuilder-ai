@@ -23,6 +23,7 @@ begin
         raise exception 'BB_SAVED_SOURCE_FORBIDDEN';
       end if;
       new.endpoint := 'pipModelCall';
+      new.mode := 'all_parts';
     end if;
   end if;
   return new;
