@@ -136,8 +136,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
                 is_shared_draft=has_draft,
                 validation_status=attempt_status,
                 can_repeat_validation=can_repeat,
-                error_message=validation_message or ("This build failed and has no viewable model."
-                               if status == "failed" and not has_draft else None),
+                error_message=("This build failed and has no viewable model."
+                               if status == "failed" and not has_draft else validation_message if has_draft else None),
             )
 
         prompt = generation.get("prompt")
