@@ -351,6 +351,7 @@ class LeanAgent:
             active = self._session.meta.setdefault("active_recipes", [])
             if name not in active:
                 active.append(name)
+                self._emit("recipe_suggestions", {"suggested": list(active)})
         elif search:
             found.append(f"Search '{search}':\n" + self._toolbox.call(
                 "search_parts", {"query": search, "limit": 20}).text)

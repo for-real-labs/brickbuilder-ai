@@ -106,6 +106,14 @@ open_gallery(1, 2, 0)
     assert len([p for p in parts if p.part == "3633"]) == 3
 
 
+def test_recipe_usage_requires_embedded_code():
+    recipe = "waterline bow recipe"
+    directive = f"# include: {recipe}\n"
+    script = recipes.script_with_recipes(directive + "arbitrary_call()\n", [recipe])
+    assert recipes.included_recipes(script) == [recipe]
+    assert recipes.included_recipes(directive) == []
+
+
 def test_wheelhouse_portholes_and_tapered_funnel_use_their_real_seats(bench):
     script = """# include: waterline bow recipe
 fill(rect(0, 0, 12, 10), 0, "Red", kind="plate", layers=2)

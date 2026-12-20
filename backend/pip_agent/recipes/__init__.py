@@ -148,8 +148,7 @@ def recipe_code(name: str) -> str:
     return CATALOG[name].code
 
 
-def script_with_recipes(script: str, names: list[str], *, fold: bool = False) -> str:
-    """Expand a leading recipe directive before saving, or abbreviate that exact source for the model."""
+def _recipe_blocks(names) -> dict[str, str]:
     blocks = {}
     for name in names:
         recipe = CATALOG.get(name)
@@ -161,17 +160,35 @@ def script_with_recipes(script: str, names: list[str], *, fold: bool = False) ->
             # first so its frozen source is distinguishable from the standalone dependency.
             source = source.split("\n", 1)[1].rstrip() + "\n\n" + CATALOG[recipe.include].code
         blocks[name] = source.rstrip() + "\n\n"
+    return blocks
+
+
+def _recipe_prefix(script: str, prefixes: dict[str, str]) -> tuple[list[str], str]:
     picked = []
     rest = script
     while rest:
-        for name, block in blocks.items():
-            prefix = block if fold else f"# include: {name}\n"
+        for name, prefix in prefixes.items():
             if rest.startswith(prefix):
                 picked.append(name)
                 rest = rest[len(prefix):]
                 break
         else:
             break
+    return picked, rest
+
+
+def included_recipes(script: str) -> list[str]:
+    """Identify frozen recipe code and its bundled dependencies in a saved build script."""
+    picked, _ = _recipe_prefix(script, _recipe_blocks(CATALOG))
+    dependencies = (CATALOG[name].include for name in picked)
+    return list(dict.fromkeys([*picked, *(name for name in dependencies if name)]))
+
+
+def script_with_recipes(script: str, names: list[str], *, fold: bool = False) -> str:
+    """Expand a leading recipe directive before saving, or abbreviate that exact source for the model."""
+    blocks = _recipe_blocks(names)
+    prefixes = blocks if fold else {name: f"# include: {name}\n" for name in blocks}
+    picked, rest = _recipe_prefix(script, prefixes)
     if not picked:
         return script
     contained = {CATALOG[name].include for name in picked}
