@@ -761,7 +761,7 @@ it('restores the order banner when a returning phone app has closed its keyboard
   expect(document.activeElement).not.toBe(input());
 });
 
-it('replaces loading messages with the edit invitation when a linked build is ready', async () => {
+it('clears the loading dialogue when a linked build is ready to edit', async () => {
   query.value = 'id=castle&exact=1';
   localStorage.setItem('brickbuilder.build-buddy-seen', 'true');
   inbox.notifications = [{ id: 'other', prompt: 'Other model', status: 'completed', seen: false, updated_at: '2026-10-17', is_edit: false }];
@@ -775,16 +775,7 @@ it('replaces loading messages with the edit invitation when a linked build is re
   ready = true;
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(container.querySelector('[data-testid="viewer"]')).not.toBeNull();
-  expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBe(dialogue);
-  expect(dialogue.querySelectorAll('.pet-greeting')).toHaveLength(1);
-  expect(dialogue.querySelector('.pet-response-word')).not.toBeNull();
-  expect(dialogue.querySelectorAll('.pet-model-greeting .pet-chat-bubble')).toHaveLength(0);
-  expect(dialogue.querySelectorAll('.pet-model-greeting .pet-speech')).toHaveLength(1);
-  expect(dialogue.textContent).toContain('order button');
-  expect(dialogue.textContent).toContain('delivered');
-  expect(dialogue.textContent).not.toContain('Welcome back');
-  expect(dialogue.textContent).not.toContain('Want to see');
-  expect(dialogue.querySelector('button')).toBeNull();
+  expect(container.querySelector('[aria-label="Build buddy conversation"]')).toBeNull();
   expect(container.querySelector('[aria-label="Your generations"]')).toBeNull();
   expect(input().getAttribute('aria-label')).toBe('Describe changes to your model');
 });
