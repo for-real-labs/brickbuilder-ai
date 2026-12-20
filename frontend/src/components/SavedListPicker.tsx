@@ -1,9 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Layers } from 'lucide-react';
 import posthog from 'posthog-js';
-import { useAuth } from '../contexts/AuthContext';
 import { SavedLists, listsPerPage, type PartsListSummary, type SavedPartsList } from '../services/savedPartsLists';
-import type { PartsInventory } from '../services/partsInventoryApi';
 import './SavedPartsLists.css';
 
 export function SavedListPicker({ owner, onChoose, disabled }: {
@@ -54,25 +51,4 @@ export function SavedListPicker({ owner, onChoose, disabled }: {
         onClick={() => { posthog.capture('parts_lists_page_changed'); setPage(page + step); }}>{step < 0 ? 'Previous lists' : 'More lists'}</button>)}
     </div>}
   </div>;
-}
-
-export function SavedListImport({ onSelect, onLogin, disabled }: {
-  onSelect: (inventory: PartsInventory) => void; onLogin?: () => void; disabled?: boolean;
-}) {
-  const { session } = useAuth();
-  const [open, setOpen] = useState(false);
-  return <section className="saved-list-import">
-    <button type="button" className="previous-order-toggle" aria-expanded={open} disabled={disabled} onClick={() => {
-      setOpen(!open); posthog.capture('existing_parts_saved_lists_toggled', { expanded: !open });
-    }}><Layers size={19} /><span>Your parts lists</span><ChevronDown size={18} /></button>
-    {open && (session?.user ? <>
-      <SavedListPicker key={session.user.id} owner={session.user.id} disabled={disabled} onChoose={list => {
-        posthog.capture('existing_parts_saved_list_imported', { piece_count: list.piece_count });
-        onSelect({ name: list.name, source: 'upload', parts: list.parts, savedListId: list.id });
-      }} />
-      <a href="/dashboard?tab=parts-lists" onClick={() => posthog.capture('existing_parts_manage_lists_clicked')}>Manage parts lists</a>
-    </> : <button type="button" className="previous-order-tag" onClick={() => {
-      posthog.capture('parts_lists_sign_in_clicked'); onLogin?.();
-    }}>Sign in to see your lists</button>)}
-  </section>;
 }
