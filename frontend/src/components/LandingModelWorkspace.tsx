@@ -227,7 +227,8 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
   };
   const validation = pipDraft && generation && !busy && !pendingEdit && <div className="mt-2" role="group" aria-label="Draft validation">
     <ValidateDraft key={generation.generation_id} id={generation.generation_id} fork={sharedDraft}
-      status={generation.validation_status} creditsReturned={generation.validation_credits_returned} />
+      status={generation.validation_status} creditsReturned={generation.validation_credits_returned}
+      canRepeat={generation.can_repeat_validation} />
   </div>;
 
   return <>

@@ -299,7 +299,7 @@ export const GenerationCard: React.FC<{
                 <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-500 rounded-full animate-spin" />
                 Processing...
               </span>
-            ) : g.status === 'failed' ? (
+            ) : g.status === 'failed' || (g.status === 'cancelled' && g.validation_source_id) ? (
               <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-600">
                 <span>{(g.validation_source_id || g.uploaded_filename) && g.error_message ? g.error_message : g.is_unverified_draft ? 'Generation failed · Unverified draft' : 'Generation failed'}</span>
               </div>

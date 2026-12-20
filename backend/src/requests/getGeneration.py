@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from fastapi import HTTPException
 
 from ..utils.pip_drafts import DRAFT_ERROR as pip_draft_error
-from ..utils.pip_drafts import (VALIDATION_FAILED, can_read_draft, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
+from ..utils.pip_drafts import (VALIDATION_MESSAGES, can_read_draft, can_repeat_validation, draft_credit_refunded, is_model_draft, is_pip_draft, read_draft_model,
                                validation_attempt, validation_status)
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.auth import LOCAL_DB_ENABLED
@@ -42,6 +42,7 @@ class GetGenerationResponse(BaseModel):
     credits_returned: bool = False
     validation_status: Literal["in_progress", "failed", "completed", "cancelled"] | None = None
     validation_credits_returned: bool = False
+    can_repeat_validation: bool = False
     mode: GenerationMode = 'basic_bricks'
     max_parts: Optional[int] = None
     build_details: BuildDetails | None = None
@@ -119,6 +120,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         has_draft = interrupted and bool(saved_ldr or draft_mpd_url)
         attempt = await validation_attempt(generation_storage, generation) if draft_content and is_pip_draft(generation) else None
         attempt_status = validation_status(attempt) if attempt else None
+        can_repeat = draft_orderable and is_pip_draft(generation) and not generation.get("deleted_at") and can_repeat_validation(auth_info)
+        validation_message = VALIDATION_MESSAGES.get(status) if interrupted and generation.get("validation_source_id") else None
         if status != "completed" and not owns_generation(generation, auth_info):
             return GetGenerationResponse(
                 generation_id=request.generation_id,
@@ -132,7 +135,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
                 is_unverified_draft=has_draft,
                 is_shared_draft=has_draft,
                 validation_status=attempt_status,
-                error_message=("This build failed and has no viewable model."
+                can_repeat_validation=can_repeat,
+                error_message=validation_message or ("This build failed and has no viewable model."
                                if status == "failed" and not has_draft else None),
             )
 
@@ -208,7 +212,8 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             problematic_xyzrgb_url=problematic_xyzrgb_url,
             validation_source_id=generation.get("validation_source_id"),
             validation_status=attempt_status,
-            error_message=VALIDATION_FAILED if generation.get("validation_source_id") and status == "failed" else error_message,
+            can_repeat_validation=can_repeat,
+            error_message=validation_message or error_message,
             mpd_url=None if draft_content else mpd_url,
             glb_url=generation.get("glb_url") if status == "completed" else None,
         )
@@ -216,7 +221,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
         if draft_content and known_draft:
             try:
                 response.credits_returned = await draft_credit_refunded(generation_storage, generation)
-                if attempt and attempt_status == "failed" and owns_generation(attempt, auth_info):
+                if attempt and attempt_status in {"failed", "cancelled"} and owns_generation(attempt, auth_info):
                     response.validation_credits_returned = (response.credits_returned if attempt["id"] == generation["id"]
                                                             else await draft_credit_refunded(generation_storage, attempt))
             except Exception:

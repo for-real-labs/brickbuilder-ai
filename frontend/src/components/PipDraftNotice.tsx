@@ -1,5 +1,5 @@
 import type { DraftValidationStatus } from '../services/getGenerationApi';
-import { ValidateDraft } from './ValidateDraft';
+import { DraftValidationStatusMessage } from './ValidateDraft';
 import React, { useEffect, useId, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import posthog from 'posthog-js';
@@ -39,7 +39,7 @@ export function PipDraftNotice({ id, creditsReturned, validationStatus, validati
       You can order the parts as-is, edit the model, or export it.
     </p>
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-      {validationStatus && <ValidateDraft id={id} status={validationStatus} creditsReturned={validationCreditsReturned} />}
+      {validationStatus && <DraftValidationStatusMessage status={validationStatus} creditsReturned={validationCreditsReturned} />}
       <button type="button" className="landing-action-button" autoFocus onClick={close}>Close</button>
     </div>
   </dialog>;

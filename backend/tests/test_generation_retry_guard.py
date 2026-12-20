@@ -304,3 +304,48 @@ def test_fifteen_failures_pause_builds_except_for_explicitly_exempt_accounts(db)
     for role in ('anon', 'authenticated'):
         assert not db.execute("SELECT has_table_privilege(%s,'generation_retry_exempt_accounts','SELECT,INSERT,DELETE') p",
                               (role,)).fetchone()['p']
+
+
+def test_admin_validation_keeps_the_regular_attempt_and_cancellation_refund(db):
+    migrate_pip_retry_guard(db)
+    alerts = (MIGRATION.parent / '20261130030000_owner_failure_alerts.sql').read_text()
+    db.execute(alerts.split('create function public.alert_postcard_review')[0])
+    db.execute((MIGRATION.parent / '20261220120000_admin_draft_validation.sql').read_text())
+    customer, admin = owner(db), owner(db)
+    db.execute("UPDATE auth.users SET email = 'jakejohnson3700@gmail.com' WHERE id = %s", (admin,))
+    draft = generate(db, customer, 'pipModelCall')
+    finish(db, draft)
+
+    def verify(account, source, claimed_admin=False):
+        gid = str(uuid4())
+        db.execute("""
+            INSERT INTO generations(id,user_id,user_type,endpoint,status,billing_livemode,
+                                    billing_policy_version,validation_source_id,admin_validation)
+            VALUES(%s,%s,'authenticated','pipModelCall','started',true,2,%s,%s)
+        """, (gid, account, source, claimed_admin))
+        return gid
+
+    first = verify(admin, draft, claimed_admin=True)
+    finish(db, first, 'failed')
+    with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+        verify(admin, draft)
+    db.execute("UPDATE auth.users SET email_confirmed_at = now() WHERE id = %s", (admin,))
+
+    for source in (draft, first, draft):
+        attempt = verify(admin, source)
+        finish(db, attempt, 'failed')
+    assert db.execute('SELECT count(*) AS n FROM generations WHERE admin_validation').fetchone()['n'] == 3
+
+    another_draft = generate(db, customer, 'pipModelCall')
+    finish(db, another_draft)
+    finish(db, verify(admin, another_draft), 'failed')
+    attempt = verify(customer, another_draft, claimed_admin=True)
+    assert wallet(db, customer)['monthly_remaining'] == 280
+    finish(db, attempt, 'cancelled')
+    finish(db, attempt, 'cancelled')
+    assert wallet(db, customer)['monthly_remaining'] == 300
+    with pytest.raises(psycopg.errors.UniqueViolation, match='already has a validation attempt'):
+        verify(customer, another_draft, claimed_admin=True)
+    notifications = db.execute("SELECT subject FROM owner_failure_alerts WHERE incident = %s",
+                               (f'validation/{attempt}',)).fetchall()
+    assert notifications == [{'subject': 'Pip validation cancelled'}]

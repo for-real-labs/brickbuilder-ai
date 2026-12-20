@@ -41,6 +41,7 @@ export interface GetGenerationResponse {
   credits_returned?: boolean;
   validation_status?: DraftValidationStatus | null;
   validation_credits_returned?: boolean;
+  can_repeat_validation?: boolean;
   max_parts?: number | null;
   build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
   can_recolor?: boolean;
