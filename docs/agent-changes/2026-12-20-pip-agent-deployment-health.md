@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-20
 - **Agent** Pip agent (`pip-agent`)
+- **Pull request** [#619](https://github.com/for-real-labs/brickbuilder-ai/pull/619)
 
 ## What changed
 
