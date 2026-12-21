@@ -28,6 +28,7 @@ export interface OrderPricing {
 }
 
 export interface GetPriceResponse {
+  postcard_cents?: number;
   cart_kits?: Array<CartKit & { total_parts: number }> | null;
   generation_id: string;
   total_price: number;

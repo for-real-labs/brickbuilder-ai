@@ -18,6 +18,7 @@ from ..utils import auth
 from ..utils.generation_storage import generation_storage
 from ..utils.pip_drafts import can_read_draft, is_model_draft, read_draft_model
 from ..utils.parts_catalog import PartsUnavailable, normalize_part_id, parts_csv_inventory
+from ..utils.postcard_purchase import POSTCARD_PRODUCT
 from ..utils.posthog_client import track_api_call, track_error
 from ..utils.supplier_catalog import get_supplier_catalog
 
@@ -90,6 +91,7 @@ class MissingPartsOffer(BaseModel):
 
 
 class GetPriceResponse(BaseModel):
+    postcard_cents: int = Field(default_factory=lambda: POSTCARD_PRODUCT["unit_amount"])
     cart_kits: list[CartKitQuote] | None = None
     missing_parts: MissingPartsOffer | None = None
     ownership_unavailable: bool = False

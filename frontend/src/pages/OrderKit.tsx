@@ -19,7 +19,7 @@ import { supabase } from "../lib/supabase";
 import { usePet } from "../contexts/PetContext";
 import { useAuth } from "../contexts/AuthContext";
 import { getOrderReturnModelPath } from "../utils/generationRoutes";
-import { getOrderPricing, formatOrderPrice, getShippingContact, INSTRUCTIONS_POSTCARD_CENTS, type DeliveryDetails, type OrderQuote } from "../utils/orderCheckout";
+import { getOrderPricing, formatOrderPrice, getShippingContact, LEGACY_POSTCARD_CENTS, type DeliveryDetails, type OrderQuote } from "../utils/orderCheckout";
 import { getShippingDays } from "../utils/orderDelivery";
 import shippingCountries from "../data/shippingCountries.json";
 import "./OrderKit.css";
@@ -121,7 +121,8 @@ function OrderCheckout() {
   const [shippingPreference, setShippingPreference] = React.useState<ShippingMethod>('standard');
   const pricing = getOrderPricing(useMissing && offer?.order_pricing && quote
     ? { ...quote, order_pricing: offer.order_pricing } : allOwned ? null : quote, shippingPreference);
-  const postcardCents = shipInstructionsPostcard ? INSTRUCTIONS_POSTCARD_CENTS : 0;
+  const postcardPrice = quote?.postcard_cents ?? LEGACY_POSTCARD_CENTS;
+  const postcardCents = shipInstructionsPostcard ? postcardPrice : 0;
   const totalCents = (pricing?.totalCents ?? 0) + postcardCents;
   const fullTotalCents = (pricing?.fullTotalCents ?? 0) + postcardCents;
   const [step, setStep] = React.useState(0);
@@ -254,12 +255,13 @@ function OrderCheckout() {
         }),
         uiMode: 'elements' as const, shipInstructionsPostcard, petId: pet.id,
         shippingAddress, shippingMethod: pricing.shippingMethod, customerEmail: delivery.email.trim(),
+        ...(shipInstructionsPostcard && { postcardPriceCents: postcardPrice }),
         ...(country === 'AR' ? { argentinaTaxId: argentinaTaxId.replaceAll('-', '') } : {}),
         ...(country === 'AE' ? { deliveryPhone: compactPhone } : {}),
       };
       // Keep both the session and its mounted Stripe fields when merely reviewing delivery.
       // This fingerprint stays in memory and is never logged or persisted.
-      const input = JSON.stringify({ request: { ...request, priceCents: undefined }, account: identity?.user?.id || null });
+      const input = JSON.stringify({ request, account: identity?.user?.id || null });
       if (!forceNew && session && sessionInputRef.current === input) {
         setStep(1);
         posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward', session_reused: true });
@@ -277,8 +279,10 @@ function OrderCheckout() {
       posthog.capture('order_step_changed', { generation_id: generationId, step: 'Payment', direction: 'forward' });
     } catch (cause) {
       if ((cause as { status?: number })?.status === 409) {
+        setQuoteLoading(true);
         setQuoteAttempt(value => value + 1);
-        setError('Your purchased parts or price changed. Review the updated quote before continuing.');
+        setError('quote_changed');
+        posthog.capture('order_checkout_error', { generation_id: generationId, stage: 'quote_conflict', postcard: shipInstructionsPostcard });
         return;
       }
       setError('We couldn’t start payment. Your details are still here — please try again.');
@@ -501,9 +505,11 @@ function OrderCheckout() {
                   })}
                 </fieldset>
               )}
-              <InstructionsPostcard key={generationId} modelContent={preview?.mpd || null} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage || null} generationId={generationId} />
+              <InstructionsPostcard priceCents={postcardPrice} key={generationId} modelContent={preview?.mpd || null} selected={shipInstructionsPostcard} onChange={setShipInstructionsPostcard} disabled={loading} modelName={name} modelImage={modelImage || null} generationId={generationId} />
               {cart.length > 1 && <p className="checkout-section-note">The optional postcard is for {name}. Digital instructions are included for every set.</p>}
-              {error && <p className="checkout-error" role="alert">{error}</p>}
+              {error === 'quote_changed' ? !quoteError && <p className="checkout-error" role="alert">
+                {quoteLoading ? 'Updating your order…' : pricing && `Your order changed. Review the new total of ${formatOrderPrice(totalCents)} before continuing.`}
+              </p> : error && <p className="checkout-error" role="alert">{error}</p>}
               <div className="checkout-actions"><button type="submit" className="checkout-primary" disabled={loading || !pricing || quoteLoading || (missingOnly && !offer)}>{loading ? 'Preparing payment…' : 'Continue to payment'}{loading ? <span className="checkout-spinner" /> : <ArrowRight size={19} />}</button></div>
             </form>
           </CheckoutStep>

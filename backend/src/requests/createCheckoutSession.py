@@ -87,6 +87,7 @@ class CreateCheckoutSessionRequest(BaseModel):
     selectedOrderIds: OrderIds | None = None
     missingPartsOnly: StrictBool = False
     shipInstructionsPostcard: StrictBool = False
+    postcardPriceCents: int | None = Field(default=None, gt=0, strict=True)
     petId: Optional[Literal["pip", "nib", "clik"]] = None
     shippingMethod: ShippingMethod | None = None
     shippingAddress: Optional[ShippingContact] = None
@@ -180,6 +181,8 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         if quote.conversion_credits is not None:
             raise HTTPException(409, "Convert unavailable parts before ordering this model.")
         postcard_cents = POSTCARD_PRODUCT['unit_amount'] if request.shipInstructionsPostcard else 0
+        if request.shipInstructionsPostcard and request.postcardPriceCents not in (None, postcard_cents):
+            raise HTTPException(409, "The postcard price changed. Refresh your quote.")
         if request.missingPartsOnly and not quote.total_parts:
             raise HTTPException(409, "You already own every part in this kit.")
         if quote.order_pricing and request.shippingMethod:
@@ -283,6 +286,10 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
             argentina_tax_id_saved=customs_id is not None,
         )
     except HTTPException as error:
+        if error.status_code == 409:
+            # Checkout conflicts use fixed application messages. Never log delivery or payment fields.
+            logger.info("Kit checkout conflict: %s postcard=%s missing_only=%s shipping=%s",
+                        error.detail, request.shipInstructionsPostcard, request.missingPartsOnly, request.shippingMethod)
         if error.status_code >= 500 or error.detail in ("Kit parts list is unavailable", "Kit parts list is unavailable.", "Kit pricing is unavailable"):
             await owner_alerts.report("Order checkout failed", f"Kit checkout for generation {request.generationId} failed (HTTP {error.status_code}).")
         raise

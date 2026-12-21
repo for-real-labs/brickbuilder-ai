@@ -1,9 +1,10 @@
 import type { GetPriceResponse, ShippingMethod } from '../services/getPriceApi';
 
-export const INSTRUCTIONS_POSTCARD_CENTS = 400;
+// Only used during rolling deployments with a server that predates postcard quotes.
+export const LEGACY_POSTCARD_CENTS = 400;
 
 export type OrderQuote = Pick<GetPriceResponse, 'total_price' | 'total_weight'> &
-  Partial<Pick<GetPriceResponse, 'total_parts' | 'unique_part_types' | 'order_pricing' | 'missing_parts' | 'ownership_unavailable' | 'cart_kits'>>;
+  Partial<Pick<GetPriceResponse, 'total_parts' | 'unique_part_types' | 'order_pricing' | 'missing_parts' | 'ownership_unavailable' | 'cart_kits' | 'postcard_cents'>>;
 
 export function getOrderPricing(quote?: OrderQuote | null, preferred?: ShippingMethod) {
   if (!quote || !Number.isFinite(quote.total_price) || quote.total_price <= 0 ||

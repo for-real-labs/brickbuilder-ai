@@ -550,6 +550,31 @@ it('tracks address field interactions without contact values', async () => {
 });
 
 
+it('refreshes a stale postcard quote and waits for review without losing delivery details', async () => {
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, postcard_cents: 399 } as never);
+  const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
+    .mockRejectedValueOnce(Object.assign(new Error('Quote changed'), { status: 409 }))
+    .mockResolvedValueOnce({ session_id: 'updated', client_secret: 'secret' });
+  await renderOrder();
+  const postcard = container.querySelector<HTMLInputElement>('[name="shipInstructionsPostcard"]')!;
+  act(() => { postcard.click(); Object.entries(details).forEach(([name, value]) => fill(name, value)); });
+  vi.mocked(GetPriceApiService.getPrice).mockResolvedValue({ ...quote, postcard_cents: 499 } as never);
+  await submitContact();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ priceCents: 5399, postcardPriceCents: 399 }), 'auth-token');
+  expect(postcard.checked).toBe(true);
+  expect(postcard.labels?.[0].textContent).toContain('+ $4.99');
+  expect(container.querySelector('.checkout-error')?.textContent).toContain('$54.99');
+  expect(container.querySelector('.checkout-total dd')?.textContent).toBe('USD$54.99');
+  expect(mocks.initCheckoutElementsSdk).not.toHaveBeenCalled();
+  await submitContact();
+  expect(create).toHaveBeenLastCalledWith(expect.objectContaining({
+    customerEmail: details.email, priceCents: 5499, postcardPriceCents: 499,
+  }), 'auth-token');
+  expect(container.querySelector('#checkout-step-2 button[type="submit"]')?.textContent).toBe('Pay $54.99');
+});
+
+
 it('labels the postcard price and updates the summary and payment when the selection changes', async () => {
   const create = vi.spyOn(CreateCheckoutSessionApiService, 'createCheckoutSession')
     .mockResolvedValueOnce({ session_id: 'with-postcard', client_secret: 'secret' })
