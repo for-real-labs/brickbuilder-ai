@@ -29,7 +29,7 @@ const processingNavigate = vi.hoisted(() => vi.fn());
 const billingSettings = vi.hoisted(() => ({ enabled: false, account: null, loading: false, getFeatureAccess: () => 'allowed', openUpgrade: vi.fn() }));
 vi.mock('../src/contexts/BillingContext', () => ({ useBilling: () => billingSettings }));
 
-const authSettings = vi.hoisted(() => ({ user: null as { id: string } | null, isSupabaseConfigured: false, loading: false, session: null as { access_token: string; user: { id: string } } | null }));
+const authSettings = vi.hoisted(() => ({ user: null as { id: string } | null, isSupabaseConfigured: false, loading: false, session: null as { access_token: string; user: { id: string; email?: string } } | null }));
 
 vi.mock('../src/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -99,14 +99,6 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllEnvs());
 
-async function buildWithoutPreviews(container: HTMLElement) {
-  const offer = container.querySelector('dialog.pip-ideas[open]');
-  expect(offer?.textContent).toContain('See previews first?');
-  expect(offer?.textContent).toContain('5 credits');
-  const direct = Array.from(offer!.querySelectorAll('button')).find(button => button.textContent === 'Build now')!;
-  await act(async () => direct.click());
-}
-
 const connectedProvider = (id: LocalProviderStatus['id']): LocalProviderStatus => ({
   id, label: id, api_key_configured: false, cli_available: true, cli_connected: true,
   login: { status: 'connected' }, capabilities: ['browser_login'],
@@ -164,10 +156,8 @@ describe('LandingPage', () => {
       vi.mocked(LocalProvidersApiService.getApiKeyStatus).mockImplementationOnce(() =>
         new Promise(resolve => { resolveKey = () => resolve({ api_key_configured: true }); }));
       act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
-      expect(container.querySelector('.pip-suggest')).toBeTruthy();
+      expect(container.querySelector('.pip-suggest')).toBeNull();
       await act(async () => resolveKey());
-      expect(generate).not.toHaveBeenCalled();
-      await buildWithoutPreviews(container);
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ buildingAgent: 'pip-agent', useExamples }), undefined);
     } finally {
       act(() => root.unmount());
@@ -188,6 +178,7 @@ describe('LandingPage', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(<LandingPage />));
+      expect(container.querySelector('.pip-suggest')).toBeNull();
       act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
       expect(container.querySelector('#landing-building-agent')).toBeNull(); // no agent or model to choose
       expect(container.querySelector('#landing-agent-model')).toBeNull();
@@ -197,7 +188,6 @@ describe('LandingPage', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
-      await buildWithoutPreviews(container);
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({
         buildingAgent: 'pip-agent', agentModel: undefined, useExamples: true, prompt: 'A red boat',
       }), 'outsider-token');
@@ -257,7 +247,6 @@ describe('LandingPage', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
-      await buildWithoutPreviews(container);
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({
         buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-5', useExamples: true, prompt: 'A red boat',
       }), authSettings.session?.access_token);
@@ -393,7 +382,6 @@ describe('LandingPage', () => {
       expect(model).toBeNull();
       const create = container.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Create"], button[type="submit"][aria-label="Generate"]')!;
       await act(async () => create.click());
-      await buildWithoutPreviews(container);
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_LLM_MODEL }), undefined);
     } finally { act(() => root.unmount()); sessionStorage.removeItem('pendingLandingState'); container.remove(); }
   });
@@ -435,7 +423,6 @@ describe('LandingPage', () => {
       await act(async () => {
         prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       });
-      await buildWithoutPreviews(container);
       await act(async () => {
         await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
       });
@@ -468,7 +455,6 @@ describe('LandingPage', () => {
           nextPrompt.dispatchEvent(new Event('input', { bubbles: true }));
         });
         await act(async () => nextPrompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-        await buildWithoutPreviews(container);
         expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'Anime girl' }), undefined);
         expect(start.mock.lastCall?.[0].imageBase64).toBeUndefined();
         expect(start.mock.lastCall?.[0].referencePhotos).toBeUndefined();
@@ -686,7 +672,6 @@ describe('LandingPage', () => {
       expect(upload.querySelector('img')?.getAttribute('src')).toBe('blob:reference');
       const create = container.querySelector<HTMLButtonElement>('button[type=submit]')!;
       await act(async () => create.click());
-      await buildWithoutPreviews(container);
       await act(async () => { await vi.waitFor(() => expect(pip).toHaveBeenCalledTimes(1)); });
       expect(pip).toHaveBeenCalledWith(expect.objectContaining({ imageBase64: btoa('reference'), imageMediaType: 'image/png', model: DEFAULT_LLM_MODEL }), undefined);
       expect(container.querySelector('[aria-label="Build buddy conversation"] [role="status"]')?.textContent)
@@ -745,7 +730,6 @@ describe('LandingPage', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => findButton('Generate').click());
-      await buildWithoutPreviews(container);
       expect(pip).toHaveBeenCalledWith(expect.objectContaining({ ...DEFAULT_PIP_OPTIONS, buildingAgent: 'pip-agent', authMode: 'api_key', model: DEFAULT_LLM_MODEL, maxParts: 50, prompt: 'Spaceport with launch tower, rover, and research lab' }), undefined);
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_generate_clicked', expect.objectContaining({ generation_method: 'pip', model: 'gpt-6.2-sol' }));
       expect(llm).not.toHaveBeenCalled();
@@ -814,7 +798,6 @@ describe('LandingPage', () => {
         container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
         await new Promise(resolve => setTimeout(resolve, 20));
       });
-      if (modeValue === 'pip') await buildWithoutPreviews(container);
       const selected = modeValue === 'pip' ? pip : llm;
       const other = modeValue === 'pip' ? llm : pip;
       await act(async () => { await vi.waitFor(() => expect(selected).toHaveBeenCalled()); });
@@ -1357,7 +1340,6 @@ describe('generation signup gate', () => {
     try {
       await act(async () => root.render(<LandingPage />));
       await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
-      if (method === 'pip') await buildWithoutPreviews(container);
       expect(llm).not.toHaveBeenCalled(); expect(pip).not.toHaveBeenCalled();
       expect(container.querySelector('[role=dialog]')?.getAttribute('data-intent')).toBe('claim_credits');
       const button = (label: string) => Array.from(container.querySelectorAll('button')).find(b => b.textContent === label)!;
@@ -1367,7 +1349,6 @@ describe('generation signup gate', () => {
       expect(sessionStorage.getItem('pendingLandingState')).toBeNull();
       expect(container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')?.value).toBe('A red dragon');
       await act(async () => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
-      if (method === 'pip') await buildWithoutPreviews(container);
       authSettings.session = { access_token: 'new-account-token', user: { id: 'new-builder' } };
       await act(async () => root.render(<LandingPage />));
       await vi.waitFor(() => expect(method === 'llm' ? llm : pip).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'A red dragon' }), 'new-account-token'));
@@ -1395,7 +1376,6 @@ describe('generation signup gate', () => {
       expect(basic).not.toHaveBeenCalled();
       expect(container.textContent).toContain('Select Generate to build with All parts for 20 credits');
       await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-      await buildWithoutPreviews(container);
       await act(async () => { await vi.waitFor(() => expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'Blue robot', model: 'gpt-6-astra', imageBase64: btoa('robot-image') }), 'redirect-token')); });
       expect(sessionStorage.getItem('pendingLandingState')).toBeNull();
     } finally { act(() => root.unmount()); container.remove(); authSettings.isSupabaseConfigured = false; authSettings.session = null; authSettings.loading = false; sessionStorage.clear(); }
@@ -1453,7 +1433,6 @@ it.each(['image', 'text'] as const)('keeps the %s form visible until the server 
     await act(async () => {
       container.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     });
-    await buildWithoutPreviews(container);
     await act(async () => {
       await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
     });
@@ -1571,7 +1550,6 @@ it.each([undefined, 'photo-to-lego'] as const)('adds four reference photos with 
     await act(async () => {
       container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     });
-    await buildWithoutPreviews(container);
     await act(async () => {
       await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
     });
@@ -1597,7 +1575,10 @@ it.each([false, true])('uses the edited suggestion and photo for the build (rest
   vi.stubGlobal('URL', PreviewURL);
   vi.stubEnv('VITE_API_MODE', 'production');
   authSettings.user = { id: 'designer' };
-  authSettings.session = { user: authSettings.user, access_token: 'designer-token' };
+  authSettings.session = {
+    user: { ...authSettings.user, email: restricted ? 'designer@example.com' : 'jakejohnson3700@gmail.com' },
+    access_token: 'designer-token',
+  };
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
   vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({ agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
   const generate = vi.spyOn(PipAgentApiService, 'generate').mockRejectedValue(new Error('Stop after submission'));
@@ -1623,7 +1604,21 @@ it.each([false, true])('uses the edited suggestion and photo for the build (rest
     const dialog = container.querySelector<HTMLDialogElement>('.pip-ideas')!;
     Object.defineProperty(dialog, "showModal", { value: () => { dialog.open = true; } });
     Object.defineProperty(dialog, "close", { value: () => { dialog.open = false; } });
-    await act(async () => container.querySelector<HTMLButtonElement>('.pip-suggest')!.click());
+    const suggest = container.querySelector<HTMLButtonElement>('.pip-suggest')!;
+    expect(suggest).toBeTruthy();
+    if (restricted) {
+      await act(async () => suggest.click());
+    } else {
+      const input = container.querySelector<HTMLInputElement>('#landing-build-prompt')!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A canal house');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Generate"]')!.click());
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('See previews first?');
+      expect(generate).not.toHaveBeenCalled();
+    }
     await act(async () => container.querySelector<HTMLButtonElement>('.pip-primary')!.click());
     await act(async () => container.querySelector<HTMLButtonElement>('.pip-idea')!.click());
     const edit = dialog.querySelector('textarea')!;
