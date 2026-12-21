@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-20 | Pip agent | [Guide validation with a note or reference photos](2026-12-20-pip-agent-validation-guidance.md) |
 | 2026-12-20 | Pip agent | [Keep health checks available while finishing builds](2026-12-20-pip-agent-deployment-health.md) |
 | 2026-12-18 | Pip agent | [Check a suspension corner before repeating it](2026-12-18-pip-agent-technic-repairs.md) |
 | 2026-12-18 | Pip agent | [Warn when a finished model may tip](2026-12-18-pip-agent-freestanding-warning.md) |

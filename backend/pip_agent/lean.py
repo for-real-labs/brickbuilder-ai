@@ -507,7 +507,10 @@ class LeanAgent:
         design_review = ""
         reviewed_revision = None
         while True:
-            if self._validating and self._recovery and not published_before and (session.meta.get("built") or {}).get("ok"):
+            # Even a successful local repair needs one model turn to consider supplied guidance.
+            if (self._validating and self._recovery and not published_before
+                    and (rounds or not session.meta["settings"].get("guided_validation"))
+                    and (session.meta.get("built") or {}).get("ok")):
                 done = self._act("finish", {"title": session.meta.get("title") or "Validated model",
                                             "summary": "The draft passed the physical and assembly checks."})
                 if done.finished:

@@ -6,7 +6,7 @@ import { ensureAiConsent, hasAiConsent, requiresAiConsent } from '../utils/aiCon
 import { openGenerationCreditOffer, openGenerationSubscription } from '../utils/generationSubscription';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { PipIdeaViewer } from './PipIdeaViewer';
-import { PipIdeaEditor } from './PipIdeaEditor';
+import { PromptPhotoEditor } from './PromptPhotoEditor';
 import './PipSuggestions.css';
 
 export type PipOffer = { open: () => boolean };
@@ -160,7 +160,7 @@ export const PipSuggestions = forwardRef<PipOffer, Props>(function PipSuggestion
         </header>
         {expanded ? <>
           <PipIdeaViewer key={expanded.title} idea={expanded} token={token} />
-          <PipIdeaEditor prompt={selected.current?.idea === expanded ? prompt : expanded.prompt}
+          <PromptPhotoEditor prompt={selected.current?.idea === expanded ? prompt : expanded.prompt}
             photos={photos} onBack={back} onChoose={(text, files) => choose(expanded, text, files)} />
         </> : ready ? <>
           {successful < count && <div className="pip-idea-brief" role="status">

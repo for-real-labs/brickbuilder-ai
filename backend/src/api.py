@@ -49,7 +49,7 @@ from .utils.generation_tasks import drain_generation_tasks
 from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.agentSource import get_draft_archive
-from .requests.pipModelCall import PipModelCallRequest, pip_model_call
+from .requests.pipModelCall import PipModelCallRequest, ValidationGuidance, pip_model_call
 from .utils.building_agents import PIP_MODELS, PIP_AGENT, can_choose_building_agent
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
@@ -250,16 +250,19 @@ async def pip_model_call_endpoint(request: PipModelCallRequest, http_request: Re
 
 
 @app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)
-async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth)):
+async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth),
+                                body: ValidationGuidance | None = None):
     from .requests import pipToBricks as pip
     if pip.generation_storage is None:
         raise HTTPException(503, "Generation storage is unavailable")
     source = await pip.generation_storage.get_generation(str(generation_id))
     if not source:
         raise HTTPException(404, "Generation not found")
+    body = body or ValidationGuidance()
     request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
+                                  reference_images=body.image_inputs,
                                   detail_level=source.get("detail_level") or 40)
-    return await pip.pip_to_bricks(request, auth_info, source, validate=True)
+    return await pip.pip_to_bricks(request, auth_info, source, validate=True, validation_guidance=body.guidance.strip())
 
 
 @app.get("/generation/{generation_id}/draft-archive")

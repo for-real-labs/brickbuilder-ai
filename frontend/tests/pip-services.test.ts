@@ -26,6 +26,22 @@ vi.mock('../src/lib/supabase', () => ({ supabase: { auth: { getSession: async ()
 beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
 
 describe('Pip agent API', () => {
+  it('sends optional repair guidance and reference photos to validation on the selected draft', async () => {
+    vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'checked' }));
+    const photo = { imageBase64: 'pixels', imageMediaType: 'image/png' };
+    await PipAgentApiService.validateDraft('draft', 'Keep the roof', [photo]);
+    await PipAgentApiService.validateDraft('draft', '', [photo]);
+    await PipAgentApiService.validateDraft('draft', 'Keep the roof');
+    await PipAgentApiService.validateDraft('draft');
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls[0][0]).toContain('/generation/draft/validate');
+    const reference_images = [{ image_base64: 'pixels', image_media_type: 'image/png' }];
+    expect(calls.map(([, init]) => init?.body && JSON.parse(String(init.body)))).toEqual([
+      { guidance: 'Keep the roof', reference_images }, { guidance: '', reference_images },
+      { guidance: 'Keep the roof' }, undefined,
+    ]);
+  });
+
   it('starts Pip with owner credentials', async () => {
     vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'set', message: 'Started' }));
     await expect(PipAgentApiService.generate({ ...DEFAULT_PIP_OPTIONS, prompt: '  orbital launch site  ', buildingAgent: 'pip-agent', imageBase64: 'pixels' }, 'token')).resolves.toMatchObject({ generation_id: 'set' });

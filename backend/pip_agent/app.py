@@ -96,6 +96,7 @@ class Options:
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
     pip_routing: str | None = None
     pip_recovery: bool = False
+    validation_guidance: str = ""
     verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
@@ -254,6 +255,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
     if options.validation_sections is not None:
         settings["validate_draft"] = True
+        settings["guided_validation"] = bool(options.validation_guidance or reference or references)
     if options.recipe_model_name:
         settings["recipe_model_name"] = options.recipe_model_name[:120]
     if options.inventory_csv is not None:
@@ -417,6 +419,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             session.meta["named_blueprint_revision"] = session.meta["revision"]
     # The fresh checked revision is authoritative. Archived findings only choose recipes.
     build_prompt = prompt.split("\n", 1)[0] if validation_source else prompt
+    if validation_source and settings["guided_validation"]:
+        build_prompt += ("\nUse the builder’s guidance and any reference photos to guide repairs. "
+                         "Preserve unaffected sections and satisfy all physical and assembly checks.")
+        if options.validation_guidance:
+            build_prompt += "\nBuilder’s guidance:\n" + options.validation_guidance
     if starter:
         content.append({"type": "text", "text": (
             "Compare the loaded vehicle to the request. If it already matches completely, finish after inspecting its render. "

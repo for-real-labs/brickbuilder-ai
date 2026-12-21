@@ -1256,7 +1256,18 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     admin_view = asyncio.run(model_read.get_generation(
         model_read.GetGenerationRequest(generation_id=str(source_id)), admin))
     assert admin_view.is_shared_draft and admin_view.can_repeat_validation
-    first_admin_job = asyncio.run(validate_pip_endpoint(source_id, admin))
+    import base64
+    from PIL import Image
+    photo = io.BytesIO()
+    Image.new("RGB", (16, 16), "red").save(photo, "PNG")
+    guidance = dispatch.ValidationGuidance(guidance="  Keep the mast red.  ",
+        reference_images=[{"image_base64": base64.b64encode(photo.getvalue()).decode()}])
+    first_admin_job = asyncio.run(validate_pip_endpoint(source_id, admin, guidance))
+    assert jobs[-1][5].validation_guidance == "Keep the mast red."
+    assert jobs[-1][5].preserved_sections == {"Deck"}
+    assert len(jobs[-1][6]) == 1 and jobs[-1][6][0].startswith(b"\xff\xd8")
+    with pytest.raises(ValidationError):
+        dispatch.ValidationGuidance(guidance="x" * 2001)
     second_admin_job = asyncio.run(validate_pip_endpoint(source_id, admin))
     retry_cancelled_job = asyncio.run(validate_pip_endpoint(UUID(result.generation_id), admin))
     assert storage.create_generation.await_args.kwargs["admin_validation"]
