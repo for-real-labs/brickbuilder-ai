@@ -285,7 +285,7 @@ def test_failed_invoice_uses_stripe_decline_reason(monkeypatch, reason, kind):
     monkeypatch.setattr(failure, 'notify', send)
     asyncio.run(failure.handle_failure(event))
     send.assert_awaited_once_with(stripe.Invoice, invoice, 'buyer@example.test', kind,
-        {'code': 'card_declined', 'decline_code': 'insufficient_funds'}, 'evt_7', 'test')
+        {'code': 'card_declined', 'decline_code': 'insufficient_funds'}, 'in_1' if kind == 'renewal' else 'evt_7', 'test')
 
     for status, attempt in [('paid', 7), ('open', 8)]:
         invoice.status = status
@@ -293,6 +293,30 @@ def test_failed_invoice_uses_stripe_decline_reason(monkeypatch, reason, kind):
         send.reset_mock()
         asyncio.run(failure.handle_failure(event))
         send.assert_not_awaited()
+
+
+def test_renewal_retries_share_delivery_key_until_next_invoice(monkeypatch):
+    from src.utils import payment_failure_email as failure
+
+    monkeypatch.setattr(billing, 'live_mode', lambda: True)
+    monkeypatch.setattr(billing, 'stripe_key', lambda: 'test')
+    retrieve = Mock()
+    monkeypatch.setattr(stripe.Invoice, 'retrieve', retrieve)
+    send = AsyncMock()
+    monkeypatch.setattr(failure, 'send_purchase_email', send)
+    for number, (invoice_id, attempt) in enumerate([('in_1', 1), ('in_1', 2), ('in_2', 1)]):
+        invoice = {'id': invoice_id, 'billing_reason': 'subscription_cycle', 'attempt_count': attempt,
+                   'parent': {'subscription_details': {'metadata': {'integration': billing.BILLING_TAG}}}}
+        retrieve.return_value = obj({**invoice, 'status': 'open', 'livemode': True,
+                                     'customer_email': 'buyer@example.test'})
+        event = obj({'id': f'evt_{number}', 'type': 'invoice.payment_failed', 'livemode': True,
+                     'data': {'object': invoice}})
+        asyncio.run(failure.handle_failure(event))
+
+    for field in ('marker', 'delivery_key'):
+        first, retry, next_month = [call.kwargs[field] for call in send.await_args_list]
+        assert first == retry
+        assert next_month != first
 
 
 @pytest.mark.parametrize('metadata,kind', [({'generationId': 'kit_1'}, 'kit'),

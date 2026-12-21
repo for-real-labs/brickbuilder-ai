@@ -71,7 +71,10 @@ async def report_payment_failure(event, account):
         incident = f'stripe-charge/{charge_id}'
         detail = f'Stripe charge {charge_id} failed. See https://dashboard.stripe.com/payments/{charge_id}'
     else:
-        incident = f'stripe/{event.id}'
+        if event.type == 'invoice.payment_failed' and obj.get('billing_reason') == 'subscription_cycle':
+            incident = f'stripe-renewal/{account}/{obj.id}'
+        else:
+            incident = f'stripe/{event.id}'
         detail = f'Stripe reported {event.type} for {obj.id}. See https://dashboard.stripe.com/events/{event.id}'
     if await owner_alerts.report('Payment failed', detail, incident) is False:
         raise HTTPException(503, 'Could not record the payment failure.')

@@ -56,11 +56,11 @@ def failure_content(kind, error):
     }
 
 
-async def notify(resource, purchase, email, kind, error, attempt, api_key):
+async def notify(resource, purchase, email, kind, error, notice_id, api_key):
     if not email:
         logger.info('No customer email available for failed Stripe %s payment', kind)
         return
-    key = sha256(attempt.encode()).hexdigest()
+    key = sha256(notice_id.encode()).hexdigest()
     await send_purchase_email(resource, purchase, email, failure_content(kind, error), api_key=api_key,
         marker='bb_failure_' + key[:24], delivery_key='payment-failure/' + key)
 
@@ -88,7 +88,9 @@ async def invoice_failed(event):
                 error = intent.get('last_payment_error') or {}
             break
     kind = 'renewal' if reason == 'subscription_cycle' else 'plan'
-    await notify(stripe.Invoice, invoice, invoice.get('customer_email'), kind, error, event.id, api_key)
+    # Stripe creates a new event for each automatic retry of the same renewal.
+    notice_id = failed.id if kind == 'renewal' else event.id
+    await notify(stripe.Invoice, invoice, invoice.get('customer_email'), kind, error, notice_id, api_key)
 
 
 async def checkout_failed(event):
