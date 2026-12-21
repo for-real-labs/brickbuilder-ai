@@ -75,4 +75,4 @@ def test_hosted_launcher_enables_railway_mode_only_in_railway(tmp_path, railway,
     result = subprocess.run(['bash', str(Path(__file__).parents[1] / 'start.sh')],
                             env=environment, capture_output=True, text=True, check=True)
     assert result.stdout.splitlines()[0] == expected
-    assert '--no-proxy-headers' in result.stdout.splitlines()
+    assert result.stdout.splitlines()[1:] == ['run', 'python', '-m', 'src.server']

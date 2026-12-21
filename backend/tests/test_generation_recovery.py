@@ -174,3 +174,55 @@ def test_shutdown_deadline_does_not_cancel_or_mark_jobs_failed(monkeypatch, capl
         await asyncio.gather(job, return_exceptions=True)
 
     asyncio.run(exercise())
+
+
+def test_retiring_server_keeps_health_checks_alive_until_publication(monkeypatch):
+    import httpx
+    from fastapi import FastAPI
+    from src.server import BuildServer
+    from src.utils import generation_tasks
+
+    async def exercise():
+        app = FastAPI()
+        started, accepted, published = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        jobs = {}
+        monkeypatch.setattr(generation_tasks, "_tasks", jobs)
+
+        @app.post("/build")
+        async def build():
+            started.set()
+            await accepted.wait()
+            jobs["build"] = asyncio.create_task(published.wait())
+
+        server = BuildServer(app, host="127.0.0.1", port=0)
+        assert not server.config.proxy_headers
+        serving = asyncio.create_task(server.serve())
+        try:
+            while not server.started:
+                if serving.done():
+                    await serving
+                    pytest.fail("Server exited before startup")
+                await asyncio.sleep(0.01)
+            port = server.servers[0].sockets[0].getsockname()[1]
+            async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False) as client:
+                request = asyncio.create_task(client.post("/build"))
+                await started.wait()
+                server.should_exit = True
+                while not server.retiring:
+                    await asyncio.sleep(0.01)
+                assert (await client.post("/build")).status_code == 503
+                accepted.set()
+                assert (await request).status_code == 200
+                for _ in range(3):
+                    assert (await client.get("/", headers={"Connection": "close"})).status_code == 200
+                assert not serving.done()
+                published.set()
+                await serving
+                assert jobs["build"].result()
+        finally:
+            server.should_exit = True
+            accepted.set()
+            published.set()
+            await serving
+
+    asyncio.run(asyncio.wait_for(exercise(), timeout=10))

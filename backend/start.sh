@@ -16,4 +16,4 @@ if [ -n "${RAILWAY_ENVIRONMENT_ID:-}" ]; then
 fi
 
 # Use uv run to automatically use the virtual environment
-exec uv run uvicorn src.api:app --no-proxy-headers --host 0.0.0.0 --port ${PORT:-8000}
+exec uv run python -m src.server
