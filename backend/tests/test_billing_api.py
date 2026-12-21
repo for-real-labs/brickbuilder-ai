@@ -763,3 +763,19 @@ def test_returning_legacy_customer_uses_atlas_when_no_checkout_can_still_pay(
         create_customer.assert_not_called()
         plan_checkout.assert_not_called()
         table.update.assert_not_called()
+
+
+def test_checkout_receipt_uses_verified_pack_and_stripe_amount(monkeypatch, identity):
+    from src.utils import credit_packs
+    session = obj({
+        'client_reference_id': identity['user_id'], 'metadata': {'integration': credit_packs.TAG, 'pack_key': '600'},
+        'livemode': False, 'mode': 'payment', 'payment_intent': 'pi_test', 'currency': 'usd', 'amount_total': 999,
+    })
+    monkeypatch.setattr(billing.stripe.checkout.Session, 'retrieve', Mock(return_value=session))
+    monkeypatch.setattr(credit_packs, 'reconcile', AsyncMock(return_value=True))
+    monkeypatch.setattr(billing, 'account', AsyncMock(return_value={'credits_remaining': 1200}))
+    result = asyncio.run(billing.sync_checkout(identity, 'cs_test'))
+    assert result['purchase_confirmed']
+    assert result['checkout_total'] == 999
+    assert result['checkout_currency'] == 'usd'
+    assert result['checkout_credits'] == 600

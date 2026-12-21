@@ -138,3 +138,13 @@ it('allows a trial subscriber to continue using embedded plan checkout', async (
   expect(mocks.checkout).toHaveBeenCalledWith('builder');
   expect(mocks.payment).toHaveBeenCalled();
 });
+
+it('keeps the confirming Stripe form mounted if the plan activates before confirm resolves', async () => {
+  mocks.user = { id: 'user-1', email: 'builder@example.test' };
+  await render();
+  act(() => mocks.payment.mock.lastCall![0].onBusyChange(true));
+  mocks.account = { has_subscription: true };
+  await render();
+  expect(container.textContent).toContain('Embedded payment');
+  expect(mocks.checkout).toHaveBeenCalledOnce();
+});

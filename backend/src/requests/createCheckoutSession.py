@@ -299,3 +299,17 @@ async def create_checkout_session(request: CreateCheckoutSessionRequest, auth_in
         track_error(error_type=type(error).__name__, error_message="Failed to create checkout session",
                     endpoint="/create-checkout-session", user_id=user_email)
         raise HTTPException(status_code=500, detail="Failed to create checkout session") from error
+
+
+async def kit_checkout_result(session_id: str, identity: dict):
+    _, session = await stripe_accounts.retrieve_session(session_id)
+    metadata = session.get("metadata") or {}
+    owner = metadata.get("buyerAccountId")
+    guest = metadata.get("buyerGuestId")
+    matches = (identity.get("authenticated") and owner == identity.get("user_id")) if owner else (
+        guest and guest == identity.get("guest_user_id"))
+    if (not matches or not metadata.get("generationId") or session.get("mode") != "payment"
+            or session.get("livemode") is not stripe_accounts.live_mode()):
+        raise HTTPException(404, "Kit checkout not found.")
+    paid = session.get("status") == "complete" and session.get("payment_status") in ("paid", "no_payment_required")
+    return {"paid": paid, "amount_total": session.get("amount_total"), "currency": session.get("currency")}

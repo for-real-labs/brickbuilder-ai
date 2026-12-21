@@ -44,7 +44,9 @@ export default function CheckoutPlan() {
   const [busy, setBusy] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const currentSession = session?.owner === user?.id && session?.plan === planKey ? session : null;
-  const canPay = Boolean(user?.email && !authLoading && !billingLoading && enabled && checkoutAvailable && (!account?.has_subscription || account.cancel_at_period_end || account.trial_expires_at) && valid && !isAppleApp());
+  // A webhook can activate the plan while Stripe is still resolving confirm().
+  const finishing = busy && !!currentSession;
+  const canPay = finishing || Boolean(user?.email && !authLoading && !billingLoading && enabled && checkoutAvailable && (!account?.has_subscription || account.cancel_at_period_end || account.trial_expires_at) && valid && !isAppleApp());
   useEffect(() => {
     let active = true;
     setSession(null); setError(''); setTotal(null);
@@ -98,7 +100,7 @@ export default function CheckoutPlan() {
             {user && <p className="plan-checkout-signed-in">Signed in as {user.email}</p>}
             {metaClick() && <button type="button" disabled={busy} className="text-sm underline disabled:opacity-50" onClick={disableMetaMeasurement}>Turn off Meta ad measurement</button>}
             <CheckoutStep title="Payment" number={2} active={!!user} complete={false} disabled={!user || busy} onEdit={() => {}}>
-              {billingLoading ? <p role="status">Loading your plan…</p> : account?.has_subscription && !account.cancel_at_period_end && !account.trial_expires_at ? <p>You already have a subscription. <Link to="/billing">Manage your plan in Billing</Link>.</p> : !enabled || !checkoutAvailable ? <p role="status">New subscriptions are temporarily unavailable. Please try again later.</p> : error ? <div className="checkout-error" role="alert">{error}<button onClick={() => { posthog.capture('plan_checkout_retry_clicked', { plan_key: planKey }); setAttempt(value => value + 1); }}>Try again</button><Link to="/billing">View billing</Link></div> : currentSession && user?.email ? <CheckoutPayment key={currentSession.session_id} session={currentSession}
+              {billingLoading ? <p role="status">Loading your plan…</p> : !finishing && account?.has_subscription && !account.cancel_at_period_end && !account.trial_expires_at ? <p>You already have a subscription. <Link to="/billing">Manage your plan in Billing</Link>.</p> : !enabled || !checkoutAvailable ? <p role="status">New subscriptions are temporarily unavailable. Please try again later.</p> : error ? <div className="checkout-error" role="alert">{error}<button onClick={() => { posthog.capture('plan_checkout_retry_clicked', { plan_key: planKey }); setAttempt(value => value + 1); }}>Try again</button><Link to="/billing">View billing</Link></div> : currentSession && user?.email ? <CheckoutPayment key={currentSession.session_id} session={currentSession}
                 publishableKey={currentSession.publishable_key || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''} subscriptionPlan={planKey} email={user.email} totalCents={plan.monthly_cents}
                 onBack={back} onRetry={() => setAttempt(value => value + 1)} onBusyChange={setBusy} onTotalChange={setTotal} /> : <p role="status">Loading secure payment…</p>}
             </CheckoutStep>

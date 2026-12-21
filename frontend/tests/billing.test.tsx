@@ -767,3 +767,20 @@ it('shows the outstanding payment on return when Stripe details are unavailable,
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(realtime.removeChannel).toHaveBeenCalled();
 });
+
+it('requires confirmation of this purchase even when the account already has a subscription', async () => {
+  vi.mocked(billingApi.sync)
+    .mockResolvedValueOnce({ ...account, has_subscription: true, subscription_status: 'active' })
+    .mockResolvedValueOnce({ ...account, purchase_confirmed: true, checkout_credits: 600, checkout_total: 999, checkout_currency: 'usd' });
+  await render(<BillingPage />, '/billing?checkout=success&session_id=cs_test');
+  expect(document.querySelector('.payment-receipt')).toBeNull();
+  await click('Check again');
+  expect(document.querySelector('.payment-wordmark')?.textContent).toBe('BRICKBUILDER AI');
+  expect(document.querySelector('#payment-status-title')?.textContent).toBe('Credits added!');
+  expect(document.querySelector('.payment-receipt')?.textContent).toContain('600 credits');
+  expect(document.querySelector('.payment-receipt')?.textContent).toContain('$9.99');
+  await act(async () => document.querySelector<HTMLButtonElement>('.payment-done')!.click());
+  expect(document.querySelector('.payment-status')).toBeNull();
+  expect(posthog.capture).toHaveBeenCalledWith('credit_confirmation_done_clicked', { confirmed: true });
+  expect(billingApi.sync).toHaveBeenCalledTimes(2);
+});

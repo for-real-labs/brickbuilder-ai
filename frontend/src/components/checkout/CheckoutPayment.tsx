@@ -1,4 +1,6 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { PaymentStatus } from './PaymentStatus';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { Appearance, StripeCheckoutLoadActionsResult, StripePaymentElement, StripeCheckoutExpressCheckoutElement, StripeExpressCheckoutElement, StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
@@ -61,6 +63,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
   const methodRef = React.useRef<string | null>(null);
   const [ready, setReady] = React.useState(false);
   const [accepted, setAccepted] = React.useState(false);
+  const [submitted, setSubmitted] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [promoCode, setPromoCode] = React.useState('');
@@ -90,7 +93,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     void (async () => {
       try {
         if (!session.client_secret || !publishableKey) throw new Error('Payment configuration unavailable');
-        const stripe = await loadStripe(publishableKey);
+        const stripe = await loadStripe(publishableKey, { developerTools: { assistant: { enabled: false } } });
         if (disposed) return;
         if (!stripe) throw new Error('Stripe unavailable');
         const checkout = stripe.initCheckoutElementsSdk({ clientSecret: session.client_secret, elementsOptions: { appearance: checkoutAppearance } });
@@ -172,7 +175,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     if (!ready || operationRef.current || !accepted) return;
     const applePay = walletEvent?.expressPaymentType === 'apple_pay';
     operationRef.current = true;
-    let awaitingStripeRedirect = false;
+    let submittedToStripe = false;
     setLoading(true); onBusyChange?.(true); setError(null);
     track('order_checkout_clicked', { generation_id: generationId, total_cents: paymentTotal, currency: 'USD', checkout_mode: 'elements' });
     try {
@@ -190,16 +193,19 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
       });
       if (result.type === 'error') { setError(result.error.message); track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(result.error) }); }
       else {
-        // Keep payment controls locked until Stripe navigates away.
-        awaitingStripeRedirect = applePay;
+        // Lock all payment methods until the return page takes over.
+        submittedToStripe = true;
         track('order_payment_submitted', { generation_id: generationId });
-        if (!applePay) window.location.assign(confirmationUrl);
+        // Apple Pay owns the redirect. Preserve the full-page return for
+        // Google Pay so React never tears down an active wallet iframe.
+        if (!walletEvent) setSubmitted(true);
+        else if (!applePay) window.location.assign(confirmationUrl);
       }
     } catch (cause) {
       setError('Payment could not be completed. Please try again.');
       track('order_checkout_error', { generation_id: generationId, stage: 'confirm', payment_method: selectedMethod, ...diagnose(cause) });
     } finally {
-      if (!awaitingStripeRedirect) {
+      if (!submittedToStripe) {
         setLoading(false);
         operationRef.current = false;
         onBusyChange?.(false);
@@ -240,6 +246,8 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     : walletStatus === 'error' ? 'Wallet payment could not load. Refresh the page or pay by card.'
       : window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Not supported by this browser or wallet setup.';
   return <form onSubmit={event => { event.preventDefault(); if (selectedMethod === 'card') void confirmPayment(); }}>
+    {loading && <PaymentStatus phase="processing" wallet={selectedMethod !== 'card'} />}
+    {submitted && <Navigate to={confirmationUrl} replace />}
     {!ready && !loadFailed && <div role="status" className="checkout-payment-loading"><span className="checkout-spinner" />Loading secure payment…</div>}
     {!digital && <div className="checkout-promo">
       <label className="checkout-field" htmlFor="order-promo"><span>Promo code</span>

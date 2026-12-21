@@ -7,37 +7,50 @@ import { useAuth } from '../contexts/AuthContext';
 import { useBilling } from '../contexts/BillingContext';
 import { billingDate, CreditPacks } from '../components/BillingComponents';
 import { PetAvatar } from '../components/PetCompanion';
+import { PaymentStatus, type Receipt } from '../components/checkout/PaymentStatus';
 import { BillingHeader } from '../components/BillingHeader';
 import { PLAN_GENERATIONS } from '../utils/planDisplay';
 import { LEGACY_MASTER_PLAN, type BillingAccount } from '../services/billingApi';
 
 const paymentConfirmed = (account: BillingAccount | null) => account?.purchase_confirmed
-  ?? account?.subscription_checkout_confirmed ?? Boolean(account?.has_subscription && account.subscription_status === 'active');
+  ?? account?.subscription_checkout_confirmed ?? false;
 
 export default function BillingPage() {
   const { user } = useAuth();
   const { account, plans, enabled, busy, loading, error, sync, refresh, manage, signIn, openUpgrade, restore } = useBilling();
   const [params, setParams] = useSearchParams();
   const sessionId = params.get('session_id') ?? undefined;
-  const [confirmed, setConfirmed] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const attempted = useRef('');
-  const trackedTransaction = useRef<string>();
+  const [confirmation, setConfirmation] = useState<{ owner: string; receipt: Receipt } | null>(null);
+  const receipt = confirmation && confirmation.owner === user?.id && !sessionId ? confirmation.receipt : null;
+  const confirmed = !!receipt;
+  const [confirming, setConfirming] = useState(Boolean(sessionId));
+  const [attempt, setAttempt] = useState(0);
+
+  const trackedTransaction = useRef<string | undefined>(undefined);
   const confirmCheckout = (result: BillingAccount | null) => {
-    if (!paymentConfirmed(result)) return;
-    const transactionId = result?.subscription_transaction_id;
+    if (!user || !result || !paymentConfirmed(result)) return;
+    const transactionId = result.subscription_transaction_id;
     if (transactionId && trackedTransaction.current !== transactionId) {
       trackedTransaction.current = transactionId;
       const page = window as Window & { dataLayer?: unknown[] };
       (page.dataLayer ??= []).push({ event: 'subscription_confirmed', transaction_id: transactionId });
     }
-    setConfirmed(true);
+    const total = { amount: result.checkout_total, currency: result.checkout_currency };
+    const planName = plans.find(p => p.key === result.plan_key)?.name;
+    const summary: Receipt = result.purchase_confirmed ? {
+      ...total, kind: 'credit', item: result.checkout_credits ? `${result.checkout_credits.toLocaleString()} credits` : 'Credit pack',
+      detail: 'Use them on your next build. They never expire.',
+    } : {
+      ...total, kind: 'plan', item: planName ? `${planName} plan` : 'Monthly subscription',
+      detail: `Plan active · ${result.monthly_credits.toLocaleString()} credits each month`,
+    };
+    setConfirmation({ owner: user.id, receipt: summary });
+    posthog.capture(result.purchase_confirmed ? 'billing_credit_pack_confirmed' : 'billing_subscription_confirmed', { plan_key: result.plan_key });
     setParams({}, { replace: true });
   };
   useEffect(() => {
-    const key = `${user?.id}:${sessionId ?? 'portal'}`;
-    if (!user || attempted.current === key) return;
-    attempted.current = key;
+    if (!user || receipt) return;
+    setConfirmation(null);
     let active = true;
     setConfirming(Boolean(sessionId));
     void sync(sessionId).then(result => {
@@ -45,10 +58,9 @@ export default function BillingPage() {
       setConfirming(false);
       if (!sessionId) return;
       confirmCheckout(result);
-      if (paymentConfirmed(result)) posthog.capture(result?.purchase_confirmed ? 'billing_credit_pack_confirmed' : 'billing_subscription_confirmed', { plan_key: result?.plan_key });
     });
     return () => { active = false; };
-  }, [user?.id, sessionId]);
+  }, [user?.id, sessionId, attempt]);
   const tester = account?.subscription_provider === 'external_tester';
   const apple = account?.subscription_provider === 'apple';
   const plan = plans.find(p => p.key === (apple ? account?.apple_plan : account?.plan_key)) ?? (account?.plan_key === 'master' ? LEGACY_MASTER_PLAN : undefined);
@@ -56,10 +68,17 @@ export default function BillingPage() {
   const labels: Record<string, string> = { pip_ideas: 'Pip idea previews', minifig_edit: 'Custom minifig edit', viewer_reply: 'Model viewer reply', referral: 'Account referral reward', purchase: 'Credits purchased', purchase_refund: 'Purchase refunded', welcome: 'Existing credits preserved', monthly: 'Monthly credits', upgrade: 'Plan upgrade', generation: 'AI build or edit', refund: 'Build credit returned' };
   return <div className="billing-page"><BillingHeader /><main className="billing-account-main">
     <div className="billing-account-title"><div><h1>Credits & billing</h1></div><PetAvatar state={confirmed ? 'celebrating' : 'idle'} /></div>
-    {error && (enabled || account) && <div className="billing-error" role="alert">{error} <button onClick={() => { posthog.capture('billing_retry_clicked'); void refresh(); }}>Try again</button></div>}
+    {!sessionId && error && (enabled || account) && <div className="billing-error" role="alert">{error} <button onClick={() => { posthog.capture('billing_retry_clicked'); void refresh(); }}>Try again</button></div>}
     {confirmed && <p className="billing-confirmation" role="status">You’re all set. Your payment is confirmed and your credits are ready.</p>}
-    {confirming && <p role="status">Confirming your payment and credits…</p>}
-    {!confirming && sessionId && !confirmed && !error && <p role="status">Still waiting for payment confirmation. Your credits will appear after Stripe confirms payment. <button className="billing-text-link" onClick={() => { posthog.capture('billing_confirmation_retry_clicked'); void sync(sessionId).then(confirmCheckout); }}>Check again</button></p>}
+    {confirming && user && <PaymentStatus phase="checking" />}
+    {receipt && user && <PaymentStatus phase="confirmed" receipt={receipt} onDone={() => setConfirmation(null)} />}
+    {!confirming && user && sessionId && <p role="status">
+      {error || 'Still waiting for payment confirmation. Your credits will appear after Stripe confirms payment.'}{' '}
+      <button className="billing-text-link" onClick={() => {
+        posthog.capture('billing_confirmation_retry_clicked');
+        setAttempt(value => value + 1);
+      }}>Check again</button>
+    </p>}
     {!user ? <section className="billing-account-card"><h2>Your credits live with your account.</h2><p>Sign in to see your balance, receipts, and subscription.</p><button className="billing-primary" onClick={signIn}>Sign in</button></section>
       : !enabled && !account ? <p className="billing-launch-notice" role="status">Subscription checkout is temporarily unavailable.</p>
       : loading || !account ? <p role="status">{error ? 'Your account details will appear when billing reconnects.' : 'Loading your credits…'}</p> : <>

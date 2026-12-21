@@ -63,7 +63,7 @@ from .requests.minifig import router as minifig_router
 from .requests.partsInventory import router as parts_inventory_router
 from .requests.photoScanner import router as photo_scanner_router
 from .utils.local_provider_connections import local_provider_connections
-from .requests.createCheckoutSession import create_checkout_session, CreateCheckoutSessionRequest, CreateCheckoutSessionResponse
+from .requests.createCheckoutSession import create_checkout_session, kit_checkout_result, CreateCheckoutSessionRequest, CreateCheckoutSessionResponse
 from .requests.stripeWebhook import stripe_webhook, StripeWebhookRequest, StripeWebhookResponse
 from .requests.getGeneration import get_generation, GetGenerationRequest, GetGenerationResponse
 from .requests.getGenerationStats import get_generation_stats, GetGenerationStatsResponse
@@ -637,6 +637,14 @@ async def create_checkout_session_endpoint(
     file into your backend and avoid running the Node server for checkout.
     """
     return await create_checkout_session(request, auth_info)
+
+
+@app.get("/kit/checkout/{session_id}")
+async def kit_checkout_status(session_id: str, response: Response, identity: dict = Depends(get_optional_identity)):
+    if not re.fullmatch(r"cs_(?:test|live)_[A-Za-z0-9]{1,240}", session_id):
+        raise HTTPException(400, "Invalid checkout session.")
+    response.headers["Cache-Control"] = "private, no-store"
+    return await kit_checkout_result(session_id, identity)
 
 
 @app.post("/stripeWebhook", response_model=StripeWebhookResponse)
