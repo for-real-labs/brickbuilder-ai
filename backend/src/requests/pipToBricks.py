@@ -145,6 +145,7 @@ class Design:
     source_ldraw: str | None = None
     name: str = ""
     validation_prompt: str = ""
+    validation_guidance: str = ""
     preserved_sections: frozenset[str] = frozenset()
     instruction_source: str | None = None
 
@@ -300,7 +301,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
-         instruction_source: str | None = None) -> Built:
+         instruction_source: str | None = None, validation_guidance: str = "") -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -332,6 +333,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           recipe_query=prompt if validation else None, validation_sections=validation_sections,
+                          validation_guidance=validation_guidance,
                           budget_usd=float("inf") if pip_run and variant.model == SOL and not pip_routing else None,
                           jev_key=jev_key, image_example_query=image_example_query,
                           software_rendering=variant.software_rendering, verify_edit=verify_edit, pip_recovery=pip_run,
@@ -474,6 +476,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
                     **({"validation_sections": design.preserved_sections,
+                        "validation_guidance": design.validation_guidance,
                         "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))
         return built
 
@@ -606,7 +609,7 @@ async def _draft_instruction_source(source, auth_info):
     return None
 
 
-async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http_request=None):
+async def pip_to_bricks(request, auth_info, source=None, *, validate=False, validation_guidance="", http_request=None):
     owned = bool(source and owns_generation(source, auth_info))
     if validate and source is None:
         raise HTTPException(404, "Generation not found")
@@ -656,7 +659,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, http
             raise HTTPException(409, "The saved draft or its verification report is unavailable.") from exc
         instruction_source = None if has_routes(geometry) else await _draft_instruction_source(source, auth_info)
         design = Design(script, (), source_ldraw=geometry, name=(source.get("name") or "") if owned else "",
-                        validation_prompt=findings, preserved_sections=preserved, instruction_source=instruction_source)
+                        validation_prompt=findings, validation_guidance=validation_guidance,
+                        preserved_sections=preserved, instruction_source=instruction_source)
     elif source:
         if (source_agent in PIP_AGENTS and source.get("status") == "completed" and source.get("ldr_url")):
             design = await _pip_snapshot_design(source, auth_info)

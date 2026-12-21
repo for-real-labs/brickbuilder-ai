@@ -1265,7 +1265,9 @@ def test_named_blueprint_reaches_builder_as_one_callable_interface(tmp_path):
     assert "number = (" not in first
 
 
-def test_pip_validates_mixed_geometry_without_a_recipe_and_keeps_the_base(tmp_path):
+@pytest.mark.parametrize("text,photo", [("", False), ("Keep the trim red.\nCheck the joint.", False),
+                                        ("", True), ("Use this angle.", True)])
+def test_pip_validates_mixed_geometry_without_a_recipe_and_keeps_the_base(tmp_path, text, photo):
     from pip_agent.kit import to_ldraw
     from src.utils.pip_source_model import read_source_build
 
@@ -1279,13 +1281,21 @@ place("3024", 4, 2, 2, 0)"""
     original = workbench.runner.run(script).build
     report = workbench.checker.check(original)
     assert report.overlap_pairs and report.floating_groups
-    client = FakeClient([])
+    guided = bool(text or photo)
+    picture = tmp_path / "trim.png"
+    Image.new("RGB", (16, 16), "red").save(picture)
+    client = FakeClient([reply(tool_use("finish", title="Trim", summary="Checked"))] if guided else [])
     directory = tmp_path / "run"
     result = start_build("Repair this draft", directory,
                          Options(method="lean-v2", pip_recovery=True, examples=False, jev_key="",
-                                 validation_sections=frozenset({"Base"})),
+                                 validation_sections=frozenset({"Base"}), validation_guidance=text),
+                         references=[picture] if photo else [],
                          client=client, workbench=workbench, script=script, edit_source=to_ldraw(original))
-    assert result.status == "published" and not client.requests
+    assert result.status == "published" and len(client.requests) == int(guided)
+    if guided:
+        content = client.requests[0]["messages"][0]["content"]
+        assert text in content[int(photo)]["text"]
+        assert (content[0]["type"] == "image") == photo
     session = Session.load(directory)
     assert "attached diorama details recipe" not in session.meta.get("active_recipes", ())
     exported = read_source_build((directory / result.published["path"] / "model.ldr").read_text(), 10)

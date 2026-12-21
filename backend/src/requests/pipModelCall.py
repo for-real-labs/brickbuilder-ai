@@ -12,6 +12,11 @@ from ..utils.building_agents import PIP_AGENT, PIP_AGENTS, PIP_CONFIGS
 from ..utils.generation_storage import generation_storage
 from ..utils.parts_inventory import PartsInventory
 from ..utils.pip_drafts import is_pip_draft
+from ..utils.reference_photos import ReferencePhotoRequest
+
+
+class ValidationGuidance(ReferencePhotoRequest):
+    guidance: str = Field(default="", max_length=2000)
 
 
 class PipModelCallRequest(LlmToBricksRequest):
