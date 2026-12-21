@@ -64,6 +64,7 @@ from .requests.partsInventory import router as parts_inventory_router
 from .requests.photoScanner import router as photo_scanner_router
 from .utils.local_provider_connections import local_provider_connections
 from .requests.createCheckoutSession import create_checkout_session, kit_checkout_result, CreateCheckoutSessionRequest, CreateCheckoutSessionResponse
+from .requests.brickwith import router as brickwith_router
 from .requests.stripeWebhook import stripe_webhook, StripeWebhookRequest, StripeWebhookResponse
 from .requests.getGeneration import get_generation, GetGenerationRequest, GetGenerationResponse
 from .requests.getGenerationStats import get_generation_stats, GetGenerationStatsResponse
@@ -179,6 +180,7 @@ app.include_router(minifig_router)
 app.include_router(minifig_checkout_router)
 app.include_router(parts_inventory_router)
 app.include_router(order_receipt_router)
+app.include_router(brickwith_router)
 app.include_router(photo_scanner_router)
 
 

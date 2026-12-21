@@ -33,7 +33,7 @@ dependencies = [
     "posthog>=3.0.0",
     "onnxruntime>=1.23.2",
     "stripe>=13.2.0",
-    "resend>=2.4.0",
+    "resend>=2.19.0",
     "email-validator>=2.0.0",
     "rembg>=2.0.50",
     "pgserver>=0.1.4",
@@ -46,6 +46,7 @@ dependencies = [
     "zxing-cpp>=3.2.0.post1",
     "mujoco-core==4.2.0 ; python_full_version >= '3.11'",
     "mujoco==3.3.7 ; python_full_version < '3.11'",
+    "dkimpy>=1.1.8",
 ]
 
 [project.scripts]

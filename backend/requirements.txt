@@ -25,6 +25,7 @@ cycler==0.12.1
 dash==3.0.1
 deprecation==2.1.0
 distro==1.9.0
+dkimpy==1.1.8
 dnspython==2.8.0
 email-validator==2.3.0
 enum-compat==0.0.3
