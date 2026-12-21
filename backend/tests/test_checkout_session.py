@@ -524,6 +524,23 @@ def test_fast_cart_uses_combined_weight_and_one_server_shipping_charge(setup, ca
         'type': 'fixed_amount', 'fixed_amount': {'amount': 694, 'currency': 'usd'}, 'display_name': 'Fast shipping'}}]
 
 
+def test_stale_postcard_requires_review_before_stripe(setup, caplog):
+    _, create, _ = setup
+    quote = checkout.get_price.return_value
+    cents = quote.model_dump()['postcard_cents']
+    assert cents == checkout.POSTCARD_PRODUCT['unit_amount']
+    total = quote.order_pricing.total_cents + cents
+    with caplog.at_level('INFO'), pytest.raises(HTTPException, match='postcard price changed') as error:
+        run(shippingMethod='standard', shipInstructionsPostcard=True, customerEmail='buyer@example.com',
+            postcardPriceCents=cents - 100, priceCents=total - 100)
+    assert error.value.status_code == 409
+    assert 'postcard price changed' in caplog.text and 'buyer@example.com' not in caplog.text
+    create.assert_not_called()
+    run(shippingMethod='standard', shipInstructionsPostcard=True, postcardPriceCents=cents, priceCents=total)
+    create.assert_called_once()
+    assert create.call_args.kwargs['line_items'][1]['price_data']['unit_amount'] == cents
+
+
 def test_invalid_or_stale_shipping_never_starts_checkout(setup):
     _, create, _ = setup
     with pytest.raises(ValidationError):

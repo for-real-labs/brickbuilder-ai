@@ -8,7 +8,7 @@ import { useBilling } from '../../contexts/BillingContext';
 import { PipAgentApiService } from '../../services/pipAgentApi';
 import { getInstructionKey, instructionsUrl as getInstructionsUrl } from '../../utils/instructionLinks';
 import { POSTCARD_PIP, renderPostcardFront } from '../../utils/postcardFront';
-import { formatOrderPrice, INSTRUCTIONS_POSTCARD_CENTS } from '../../utils/orderCheckout';
+import { formatOrderPrice } from '../../utils/orderCheckout';
 
 function InstructionsQrCode({ url }: { url: string }) {
   const { size, path } = React.useMemo(() => {
@@ -26,8 +26,8 @@ function InstructionsQrCode({ url }: { url: string }) {
   </svg>;
 }
 
-export function InstructionsPostcard({ selected, onChange, disabled, modelName, modelImage, modelContent, generationId }: {
-  selected: boolean; onChange: (selected: boolean) => void; disabled: boolean;
+export function InstructionsPostcard({ priceCents, selected, onChange, disabled, modelName, modelImage, modelContent, generationId }: {
+  priceCents: number; selected: boolean; onChange: (selected: boolean) => void; disabled: boolean;
   modelName: string; modelImage: string | null; modelContent?: string | null; generationId: string;
 }) {
   const { getFeatureAccess, requireFeature } = useBilling();
@@ -98,7 +98,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
     <label><input type="checkbox" name="shipInstructionsPostcard" checked={selected} disabled={disabled} onChange={event => {
       onChange(event.target.checked);
       posthog.capture('order_instructions_postcard_changed', { generation_id: generationId, selected: event.target.checked });
-    }} /><span>Ship an instructions postcard <strong className="checkout-postcard-price">+ {formatOrderPrice(INSTRUCTIONS_POSTCARD_CENTS)}</strong></span></label>
+    }} /><span>Ship an instructions postcard <strong className="checkout-postcard-price">+ {formatOrderPrice(priceCents)}</strong></span></label>
     <button ref={infoButton} type="button" disabled={disabled} className="checkout-postcard-info" aria-label="About the instructions post card" aria-haspopup="dialog" aria-expanded={open} onClick={() => {
       setOpen(true);
       posthog.capture('order_instructions_postcard_preview_opened', { generation_id: generationId });

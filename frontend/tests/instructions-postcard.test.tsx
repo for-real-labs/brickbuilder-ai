@@ -32,7 +32,7 @@ vi.mock('../src/components/ThreeLDRViewer', () => ({ ThreeLDRViewer: (props: any
 } }));
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-const props = { selected: false, disabled: false, onChange: vi.fn(), modelName: 'Galaxy Explorer', modelImage: 'https://example.com/model.png', generationId: 'g/123' };
+const props = { priceCents: 400, selected: false, disabled: false, onChange: vi.fn(), modelName: 'Galaxy Explorer', modelImage: 'https://example.com/model.png', generationId: 'g/123' };
 beforeEach(() => {
   sessionStorage.clear();
   billing.featureAccess = 'allowed'; billing.requireFeature.mockReset().mockReturnValue(true);

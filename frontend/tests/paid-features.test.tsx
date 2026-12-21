@@ -214,7 +214,7 @@ it('unlocks the purchased model on the dashboard and postcard preview', async ()
   const generation = { id: 'castle', prompt: 'Castle', created_at: '2026-10-01',
     order: { id: 1, generation_id: 'castle', fulfilled: true } } as GenerationWithOrder;
   await render(<><OrderCard g={generation} onView={() => {}} />
-    <InstructionsPostcard selected={false} onChange={() => {}} disabled={false} modelName="Castle" modelImage={null} generationId="castle" /></>);
+    <InstructionsPostcard priceCents={400} selected={false} onChange={() => {}} disabled={false} modelName="Castle" modelImage={null} generationId="castle" /></>);
   const link = host.querySelector<HTMLAnchorElement>('a[href="/instructions?id=castle"]')!;
   expect(link.querySelector('.paid-feature-lock')).toBeNull();
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="About the instructions post card"]')!.click());

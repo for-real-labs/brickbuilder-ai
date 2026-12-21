@@ -17,6 +17,7 @@ export interface CreateCheckoutSessionRequest {
   uiMode?: 'hosted' | 'custom' | 'embedded' | 'elements';
   customerEmail?: string;
   shipInstructionsPostcard?: boolean;
+  postcardPriceCents?: number;
   petId?: PetId;
   shippingMethod?: ShippingMethod;
   shippingAddress?: ReturnType<typeof getShippingContact>;
