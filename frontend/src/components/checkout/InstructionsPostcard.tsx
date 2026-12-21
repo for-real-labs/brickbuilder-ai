@@ -112,7 +112,7 @@ export function InstructionsPostcard({ selected, onChange, disabled, modelName, 
       }}>
       <div className="checkout-postcard-dialog-content">
         <button type="button" className="checkout-postcard-close" aria-label="Close postcard preview" onClick={close}><X size={20} aria-hidden="true" /></button>
-        <p id={descriptionId} className="checkout-postcard-description">Your postcard arrives in an envelope. Scan the QR code to open your building instructions.</p>
+        <p id={descriptionId} className="checkout-postcard-description">Your postcard ships separately from your bricks. Scan the QR code to open your building instructions.</p>
         {featureAccess !== 'allowed' && <p className="checkout-postcard-access">Instructions are included with your kit. After purchase, open the link in your confirmation email or scan your postcard.</p>}
         <figure className="checkout-postcard-example" aria-label="A6 instructions postcard">
           <div ref={card} className="checkout-postcard">

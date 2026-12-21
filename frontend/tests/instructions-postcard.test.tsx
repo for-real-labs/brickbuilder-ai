@@ -50,7 +50,7 @@ const open = () => act(() => container.querySelector<HTMLButtonElement>('[aria-h
 it('opens a branded postcard with its actual image and requested explanation', () => {
   render(); open();
   expect(container.querySelector('dialog')!.open).toBe(true);
-  expect(container.textContent).toContain('Your postcard arrives in an envelope. Scan the QR code to open your building instructions.');
+  expect(container.textContent).toContain('Your postcard ships separately from your bricks. Scan the QR code to open your building instructions.');
   expect(container.querySelector('.checkout-postcard-scan + .checkout-postcard-pip')?.getAttribute('src')).toBe('/pets/pip-postcard-v1.webp');
   expect(container.querySelector('.checkout-postcard-art > .checkout-postcard-wordmark')?.textContent).toBe('BRICKBUILDER AI');
   expect(container.querySelector('h3')?.textContent).toBe('Galaxy Explorer');
@@ -159,7 +159,7 @@ it('removes the extra popup headings and caption while keeping an accessible lab
   const dialog = container.querySelector('dialog')!;
   expect(dialog.getAttribute('aria-label')).toBe('Instructions post card preview');
   const description = document.getElementById(dialog.getAttribute('aria-describedby')!);
-  expect(description?.textContent).toBe('Your postcard arrives in an envelope. Scan the QR code to open your building instructions.');
+  expect(description?.textContent).toBe('Your postcard ships separately from your bricks. Scan the QR code to open your building instructions.');
   expect(dialog.querySelector('h2, figcaption')).toBeNull();
   expect(dialog.textContent).not.toMatch(/keepsake|Your instructions, on a post card|Example post card for|your custom build/i);
   expect(dialog.querySelector('h3')?.textContent).toBe(props.modelName);
