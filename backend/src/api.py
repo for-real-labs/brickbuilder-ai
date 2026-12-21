@@ -136,7 +136,8 @@ async def lifespan(app: FastAPI):
         else:
             yield
     finally:
-        await drain_generation_tasks()
+        if not getattr(app.state, "generation_drain_attempted", False):
+            await drain_generation_tasks()
         if postage_task:
             postage_task.cancel()
             await asyncio.gather(postage_task, return_exceptions=True)
