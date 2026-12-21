@@ -57,6 +57,19 @@ def failure_event(event_id, event_type, **obj):
     }, None)
 
 
+def test_owner_renewal_alert_deduplicates_by_account_and_invoice(monkeypatch):
+    report = AsyncMock()
+    monkeypatch.setattr(webhook.owner_alerts, 'report', report)
+    for number, invoice in enumerate(['in_1', 'in_1', 'in_2']):
+        event = failure_event(f'evt_{number}', 'invoice.payment_failed', id=invoice,
+                              billing_reason='subscription_cycle')
+        asyncio.run(webhook.report_payment_failure(event, webhook.stripe_accounts.ATLAS))
+
+    first, retry, next_month = [call.args[2] for call in report.await_args_list]
+    assert first == retry
+    assert next_month != first
+
+
 @pytest.mark.parametrize('invoice_first', [False, True])
 def test_invoice_failure_is_the_only_owner_alert_for_its_charge_and_intent(monkeypatch, invoice_first):
     account = webhook.stripe_accounts.ATLAS
