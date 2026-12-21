@@ -109,7 +109,7 @@ async def place_order(http, token, photo, destination):
     response = await http.post(API + 'place_order', data={
         'api_key': os.environ['MYPOSTCARD_API_KEY'], 'auth_token': token,
         'campaign_id': PREPAID_CAMPAIGN if owner_alerts.production() else SANDBOX_CAMPAIGN,
-        'product_code': 'J9GCU', 'job_option': 't6Ja0',
+        'product_code': 'J9GCU',
         'image_type': 'png', 'lang': 'en', 'email': 'jake@brickbuilder.ai', 'notification': '1',
         'job_data': json.dumps({'job_details': {'text': MESSAGE, 'textColor': 'black',
                                                 'framecolor': 'clearframe'}, 'recipients': [destination]}),

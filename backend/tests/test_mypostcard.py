@@ -56,7 +56,7 @@ def test_print_api_request(monkeypatch, status, job_id, environment, mode, campa
     assert http.post.call_args.args == ('https://www.mypostcard.com/api/v1/place_order',)
     assert fields['data']['campaign_id'] == campaign
     assert fields['data']['product_code'] == 'J9GCU'
-    assert fields['data']['job_option'] == 't6Ja0'
+    assert 'job_option' not in fields['data']
     assert fields['files']['photo'][1] == b'photo'
 
 
