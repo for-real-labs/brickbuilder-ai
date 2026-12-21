@@ -114,7 +114,7 @@ Stripe metadata carries it through payment to the webhook, which saves
 `instructions_postcard` and, when selected, `instructions_url` in the order’s
 `shipping_info`. The owner notification itemizes the paid postcard.
 Requests without a selection default to no postcard. Selecting it
-adds a $4.99 USD line item once per order. Selection and preview analytics omit names,
+adds a $4.00 USD line item once per order. Selection and preview analytics omit names,
 contact details, and model images.
 
 Postcard checks: `npm --prefix frontend test` and

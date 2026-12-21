@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 POSTCARD_PRODUCT = {
     'currency': 'usd',
-    'unit_amount': 499,
+    'unit_amount': 400,
     'product_data': {'name': 'Instructions postcard', 'metadata': {'brickbuilder_item': 'instructions_postcard'}},
 }
 

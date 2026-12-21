@@ -357,6 +357,7 @@ def test_queue_only_requested_live_postcards(monkeypatch, live, selected, enviro
     (False, True, 'instructions_postcard', 399, False),
     (True, False, 'instructions_postcard', 399, False),
     (True, True, 'instructions_postcard', 499, True),
+    (True, True, 'instructions_postcard', 400, True),
     (True, True, 'instructions_postcard', 200, True),
     (True, True, 'legacy', 399, True),
 ])
@@ -368,7 +369,7 @@ def test_postcard_requires_both_selection_and_payment(monkeypatch, selected, pai
               'currency': 'usd', 'quantity': 1, 'amount_total': 6000}]
     if item:
         lines.append({'price': {'product': {'name': 'Instructions postcard',
-                      'metadata': {} if item == 'legacy' else {'brickbuilder_item': item}}, 'unit_amount': 399 if item == 'legacy' else 499},
+                      'metadata': {} if item == 'legacy' else {'brickbuilder_item': item}}, 'unit_amount': amount if amount >= 399 else 400},
                       'currency': 'usd', 'quantity': 1, 'amount_total': amount})
     lookup = AsyncMock(return_value=SimpleNamespace(data=lines, has_more=False))
     monkeypatch.setattr(stripe.checkout.Session, 'list_line_items_async', lookup)

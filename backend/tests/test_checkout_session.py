@@ -179,10 +179,10 @@ def test_checkout_charges_for_postcard_only_when_selected(setup, selected):
     assert kit['price_data']['unit_amount'] == 6250
     assert add_ons == ([{'price_data': {'currency': 'usd',
                                        'product_data': {'name': 'Instructions postcard', 'metadata': {'brickbuilder_item': 'instructions_postcard'}},
-                                       'unit_amount': 499}, 'quantity': 1}] if selected else [])
+                                       'unit_amount': 400}, 'quantity': 1}] if selected else [])
     shipping_cents = params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount']
     assert shipping_cents == result.price_data.order_pricing.shipping_cents
-    assert track.call_args.kwargs['request_data']['priceCents'] == 6250 + shipping_cents + (499 if selected else 0)
+    assert track.call_args.kwargs['request_data']['priceCents'] == 6250 + shipping_cents + (400 if selected else 0)
 
 
 @pytest.mark.parametrize('value', ['true', 1, None, {'selected': True}])
@@ -372,7 +372,7 @@ def test_multiple_kits_pin_combined_parts_and_charge_combined_quote(setup, selec
     assert params['line_items'][0]['price_data']['unit_amount'] == quote.order_pricing.parts_cents
     assert params['line_items'][0]['quantity'] == 1
     assert sum(item['price_data']['unit_amount'] * item['quantity'] for item in params['line_items']) == (
-        quote.order_pricing.parts_cents + (499 if selected else 0))
+        quote.order_pricing.parts_cents + (400 if selected else 0))
     assert params['shipping_options'][0]['shipping_rate_data']['fixed_amount']['amount'] == quote.order_pricing.shipping_cents
 
 
