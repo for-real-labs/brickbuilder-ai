@@ -8,12 +8,15 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import httpx
+from postgrest.exceptions import APIError
 
 from . import auth
 from .database import execute_query
+from .pip_drafts import VALIDATION_ADMIN_EMAIL
 
 logger = logging.getLogger(__name__)
 PIP_PREVIEW_FAILURE = 'Pip suggestions failed'
+PIP_VALIDATION_SUCCESS = 'Pip validation succeeded'
 
 
 def production():
@@ -39,7 +42,8 @@ def redact(reason):
 
 async def send(row):
     key = hashlib.sha256(row['incident'].encode()).hexdigest()
-    recipient = 'jakejohnson3700@gmail.com' if row['subject'] == PIP_PREVIEW_FAILURE else 'jake@brickbuilder.ai'
+    recipient = (VALIDATION_ADMIN_EMAIL if row['subject'] in (PIP_PREVIEW_FAILURE, PIP_VALIDATION_SUCCESS)
+                 else 'jake@brickbuilder.ai')
     message = {'from': 'BrickBuilder <no-reply@info.brickbuilder.ai>', 'to': [recipient],
                'subject': 'BrickBuilder: ' + row['subject'], 'text': email_detail(row)}
     if row.get('attachments'):
@@ -73,7 +77,12 @@ async def report(subject, detail, incident=None, *, attachments=None):
 
 
 async def deliver_one(client):
-    result = await execute_query(client.rpc('claim_owner_failure_alert', {}))
+    try:
+        result = await execute_query(client.rpc('claim_owner_failure_alert', {'p_include_validation_success': True}))
+    except APIError as exc:
+        if exc.code != 'PGRST202':
+            raise
+        result = await execute_query(client.rpc('claim_owner_failure_alert', {}))
     if not result.data:
         return False
     row = result.data[0]
