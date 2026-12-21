@@ -1,4 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
+import { PromptPhotoEditor } from './PromptPhotoEditor';
+import { encodeReferencePhoto } from '../utils/referencePhotos';
+import './PipSuggestions.css';
 import posthog from 'posthog-js';
 import { DraftValidationConflict, PipAgentApiService } from '../services/pipAgentApi';
 import type { DraftValidationStatus } from '../services/getGenerationApi';
@@ -38,14 +41,16 @@ export function ValidateDraft({ id, fork = false, status, creditsReturned, canRe
     posthog.capture('pip_validation_confirmation_dismissed', properties);
   }
 
-  async function validate() {
+  async function validate(guidance: string, files: File[]) {
     if (submitting.current) return;
     submitting.current = true;
     dialog.current?.close();
     setBusy(true);
-    posthog.capture('pip_validation_requested', properties);
+    posthog.capture('pip_validation_requested', { ...properties, guidance_length: guidance.length, photo_count: files.length });
     try {
-      const revision = await PipAgentApiService.validateDraft(id);
+      const revision = guidance || files.length
+        ? await PipAgentApiService.validateDraft(id, guidance, await Promise.all(files.map(encodeReferencePhoto)))
+        : await PipAgentApiService.validateDraft(id);
       window.location.assign(getGeneratedModelPath(revision, true));
     } catch (cause) {
       submitting.current = false;
@@ -65,17 +70,20 @@ export function ValidateDraft({ id, fork = false, status, creditsReturned, canRe
       <small>{fork ? '20 credits · Creates your own copy' : '20 credits'}</small>
       {error && <span role="alert" className="break-words text-sm">{error}</span>}
       <dialog ref={dialog} aria-labelledby={title} aria-describedby={description}
-        className="m-auto max-h-[85dvh] w-[min(28rem,calc(100%-2rem))] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl backdrop:bg-slate-900/40 sm:p-6"
+        className="pip-ideas"
         onCancel={event => { event.preventDefault(); event.stopPropagation(); dismissConfirmation(); }}>
-        <h2 id={title} className="text-lg font-semibold text-slate-900">Validate this draft?</h2>
-        <p id={description} className="mt-3 text-sm leading-relaxed text-slate-600">
-          {!canRepeat && 'You get one validation attempt per draft. '}
-          If validation succeeds, you’ll use 20 credits. If it fails, your credits will be returned and the BrickBuilder AI team will review the model within 24 hours.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className="landing-action-button" autoFocus onClick={dismissConfirmation}>Cancel</button>
-          <button type="button" className="landing-action-button" onClick={() => void validate()}>Start validation</button>
-        </div>
+        <section>
+          <h2 id={title}>Validate and repair</h2>
+          <p id={description} className="mb-4 mt-2 text-sm leading-relaxed text-slate-600">
+            What should the AI keep in mind during repairs? Add a note, up to four photos, or both. This is optional.
+          </p>
+          <PromptPhotoEditor key={id} validation prompt="" photos={[]} onBack={dismissConfirmation} onChoose={validate}>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              {!canRepeat && 'You get one validation attempt per draft. '}
+              If validation succeeds, you’ll use 20 credits. If it fails, your credits will be returned and the BrickBuilder AI team will review the model within 24 hours.
+            </p>
+          </PromptPhotoEditor>
+        </section>
       </dialog>
     </div>}
   </div>;

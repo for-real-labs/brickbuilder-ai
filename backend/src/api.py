@@ -251,18 +251,18 @@ async def pip_model_call_endpoint(request: PipModelCallRequest, http_request: Re
 
 @app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)
 async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(get_user_with_optional_auth),
-                                guidance: ValidationGuidance | None = None):
+                                body: ValidationGuidance | None = None):
     from .requests import pipToBricks as pip
     if pip.generation_storage is None:
         raise HTTPException(503, "Generation storage is unavailable")
     source = await pip.generation_storage.get_generation(str(generation_id))
     if not source:
         raise HTTPException(404, "Generation not found")
-    guidance = guidance or ValidationGuidance()
+    body = body or ValidationGuidance()
     request = PipModelCallRequest(source_generation_id=str(generation_id), prompt="Validate and repair this model",
-                                  reference_images=guidance.image_inputs,
+                                  reference_images=body.image_inputs,
                                   detail_level=source.get("detail_level") or 40)
-    return await pip.pip_to_bricks(request, auth_info, source, validate=True, validation_guidance=guidance.guidance.strip())
+    return await pip.pip_to_bricks(request, auth_info, source, validate=True, validation_guidance=body.guidance.strip())
 
 
 @app.get("/generation/{generation_id}/draft-archive")

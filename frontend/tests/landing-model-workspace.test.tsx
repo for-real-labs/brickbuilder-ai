@@ -1938,13 +1938,32 @@ it('offers visitors their own validation copy from an exact failed-draft link', 
     expect(confirmation.textContent).toContain('you’ll use 20 credits');
     expect(confirmation.textContent).toContain('your credits will be returned');
     expect(confirmation.textContent).toContain('within 24 hours');
-    await act(async () => confirmation.querySelector('button')!.click());
+    await act(async () => confirmation.querySelector<HTMLButtonElement>('.pip-idea-actions button')!.click());
     expect(confirmation.open).toBe(false);
     expect(validateDraft).not.toHaveBeenCalled();
     await act(async () => validate.click());
-    await act(async () => confirmation.querySelectorAll('button')[1].click());
+    await act(async () => confirmation.querySelector<HTMLButtonElement>('.pip-primary')!.click());
     expect(validateDraft).toHaveBeenCalledOnce();
     expect(validateDraft).toHaveBeenCalledWith('shared-draft');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:reference'), revokeObjectURL: vi.fn() }));
+    vi.stubGlobal('FileReader', class {
+      result = 'data:image/png;base64,cGl4ZWxz';
+      onload?: () => void;
+      readAsDataURL() { Promise.resolve().then(() => this.onload?.()); }
+    });
+    await act(async () => validate.click());
+    const note = confirmation.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, ' Keep the roof red ');
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const picker = confirmation.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(picker, 'files', { value: [new File(['pixels'], 'roof.png', { type: 'image/png' })] });
+    await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(confirmation.querySelector('[aria-label="Remove photo roof.png"]')).not.toBeNull();
+    await act(async () => confirmation.querySelector<HTMLButtonElement>('.pip-primary')!.click());
+    expect(validateDraft).toHaveBeenLastCalledWith('shared-draft', 'Keep the roof red',
+      [{ imageBase64: 'cGl4ZWxz', imageMediaType: 'image/png' }]);
     expect(validation.querySelector('[role="alert"]')?.textContent).toBe('Sign in to generate.');
     expect(container.querySelector('.pip-draft-notice')).toBeNull();
     expect(container.querySelector('[aria-label="Build dialogue"]')).not.toBeNull();

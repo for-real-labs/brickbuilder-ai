@@ -99,8 +99,14 @@ export class PipAgentApiService {
     return (await response.json()).allowed === true;
   }
 
-  static async validateDraft(id: string): Promise<string> {
-    const response = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, { method: 'POST' });
+  static async validateDraft(id: string, guidance = '', photos: ReferencePhoto[] = []): Promise<string> {
+    const response = await authenticatedApiFetch(`${BUILDER_API_BASE_URL}/generation/${encodeURIComponent(id)}/validate`, {
+      method: 'POST',
+      ...(guidance || photos.length ? {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guidance, reference_images: referencePhotoPayload(photos) }),
+      } : {}),
+    });
     const data = await response.json();
     if (response.status === 409 && data.detail?.validation_status && typeof data.detail.message === 'string') {
       throw new DraftValidationConflict(data.detail.message);
