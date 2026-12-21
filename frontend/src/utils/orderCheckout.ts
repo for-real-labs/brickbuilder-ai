@@ -1,6 +1,6 @@
 import type { GetPriceResponse, ShippingMethod } from '../services/getPriceApi';
 
-export const INSTRUCTIONS_POSTCARD_CENTS = 499;
+export const INSTRUCTIONS_POSTCARD_CENTS = 400;
 
 export type OrderQuote = Pick<GetPriceResponse, 'total_price' | 'total_weight'> &
   Partial<Pick<GetPriceResponse, 'total_parts' | 'unique_part_types' | 'order_pricing' | 'missing_parts' | 'ownership_unavailable' | 'cart_kits'>>;
