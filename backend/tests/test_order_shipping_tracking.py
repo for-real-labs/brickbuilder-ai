@@ -99,3 +99,30 @@ def test_script_passes_only_shipping_fields_as_data(monkeypatch):
     assert result == [{'order_id': 1, 'result': 'updated'}]
     with pytest.raises(ValueError):
         record_order_shipping.record_observations([observation, observation], 's' * 20)
+
+
+def test_inbound_shipping_queue(db):
+    db.execute((Path(__file__).resolve().parents[2] /
+                'supabase/migrations/20261221030000_shipping_notices.sql').read_text())
+
+    def apply(stage, at=WEDNESDAY):
+        return db.execute("select public.apply_shipping_notice(%s,%s,%s)",
+                          (SUPPLIER, stage, at)).fetchone()[0]
+
+    assert apply('shipped') == 1
+    assert apply('shipped') == 1
+    assert apply('delivered', TUESDAY) is None
+    assert apply('delivered', THURSDAY) == 1
+    assert apply('shipped', THURSDAY) is None
+    assert db.execute('select count(*) from shipping_notices').fetchone() == (2,)
+    db.execute('update orders set cancelled=true')
+    assert apply('delivered', THURSDAY) is None
+
+
+def test_inbound_ambiguous_supplier(db):
+    db.execute((Path(__file__).resolve().parents[2] /
+                'supabase/migrations/20261221030000_shipping_notices.sql').read_text())
+    db.execute('update orders set supplier_order_id=%s', (SUPPLIER,))
+    assert db.execute("select public.apply_shipping_notice(%s,'shipped',%s)",
+                      (SUPPLIER, WEDNESDAY)).fetchone() == (None,)
+    assert db.execute('select count(*) from shipping_notices').fetchone() == (0,)

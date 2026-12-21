@@ -129,6 +129,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
     { name = "app-store-server-library" },
+    { name = "dkimpy" },
     { name = "email-validator" },
     { name = "fal-client" },
     { name = "fastapi" },
@@ -178,6 +179,7 @@ dev = [
 requires-dist = [
     { name = "aiofiles", specifier = ">=23.2.0" },
     { name = "app-store-server-library", specifier = ">=3.1.2" },
+    { name = "dkimpy", specifier = ">=1.1.8" },
     { name = "email-validator", specifier = ">=2.0.0" },
     { name = "fal-client", specifier = ">=0.4.0" },
     { name = "fastapi", specifier = ">=0.104.0" },
@@ -203,7 +205,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.6" },
     { name = "rembg", specifier = ">=2.0.50" },
     { name = "requests", specifier = ">=2.28.0" },
-    { name = "resend", specifier = ">=2.4.0" },
+    { name = "resend", specifier = ">=2.19.0" },
     { name = "rtree", specifier = ">=1.4.1" },
     { name = "scikit-image" },
     { name = "scipy", marker = "python_full_version < '3.11' or sys_platform != 'darwin'" },
@@ -741,6 +743,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", size = 20277, upload-time = "2023-12-24T09:54:30.421Z" },
 ]
+
+[[package]]
+name = "dkimpy"
+version = "1.1.8"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dnspython" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f0/6f/84e91828186bbfcedd7f9385ef5e0d369632444195c20e08951b7ffe0481/dkimpy-1.1.8.tar.gz", hash = "sha256:b5f60fb47bbf5d8d762f134bcea0c388eba6b498342a682a21f1686545094b77", size = 66979, upload-time = "2024-07-04T22:16:38.321Z" }
 
 [[package]]
 name = "dnspython"
