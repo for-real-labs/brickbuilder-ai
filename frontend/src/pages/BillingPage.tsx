@@ -39,10 +39,10 @@ export default function BillingPage() {
     const planName = plans.find(p => p.key === result.plan_key)?.name;
     const summary: Receipt = result.purchase_confirmed ? {
       ...total, kind: 'credit', item: result.checkout_credits ? `${result.checkout_credits.toLocaleString()} credits` : 'Credit pack',
-      detail: 'These credits never expire.',
+      detail: 'Use them on your next build. They never expire.',
     } : {
       ...total, kind: 'plan', item: planName ? `${planName} plan` : 'Monthly subscription',
-      detail: `${result.monthly_credits.toLocaleString()} credits each month`,
+      detail: `Plan active · ${result.monthly_credits.toLocaleString()} credits each month`,
     };
     setConfirmation({ owner: user.id, receipt: summary });
     posthog.capture(result.purchase_confirmed ? 'billing_credit_pack_confirmed' : 'billing_subscription_confirmed', { plan_key: result.plan_key });

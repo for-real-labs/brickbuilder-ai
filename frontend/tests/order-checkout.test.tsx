@@ -56,7 +56,7 @@ beforeEach(() => {
   mocks.loadStripe.mockResolvedValue({ initCheckoutElementsSdk: mocks.initCheckoutElementsSdk });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllEnvs(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const click = async (text: string) => {
   const button = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes(text))!;
   await act(async () => button.click());
@@ -497,6 +497,9 @@ it.each(['paid', 'unpaid'])('leaves Apple Pay navigation to Stripe while checkou
   await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   const walletFrame = container.querySelector('iframe');
   const walletEvent = { expressPaymentType: 'apple_pay' };
+  container.id = 'root';
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
   const locationBeforePayment = window.location.href;
   await act(async () => mocks.walletEvents.confirm(walletEvent));
   expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'always', expressCheckoutConfirmEvent: walletEvent }));
@@ -508,6 +511,10 @@ it.each(['paid', 'unpaid'])('leaves Apple Pay navigation to Stripe while checkou
   expect(container.querySelector('iframe')).toBe(walletFrame);
   expect(walletFrame?.isConnected).toBe(true);
   expect(window.location.href).toBe(locationBeforePayment);
+  expect(assign).not.toHaveBeenCalled();
+  expect(document.querySelector('.payment-status')?.getAttribute('role')).toBe('status');
+  expect(container.inert).toBeFalsy();
+  expect(document.querySelector('.payment-receipt')).toBeNull();
   expect(container.querySelector('a.checkout-primary')).toBeNull();
   expect(onBusyChange.mock.calls).toEqual([[true]]);
   await act(async () => mocks.walletEvents.confirm(walletEvent));
@@ -1077,4 +1084,38 @@ it('clears Fast on destination changes and shows only supported choices', async 
   expect(selected()).toBe('fast');
   await selectCountry('US');
   expect(selected()).toBe('standard');
+});
+
+it.each(['order', 'plan', 'credit'])('keeps Google Pay mounted and locked through the %s return', async kind => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
+  container.id = 'root';
+  let finish!: (result: unknown) => void;
+  mocks.confirm.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  mocks.walletMount.mockImplementation((target: HTMLElement) => {
+    target.replaceChildren(document.createElement('iframe'));
+    mocks.walletEvents.ready?.({ availablePaymentMethods: { googlePay: true } });
+  });
+  const customer = kind === 'plan' ? { subscriptionPlan: 'builder' as const, email: details.email }
+    : kind === 'credit' ? { creditPurchase: true as const, email: details.email } : { details, country: 'US' };
+  const busy = vi.fn();
+  await act(async () => root.render(<CheckoutPayment {...customer} session={{ session_id: 'cs_google', client_secret: 'secret' }}
+    publishableKey="pk_test_example" totalCents={199} onBack={vi.fn()} onRetry={vi.fn()} onBusyChange={busy} />));
+  await click('Google Pay');
+  await act(async () => container.querySelector<HTMLInputElement>('.checkout-consent input')!.click());
+  const frame = container.querySelector('iframe')!;
+  const event = { expressPaymentType: 'google_pay' };
+  await act(async () => mocks.walletEvents.confirm(event));
+  expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ redirect: 'if_required', expressCheckoutConfirmEvent: event }));
+  expect(document.querySelector('.payment-status')?.getAttribute('role')).toBe('status');
+  expect(container.inert).toBeFalsy();
+  expect(document.activeElement).not.toBe(document.querySelector('.payment-status'));
+  expect(assign).not.toHaveBeenCalled();
+  await act(async () => finish({ type: 'success' }));
+  await act(async () => mocks.walletEvents.confirm(event));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  expect(frame.isConnected).toBe(true);
+  expect(busy.mock.calls).toEqual([[true]]);
+  expect(assign).toHaveBeenCalledOnce();
+  expect(assign).toHaveBeenCalledWith(kind === 'order' ? '/success?session_id=cs_google' : '/billing?checkout=success&session_id=cs_google');
 });

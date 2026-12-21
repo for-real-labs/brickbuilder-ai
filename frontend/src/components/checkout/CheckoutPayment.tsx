@@ -196,7 +196,10 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
         // Lock all payment methods until the return page takes over.
         submittedToStripe = true;
         track('order_payment_submitted', { generation_id: generationId });
-        if (!applePay) setSubmitted(true);
+        // Apple Pay owns the redirect. Preserve the full-page return for
+        // Google Pay so React never tears down an active wallet iframe.
+        if (!walletEvent) setSubmitted(true);
+        else if (!applePay) window.location.assign(confirmationUrl);
       }
     } catch (cause) {
       setError('Payment could not be completed. Please try again.');
@@ -243,7 +246,7 @@ export function CheckoutPayment({ session, publishableKey, details, country, tot
     : walletStatus === 'error' ? 'Wallet payment could not load. Refresh the page or pay by card.'
       : window.location.protocol === 'http:' ? 'Available on secure HTTPS checkout.' : 'Not supported by this browser or wallet setup.';
   return <form onSubmit={event => { event.preventDefault(); if (selectedMethod === 'card') void confirmPayment(); }}>
-    {loading && <PaymentStatus phase="processing" />}
+    {loading && <PaymentStatus phase="processing" wallet={selectedMethod !== 'card'} />}
     {submitted && <Navigate to={confirmationUrl} replace />}
     {!ready && !loadFailed && <div role="status" className="checkout-payment-loading"><span className="checkout-spinner" />Loading secure payment…</div>}
     {!digital && <div className="checkout-promo">

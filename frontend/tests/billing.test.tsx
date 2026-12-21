@@ -775,6 +775,8 @@ it('requires confirmation of this purchase even when the account already has a s
   await render(<BillingPage />, '/billing?checkout=success&session_id=cs_test');
   expect(document.querySelector('.payment-receipt')).toBeNull();
   await click('Check again');
+  expect(document.querySelector('.payment-wordmark')?.textContent).toBe('BRICKBUILDER AI');
+  expect(document.querySelector('#payment-status-title')?.textContent).toBe('Credits added!');
   expect(document.querySelector('.payment-receipt')?.textContent).toContain('600 credits');
   expect(document.querySelector('.payment-receipt')?.textContent).toContain('$9.99');
   await act(async () => document.querySelector<HTMLButtonElement>('.payment-done')!.click());
