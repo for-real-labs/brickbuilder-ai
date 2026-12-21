@@ -265,3 +265,76 @@ def test_offline_generation_failure_still_marks_the_model_failed():
     storage.update_status = AsyncMock()
     asyncio.run(storage.record_failure('job', 'Unverified draft', 'overlap in Deck'))
     storage.update_status.assert_awaited_once_with('job', 'failed', 'Unverified draft')
+
+
+def test_admin_validation_completion_is_private_and_queued_once(tmp_path):
+    server = pgserver.get_server(tmp_path / 'validation-mail-db', cleanup_mode='delete')
+    try:
+        with psycopg.connect(server.get_uri(), autocommit=True) as db:
+            for role in ('anon', 'authenticated', 'service_role'):
+                db.execute(f'create role {role}')
+            db.execute("""create schema auth;
+                create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean);
+                create table generations(id uuid primary key, user_id text, user_type text, status text, endpoint text,
+                  name text, error_message text, billing_livemode boolean default true, admin_validation boolean default false,
+                  validation_source_id uuid, deleted_at timestamptz)""")
+            owner_alerts = (MIGRATIONS / '20261130030000_owner_failure_alerts.sql').read_text()
+            db.execute(owner_alerts.split('create function public.alert_postcard_review')[0])
+            db.execute((MIGRATIONS / '20261005010000_generation_notification_email.sql').read_text())
+            db.execute((MIGRATIONS / '20261104020000_generation_email_only_for_ai_builds.sql').read_text())
+            pip_mail = (MIGRATIONS / '20261126020000_pip_model_call.sql').read_text()
+            db.execute(pip_mail[pip_mail.index('CREATE OR REPLACE FUNCTION public.generation_can_send_ready_email'):])
+            draft_emails = (MIGRATIONS / '20261205210000_pip_draft_notifications_and_validation.sql').read_text()
+            db.execute(draft_emails[draft_emails.index('alter table public.generation_email_outbox'):
+                                     draft_emails.index('-- Refund validation')])
+            db.execute((MIGRATIONS / '20261220210000_admin_validation_success_email.sql').read_text())
+
+            admin, customer, source = uuid4(), uuid4(), uuid4()
+            db.execute("""insert into auth.users values
+                (%s,'jakejohnson3700@gmail.com',now(),false), (%s,'customer@example.com',now(),false)""", (admin, customer))
+            db.execute("""insert into generations(id,user_id,user_type,status,endpoint,notification_email)
+                values (%s,%s,'authenticated','failed','pipModelCall','customer@example.com')""", (source, str(customer)))
+
+            def complete(owner, admin_validation, live=True, draft=source):
+                job = uuid4()
+                db.execute("""insert into generations(id,user_id,user_type,status,endpoint,admin_validation,billing_livemode,
+                                    validation_source_id,notification_email,notification_origin)
+                    values (%s,%s,'authenticated','processing','pipModelCall',%s,%s,%s,'customer@example.com','https://brickbuilder.ai')""",
+                           (job, str(owner), admin_validation, live, draft))
+                db.execute("update generations set status='completed' where id=%s", (job,))
+                return job
+
+            complete(customer, False)
+            complete(customer, True)
+            complete(admin, True, live=False)
+            job = complete(admin, True)
+            db.execute("update generations set status='processing' where id=%s", (job,))
+            db.execute("update generations set status='completed' where id=%s", (job,))
+
+            assert db.execute('select count(*) from generation_email_outbox').fetchone() == (0,)
+            assert db.execute('select subject from claim_owner_failure_alert()').fetchall() == [('Generation failed',)]
+            assert db.execute('select count(*) from claim_owner_failure_alert()').fetchone() == (0,)
+            delivery = db.execute('select incident, subject, detail from claim_owner_failure_alert(true)').fetchall()
+            assert delivery == [(f'validation-success/{job}', 'Pip validation succeeded',
+                                 f'Your Pip validation passed. Open the validated model: https://brickbuilder.ai/?id={job}&exact=1')]
+            assert db.execute('select count(*) from claim_owner_failure_alert(true)').fetchone() == (0,)
+    finally:
+        server.cleanup()
+
+
+def test_validation_success_email_has_only_the_admin_as_recipient(monkeypatch):
+    http = httpx.AsyncClient
+    sent = []
+
+    def capture(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={'id': 'receipt'})
+
+    monkeypatch.setenv('RESEND_API_KEY', 'test')
+    monkeypatch.setattr(alerts.httpx, 'AsyncClient', lambda **kw: http(transport=httpx.MockTransport(capture)))
+    asyncio.run(alerts.send({'incident': 'validation-success/123', 'subject': alerts.PIP_VALIDATION_SUCCESS,
+                             'detail': 'Open the validated model: https://brickbuilder.ai/?id=123&exact=1'}))
+    assert sent[0]['to'] == ['jakejohnson3700@gmail.com']
+    assert sent[0]['subject'] == 'BrickBuilder: Pip validation succeeded'
+    assert 'https://brickbuilder.ai/?id=123&exact=1' in sent[0]['text']
+    assert not sent[0].get('cc') and not sent[0].get('bcc')
