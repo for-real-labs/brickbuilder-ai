@@ -37,6 +37,7 @@ export interface GetGenerationResponse {
   orderable?: boolean;
   validation_source_id?: string | null;
   vehicle_instructions_checked?: boolean;
+  pip_premium?: boolean;
   is_unverified_draft?: boolean;
   is_shared_draft?: boolean;
   credits_returned?: boolean;

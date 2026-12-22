@@ -16,7 +16,8 @@ def test_activity_polling_skips_counts_orders_and_revision_lookups(monkeypatch):
         user_type="authenticated",
         prompt="Castle",
         detail_level=40,
-        endpoint="llmToBricks",
+        endpoint="pipModelCall",
+        pip_premium=True,
         created_at="2026-10-01",
         status="processing",
     )
@@ -34,6 +35,7 @@ def test_activity_polling_skips_counts_orders_and_revision_lookups(monkeypatch):
         )
     )
     assert result.generations[0].id == "job"
+    assert result.generations[0].pip_premium is True
     assert result.all_orders == []
     storage.count_user_generations.assert_not_awaited()
     storage.get_user_orders.assert_not_awaited()

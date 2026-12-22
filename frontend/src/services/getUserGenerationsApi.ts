@@ -82,6 +82,7 @@ export interface GenerationWithOrder {
   status: string;
   validation_source_id?: string | null;
   uploaded_filename?: string | null;
+  pip_premium?: boolean;
   is_unverified_draft?: boolean;
   error_message?: string;
   ldr_url?: string;

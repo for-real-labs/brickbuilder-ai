@@ -60,6 +60,7 @@ class GenerationWithOrder(BaseModel):
     status: str
     error_message: Optional[str] = None
     validation_source_id: str | None = None
+    pip_premium: bool = False
     is_unverified_draft: bool = False
     uploaded_filename: str | None = None
     ldr_url: Optional[str] = None
@@ -223,6 +224,7 @@ async def get_user_generations(request: GetUserGenerationsRequest, auth_info: di
                 user_type=gen.get("user_type"),
                 prompt=gen.get("prompt", ""),
                 name=model_name(gen),
+                pip_premium=bool(gen.get("pip_premium")),
                 generation_duration_seconds=gen.get("generation_duration_seconds"),
                 detail_level=gen.get("detail_level", 0),
                 endpoint=gen.get("endpoint", ""),

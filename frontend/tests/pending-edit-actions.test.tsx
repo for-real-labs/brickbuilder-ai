@@ -72,6 +72,13 @@ it('uses the account email for signed-in users and offers cancel and start new',
   expect(posthog.capture).toHaveBeenCalledWith('landing_edit_start_new_clicked', { generation_id: 'edit' });
 });
 
+it('shows the Premium estimate alongside the production email notice', async () => {
+  await act(async () => root.render(<PendingEditActions generationId="premium" isEdit={false} premium
+    onCancelled={vi.fn()} onStartNew={vi.fn()} />));
+  expect(container.textContent).toContain("This typically takes 5-20 minutes. You will receive an email");
+  expect(container.textContent).not.toContain('2-5 minutes');
+});
+
 it('uses generation actions and analytics for a new build', async () => {
   const startNew = vi.fn();
   await act(async () => root.render(<PendingEditActions generationId="new-build" isEdit={false}

@@ -370,6 +370,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     && (loading || landingModel.pending || Boolean(selectedActiveGeneration) || landingModel.busy);
   const pendingGenerationId = pendingEdit ? pendingEditId
     : pendingGeneration ? selectedActiveGeneration?.id || activeGenerationId || landingModel.targetId : null;
+  const pendingActivity = generations.find(row => row.id === pendingGenerationId);
   const processingBuilds = [...generations.filter(row => isGenerationActive(row.status))];
   for (const row of notificationActive || []) {
     if (!generations.some(generation => generation.id === row.id)) processingBuilds.push({
@@ -783,6 +784,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (generationMethod === 'llm' || generationMethod === 'pip') {
         openModel(generationId);
         trackGeneration({ id: generationId, prompt: modelName, status: 'started', endpoint: generationMethod === 'pip' ? allPartsAgentEndpoint(buildingAgent) : 'llmToBricks',
+          isPremium: generationMethod === 'pip' && premium,
           buildingAgent: generationMethod === 'pip' ? inProcessAgent(buildingAgent) : undefined, createdAt: generationStartedAt });
         setNotificationPromptId(generationId);
         setCreateNewStage(null);
@@ -1270,7 +1272,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 username={session ? userProfile?.username || session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.user_metadata?.username : null}>
               </BuildBuddyDialogue>}
             {(pendingEdit || pendingGeneration) ? <PendingEditActions key={pendingGenerationId || 'starting'} generationId={pendingGenerationId}
-              startedAt={generations.find(generation => generation.id === pendingGenerationId)?.createdAt} isEdit={pendingEdit} isValidation={landingModel.pendingValidation}
+              startedAt={pendingActivity?.createdAt} isEdit={pendingEdit} isValidation={landingModel.pendingValidation}
+              premium={!pendingEdit && (pendingActivity?.isPremium ?? landingModel.pendingPremium)}
               onCancelled={() => {
                 const row = generations.find(generation => generation.id === pendingGenerationId);
                 if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
