@@ -1313,6 +1313,16 @@ it('returns from a parts upload to the existing composer and submits its exact i
     expect(container.textContent).not.toMatch(/Your parts lists|Use a saved parts list/);
     expect(container.querySelector('button[value="llm"]')).toBeNull();
     expect(PartsInventoryApi.basicCompatibility).not.toHaveBeenCalled();
+    const click = (selector: string) => act(() => container.querySelector<HTMLButtonElement>(selector)!.click());
+    click('[aria-label="More copies of owned.csv"]');
+    expect(container.textContent).toContain('4 pieces');
+    click('.existing-parts-summary > button');
+    const another = container.querySelector<HTMLInputElement>('input[aria-label="Upload parts list"]')!;
+    Object.defineProperty(another, 'files', { value: [new File(['parts'], 'more.csv')] });
+    await act(async () => another.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(container.textContent).toContain('6 pieces');
+    click('[aria-label="Remove owned.csv"]');
+    expect(container.textContent).toContain('2 pieces');
     const prompt = container.querySelector<HTMLInputElement>('[aria-label="Describe your model"]')!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(prompt, 'A tiny car');
