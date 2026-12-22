@@ -226,18 +226,23 @@ describe('LandingPage', () => {
       expect(access).toHaveBeenCalledWith(authSettings.session?.access_token, expect.any(AbortSignal));
       act(() => container.querySelector<HTMLButtonElement>('form [aria-label="Generation settings"]')!.click());
       expect(container.querySelector('#landing-building-agent')).toBeNull();
-      const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
+      let models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.labels?.[0].textContent).toBe('Pip agent model');
       expect(Array.from(models.options).map(option => option.text)).toEqual(
-        ['GPT-6.2 Sol', 'GPT-6.3 Astra', 'Claude Opus 5.6', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2', 'Premium · Opus 5.6']);
+        ['GPT-6.2 Sol', 'GPT-6.3 Astra', 'Claude Opus 5.6', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
       expect(models.value).toBe('gpt-6.2-sol');
-      choose(models, 'claude-opus-5-6-premium');
-      expect(container.textContent).toContain('Premium · 200 credits');
-      expect(container.querySelector('#landing-agent-examples')).toBeNull();
+      const [standard, premium] = container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation quality"] button');
+      expect(standard.getAttribute('aria-pressed')).toBe('true');
       expect(container.querySelector('#generation-max-parts')?.getAttribute('max')).toBe('100000');
       choose(models, 'gpt-6.3-astra');
-      expect(container.textContent).not.toContain('Premium · 200 credits');
       expect(models.value).toBe('gpt-6.3-astra');
+      act(() => premium.click());
+      expect(container.textContent).toContain('Opus 5.6 · 200 credits');
+      expect(container.querySelector('#landing-agent-examples')).toBeNull();
+      expect(container.querySelector('#landing-agent-model')).toBeNull();
+      act(() => standard.click());
+      models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
+      expect(models.value).toBe('gpt-6.2-sol');
       choose(models, 'claude-opus-5-6');
       // Example builds are on until the account turns them off.
       const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
@@ -248,7 +253,7 @@ describe('LandingPage', () => {
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_agent_examples_toggled', { building_agent: 'pip-agent', enabled: false });
       act(() => container.querySelector<HTMLInputElement>('#landing-agent-examples')!.click());
       expect(container.querySelector<HTMLInputElement>('#landing-agent-examples')!.checked).toBe(true);
-      if (mode === 'production') choose(models, 'claude-opus-5-6-premium');
+      if (mode === 'production') act(() => premium.click());
       const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');

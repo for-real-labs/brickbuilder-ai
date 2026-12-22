@@ -149,7 +149,7 @@ class Workbench:
         kit_settings = KitSettings(str(library.root), settings.get("catalog_path"),
                                    bool(settings.get("open_palette")), str(cache),
                                    inventory_csv=settings.get("inventory_csv"))
-        if settings.get("premium"):
+        if settings.get("pip_recovery"):
             # Keep the isolated runner's CPU, memory and output limits.
             kit_settings = replace(kit_settings, max_placements=sys.maxsize)
         # Whether the publication rules apply is fixed when the session starts, like repair.
@@ -162,7 +162,7 @@ class Workbench:
         if renderer is None:
             if settings.get("software_rendering"):
                 from .software_render import SoftwareRenderer
-                renderer = SoftwareRenderer(library, premium=bool(settings.get("premium")))
+                renderer = SoftwareRenderer(library, large_models=pip_checks)
             else:
                 renderer = LeoCadRenderer(library.root)
         return cls(library, shapes, PartFinder(library, palette),
@@ -471,10 +471,9 @@ def _prepare_validation_script(bench, options, script, instruction_source, sessi
     if instruction_source:
         from src.utils.pip_source_model import read_source_build
         from .guide_edits import restore_detached_bench
-        from .kit import MAX_PLACEMENTS
 
         try:
-            draft.guide = read_source_build(instruction_source, MAX_PLACEMENTS).guide
+            draft.guide = read_source_build(instruction_source, None).guide
         except ValueError:
             # The historical guide is optional. Keep the existing draft repair path
             # when the earlier revision has no usable instructions.

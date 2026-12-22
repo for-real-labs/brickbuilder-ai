@@ -60,9 +60,9 @@ def start_recorder(monkeypatch):
     return create, started
 
 
-def test_pip_is_the_only_offered_agent_and_model_access_is_unchanged(monkeypatch):
+def test_web_test_models_are_reserved_for_the_admin(monkeypatch):
     offered = asyncio.run(building_agents(None, Response(), ACCOUNT))
-    assert offered == {"agents": [PIP_AGENT], "models": {PIP_AGENT: [m for m in PIP_MODELS if m not in ADMIN_MODELS]}, "examples": [PIP_AGENT]}
+    assert offered == {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
     assert in_process_agent(LEGACY_AGENT) == LEGACY_AGENT
     outsider = {**ACCOUNT, "user_email": "outsider@example.test"}
     assert asyncio.run(building_agents(None, Response(), outsider)) == {
@@ -92,7 +92,9 @@ def test_guest_agent_settings_match_generation_access(monkeypatch, enabled, peer
                         headers={"Origin": origin, "X-Guest-Session": "a" * 64})
     response = client.get("/generation-settings/building-agents")
     assert response.status_code == 200
-    expected = asyncio.run(building_agents(None, Response(), ACCOUNT if allowed else {}))
+    expected = asyncio.run(building_agents(None, Response(), {}))
+    if allowed:
+        expected["models"][PIP_AGENT] = [model for model in PIP_MODELS if model not in ADMIN_MODELS]
     assert response.json() == expected
     response = client.post("/pipModelCall", json={"prompt": "Build a boat", "agent_model": "claude-sonnet-5-5"})
     assert response.status_code == (200 if allowed else 403), response.text
@@ -120,7 +122,6 @@ def test_all_parts_starts_fable_with_existing_billing_and_ownership(monkeypatch)
 
 
 @pytest.mark.parametrize(("change", "status"), [
-    ({"max_parts": 6000}, 422),
     ({"image_base64": "bm90IGFuIGltYWdl"}, 422),
 ])
 def test_requests_fable_cannot_serve_are_refused_before_anything_is_created(monkeypatch, change, status):
@@ -612,7 +613,7 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
     assert asyncio.run(building_agents(None, Response(), admin))["models"][PIP_AGENT] == [*PIP_MODELS, PREMIUM]
-    if model in ADMIN_MODELS:
+    if model != "gpt-6.2-sol":
         with pytest.raises(HTTPException) as denied:
             asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
         assert denied.value.status_code == 403
@@ -700,8 +701,10 @@ def test_local_pip_explains_the_missing_model_key(monkeypatch, model, provider):
     create, _ = start_recorder(monkeypatch)
     monkeypatch.setattr(fable.auth, "LOCAL_DB_ENABLED", True)
     monkeypatch.delenv(f"{provider.upper()}_API_KEY")
+    monkeypatch.setenv("PIP_ALLOWED_EMAILS", PIP_ADMIN_EMAIL)
     with pytest.raises(HTTPException) as rejected:
-        asyncio.run(fable.pip_to_bricks(dispatch.PipModelCallRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat"), ACCOUNT))
+        asyncio.run(fable.pip_to_bricks(dispatch.PipModelCallRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat"),
+                                         {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}))
     assert rejected.value.status_code == 400
     assert f"need an {provider} API key" in rejected.value.detail
     assert "TypeSafe (Jev) API key is optional" in rejected.value.detail
@@ -720,7 +723,7 @@ def test_a_model_or_agent_that_is_not_offered_is_refused(fields, message):
         dispatch.PipModelCallRequest(prompt="A boat", **fields)
 
 
-def test_a_pip_change_is_built_with_the_model_that_built_the_original(monkeypatch):
+def test_a_standard_pip_change_uses_sol_even_when_the_original_used_opus(monkeypatch):
     start_recorder(monkeypatch)
     jobs = []
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
@@ -730,12 +733,11 @@ def test_a_pip_change_is_built_with_the_model_that_built_the_original(monkeypatc
     async def saved(design_model):
         return fable.Design(CABIN, ("A cabin",), design_model)
 
-    for design_model, expected in (("claude-sonnet-5-5", "claude-sonnet-5-5"), (None, "gpt-6.2-sol"),
-                                   ("model-no-longer-offered", "gpt-6.2-sol")):
+    for design_model in ("claude-opus-5-6", "claude-sonnet-5-5", None, "model-no-longer-offered"):
         monkeypatch.setattr(fable, "_source_design", lambda source, auth, m=design_model: saved(m))
         request = dispatch.PipModelCallRequest(prompt="Paint it blue", generation_id="previous", use_examples=True)
         asyncio.run(fable.pip_to_bricks(request, ACCOUNT, source))
-        assert jobs[-1][4].model == expected
+        assert jobs[-1][4].model == "gpt-6.2-sol"
         assert jobs[-1][2].use_examples is False
     # Earlier builds of the retired option can still be changed.
     request = dispatch.PipModelCallRequest(prompt="Paint it blue", generation_id="previous",
@@ -1565,3 +1567,26 @@ def test_premium_reservation_and_refund_are_atomic(db, status):
     assert wallet(db, uid)["apple_remaining"] == 21
     generate(db, uid, "pipModelCall")
     assert wallet(db, uid)["monthly_remaining"] == 179
+
+
+def test_standard_pip_respects_large_explicit_limits_and_only_admin_test_overrides(monkeypatch):
+    create, _ = start_recorder(monkeypatch)
+    jobs = []
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
+    monkeypatch.setattr(fable, "_source_design", AsyncMock(return_value=fable.Design(CABIN, (), "claude-opus-5-6")))
+    monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
+    admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
+    source = {"id": "previous", "status": "completed", "model_used_3d": PIP_AGENT, "user_id": "builder",
+              "user_type": "authenticated", "pip_premium": True}
+    new = dispatch.PipModelCallRequest(prompt="A station", max_parts=12_000)
+    asyncio.run(fable.pip_to_bricks(new, ACCOUNT))
+    assert create.await_args.kwargs["max_parts"] == 12_000
+    for choice in (None, "gpt-6.2-sol", "claude-opus-5-6"):
+        change = dispatch.PipModelCallRequest(prompt="Paint it blue", generation_id="previous", agent_model=choice)
+        asyncio.run(fable.pip_to_bricks(change, admin, source))
+        assert jobs[-1][4].model == (choice or "gpt-6.2-sol")
+        assert jobs[-1][7] == ("anthropic-test" if choice == "claude-opus-5-6" else "openai-test")
+        assert not create.await_args.kwargs.get("pip_premium")
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(fable.pip_to_bricks(change, ACCOUNT, source))
+    assert denied.value.status_code == 403

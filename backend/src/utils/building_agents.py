@@ -93,10 +93,12 @@ def can_choose_building_agent(identity: dict, request: Request | None = None) ->
 def selectable_models(identity: dict, request: Request | None = None) -> tuple[str, ...]:
     if not can_choose_building_agent(identity, request):
         return ()
-    # Loopback access and other allowlisted accounts only get the existing choices.
+    # Production model overrides are explicit admin tests. Keep local provider development separate.
     if can_choose_building_agent(identity) and identity["user_email"].casefold() == PIP_ADMIN_EMAIL:
         return (*PIP_MODELS, PREMIUM)
-    return tuple(model for model in PIP_MODELS if model not in ADMIN_MODELS)
+    if request is not None and local_providers_enabled() and is_loopback_request(request):
+        return tuple(model for model in PIP_MODELS if model not in ADMIN_MODELS)
+    return ()
 
 
 def open_to_everyone(agent: str | None, model: str | None = None) -> bool:

@@ -156,8 +156,8 @@ class _View:
 
 
 class SoftwareRenderer:
-    def __init__(self, library: LDrawLibrary, size: tuple[int, int] = (1280, 960), *, premium: bool = False):
-        self._max_triangles = 16_000_000 if premium else _MAX_TRIANGLES
+    def __init__(self, library: LDrawLibrary, size: tuple[int, int] = (1280, 960), *, large_models: bool = False):
+        self._max_triangles = 16_000_000 if large_models else _MAX_TRIANGLES
         self.library = library
         self.size = size
         self._materials: dict[tuple[str, int], np.ndarray] = {}

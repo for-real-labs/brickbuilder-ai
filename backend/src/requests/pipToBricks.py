@@ -64,7 +64,6 @@ from .imageToBricks import ImageToBricksResponse
 DESIGN_FILE = "pip-design.json"
 LEGACY_DESIGN_FILE = "fable-design.json"
 DRAFT_FILES = (DRAFT_MODEL, "parts.csv", "verification.json", "README.txt")
-MAX_PARTS = 5000
 # Builds are long and each holds a worker thread, so they get their own small pool: a rush of
 # Pip requests waits its turn instead of starving the rest of the API, and is refused past that.
 MAX_BUILDS = max(1, int(os.getenv("PIP_MAX_CONCURRENT_BUILDS", os.getenv("FABLE_MAX_CONCURRENT_BUILDS", "3"))))
@@ -181,7 +180,7 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
             raise HTTPException(409, "This model has no saved geometry to edit.")
         content = await generation_storage.download_file_from_storage(source["ldr_url"])
     try:
-        script, geometry = await asyncio.to_thread(import_source, content, MAX_PARTS)
+        script, geometry = await asyncio.to_thread(import_source, content, None)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
     name = source.get("name") if source.get("status") == "completed" or owns_generation(source, auth_info) else None
@@ -256,7 +255,7 @@ async def _editable_export(script: str, content: bytes) -> tuple[str, str]:
     # Previously saved compact builds can call a retired sandbox asset. The customer's export
     # already has every placement, so import it just as an uploaded model would be imported.
     if "vehicle_model" in script and "mustang-1967-v1" in script:
-        return await asyncio.to_thread(import_source, content, MAX_PARTS)
+        return await asyncio.to_thread(import_source, content, None)
     return script, content.decode("utf-8")
 
 
@@ -505,7 +504,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         if request.parts_inventory is not None:
             request.parts_inventory.catalog().validate(flat_model_inventory(parts_ldraw))
         bucket = generation_storage.client.storage.from_("generation-output")
-        # A later edit uses the underlying model at the ordinary edit rate.
+        # Record provenance. Each subsequent request chooses its own model.
         saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
         if built.vehicle_edit:
@@ -634,11 +633,14 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
     agent_id = PIP_AGENT
     if source:
         request.use_examples = False
-    connector_model = request.agent_model if source and auth_info.get("auth_method") == "mcp_oauth" else None
-    # Web edits keep their saved model. An explicit connector choice uses the normal model permissions.
-    if (not open_to_everyone(agent_id, connector_model if source else request.agent_model)
-            and not can_choose_building_agent(auth_info, http_request)):
-        raise HTTPException(403, "Pip is unavailable for this account.")
+    # A saved model identifies the author of a revision, never the next edit's provider.
+    chosen_model = request.agent_model
+    if not open_to_everyone(agent_id, chosen_model):
+        connector = auth_info.get("auth_method") == "mcp_oauth" and chosen_model not in ADMIN_MODELS
+        permitted = (can_choose_building_agent(auth_info, http_request) if connector
+                     else chosen_model in selectable_models(auth_info, http_request))
+        if not permitted:
+            raise HTTPException(403, "Pip is unavailable for this account.")
     variant = PIP_CONFIGS.get(agent_id)
     if variant is None:
         raise HTTPException(422, "Unknown building agent.")
@@ -664,7 +666,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
             archive = await draft_archive(generation_storage, source)
             findings, preserved = await asyncio.to_thread(validation_findings, archive)
             model = await asyncio.to_thread(_read_model, archive)
-            script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), MAX_PARTS)
+            script, geometry = await asyncio.to_thread(import_source, (model or "").encode(), None)
         except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, StorageApiError) as exc:
             raise HTTPException(409, "The saved draft or its verification report is unavailable.") from exc
         instruction_source = None if has_routes(geometry) else await _draft_instruction_source(source, auth_info)
@@ -689,15 +691,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         request.parts_inventory = snapshot.inventory
         if snapshot.saved_list and not validate:
             request.saved_parts_list_id = snapshot.saved_list.id
-    chosen_model = connector_model or (design.model if use_saved_design else request.agent_model)
-    if chosen_model in ADMIN_MODELS and chosen_model not in selectable_models(auth_info, http_request):
-        raise HTTPException(403, "Pip is unavailable for this account.")
-    try:
-        variant = variant.using(chosen_model)
-    except ValueError:
-        if connector_model or not use_saved_design:
-            raise HTTPException(422, "This building agent does not offer that model.") from None
-        # The saved model is no longer offered: change it with the agent's default model.
+    variant = variant.using(chosen_model)
     if variant.premium:
         if source or personal:
             raise HTTPException(422, "Premium is available for new builds using BrickBuilder credits.")
@@ -712,8 +706,6 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
                                 "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Pip is temporarily unavailable.")
     request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(source))
-    if not variant.premium and request.max_parts is not None and request.max_parts > MAX_PARTS:
-        raise HTTPException(422, "Pip supports a maximum of 5,000 pieces.")
     references = await prepare_reference_photos(request.image_inputs)
     # Every All parts engine uses the same admission, credit policy and viewer.
     endpoint = PIP_ENDPOINT
