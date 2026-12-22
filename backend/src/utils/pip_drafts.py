@@ -8,12 +8,11 @@ import logging
 import zipfile
 
 from .authorization import owns_generation
-from .building_agents import PIP_AGENTS
+from .building_agents import PIP_AGENTS, PIP_ADMIN_EMAIL as VALIDATION_ADMIN_EMAIL
 from .database import execute_query
 
 DRAFT_ARCHIVE = "pip-draft.zip"
 DRAFT_MODEL = "model.ldr"
-VALIDATION_ADMIN_EMAIL = "jakejohnson3700@gmail.com"
 MAX_DRAFT_FILE_BYTES = 16 * 1024 * 1024
 # Persisted discriminator used by existing Supabase migrations.
 DRAFT_ERROR = ("Fable could not finish a model that passes its checks. "

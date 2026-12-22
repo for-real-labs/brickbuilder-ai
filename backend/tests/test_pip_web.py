@@ -20,7 +20,7 @@ from src.requests import pipToBricks as fable
 from src.requests import getGeneration as model_read
 from src.requests import agentSource, pipModelCall as dispatch
 from src.utils.build_design_guidance import guided_build_prompt
-from src.utils.building_agents import (FIRST_PIP_AGENT, PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
+from src.utils.building_agents import (ADMIN_MODELS, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
                                        in_process_agent)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
@@ -62,7 +62,7 @@ def start_recorder(monkeypatch):
 
 def test_pip_is_the_only_offered_agent_and_model_access_is_unchanged(monkeypatch):
     offered = asyncio.run(building_agents(None, Response(), ACCOUNT))
-    assert offered == {"agents": [PIP_AGENT], "models": {PIP_AGENT: list(PIP_MODELS)}, "examples": [PIP_AGENT]}
+    assert offered == {"agents": [PIP_AGENT], "models": {PIP_AGENT: [m for m in PIP_MODELS if m not in ADMIN_MODELS]}, "examples": [PIP_AGENT]}
     assert in_process_agent(LEGACY_AGENT) == LEGACY_AGENT
     outsider = {**ACCOUNT, "user_email": "outsider@example.test"}
     assert asyncio.run(building_agents(None, Response(), outsider)) == {
@@ -587,7 +587,7 @@ def test_cancelling_a_generation_stops_the_agent_at_its_next_step(monkeypatch):
 def test_the_pip_agent_is_lean_v2_with_a_choice_of_model():
     pip = PIP_CONFIGS[PIP_AGENT]
     assert (pip.model, pip.method, pip.key_env) == ("gpt-6.2-sol", "lean-v2", "OPENAI_API_KEY")
-    assert set(PIP_MODELS) == {"gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}
+    assert set(PIP_MODELS) == {"gpt-6.3-astra", "claude-opus-5-6", "gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}
     assert pip.using(None) is pip and pip.using("gpt-6.2-sol") is pip
     opus = pip.using("claude-opus-5-5")
     assert (opus.model, opus.method, opus.key_env, opus.models) == ("claude-opus-5-5", "lean-v2", "ANTHROPIC_API_KEY",
@@ -609,7 +609,15 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
     jobs = []
     monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
     request = dispatch.PipModelCallRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat")
-    asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
+    admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
+    monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
+    assert asyncio.run(building_agents(None, Response(), admin))["models"][PIP_AGENT] == list(PIP_MODELS)
+    if model in ADMIN_MODELS:
+        with pytest.raises(HTTPException) as denied:
+            asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
+        assert denied.value.status_code == 403
+        create.assert_not_called()
+    asyncio.run(dispatch.pip_model_call(request, admin))
     _, _, _, agent, variant, design, reference, key, jev_key = jobs[0]
     assert (agent, variant.model, variant.method, design) == (PIP_AGENT, model, "lean-v2", None)
     assert key == ("openai-test" if model.startswith("gpt-") else "anthropic-test")

@@ -50,7 +50,7 @@ from .requests.generateInstructions import generate_instructions
 from .requests.uploadLdraw import download_original, transfer_local_model, upload_ldraw, UploadLdrawResponse
 from .requests.agentSource import get_draft_archive
 from .requests.pipModelCall import PipModelCallRequest, ValidationGuidance, pip_model_call
-from .utils.building_agents import PIP_MODELS, PIP_AGENT, can_choose_building_agent
+from .utils.building_agents import PIP_AGENT, selectable_models
 from .requests.localProviders import router as local_providers_router
 from .requests.buildBuddy import router as build_buddy_router
 from .requests.supportEmail import router as support_email_router
@@ -241,9 +241,10 @@ async def local_order_model_endpoint(request: Request, file: UploadFile = File(.
 @app.get("/generation-settings/building-agents")
 async def building_agents(http_request: Request, response: Response, auth_info: dict = Depends(get_optional_identity)):
     response.headers["Cache-Control"] = "private, no-store"
-    if not can_choose_building_agent(auth_info, http_request):
+    models = selectable_models(auth_info, http_request)
+    if not models:
         return {"agents": [PIP_AGENT], "models": {}, "examples": [PIP_AGENT]}
-    return {"agents": [PIP_AGENT], "models": {PIP_AGENT: list(PIP_MODELS)}, "examples": [PIP_AGENT]}
+    return {"agents": [PIP_AGENT], "models": {PIP_AGENT: list(models)}, "examples": [PIP_AGENT]}
 
 
 @app.post("/pipModelCall", response_model=ImageToBricksResponse)

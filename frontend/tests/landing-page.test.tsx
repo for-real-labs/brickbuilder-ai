@@ -209,7 +209,7 @@ describe('LandingPage', () => {
     }
     const access = vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({
       agents: ['pip-agent'],
-      models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
+      models: { 'pip-agent': ['gpt-6.2-sol', 'gpt-6.3-astra', 'claude-opus-5-6', 'gpt-6.2-astra', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'] },
       examples: ['pip-agent'],
     });
     const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
@@ -229,9 +229,11 @@ describe('LandingPage', () => {
       const models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.labels?.[0].textContent).toBe('Pip agent model');
       expect(Array.from(models.options).map(option => option.text)).toEqual(
-        ['GPT-6.2 Sol', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
+        ['GPT-6.2 Sol', 'GPT-6.3 Astra', 'Claude Opus 5.6', 'GPT-6.2 Astra', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Fable 5.2']);
       expect(models.value).toBe('gpt-6.2-sol');
-      choose(models, 'claude-opus-5-5');
+      choose(models, 'gpt-6.3-astra');
+      expect(models.value).toBe('gpt-6.3-astra');
+      choose(models, 'claude-opus-5-6');
       // Example builds are on until the account turns them off.
       const examples = container.querySelector<HTMLInputElement>('#landing-agent-examples')!;
       expect(examples.checked).toBe(true);
@@ -248,7 +250,7 @@ describe('LandingPage', () => {
       });
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({
-        buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-5', useExamples: true, prompt: 'A red boat',
+        buildingAgent: 'pip-agent', agentModel: 'claude-opus-5-6', useExamples: true, prompt: 'A red boat',
       }), authSettings.session?.access_token);
     } finally {
       act(() => root.unmount());
