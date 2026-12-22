@@ -20,6 +20,8 @@ import math
 import os
 import re
 import sqlite3
+import tempfile
+from contextlib import closing
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -140,13 +142,15 @@ class ExampleFinder:
         if path.is_file():
             return path
         self._cache.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(f".{os.getpid()}.tmp")
-        with sqlite3.connect(temporary) as database:
-            database.execute("CREATE TABLE candidates(id TEXT PRIMARY KEY, full_description TEXT NOT NULL)")
-            database.execute("CREATE VIRTUAL TABLE search USING fts5(id UNINDEXED, body)")
-            database.executemany("INSERT INTO candidates VALUES(?,?)", descriptions)
-            database.executemany("INSERT INTO search VALUES(?,?)", descriptions)
-        os.replace(temporary, path)
+        # Several builds can populate the same index in one worker.
+        with tempfile.TemporaryDirectory(dir=self._cache) as scratch:
+            temporary = Path(scratch) / path.name
+            with closing(sqlite3.connect(temporary)) as database, database:
+                database.execute("CREATE TABLE candidates(id TEXT PRIMARY KEY, full_description TEXT NOT NULL)")
+                database.execute("CREATE VIRTUAL TABLE search USING fts5(id UNINDEXED, body)")
+                database.executemany("INSERT INTO candidates VALUES(?,?)", descriptions)
+                database.executemany("INSERT INTO search VALUES(?,?)", descriptions)
+            os.replace(temporary, path)
         return path
 
     # ----- ranking -------------------------------------------------------

@@ -36,6 +36,6 @@ See the [backend setup guide](backend/README.md) for local API details.
 
 ## License
 
-BrickBuilder is released under the [MIT License](LICENSE). Third-party models, assets and dependencies retain their own licenses and attribution.
+BrickBuilder is released under the [MIT License](LICENSE). Third-party models, assets and dependencies retain their own licenses and attribution. The [Premium example archive](backend/pip_agent/examples/archive/README.md) carries separate CC BY-SA 4.0 terms and per-model credits.
 
 LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize, or endorse this project.

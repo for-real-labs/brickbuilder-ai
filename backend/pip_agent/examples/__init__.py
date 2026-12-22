@@ -74,8 +74,13 @@ def load(identity: str, library: Path = LIBRARY) -> Example:
     entry = _by_id(library).get(identity)
     if entry is None:
         raise KeyError(identity)
+    return parse_example(entry, (library / f"{entry.id}.py").read_text(encoding="utf-8"))
+
+
+def parse_example(entry: Entry, text: str) -> Example:
+    """Read the same credit header from loose and packaged reference scripts."""
     facts, body = {}, []
-    for line in (library / f"{entry.id}.py").read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if line.startswith("#:") and not body:
             key, _, value = line[2:].partition(":")
             facts[key.strip()] = value.strip()

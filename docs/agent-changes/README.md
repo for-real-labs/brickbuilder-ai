@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-22 | Pip agent | [Premium reference search and component trials](2026-12-22-pip-agent-premium-research.md) |
 | 2026-12-22 | Pip agent | [Select inventory from prompts](2026-12-22-pip-agent-inventory-routing.md) |
 | 2026-12-22 | Pip agent | [Standard builds and edits](2026-12-22-pip-agent-standard-edits.md) |
 | 2026-12-22 | Pip agent | [Admin-only Premium generation](2026-12-22-pip-agent-premium.md) |
