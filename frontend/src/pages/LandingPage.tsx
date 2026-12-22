@@ -183,7 +183,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const agentModel = selectedModel ?? agentModels[0];
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const offersExamples = choices?.examples.includes(buildingAgent) || (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT);
-  const useExamples = offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true);
+  const premium = agentModel === 'claude-opus-5-6-premium';
+  const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
   useEffect(() => {
     if (!settingsOwner || (!localDevelopment && !accessToken)) return;
     const controller = new AbortController();
@@ -1329,6 +1330,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               </div>
               {suggestions && <div className="mt-3">{suggestions}</div>}</>}
 
+              {premium && displayedMethod === 'pip' && !landingModel.model && !settingsOpen && !loading && (
+                <p role="status" className="mt-2 text-center text-sm font-medium text-slate-700">
+                  Premium · 200 credits
+                </p>
+              )}
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
                 {buddyChat.routing ? 'Preparing your request…' : imgFile ? 'Uploading image and starting your build…' : 'Starting your build…'}
                 {' '}Keep this page open until your build starts.
@@ -1370,14 +1376,14 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         }}
                         className={`min-h-9 flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-50 ${(displayedMethod === '3d' ? 'llm' : displayedMethod) === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                         <span>{label}</span>
-                        <span className="credit-balance generation-mode-cost"><Coins size={14} aria-hidden="true" /><span>{credits}</span><span>credits</span></span>
+                        <span className="credit-balance generation-mode-cost"><Coins size={14} aria-hidden="true" /><span>{value === 'pip' && premium ? 200 : credits}</span><span>credits</span></span>
                       </button>
                     ))}
                   </div>
                   <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
-                      max={displayedMethod === 'pip' ? 5000 : 100000} step="1"
+                      max={displayedMethod === 'pip' && !premium ? 5000 : 100000} step="1"
                       placeholder="No limit"
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
@@ -1402,7 +1408,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       </>
                   </div>
                 )}
-                {displayedMethod === "pip" && (localDevelopment || agentModels.length > 1) && offersExamples && (
+                {displayedMethod === "pip" && premium && (
+                  <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
+                    <strong>Premium · 200 credits</strong><br />
+                    Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.
+                  </p>
+                )}
+                {displayedMethod === "pip" && !premium && (localDevelopment || agentModels.length > 1) && offersExamples && (
                   <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-agent-examples" type="checkbox" checked={useExamples}
                       disabled={displayedMethod !== 'pip' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}

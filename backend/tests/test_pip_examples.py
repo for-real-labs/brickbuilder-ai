@@ -34,14 +34,15 @@ def private_cache(tmp_path, monkeypatch):
 # ----- the library ----------------------------------------------------------
 
 
-def test_the_index_lists_every_script_and_every_script_carries_its_credit():
-    listed = entries()
+@pytest.mark.parametrize("library", [LIBRARY, LIBRARY.parent / "premium"])
+def test_the_index_lists_every_script_and_every_script_carries_its_credit(library):
+    listed = entries(library)
     assert listed and len({entry.id for entry in listed}) == len(listed)
-    on_disk = {path.relative_to(LIBRARY).with_suffix("").as_posix() for path in LIBRARY.rglob("*.py")}
+    on_disk = {path.relative_to(library).with_suffix("").as_posix() for path in library.rglob("*.py")}
     assert on_disk == {entry.id for entry in listed}  # nothing unlisted is shipped, nothing listed is missing
-    credited = (LIBRARY / "SOURCES.md").read_text(encoding="utf-8")
+    credited = (library / "SOURCES.md").read_text(encoding="utf-8")
     for entry in listed:
-        header = [line for line in (LIBRARY / f"{entry.id}.py").read_text(encoding="utf-8").splitlines()
+        header = [line for line in (library / f"{entry.id}.py").read_text(encoding="utf-8").splitlines()
                   if line.startswith("#:")]
         facts = {line[2:].partition(":")[0].strip(): line[2:].partition(":")[2].strip() for line in header}
         assert {"title", "source", "author", "licence", "changes"} <= set(facts), entry.id

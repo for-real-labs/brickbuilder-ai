@@ -329,7 +329,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                        "in-set plates. Check the new seams, clearance and attachments, including details above the repair. "
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
         verify_edit = bool(script and pip_run and not validation)
-        options = Options(inventory_csv=inventory_csv, model=variant.model, method=variant.method, effort=variant.effort,
+        options = Options(inventory_csv=inventory_csv, model=variant.provider_model, method=variant.method,
+                          effort=variant.effort, premium=variant.premium,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           recipe_query=prompt if validation else None, validation_sections=validation_sections,
@@ -371,6 +372,11 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
         if pip_run and on_event is not None:
             on_event("recipe_usage", {"included": included_recipes(build_script)})
         preview = published / "preview.png"
+        if variant.premium:
+            from pip_agent.studio import studio_preview
+            if on_event:
+                on_event("studio_render", {})
+            preview = studio_preview(published) or preview
         title = result.published.get("title") if result.published.get("vehicle_start") else None
         if result.published.get("set_chassis"):
             title = fallback_title(vehicle_subject(example_query or prompt))
@@ -451,6 +457,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         elif kind in ("recipe_suggestions", "recipe_usage"):
             recipes = {**selection_metadata.get("recipes", {}), **data}
             selection_metadata = {**selection_metadata, "recipes": recipes}
+        elif kind == "studio_render":
+            asyncio.run_coroutine_threadsafe(on_progress("Rendering the studio preview"), loop)
         elif kind == "tool_call":
             text = PROGRESS.get(data.get("name"))
             if text and shown[-1:] != [text]:
@@ -459,7 +467,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
 
     def work() -> Built:
         """Runs on a build thread once one is free; time spent waiting for it does not count."""
-        clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
+        if not variant.premium:
+            clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
         build_prompt = design.validation_prompt if design and design.validation_prompt else _change_request(guided_build_prompt(prompt), design)
         if request.saved_parts_list_id and request.parts_inventory and design and design.source_ldraw and not design.validation_prompt:
             try:
@@ -496,7 +505,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         if request.parts_inventory is not None:
             request.parts_inventory.catalog().validate(flat_model_inventory(parts_ldraw))
         bucket = generation_storage.client.storage.from_("generation-output")
-        saved = {"agent": agent_id, "model": variant.model, "script": built.script,
+        # A later edit uses the underlying model at the ordinary edit rate.
+        saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
         if built.vehicle_edit:
             saved["vehicle_edit"] = built.vehicle_edit
@@ -688,6 +698,10 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if connector_model or not use_saved_design:
             raise HTTPException(422, "This building agent does not offer that model.") from None
         # The saved model is no longer offered: change it with the agent's default model.
+    if variant.premium:
+        if source or personal:
+            raise HTTPException(422, "Premium is available for new builds using BrickBuilder credits.")
+        request.use_examples = True
     if personal and variant.key_env != "OPENAI_API_KEY":
         raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
     key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)
@@ -698,7 +712,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
                                 "and helps me find better examples. You can add both in Settings.")
         raise HTTPException(503, "Pip is temporarily unavailable.")
     request.max_parts = tighter_parts_limit(request.max_parts, saved_parts_limit(source))
-    if request.max_parts is not None and request.max_parts > MAX_PARTS:
+    if not variant.premium and request.max_parts is not None and request.max_parts > MAX_PARTS:
         raise HTTPException(422, "Pip supports a maximum of 5,000 pieces.")
     references = await prepare_reference_photos(request.image_inputs)
     # Every All parts engine uses the same admission, credit policy and viewer.
@@ -715,6 +729,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
             max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
             input_format=(source or {}).get("input_format"),
             entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal,
+            **({"pip_premium": True} if variant.premium else {}),
             **({"validation_source_id": source["id"], "generation_id": validation_id,
                 "admin_validation": repeat_validation} if validate else {}))
     except Exception:

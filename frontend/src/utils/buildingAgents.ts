@@ -37,6 +37,7 @@ export const AGENT_MODEL_LABELS = {
   'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'claude-fable-5-2': 'Claude Fable 5.2',
+  'claude-opus-5-6-premium': 'Premium · Opus 5.6',
 } as const;
 
 export type AgentModel = keyof typeof AGENT_MODEL_LABELS;

@@ -20,7 +20,7 @@ from src.requests import pipToBricks as fable
 from src.requests import getGeneration as model_read
 from src.requests import agentSource, pipModelCall as dispatch
 from src.utils.build_design_guidance import guided_build_prompt
-from src.utils.building_agents import (ADMIN_MODELS, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
+from src.utils.building_agents import (ADMIN_MODELS, PREMIUM, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS, PIP_AGENT, PIP_MODELS,
                                        in_process_agent)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
@@ -603,7 +603,7 @@ def test_the_pip_agent_is_lean_v2_with_a_choice_of_model():
     assert set(PIP_MODELS) <= set(PRICES)
 
 
-@pytest.mark.parametrize("model", PIP_MODELS)
+@pytest.mark.parametrize("model", (*PIP_MODELS, PREMIUM))
 def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model):
     create, _ = start_recorder(monkeypatch)
     jobs = []
@@ -611,7 +611,7 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
     request = dispatch.PipModelCallRequest(building_agent=PIP_AGENT, agent_model=model, prompt="A boat")
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
-    assert asyncio.run(building_agents(None, Response(), admin))["models"][PIP_AGENT] == list(PIP_MODELS)
+    assert asyncio.run(building_agents(None, Response(), admin))["models"][PIP_AGENT] == [*PIP_MODELS, PREMIUM]
     if model in ADMIN_MODELS:
         with pytest.raises(HTTPException) as denied:
             asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
@@ -619,6 +619,10 @@ def test_a_pip_build_runs_on_the_chosen_model_and_its_own_key(monkeypatch, model
         create.assert_not_called()
     asyncio.run(dispatch.pip_model_call(request, admin))
     _, _, _, agent, variant, design, reference, key, jev_key = jobs[0]
+    assert create.await_args.kwargs.get("pip_premium", False) == (model == PREMIUM)
+    if model == PREMIUM:
+        assert variant.provider_model == "claude-opus-5-6"
+        assert request.use_examples
     assert (agent, variant.model, variant.method, design) == (PIP_AGENT, model, "lean-v2", None)
     assert key == ("openai-test" if model.startswith("gpt-") else "anthropic-test")
     assert jev_key is None
@@ -1531,3 +1535,33 @@ def test_technic_suspension_checks_one_corner_before_repeating_it():
     assert brief.endswith(request)
     for other in ("A suspension bridge", "Technic crane", None):
         assert "shock mounting eyes" not in guided_build_prompt(other)
+
+
+@pytest.mark.parametrize("status", ["failed", "cancelled"])
+def test_premium_reservation_and_refund_are_atomic(db, status):
+    migrate_billing(db)
+    db.execute("alter table generations add column saved_from_id uuid")
+    db.execute((MIGRATION.parent / "20261207010000_voxel_grid_conversion.sql").read_text())
+    db.execute((MIGRATION.parent / "20261222203000_pip_premium.sql").read_text())
+    uid = owner(db)
+    insert = """insert into generations
+        (id,user_id,user_type,endpoint,status,billing_livemode,billing_policy_version,pip_premium)
+        values (%s,%s,'authenticated','pipModelCall','started',true,2,true)"""
+    gid = str(uuid4())
+    with pytest.raises(psycopg.Error, match="BB_PREMIUM_UNAVAILABLE"):
+        db.execute(insert, (gid, uid))
+    db.execute("update auth.users set email=%s, email_confirmed_at=now() where id=%s", (PIP_ADMIN_EMAIL, uid))
+    db.execute("update billing_accounts set monthly_remaining=199 where user_id=%s", (uid,))
+    with pytest.raises(psycopg.Error, match="BB_CREDITS_EXHAUSTED"):
+        db.execute(insert, (gid, uid))
+    assert wallet(db, uid)["monthly_remaining"] == 199
+    db.execute("update billing_accounts set apple_remaining=21 where user_id=%s", (uid,))
+    db.execute(insert, (gid, uid))
+    assert wallet(db, uid)["monthly_remaining"] == 0
+    assert wallet(db, uid)["apple_remaining"] == 20
+    for _ in range(2):
+        db.execute("update generations set status=%s where id=%s", (status, gid))
+    assert wallet(db, uid)["monthly_remaining"] == 199
+    assert wallet(db, uid)["apple_remaining"] == 21
+    generate(db, uid, "pipModelCall")
+    assert wallet(db, uid)["monthly_remaining"] == 179

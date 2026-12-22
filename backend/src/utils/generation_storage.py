@@ -130,6 +130,7 @@ class GenerationStorage:
         generation_id: Optional[str] = None,
         local_recolor: bool = False,
         admin_validation: bool = False,
+        pip_premium: bool = False,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -172,6 +173,8 @@ class GenerationStorage:
                 "billing_policy_version": 2,
                 "billing_livemode": os.getenv("API_MODE", "local") == "production"
             }
+            if pip_premium:
+                generation_data["pip_premium"] = True
             if local_recolor:
                 generation_data["local_recolor"] = True
             if user_type == 'authenticated':
