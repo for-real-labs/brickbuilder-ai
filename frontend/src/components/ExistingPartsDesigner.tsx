@@ -13,7 +13,7 @@ export function ExistingPartsDesigner(props: SourceProps) {
   return <main className="existing-parts-screen" aria-labelledby="existing-parts-title">
     <div className="existing-parts-intro">
       <h1 id="existing-parts-title" className="landing-hero-title">Design <span>LEGO</span> from your existing sets</h1>
-      <p>Give your bricks a new story. BrickBuilder designs with only your parts, colors, and quantities.</p>
+      <p>Choose a set or parts list. You can add more sets, lists, or copies before you build.</p>
     </div>
     <InventorySources {...props} designer />
   </main>;
