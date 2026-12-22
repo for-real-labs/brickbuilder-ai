@@ -42,7 +42,9 @@ def key_env_for(model: str) -> str:
 
 
 # The Pip agent is the lean v2 method (ready-made trees and automatic repair) with a choice of model.
-PIP_MODELS = ("gpt-6.2-sol", "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
+PIP_ADMIN_EMAIL = "jakejohnson3700@gmail.com"
+ADMIN_MODELS = ("gpt-6.3-astra", "claude-opus-5-6")
+PIP_MODELS = ("gpt-6.2-sol", *ADMIN_MODELS, "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
 
 
 PIP_CONFIGS = {
@@ -75,6 +77,15 @@ def can_choose_building_agent(identity: dict, request: Request | None = None) ->
         and isinstance(email, str)
         and email.casefold() in allowed_emails(os.getenv("PIP_ALLOWED_EMAILS", os.getenv("ASTROLOGY_ALLOWED_EMAILS", "")))
     )
+
+
+def selectable_models(identity: dict, request: Request | None = None) -> tuple[str, ...]:
+    if not can_choose_building_agent(identity, request):
+        return ()
+    # Loopback access and other allowlisted accounts only get the existing choices.
+    if can_choose_building_agent(identity) and identity["user_email"].casefold() == PIP_ADMIN_EMAIL:
+        return PIP_MODELS
+    return tuple(model for model in PIP_MODELS if model not in ADMIN_MODELS)
 
 
 def open_to_everyone(agent: str | None, model: str | None = None) -> bool:

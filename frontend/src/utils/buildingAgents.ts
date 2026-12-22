@@ -31,6 +31,8 @@ export const isBuildingAgent = (value: unknown): value is BuildingAgent =>
 /** Models an agent may offer a choice of (the Pip agent). The backend decides which each agent offers. */
 export const AGENT_MODEL_LABELS = {
   'gpt-6.2-sol': 'GPT-6.2 Sol',
+  'gpt-6.3-astra': 'GPT-6.3 Astra',
+  'claude-opus-5-6': 'Claude Opus 5.6',
   'gpt-6.2-astra': 'GPT-6.2 Astra',
   'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',

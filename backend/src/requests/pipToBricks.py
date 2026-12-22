@@ -39,7 +39,7 @@ from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
 from ..utils.building_agents import (PIP_CONFIGS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, PipModel,
-                                    can_choose_building_agent, open_to_everyone)
+                                    ADMIN_MODELS, can_choose_building_agent, open_to_everyone, selectable_models)
 from ..utils.generation_budget import current_generation_usage
 from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.generation_storage import generation_storage
@@ -680,6 +680,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if snapshot.saved_list and not validate:
             request.saved_parts_list_id = snapshot.saved_list.id
     chosen_model = connector_model or (design.model if use_saved_design else request.agent_model)
+    if chosen_model in ADMIN_MODELS and chosen_model not in selectable_models(auth_info, http_request):
+        raise HTTPException(403, "Pip is unavailable for this account.")
     try:
         variant = variant.using(chosen_model)
     except ValueError:
