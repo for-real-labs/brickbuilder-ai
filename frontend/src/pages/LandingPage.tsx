@@ -1,3 +1,4 @@
+import { useInventorySelection } from '../hooks/useInventorySelection';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
 import { BasicInventorySummary } from '../components/BasicInventorySummary';
@@ -216,7 +217,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [chosenIdea, setChosenIdea] = useState<string | null>(null);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [minifigOpen, setMinifigOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('design') === 'minifig');
-  const [partsInventory, setPartsInventory] = useState<PartsInventory | null>(null);
+  const selection = useInventorySelection();
+  const partsInventory = selection.inventory;
   const [hasEnteredChat, setHasEnteredChat] = useState(false);
   const [giftPlanning, setGiftPlanning] = useState(false);
   const giftReplyPending = buddyChat.turns.some(turn => turn.kind === 'gift' && !turn.reply);
@@ -454,7 +456,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !payload.partsInventory;
       setGenerationMethod(resume3d ? '3d' : basicDraft && basicBricksEnabled && !startWithAllParts ? 'llm' : DEFAULT_GENERATION_METHOD);
       if (payload.partsInventory?.parts?.length && typeof payload.partsInventory.name === 'string') {
-        setPartsInventory(payload.partsInventory);
+        selection.update([{ inventory: payload.partsInventory, copies: 1 }]);
       }
       if (payload.resumeGeneration) {
         if (payload.threeDModel === 'sam3d' || payload.threeDModel === 'trellis') setThreeDModel(payload.threeDModel);
@@ -1175,7 +1177,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           }}>Custom minifig</button>
         </div>}
         {minifigOpen ? <Suspense fallback={<p>Loading minifig studio…</p>}><MinifigStudio key={session?.user.id || "guest"} owner={session?.user.id || "guest"} onLogin={() => setShowLoginModal(true)} /></Suspense> : inventoryOpen ? <ExistingPartsDesigner onLogin={() => setShowLoginModal(true)} onSelect={inventory => {
-          setPartsInventory(inventory); if (generationMethod === '3d') setGenerationMethod(basicBricksEnabled ? 'llm' : DEFAULT_GENERATION_METHOD); setInventoryOpen(false);
+          selection.update([...selection.entries, { inventory, copies: 1 }]);
+          if (generationMethod === '3d') setGenerationMethod(basicBricksEnabled ? 'llm' : DEFAULT_GENERATION_METHOD);
+          setInventoryOpen(false);
           setGiftPlanning(false); setCreateNewStage(null);
         }} /> : <main className={`${partsInventory ? 'landing-inventory-return ' : ''}flex flex-1 flex-col items-center text-center w-full ${ldrawLanding ? '' : 'landing-page-main'}`}>
           {ldrawLanding ? <h1 className="sr-only">{imageLanding?.uploadTitle || 'Build a custom brick model with BrickBuilder'}</h1>
@@ -1190,8 +1194,26 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 {partsInventory ? <div className="existing-parts-summary">
                   <span>{inventoryQuantity(partsInventory).toLocaleString()} pieces · Your parts and colors only</span>
                   {generationMethod === 'llm' && <BasicInventorySummary {...basicInventory} />}
-                  <button type="button" onClick={() => { setInventoryOpen(true); posthog.capture('existing_parts_change_clicked'); }}>Change parts</button>
-                  <button type="button" onClick={() => { setPartsInventory(null); posthog.capture('existing_parts_removed'); }}>Remove</button>
+                  <button type="button" onClick={() => { setInventoryOpen(true); posthog.capture('existing_parts_add_clicked'); }}>Add a set or parts list</button>
+                  <div className="inventory-entries">
+                    {selection.entries.map(({ inventory, copies }, index) => {
+                      const change = (next: number) => {
+                        const entries = selection.entries.slice();
+                        if (next) entries[index] = { inventory, copies: next };
+                        else entries.splice(index, 1);
+                        if (selection.update(entries)) posthog.capture(next ? 'existing_parts_quantity_changed' : 'existing_parts_removed',
+                          { source: inventory.source, copies: next, source_count: entries.length });
+                      };
+                      return <div className="inventory-entry" key={index}>
+                        <span>{selection.entries.length === 1 ? 'Copies' : inventory.name}</span>
+                        <button type="button" aria-label={`Fewer copies of ${inventory.name}`} disabled={copies === 1} onClick={() => change(copies - 1)}>−</button>
+                        <strong>{copies}</strong>
+                        <button type="button" aria-label={`More copies of ${inventory.name}`} onClick={() => change(copies + 1)}>+</button>
+                        <button type="button" aria-label={`Remove ${inventory.name}`} onClick={() => change(0)}>Remove</button>
+                      </div>;
+                    })}
+                  </div>
+                  {selection.error && <p role="alert" className="existing-parts-error">{selection.error}</p>}
                 </div> : <p className="landing-hero-description landing-fade-in landing-delay-5">{nativeIosApp
                   ? 'BrickBuilder is an AI brick model generator that turns text or images into ready-to-build LEGO-compatible models in minutes'
                   : 'BrickBuilder is an AI LEGO® generator that turns text or images into ready-to-build LEGO® models in minutes'}</p>}
