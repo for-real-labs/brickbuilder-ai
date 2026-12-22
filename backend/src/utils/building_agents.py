@@ -27,11 +27,19 @@ class PipModel:
     models: tuple[str, ...] = ()  # models the customer may pick instead of ``model``; empty means none
     software_rendering: bool = False
 
+    @property
+    def premium(self) -> bool:
+        return self.model == PREMIUM
+
+    @property
+    def provider_model(self) -> str:
+        return OPUS if self.premium else self.model
+
     def using(self, model: str | None) -> PipModel:
         """This option on ``model``, which must be one it offers. None keeps its default model."""
         if model is None or model == self.model:
             return self
-        if model not in self.models:
+        if model not in self.models and not (model == PREMIUM and OPUS in self.models):
             raise ValueError("This building agent does not offer that model")
         return replace(self, model=model, key_env=key_env_for(model))
 
@@ -43,8 +51,11 @@ def key_env_for(model: str) -> str:
 
 # The Pip agent is the lean v2 method (ready-made trees and automatic repair) with a choice of model.
 PIP_ADMIN_EMAIL = "jakejohnson3700@gmail.com"
-ADMIN_MODELS = ("gpt-6.3-astra", "claude-opus-5-6")
-PIP_MODELS = ("gpt-6.2-sol", *ADMIN_MODELS, "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
+OPUS = "claude-opus-5-6"
+PREMIUM = "claude-opus-5-6-premium"
+ADMIN_MODELS = ("gpt-6.3-astra", OPUS, PREMIUM)
+# Only provider identifiers belong in the connector's model enum.
+PIP_MODELS = ("gpt-6.2-sol", "gpt-6.3-astra", OPUS, "gpt-6.2-astra", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")
 
 
 PIP_CONFIGS = {
@@ -84,7 +95,7 @@ def selectable_models(identity: dict, request: Request | None = None) -> tuple[s
         return ()
     # Loopback access and other allowlisted accounts only get the existing choices.
     if can_choose_building_agent(identity) and identity["user_email"].casefold() == PIP_ADMIN_EMAIL:
-        return PIP_MODELS
+        return (*PIP_MODELS, PREMIUM)
     return tuple(model for model in PIP_MODELS if model not in ADMIN_MODELS)
 
 

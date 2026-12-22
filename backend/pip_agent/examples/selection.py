@@ -26,16 +26,16 @@ def _links(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def prompt_reference(example: Example) -> dict:
+def prompt_reference(example: Example, *, directory: str = "library") -> dict:
     entry = example.entry
     set_number = re.match(r"^\d+-\d+(?=-|$)", entry.set)
     links = (_links(LIBRARY / "omr-links.json").get(set_number[0], {})
              if set_number else {})
     return {
-        "id": f"library/{entry.id}",
+        "id": f"{directory}/{entry.id}",
         "title": entry.title,
         "type": "prompt",
-        "source_url": REPOSITORY + f"examples/library/{quote(entry.id)}.py",
+        "source_url": REPOSITORY + f"examples/{directory}/{quote(entry.id)}.py",
         **links,
         **({"preview_label": "Set preview"} if links.get("preview_url") else {}),
     }

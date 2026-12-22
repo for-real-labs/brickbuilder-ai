@@ -274,6 +274,10 @@ class LeanAgent:
                 content.append({"type": "text", "text": "Actual part counts: " + str(dict(counts))})
         content.append({"type": "text", "text": "Generated model for review:"})
         images = [session.path(state["views"][0])]
+        if session.meta["settings"].get("premium"):
+            images = [session.path(view) for view in state["views"][:4]]
+            system += ("\nCheck proportions, negative space, silhouette and the subject's signature details. "
+                       "Recommend concrete improvements visible from the supplied angles.")
         if set_car or session.meta["settings"].get("vehicle"):
             system += "\n\n" + VEHICLE_SILHOUETTE_REVIEW
             try:
@@ -311,6 +315,9 @@ class LeanAgent:
         """Run and check the script, then look at it: one round shows both."""
         session, state = self._session, self._state
         code = recipes.script_with_recipes(code, session.meta.get("active_recipes", []))
+        if session.meta["settings"].get("suspension_span"):
+            from .premium import with_cables
+            code = with_cables(code)
         previous_revision = session.meta["revision"]
         built = self._toolbox.call("write_script", {"code": code})
         if not built.is_error or session.meta["revision"] != previous_revision:
@@ -503,7 +510,7 @@ class LeanAgent:
         rounds = 0
         last_focus = ""
         new_sol_build = not session.script and not published_before and not self._routing and self._client.model == SOL
-        review_pending = new_sol_build and self._recovery is not None
+        review_pending = (new_sol_build or session.meta["settings"].get("premium")) and self._recovery is not None
         design_review = ""
         reviewed_revision = None
         while True:

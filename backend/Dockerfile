@@ -7,6 +7,7 @@ RUN apt-get update && \
         libx11-6 \
         libgomp1 \
         xvfb \
+        blender \
         leocad \
         libgl1-mesa-dri \
         curl \

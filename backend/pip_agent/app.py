@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import time
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
@@ -96,6 +97,7 @@ class Options:
     jev_key: str | None = field(default=None, repr=False)  # None uses process config; "" selects keyword search
     pip_routing: str | None = None
     pip_recovery: bool = False
+    premium: bool = False
     validation_guidance: str = ""
     verify_edit: bool = False
     software_rendering: bool = False
@@ -108,6 +110,11 @@ class Options:
         defaults = METHODS[method]
         resolved = replace(self, method=method, **{key: value for key, value in defaults.items()
                                                    if getattr(self, key) is None})
+        if self.premium:
+            if method != "lean-v2" or self.model != "claude-opus-5-6" or not self.pip_recovery or edit:
+                raise ValueError("Premium requires a new Opus 5.6 Pip build")
+            return replace(resolved, effort="medium", max_steps=16, max_seconds=None, examples=True,
+                           budget_usd=float("inf"), software_rendering=True, jev_key="")
         if method == "lean-v2" and self.pip_recovery:
             # The web service supplies its run budget explicitly. Mustang trials also
             # cover modern cars that use ordinary generation without a classic donor.
@@ -142,6 +149,9 @@ class Workbench:
         kit_settings = KitSettings(str(library.root), settings.get("catalog_path"),
                                    bool(settings.get("open_palette")), str(cache),
                                    inventory_csv=settings.get("inventory_csv"))
+        if settings.get("premium"):
+            # Keep the isolated runner's CPU, memory and output limits.
+            kit_settings = replace(kit_settings, max_placements=sys.maxsize)
         # Whether the publication rules apply is fixed when the session starts, like repair.
         connectors = ConnectorLibrary(library) if settings.get("assembly_rules") else None
         pip_checks = bool(settings.get("pip_recovery"))
@@ -152,7 +162,7 @@ class Workbench:
         if renderer is None:
             if settings.get("software_rendering"):
                 from .software_render import SoftwareRenderer
-                renderer = SoftwareRenderer(library)
+                renderer = SoftwareRenderer(library, premium=bool(settings.get("premium")))
             else:
                 renderer = LeoCadRenderer(library.root)
         return cls(library, shapes, PartFinder(library, palette),
@@ -201,9 +211,13 @@ def _client(options: Options, model: str, effort: str, *, http: httpx.Client | N
     if is_openai_model(model):
         return OpenAIClient(options.api_key or os.environ.get("OPENAI_API_KEY", ""), model=model, effort=effort,
                             http=http, max_retries=max_retries)
+    if options.premium:
+        http = http or httpx.Client(timeout=httpx.Timeout(1800, connect=25))
+        max_retries = min(max_retries, 1)
     # Lean rounds share only their opening, so they mark the cache point themselves.
     return AnthropicClient(options.api_key or os.environ.get("ANTHROPIC_API_KEY", ""), model=model, effort=effort,
-                           auto_cache=options.method not in LEAN, http=http, max_retries=max_retries)
+                           auto_cache=options.method not in LEAN, fallbacks=not options.premium,
+                           http=http, max_retries=max_retries)
 
 
 def _agent(options: Options, session: Session, client: ModelClient, bench: Workbench, on_event: Event | None,
@@ -214,6 +228,7 @@ def _agent(options: Options, session: Session, client: ModelClient, bench: Workb
         mode = session.meta["settings"].get("pip_routing")
         routing = PipRouting(mode, _client(options, ASTRA, options.effort)) if mode else None
         return LeanAgent(session, client, bench.toolbox(session), budget, max_rounds=options.max_steps,
+                         max_tokens=48_000 if options.premium else 20_000,
                          on_event=on_event, deadline=deadline, routing=routing)
     return BuildAgent(session, client, bench.toolbox(session), budget, max_steps=options.max_steps,
                       on_event=on_event, deadline=deadline)
@@ -253,6 +268,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 "pip_recovery": options.pip_recovery, "pip_routing": options.pip_routing,
                 # What kind of vehicle the customer asked for, if any: it decides which vehicle findings are errors.
                 "vehicle": vehicle_kind(prompt if options.example_query is None else options.example_query)}
+    if options.premium:
+        settings["premium"] = True
     if options.validation_sections is not None:
         settings["validate_draft"] = True
         settings["guided_validation"] = bool(options.validation_guidance or reference or references)
@@ -360,7 +377,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.meta["set_chassis_request"] = query
         session.save()
     starter = None
-    if new_pip and settings["examples"] and options.inventory_csv is None:
+    if new_pip and not options.premium and settings["examples"] and options.inventory_csv is None:
         starter = _vehicle_start(query, example_limit, options.jev_key, budget, session, on_event)
     if starter:
         script = starting_script(starter)
@@ -371,6 +388,9 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             settings["vehicle"] = starter.kind
             bench = workbench or Workbench.open(settings)
         session.save()
+    elif options.premium:
+        from .premium import add_references
+        add_references(session, query, content, on_event, save_reference, example_limit, default_cache_dir())
     elif settings["examples"] and not frame:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
                                budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET, piece_limit=example_limit)
@@ -412,7 +432,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         if replacement:
             existing = agent.review_rebuild(replacement, existing)
     blueprint = None
-    if new_pip and not starter and not pictures and options.inventory_csv is None and options.max_parts is None:
+    if new_pip and not options.premium and not starter and not pictures and options.inventory_csv is None and options.max_parts is None:
         blueprint = matched_starter(session.meta.get("active_recipes", []), query)
         if blueprint:
             agent.load(blueprint)
