@@ -18,7 +18,10 @@ def storage(monkeypatch):
     monkeypatch.setattr(lego_sets, 'ldraw_part_ids', lambda: {'3001'})
     client = MagicMock()
     client.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [CASTLE]
-    client.rpc.return_value.execute.return_value.data = [CASTLE]
+    client.rpc.return_value.execute.return_value.data = [
+        CASTLE, {'name': 'Castle Set', 'set_num': '9376-1'}, {'name': 'Knight', 'set_num': '2856225-1'},
+        {'name': 'Castle', 'set_num': '375-2'}, {'name': 'Castle', 'set_num': '6075-1'},
+    ]
     return SimpleNamespace(client=client)
 
 
@@ -62,6 +65,7 @@ def test_list_lookup_is_owner_scoped_and_combines_exact_quantities(storage, monk
     load.assert_awaited_once_with(storage, key, OWNER)
     assert sources[1].list_id == key
     assert asyncio.run(route.infer_inventory(storage, 'use my parts list', OWNER))[0] == stock
+    assert asyncio.run(route.infer_inventory(storage, 'use my parts list Red bin', OWNER)) == (None, [])
     query.eq.return_value.limit.return_value.execute.return_value.data *= 2
     assert asyncio.run(route.infer_inventory(storage, 'use my parts list Blue bin', OWNER)) == (None, [])
 

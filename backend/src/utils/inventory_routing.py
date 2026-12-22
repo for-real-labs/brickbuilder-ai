@@ -38,7 +38,7 @@ def design_fields(selected, used=None):
 
 WORDS = 'one two three four five six seven eight nine ten eleven twelve'.split()
 COUNT = r'(\d{1,3}|' + '|'.join(WORDS) + ')'
-QUANTITY = re.compile(r'\b' + COUNT + r'\s*(?:[x×]|(?:full |complete )?(?:copies|sets|kits)(?: of)?)\b', re.I)
+QUANTITY = re.compile(r'\b' + COUNT + r'\s*(?:[x×]|(?:full |complete )?(?:copies|sets|kits)(?: of)?|of (?:them|these|those))\b', re.I)
 NUMBER = re.compile(r'(?<![\w-])(?:#\s*i?)?(\d{3,7}(?:-\d{1,3})?)(?![\w-]|\s*(?:lego\s+)?(?:pieces?|parts?|bricks?|studs?|mm|cm|pcs)\b)', re.I)
 LIST = re.compile(r'\b(?:(?:my|saved|account)\s+(?:[\w-]+\s+){0,5}lists?|parts?\s*lists?)\b', re.I)
 SET = re.compile(r'\b(?:sets?|rebrickable)\b|\blego\s+\d{4,7}\b|#\s*i?\d', re.I)
@@ -47,7 +47,7 @@ NEGATIVE = re.compile(r"\b(?:don['’]t use|do not use|without|ignore|instead of
 
 def copies(text, start, single):
     before = text[max(0, start-65):start]
-    match = re.search(r'\b' + COUNT + r'\s*(?:[x×]\s*|(?:full |complete )?(?:copies|sets|kits)\s+(?:of\s+)?)?(?:the |lego |set |#)*$', before, re.I)
+    match = re.search(r'\b' + COUNT + r'\s*(?:[x×]\s*|(?:full |complete )?(?:copies|sets|kits)\s+(?:of\s+)?)?(?:of |the |lego |set |#)*$', before, re.I)
     if not match:
         match = re.match(r'(?:#\s*i?)?\d{3,7}(?:-\d{1,3})?\s*[x×]\s*' + COUNT + r'\b', text[start:], re.I)
     if not match and single:
@@ -65,11 +65,12 @@ def named_matches(prompt, rows):
     matches = []
     for row in sorted(rows, key=lambda row: -len(row['name'])):
         match = re.search(r'(?<!\w)' + re.escape(row['name']) + r'(?!\w)', prompt, re.I)
-        if not match or any(start <= match.start() and end >= match.end() and end-start > len(row['name'])
+        if not match or any(start < match.end() and end > match.start() and end - start > len(row['name'])
                             for start, end, _ in matches):
             continue
         matches.append((*match.span(), row))
-    if len({start for start, _, _ in matches}) != len(matches):
+    matches.sort(key=lambda item: item[0])
+    if any(left[1] > right[0] for left, right in zip(matches, matches[1:])):
         return []  # multiple editions or lists with the same name
     return [(start, row) for start, _, row in matches]
 
@@ -96,8 +97,10 @@ async def list_matches(client, prompt, auth):
     if len(rows) > 500:
         return []
     matches = named_matches(prompt, rows)
-    if not matches and len(rows) == 1 and re.search(r'\bmy (?:saved )?(?:parts? )?list\b(?!\s+(?:called|named))', prompt, re.I):
-        return [(0, rows[0])]
+    generic = re.search(r'\bmy (?:saved )?(?:parts? )?list\b(?=\s*(?:$|[.,!?]|(?:to|for|and|from|in|on|only|with)\b))',
+                        prompt, re.I)
+    if generic and not matches and len(rows) == 1:
+        return [(generic.start(), rows[0])]
     return matches
 
 
