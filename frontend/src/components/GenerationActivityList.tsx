@@ -11,7 +11,7 @@ import { GenerationElapsedTime } from './GenerationElapsedTime';
 import { isAgentGeneration, isAllPartsAgentEndpoint } from '../utils/agentGeneration';
 import { draftValidationMessages } from '../utils/draftValidation';
 import { getGeneratedModelPath } from '../utils/generationRoutes';
-import { BUILD_DURATION_NOTICE, GetNotifiedButton } from './GetNotifiedButton';
+import { buildDurationNotice, GetNotifiedButton } from './GetNotifiedButton';
 
 export function GenerationActivityList({ generations, error, onOpen, onDismiss, onCancelled, notificationPromptId, onNotificationPromptShown, buddyDialogue = false }: {
   generations: GenerationActivity[];
@@ -95,7 +95,7 @@ export function GenerationActivityList({ generations, error, onOpen, onDismiss, 
                 {active && agentGeneration && !buddyDialogue && <LlmGenerationOutput generationId={generation.id} active />}
                 {generation.status === 'completed' && <GenerationDuration seconds={generation.durationSeconds} />}
                 {active && <GenerationElapsedTime startedAt={generation.createdAt} />}
-                {active && <p className="mt-2 text-xs text-slate-500">{BUILD_DURATION_NOTICE}</p>}
+                {active && <p className="mt-2 text-xs text-slate-500">{buildDurationNotice(generation.isPremium)}</p>}
                 {active && !generation.isValidation && (!buddyDialogue || !agentGeneration) && <GetNotifiedButton generationId={generation.id}
                   promptOnStart={notificationPromptId === generation.id} onPromptShown={onNotificationPromptShown} showLocalDuration={false} />}
                 {active && <div className="relative z-20 w-fit"><CancelGenerationButton generationId={generation.id} onCancelled={() => onCancelled?.(generation.id)} /></div>}

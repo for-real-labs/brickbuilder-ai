@@ -1121,16 +1121,14 @@ class GenerationStorage:
             List of generation data dictionaries
         """
         try:
+            columns = GENERATION_LIST_COLUMNS if include_details else GENERATION_ACTIVITY_COLUMNS
+            # Active jobs are read from the table. The latest_generations view predates Premium.
+            if status_filter:
+                columns += ",pip_premium"
             query = (
-                self.client.table(
-                    "generations" if status_filter else "latest_generations"
-                )
-                .select(
-                    GENERATION_LIST_COLUMNS
-                    if include_details
-                    else GENERATION_ACTIVITY_COLUMNS
-                )
-                     .eq("user_id", user_id)
+                self.client.table("generations" if status_filter else "latest_generations")
+                .select(columns)
+                .eq("user_id", user_id)
                 .eq("user_type", user_type)
             )
             

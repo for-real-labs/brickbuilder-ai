@@ -1921,7 +1921,7 @@ export default function GeneratedModel() {
             {pendingGeneration && isGenerationActive(pendingGeneration.status) && <>
               <CancelGenerationButton generationId={pendingGeneration.generation_id}
                 isEdit={(pendingGeneration.version ?? 1) > 1} onCancelled={handleEditCancelled} />
-              <GetNotifiedButton generationId={pendingGeneration.generation_id} promptOnStart />
+              <GetNotifiedButton generationId={pendingGeneration.generation_id} premium={pendingGeneration.pip_premium} promptOnStart />
             </>}
             <p className="mt-3 max-w-sm text-center text-sm text-slate-500">You can leave and come back. Your model keeps processing, and the notification bell will show when it is ready.</p>
             <button type="button" onClick={() => navigate('/')} className="mt-5 rounded-full border border-slate-300 px-5 py-2 text-sm text-slate-700 hover:bg-slate-50">Continue browsing</button>

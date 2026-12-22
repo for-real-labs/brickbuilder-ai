@@ -37,6 +37,7 @@ class GetGenerationResponse(BaseModel):
     building_agent: str | None = None
     orderable: bool = True
     vehicle_instructions_checked: bool = False
+    pip_premium: bool = False
     is_unverified_draft: bool = False
     is_shared_draft: bool = False
     validation_source_id: Optional[str] = None
@@ -204,6 +205,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
             name=name,
             example_edit_prompt=generation.get("example_edit_prompt"),
             created_at=generation.get("created_at"),
+            pip_premium=bool(generation.get("pip_premium")),
             generation_duration_seconds=generation.get("generation_duration_seconds"),
             detail_level=detail_level,
             external_image_url=external_image_url,

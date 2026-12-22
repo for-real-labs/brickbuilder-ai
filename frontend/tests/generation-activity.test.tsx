@@ -28,6 +28,17 @@ function Harness({ owner = 'user', enabled = true }: { owner?: string; enabled?:
 const job = (id: string) => ({ id, prompt: `Build ${id}`, status: 'processing', endpoint: 'llmToBricks' });
 const page = (generations: unknown[], has_more = false) => ({ generations, has_more, total_count: generations.length });
 
+it('keeps separate estimates for simultaneous Premium and Standard builds after polling', async () => {
+  vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([
+    { ...job('premium'), endpoint: 'pipModelCall', pip_premium: true },
+    { ...job('standard'), endpoint: 'pipModelCall', pip_premium: false },
+  ] as never);
+  await act(async () => root.render(<Harness />));
+  const cards = Array.from(container.querySelectorAll('article'), card => card.textContent);
+  expect(cards.find(text => text?.includes('Build premium'))).toContain('This typically takes 5-20 minutes.');
+  expect(cards.find(text => text?.includes('Build standard'))).toContain('2-5 minutes');
+});
+
 it('restores the server start timestamp and persists it across leaving and returning', async () => {
   vi.setSystemTime(new Date('2026-10-01T18:00:30Z'));
   vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([

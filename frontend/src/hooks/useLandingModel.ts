@@ -32,8 +32,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
   const [targetId, setTargetId] = useState<string | null>(null);
   const [loadVersion, setLoadVersion] = useState(0);
   const [model, setModel] = useState<LandingModel | null>(null);
-  const [pending, setPending] = useState(false);
-  const [pendingValidation, setPendingValidation] = useState(false);
+  const [pendingJob, setPendingJob] = useState<GetGenerationResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const revision = useRef(0);
@@ -44,8 +43,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     revision.current++;
     if (!retainModel) setModel(null);
     setError(null);
-    setPending(false);
-    setPendingValidation(false);
+    setPendingJob(null);
     setBusy(!silent);
     setTargetId(id);
     setLoadVersion(current => current + 1);
@@ -54,8 +52,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     selection.current = { storageKey, id: null };
     try { sessionStorage.removeItem(storageKey); } catch { /* Keep the reset for this visit. */ }
     revision.current++;
-    setPending(false);
-    setPendingValidation(false);
+    setPendingJob(null);
     setTargetId(null);
     setModel(null);
     setBusy(false);
@@ -78,8 +75,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     revision.current++;
     setTargetId(id);
     setModel(null);
-    setPending(false);
-    setPendingValidation(false);
+    setPendingJob(null);
     setBusy(Boolean(id));
     setError(null);
     setLoadVersion(current => current + 1);
@@ -95,8 +91,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
         const generation = await GetGenerationApiService.getGeneration(targetId, signal);
         if (signal.aborted || revision.current !== currentRevision) return;
         const active = ['queued', 'started', 'processing', 'ldr_processing', 'resizing'].includes(generation.status);
-        setPending(active);
-        setPendingValidation(active && Boolean(generation.validation_source_id));
+        setPendingJob(active ? generation : null);
         if ((generation.status === 'failed' || generation.status === 'cancelled') && !generation.is_unverified_draft) {
           settled = true;
           polling.stop();
@@ -120,8 +115,7 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
           settled = true;
           polling.stop();
           setBusy(false);
-          setPending(false);
-          setPendingValidation(false);
+          setPendingJob(null);
           setError(error.message);
           return;
         }
@@ -132,5 +126,6 @@ export function useLandingModel(owner: string, authToken?: string, requestedId?:
     return polling.stop;
   }, [targetId, authToken, loadVersion]);
 
-  return { targetId, model, busy, pending, pendingValidation, error, open, reset, rename };
+  return { targetId, model, busy, pending: !!pendingJob, pendingValidation: !!pendingJob?.validation_source_id,
+    pendingPremium: pendingJob?.pip_premium, error, open, reset, rename };
 }

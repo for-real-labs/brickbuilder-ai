@@ -264,6 +264,9 @@ describe('LandingPage', () => {
         buildingAgent: 'pip-agent', agentModel: mode === 'production' ? 'claude-opus-5-6-premium' : 'claude-opus-5-6',
         useExamples: true, prompt: 'A red boat',
       }), authSettings.session?.access_token);
+      const notice = container.querySelector('[aria-label="Generation in progress actions"]')?.textContent;
+      if (mode === 'production') expect(notice).toContain('This typically takes 5-20 minutes.');
+      else expect(notice).not.toContain('5-20 minutes');
     } finally {
       act(() => root.unmount());
       container.remove();

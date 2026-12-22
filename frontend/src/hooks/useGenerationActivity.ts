@@ -17,6 +17,7 @@ export interface GenerationActivity {
   imageUrl?: string;
   errorMessage?: string;
   isUnverifiedDraft?: boolean;
+  isPremium?: boolean;
   isValidation?: boolean;
   previewWaitUntil?: number;
 }
@@ -127,6 +128,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
             imageUrl: status.preview_image_url || status.processed_image_url || status.external_image_url || row.imageUrl,
             buildingAgent: status.building_agent ?? row.buildingAgent,
             isUnverifiedDraft: status.is_unverified_draft,
+            isPremium: status.pip_premium ?? row.isPremium,
             isValidation: Boolean(status.validation_source_id),
             errorMessage: status.error_message || undefined };
         }));
@@ -139,6 +141,7 @@ export function useGenerationActivity(owner: string, authToken: string | undefin
           imageUrl: row.preview_image_url || row.processed_image_url || row.external_image_url,
           errorMessage: row.error_message,
           isUnverifiedDraft: row.is_unverified_draft,
+          isPremium: row.pip_premium ?? rows.current.find(saved => saved.id === row.id)?.isPremium,
           isValidation: Boolean(row.validation_source_id),
         }]));
         for (const result of settled) {
