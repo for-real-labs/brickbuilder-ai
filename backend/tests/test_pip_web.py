@@ -1590,3 +1590,24 @@ def test_standard_pip_respects_large_explicit_limits_and_only_admin_test_overrid
     with pytest.raises(HTTPException) as denied:
         asyncio.run(fable.pip_to_bricks(change, ACCOUNT, source))
     assert denied.value.status_code == 403
+
+
+def test_inferred_inventory_reaches_pip_and_records_original_choice(monkeypatch):
+    create, started = start_recorder(monkeypatch)
+    inventory = fable.PartsInventory(name='Castle (31168-1)', source='set',
+                                     parts=[dict(part_id='3001', color_id=4, quantity=12)])
+    sources = [fable.describe(inventory, copies=6)]
+    infer = AsyncMock(return_value=(inventory, sources))
+    save = AsyncMock()
+    monkeypatch.setattr(fable, 'infer_inventory', infer)
+    monkeypatch.setattr(fable, 'save_inventory', save)
+    request = dispatch.PipModelCallRequest(prompt='Use six copies of set 31168')
+    asyncio.run(fable.pip_to_bricks(request, ACCOUNT))
+    assert request.parts_inventory == inventory == save.await_args.args[2]
+    assert create.await_args.kwargs['selected_sources'] == []
+    assert create.await_args.kwargs['pip_sources'] == sources
+    assert started == ['generation']
+    manual = dispatch.PipModelCallRequest(prompt='Use set 12345', parts_inventory=inventory)
+    asyncio.run(fable.pip_to_bricks(manual, ACCOUNT))
+    infer.assert_awaited_once()
+    assert create.await_args.kwargs['selected_sources'] == create.await_args.kwargs['pip_sources']

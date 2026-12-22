@@ -453,8 +453,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (Number.isInteger(payload.maxParts) && payload.maxParts! >= 1 && payload.maxParts! <= 100000) setMaxPartsInput(String(payload.maxParts));
       if (payload.size) setSize(payload.size);
       if (payload.modelQuality) setModelQuality(payload.modelQuality);
-      const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && Boolean(payload.partsInventory));
-      const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !payload.partsInventory;
+      const hasInventory = Boolean(payload.partsInventory || payload.inventoryEntries?.length);
+      const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && hasInventory);
+      const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !hasInventory;
       setGenerationMethod(resume3d ? '3d' : basicDraft && basicBricksEnabled && !startWithAllParts ? 'llm' : DEFAULT_GENERATION_METHOD);
       if (payload.inventoryEntries?.length) {
         selection.update(payload.inventoryEntries);
@@ -591,8 +592,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         threeDModel,
         llmModel,
         maxParts,
-        partsInventory: selection.entries.length === 1 && selection.entries[0].copies === 1 ? partsInventory : undefined,
-        inventoryEntries: selection.entries.length > 1 || selection.entries[0]?.copies > 1 ? selection.entries : undefined,
+        inventoryEntries: selection.entries,
         photos: draftPhotos,
         resumeGeneration: Boolean(pendingGenerateAfterLogin),
         edit: pendingGenerateAfterLogin?.edit,
