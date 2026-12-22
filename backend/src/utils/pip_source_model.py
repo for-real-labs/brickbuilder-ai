@@ -30,7 +30,7 @@ def _flat_modules(text: str) -> dict[int, str]:
     return changes
 
 
-def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = False) -> Build:
+def read_source_build(text: str, max_parts: int | None, *, instruction_upload: bool = False) -> Build:
     """Flatten a normalized MPD into physical placements with inherited colors and transforms."""
     # The example-file reader skips direct RGB colors. An edit must account for every placement.
     if re.search(r"^\s*1\s+0x", text, re.MULTILINE | re.IGNORECASE):
@@ -41,6 +41,8 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
     if not model:
         raise ValueError("The saved model is too large or empty.")
     build = Build()
+    # A tiny nested MPD can expand exponentially. Bound work even for uncapped builds.
+    max_visits = max_parts * 8 if max_parts is not None else MAX_FILE_BYTES // 32
     visited = scopes = 0
     rows = motion_rows(text) if has_routes(text) else {}
     if rows and (any(len(rows[key]) != len(section.lines) for key, section in model.sections.items())
@@ -60,7 +62,7 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
             start = len(build.placements)
             child = None
             visited += 1
-            if visited > max_parts * 8 or len(build.placements) >= max_parts:
+            if visited > max_visits or (max_parts is not None and len(build.placements) >= max_parts):
                 raise ValueError("The saved model is too large for Pip to edit.")
             position = offset + rotation @ position
             matrix = rotation @ np.reshape(matrix, (3, 3))
@@ -98,10 +100,13 @@ def read_source_build(text: str, max_parts: int, *, instruction_upload: bool = F
     return build
 
 
-def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
+def import_source(content: bytes, max_parts: int | None = None) -> tuple[str, str]:
     """Return an editable script plus its routed guide or flat edit geometry."""
     build = read_source_build(normalize_ldraw_upload("model.ldr", content), max_parts)
     lines, geometry = [], []
+    # Share repeated matrix literals if the plain editable script is too large.
+    rotations: dict[str, str] = {}
+    placements = []
     module = "model"
     for placement in build.placements:
         if module != placement.module:
@@ -112,8 +117,16 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
         turn = ", ".join(format(n, ".9g") for n in placement.matrix)
         transform = " ".join(format(n, ".9g") for n in (*placement.position, *placement.matrix))
         geometry.append(f"1 {placement.color} {transform} {placement.part}.dat")
-        lines.append(f"place_ldu({placement.part!r}, {placement.color}, ({xyz}), ({turn}))")
+        prefix = f"place_ldu({placement.part!r}, {placement.color}, ({xyz}), "
+        placements.append((len(lines), prefix, turn))
+        lines.append(f"{prefix}({turn}))")
     script = "\n".join(lines)
+    if len(script.encode()) > MAX_SCRIPT_BYTES:
+        for index, prefix, turn in placements:
+            name = rotations.setdefault(turn, f"orientation{len(rotations)}")
+            lines[index] = f"{prefix}{name})"
+        definitions = [f"{name} = ({turn})" for turn, name in rotations.items()]
+        script = "\n".join([*definitions, *lines])
     if not script or len(script.encode()) > MAX_SCRIPT_BYTES:
         raise ValueError("Pip could not import this model within its build limits.")
     return script, build.guide.text if build.guide else "\n".join(geometry)
@@ -121,10 +134,10 @@ def import_source(content: bytes, max_parts: int) -> tuple[str, str]:
 
 def flat_view(text: str) -> str:
     """Existing image and edit-comparison consumers read physical world-space rows."""
-    from pip_agent.kit import MAX_PLACEMENTS, PANEL_HEADER
+    from pip_agent.kit import PANEL_HEADER
     if not has_routes(text) and not text.startswith(PANEL_HEADER):
         return text
-    build = read_source_build(text, MAX_PLACEMENTS)
+    build = read_source_build(text, None)
     return "\n".join(
         "1 {} {} {}.dat".format(p.color, " ".join(format(v, ".12g") for v in (*p.position, *p.matrix)), p.part)
         for p in build.placements

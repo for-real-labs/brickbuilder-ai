@@ -265,7 +265,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
     async def generate_lego_model(
         prompt: Prompt, detail_level: Detail = 40, model: Model = Model(DEFAULT_MODEL),
         photos: Annotated[list[ChatFile], Field(max_length=MAX_REFERENCE_PHOTOS)] = [],
-        reference_images: Photos | None = None, max_parts: Annotated[int, Field(ge=1, le=5000)] | None = None,
+        reference_images: Photos | None = None, max_parts: Annotated[int, Field(ge=1, le=100_000)] | None = None,
         use_examples: bool = True,
         part_requirements: PartRequirements | None = None,
     ) -> CallToolResult:

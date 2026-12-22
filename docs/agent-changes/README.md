@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-22 | Pip agent | [Standard builds and edits](2026-12-22-pip-agent-standard-edits.md) |
 | 2026-12-22 | Pip agent | [Admin-only Premium generation](2026-12-22-pip-agent-premium.md) |
 | 2026-12-22 | Pip agent | [Admin access to GPT-6.3 Astra and Claude Opus 5.6](2026-12-22-pip-agent-admin-models.md) |
 | 2026-12-20 | Pip agent | [Guide validation with a note or reference photos](2026-12-20-pip-agent-validation-guidance.md) |

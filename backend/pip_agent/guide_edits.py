@@ -7,7 +7,7 @@ from math import dist
 import numpy as np
 
 from .authored_guide import APPROACH, FINAL, AuthoredGuide
-from .kit import IDENTITY, MAX_PLACEMENTS
+from .kit import IDENTITY
 
 MAX_CHANGED_PARTS = 24
 MAX_REPLACEMENT_DISTANCE = 100  # five studs, for changes within an existing assembly
@@ -131,7 +131,7 @@ def revised_guide(guide, placements):
     from src.utils.pip_source_model import read_source_build
 
     try:
-        candidate = read_source_build("\n".join(text) + "\n", MAX_PLACEMENTS).guide
+        candidate = read_source_build("\n".join(text) + "\n", None).guide
     except ValueError:
         return None
     if candidate is None:

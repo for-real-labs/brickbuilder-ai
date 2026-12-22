@@ -6,7 +6,6 @@ from time import monotonic
 
 from .catalog import PartFinder
 from .checks import ModelChecker
-from .kit import MAX_PLACEMENTS
 from .palette import Palette
 from .shape import ShapeLibrary
 from .detail_bonding import rebonded_courses
@@ -54,7 +53,7 @@ class DraftRepair:
             return None
         original = build
         count = len(original.placements)
-        maximum = min(MAX_PLACEMENTS, count + min(48, max(4, count // 8)))
+        maximum = count + min(48, max(4, count // 8))
         deadline = monotonic() + _MAX_SECONDS
         tried_columns = set()
         checks = 0

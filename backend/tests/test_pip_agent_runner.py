@@ -166,3 +166,29 @@ def test_a_build_past_its_time_limit_stops_and_keeps_its_last_clean_revision(tmp
                          client=client, workbench=bench)
     assert result.reason == "time limit reached" and result.steps == 1
     assert result.status == "draft" and result.published["parts"] > 4
+
+
+@pytest.mark.parametrize("premium", [False, True])
+def test_pip_web_runs_more_than_six_thousand_placements(tmp_path, premium):
+    world = World(tmp_path / "world")
+    settings = {**world.settings(), "pip_recovery": True, "premium": premium,
+                "software_rendering": True, "max_parts": None}
+    bench = Workbench.open(settings)
+    assert bench.renderer._max_triangles == 16_000_000
+    result = bench.runner.run("for i in range(6001):\n    place('3005', 4, i % 100, 0, i // 100)")
+    assert result.build is not None, result
+    assert len(result.build.placements) == 6001
+
+
+def test_large_import_reuses_rotations_and_preserves_all_placements(tmp_path):
+    from src.utils.pip_source_model import import_source
+
+    world = World(tmp_path / "world")
+    bench = Workbench.open({**world.settings(), "pip_recovery": True, "max_parts": None})
+    data = "\n".join(f"1 4 {i % 100 * 20} 0 {i // 100 * 20} 1 0 0 0 1 0 0 0 1 3005.dat" for i in range(6720))
+    script, geometry = import_source(data.encode())
+    assert script.startswith("orientation0 = ")
+    assert len(geometry.splitlines()) == 6720
+    build = bench.runner.run(script).build
+    assert len(build.placements) == 6720
+    assert build.placements[-1].position == (380, 0, 1340)

@@ -19,7 +19,7 @@ from .detail_support import support_hints
 from .draft_repair import DraftRepair
 from .edit_review import placement_counts, placements
 from .gravity import check_publication
-from .kit import MAX_PLACEMENTS, Build, Placement, to_ldraw
+from .kit import Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
 from .palette import Palette
@@ -344,7 +344,7 @@ class Toolbox:
             source = self._session.path("source-instructions.mpd")
             if self._source_guide is None and source.is_file():
                 from src.utils.pip_source_model import read_source_build
-                self._source_guide = read_source_build(source.read_text(encoding="utf-8"), MAX_PLACEMENTS).guide
+                self._source_guide = read_source_build(source.read_text(encoding="utf-8"), None).guide
             if self._source_guide is not None:
                 build.guide = self._source_guide
         report = self._checker.check(build)

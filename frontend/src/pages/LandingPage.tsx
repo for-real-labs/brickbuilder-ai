@@ -172,19 +172,18 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
+  const [premiumOwner, setPremiumOwner] = useState<string>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
   const settingsOwner = session?.user.id ?? (localDevelopment ? 'local' : undefined);
   const accessToken = session?.access_token;
   const choices = agentChoices && agentChoices.account === settingsOwner ? agentChoices : undefined;
   const buildingAgent = DEFAULT_BUILDING_AGENT;
-  const agentModels = choices?.models[buildingAgent] ?? [];
+  const offeredModels = choices?.models[buildingAgent] ?? [];
+  const offersPremium = offeredModels.includes('claude-opus-5-6-premium');
+  const agentModels: AgentModel[] = offeredModels.filter(model => model !== 'claude-opus-5-6-premium');
   const selectedModel = modelChoice && modelChoice.account === settingsOwner && modelChoice.agent === buildingAgent
     && agentModels.includes(modelChoice.model) ? modelChoice.model : undefined;
-  const agentModel = selectedModel ?? agentModels[0];
-  const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const offersExamples = choices?.examples.includes(buildingAgent) || (localDevelopment && buildingAgent === DEFAULT_BUILDING_AGENT);
-  const premium = agentModel === 'claude-opus-5-6-premium';
-  const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
   useEffect(() => {
     if (!settingsOwner || (!localDevelopment && !accessToken)) return;
     const controller = new AbortController();
@@ -319,6 +318,17 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [linkedModelId] = useState(requestedModelId);
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
   const generation = landingModel.model?.generation;
+  // A completed build always opens in Standard. Only a deliberate test selection changes its model.
+  const premium = !generation && offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
+  const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
+  const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
+  const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
+  useEffect(() => {
+    if (generation) {
+      setPremiumOwner(undefined);
+      setModelChoice(undefined);
+    }
+  }, [generation?.generation_id]);
   const viewerSelection = `${session?.user.id || 'guest'}:${generation?.generation_id || ''}`;
   const activeViewer = useRef(viewerSelection);
   activeViewer.current = viewerSelection;
@@ -699,7 +709,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           maxParts,
           model: llmModel,
           buildingAgent,
-          agentModel: localDevelopment ? selectedModel : agentModel,
+          agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
@@ -828,6 +838,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
           model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
+          agentModel: selectedModel,
         })
         : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
       const id = response.generation_id;
@@ -1383,7 +1394,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                   <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
-                      max={displayedMethod === 'pip' && !premium ? 5000 : 100000} step="1"
+                      max={100000} step="1"
                       placeholder="No limit"
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
@@ -1391,12 +1402,32 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       className="mt-1 min-h-11 w-full min-w-28 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
                   </label>
                 </div>
-                {displayedMethod === "pip" && agentModels.length > 1 && (
+                {displayedMethod === "pip" && offersPremium && (
+                  generation ? <p className="mt-3 text-sm font-medium text-slate-700">Standard edit · 20 credits</p> :
+                  <div role="group" aria-label="Generation quality" className="mt-3 flex gap-2">
+                    {(['Standard', 'Premium'] as const).map(tier => {
+                      const active = premium === (tier === 'Premium');
+                      return (
+                        <button key={tier} type="button" aria-pressed={active} disabled={loading || modelBusy || buddyChat.routing}
+                          onClick={() => {
+                            setModelChoice(undefined);
+                            setPremiumOwner(tier === 'Premium' ? settingsOwner : undefined);
+                            posthog.capture('landing_pip_quality_selected', { quality: tier });
+                          }}
+                          className={`min-h-11 flex-1 rounded-xl border px-2 py-2 text-sm font-medium ${active
+                            ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-200 text-slate-700'}`}>
+                          {tier}<span className="block text-xs">{tier === 'Premium' ? 'Opus 5.6 · 200 credits' : '20 credits'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {displayedMethod === "pip" && !premium && agentModels.length > 1 && (
                   <div className="mt-3 w-full text-sm font-medium text-slate-700 sm:max-w-72">
                       <>
                         <label htmlFor="landing-agent-model" className="mt-3 block">{BUILDING_AGENT_LABELS[buildingAgent]} model</label>
                         <select id="landing-agent-model" value={agentModel}
-                          disabled={displayedMethod !== 'pip' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
+                          disabled={loading || modelBusy || buddyChat.routing}
                           className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:opacity-50"
                           onChange={event => {
                             const model = isAgentModel(event.target.value) ? event.target.value : agentModels[0];
@@ -1410,11 +1441,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 )}
                 {displayedMethod === "pip" && premium && (
                   <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
-                    <strong>Premium · 200 credits</strong><br />
                     Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.
                   </p>
                 )}
-                {displayedMethod === "pip" && !premium && (localDevelopment || agentModels.length > 1) && offersExamples && (
+                {displayedMethod === "pip" && !generation && !premium && (localDevelopment || agentModels.length > 1) && offersExamples && (
                   <label htmlFor="landing-agent-examples" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-agent-examples" type="checkbox" checked={useExamples}
                       disabled={displayedMethod !== 'pip' || Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing}
