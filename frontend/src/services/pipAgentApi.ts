@@ -1,5 +1,5 @@
 import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
-import type { PartsInventory } from './partsInventoryApi';
+import type { InventorySource, PartsInventory } from './partsInventoryApi';
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
 import { DEFAULT_LLM_MODEL, validateMaxParts, type LlmToBricksResponse } from './llmToBricksApi';
 import { getInstructionKey } from '../utils/instructionLinks';
@@ -38,6 +38,7 @@ export const DEFAULT_PIP_OPTIONS: PipBuilderOptions = {
 
 export interface PipBuildRequest extends PipBuilderOptions {
   partsInventory?: PartsInventory;
+  inventorySources?: InventorySource[];
   sourceGenerationId?: string;
   prompt?: string;
   imageBase64?: string;
@@ -140,6 +141,7 @@ export class PipAgentApiService {
       method: 'POST', headers,
       body: JSON.stringify({
         source_generation_id: request.sourceGenerationId,
+        inventory_sources: request.inventorySources,
         parts_inventory: inventory ? { name: inventory.name, source: inventory.source, parts: inventory.parts } : undefined,
         saved_parts_list_id: request.savedPartsListId ?? inventory?.savedListId,
         prompt: request.prompt?.trim() || undefined,

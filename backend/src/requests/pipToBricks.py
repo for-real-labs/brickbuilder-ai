@@ -54,6 +54,7 @@ from ..utils.pip_source_model import flat_view, import_source
 from ..utils.agent_artifacts import INSTRUCTIONS_FILE
 from ..utils.parts_catalog import PartsUnavailable, flat_model_inventory
 from ..utils.parts_inventory import PartsInventory
+from ..utils.inventory_routing import InventorySource, describe, infer_inventory
 from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
 from ..utils.reference_photos import prepare_reference_photos
 from ..utils.saved_parts_inventory import load_inventory_snapshot, load_owned_parts_list, save_inventory
@@ -680,6 +681,9 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
             design = await _source_design(source, auth_info)
         else:
             design = await _import_geometry(source, auth_info)
+    selected = request.selected_sources()
+    explicit_list = request.saved_parts_list_id
+    used = selected
     snapshot = None
     if request.saved_parts_list_id:
         snapshot = await load_owned_parts_list(generation_storage, request.saved_parts_list_id, auth_info)
@@ -691,6 +695,13 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         request.parts_inventory = snapshot.inventory
         if snapshot.saved_list and not validate:
             request.saved_parts_list_id = snapshot.saved_list.id
+        used = [describe(snapshot.inventory, snapshot.saved_list.id if snapshot.saved_list else None)]
+        if explicit_list:
+            selected = used
+        elif source.get('pip_inventory_sources') and not snapshot.saved_list:
+            used = [InventorySource.model_validate(item) for item in source['pip_inventory_sources']]
+    elif not source and not request.parts_inventory:
+        request.parts_inventory, used = await infer_inventory(generation_storage, request.prompt, auth_info)
     variant = variant.using(chosen_model)
     if variant.premium:
         if source or personal:
@@ -721,6 +732,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
             max_parts=request.max_parts, input_type=(source or {}).get("input_type") or ("image" if references else "text"),
             input_format=(source or {}).get("input_format"),
             entry_page=request.entry_page, edit_generation_id=request.generation_id, personal_billing=personal,
+            selected_sources=selected, pip_sources=used,
             **({"pip_premium": True} if variant.premium else {}),
             **({"validation_source_id": source["id"], "generation_id": validation_id,
                 "admin_validation": repeat_validation} if validate else {}))

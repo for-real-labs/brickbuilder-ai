@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 from supabase import Client
 from fastapi import HTTPException
 from .database import execute_query
+from .inventory_routing import InventorySource, design_fields
 from .local_db import LocalSupabaseClient
 from .buyer_orders import buyer_order_rows
 from .prompt_parts_limit import saved_parts_limit, tighter_parts_limit
@@ -131,6 +132,8 @@ class GenerationStorage:
         local_recolor: bool = False,
         admin_validation: bool = False,
         pip_premium: bool = False,
+        selected_sources: list[InventorySource] | None = None,
+        pip_sources: list[InventorySource] | None = None,
     ) -> str:
         """
         Create a new generation record and return the generation ID
@@ -173,6 +176,8 @@ class GenerationStorage:
                 "billing_policy_version": 2,
                 "billing_livemode": os.getenv("API_MODE", "local") == "production"
             }
+            if selected_sources is not None:
+                generation_data.update(design_fields(selected_sources, pip_sources))
             if pip_premium:
                 generation_data["pip_premium"] = True
             if local_recolor:

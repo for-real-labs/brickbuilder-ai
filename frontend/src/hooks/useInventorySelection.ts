@@ -1,8 +1,18 @@
 import { useState } from 'react';
 import { mergeParts } from '../services/savedPartsLists';
-import type { PartsInventory } from '../services/partsInventoryApi';
+import type { InventorySource, PartsInventory } from '../services/partsInventoryApi';
 
 export type InventoryEntry = { inventory: PartsInventory; copies: number };
+
+export function inventorySources(entries: InventoryEntry[]): InventorySource[] {
+  return entries.map(({ inventory, copies }) => ({
+    kind: inventory.savedListId ? 'saved_list' : inventory.source,
+    name: inventory.name,
+    copies,
+    list_id: inventory.savedListId,
+    set_num: inventory.source === 'set' ? inventory.name.match(/\(([\w-]+)\)$/)?.[1] : undefined,
+  }));
+}
 
 export function combineInventories(entries: InventoryEntry[]): PartsInventory | null {
   if (!entries.length) return null;

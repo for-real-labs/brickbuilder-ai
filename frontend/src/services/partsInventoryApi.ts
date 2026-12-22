@@ -3,6 +3,13 @@ import { BUILDER_API_BASE_URL } from './pipAgentApi';
 
 export interface InventoryPart { part_id: string; color_id: number; quantity: number }
 export interface PartsInventory { name: string; source: 'upload' | 'set' | 'order'; parts: InventoryPart[]; savedListId?: string }
+export interface InventorySource {
+  kind: PartsInventory['source'] | 'saved_list';
+  name: string;
+  copies: number;
+  set_num?: string;
+  list_id?: string;
+}
 export interface InventoryResult {
   inventory: PartsInventory;
   unavailable: InventoryPart[];
