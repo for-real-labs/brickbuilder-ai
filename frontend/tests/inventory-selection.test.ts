@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { combineInventories } from '../src/hooks/useInventorySelection';
+import { combineInventories, inventorySources } from '../src/hooks/useInventorySelection';
 
 const brick = { part_id: '3001', color_id: 4, quantity: 2 };
 const set = { name: 'Castle', source: 'set' as const, parts: [brick] };
@@ -18,4 +18,12 @@ it('combines copies, sets and lists by part and color without changing the sourc
 
 it('rejects totals beyond the generation limit', () => {
   expect(() => combineInventories([{ inventory: set, copies: 50001 }])).toThrow(/100,000/);
+});
+
+it('preserves the original selection even when the inventory is merged', () => {
+  const entries = [{ inventory: { ...set, name: 'Castle (31168-1)' }, copies: 6 }, { inventory: list, copies: 1 }];
+  expect(inventorySources(entries)).toEqual([
+    { kind: 'set', name: 'Castle (31168-1)', copies: 6, set_num: '31168-1' },
+    { kind: 'saved_list', name: 'Extras', copies: 1, list_id: 'saved' },
+  ]);
 });

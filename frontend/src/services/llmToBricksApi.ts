@@ -1,5 +1,5 @@
 import { referencePhotoPayload, type ReferencePhoto } from '../utils/referencePhotos';
-import type { PartsInventory } from './partsInventoryApi';
+import type { InventorySource, PartsInventory } from './partsInventoryApi';
 import { apiFetch, authenticatedApiFetch } from './apiFetch';
 export type LlmProvider = 'anthropic' | 'openai';
 
@@ -34,6 +34,7 @@ export function getLlmModelOption(id: string): LlmModelOption | undefined {
 
 export interface LlmToBricksRequest {
   partsInventory?: PartsInventory;
+  inventorySources?: InventorySource[];
   sourceGenerationId?: string;
   prompt?: string;
   imageBase64?: string;
@@ -123,6 +124,7 @@ export class LlmToBricksApiService {
     validateMaxParts(request.maxParts);
     return {
       generation_id: request.sourceGenerationId,
+      inventory_sources: request.inventorySources,
       parts_inventory: request.partsInventory,
       prompt: prompt || undefined,
       image_base64: request.imageBase64,

@@ -17,6 +17,7 @@ from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS
 from ..utils.parts_limit import enforce_parts_limit
 from ..utils.prompt_parts_limit import prompt_parts_limit, saved_parts_limit, tighter_parts_limit, PARTS_BUDGET_GUIDANCE
 from ..utils.parts_inventory import PartsInventory
+from ..utils.inventory_routing import InventorySource, describe
 from ..utils.basic_parts_inventory import basic_inventory, validate_inventory_model
 from ..utils.saved_parts_inventory import load_inventory, save_inventory
 from ..utils.provider_keys import resolve as resolve_provider_key, personal_billing_task
@@ -113,11 +114,18 @@ class LlmToBricksRequest(ReferencePhotoRequest):
     )  # Input revision ID; the legacy request name remains accepted.
     _source_voxels: Optional[str] = PrivateAttr(default=None)
     _source_ldr: Optional[str] = PrivateAttr(default=None)
+    inventory_sources: list[InventorySource] = Field(default_factory=list, max_length=500)
     parts_inventory: PartsInventory | None = None
+
     prompt: Optional[str] = None
     max_parts: int | None = Field(default=None, strict=True, ge=1, le=100_000)
     detail_level: float = 40.0
     model: str = DEFAULT_MODEL
+
+    def selected_sources(self):
+        if not self.parts_inventory:
+            return []
+        return self.inventory_sources or [describe(self.parts_inventory)]
 
     @field_validator("parts_inventory")
     @classmethod
@@ -944,6 +952,7 @@ async def llm_to_bricks(
             input_type="image" if request.image_inputs else "text",
             model_3d=request.model,
             edit_generation_id=request.generation_id,
+            selected_sources=request.selected_sources(),
         )
         await save_inventory(generation_storage, generation_id, request.parts_inventory)
         task = start_generation_task(generation_id,
@@ -1009,6 +1018,7 @@ async def llm_to_bricks_stream(
         input_type="image" if request.image_inputs else "text",
         model_3d=request.model,
         edit_generation_id=request.generation_id,
+        selected_sources=request.selected_sources(),
     )
 
     await save_inventory(generation_storage, generation_id, request.parts_inventory)

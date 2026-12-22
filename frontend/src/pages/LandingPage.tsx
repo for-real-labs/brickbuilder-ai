@@ -1,4 +1,4 @@
-import { useInventorySelection } from '../hooks/useInventorySelection';
+import { inventorySources, useInventorySelection, type InventoryEntry } from '../hooks/useInventorySelection';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
 import { BasicInventorySummary } from '../components/BasicInventorySummary';
@@ -444,6 +444,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         llmModel?: string;
         maxParts?: number;
         partsInventory?: PartsInventory;
+        inventoryEntries?: InventoryEntry[];
         resumeGeneration?: boolean;
         edit?: boolean;
         photos?: { name: string; type: string; base64: string }[];
@@ -453,10 +454,13 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (Number.isInteger(payload.maxParts) && payload.maxParts! >= 1 && payload.maxParts! <= 100000) setMaxPartsInput(String(payload.maxParts));
       if (payload.size) setSize(payload.size);
       if (payload.modelQuality) setModelQuality(payload.modelQuality);
-      const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && Boolean(payload.partsInventory));
-      const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !payload.partsInventory;
+      const hasInventory = Boolean(payload.partsInventory || payload.inventoryEntries?.length);
+      const basicDraft = payload.generationMethod === 'llm' || (payload.generationMethod === '3d' && hasInventory);
+      const resume3d = payload.resumeGeneration && payload.generationMethod === '3d' && !hasInventory;
       setGenerationMethod(resume3d ? '3d' : basicDraft && basicBricksEnabled && !startWithAllParts ? 'llm' : DEFAULT_GENERATION_METHOD);
-      if (payload.partsInventory?.parts?.length && typeof payload.partsInventory.name === 'string') {
+      if (payload.inventoryEntries?.length) {
+        selection.update(payload.inventoryEntries);
+      } else if (payload.partsInventory?.parts?.length && typeof payload.partsInventory.name === 'string') {
         selection.update([{ inventory: payload.partsInventory, copies: 1 }]);
       }
       if (payload.resumeGeneration) {
@@ -589,7 +593,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         threeDModel,
         llmModel,
         maxParts,
-        partsInventory,
+        inventoryEntries: selection.entries,
         photos: draftPhotos,
         resumeGeneration: Boolean(pendingGenerateAfterLogin),
         edit: pendingGenerateAfterLogin?.edit,
@@ -708,6 +712,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (generationMethod === 'pip') {
         postResponse = await PipAgentApiService.generate({
           ...DEFAULT_PIP_OPTIONS,
+          inventorySources: inventorySources(selection.entries),
           partsInventory: partsInventory ?? undefined,
           maxParts,
           model: llmModel,
@@ -722,6 +727,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       } else if (generationMethod === 'llm') {
         postResponse = await LlmToBricksApiService.generate(
           {
+            inventorySources: inventorySources(selection.entries),
             partsInventory: partsInventory ? basicInventory.result?.inventory ?? undefined : undefined,
             prompt: requestedPrompt.trim() || undefined,
             ...buildPhotoOptions(referencePhotos),
