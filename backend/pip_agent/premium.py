@@ -7,6 +7,7 @@ from .examples.premium_library import REFERENCES, PremiumFinder, reference
 from .examples.selection import record_examples
 from .examples.vocabulary import aircraft_query, words
 from .recipes import recipe_code
+from .reference_geometry import load_examples, load_models
 
 BRIDGE_IMAGES = (
     ("sf-skyline.png", "San Francisco 21043, tower openings"),
@@ -72,7 +73,7 @@ def suggested_helpers(request, settings):
     return []
 
 
-def add_references(session, query, content, on_event, save_reference, limit, cache):
+def add_references(session, query, content, on_event, save_reference, limit, cache, *, bench=None, models=()):
     settings = session.meta["settings"]
     session.meta["system"] += GUIDANCE
     golden_gate = re.search(r"\bgolden[ -]gate(?:[ -]bridge)?\b", query, re.I)
@@ -81,6 +82,9 @@ def add_references(session, query, content, on_event, save_reference, limit, cac
         session.meta["system"] += AIRCRAFT_GUIDANCE
         if "seaplane" in words(aircraft_query(query)):
             session.meta["system"] += FLOAT_GUIDANCE
+    if models:
+        load_models(session, bench.library, models)
+        return
     if golden_gate and limit is None and not settings.get("inventory_csv"):
         examples = [load(e.id, REFERENCES) for e in entries(REFERENCES)
                     if e.set in {"10214-1", "21032-1", "21043-1"}]
@@ -99,5 +103,7 @@ def add_references(session, query, content, on_event, save_reference, limit, cac
         examples = found.examples
         settings["example_search"] = found.record()
     if examples:
-        session.meta["system"] += "\n\n" + prompt_section(examples)
+        scripts = load_examples(session, bench, examples) if bench else examples
+        if scripts:
+            session.meta["system"] += "\n\n" + prompt_section(scripts, open_palette=settings.get("open_palette"))
     record_examples(session, on_event, presented=(reference(ex) for ex in examples))

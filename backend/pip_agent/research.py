@@ -14,6 +14,7 @@ from .examples.selection import record_examples
 from .provider import BudgetExhausted, ProviderError, estimate_tokens
 from .recipes import CATALOG, script_with_recipes
 from .recipes.memory import application, matching_recipes
+from .reference_geometry import neighborhood
 from .shape import default_cache_dir
 from .tools import ToolError, ToolOutput, _schema
 
@@ -21,9 +22,9 @@ WORKFLOW = """# How you work
 
 Each round is a fresh view of the brief, current script, pictures, latest result and your notes. Use one construction action per round. Independent research tools can share a round, once each. Keep dimensions, reference IDs and decisions in notes.
 
-For a detailed model, start with find_refs for two to four distinct construction problems. Use extract_ref to inspect just the most useful techniques or example sections. You can search again at any point while building, especially when a joint or visible detail needs improvement. Use look_up for measured part facts. For simple builds or a supplied complete blueprint, proceed directly to construction.
+Study supplied construction models first. Use find_refs for distinct problems the references leave open. Use extract_ref to inspect just the most useful techniques or example sections. You can search again at any point while building, especially when a joint or visible detail needs improvement. Use look_up for measured part facts. For simple builds or a supplied complete blueprint, proceed directly to construction.
 
-For detailed models call plan_sections before construction. Decide scale, silhouette and mounting order. Choose two to six coherent groups. Pair mirrored features and group parts that need each other for support. Keep each stage self-supporting and leave exposed connections for the next one. Use test_component when a tricky connection merits a separate trial.
+For detailed models call plan_sections before construction. Write a detailed construction blueprint. Specify dimensions in studs and plates, silhouette, colors, visual landmarks, joint coordinates, part choices and the reference techniques you will adapt. Choose two to six coherent groups. Pair mirrored features and group parts that need each other for support. Keep each stage self-supporting and leave exposed connections for the next one. Use test_component when a tricky connection merits a separate trial.
 
 Use assemble for one planned section at a time. Supply only the additional Python kit code, with a module name and reusable functions. The entire assembly is checked and rendered in place. Use patch to fix the current section or assemble to replace it. Record actual exposed studs and connection geometry in notes. Research is available throughout. Reserve time to inspect the completed model against the brief, refine visible weaknesses with patch, then finish.
 
@@ -83,7 +84,7 @@ RESEARCH_TOOLS = [
     ),
     _tool(
         "extract_ref",
-        "Inspect up to three returned IDs. See a section or set script, or activate a reusable recipe with mounting instructions and any worked examples.",
+        "Inspect up to three returned IDs or regions of loaded models (R1:placement number). See a section or set script, or activate a reusable recipe with mounting instructions and any worked examples.",
         {"ids": _strings(3)},
     ),
     _tool(
@@ -199,12 +200,16 @@ class Research:
 
     def _extract(self, ids):
         allowed = {i for search in self.state["searches"] for item in search["results"] for i in item["ids"]}
-        if not set(ids) <= allowed:
+        regions = [i for i in ids if re.fullmatch(r"R[0-9]+:[0-9]+", i)]
+        if not set(ids) <= allowed.union(regions):
             raise ToolError("Use exact IDs from find_refs.")
-        lines, images, examples = [], [], []
+        lines = [neighborhood(self.session, i) for i in regions]
+        images, examples = [], []
         active = self.session.meta.setdefault("active_recipes", [])
         remaining = PROMPT_BUDGET
         for identity in ids:
+            if identity in regions:
+                continue
             if identity in CATALOG:
                 recipe = CATALOG[identity]
                 for name in (identity, recipe.include):
@@ -230,7 +235,7 @@ class Research:
             examples.append(example)
         if examples:
             record_examples(self.session, self.emit, presented=[reference(ex) for ex in examples])
-            lines.append(prompt_section(examples))
+            lines.append(prompt_section(examples, open_palette=self.settings.get("open_palette")))
         if any(i in CATALOG for i in ids):
             self.emit("recipe_suggestions", {"suggested": list(active)})
         return ToolOutput("\n".join(lines), images)

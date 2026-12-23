@@ -1629,3 +1629,28 @@ def test_section_progress_reports_numbers_without_internal_notes(monkeypatch):
     asyncio.run(fable._build("build", request, AGENT, PIP_CONFIGS[AGENT], None, None, "k", on_progress=progress))
     shown = [call.args[0] for call in progress.await_args_list]
     assert shown[1:] == ["Planning the build sections", "Building section 1 of 2", "Building section 2 of 2"]
+
+
+@pytest.mark.parametrize("open_parts", [True, False])
+def test_only_open_premium_saves_the_part_policy_for_subsequent_sol_edits(monkeypatch, open_parts):
+    storage, publish = web_storage(monkeypatch)
+    monkeypatch.setenv("PIP_PREMIUM_OPEN_PALETTE", str(int(open_parts)))
+    geometry = "1 4 40 -24 20 1 0 0 0 1 0 0 0 1 3001.dat"
+    run = Mock(return_value=fable.Built(geometry, CABIN, None))
+    monkeypatch.setattr(fable, "_run", run)
+    request = dispatch.PipModelCallRequest(prompt="A cabin", building_agent=PIP_AGENT)
+    source = {"id": "build", "status": "completed", "model_used_3d": PIP_AGENT,
+              "user_id": "builder", "user_type": "authenticated", "ldr_url": "build.ldr"}
+    design = None
+    for variant in [PIP_CONFIGS[PIP_AGENT].using(PREMIUM), PIP_CONFIGS[PIP_AGENT]]:
+        error = asyncio.run(fable._build("build", request, PIP_AGENT, variant, design, None, "k",
+                                         on_progress=AsyncMock()))
+        assert error is None
+        saved = publish.await_args.kwargs["file"]
+        assert bool(json.loads(saved).get("retain_source_parts")) == open_parts
+        storage.client.storage.from_("generation-output").download.return_value = saved
+        storage.download_file_from_storage = AsyncMock(return_value=geometry.encode())
+        design = asyncio.run(fable._source_design(source, ACCOUNT))
+        assert design.retain_source_parts == open_parts
+    assert run.call_args.args[1].model == "gpt-6.2-sol"
+    assert bool(run.call_args.kwargs.get("retain_source_parts")) == open_parts

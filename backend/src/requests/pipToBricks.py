@@ -24,6 +24,7 @@ from pip_agent.app import Options, start_build
 from pip_agent.authored_guide import has_routes
 from pip_agent.examples.vehicle_parts import pack_vehicle_parts
 from pip_agent.ldraw import default_library_dir
+from pip_agent.palette import premium_open_palette
 from pip_agent.provider import ProviderError
 from pip_agent.render import find_leocad
 from pip_agent.pip_routing import ROUTES, SOL
@@ -150,6 +151,7 @@ class Design:
     validation_guidance: str = ""
     preserved_sections: frozenset[str] = frozenset()
     instruction_source: str | None = None
+    retain_source_parts: bool = False
 
 
 @dataclass(frozen=True)
@@ -232,7 +234,8 @@ async def _pip_snapshot_design(source: dict, auth_info: dict) -> Design:
             return await _import_geometry(source, auth_info)
         geometry = await generation_storage.download_file_from_storage(source["ldr_url"])
         script, geometry = await _editable_export(script, geometry)
-        return Design(script, (), source_ldraw=geometry, name=source.get("name") or "")
+        return Design(script, (), source_ldraw=geometry, name=source.get("name") or "",
+                      retain_source_parts=saved.get("retain_source_parts") is True)
     return await _import_geometry(source, auth_info)
 
 
@@ -281,7 +284,8 @@ async def _source_design(source: dict, auth_info: dict) -> Design:
             content = await generation_storage.download_file_from_storage(source["ldr_url"])
             script, geometry = await _editable_export(script, content)
         return Design(script, tuple(requests[-8:]), model if isinstance(model, str) else None,
-                      evidence[:800] if isinstance(evidence, str) else "", geometry, source.get("name") or "")
+                      evidence[:800] if isinstance(evidence, str) else "", geometry, source.get("name") or "",
+                      retain_source_parts=saved.get("retain_source_parts") is True)
     except (OSError, ValueError, KeyError, TypeError, StorageApiError, httpx.HTTPError):
         raise HTTPException(409, "The saved Pip design is unavailable.") from None
 
@@ -303,7 +307,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
-         instruction_source: str | None = None, validation_guidance: str = "") -> Built:
+         instruction_source: str | None = None, validation_guidance: str = "",
+         retain_source_parts: bool = False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -332,7 +337,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
         verify_edit = bool(script and pip_run and not validation)
         options = Options(inventory_csv=inventory_csv, model=variant.provider_model, method=variant.method,
-                          effort=variant.effort, premium=variant.premium,
+                          effort=variant.effort, premium=variant.premium, retain_source_parts=retain_source_parts,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           recipe_query=prompt if validation else None, validation_sections=validation_sections,
@@ -488,6 +493,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"retain_source_parts": True} if design and design.retain_source_parts else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
                         "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))
@@ -512,6 +518,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         # Record provenance. Each subsequent request chooses its own model.
         saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
+        keep_parts = (variant.premium and premium_open_palette()) or (design and design.retain_source_parts)
+        if request.parts_inventory is None and keep_parts:
+            saved["retain_source_parts"] = True
         if built.vehicle_edit:
             saved["vehicle_edit"] = built.vehicle_edit
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),

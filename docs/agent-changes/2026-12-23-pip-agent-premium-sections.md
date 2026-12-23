@@ -12,7 +12,11 @@ Each `assemble` call adds one section to the last accepted script. Pip checks an
 
 Pip also processes independent research requested alongside a plan, assembly or patch. It requires relevant subject words before recommending a specialist recipe based on broad synonyms. The shared plant helper now aligns the stud of part 32607 on sprouts, seedlings and bamboo.
 
-Plans with more than three sections get two additional builder turns per extra section for assembly and repair. The maximum is 22 turns for six sections. The final visual review waits until the plan is complete. An unfinished plan cannot publish a passing base as a draft.
+Plans with more than three sections get two additional builder turns per extra section for assembly and repair. A six-section plan allows 22 construction turns. The visual review waits for the last mount. If that mount uses the last turn, Pip still gets a delivery decision and, when the reviewer requests it, one patch. An unfinished plan cannot publish a passing base as a draft.
+
+Premium now loads reference geometry during planning. For indexed examples, Pip reads literal placements and renders two views of each model. Examples requiring unsupported code stay available as text. The decoder never executes example scripts. A local caller can supply complete LDraw models through `construction_references` instead of automatic selection. This requires a plan. Customer photos stay separate from the construction references. Session-local model IDs let Opus name a focus placement for each section, then inspect a different region with `extract_ref`. During assembly the active area shows up to 48 nearby placements with their rotations. The visual reviewer sees the customer brief and the actual model.
+
+Premium now accepts installed LDraw parts and colors, subject to the existing placement, joint and assembly checks. Set `PIP_PREMIUM_OPEN_PALETTE=0` to restore the supplier restriction for new Premium builds. An explicit inventory always takes priority. Store the palette policy in the saved design so later Standard edits can replay the original helpers and keep the existing off-catalog quantities. Supplier pricing and ordering still use the actual supplier catalog.
 
 ## Why
 
@@ -20,7 +24,7 @@ A full owl revision failed when its head came loose. Replaying its body and both
 
 ## What stayed the same
 
-The existing Premium option keeps its id, model, effort, checks, example library and credit price. This adds construction tools to the same agent. Direct builds and plans of up to three sections retain 16 turns. Standard generation and edits keep their existing routes and can also use the corrected leaf placement. No study assets ship here.
+The existing Premium option keeps its id, model, effort, checks, example library and credit price. This adds construction tools to the same agent. Direct builds and plans of up to three sections retain 16 construction turns. Standard generation and edits keep their existing routes and can also use the corrected leaf placement. No study assets ship here.
 
 ## Results
 
@@ -38,11 +42,14 @@ In a separate continuation of the library run, I replayed the previous wing repa
 
 The initial loop also dropped research requested after a construction call. In a wider owl trial a lookup requested alongside the plan would have flagged an unavailable eye plate seven turns before it failed a build. Replaying nine missed lookups from the three trials kept only 52 of 101 requested part records under the 9,000-character allowance. Premium now compresses oversized batches, keeping dimensions and stock ahead of surface detail. The replay retained 101 of 101 part headers under the same allowance. A missed component trial also passed with two measured support contacts. These are tool replays. They do not measure the effect on final appearance.
 
+The geometry study used four private local models totaling 2,591 placements. The preflight decoded the exact text passed to the provider and checked all part IDs, colors, positions and orientation matrices against the four source files. One missing mesh affected two placements in the elephant preview. The planner received both placements. No source files from this study are included in the reference library.
+
 ## Not verified
 
 The final workflow has no unassisted end-to-end production benchmark. The study does not establish typical cost, durability or physical buildability.
 
 ## Where it lives
 
+- [Model geometry](../../backend/pip_agent/reference_geometry.py), [palette](../../backend/pip_agent/palette.py) and [geometry tests](../../backend/tests/test_pip_premium_geometry.py)
 - [Section planning](../../backend/pip_agent/premium_sections.py), [workflow](../../backend/pip_agent/research.py) and [agent loop](../../backend/pip_agent/lean.py)
 - [Web progress](../../backend/src/requests/pipToBricks.py) and [section tests](../../backend/tests/test_pip_premium_sections.py)

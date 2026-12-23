@@ -90,11 +90,15 @@ def parse_example(entry: Entry, text: str) -> Example:
                    "\n".join(body).strip() + "\n")
 
 
-def prompt_section(examples: Sequence[Example]) -> str:
+def prompt_section(examples: Sequence[Example], *, open_palette: bool = False) -> str:
     """What is added to the prompt of a build that was given these examples."""
     if not examples:
         return ""
     count = len(examples)
+    stock = ("Use any installed LDraw parts from these examples in real colors. " if open_palette else
+             "An example may use parts and colors the catalog does not stock. Your own build may use catalog parts "
+             "only: the report refuses anything else. When you want a part from an example, look it up first, and use "
+             "the closest stocked part if it is not sold. ")
     parts = [
         f"# Example builds\n\nBelow {'is' if count == 1 else 'are'} {count} finished build"
         f"{'' if count == 1 else 's'} found for this request, written as build scripts. "
@@ -103,9 +107,7 @@ def prompt_section(examples: Sequence[Example]) -> str:
         "shows proportions and colors; a section shows how one piece of it is put together. Some use joints your "
         "report cannot verify (clips, hinges, Technic parts it has not measured, parts set at an angle): where "
         "one is marked so, build the same idea with joints the report accepts.\n\n"
-        "An example may use parts and colors the catalog does not stock. Your own build may use catalog parts "
-        "only: the report refuses anything else. When you want a part from an example, look it up first, and use "
-        "the closest stocked part if it is not sold. Do not copy a design. Build what the request asks, in its "
+        f"{stock}Do not copy a design. Build what the request asks, in its "
         "colors and details, and use the helpers where they fit."]
     for example in examples:
         what = "whole model" if example.entry.kind == "model" else "one section of a model"

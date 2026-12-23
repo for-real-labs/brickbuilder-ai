@@ -7,6 +7,7 @@ supplier identifiers never reach the model.
 
 from __future__ import annotations
 
+import os
 from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
@@ -14,6 +15,10 @@ from typing import Protocol
 from .ldraw import LDrawLibrary
 
 RESERVED_COLORS = frozenset({16, 24})  # inherited color and edge color
+
+
+def premium_open_palette() -> bool:
+    return os.getenv("PIP_PREMIUM_OPEN_PALETTE", "1").strip().lower() in {"1", "true", "yes", "on"}
 
 
 class Palette(Protocol):
@@ -131,9 +136,9 @@ def nearest_color(library: LDrawLibrary, palette: Palette, part_id: str, color: 
 
 
 def load_palette(library: LDrawLibrary, catalog_path: Path | str | None = None, *, open_palette: bool = False,
-                 inventory_csv: str | None = None):
+                 inventory_csv: str | None = None, retained_lots: tuple[tuple[str, int, int], ...] = ()):
     """The supplier inventory by default; ``open_palette`` lifts the restriction."""
-    from src.utils.parts_catalog import PartsCatalog
+    from src.utils.parts_catalog import CatalogPart, PartsCatalog
 
     if inventory_csv is not None:
         palette = CatalogPalette(PartsCatalog.from_csv(inventory_csv), library, "your parts inventory")
@@ -145,4 +150,10 @@ def load_palette(library: LDrawLibrary, catalog_path: Path | str | None = None, 
     from src.utils.supplier_catalog import catalog_path as default_catalog_path
 
     path = Path(catalog_path) if catalog_path else default_catalog_path()
-    return CatalogPalette(PartsCatalog.load(path, id_column="part_id"), library, path.stem.replace("_", " "))
+    catalog = PartsCatalog.load(path, id_column="part_id")
+    # Standard may keep the exact off-catalog lots of a saved Premium model. Never
+    # expand the supplier's catalog or assign a purchase price to these pieces.
+    for part, color, count in retained_lots:
+        if count > 0 and color in library.colors() and (part, color) not in catalog.parts:
+            catalog.parts[part, color] = CatalogPart(part, color, part, "", None, None, max_quantity=count)
+    return CatalogPalette(catalog, library, path.stem.replace("_", " "))

@@ -26,6 +26,7 @@ from .pip_routing import REQUEST_REDESIGN, SOL, PipRouting
 from .prompts import PIP_PATCH_SYSTEM, PIP_VISUAL_REVIEW, VEHICLE_SILHOUETTE_REVIEW
 from .provider import Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
 from .premium_sections import SectionPlan
+from .reference_geometry import planning_blocks
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
@@ -216,6 +217,9 @@ class LeanAgent:
                       self._editable_script().rstrip(), "```"]
         elif not self._sections:
             lines += ["", "There is no build script yet. Write the whole model with `build`."]
+        elif not self._sections.plan and session.meta.get("require_blueprint"):
+            lines.append("Study the full models. Call plan_sections with a detailed design and section focus "
+                         "placements before any construction.")
         elif not self._sections.plan:
             lines.append("Choose plan_sections for a detailed design. Use build only for a simple "
                          "single assembly or a complete blueprint.")
@@ -255,7 +259,15 @@ class LeanAgent:
             if closeup:
                 lines.append("The last image highlights the reported pieces in magenta. Nearby parts are translucent.")
                 pictures.append(session.image_block(closeup))
-        return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
+        studies = []
+        if self._sections and session.meta.get("reference_models"):
+            if not self._sections.plan and not script:
+                studies = planning_blocks(session)
+            else:
+                lines.append("Regions available via extract_ref with Rn:placement number:")
+                for key, model in session.meta["reference_models"].items():
+                    lines.append(f"{key} {model['title']} (1–{len(model['placements'])})")
+        return [*state["brief"], *studies, *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
     def _with_cache_point(content: list[dict], brief_blocks: int) -> list[dict]:
@@ -469,6 +481,8 @@ class LeanAgent:
                 return Outcome("Plan saved. Assemble the first section on the next turn.")
             if name == "look_up":
                 return Outcome(self._look_up(arguments))
+            if self._sections and self._session.meta.get("require_blueprint") and not self._sections.plan:
+                raise ToolError("Study the references and use plan_sections before building.")
             if self._sections and self._sections.pending:
                 if name not in {"assemble", "patch"}:
                     raise ToolError("Complete the active section before proceeding.")
@@ -726,12 +740,16 @@ class LeanAgent:
                                                {tool["name"] for tool in tools}, joint) if routing else
                            self._act(call.get("name"), call.get("input") or {}))
                 state["outcome"] = outcome.text
-                if (review_pending and rounds < self._max_rounds and not outcome.failed and state["views"]
-                        and not (self._sections and self._sections.pending)
+                completed_plan = self._sections and self._sections.plan and not self._sections.pending
+                if (review_pending and (rounds < self._max_rounds or completed_plan)
+                        and not outcome.failed and state["views"] and not (self._sections and self._sections.pending)
                         and call.get("name") in {"build", "patch", "assemble"}
                         and (session.meta.get("built") or {}).get("ok")):
                     review_pending = False
                     design_review = self._review_shape(rounds) or ""
+                    if completed_plan:
+                        # A late final mount still gets a delivery decision and, if needed, a patch.
+                        self._max_rounds = max(self._max_rounds, rounds + (2 if design_review else 1))
                     session.meta["design_review"] = {"revision": session.meta["revision"], "feedback": design_review}
                 if (session.meta.get("set_chassis_width_studs") and not outcome.failed
                         and call.get("name") in {"build", "patch"} and (session.meta.get("built") or {}).get("ok")):

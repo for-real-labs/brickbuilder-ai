@@ -36,11 +36,12 @@ from .ldraw import Color, LDrawLibrary
 from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
 from . import premium_sections, research
-from .palette import load_palette
+from .palette import load_palette, premium_open_palette
 from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
                       thorough_v2_system_prompt)
 from .openai_provider import OpenAIClient, is_openai_model
 from .provider import DEFAULT_MODEL, AnthropicClient, Budget, BudgetExhausted, ModelClient, ProviderError, estimate_tokens
+from .reference_geometry import ReferenceModel
 from .render import LeoCadRenderer, Renderer
 from .recipes import PINNED_PYLON, RECIPE_GUIDANCE, edit_target, matched_starter, pylon_rebuild, recipe_search
 from .repair import BuildRepairer
@@ -103,6 +104,7 @@ class Options:
     verify_edit: bool = False
     software_rendering: bool = False
     inventory_csv: str | None = None  # exact part/color counts, also sent to the isolated script runner
+    retain_source_parts: bool = False  # allow the original quantities of saved Premium lots on a Standard edit
     recipe_model_name: str = ""  # display name of the selected revision, including imported models
 
     def resolved(self, method: str, *, edit: bool = False) -> Options:
@@ -115,6 +117,7 @@ class Options:
             if method != "lean-v2" or self.model != "claude-opus-5-6" or not self.pip_recovery or edit:
                 raise ValueError("Premium requires a new Opus 5.6 Pip build")
             return replace(resolved, effort="medium", max_steps=16, max_seconds=None, examples=True,
+                           open_palette=premium_open_palette() and self.inventory_csv is None,
                            budget_usd=float("inf"), software_rendering=True, jev_key="")
         if method == "lean-v2" and self.pip_recovery:
             # The web service supplies its run budget explicitly. Mustang trials also
@@ -145,10 +148,13 @@ class Workbench:
         library = LDrawLibrary(settings.get("ldraw_dir"))
         cache = default_cache_dir()
         shapes = ShapeLibrary(library, cache)
+        retained = tuple(tuple(row) for row in settings.get("retained_lots", ()))
         palette = load_palette(library, settings.get("catalog_path"), open_palette=bool(settings.get("open_palette")),
-                               inventory_csv=settings.get("inventory_csv"))
+                               inventory_csv=settings.get("inventory_csv"), retained_lots=retained)
+        # Replay Premium helpers (especially fill) with the same choice of molds.
+        # The checker still enforces the Standard catalog plus retained quantities.
         kit_settings = KitSettings(str(library.root), settings.get("catalog_path"),
-                                   bool(settings.get("open_palette")), str(cache),
+                                   bool(settings.get("open_palette") or retained), str(cache),
                                    inventory_csv=settings.get("inventory_csv"))
         if settings.get("pip_recovery"):
             # Keep the isolated runner's CPU, memory and output limits.
@@ -254,7 +260,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                 on_event: Event | None = None, client: ModelClient | None = None,
                 workbench: Workbench | None = None, script: str | None = None,
                 references: list[Path] | None = None, edit_source: str | None = None,
-                instruction_source: str | None = None) -> RunResult:
+                instruction_source: str | None = None,
+                construction_references: tuple[ReferenceModel, ...] = ()) -> RunResult:
     """Create a session in ``run_dir`` and build the request.
 
     ``script`` starts from an existing model's build script, for a change made without the
@@ -262,6 +269,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     """
     if not prompt.strip():
         raise ValueError("Describe what to build")
+    if construction_references and not options.premium:
+        raise ValueError("Construction references require Premium")
     editing = bool(script and script.strip())
     # Keep explicit caller limits while allowing a small inventory two more repair rounds.
     step_limit = options.max_steps
@@ -287,6 +296,11 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         settings["recipe_model_name"] = options.recipe_model_name[:120]
     if options.inventory_csv is not None:
         settings["inventory_csv"] = options.inventory_csv
+    elif editing and edit_source and options.retain_source_parts:
+        from src.utils.parts_catalog import flat_model_inventory
+        from src.utils.pip_source_model import flat_view
+        lots = flat_model_inventory(flat_view(edit_source))
+        settings["retained_lots"] = [(part, color, count) for (part, color), count in lots.items()]
     bench = workbench or Workbench.open(settings)
     if options.pip_recovery and options.inventory_csv is not None:
         colors = bench.library.colors()
@@ -310,7 +324,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     elif options.method == "lean":
         system, tools = lean_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
     elif options.premium:
-        system = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name, workflow=research.WORKFLOW)
+        system = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name, workflow=research.WORKFLOW,
+                                       open_palette=options.open_palette)
         tools = [*LEAN_TOOLS, *research.RESEARCH_TOOLS, premium_sections.PLAN, premium_sections.ASSEMBLE]
     elif options.method == "lean-v2":
         system, tools = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
@@ -321,6 +336,9 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
     if options.method == "lean-v2" and options.pip_recovery:
         system += "\n" + RECIPE_GUIDANCE
+        if settings.get("retained_lots"):
+            system += ("\nPreserve the original model's pieces. You can reuse its off-catalog part and "
+                       "color combinations up to their original quantities. Use catalog lots for additions.")
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
     pictures = ([reference] if reference is not None else []) + (references or [])
@@ -403,7 +421,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.save()
     elif options.premium:
         from .premium import add_references
-        add_references(session, query, content, on_event, save_reference, example_limit, default_cache_dir())
+        add_references(session, query, content, on_event, save_reference, example_limit, default_cache_dir(),
+                       bench=bench, models=construction_references)
     elif settings["examples"] and not frame:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
                                budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET, piece_limit=example_limit)

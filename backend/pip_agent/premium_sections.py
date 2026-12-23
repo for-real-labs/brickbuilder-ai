@@ -1,6 +1,7 @@
 """Opus chooses the mounting order. A section advances only after a checked, rendered addition."""
 
 from . import recipes
+from .reference_geometry import anchor, neighborhood
 from .tools import ToolError, _schema, _text, apply_edits
 
 PLAN = {
@@ -8,7 +9,10 @@ PLAN = {
     "description": "Choose the overall proportions and mounting order. Each section names one assembly, "
                    "its attachment to the previous work and the mounts it leaves exposed. Pair mirrored work.",
     "input_schema": _schema({
-        "design": {"type": "string", "maxLength": 2400},
+        "design": {"type": "string", "maxLength": 6000},
+        "focus": {"type": "array", "maxItems": 6, "items": {"type": "string"},
+                  "description": "For loaded models, give one Rn:placement per section in order, "
+                                 "e.g. R1:54 for a nearby joint. Use an empty string for original work."},
         "sections": {"type": "array", "items": {"type": "string", "maxLength": 600},
                      "minItems": 2, "maxItems": 6},
     }, ["design", "sections"]),
@@ -48,7 +52,7 @@ class SectionPlan:
     def start(self, args):
         if self.plan or self.session.script:
             raise ToolError("Use the existing plan or model.")
-        design = _text(args, "design", limit=2400)
+        design = _text(args, "design", limit=6000)
         stages = args.get("sections")
         if not isinstance(stages, list) or not 2 <= len(stages) <= 6 or not all(
                 isinstance(s, str) and s.strip() and len(s) <= 600 for s in stages):
@@ -56,7 +60,15 @@ class SectionPlan:
         stages = [s.strip() for s in stages]
         if len(set(stages)) != len(stages):
             raise ToolError("Give each section a distinct role.")
-        self.session.meta["section_plan"] = {"design": design, "sections": stages, "accepted": []}
+        focus = args.get("focus", [])
+        if not isinstance(focus, list) or (focus and len(focus) != len(stages)):
+            raise ToolError("Give one focus per section or omit focus.")
+        for item in focus:
+            if not isinstance(item, str):
+                raise ToolError("Use a string for each focus.")
+            if item:
+                anchor(self.session, item)
+        self.session.meta["section_plan"] = {"design": design, "sections": stages, "focus": focus, "accepted": []}
 
     def tools(self, tools):
         if self.pending:
@@ -69,6 +81,8 @@ class SectionPlan:
             skip = {"plan_sections", "assemble"}
         else:
             skip = {"assemble", "finish", "patch"}
+            if self.session.meta.get("require_blueprint"):
+                skip.add("build")
             tools = [dict(t, description="Only for simple single assemblies or a complete blueprint. "
                           "Use plan_sections for detailed models. " + t["description"])
                      if t["name"] == "build" else t for t in tools]
@@ -79,9 +93,10 @@ class SectionPlan:
             return []
         done = len(self.plan["accepted"])
         stages = self.plan["sections"]
+        lines = ["Whole design: " + self.plan["design"]]
         if not self.pending:
-            return ["All planned sections passed. Inspect the whole model and refine it before delivery."]
-        lines = ["Whole design: " + self.plan["design"], "Mounting order:"]
+            return [*lines, "All planned sections passed. Inspect the whole model and refine it before delivery."]
+        lines.append("Mounting order:")
         for i, item in enumerate(stages):
             status = "passed" if i < done else "active" if i == done else "later"
             lines.append(f"{i+1}. [{status}] {item}")
@@ -90,6 +105,9 @@ class SectionPlan:
                      "revision or replace this attempt. Patch the active addition and its mounts together. "
                      "A mount-only fix can change the preceding section. Keep unrelated code and section "
                      "markers intact. A new revision must add pieces, pass checks and render to advance.")
+        focus = self.plan.get("focus")
+        if focus and focus[done]:
+            lines.append(neighborhood(self.session, focus[done]))
         if done:
             lines.append("Last checked handoff: " + self.checkpoint["notes"])
         return lines

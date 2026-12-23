@@ -97,9 +97,12 @@ Decide the scale, the footprint, the key heights and the palette, then write. Th
 
 Pictures are your eyes. When there is a reference image, compare silhouette, proportions, colors and the features that make the subject recognizable. Use `views` to see another side."""
 
-LEAN_RULES = """# Rules
+CATALOG_RULE = "Use only parts and colors from the catalog below. The build report rejects anything else."
+OPEN_RULE = ("Use any installed LDraw part, including parts from examples, in any defined color except "
+             "16 and 24. The catalog below is a starter selection. Check uncertain IDs with look_up.")
+LEAN_RULES = f"""# Rules
 
-- Use only parts and colors from the catalog below. The build report rejects anything else.
+- {CATALOG_RULE}
 - Honor any part limit given in the request.
 - `finish` works only when the report shown this round has no errors. Write the summary for the customer: what you built and any honest limitation.
 - You are working unattended, so nobody can answer a question. Make reasonable decisions and keep going. A script error, a failed check or an unavailable part is part of the job: fix it in the next patch. In the last round, publish a clean build rather than starting something new."""
@@ -199,9 +202,10 @@ def _with_help(guide: str) -> str:
 
 
 def lean_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str, *,
-                          workflow: str = LEAN_HOW) -> str:
+                          workflow: str = LEAN_HOW, open_palette: bool = False) -> str:
     """The lean method, second version: the same rounds, plus ready-made trees and automatic repair."""
-    return _with_help(lean_system_prompt(finder, shapes, palette_name, workflow=workflow))
+    guide = _with_help(lean_system_prompt(finder, shapes, palette_name, workflow=workflow))
+    return guide.replace(CATALOG_RULE, OPEN_RULE) if open_palette else guide
 
 
 THOROUGH_V2_ECONOMY = """# Working economically

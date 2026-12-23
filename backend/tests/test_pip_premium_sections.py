@@ -170,3 +170,15 @@ def test_render_failure_cannot_advance_or_publish_a_section(tmp_path):
     restored = SectionPlan(Session.load(tmp_path))
     assert restored.pending and restored.checkpoint["notes"] == "ready"
     assert restored.candidate("assemble", {"code": TOP}) == STACK
+
+
+def test_last_round_mount_still_gets_visual_refinement_and_delivery(tmp_path):
+    critique = reply({"type": "text", "text": "Use a white roof."})
+    revision = reply(tool_use("patch", edits=[{"old": TOP, "new": TOP.replace("Red", "White")}]))
+    attempts = [reply(tool_use("assemble", code=LOOSE))] * 13
+    result, session, requests = run(tmp_path, [
+        PLAN, FIRST, *attempts, reply(tool_use("assemble", code=TOP)), critique, revision, FINISH,
+    ])
+    assert result.status == "published" and result.steps == 18
+    assert not requests[16]["tools"] and "Use a white roof." in str(requests[17]["messages"])
+    assert 'White' in session.script and len(session.meta["section_plan"]["accepted"]) == 2
