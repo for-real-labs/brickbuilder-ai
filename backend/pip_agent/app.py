@@ -222,7 +222,7 @@ def _client(options: Options, model: str, effort: str, *, http: httpx.Client | N
 
 
 def research_client(options: Options) -> ModelClient:
-    return AnthropicClient(options.api_key or os.getenv("ANTHROPIC_API_KEY", ""), model="claude-sonnet-5-5",
+    return AnthropicClient(options.api_key or os.getenv("ANTHROPIC_API_KEY", ""), model=options.model,
                            effort="low", auto_cache=False, fallbacks=False, max_retries=0,
                            http=httpx.Client(timeout=httpx.Timeout(20, connect=5)))
 

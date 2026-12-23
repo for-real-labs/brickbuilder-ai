@@ -6,7 +6,7 @@
 
 ## What changed
 
-- Opus can use `find_refs` throughout a build. It can ask up to four construction questions together. Sonnet 5.5 ranks short lists of public example descriptions at low effort. Connection failures or unusable rankings fall back to local search. Ranking calls count toward provider usage.
+- Opus can use `find_refs` throughout a build. It can ask up to four construction questions together. Opus 5.6 ranks short lists of public example descriptions at low effort. Connection failures or unusable rankings fall back to local search. Ranking calls count toward provider usage.
 - `extract_ref` opens selected models and individual sections, or activates a construction recipe. Premium searches 1,261 complete models and 15,471 sections. The [archive](../../backend/pip_agent/examples/archive/README.md) preserves separate credits and terms. The current checker evaluates every generated model.
 - The shared vocabulary covers examples and all 15 recipes. Reviewed mounting examples and renders cover swept wings, a general hinged panel and a two-tower suspension span. This collection is maintained in the repository. Customer work stays out of it.
 - `test_component` checks a separate assembly against a temporary support. It shows two views and measured attachment contacts while preserving the full revision. Independent lookups, example research and a trial can share one reply.
@@ -14,6 +14,8 @@
 ## Why
 
 The 41 curated examples covered few subjects. A build could not look up a new technique once construction began. In early trials Pip also missed a wing test when the model requested both a search and a test in one reply.
+
+Premium uses Opus throughout. Sonnet saved about one cent per four-query batch in the structured comparison. Opus picked more specific components on some queries, including a clawed foot and a rock outcrop.
 
 ## What stayed the same
 
@@ -36,7 +38,7 @@ The paired dragon builds used the same brief. Each cell represents one local bui
 
 All four passed. The tested assemblies gave both updated models ribbed, raised wings. The generated queries and revisions differed between builds. Whole-build differences cannot be attributed to ranking alone. The structured reply change and preserving review feedback through research were tested separately after these builds.
 
-Local checks verified the cable runs on 205-, 233- and 261-stud decks in black and red. The checker also verified a hinged panel and a pair of wings attached to sample supports.
+Two suspension bridge builds passed. The Sonnet-ranked run used 3,200 pieces and cost $1.62 in 9m 11s. The Opus-ranked run used 3,904 pieces and cost $3.45 in 23m 13s. Local checks verified the cable runs on 205-, 233- and 261-stud decks in black and red. The checker also verified a hinged panel and a pair of wings attached to sample supports.
 
 ## Not verified
 

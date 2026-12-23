@@ -16,7 +16,7 @@ from pip_agent_support import (
 )
 
 from pip_agent import recipes
-from pip_agent.app import Options, Workbench, start_build
+from pip_agent.app import Options, Workbench, research_client, start_build
 from pip_agent.examples.premium_library import (
     PremiumFinder,
     catalog,
@@ -173,6 +173,21 @@ def test_research_can_inform_a_visual_revision_without_losing_the_report(tmp_pat
     )
 
 
+def test_premium_search_uses_opus_at_low_effort():
+    options = Options(
+        premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True, api_key="test"
+    ).resolved("lean-v2")
+    ranker = research_client(options)
+    try:
+        _, body = ranker._request("rank", [], [], 1500)
+        assert body["model"] == options.model == "claude-opus-5-6"
+        assert body["output_config"]["effort"] == "low"
+        assert "fallbacks" not in body
+        assert options.effort == "medium"
+    finally:
+        ranker._http.close()
+
+
 @pytest.mark.parametrize("answer", ["[[1]]", "garbage", "[[-1]]", "[[true]]", "[[20]]", "[]"])
 def test_ranking_is_bounded_accounted_once_and_can_fall_back(tmp_path, answer):
     block = (
@@ -181,7 +196,7 @@ def test_ranking_is_bounded_accounted_once_and_can_fall_back(tmp_path, answer):
         else tool_use("rank_references", rows=json.loads(answer))
     )
     ranker = FakeClient([reply(block)])
-    model = "claude-sonnet-5-5"
+    model = "claude-opus-5-6"
     ranker.model = ranker._replies[0].model = model
     budget = Budget(1, "claude-opus-5-6")
     session = Session.create(
@@ -207,7 +222,7 @@ def test_ranking_is_bounded_accounted_once_and_can_fall_back(tmp_path, answer):
 
 def test_offline_ranking_and_invalid_requests(tmp_path):
     class Offline:
-        model = "claude-sonnet-5-5"
+        model = "claude-opus-5-6"
 
         def send(self, *args, **kw):
             raise ProviderError("offline")
