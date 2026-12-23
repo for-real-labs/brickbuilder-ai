@@ -35,6 +35,9 @@ GROUPS = (
     "ship boat vessel hull marine",
     "bow prow foredeck",
     "airplane aeroplane aircraft plane",
+    "seaplane floatplane pontoons pontoon floats",
+    "propeller prop airscrew",
+    "fuselage airframe",
     "helicopter chopper rotor",
     "spaceship spacecraft starship",
     "robot mech android",
@@ -59,6 +62,28 @@ for _group in GROUPS:
 
 def words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def aircraft_query(text: str) -> str:
+    """Resolve compound names before the keyword search picks its first subject."""
+    # A standalone "bush" in the catalog almost always denotes a Technic bushing.
+    text = re.sub(
+        r"\bbush[ -]?(?:aircraft|(?:aero|air)?planes?)\b",
+        "propeller aircraft",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(?:float|sea)[ -]?planes?\b", "seaplane", text, flags=re.IGNORECASE
+    )
+    terms = words(text)
+    if (
+        "seaplane" not in terms
+        and terms & {"plane", "airplane", "aeroplane", "aircraft"}
+        and terms & {"pontoons", "pontoon", "floats"}
+    ):
+        return "seaplane " + text
+    return text
 
 
 def expanded(terms: set[str]) -> set[str]:

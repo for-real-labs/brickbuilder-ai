@@ -24,7 +24,7 @@ from pip_agent.examples.premium_library import (
     reference,
 )
 from pip_agent.ldraw import default_library_dir
-from pip_agent.premium import suggested_helpers
+from pip_agent.premium import AIRCRAFT_GUIDANCE, FLOAT_GUIDANCE, suggested_helpers
 from pip_agent.provider import Budget, ProviderError, price_usage
 from pip_agent.recipes.memory import KEYWORDS, application, matching_recipes
 from pip_agent.research import ACTIONS, Research
@@ -78,6 +78,63 @@ def test_synonyms_and_set_numbers_find_sections_with_provenance(tmp_path):
     assert not finder.find("a phoenix taking flight").examples
     train = finder.find("Vintage black steam locomotive with red wheels and a boiler")
     assert "locomotive" in train.examples[0].entry.title.lower()
+
+
+def test_aircraft_search_disambiguates_bushings_and_finds_water_landings(tmp_path):
+    finder = PremiumFinder(tmp_path, api_key="")
+    for query in ("a yellow bush plane with two silver floats and a high wing", "floatplane", "plane on pontoons"):
+        results = finder.find(query).examples
+        assert any("seaplane" in e.entry.title.lower() for e in results)
+        assert "seaplane" in finder.shortlist(query)[0].search_description.lower()
+    assert "bush" in finder.shortlist("Technic axle bush")[0].search_description.lower()
+    explicit = finder.shortlist("3178 bush plane on floats")
+    assert explicit and all(entry.set == "3178-1" for entry in explicit)
+    limited = PremiumFinder(tmp_path, api_key="", piece_limit=60)
+    examples = limited.find("sea plane").examples
+    assert examples and all(e.entry.parts <= 60 for e in examples)
+
+
+def test_light_aircraft_suggestions_respect_subject_and_constraints():
+    recipe = "light aircraft recipe"
+    for prompt in ("a bush plane", "a floatplane", "seaplane", "propeller aircraft", "bushplane on skis"):
+        assert suggested_helpers(prompt, {}) == [recipe]
+        assert recipe in matching_recipes(prompt, None)
+    for prompt in ("a tiny bush plane", "a jet plane", "seaplane helicopter", "airliner", "a propeller boat"):
+        assert recipe not in suggested_helpers(prompt, {})
+    assert not suggested_helpers("a floatplane", {"reference_piece_limit": 100})
+    assert not suggested_helpers("a floatplane", {"inventory_csv": "restricted"})
+    for query in ("radial engine", "propeller", "pontoon floats", "high wing"):
+        assert recipe in matching_recipes(query, None)
+    for query in ("hinged plane", "dragon wing", "propeller boat", "bird wings", "car engine"):
+        assert recipe not in matching_recipes(query, None)
+    assert "hinged plane recipe" not in matching_recipes("bush plane", None)
+    assert recipe not in matching_recipes("aircraft propeller", 12)
+    assert "swept wings recipe" not in matching_recipes("floatplane wings", None)
+
+
+@pytest.mark.parametrize(
+    "brief,expected,water",
+    [
+        ("Yellow bush plane with two silver floats", True, True),
+        ("Red propeller airplane with wheels", True, False),
+        ("Seaplane with at most 80 pieces", False, False),
+        ("Passenger jet", False, False),
+    ],
+)
+def test_aircraft_context_reaches_only_eligible_premium_briefs(tmp_path, brief, expected, water):
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    options = Options(premium=True, model="claude-opus-5-6", method="lean-v2", pip_recovery=True, max_parts=None)
+    client = FakeClient([
+        reply(tool_use("build", code=CABIN, notes="")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", title="Fixture", summary="Done.")),
+    ])
+    start_build(brief, tmp_path / "run", options, workbench=bench, client=client)
+    meta = Session.load(tmp_path / "run").meta
+    assert ("light aircraft recipe" in meta["active_recipes"]) is expected
+    assert (AIRCRAFT_GUIDANCE in client.requests[0]["system"]) is expected
+    assert (FLOAT_GUIDANCE in client.requests[0]["system"]) is water
 
 
 def test_recipe_aliases_and_mounting_examples():
@@ -283,9 +340,39 @@ mainlines(2,t,{color})
     assert report.section_contacts and run.build.required_joints
 
 
+@pytest.mark.parametrize("span,braced", [(48, False), (56, True), (64, True), (72, True)])
+def test_aircraft_mounts_bond_across_an_offset_fuselage(real_bench, span, braced):
+    # A test fixture, deliberately offset from the default origin in both horizontal axes.
+    code = recipes.recipe_code("light aircraft recipe") + f"""
+float_gear(10,0,2)
+place("3460",1,6,19,14)
+fill(rect(7,4,13,26)-rect(7,14,13,15),19,1,kind="plate")
+fill(rect(7,4,13,26),20,1,kind="plate",layers=3)
+place("3031",1,8,23,3)
+fill(rect(7,4,13,26)-rect(8,4,12,7),23,1,kind="plate")
+radial_motor(10,24,3,rim=1)
+fill(rect(7,4,13,26),24,1,layers=2)
+fill(rect(7,11,13,19),30,1,layers=3)
+fill(rect(7,11,13,19),39,1,kind="plate",layers=2)
+high_wing(10,41,11,span={span},paint=1,braces={braced},roundels={span in (48,64)})
+"""
+    run = real_bench.runner.run(code)
+    assert run.build is not None, run.error
+    report = real_bench.checker.check(run.build)
+    assert report.ok and not report.warnings, report.to_dict()
+    assert report.size[0] == span and report.to_dict()["instruction_review"] == "order_found"
+    parts = run.build.placements
+    assert sum(p.part == "32278" for p in parts) == (2 if braced else 0)
+    assert sum(p.part == "14769" for p in parts) == (2 if span in (48, 64) else 0)
+    assert {p.position[0] for p in parts if p.part == "3795" and p.module == "Spreader"} == {200}
+    assert {p.position for p in parts if p.part == "3679"} == {(200, -216, 12)}
+    assert {p.color for p in parts if p.part == "79393"} == {1}
+
+
 @pytest.mark.parametrize(
     "name,fixture,component",
     [
+        ("light aircraft recipe", "place('3710',14,-2,23,1)", "radial_motor(0,24,1)"),
         ("swept wings recipe", "place('3020',2,8,0,0)", "skywings(10,1,0)"),
         ("hinged plane recipe", "place('3020',2,0,0,0)", "f=hinged_plane(0,1,0)\nf('3710',2,1.5,1,2)"),
     ],

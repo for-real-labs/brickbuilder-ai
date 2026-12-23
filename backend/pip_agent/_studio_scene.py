@@ -11,7 +11,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
 s.render.engine = "CYCLES"
 s.cycles.samples = 30
-s.cycles.max_bounces = 4
+# A view through both sides of a cabin crosses at least four transparent surfaces.
+s.cycles.max_bounces = 8 if data["transparent"] else 4
 # Some Linux builds ship without OpenImageDenoise.
 s.cycles.use_denoising = bpy.app.build_options.cycles
 s.render.threads_mode = "FIXED"
@@ -36,10 +37,16 @@ def mat(name, c, r):
     bs.inputs["Base Color"].default_value = (*c, 1)
     bs.inputs["Roughness"].default_value = r
     bs.inputs["IOR"].default_value = 1.5
+    if name in data["transparent"]:
+        transmission = "Transmission Weight" if "Transmission Weight" in bs.inputs else "Transmission"
+        bs.inputs[transmission].default_value = 0.83
+        bs.inputs["Roughness"].default_value = 0.12
+    elif name in data["silver"]:
+        bs.inputs["Metallic"].default_value = 0.5
     return m
 
 
-colors = {int(k): mat(k, c, 0.27) for k, c in data["rgb"].items()}
+colors = {int(k): mat(int(k), c, 0.27) for k, c in data["rgb"].items()}
 
 
 def add(n, d):

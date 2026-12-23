@@ -20,7 +20,7 @@ from .retrieval import (
     Retrieval,
 )
 from .selection import REPOSITORY, prompt_reference
-from .vocabulary import expanded, words
+from .vocabulary import aircraft_query, expanded, words
 
 REFERENCES = LIBRARY.parent / "premium"
 ARCHIVE = LIBRARY.parent / "archive" / "models.zip"
@@ -99,7 +99,10 @@ class PremiumFinder(ExampleFinder):
     """Reuse Pip's FTS index, set diversity and prompt budget. Expand queries at search time."""
 
     def shortlist(self, request: str) -> list[Entry]:
-        query = " ".join(without_piece_budgets(request).split())[:QUERY_CHARS]
+        return self._shortlist(aircraft_query(without_piece_budgets(request)))
+
+    def _shortlist(self, request: str) -> list[Entry]:
+        query = " ".join(request.split())[:QUERY_CHARS]
         terms = [w for w in dict.fromkeys(re.findall(r"\w+", query.lower())) if len(w) > 1 and w not in GENERIC]
         if not terms:
             return []
@@ -140,9 +143,10 @@ class PremiumFinder(ExampleFinder):
         return sorted(ranked, key=score, reverse=True)
 
     def _find(self, request: str, started: float) -> Retrieval:
-        candidates = self.shortlist(request)
+        request = aircraft_query(without_piece_budgets(request))
+        candidates = self._shortlist(request)
         # A precise curated alias ("cabin") disambiguates short briefs from truck cabs.
-        terms = words(without_piece_budgets(request)) - GENERIC
+        terms = words(request) - GENERIC
         exact = [
             e
             for e in _curated().values()

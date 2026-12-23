@@ -121,7 +121,7 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
 
 
 CATALOG = discover_recipes(Path(__file__).parent)
-PREMIUM_ONLY = {"suspension span recipe", "hinged plane recipe", "swept wings recipe"}
+PREMIUM_ONLY = {"suspension span recipe", "hinged plane recipe", "swept wings recipe", "light aircraft recipe"}
 
 
 def _subject_words(text: str) -> str:
