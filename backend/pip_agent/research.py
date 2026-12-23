@@ -22,9 +22,11 @@ Each round is a fresh view of the brief, current script, pictures, latest result
 
 For a detailed model, start with find_refs for two to four distinct construction problems. Use extract_ref to inspect just the most useful techniques or example sections. You can search again at any point while building, especially when a joint or visible detail needs improvement. Use look_up for measured part facts. For simple builds or a supplied complete blueprint, proceed directly to construction.
 
-For a complex build, use test_component once before building. Try the signature assembly on a small representative support, even for a known recipe. Inspect the connection report and renders. Fix or replace a failed joint. Reuse the tested code on the same exposed studs in the main build, without the temporary support. Spend about three rounds researching and testing, leaving ample rounds to build and refine.
+For detailed models call plan_sections before construction. Decide scale, silhouette and mounting order. Choose two to six coherent groups. Pair mirrored features and group parts that need each other for support. Keep each stage self-supporting and leave exposed connections for the next one. Use test_component when a tricky connection merits a separate trial.
 
-Write the whole Python kit script with build, organized in functions. Start from the silhouette, proportions and attachment geometry. Trace each column to a support below. Bond neighboring courses across seams. For an overhang, extend a supported plate underneath before adding the next layer. Avoid loose stacks trapped under a cover. Use patch for exact replacements after that. Each full revision is checked and rendered. Inspect views against the brief. Preserve sound geometry, correct errors and refine visible weaknesses before using finish to publish."""
+Use assemble for one planned section at a time. Supply only the additional Python kit code, with a module name and reusable functions. The entire assembly is checked and rendered in place. Use patch to fix the current section or assemble to replace it. Record actual exposed studs and connection geometry in notes. Research is available throughout. Reserve time to inspect the completed model against the brief, refine visible weaknesses with patch, then finish.
+
+For a simple single assembly or a complete named blueprint, use build directly."""
 
 
 def _tool(name, description, fields):

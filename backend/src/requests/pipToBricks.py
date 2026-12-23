@@ -78,7 +78,7 @@ _in_flight = 0
 PROGRESS = {
     "search_parts": "Choosing parts", "inspect_part": "Choosing parts", "view_parts": "Choosing parts",
     "find_refs": "Finding construction examples", "extract_ref": "Studying the selected examples",
-    "test_component": "Checking how a section attaches",
+    "test_component": "Checking how a section attaches", "plan_sections": "Planning the build sections",
     "look_up": "Choosing parts", "write_script": "Building the model", "build": "Building the model",
     "request_redesign": "Redesigning the section", "install_section": "Building a replacement section",
     "edit_script": "Improving the model", "patch": "Improving the model",
@@ -463,6 +463,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             asyncio.run_coroutine_threadsafe(on_progress("Rendering the studio preview"), loop)
         elif kind == "tool_call":
             text = PROGRESS.get(data.get("name"))
+            if data.get("name") == "assemble" and data.get("total_sections"):
+                text = f"Building section {data['section']} of {data['total_sections']}"
             if text and shown[-1:] != [text]:
                 shown.append(text)
                 asyncio.run_coroutine_threadsafe(on_progress(text), loop)

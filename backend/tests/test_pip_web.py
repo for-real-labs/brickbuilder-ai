@@ -1611,3 +1611,21 @@ def test_inferred_inventory_reaches_pip_and_records_original_choice(monkeypatch)
     asyncio.run(fable.pip_to_bricks(manual, ACCOUNT))
     infer.assert_awaited_once()
     assert create.await_args.kwargs['selected_sources'] == create.await_args.kwargs['pip_sources']
+
+
+def test_section_progress_reports_numbers_without_internal_notes(monkeypatch):
+    web_storage(monkeypatch)
+    progress = AsyncMock()
+
+    def run(prompt, variant, max_parts, references, script, key, on_event, *args, **kwargs):
+        on_event("tool_call", {"name": "plan_sections", "input": {"design": "internal"}})
+        for i in (1, 1, 2):
+            on_event("tool_call", {"name": "assemble", "section": i, "total_sections": 2,
+                                   "input": {"notes": "internal"}})
+        raise ValueError("Stopped after progress")
+
+    monkeypatch.setattr(fable, "_run", run)
+    request = dispatch.PipModelCallRequest(prompt="An owl", building_agent=AGENT)
+    asyncio.run(fable._build("build", request, AGENT, PIP_CONFIGS[AGENT], None, None, "k", on_progress=progress))
+    shown = [call.args[0] for call in progress.await_args_list]
+    assert shown[1:] == ["Planning the build sections", "Building section 1 of 2", "Building section 2 of 2"]

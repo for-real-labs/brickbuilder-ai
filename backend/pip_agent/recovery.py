@@ -14,7 +14,7 @@ class PipRecovery:
     def record(self, action: str):
         self.actions[action] += 1
         self.lookups = self.lookups + 1 if action == "look_up" else 0
-        if action not in {"build", "patch", "install_section"}:
+        if action not in {"build", "assemble", "patch", "install_section"}:
             return
         kind, count, section = self.toolbox.repair_progress()
         previous = self.previous_problem

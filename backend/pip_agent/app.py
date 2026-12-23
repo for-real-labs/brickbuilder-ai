@@ -35,7 +35,7 @@ from .connectors import ConnectorLibrary, ConnectorReview
 from .ldraw import Color, LDrawLibrary
 from .pip_routing import ASTRA, ROUTES, SOL, PipRouting
 from .lean import LEAN_TOOLS, LeanAgent
-from . import research
+from . import premium_sections, research
 from .palette import load_palette
 from .prompts import (PIP_NEW_BUILD_DETAIL, build_request, lean_system_prompt, lean_v2_system_prompt, system_prompt,
                       thorough_v2_system_prompt)
@@ -311,7 +311,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         system, tools = lean_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
     elif options.premium:
         system = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name, workflow=research.WORKFLOW)
-        tools = [*LEAN_TOOLS, *research.RESEARCH_TOOLS]
+        tools = [*LEAN_TOOLS, *research.RESEARCH_TOOLS, premium_sections.PLAN, premium_sections.ASSEMBLE]
     elif options.method == "lean-v2":
         system, tools = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
     elif options.method == "thorough-v2":
