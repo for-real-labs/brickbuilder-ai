@@ -173,6 +173,12 @@ def test_research_can_inform_a_visual_revision_without_losing_the_report(tmp_pat
     )
 
 
+def test_premium_rejects_the_experimental_sonnet_model():
+    options = Options(premium=True, model="claude-sonnet-5-5", pip_recovery=True)
+    with pytest.raises(ValueError, match="Premium requires a new Opus"):
+        options.resolved("lean-v2")
+
+
 def test_premium_search_uses_opus_at_low_effort():
     options = Options(
         premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True, api_key="test"
