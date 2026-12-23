@@ -34,7 +34,9 @@ def geometry(folder: Path, library: LDrawLibrary) -> dict:
             colors[color] = [(int(rgb[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]
         parts.append([part, color, list(map(float, fields[2:14]))])
     bounds = json.loads((folder / "report.json").read_text(encoding="utf-8"))["bounds"]
-    return dict(bounds=bounds, mesh=meshes, parts=parts, rgb=colors)
+    transparent = [c for c in colors if c in palette and palette[c].transparent]
+    silver = [c for c in colors if c in palette and "silver" in palette[c].name.casefold()]
+    return dict(bounds=bounds, mesh=meshes, parts=parts, rgb=colors, transparent=transparent, silver=silver)
 
 
 def studio_preview(folder: Path) -> Path | None:
