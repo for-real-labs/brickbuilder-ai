@@ -87,6 +87,26 @@ def test_complete_model_is_planning_only_and_regions_follow_active_stage(tmp_pat
     assert "R1:2 nearby" in neighborhood(session, "R1:2")
 
 
+def test_refinement_recalls_selected_regions_once_and_keeps_the_reviewer_independent(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    client = FakeClient([
+        reply(tool_use("plan_sections", design="Tower", sections=["base", "roof"], focus=["R1:2", "R1:2"])),
+        reply(tool_use("assemble", code=BASE, notes="Studs at 3")),
+        reply(tool_use("assemble", code=TOP, notes="Flat roof")),
+        reply({"type": "text", "text": "Give the roof a white cap."}),
+        reply(tool_use("patch", edits=[{"old": TOP, "new": TOP.replace("Red", "White")}])),
+        reply(tool_use("finish", title="Tower", summary="White roof.")),
+    ])
+    result = start_build("Tower", tmp_path / "run", PREMIUM, workbench=bench, client=client,
+                         construction_references=(REFERENCE,))
+    assert result.status == "published"
+    review, patch, finish = [str(r["messages"]) for r in client.requests[3:]]
+    assert "Reference courses" not in review
+    assert "one feature" in patch and patch.count("R1:2 nearby placements") == 1
+    assert "nearby placements" not in finish
+
+
 def test_library_literals_are_decoded_without_executing_scripts(tmp_path):
     world = World(tmp_path / "world")
     bench = Workbench.open(world.settings())
@@ -155,3 +175,43 @@ def test_standard_edit_loads_saved_lots_without_opening_the_whole_catalog(tmp_pa
     assert not settings["open_palette"] and not settings.get("premium")
     assert settings["retained_lots"] == [["3001", 4, 1]]
     assert not Workbench.open(settings).palette.allows("3001", 2)
+
+
+def test_mid_build_search_finds_local_parts_when_archive_has_no_match(tmp_path, monkeypatch):
+    from pip_agent.research import Research
+
+    session = Session.create(tmp_path / "run", system="", tools=[], model="test", settings={})
+    load_models(session, World(tmp_path / "world").library, [REFERENCE])
+    research = Research(session, None, None, None, None)
+    monkeypatch.setattr(research.finder, "shortlist", lambda query: [])
+    for query in ("find 3001 on the roof", "bricks"):
+        result = research.act("find_refs", {"queries": [query]}, 1)
+        assert "R1:1, R1:2" in result.text and "No close match" not in result.text
+        assert "P 2 3001" in research.act("extract_ref", {"ids": ["R1:2"]}, 2).text
+    assert "R1:" not in research.act("find_refs", {"queries": ["unused 99999"]}, 3).text
+
+
+def test_distant_tip_and_installed_mounting_notes_reach_the_builder(tmp_path):
+    from pip_agent.reference_geometry import find_regions
+
+    world = World(tmp_path / "world")
+    part = world.library.root / "parts/3001.dat"
+    title, body = part.read_text().split("\n", 1)
+    part.write_text(title + "\n0 !HELP Rotate the mating pin 45 degrees.\n" + body)
+    rows = ["0 !HELP Do not use this embedded comment.",
+            "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat",
+            "1 4 900 0 0 1 0 0 0 1 0 0 0 1 3001.dat"]
+    rows.extend(f"1 4 {i} 80 0 1 0 0 0 1 0 0 0 1 3001.dat" for i in range(60))
+    session = Session.create(tmp_path / "run", system="", tools=[], model="test",
+                             settings={"premium": True, "open_palette": True})
+    load_models(session, world.library, [ReferenceModel("Long part", "\n".join(rows))])
+    local = neighborhood(session, "R1:1")
+    assert "P 2 3001 4 900" in local and local.count("\nP ") == 48
+    assert "Rotate the mating pin" in local and "embedded comment" not in local
+    assert "Rotate the mating pin" in find_regions(session, "3001")[0][1]
+    bench = Workbench.open(dict(world.settings(), open_palette=True))
+    reply = bench.toolbox(session).call("inspect_part", {"part": "3001"})
+    assert "Rotate the mating pin" in reply.text and "all defined LDraw colors" in reply.text
+    session.meta["settings"] = world.settings()
+    reply = bench.toolbox(session).call("inspect_part", {"part": "3001"})
+    assert "Rotate the mating pin" not in reply.text

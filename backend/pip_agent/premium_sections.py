@@ -88,14 +88,21 @@ class SectionPlan:
                      if t["name"] == "build" else t for t in tools]
         return [t for t in tools if t["name"] not in skip]
 
-    def instructions(self):
+    def instructions(self, *, refining=False):
         if not self.plan:
             return []
         done = len(self.plan["accepted"])
         stages = self.plan["sections"]
         lines = ["Whole design: " + self.plan["design"]]
         if not self.pending:
-            return [*lines, "All planned sections passed. Inspect the whole model and refine it before delivery."]
+            lines.append("All planned sections passed. Inspect the whole model and refine it before delivery.")
+            if refining:
+                lines.append("Prioritize the most visible issue. Improve one feature and its mounts at a time. "
+                             "Preserve other checked features.")
+                for focus in dict.fromkeys(self.plan.get("focus", [])):
+                    if focus:
+                        lines.append(neighborhood(self.session, focus))
+            return lines
         lines.append("Mounting order:")
         for i, item in enumerate(stages):
             status = "passed" if i < done else "active" if i == done else "later"

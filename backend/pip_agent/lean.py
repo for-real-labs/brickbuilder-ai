@@ -206,7 +206,7 @@ class LeanAgent:
                 else:
                     lines.extend((name, "```python", recipe.code, "```"))
         if self._sections:
-            lines.extend(self._sections.instructions())
+            lines.extend(self._sections.instructions(refining=bool(design_review)))
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:

@@ -16,6 +16,8 @@ Plans with more than three sections get two additional builder turns per extra s
 
 Premium now loads reference geometry during planning. For indexed examples, Pip reads literal placements and renders two views of each model. Examples requiring unsupported code stay available as text. The decoder never executes example scripts. A local caller can supply complete LDraw models through `construction_references` instead of automatic selection. This requires a plan. Customer photos stay separate from the construction references. Session-local model IDs let Opus name a focus placement for each section, then inspect a different region with `extract_ref`. During assembly the active area shows up to 48 nearby placements with their rotations. The visual reviewer sees the customer brief and the actual model.
 
+During construction, `find_refs` can also locate part numbers and descriptions in the models Opus studied. A region includes the three placements on either side in the source file, when present. This can keep a connector in view even when a long piece puts it far from the focus point. Lookups and regions include assembly notes from installed LDraw part headers. When the visual reviewer requests a change, the builder receives the selected regions again and is asked to refine one feature and its mounts at a time.
+
 Premium now accepts installed LDraw parts and colors, subject to the existing placement, joint and assembly checks. Set `PIP_PREMIUM_OPEN_PALETTE=0` to restore the supplier restriction for new Premium builds. An explicit inventory always takes priority. Store the palette policy in the saved design so later Standard edits can replay the original helpers and keep the existing off-catalog quantities. Supplier pricing and ordering still use the actual supplier catalog.
 
 ## Why
@@ -43,6 +45,10 @@ In a separate continuation of the library run, I replayed the previous wing repa
 The initial loop also dropped research requested after a construction call. In a wider owl trial a lookup requested alongside the plan would have flagged an unavailable eye plate seven turns before it failed a build. Replaying nine missed lookups from the three trials kept only 52 of 101 requested part records under the 9,000-character allowance. Premium now compresses oversized batches, keeping dimensions and stock ahead of surface detail. The replay retained 101 of 101 part headers under the same allowance. A missed component trial also passed with two measured support contacts. These are tool replays. They do not measure the effect on final appearance.
 
 The geometry study used four private local models totaling 2,591 placements. The preflight decoded the exact text passed to the provider and checked all part IDs, colors, positions and orientation matrices against the four source files. One missing mesh affected two placements in the elephant preview. The planner received both placements. No source files from this study are included in the reference library.
+
+One unassisted elephant run with full geometry took 21 builder turns, 20m 56s and an estimated $5.19. Its 869-piece export passed the checks and exactly matched the script replay. It used 273 pieces outside the supplier catalog. A Standard edit replay with preserved quantities retained all 869 placements. Without that policy 199 placements changed and the replay failed.
+
+The builder initially missed a curved tusk tip. The nearest placements around the root omitted the tip, and searching by part number missed the loaded model. A local replay using the angle and offset in the part header assembled the tip successfully. In a separate continuation with the updated mounting notes, Opus made four curved tusks but lost the prominent ears. Transferring just that module to the earlier model produced a checked 839-piece replay. The transfer was manual. The final refinement prompt and the new search were added after the first generation.
 
 ## Not verified
 

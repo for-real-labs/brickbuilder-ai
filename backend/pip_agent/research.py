@@ -14,7 +14,7 @@ from .examples.selection import record_examples
 from .provider import BudgetExhausted, ProviderError, estimate_tokens
 from .recipes import CATALOG, script_with_recipes
 from .recipes.memory import application, matching_recipes
-from .reference_geometry import neighborhood
+from .reference_geometry import find_regions, neighborhood
 from .shape import default_cache_dir
 from .tools import ToolError, ToolOutput, _schema
 
@@ -79,7 +79,7 @@ def _strings(n):
 RESEARCH_TOOLS = [
     _tool(
         "find_refs",
-        "Search examples and construction memory before or during a build. Batch short queries, one per component. Returns IDs for extract_ref.",
+        "Search examples, loaded parts by ID or name, and construction memory before or during a build. Batch short queries, one per component. Returns IDs for extract_ref.",
         {"queries": _strings(4)},
     ),
     _tool(
@@ -190,9 +190,13 @@ class Research:
             chosen = pool[:3] if ranked is None else [pool[i] for i in dict.fromkeys(ranked[n])]
             for entry in chosen:
                 lines.append(f"{entry.kind} [{entry.id}] {entry.parts} parts. {entry.title[:200]}")
-            if not helpers and not chosen:
+            ids = helpers + [e.id for e in chosen]
+            for anchors, description in find_regions(self.session, q):
+                lines.append(description)
+                ids.extend(anchors)
+            if not ids:
                 lines.append("No close match. Try another technique or design your own.")
-            results.append({"query": q, "ids": helpers + [e.id for e in chosen]})
+            results.append({"query": q, "ids": ids})
         self.state["searches"].append(
             {"engine": self.ranker.model if ranked is not None else "local", "results": results}
         )

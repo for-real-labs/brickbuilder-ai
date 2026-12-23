@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .examples.vocabulary import expanded, words
 from .kit import Kit, Placement
 from .ldraw import LDrawError
 from .render import RenderError
@@ -80,9 +81,14 @@ def _register(session, library, title, placements: list[Placement]):
     models = session.meta.setdefault("reference_models", {})
     key = f"R{len(models) + 1}"
     images, missing = _render(session, library, key, placements)
-    models[key] = {"title": title, "images": images, "missing": missing, "placements": [
-        (p.part, p.color, tuple(map(float, p.position)), tuple(map(float, p.matrix))) for p in placements
-    ]}
+    labels = {part: library.description(part) for part in sorted({p.part for p in placements} - set(missing))}
+    hints = {part: hint for part in labels if (hint := library.assembly_help(part))}
+    models[key] = {
+        "title": title, "images": images, "missing": missing, "labels": labels, "hints": hints,
+        "placements": [
+            (p.part, p.color, tuple(map(float, p.position)), tuple(map(float, p.matrix))) for p in placements
+        ],
+    }
 
 
 def load_models(session, library, models):
@@ -145,6 +151,32 @@ def planning_blocks(session):
     return blocks
 
 
+def find_regions(session, query):
+    """Search the current models too, even when the archive has no matching example."""
+    terms = words(query)
+    names = expanded({t for t in terms if t.isalpha() and len(t) > 2} -
+                     {"the", "and", "for", "with", "part", "parts", "from", "using", "two", "one"})
+    hits = []
+    for key, model in session.meta.get("reference_models", {}).items():
+        labels = model.get("labels", {})
+        # One hint per shape and model. Show alternative anchors for repeated joints.
+        by_part = {}
+        for i, row in enumerate(model["placements"], 1):
+            by_part.setdefault(row[0], []).append(f"{key}:{i}")
+        for part, ids in by_part.items():
+            label = labels.get(part, "")
+            exact = part in terms
+            score = len(names & words(label))
+            if exact or score:
+                alternatives = ", ".join(ids[:3])
+                text = f"Loaded model {key}, {part} {label}. Use extract_ref on [{alternatives}]"
+                if hint := model.get("hints", {}).get(part):
+                    text += f" LDraw mounting notes: {hint}"
+                hits.append(((exact, score), ids[:3], text))
+    hits.sort(key=lambda item: item[0], reverse=True)
+    return [(ids, text) for _, ids, text in hits[:3]]
+
+
 def anchor(session, identity):
     match = re.fullmatch(r"(R[1-9]\d{0,3}):([1-9]\d{0,8})", identity)
     if match:
@@ -158,5 +190,15 @@ def anchor(session, identity):
 def neighborhood(session, identity):
     model, index = anchor(session, identity)
     center = model["placements"][index - 1][2]
-    rows = sorted(_indexed(model), key=lambda row: (math.dist(row[1].position, center), row[0] != index))
-    return f"{identity} nearby placements from {model['title']}. {FORMAT}\n" + _geometry(rows[:NEIGHBORS])
+    # Long parts may attach at the far end. Preserve adjacent source rows as well
+    # as spatial neighbors so that a nearby loose part cannot crowd out a joint.
+    def priority(row):
+        number, piece = row
+        return abs(number - index) > 3, math.dist(piece.position, center), number != index
+
+    rows = sorted(_indexed(model), key=priority)[:NEIGHBORS]
+    hints = model.get("hints", {})
+    notes = [f"LDraw mounting notes for {part}: {hints[part]}" for part in
+             dict.fromkeys(piece.part for _, piece in rows) if part in hints]
+    title = f"{identity} nearby placements from {model['title']}. {FORMAT}"
+    return "\n".join([title, *notes[:6], _geometry(rows)])

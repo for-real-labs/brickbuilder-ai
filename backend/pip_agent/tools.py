@@ -280,6 +280,9 @@ class Toolbox:
         lines = [f"{part_id}: {title}",
                  f"At rot=0 the footprint is {shape.width:g} studs along x by {shape.depth:g} studs along z; "
                  f"the body is {shape.height:g} plates tall."]
+        premium = self._session.meta["settings"].get("premium")
+        if premium and (hint := self._library.assembly_help(part_id)):
+            lines.append(f"LDraw mounting notes: {hint}")
         if shape.directional:
             side = {0: "front (-z)", 90: "left (-x)", 180: "back (+z)", 270: "right (+x)"}[shape.front_yaw]
             lines.append(f"Its low or open side points to the {side} at rot=0. facing='front'|'back'|'left'|'right' "
@@ -299,7 +302,9 @@ class Toolbox:
         if shape.side_studs():
             lines.append(f"{shape.side_studs()} studs point sideways or down (for sideways building).")
         colors = self._palette.colors_for(part_id)
-        if colors:
+        if colors and premium and self._session.meta["settings"].get("open_palette"):
+            lines.append("Available in all defined LDraw colors except 16 and 24.")
+        elif colors:
             lines.append(f"Available in {len(colors)} colors: "
                          + ", ".join(f"{names.get(c, c)} ({c})"
                                      + (f" × {limit}" if (limit := self._palette.quantity_limit(part_id, c)) is not None else "")

@@ -173,6 +173,18 @@ class LDrawLibrary:
             self._descriptions[part_id] = text
         return self._descriptions[part_id]
 
+    def assembly_help(self, part_id: str) -> str:
+        """Short mounting hints from the installed part header only."""
+        path = self._part_file(normalize_part_id(part_id))
+        notes = []
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for index, line in enumerate(handle):
+                if index >= 80 or line.lstrip().startswith(("1 ", "2 ", "3 ", "4 ", "5 ")):
+                    break
+                if line.startswith("0 !HELP "):
+                    notes.append(line[8:].strip())
+        return " ".join(notes)[:420]
+
     def colors(self) -> dict[int, Color]:
         if self._colors is None:
             colors: dict[int, Color] = {}
