@@ -149,9 +149,38 @@ def test_full_loop_can_research_again_and_try_a_joint_without_replacing_the_curr
     assert Session.load(run).script.strip() == CABIN.strip()
 
 
+def test_research_can_inform_a_visual_revision_without_losing_the_report(tmp_path):
+    world = World(tmp_path / "world")
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    client = FakeClient(
+        [
+            reply(tool_use("build", code=CABIN, notes="")),
+            reply({"type": "text", "text": "Raise the walls."}),
+            reply(tool_use("find_refs", queries=["cabin wall"])),
+            reply(tool_use("patch", edits=[{"old": "range(2)", "new": "range(3)"}], notes="")),
+            reply(tool_use("finish", title="A cabin", summary="Done.")),
+        ]
+    )
+    options = Options(premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True, max_parts=None)
+    result = start_build("A small cabin", tmp_path / "run", options, workbench=bench, client=client)
+    assert result.status == "published"
+    for i in (2, 3):
+        names = {t["name"] for t in client.requests[i]["tools"]}
+        assert ACTIONS <= names and "patch" in names and "finish" not in names
+    content = client.requests[3]["messages"][0]["content"]
+    assert any(
+        all(s in b.get("text", "") for s in ("Raise the walls.", "BUILD OK", "cabin wall")) for b in content
+    )
+
+
 @pytest.mark.parametrize("answer", ["[[1]]", "garbage", "[[-1]]", "[[true]]", "[[20]]", "[]"])
 def test_ranking_is_bounded_accounted_once_and_can_fall_back(tmp_path, answer):
-    ranker = FakeClient([reply({"type": "text", "text": answer})])
+    block = (
+        {"type": "text", "text": answer}
+        if answer == "garbage"
+        else tool_use("rank_references", rows=json.loads(answer))
+    )
+    ranker = FakeClient([reply(block)])
     model = "claude-sonnet-5-5"
     ranker.model = ranker._replies[0].model = model
     budget = Budget(1, "claude-opus-5-6")
@@ -170,7 +199,7 @@ def test_ranking_is_bounded_accounted_once_and_can_fall_back(tmp_path, answer):
     assert budget.spent == price_usage(model, {"input_tokens": 1000, "output_tokens": 200})
     assert len(session.meta["usage"]) == len(budget.calls) == len(events) == 1
     assert events[0][1]["step"] == 3 and events[0][1]["usage"]["purpose"] == "reference ranking"
-    assert not ranker.requests[0]["tools"]
+    assert [tool["name"] for tool in ranker.requests[0]["tools"]] == ["rank_references"]
     assert "private builder instructions" not in json.dumps(ranker.requests)
     with pytest.raises(ToolError):
         research.act("extract_ref", {"ids": ["../secret"]}, 4)

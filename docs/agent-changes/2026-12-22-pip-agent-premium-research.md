@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-22
 - **Agent** Pip agent (`pip-agent`)
-- **Pull request** Pending
+- **Pull request** [#628](https://github.com/for-real-labs/brickbuilder-ai/pull/628)
 
 ## What changed
 
@@ -21,7 +21,20 @@ Premium remains the same admin option and agent ID, with Opus 5.6 at medium effo
 
 ## Results
 
-Both ranking models received identical inputs at low effort. In seven individual searches, Sonnet and Opus selected the same first result six times, costing $0.0182 and $0.0411 respectively. In a separate replay of four batches containing 16 component queries from the first builds, they agreed on eight first choices. The four batches cost $0.0385 with Sonnet and $0.0769 with Opus. Calls took 4.30 and 5.26 seconds in total. Agreement measures consistency, not accuracy.
+Both ranking models received identical inputs at low effort. In seven individual searches, Sonnet and Opus selected the same first result six times, costing $0.0182 and $0.0411 respectively. In a separate replay of four batches containing 16 component queries from the first builds, they agreed on eight first choices. The four batches cost $0.0385 with Sonnet and $0.0769 with Opus. Calls took 4.30 and 5.26 seconds in total. Agreement measures consistency. It cannot establish accuracy.
+
+Across eight batches of four queries, two free-text rankings from Sonnet required local fallback. With the same queries and candidate lists, the structured ranking tool produced eight usable responses from each model. They shared a first choice on 18 of 32 queries and at least one choice on 31. Sonnet cost $0.0894 and took 9.03 seconds in total. Opus cost $0.1791 and took 12.48 seconds. Two batches came from scripted searches against existing revisions. These runs verified that extraction preserves current geometry and reports.
+
+The paired dragon builds used the same brief. Each cell represents one local build. The first pair used the early tool loop. The second pair used combined research tools and revised retrieval. Both second runs tested the wing assembly and used the tested angle in the full model. Times exclude studio rendering. Costs include the builder, ranker and visual review.
+
+| Trial | Search | Pieces | Cost | Build time |
+|---|---|---:|---:|---:|
+| Initial dragon | Sonnet | 2,721 | $3.02 | 17m 54s |
+| Initial dragon | Opus | 2,161 | $3.41 | 17m 47s |
+| Dragon with wing test | Sonnet | 1,674 | $2.65 | 12m 44s |
+| Dragon with wing test | Opus | 1,956 | $2.36 | 13m 10s |
+
+All four passed. The tested assemblies gave both updated models ribbed, raised wings. The generated queries and revisions differed between builds. Whole-build differences cannot be attributed to ranking alone. The structured reply change and preserving review feedback through research were tested separately after these builds.
 
 Local checks verified the cable runs on 205-, 233- and 261-stud decks in black and red. The checker also verified a hinged panel and a pair of wings attached to sample supports.
 
