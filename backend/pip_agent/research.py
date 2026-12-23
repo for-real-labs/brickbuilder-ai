@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import time
 from zipfile import BadZipFile
 
 from .examples import PROMPT_BUDGET, prompt_section
@@ -18,13 +19,11 @@ from .tools import ToolError, ToolOutput, _schema
 
 WORKFLOW = """# How you work
 
-Each round is a fresh view of the brief, current script, pictures, latest result and your notes. Use one construction action per round. Independent research tools can share a round, once each. Keep dimensions, reference IDs and decisions in notes.
+Design the model yourself. Study available construction examples for silhouette, proportions, joints and surface treatment. Decide what to borrow and what to invent. Plan the pose, scale, palette, negative space and attachment points together before writing code. Give the defining features room and connect them to a stable core.
 
-For a detailed model, start with find_refs for two to four distinct construction problems. Use extract_ref to inspect just the most useful techniques or example sections. You can search again at any point while building, especially when a joint or visible detail needs improvement. Use look_up for measured part facts. For simple builds or a supplied complete blueprint, proceed directly to construction.
+Use build for a complete first draft, grouping related pieces with module(), functions, loops and mirrored details. Aim for compact code (roughly 5,000–9,000 tokens) so you have time to refine. Inspect your renders against the brief, patch specific weaknesses and finish when the model looks right and passes checks.
 
-For a complex build, use test_component once before building. Try the signature assembly on a small representative support, even for a known recipe. Inspect the connection report and renders. Fix or replace a failed joint. Reuse the tested code on the same exposed studs in the main build, without the temporary support. Spend about three rounds researching and testing, leaving ample rounds to build and refine.
-
-Write the whole Python kit script with build, organized in functions. Start from the silhouette, proportions and attachment geometry. Trace each column to a support below. Bond neighboring courses across seams. For an overhang, extend a supported plate underneath before adding the next layer. Avoid loose stacks trapped under a cover. Use patch for exact replacements after that. Each full revision is checked and rendered. Inspect views against the brief. Preserve sound geometry, correct errors and refine visible weaknesses before using finish to publish."""
+Go straight to build when the references suffice. If you need facts, batch find_refs, extract_ref, look_up or test_component early, before spending time on detailed calculations. Each round sees the brief, script, pictures, last result and notes. Keep important decisions in notes. Use one construction action or batch independent research tools once each per round."""
 
 
 def _tool(name, description, fields):
@@ -91,7 +90,8 @@ def _strings_arg(args, key, count):
 
 
 class Research:
-    def __init__(self, session, toolbox, budget, emit, ranker):
+    def __init__(self, session, toolbox, budget, emit, ranker, *, deadline=None):
+        self.deadline = deadline
         self.session, self.toolbox, self.budget = session, toolbox, budget
         self.emit, self.ranker = emit, ranker
         self.settings = session.meta["settings"]
@@ -100,6 +100,8 @@ class Research:
         self.finder = PremiumFinder(default_cache_dir(), api_key="", piece_limit=self.limit)
 
     def _rank(self, queries, pools, step):
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            return None
         if not self.ranker or not any(pools):
             return None
         jobs = [
@@ -163,8 +165,9 @@ class Research:
 
     def _extract(self, ids):
         allowed = {i for search in self.state["searches"] for item in search["results"] for i in item["ids"]}
+        allowed.update(self.settings.get("study_ids", ()))
         if not set(ids) <= allowed:
-            raise ToolError("Use exact IDs from find_refs.")
+            raise ToolError("Use exact IDs from find_refs or the initial studies.")
         lines, images, examples = [], [], []
         active = self.session.meta.setdefault("active_recipes", [])
         remaining = PROMPT_BUDGET
@@ -194,7 +197,7 @@ class Research:
             examples.append(example)
         if examples:
             record_examples(self.session, self.emit, presented=[reference(ex) for ex in examples])
-            lines.append(prompt_section(examples))
+            lines.append(prompt_section(examples, open_palette=self.settings.get("open_palette", False)))
         if any(i in CATALOG for i in ids):
             self.emit("recipe_suggestions", {"suggested": list(active)})
         return ToolOutput("\n".join(lines), images)

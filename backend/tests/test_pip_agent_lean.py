@@ -1768,15 +1768,15 @@ def test_small_inventory_limit_counts_colors_separately():
 
 def test_premium_reviews_actual_views_and_retrieves_the_set_and_its_components(tmp_path):
     options = Options(premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True,
-                      max_parts=None, max_seconds=1, budget_usd=0.01)
+                      max_parts=None)
     resolved = options.resolved("lean-v2")
-    assert (resolved.max_steps, resolved.effort, resolved.max_seconds) == (16, "medium", None)
-    assert resolved.budget_usd == float("inf")
+    assert (resolved.max_steps, resolved.effort, resolved.max_seconds) == (12, "low", 1200)
+    assert resolved.budget_usd == 1.0 and resolved.open_palette
     rounds = three_rounds()
     rounds.insert(1, reply({"type": "text", "text": "Raise the walls by one course."}))
     result, client, session, _ = run(tmp_path, rounds, options=options)
     assert result.status == "published"
-    assert client.requests[0]["max_tokens"] == 48000
+    assert 0 < client.requests[0]["max_tokens"] < 48000
     assert not client.requests[1]["tools"] and pictures(client.requests[1])
     assert session.meta["design_review"]["feedback"] == "Raise the walls by one course."
     assert any("Raise the walls" in block.get("text", "") for block in client.requests[2]["messages"][0]["content"])

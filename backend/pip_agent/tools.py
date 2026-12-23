@@ -22,7 +22,7 @@ from .gravity import check_publication
 from .kit import Build, Placement, to_ldraw
 from .instruction_replay import InstructionError, replay
 from .ldraw import LDrawError, LDrawLibrary, normalize_part_id
-from .palette import Palette
+from .palette import OpenPalette, Palette
 from .render import VIEW_AZIMUTH, Renderer, RenderError, contact_sheet, render_published_model
 from .repair import BuildRepairer
 from .runner import ScriptRunner
@@ -299,7 +299,9 @@ class Toolbox:
         if shape.side_studs():
             lines.append(f"{shape.side_studs()} studs point sideways or down (for sideways building).")
         colors = self._palette.colors_for(part_id)
-        if colors:
+        if colors and isinstance(self._palette, OpenPalette):
+            lines.append("All standard placeable LDraw colors are available.")
+        elif colors:
             lines.append(f"Available in {len(colors)} colors: "
                          + ", ".join(f"{names.get(c, c)} ({c})"
                                      + (f" × {limit}" if (limit := self._palette.quantity_limit(part_id, c)) is not None else "")

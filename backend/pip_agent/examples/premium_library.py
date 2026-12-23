@@ -24,6 +24,14 @@ from .vocabulary import aircraft_query, expanded, words
 
 REFERENCES = LIBRARY.parent / "premium"
 ARCHIVE = LIBRARY.parent / "archive" / "models.zip"
+# Construction analogues can share a body plan even when the named subject is rare.
+FAMILIES = (
+    words("bird owl hedwig parrot macaw eagle hawk woodpecker"),
+    words("dragon wyvern drake"),
+    words("dog puppy hound pug retriever bulldog"),
+    words("cat kitten tiger lion leopard panther"),
+    words("ship boat yacht sailboat schooner frigate"),
+)
 REVISION = "37e3a31ec2b62734bbb9e15fcd1fdf74a172af46"
 # Color and scale alone often match an unrelated section (e.g. a green car for a green dragon).
 GENERIC = (
@@ -142,6 +150,29 @@ class PremiumFinder(ExampleFinder):
 
         return sorted(ranked, key=score, reverse=True)
 
+    def _analogues(self, terms, candidates):
+        """Favor a matching subject and substantial relatives over incidental color/detail hits."""
+        family = next((group for group in FAMILIES if group & terms), None)
+        if not family:
+            return []
+        subject = family & terms
+        related = self._shortlist(" ".join(sorted(family)))
+        pool = dict.fromkeys([*candidates, *related])
+
+        def score(entry):
+            # Mentions deep in a scene description often refer to small accessories.
+            title = words(" ".join(entry.title.split()[:7]))
+            return (bool(subject & title), entry.kind == "model", len(terms & words(entry.title)), entry.parts)
+
+        relevant = [e for e in pool if family & words(" ".join(e.title.split()[:7])) and e.parts >= 20]
+        if not relevant:
+            return []
+        ranked = sorted(relevant, key=score, reverse=True)
+        independent = {}
+        for entry in ranked:
+            independent.setdefault(entry.set, entry)
+        return list(dict.fromkeys([*independent.values(), *ranked]))
+
     def _find(self, request: str, started: float) -> Retrieval:
         request = aircraft_query(without_piece_budgets(request))
         candidates = self._shortlist(request)
@@ -154,6 +185,8 @@ class PremiumFinder(ExampleFinder):
         ]
         if exact:
             candidates = exact
+        elif not any(t.isdecimal() and len(t) >= 3 for t in terms) and (family := self._analogues(terms, candidates)):
+            candidates = family
         elif candidates:
             # Require a direct subject match before adding examples automatically.
             explicit = {t for t in terms if t.isdecimal() and len(t) >= 3}
@@ -176,14 +209,14 @@ class PremiumFinder(ExampleFinder):
         if (
             chosen
             and chosen[0].kind == "submodel"
-            and not any(e.kind == "model" for e in chosen)
+            and not any(e.kind == "model" for e in chosen[:3])
             and self._piece_limit is None
         ):
             parent = next((e for e in known.values() if e.set == chosen[0].set and e.kind == "model"), None)
             if parent and parent.chars + chosen[0].chars <= self._budget:
                 chosen = self._fitting([parent.id, *ranked], known)
         return Retrieval(
-            tuple(read_reference(e.id) for e in chosen),
+            tuple(read_reference(e.id) for e in chosen[:3]),
             "keywords" if chosen else "none",
             "Local Premium reference search",
             time.monotonic() - started,

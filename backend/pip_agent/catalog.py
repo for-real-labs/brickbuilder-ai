@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .ldraw import LDrawLibrary
-from .palette import Palette
+from .palette import OpenPalette, Palette, RESERVED_COLORS
 
 _WORD = re.compile(r"[a-z0-9]+(?:/[0-9]+)?")
 _DIMENSIONS = re.compile(r"\d+(?:\s*/\s*\d+)?(?:\s*x\s*\d+(?:\s*/\s*\d+)?)+")
@@ -188,6 +188,9 @@ class PartFinder:
         shown = set()
         for category, size in _SHEET:
             members = sorted(groups.get(category, []), key=lambda e: (-e.colors, e.part_id))
+            if isinstance(self._palette, OpenPalette):
+                # All colors tie. Prefer plain shapes to prints and aliases on the starter sheet.
+                members.sort(key=lambda e: ("Pattern" in e.title, len(e.title), len(e.part_id)))
             if not members:
                 continue
             shown.add(category)
@@ -202,6 +205,9 @@ class PartFinder:
         return "\n".join(lines)
 
     def color_sheet(self) -> str:
+        if isinstance(self._palette, OpenPalette):
+            return "; ".join(f"{code} {info.name} {info.hex}" for code, info in sorted(self._library.colors().items())
+                             if code not in RESERVED_COLORS)
         counts: dict[int, int] = {}
         for part_id in self._palette.part_ids():
             for color in self._palette.colors_for(part_id):

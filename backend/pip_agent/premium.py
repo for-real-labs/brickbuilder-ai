@@ -72,7 +72,7 @@ def suggested_helpers(request, settings):
     return []
 
 
-def add_references(session, query, content, on_event, save_reference, limit, cache):
+def add_references(session, query, content, on_event, save_reference, limit, cache, *, bench=None, models=()):
     settings = session.meta["settings"]
     session.meta["system"] += GUIDANCE
     golden_gate = re.search(r"\bgolden[ -]gate(?:[ -]bridge)?\b", query, re.I)
@@ -81,6 +81,12 @@ def add_references(session, query, content, on_event, save_reference, limit, cac
         session.meta["system"] += AIRCRAFT_GUIDANCE
         if "seaplane" in words(aircraft_query(query)):
             session.meta["system"] += FLOAT_GUIDANCE
+    if models:
+        from .reference_views import inspect_model
+        blocks = session.meta["construction_studies"] = []
+        for index, (label, path) in enumerate(models[:3]):
+            blocks.extend(inspect_model(session, bench.library, path, label, index))
+        return
     if golden_gate and limit is None and not settings.get("inventory_csv"):
         examples = [load(e.id, REFERENCES) for e in entries(REFERENCES)
                     if e.set in {"10214-1", "21032-1", "21043-1"}]
@@ -98,6 +104,11 @@ def add_references(session, query, content, on_event, save_reference, limit, cac
         found = PremiumFinder(cache, api_key="", piece_limit=limit).find(query)
         examples = found.examples
         settings["example_search"] = found.record()
-    if examples:
-        session.meta["system"] += "\n\n" + prompt_section(examples)
+    if examples and bench and not golden_gate:
+        from .reference_views import studies
+        session.meta["construction_studies"] = studies(session, bench, examples)
+        settings["study_ids"] = [ex.entry.id for ex in examples]
+        session.meta["system"] += "\nUse extract_ref with a study ID for its full construction script if useful."
+    elif examples:
+        session.meta["system"] += "\n\n" + prompt_section(examples, open_palette=settings.get("open_palette", False))
     record_examples(session, on_event, presented=(reference(ex) for ex in examples))

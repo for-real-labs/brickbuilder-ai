@@ -120,7 +120,7 @@ class LeanAgent:
         self._state = session.meta.setdefault(
             "lean", {"brief": [], "notes": "", "facts": [], "outcome": "", "views": []})
 
-        self._research = (research.Research(session, toolbox, budget, self._emit, ranker)
+        self._research = (research.Research(session, toolbox, budget, self._emit, ranker, deadline=deadline)
                           if session.meta["settings"].get("premium") else None)
 
     # ----- one round's request -------------------------------------------
@@ -202,9 +202,8 @@ class LeanAgent:
                               "feature in the reference.", recipe.interface]
                 else:
                     lines.extend((name, "```python", recipe.code, "```"))
-        if self._research and not session.script and not self._research.state["trials"] and number <= 4:
-            lines.append("For complex assemblies, test one signature joint on a support before the full build. "
-                         "Use test_component and inspect the resulting two views.")
+        if self._research:
+            lines.append(f"Remaining AI budget: ${self._budget.remaining:.2f}. Leave room for checks and targeted patches.")
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -252,7 +251,8 @@ class LeanAgent:
             if closeup:
                 lines.append("The last image highlights the reported pieces in magenta. Nearby parts are translucent.")
                 pictures.append(session.image_block(closeup))
-        return [*state["brief"], *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
+        studies = session.meta.get("construction_studies", []) if not script else []
+        return [*state["brief"], *studies, *comparison, {"type": "text", "text": "\n".join(lines)}, *pictures]
 
     @staticmethod
     def _with_cache_point(content: list[dict], brief_blocks: int) -> list[dict]:
@@ -271,6 +271,8 @@ class LeanAgent:
     def _review_shape(self, round_number: int, *, set_car=False) -> str | None:
         """An empty verdict means READY. A missing verdict leaves the usual build loop in control."""
         session, state = self._session, self._state
+        if self._deadline is not None and time.monotonic() >= self._deadline:
+            return None
         if not state["views"] or self._budget.remaining < Decimal("0.01" if set_car else "0.10"):
             return None
         system = PIP_VISUAL_REVIEW
@@ -595,7 +597,7 @@ class LeanAgent:
                 target = ""
             last_focus = target
             car_review = bool(checked_car_script and checked_car_script == session.script)
-            compact = bool((target or design_review) and new_sol_build) or car_review
+            compact = bool((target or design_review) and (new_sol_build or self._research)) or car_review
             system = PIP_PATCH_SYSTEM if compact else session.meta["system"]
             if car_review:
                 system = ("Inspect the rendered car against the user's request. Its inventory, dimensions and "
@@ -623,9 +625,11 @@ class LeanAgent:
                 tools = [tool for tool in session.meta["tools"] if tool["name"] == "finish"]
             try:
                 # Nothing is carried over from the last round, so only this request is reserved.
+                input_tokens = estimate_tokens(request) + estimate_tokens(system)
+                if self._research:
+                    input_tokens += estimate_tokens(tools)
                 allowance = self._budget.output_allowance(
-                    estimate_tokens(request) + estimate_tokens(system), self._max_tokens,
-                    carried_context=False, model=lead.model)
+                    input_tokens, self._max_tokens, carried_context=False, model=lead.model)
             except BudgetExhausted:
                 reason = "AI budget used up"
                 break

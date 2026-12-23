@@ -246,7 +246,7 @@ def test_premium_search_uses_opus_at_low_effort():
         assert body["model"] == options.model == "claude-opus-5-6"
         assert body["output_config"]["effort"] == "low"
         assert "fallbacks" not in body
-        assert options.effort == "medium"
+        assert options.effort == "low"
     finally:
         ranker._http.close()
 
@@ -391,3 +391,96 @@ def test_worked_examples_and_rendered_trials_share_a_verified_mount(
     expanded = recipes.script_with_recipes(code, [name])
     assert expanded.startswith(recipes.recipe_code(name).strip())
     assert recipes.script_with_recipes(expanded, [name], fold=True) == code
+
+
+def test_premium_respects_tighter_limits_and_explicit_inventory():
+    options = Options(premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True,
+                      budget_usd=0.40, max_seconds=90, max_steps=4, inventory_csv="limited")
+    resolved = options.resolved("lean-v2")
+    assert (resolved.budget_usd, resolved.max_seconds, resolved.max_steps) == (0.40, 90, 4)
+    assert not resolved.open_palette
+
+
+@pytest.mark.parametrize("premium", [False, True])
+def test_pip_all_parts_reaches_checker_search_and_isolated_runner(tmp_path, premium):
+    world = World(tmp_path / "world", skip={("3001", 4)})
+    options = Options(model="claude-opus-5-6", pip_recovery=True, premium=premium).resolved("lean-v2")
+    settings = {**world.settings(), "open_palette": options.open_palette}
+    bench = Workbench.open(settings, renderer=FakeRenderer())
+    assert not world.palette.allows("3001", 4)
+    assert bench.palette.allows("3001", 4)
+    assert bench.finder.search("3001", color=4)[0].part_id == "3001"
+    assert not bench.palette.allows("3001", 16)
+    outcome = bench.runner.run('place("3001", 4, 0, 0, 0)')
+    assert outcome.build and bench.checker.check(outcome.build).ok
+    session = Session.create(tmp_path / "run", system="", tools=[], model=options.model, settings=settings)
+    info = bench.toolbox(session).call("inspect_part", {"part": "3001"})
+    assert "All standard placeable" in info.text
+
+
+def test_bird_studies_prioritize_body_and_wings_over_incidental_matches(tmp_path):
+    finder = PremiumFinder(tmp_path, api_key="")
+    found = finder.find("A detailed steampunk barn owl with amber eyes and wings spread wide on a tree branch")
+    assert len(found.examples) == len({ex.entry.set for ex in found.examples}) == 3
+    assert "owl" in found.examples[0].entry.title
+    assert any("wings" in ex.entry.title for ex in found.examples)
+    assert all(ex.entry.parts >= 20 for ex in found.examples)
+    assert all(ex.entry.set.startswith("6043-") for ex in finder.find("set 6043 dragon").examples)
+
+
+def test_archive_geometry_only_accepts_literal_placements(tmp_path):
+    from pip_agent.reference_views import example_geometry
+
+    bench = Workbench.open(World(tmp_path / "world").settings(), renderer=FakeRenderer())
+    assert "3001.dat" in example_geometry(bench, 'place("3001", 4, 0, 0, 0)')
+    for script in ('import os', 'place("3001", int("4"), 0, 0, 0)', 'kit.place("3001", 4, 0, 0, 0)'):
+        with pytest.raises(ValueError):
+            example_geometry(bench, script)
+
+
+def test_mpd_study_is_visible_at_planning_only_without_an_extra_call(tmp_path):
+    world = World(tmp_path / "world", assembly=True)
+    bench = Workbench.open(world.settings(), runner=InlineRunner(world), renderer=FakeRenderer())
+    model = tmp_path / "study.mpd"
+    model.write_text("0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 NOFILE\n")
+    options = Options(premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True,
+                      construction_models=(("Mount study", model),))
+    client = FakeClient([
+        reply(tool_use("build", code=CABIN, notes="")),
+        reply({"type": "text", "text": "READY"}),
+        reply(tool_use("finish", title="Cabin", summary="Done.")),
+    ])
+    result = start_build("A small cabin", tmp_path / "run", options, workbench=bench, client=client)
+    assert result.status == "published" and len(client.requests) == 3
+    first = client.requests[0]["messages"][0]["content"]
+    assert sum(b["type"] == "image" for b in first) == 2
+    assert "Mount study, 1 placements" in str(first)
+    assert "3001.dat 0 0 0" in str(first)
+    assert all("Mount study" not in str(r["messages"]) for r in client.requests[1:])
+
+
+def test_automatic_studies_render_and_allow_direct_extraction(real_bench, tmp_path):
+    from pip_agent.app import save_reference
+    from pip_agent.premium import add_references
+
+    settings = {"open_palette": True}
+    session = Session.create(tmp_path / "session", system="", tools=[], model="claude-opus-5-6", settings=settings)
+    add_references(session, "owl with wings", [], None, save_reference, None, tmp_path, bench=real_bench)
+    blocks = session.meta["construction_studies"]
+    assert sum(b["type"] == "image" for b in blocks) == 6
+    assert len(settings["study_ids"]) == 3
+    research = Research(session, None, Budget(1, session.meta["model"]), None, None)
+    result = research.act("extract_ref", {"ids": [settings["study_ids"][0]]}, 1)
+    assert "place" in result.text and "closest stocked part" not in result.text
+    assert not research.state["searches"]
+    with pytest.raises(ToolError):
+        research.act("extract_ref", {"ids": ["6043-1/6043-dragon-head-ldr"]}, 1)
+
+
+def test_late_search_still_returns_local_references_without_spending(tmp_path):
+    session = Session.create(tmp_path / "run", system="", tools=[], model="claude-opus-5-6", settings={})
+    client = FakeClient([])
+    budget = Budget(1, session.meta["model"])
+    research = Research(session, None, budget, None, client, deadline=0)
+    assert "10214" in research.act("find_refs", {"queries": ["suspension bridge"]}, 1).text
+    assert not client.requests and not budget.spent

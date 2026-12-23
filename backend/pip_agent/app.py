@@ -99,6 +99,7 @@ class Options:
     pip_routing: str | None = None
     pip_recovery: bool = False
     premium: bool = False
+    construction_models: tuple[tuple[str, Path], ...] = ()  # trusted local comparison files
     validation_guidance: str = ""
     verify_edit: bool = False
     software_rendering: bool = False
@@ -114,9 +115,13 @@ class Options:
         if self.premium:
             if method != "lean-v2" or self.model != "claude-opus-5-6" or not self.pip_recovery or edit:
                 raise ValueError("Premium requires a new Opus 5.6 Pip build")
-            return replace(resolved, effort="medium", max_steps=16, max_seconds=None, examples=True,
-                           budget_usd=float("inf"), software_rendering=True, jev_key="")
+            return replace(resolved, effort="low", max_steps=min(resolved.max_steps, 12), examples=True,
+                           max_seconds=1200 if self.max_seconds is None else min(self.max_seconds, 1200),
+                           budget_usd=min(resolved.budget_usd, 1.0), open_palette=self.inventory_csv is None,
+                           software_rendering=True, jev_key="")
         if method == "lean-v2" and self.pip_recovery:
+            if self.inventory_csv is None and not self.catalog_path:
+                resolved = replace(resolved, open_palette=True)
             # The web service supplies its run budget explicitly. Mustang trials also
             # cover modern cars that use ordinary generation without a classic donor.
             mustang_request = re.search(r"\bmustang\b", self.example_query or "", re.I)
@@ -230,7 +235,7 @@ def research_client(options: Options) -> ModelClient:
 def _agent(options: Options, session: Session, client: ModelClient, bench: Workbench, on_event: Event | None,
            budget: Budget | None = None):
     budget = budget or Budget(Decimal(str(options.budget_usd)), client.model)
-    deadline = time.monotonic() + options.max_seconds if options.max_seconds else None
+    deadline = time.monotonic() + options.max_seconds if options.max_seconds is not None else None
     if options.method in LEAN:
         mode = session.meta["settings"].get("pip_routing")
         routing = PipRouting(mode, _client(options, ASTRA, options.effort)) if mode else None
@@ -310,7 +315,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
     elif options.method == "lean":
         system, tools = lean_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
     elif options.premium:
-        system = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name, workflow=research.WORKFLOW)
+        system = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name, workflow=research.WORKFLOW,
+                                       compact_helpers=True)
         tools = [*LEAN_TOOLS, *research.RESEARCH_TOOLS]
     elif options.method == "lean-v2":
         system, tools = lean_v2_system_prompt(bench.finder, bench.shapes, bench.palette.name), LEAN_TOOLS
@@ -319,7 +325,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
                          THOROUGH_V2_TOOLS)
     else:
         system, tools = system_prompt(bench.finder, bench.palette.name), TOOL_DEFINITIONS
-    if options.method == "lean-v2" and options.pip_recovery:
+    if options.method == "lean-v2" and options.pip_recovery and not options.premium:
         system += "\n" + RECIPE_GUIDANCE
     session = Session.create(run_dir, system=system, tools=tools, model=client.model, settings=settings)
     content = []
@@ -403,7 +409,8 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
         session.save()
     elif options.premium:
         from .premium import add_references
-        add_references(session, query, content, on_event, save_reference, example_limit, default_cache_dir())
+        add_references(session, query, content, on_event, save_reference, example_limit, default_cache_dir(),
+                       bench=bench, models=options.construction_models)
     elif settings["examples"] and not frame:
         finder = ExampleFinder(default_cache_dir(), api_key=options.jev_key,
                                budget=PIP_EXAMPLE_CHARS if new_pip else PROMPT_BUDGET, piece_limit=example_limit)
@@ -465,7 +472,7 @@ def start_build(prompt: str, run_dir: Path | str, options: Options, *, reference
             "retains all other sections. Omit a section to replace it with ordinary build calls. "
             "Use the exact section names in the script. Preserve recognizable features and measured mounts. "
             "Render and check the edited result.")})
-    elif new_pip and not blueprint:
+    elif new_pip and not blueprint and not options.premium:
         content.append({"type": "text", "text": small_inventory.BRIEF if small_bin else PIP_NEW_BUILD_DETAIL})
     content.append({"type": "text", "text": build_request(build_prompt, has_reference=bool(pictures),
                                                           max_parts=options.max_parts, existing=existing)})
@@ -590,7 +597,8 @@ def _add_examples(session: Session, budget: Budget, request: str, on_event: Even
     _record_search(session, budget, on_event, found.input_tokens, found.cost_usd, "example search")
     session.meta["settings"]["example_search"] = found.record()
     if found.examples:
-        session.meta["system"] += "\n\n" + example_section(found.examples)
+        section = example_section(found.examples, open_palette=session.meta["settings"].get("open_palette", False))
+        session.meta["system"] += "\n\n" + section
     record_examples(session, on_event, presented=map(prompt_reference, found.examples))
 
 

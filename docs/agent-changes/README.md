@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-23 | Pip agent | [Premium planning from rendered references and open LDraw parts](2026-12-23-pip-agent-reference-planning.md) |
 | 2026-12-22 | Pip agent | [Premium light aircraft construction and studio materials](2026-12-22-pip-agent-light-aircraft.md) |
 | 2026-12-22 | Pip agent | [Premium reference search and component trials](2026-12-22-pip-agent-premium-research.md) |
 | 2026-12-22 | Pip agent | [Select inventory from prompts](2026-12-22-pip-agent-inventory-routing.md) |

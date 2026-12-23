@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Callable
 
 from .catalog import PartEntry, PartFinder
-from .helpers import prompt_section
+from .palette import OpenPalette
+from .helpers import HELPERS, prompt_section
 from .ldraw import LDrawError
 from .shape import ShapeLibrary
 
@@ -74,7 +75,7 @@ def system_prompt(finder: PartFinder, palette_name: str) -> str:
             "Each entry is a part id, its description and, in brackets, how many colors it comes in. "
             "Part ids are exact; never invent one.\n\n"
             f"{finder.sheet()}\n\n"
-            "## Colors (code, name, RGB, number of parts available)\n\n"
+            "## Colors (code, name, RGB, stock count when applicable)\n\n"
             f"{finder.color_sheet()}")
 
 
@@ -97,9 +98,13 @@ Decide the scale, the footprint, the key heights and the palette, then write. Th
 
 Pictures are your eyes. When there is a reference image, compare silhouette, proportions, colors and the features that make the subject recognizable. Use `views` to see another side."""
 
+CATALOG_RULE = "Use only parts and colors from the catalog below. The build report rejects anything else."
+OPEN_RULE = ("Use any installed LDraw part in any standard placeable color. The sheet is a sample. "
+             "Use look_up for other shapes. Supplier availability is unrestricted.")
+
 LEAN_RULES = """# Rules
 
-- Use only parts and colors from the catalog below. The build report rejects anything else.
+- {catalog_rule}
 - Honor any part limit given in the request.
 - `finish` works only when the report shown this round has no errors. Write the summary for the customer: what you built and any honest limitation.
 - You are working unattended, so nobody can answer a question. Make reasonable decisions and keep going. A script error, a failed check or an unavailable part is part of the job: fix it in the next patch. In the last round, publish a clean build rather than starting something new."""
@@ -137,7 +142,7 @@ def _measured_catalog(finder: PartFinder, shapes: ShapeLibrary, palette_name: st
             "`facing=` re-aims. `smooth` means it has no studs on top, so nothing attaches above it. Part ids "
             "are exact; never invent one.\n\n"
             f"{finder.sheet(part_facts(shapes), search_tool=search_tool)}\n\n"
-            "## Colors (code, name, RGB, number of parts available)\n\n"
+            "## Colors (code, name, RGB, stock count when applicable)\n\n"
             f"{finder.color_sheet()}")
 
 
@@ -149,7 +154,8 @@ def lean_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: s
         _HEIGHT_MAP, "The catalog marks that side as `low:`, and `look_up` shows a height map of the part.")
     if assistance:
         knowledge = knowledge.replace("# What holds together", f"{assistance}\n\n# What holds together")
-    return (f"{role}\n\n{workflow}\n\n{knowledge}\n\n{LEAN_RULES}\n\n"
+    rules = LEAN_RULES.format(catalog_rule=OPEN_RULE if palette_name == OpenPalette.name else CATALOG_RULE)
+    return (f"{role}\n\n{workflow}\n\n{knowledge}\n\n{rules}\n\n"
             f"{catalog or _measured_catalog(finder, shapes, palette_name, 'look_up')}")
 
 
@@ -199,8 +205,14 @@ def _with_help(guide: str) -> str:
 
 
 def lean_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str, *,
-                          workflow: str = LEAN_HOW) -> str:
+                          workflow: str = LEAN_HOW, compact_helpers: bool = False) -> str:
     """The lean method, second version: the same rounds, plus ready-made trees and automatic repair."""
+    if compact_helpers:
+        signatures = "\n".join(helper.signature for helper in HELPERS.values())
+        help_text = ("# Optional helpers\nChoose freely between these shortcuts and custom geometry. "
+                     "When no style can make what the request needs, build that piece by hand as you would "
+                     "without helpers.\n" + signatures + "\n\n" + REPAIR + "\n\n" + ASSEMBLY)
+        return lean_system_prompt(finder, shapes, palette_name, assistance=help_text, workflow=workflow)
     return _with_help(lean_system_prompt(finder, shapes, palette_name, workflow=workflow))
 
 
