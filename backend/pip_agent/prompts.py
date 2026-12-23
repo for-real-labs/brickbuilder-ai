@@ -142,14 +142,14 @@ def _measured_catalog(finder: PartFinder, shapes: ShapeLibrary, palette_name: st
 
 
 def lean_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str, *,
-                       catalog: str | None = None, assistance: str = "") -> str:
+                       catalog: str | None = None, assistance: str = "", workflow: str = LEAN_HOW) -> str:
     """The lean method's prompt: the same building knowledge, a different way of working."""
     role = SYSTEM[:SYSTEM.index("# How you work")].rstrip()
     knowledge = SYSTEM[SYSTEM.index("# The grid"):SYSTEM.index("# Rules")].rstrip().replace(
         _HEIGHT_MAP, "The catalog marks that side as `low:`, and `look_up` shows a height map of the part.")
     if assistance:
         knowledge = knowledge.replace("# What holds together", f"{assistance}\n\n# What holds together")
-    return (f"{role}\n\n{LEAN_HOW}\n\n{knowledge}\n\n{LEAN_RULES}\n\n"
+    return (f"{role}\n\n{workflow}\n\n{knowledge}\n\n{LEAN_RULES}\n\n"
             f"{catalog or _measured_catalog(finder, shapes, palette_name, 'look_up')}")
 
 
@@ -198,9 +198,10 @@ def _with_help(guide: str) -> str:
     return f"{guide[:start]}{assisted()}\n\n{guide[start:]}"
 
 
-def lean_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str) -> str:
+def lean_v2_system_prompt(finder: PartFinder, shapes: ShapeLibrary, palette_name: str, *,
+                          workflow: str = LEAN_HOW) -> str:
     """The lean method, second version: the same rounds, plus ready-made trees and automatic repair."""
-    return _with_help(lean_system_prompt(finder, shapes, palette_name))
+    return _with_help(lean_system_prompt(finder, shapes, palette_name, workflow=workflow))
 
 
 THOROUGH_V2_ECONOMY = """# Working economically

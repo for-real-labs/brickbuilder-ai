@@ -77,6 +77,8 @@ _in_flight = 0
 # What the customer is shown while the agent uses each of its tools.
 PROGRESS = {
     "search_parts": "Choosing parts", "inspect_part": "Choosing parts", "view_parts": "Choosing parts",
+    "find_refs": "Finding construction examples", "extract_ref": "Studying the selected examples",
+    "test_component": "Checking how a section attaches",
     "look_up": "Choosing parts", "write_script": "Building the model", "build": "Building the model",
     "request_redesign": "Redesigning the section", "install_section": "Building a replacement section",
     "edit_script": "Improving the model", "patch": "Improving the model",

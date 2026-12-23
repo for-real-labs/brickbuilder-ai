@@ -28,7 +28,7 @@ from .provider import Budget, BudgetExhausted, ModelClient, ProviderError, estim
 from .recovery import PipRecovery
 from .ldraw import LDrawError
 from .render import RenderError, VIEW_AZIMUTH
-from . import recipes
+from . import recipes, research
 from .session import MODEL_FILE, Session
 from .tools import ToolError, Toolbox, apply_edits
 
@@ -99,7 +99,8 @@ class Outcome:
 class LeanAgent:
     def __init__(self, session: Session, client: ModelClient, toolbox: Toolbox, budget: Budget, *,
                  max_rounds: int = 8, max_tokens: int = 20_000, on_event: Event | None = None,
-                 deadline: float | None = None, routing: PipRouting | None = None):
+                 deadline: float | None = None, routing: PipRouting | None = None,
+                 ranker: ModelClient | None = None):
         self._routing = routing
         self._recovery = PipRecovery(toolbox) if session.meta["settings"].get("pip_recovery") else None
         self._validating = session.meta["settings"].get("validate_draft", False)
@@ -118,6 +119,9 @@ class LeanAgent:
         self._emit = on_event or (lambda kind, data: None)
         self._state = session.meta.setdefault(
             "lean", {"brief": [], "notes": "", "facts": [], "outcome": "", "views": []})
+
+        self._research = (research.Research(session, toolbox, budget, self._emit, ranker)
+                          if session.meta["settings"].get("premium") else None)
 
     # ----- one round's request -------------------------------------------
 
@@ -198,6 +202,9 @@ class LeanAgent:
                               "feature in the reference.", recipe.interface]
                 else:
                     lines.extend((name, "```python", recipe.code, "```"))
+        if self._research and not session.script and not self._research.state["trials"] and number <= 4:
+            lines.append("For complex assemblies, test one signature joint on a support before the full build. "
+                         "Use test_component and inspect the resulting two views.")
         if state["notes"]:
             lines += ["", "Your note from the last round:", state["notes"]]
         if state["facts"]:
@@ -207,7 +214,8 @@ class LeanAgent:
             lines += ["", f"Current build script (revision {session.meta['revision']}):", "```python",
                       self._editable_script().rstrip(), "```"]
         else:
-            lines += ["", "There is no build script yet. Write the whole model with `build`."]
+            lines += ["", "No full build yet. Research or test a component if needed, then use `build`."
+                      if self._research else "There is no build script yet. Write the whole model with `build`."]
         if not session.meta.get("clean_revision") and self._baseline is None:
             for name in active:
                 recipe = recipes.CATALOG.get(name)
@@ -219,6 +227,13 @@ class LeanAgent:
                               "```python", f"# include: {name}", recipe.starter, "```"]
         if state["outcome"]:
             lines += ["", "Result of your last action:", state["outcome"]]
+        if state.get("research_result"):
+            lines += ["", "Research for this revision:", state["research_result"]]
+            # If another search intervened, carry the tested assembly forward to the builder.
+            if not script and self._research:
+                trials = self._research.state["trials"]
+                if trials and trials[-1]["ok"] and trials[-1]["code"] not in state["research_result"]:
+                    lines += ["Last passing component (without its temporary support):", trials[-1]["code"][:6000]]
         measured = session.meta.get("measured_edit_target")
         if measured:
             if number == 1:
@@ -226,6 +241,9 @@ class LeanAgent:
             lines.append(measured["target"])
         views = state["views"][:1] if compact else state["views"]
         pictures = [session.image_block(session.path(view)) for view in views]
+        if state.get("research_views"):
+            lines.append("The last images show only your latest research or trial, separate from the model.")
+            pictures.extend(session.image_block(session.path(view)) for view in state["research_views"])
         if local_repair_target:
             try:
                 closeup = self._toolbox.repair_closeup()
@@ -390,6 +408,37 @@ class LeanAgent:
         if candidate in (self._baseline, self._loaded_placements):
             raise ToolError("The edited build matches the starting model. Change the requested feature.")
 
+    def _research_round(self, calls, tools, invalid, step):
+        """Claude may issue independent lookups and a trial in one reply. Preserve all their results."""
+        allowed = {tool["name"] for tool in tools} & (research.ACTIONS | {"look_up"})
+        results, views = [], []
+        for call in calls:
+            name, args = call["name"], call.get("input") or {}
+            if name not in allowed or call.get("id") in invalid:
+                results.append(f"{name} was skipped. Use a separate round for that action.")
+                continue
+            allowed.remove(name)
+            self._remember(args)
+            self._emit("tool_call", {"name": name, "input": args})
+            images = []
+            try:
+                if name == "look_up":
+                    text, failed = self._look_up(args), False
+                else:
+                    output = self._research.act(name, args, step)
+                    text, failed = output.text, output.is_error
+                    root = self._session.directory.resolve()
+                    images = [p.resolve().relative_to(root).as_posix() for p in output.images]
+            except (ToolError, LDrawError, RenderError) as exc:
+                text, failed = f"ERROR: {exc}", True
+            results.append(f"{name}: {text}")
+            views.extend(images)
+            if self._recovery:
+                self._recovery.record(name)
+            self._emit("tool_result", {"name": name, "text": text, "is_error": failed, "images": images})
+        self._state["research_result"] = "\n\n".join(results)
+        self._state["research_views"] = views
+
     def _act(self, name: str, arguments: dict, *, automatic_finish: bool = False) -> Outcome:
         """Carry out one action; the outcome is what the model is told at the start of the next round."""
         self._remember(arguments)
@@ -457,11 +506,15 @@ class LeanAgent:
 
     def _round_tools(self, target, number):
         tools = self._session.meta["tools"]
+        if self._research and number >= self._max_rounds - 1:
+            tools = [tool for tool in tools if tool["name"] not in research.ACTIONS]
         if self._unchanged_edit and not self._routing:
             excluded = {"finish", "look_up"} if number == self._max_rounds else {"finish"}
             tools = [tool for tool in tools if tool["name"] not in excluded]
         if target:
-            tools = [tool for tool in tools if tool["name"] == "patch"]
+            # A failed mount or visual review can expose a need for a new technique.
+            allowed = {"patch"} | (research.ACTIONS | {"look_up"} if self._research else set())
+            tools = [tool for tool in tools if tool["name"] in allowed]
         elif self._recovery and self._recovery.pause_lookups:
             tools = [tool for tool in tools if tool["name"] != "look_up"]
         route = self._routing
@@ -581,6 +634,8 @@ class LeanAgent:
             reply = lead.send(system, tools,
                               [{"role": "user", "content": sent}], max_tokens=allowance,
                               on_delta=lambda kind, text: self._emit(kind, {"text": text}))
+            state.pop("research_views", None)
+            state.pop("research_result", None)
             if not reviewing:
                 rounds += 1
             self._budget.record(reply, model=lead.model)
@@ -603,6 +658,11 @@ class LeanAgent:
                                              if block.get("type") == "text")[:1500]
                     state["delivery_feedback"] = design_review
                 state["outcome"] = design_review or NO_ACTION
+            elif self._research and calls[0].get("name") in research.ACTIONS | {"look_up"} and not reviewing:
+                self._research_round(calls, tools, reply.invalid_inputs, rounds)
+                review = session.meta.get("design_review") or {}
+                if review.get("revision") == session.meta["revision"]:
+                    design_review = review["feedback"]
             elif calls[0].get("id") in reply.invalid_inputs:
                 state["outcome"] = BAD_INPUT
             else:

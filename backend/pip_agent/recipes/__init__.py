@@ -121,6 +121,7 @@ def discover_recipes(directory: Path) -> dict[str, Recipe]:
 
 
 CATALOG = discover_recipes(Path(__file__).parent)
+PREMIUM_ONLY = {"suspension span recipe", "hinged plane recipe", "swept wings recipe"}
 
 
 def _subject_words(text: str) -> str:
@@ -218,7 +219,8 @@ def recipe_search(request: str, source: str, api_key: str | None, *,
     # A named blueprint is for a new model of that particular subject. Component recipes
     # remain eligible across subjects and can be retrieved by semantic similarity.
     words = " " + _subject_words(request) + " "
-    candidates = {name: recipe for name, recipe in CATALOG.items() if not recipe.subjects or
+    candidates = {name: recipe for name, recipe in CATALOG.items() if name not in PREMIUM_ONLY
+                  if not recipe.subjects or
                   (not source and any(f" {_subject_words(alias)} " in words for alias in recipe.subjects))}
     declared.extend(name for name, recipe in candidates.items() if recipe.subjects)
     if (not source and "open cockpit recipe" in candidates

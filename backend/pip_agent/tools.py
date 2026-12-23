@@ -469,6 +469,39 @@ class Toolbox:
         target = self._session.unique_file("renders", "repair", ".png")
         return render_repair(self._library, self._shapes, self._build.placements, issue.placements[:3], target)
 
+    def test_component(self, fixture: str, code: str) -> ToolOutput:
+        """Run a disposable assembly in the same sandbox. Leave the working revision untouched."""
+        # Establish the boundary by placement count. Fixtures and recipes can both
+        # change module names, and two touching supports alone prove nothing.
+        support = self._runner.run(fixture)
+        if support.build is None or not support.build.placements:
+            return ToolOutput(f"Invalid fixture: {support.error or 'place at least one part'}", is_error=True)
+        boundary = len(support.build.placements)
+        trial = self._runner.run(f'{fixture}\nmodule("Component")\n{code}')
+        if trial.build is None:
+            return ToolOutput(f"Component script failed: {trial.error}", is_error=True)
+        parts = trial.build.placements
+        if len(parts) <= boundary or parts[:boundary] != support.build.placements:
+            return ToolOutput("Place a component on the unchanged fixture.", is_error=True)
+        report = self._checker.check(trial.build)
+        mounts = []
+        for a, b, kind in report.section_contacts:
+            left, right = parts[a], parts[b]
+            if (a < boundary) != (b < boundary):
+                mounts.append(f"{kind} between {left.part} at {left.position} and {right.part} at {right.position}")
+        passed = bool(mounts) and report.ok
+        summary = ("PASS" if passed else "FAIL") + f" — {len(mounts)} measured support contacts (LDU)."
+        if not mounts:
+            summary += " Seat the component on the temporary support. Use plain placements for the fixture."
+        text = "\n".join([summary, *mounts[:6], report.to_text(self._color_names())[:4500]])
+        model = self._session.unique_file("trials", "component", ".ldr")
+        model.write_text(to_ldraw(trial.build, "Component trial"), encoding="utf-8")
+        try:
+            views = self._renderer.render(model, model.parent, ["front", "front-right"], report.bounds, prefix=model.stem)
+        except RenderError as exc:
+            return ToolOutput(f"{text}\nNo trial pictures: {exc}", is_error=not passed)
+        return ToolOutput(text, images=[v.path for v in views], is_error=not passed)
+
     def _tool_render(self, arguments: dict) -> ToolOutput:
         built = self._current_build()
         views = arguments.get("views") or ["front-right", "front-left", "back-left"]
