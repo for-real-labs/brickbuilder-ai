@@ -49,6 +49,31 @@ class SectionPlan:
         accepted = self.plan["accepted"]
         return accepted[-1] if accepted else {"revision": 0, "parts": 0}
 
+    @property
+    def unbuilt(self):
+        """An editable attempt is never the checked model or the base for a new assembly."""
+        return (self.plan or {}).get("unbuilt")
+
+    def remember_attempt(self, code, previous_revision):
+        # A script error can leave the host unchanged. The next request is stateless,
+        # so keep the rejected source separately until an attempt actually builds.
+        if self.session.meta["revision"] == previous_revision:
+            self.plan["unbuilt"] = code
+        else:
+            self.plan.pop("unbuilt", None)
+
+    def reserve_rounds(self, left):
+        """Once per large plan, leave time for separate mounts after costly early repairs."""
+        if not self.pending or self.plan.get("extra_rounds"):
+            return 0
+        done = len(self.plan["accepted"])
+        remaining = len(self.plan["sections"]) - done
+        if done < 3 or left >= 2 * remaining:
+            return 0
+        # One assembly and two possible repairs per remaining group, plus one research turn.
+        self.plan["extra_rounds"] = 3 * remaining + 1
+        return self.plan["extra_rounds"]
+
     def start(self, args):
         if self.plan or self.session.script:
             raise ToolError("Use the existing plan or model.")
@@ -73,7 +98,7 @@ class SectionPlan:
     def tools(self, tools):
         if self.pending:
             skip = {"plan_sections", "build", "finish"}
-            if self.session.meta["revision"] == self.checkpoint["revision"]:
+            if not self.unbuilt and self.session.meta["revision"] == self.checkpoint["revision"]:
                 skip.add("patch")
         elif self.plan:
             skip = {"plan_sections", "assemble", "build"}
@@ -108,6 +133,8 @@ class SectionPlan:
             status = "passed" if i < done else "active" if i == done else "later"
             lines.append(f"{i+1}. [{status}] {item}")
         lines.append("Build only the active section. Leave later sections for their own turns. "
+                     "If earlier work already covers this section, add its missing details or reinforcement "
+                     "as a separate assembly. Each remaining section needs its own checked addition. "
                      "Use assemble to add its code to the last passing "
                      "revision or replace this attempt. Patch the active addition and its mounts together. "
                      "A mount-only fix can change the preceding section. Keep unrelated code and section "
@@ -128,11 +155,11 @@ class SectionPlan:
         if action == "assemble":
             addition = recipes.script_with_recipes(_text(args, "code").lstrip("\n"), names)
             return host + (_boundary(done + 1) if done else "") + addition
-        if self.session.meta["revision"] == revision:
+        if not self.unbuilt and self.session.meta["revision"] == revision:
             raise ToolError("Use assemble to start the active section.")
         # The new joint may need a different support in its host. Keep both sides of
         # that joint editable across retries, without overwriting the saved host.
-        script = recipes.script_with_recipes(self.session.script, names, fold=True)
+        script = recipes.script_with_recipes(self.unbuilt or self.session.script, names, fold=True)
         changed = apply_edits(script, args.get("edits"))
         boundary = _boundary(done + 1)
         if done and changed.count(boundary) != 1:

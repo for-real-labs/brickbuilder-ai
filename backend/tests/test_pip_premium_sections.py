@@ -64,6 +64,35 @@ def test_retry_discards_failed_mount_edits_and_rejects_early_finish(tmp_path):
     assert len(session.meta["published"]) == 1
 
 
+def test_patch_can_recover_a_script_error_without_overwriting_the_checked_host(tmp_path):
+    broken = 'height = None\nresult = height[0]\n' + TOP
+    result, session, requests = run(tmp_path, [
+        PLAN, FIRST, reply(tool_use("assemble", code=broken)),
+        reply(tool_use("patch", edits=[{"old": "height = None", "new": "height = []"}])),
+        reply(tool_use("patch", edits=[{"old": "height = []", "new": "height = [3]"}])),
+        READY, FINISH,
+    ])
+    assert result.status == "published"
+    for i, expression in [(3, "height = None"), (4, "height = []")]:
+        assert expression in str(requests[i]["messages"])
+        assert {"patch", "assemble"} <= names(requests[i])
+        assert "finish" not in names(requests[i])
+    assert "unbuilt" not in session.meta["section_plan"]
+    assert session.path("scripts/001.py").read_text().strip() == BASE
+    assert "height = [3]" in session.script and session.script.strip().endswith(TOP)
+    assert [a["revision"] for a in session.meta["section_plan"]["accepted"]] == [1, 2]
+
+
+def test_replacement_after_script_failure_starts_from_the_clean_checkpoint(tmp_path):
+    result, session, _ = run(tmp_path, [
+        PLAN, FIRST, reply(tool_use("assemble", code="failed = 1 / 0")),
+        reply(tool_use("assemble", code=TOP)), READY, FINISH,
+    ])
+    assert result.status == "published"
+    assert session.script.strip() == STACK
+    assert "unbuilt" not in session.meta["section_plan"]
+
+
 def test_mount_only_repair_can_move_last_support_but_not_earlier_sections(tmp_path):
     plan = reply(tool_use("plan_sections", design="Stairs", sections=["Plinth", "Step", "Roof"]))
     step = TOP.replace("roof", "step")
@@ -110,6 +139,18 @@ def test_larger_plans_reserve_a_construction_and_repair_turn_per_extra_section(t
     result, _, requests = run(tmp_path, [plan, FIRST] + [FINISH] * 18)
     assert result.status == "failed" and result.steps == 20
     assert "18 more rounds" in str(requests[1]["messages"])
+
+
+def test_late_third_section_unlocks_one_bounded_extension_for_the_other_mounts(tmp_path):
+    plan = reply(tool_use("plan_sections", design="Six levels", sections=list("abcdef")))
+    roof = reply(tool_use("assemble", code=TOP))
+    third = reply(tool_use("assemble", code=TOP.replace(", 3,", ", 6,")))
+    result, session, requests = run(tmp_path, [plan, FIRST, roof, *([FINISH] * 14), third, *([FINISH] * 14)])
+    assert "13 more rounds" in str(requests[18]["messages"])
+    assert session.meta["section_plan"]["extra_rounds"] == 10
+    assert result.status == "failed" and result.steps == 32
+    assert len(session.meta["section_plan"]["accepted"]) == 3
+    assert not session.meta["published"]
 
 
 def test_research_requested_alongside_plan_and_assembly_runs_in_either_order(tmp_path):

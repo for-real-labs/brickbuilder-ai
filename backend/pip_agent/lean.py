@@ -212,7 +212,11 @@ class LeanAgent:
         if state["facts"]:
             lines += ["", "Parts you looked up:", *state["facts"]]
         script = session.script
-        if script:
+        if self._sections and self._sections.unbuilt:
+            lines += ["", "The last section script failed to run. Patch this attempt or use assemble to "
+                      "replace it. The model views still show the previous build.", "```python",
+                      recipes.script_with_recipes(self._sections.unbuilt, active, fold=True).rstrip(), "```"]
+        elif script:
             lines += ["", f"Current build script (revision {session.meta['revision']}):", "```python",
                       self._editable_script().rstrip(), "```"]
         elif not self._sections:
@@ -489,6 +493,7 @@ class LeanAgent:
                 code = self._sections.candidate(name, arguments)
                 revision = self._session.meta["revision"]
                 result = self._rebuild(code, self._views(arguments))
+                self._sections.remember_attempt(code, revision)
                 if result.failed:
                     return result
                 problem = self._sections.accept(revision, self._state["notes"])
@@ -633,6 +638,8 @@ class LeanAgent:
             reviewing = bool(session.meta.get("named_blueprint_revision") and not published_before
                              and reviewed_revision != session.meta["revision"] and state["views"]
                              and (session.meta.get("built") or {}).get("ok"))
+            if self._sections:
+                self._max_rounds += self._sections.reserve_rounds(self._max_rounds - rounds)
             if rounds >= self._max_rounds and not reviewing:
                 break
             if self._deadline is not None and time.monotonic() >= self._deadline:
