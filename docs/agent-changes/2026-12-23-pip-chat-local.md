@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-23
 - **Agent** Pip Chat (`pip-chat`, local CLI)
-- **Pull request** Pending
+- **Pull request** [#632](https://github.com/for-real-labs/brickbuilder-ai/pull/632)
 
 ## What changed
 
