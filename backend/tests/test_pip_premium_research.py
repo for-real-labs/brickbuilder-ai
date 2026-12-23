@@ -27,7 +27,7 @@ from pip_agent.ldraw import default_library_dir
 from pip_agent.premium import AIRCRAFT_GUIDANCE, FLOAT_GUIDANCE, suggested_helpers
 from pip_agent.provider import Budget, ProviderError, price_usage
 from pip_agent.recipes.memory import KEYWORDS, application, matching_recipes
-from pip_agent.research import ACTIONS, Research
+from pip_agent.research import ACTIONS, Research, fit_part_facts
 from pip_agent.session import Session
 from pip_agent.tools import ToolError
 
@@ -135,6 +135,22 @@ def test_aircraft_context_reaches_only_eligible_premium_briefs(tmp_path, brief, 
     assert ("light aircraft recipe" in meta["active_recipes"]) is expected
     assert (AIRCRAFT_GUIDANCE in client.requests[0]["system"]) is expected
     assert (FLOAT_GUIDANCE in client.requests[0]["system"]) is water
+
+
+def test_large_inspection_batches_retain_dimensions_and_inventory_for_each_id():
+    details = "At rot=0 the footprint is 4 studs\n" + "stud coordinates " * 120
+    reports = [f"{i}: Plate\n{details}\nAvailable in 2 colors: Blue (1) × 3, Red (4)" for i in range(11)]
+    reports.append(f"60474: Round plate\n{details}\nNOT AVAILABLE in the parts catalog: do not use it.")
+    reports.append("Search 'round':\n" + "results " * 300)
+    fitted = fit_part_facts(reports, 9000)
+    assert sum(map(len, fitted)) <= 9000
+    assert len(fitted) == len(reports)
+    for i, record in enumerate(fitted[:11]):
+        assert record.startswith(f"{i}: Plate\nAt rot=0")
+        assert "Stocked color IDs: 1 × 3, 4" in record
+    assert "NOT AVAILABLE" in fitted[11]
+    assert fitted[-1].startswith("Search 'round'")
+    assert fit_part_facts(reports[:1], 9000) == reports[:1]
 
 
 @pytest.mark.parametrize("query", [

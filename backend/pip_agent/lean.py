@@ -383,6 +383,8 @@ class LeanAgent:
         elif search:
             found.append(f"Search '{search}':\n" + self._toolbox.call(
                 "search_parts", {"query": search, "limit": 20}).text)
+        if self._research:
+            found = research.fit_part_facts(found, MAX_FACTS)
         facts = self._state["facts"] + found
         while len(facts) > 1 and sum(map(len, facts)) > MAX_FACTS:
             facts.pop(0)
