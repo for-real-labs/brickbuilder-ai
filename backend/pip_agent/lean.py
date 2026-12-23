@@ -439,8 +439,22 @@ class LeanAgent:
             if self._recovery:
                 self._recovery.record(name)
             self._emit("tool_result", {"name": name, "text": text, "is_error": failed, "images": images})
+        # A plan can carry forward references from the previous research round.
+        if self._state.get("research_result"):
+            results.insert(0, self._state["research_result"])
         self._state["research_result"] = "\n\n".join(results)
-        self._state["research_views"] = views
+        self._state["research_views"] = self._state.get("research_views", []) + views
+
+    def _section_calls(self, calls, tools, invalid, step):
+        """Resolve independent research alongside one section action, in either order."""
+        if len(calls) < 2:
+            return calls
+        facts = [c for c in calls if c.get("name") in research.ACTIONS | {"look_up"}]
+        actions = [c for c in calls if c.get("name") not in research.ACTIONS | {"look_up"}]
+        if len(actions) != 1 or actions[0].get("name") not in {"plan_sections", "assemble", "patch"}:
+            return calls
+        self._research_round(facts, tools, invalid, step)
+        return actions
 
     def _act(self, name: str, arguments: dict, *, automatic_finish: bool = False) -> Outcome:
         """Carry out one action; the outcome is what the model is told at the start of the next round."""
@@ -448,6 +462,8 @@ class LeanAgent:
         try:
             if self._sections and name == "plan_sections":
                 self._sections.start(arguments)
+                # Above three groups, leave room for each extra assembly and a joint repair.
+                self._max_rounds += 2 * max(0, len(self._sections.plan["sections"]) - 3)
                 return Outcome("Plan saved. Assemble the first section on the next turn.")
             if name == "look_up":
                 return Outcome(self._look_up(arguments))
@@ -655,10 +671,6 @@ class LeanAgent:
                               [{"role": "user", "content": sent}], max_tokens=allowance,
                               on_delta=lambda kind, text: self._emit(kind, {"text": text}))
             calls = [block for block in reply.content if block.get("type") == "tool_use"]
-            # The first mounted section still needs the examples that informed its plan.
-            if not (self._sections and calls and calls[0].get("name") == "plan_sections"):
-                state.pop("research_views", None)
-                state.pop("research_result", None)
             if not reviewing:
                 rounds += 1
             self._budget.record(reply, model=lead.model)
@@ -672,6 +684,13 @@ class LeanAgent:
             # The transcript is a record of each round here; it is never sent back to the model.
             session.append("user", request)
             session.append("assistant", reply.content)
+            # The first mounted section still needs the examples that informed its plan.
+            if not (self._sections and not self._sections.plan and
+                    any(c.get("name") == "plan_sections" for c in calls)):
+                state.pop("research_views", None)
+                state.pop("research_result", None)
+            if self._sections and not reviewing and reply.stop_reason != "max_tokens":
+                calls = self._section_calls(calls, tools, reply.invalid_inputs, rounds)
             if reply.stop_reason == "max_tokens":
                 state["outcome"] = ("The reply was cut off. No code ran. Simplify only the active section, "
                                     "use concise loops and try assemble again."

@@ -24,6 +24,10 @@ ASSEMBLE = {
 }
 
 
+def _boundary(number):
+    return f"\n# Pip section {number}\n"
+
+
 class SectionPlan:
     def __init__(self, session):
         self.session = session
@@ -81,9 +85,11 @@ class SectionPlan:
         for i, item in enumerate(stages):
             status = "passed" if i < done else "active" if i == done else "later"
             lines.append(f"{i+1}. [{status}] {item}")
-        lines.append("Focus only on the active section. Use assemble to add its code to the last passing "
-                     "revision or replace this attempt. Use patch only on the active addition. Keep earlier "
-                     "code intact. A new revision must add pieces, pass checks and render to advance.")
+        lines.append("Build only the active section. Leave later sections for their own turns. "
+                     "Use assemble to add its code to the last passing "
+                     "revision or replace this attempt. Patch the active addition and its mounts together. "
+                     "A mount-only fix can change the preceding section. Keep unrelated code and section "
+                     "markers intact. A new revision must add pieces, pass checks and render to advance.")
         if done:
             lines.append("Last checked handoff: " + self.checkpoint["notes"])
         return lines
@@ -93,14 +99,26 @@ class SectionPlan:
         revision = self.checkpoint["revision"]
         host = self.session.path(f"scripts/{revision:03d}.py").read_text(encoding="utf-8") if revision else ""
         names = self.session.meta.get("active_recipes", [])
+        done = len(self.plan["accepted"])
         if action == "assemble":
-            addition = _text(args, "code")
-        else:
-            if self.session.meta["revision"] == revision:
-                raise ToolError("Use assemble to start the active section.")
-            addition = self.session.script.removeprefix(host)
-            addition = apply_edits(recipes.script_with_recipes(addition, names, fold=True), args.get("edits"))
-        return host + ("\n" if host else "") + recipes.script_with_recipes(addition.lstrip("\n"), names)
+            addition = recipes.script_with_recipes(_text(args, "code").lstrip("\n"), names)
+            return host + (_boundary(done + 1) if done else "") + addition
+        if self.session.meta["revision"] == revision:
+            raise ToolError("Use assemble to start the active section.")
+        # The new joint may need a different support in its host. Keep both sides of
+        # that joint editable across retries, without overwriting the saved host.
+        script = recipes.script_with_recipes(self.session.script, names, fold=True)
+        changed = apply_edits(script, args.get("edits"))
+        boundary = _boundary(done + 1)
+        if done and changed.count(boundary) != 1:
+            raise ToolError("Keep the active section marker. Use assemble to replace this attempt.")
+        # A head may mount on the torso even when the last addition was a wing.
+        # Allow that combined repair, but reject unrelated changes to older work.
+        if done > 1 and changed.partition(boundary)[2] == script.partition(boundary)[2]:
+            before, marker, _ = recipes.script_with_recipes(host, names, fold=True).rpartition(_boundary(done))
+            if not marker or not changed.startswith(before + marker):
+                raise ToolError("Patch the active section with its support, or adjust just the preceding mount.")
+        return recipes.script_with_recipes(changed, names)
 
     def accept(self, previous_revision, notes):
         meta = self.session.meta

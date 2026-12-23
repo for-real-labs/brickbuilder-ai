@@ -10,6 +10,7 @@ from pip_agent_support import FakeClient, FakeRenderer, InlineRunner, World, rep
 BASE = 'module("plinth")\nplace("3001", "Red", 0, 0, 0)'
 TOP = 'module("roof")\nplace("3001", "Red", 0, 3, 0)'
 LOOSE = TOP.replace(", 3,", ", 9,")
+STACK = BASE + "\n# Pip section 2\n" + TOP
 PLAN = reply(tool_use("plan_sections", design="Two courses", sections=["Plinth", "Roof"]))
 FIRST = reply(tool_use("assemble", code=BASE, notes="Studs at height three"))
 READY = reply({"type": "text", "text": "READY"})
@@ -38,7 +39,7 @@ def test_plan_uses_mounted_checks_and_saves_handoff_through_research(tmp_path):
     ])
     assert result.status == "published"
     assert {r["revision"] for r in session.meta["section_plan"]["accepted"]} == {1, 3}
-    assert session.script.strip() == BASE + "\n" + TOP
+    assert session.script.strip() == STACK
     assert "plan_sections" in names(requests[0]) and "assemble" not in names(requests[0])
     assert {"find_refs", "extract_ref", "assemble"} <= names(requests[1])
     assert not ({"finish", "patch", "build"} & names(requests[2]))
@@ -49,24 +50,80 @@ def test_plan_uses_mounted_checks_and_saves_handoff_through_research(tmp_path):
     assert "finish" in names(requests[6]) and "assemble" not in names(requests[6])
 
 
-def test_retry_replaces_failed_candidate_and_rejects_host_edits_and_early_finish(tmp_path):
+def test_retry_discards_failed_mount_edits_and_rejects_early_finish(tmp_path):
     result, session, requests = run(tmp_path, [
         PLAN, FIRST, FINISH, reply(tool_use("assemble", code=LOOSE)),
-        reply(tool_use("patch", edits=[{"old": "plinth", "new": "bad"}])),
+        reply(tool_use("patch", edits=[{"old": "Red", "new": "Blue", "replace_all": True}])),
         reply(tool_use("assemble", code="# no parts")), reply(tool_use("assemble", code=TOP)), READY, FINISH,
     ])
     assert result.status == "published"
     assert "Complete the active" in str(requests[3]["messages"])
-    assert "was not found" in str(requests[5]["messages"])
+    assert "Blue" in str(requests[5]["messages"])
     assert "added no pieces" in str(requests[6]["messages"])
-    assert session.script.strip() == BASE + "\n" + TOP
+    assert session.script.strip() == STACK
     assert len(session.meta["published"]) == 1
+
+
+def test_mount_only_repair_can_move_last_support_but_not_earlier_sections(tmp_path):
+    plan = reply(tool_use("plan_sections", design="Stairs", sections=["Plinth", "Step", "Roof"]))
+    step = TOP.replace("roof", "step")
+    overhang = TOP.replace("0, 3, 0", "4, 6, 0")
+    result, session, requests = run(tmp_path, [
+        plan, FIRST, reply(tool_use("assemble", code=step)),
+        reply(tool_use("assemble", code=overhang)),
+        reply(tool_use("patch", edits=[{"old": "plinth", "new": "unrelated"}])),
+        reply(tool_use("patch", edits=[{"old": "# Pip section 3", "new": ""}])),
+        reply(tool_use("patch", edits=[{"old": "0, 3, 0", "new": "1, 3, 0"}])),
+        READY, FINISH,
+    ])
+    assert result.status == "published"
+    assert "preceding mount" in str(requests[5]["messages"])
+    assert "section marker" in str(requests[6]["messages"])
+    assert session.script.startswith(BASE)
+    assert "1, 3, 0" in session.script
+    assert "0, 3, 0" in session.path("scripts/002.py").read_text()
+
+
+def test_section_and_nonadjacent_support_can_be_repaired_together(tmp_path):
+    plan = reply(tool_use("plan_sections", design="Steps", sections=["Base", "Left", "Right"]))
+    left = 'module("left")\nplace("3001", "Red", -2, 3, 0)'
+    right = 'module("right")\nplace("3001", "Red", 5, 3, 0)'
+    result, session, _ = run(tmp_path, [
+        plan, FIRST, reply(tool_use("assemble", code=left)), reply(tool_use("assemble", code=right)),
+        reply(tool_use("patch", edits=[{"old": "0, 0, 0", "new": "1, 0, 0"},
+                                       {"old": "5, 3, 0", "new": "4, 3, 0"}])),
+        READY, FINISH,
+    ])
+    assert result.status == "published"
+    assert left in session.script and "4, 3, 0" in session.script
+    assert session.path("scripts/001.py").read_text().strip() == BASE
 
 
 def test_incomplete_plan_never_publishes_just_the_support(tmp_path):
     result, session, _ = run(tmp_path, [PLAN, FIRST] + [FINISH] * 14)
     assert result.status == "failed" and "incomplete" in result.reason
     assert not session.meta["published"] and session.meta["section_plan"]["accepted"][0]["parts"] == 1
+
+
+def test_larger_plans_reserve_a_construction_and_repair_turn_per_extra_section(tmp_path):
+    plan = reply(tool_use("plan_sections", design="Stairs", sections=list("abcde")))
+    result, _, requests = run(tmp_path, [plan, FIRST] + [FINISH] * 18)
+    assert result.status == "failed" and result.steps == 20
+    assert "18 more rounds" in str(requests[1]["messages"])
+
+
+def test_research_requested_alongside_plan_and_assembly_runs_in_either_order(tmp_path):
+    result, session, requests = run(tmp_path, [
+        reply(PLAN.content[0], tool_use("look_up", "parts", parts=["3001"]),
+              tool_use("test_component", "joint", fixture=BASE, code=TOP)),
+        reply(tool_use("find_refs", "refs", queries=["suspension bridge cables"]), FIRST.content[0]),
+        reply(tool_use("assemble", code=TOP)), READY, FINISH,
+    ])
+    assert result.status == "published" and result.steps == 4
+    assert session.meta["research"]["trials"][0]["ok"]
+    assert "Looked up 1 item" in str(requests[1]["messages"])
+    assert "suspension span recipe" in str(requests[2]["messages"])
+    assert "Studs at height three" in str(requests[2]["messages"])
 
 
 @pytest.mark.parametrize("stages", [[], ["a"], ["a", " a "], ["a", ""], ["a", 1], ["a", "x" * 601], list("abcdefg")])
@@ -112,4 +169,4 @@ def test_render_failure_cannot_advance_or_publish_a_section(tmp_path):
     session.save()
     restored = SectionPlan(Session.load(tmp_path))
     assert restored.pending and restored.checkpoint["notes"] == "ready"
-    assert restored.candidate("assemble", {"code": TOP}) == BASE + "\n" + TOP
+    assert restored.candidate("assemble", {"code": TOP}) == STACK

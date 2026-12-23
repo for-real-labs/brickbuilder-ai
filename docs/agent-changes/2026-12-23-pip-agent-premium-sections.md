@@ -2,15 +2,17 @@
 
 - **Date** 2026-12-23
 - **Agent** Pip agent (`pip-agent`)
-- **Pull request** Pending
+- **Pull request** [#630](https://github.com/for-real-labs/brickbuilder-ai/pull/630)
 
 ## What changed
 
 For detailed Premium designs, Opus is prompted to choose two to six assemblies in mounting order with `plan_sections`. It can still choose a direct build for a simple model or a complete blueprint.
 
-Each `assemble` call adds one section to the last accepted script. Pip checks and renders the combined model before advancing. A patch can fix the active addition. A retry replaces the failed addition. Section notes record the next attachment points. Pip can search for more examples between sections. The web progress message shows the section number.
+Each `assemble` call adds one section to the last accepted script. Pip checks and renders the combined model before advancing. A patch can adjust both sides of a joint, even if the support lies several sections back. A change confined to existing work can only affect the preceding section. The code checks the edited sections and the resulting geometry. It cannot infer the purpose of an edit. A fresh assembly attempt starts again from the last accepted script. Section notes record the next attachment points. The web progress message shows the section number.
 
-The final visual review waits until the plan is complete. An unfinished plan cannot publish a passing base as a draft.
+Pip also processes independent research requested alongside a plan, assembly or patch. It requires relevant subject words before recommending a specialist recipe based on broad synonyms. The shared plant helper now aligns the stud of part 32607 on sprouts, seedlings and bamboo.
+
+Plans with more than three sections get two additional builder turns per extra section for assembly and repair. The maximum is 22 turns for six sections. The final visual review waits until the plan is complete. An unfinished plan cannot publish a passing base as a draft.
 
 ## Why
 
@@ -18,7 +20,7 @@ A full owl revision failed when its head came loose. Replaying its body and both
 
 ## What stayed the same
 
-The existing Premium option keeps its id, model, effort, rounds, checks, example library and credit price. This adds a construction tool to the same agent. Standard generation and edits keep their existing routes. No study assets ship here.
+The existing Premium option keeps its id, model, effort, checks, example library and credit price. This adds construction tools to the same agent. Direct builds and plans of up to three sections retain 16 turns. Standard generation and edits keep their existing routes and can also use the corrected leaf placement. No study assets ship here.
 
 ## Results
 
@@ -27,6 +29,14 @@ The local clockwork owl study used one sample per condition. A baseline build to
 In a follow-up, six manually chosen stages and five Opus repairs recovered a failed 818-piece draft at 835 pieces for an additional $0.66 in 4m 15s. In a separate prototype, Opus chose six groups and built a 160-piece stand. Three torso attempts hit the study's 16,000-token output limit. That partial trial used five calls and $1.48 in 11m 25s including setup. The app retains its usual 48,000-token ceiling.
 
 I fitted earlier Pip assemblies to the stand and tuned the wing sweep locally. All six stages passed through the new tools. Five model decisions on the adapted sections took 50 seconds and added $0.15. The resulting 1,020-piece owl has broader, individually angled feathers. The export and its replay matched after syncing two auto-substituted gear colors in the local script. The assisted cost excludes prior development and generation.
+
+Two unassisted trials used the initial 16-turn implementation. With the existing library, Opus chose five groups. Its wing repair needed to change the torso. The initial tool rejected that edit, so Opus combined wings and head on the next attempt. Geometry passed at 1,107 pieces, but only four groups had been accepted. The run stopped after 18m 29s and $4.04 without publishing. Replaying the blocked edit with the adjusted joint rule passed with 938 pieces before adding the head.
+
+With additional views and sampled placements from three converted set examples, Opus chose four groups and finished a 945-piece owl with individually angled feathers and a boxy torso. It took 12 builder turns, 15m 18s and $3.53. Replaying the exported model required the ordinary color repair. The first two runs made 16 reference queries. A local replay reduced recipe suggestions from 28 to eight, removing matches such as suspension hangers for decorative gears. The new shared leaf placement also passed a single-stud fixture for all three plant styles. A neighboring tile can still interfere with the leaves.
+
+In a separate continuation of the library run, I replayed the previous wing repair and let Opus resume on the head. The five sections passed at 1,163 pieces on builder turn 18. Another repair involved the head and an earlier torso plate. This led to allowing a combined change on both sides of a joint across intervening sections.
+
+The initial loop also dropped research requested after a construction call. Replaying seven missed part lookups and one component trial locally returned all eight results. The trial found two measured support contacts. These are tool replays. They do not measure the effect on final appearance.
 
 ## Not verified
 

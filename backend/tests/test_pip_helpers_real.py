@@ -45,6 +45,18 @@ def fresh(bench, ground=True):
     return kit
 
 
+@pytest.mark.parametrize("style", ["sprout", "seedling", "bamboo"])
+def test_asymmetric_leaf_sits_on_the_requested_stud(strict, style):
+    kit = fresh(strict, ground=False)
+    kit.place("3001", "Red", 0, 0, 0)
+    ids = bind(kit)["plant"](0, 3, 0, style=style)
+    leaf = kit.build.placements[ids[-1]]
+    assert leaf.part == "32607"
+    x, _, z = leaf.position
+    assert (x, z) == pytest.approx((10, 10))
+    assert strict.checker.check(kit.build).ok
+
+
 def cases(name: str, style: str):
     if name == "tree":
         return [dict(height=height, width=width, style=style) for width in (4, 6, 8, 10) for height in (18, 40)]

@@ -137,6 +137,28 @@ def test_aircraft_context_reaches_only_eligible_premium_briefs(tmp_path, brief, 
     assert (FLOAT_GUIDANCE in client.requests[0]["system"]) is water
 
 
+@pytest.mark.parametrize("query", [
+    "gear mounted on axle or pin decorative steampunk",
+    "side mounted round eye and face disc",
+    "bird talons gripping branch",
+    "owl head with facial disc eyes and beak sideways studs",
+])
+def test_generic_mounts_and_synonyms_do_not_trigger_specialist_recipes(query):
+    assert matching_recipes(query, None) == []
+
+
+@pytest.mark.parametrize(("query", "name"), [
+    ("diorama props on studs", "attached diorama details"),
+    ("bird driver", "bird driver"),
+    ("axle coupling for a cable splice", "cable splice"),
+    ("motor under the hood", "engine compartment"),
+    ("bone skull ornament", "molded skull"),
+    ("pins mounting a suspension hanger", "pinned hanger"),
+])
+def test_specialist_recipes_still_match_their_subjects(query, name):
+    assert name + " recipe" in matching_recipes(query, None)
+
+
 def test_recipe_aliases_and_mounting_examples():
     assert set(KEYWORDS) == {name.removesuffix(" recipe") for name in recipes.CATALOG}
     for q in ("bridge", "suspension crossing", "catenary cables", "suspended deck"):

@@ -23,6 +23,17 @@ KEYWORDS = {
     "waterline bow": "ship hull boat prow curved waterline bow stem marine",
     "wheel arch": "tire fender mudguard wheel arch well clearance vehicle car truck",
 }
+# A generic part or an expanded synonym alone is weak evidence for a specialist
+# recipe. Require a topic in the actual query before scoring its broader tags.
+_TOPICS = {
+    "attached diorama details": "diorama scene scenery landscape props prop accessory accessories",
+    "bird driver": "driver driving pilot cockpit wheel seated car vehicle",
+    "cable splice": "cable cables rope ropes wire wires string splice coupling coupler",
+    "engine compartment": "engine engines motor motors powerplant hood bonnet piston pistons",
+    "molded skull": "skull skulls skeleton skeletons bone bones",
+    "pinned hanger": "hanger hangers hanging suspension suspended cable cables",
+}
+
 # A worked application supplements each callable's exact contract and frozen source.
 APPLICATIONS = {
     "light aircraft recipe": (
@@ -75,6 +86,8 @@ def matching_recipes(query: str, limit: int | None) -> list[str]:
     scores = {}
     for name, recipe in CATALOG.items():
         key = name.removesuffix(" recipe")
+        if key in _TOPICS and not terms.intersection(_TOPICS[key].split()):
+            continue
         tags = words(key + " " + KEYWORDS.get(key, ""))
         if name == "light aircraft recipe" and not _aircraft_component(terms, limit):
             continue

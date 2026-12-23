@@ -67,11 +67,11 @@ def _build(kit: Kit, x, y, z, look: Stack, colors: dict[str, str], repeats: int,
         if len(layer) == 4:
             placed.append(kit.place(part, code, x + layer[2], level, z + layer[3]))
             continue  # an extra beside the stack does not raise it
-        if part == STEM:  # its stud is off the middle of its box: seat the stud on the grid, then the flowers
+        if part in (STEM, "32607"):  # Seat the offset stud on the grid. The foliage is asymmetric.
             stud = kit.part(part).studs[0]
             host = kit.place(part, code, x + look.base / 2 - stud[0], level, z + look.base / 2 - stud[1])
             placed.append(host)
-            bloom = stocked(kit, BLOOM, _resolve("color", colors))
+            bloom = stocked(kit, BLOOM, _resolve("color", colors)) if part == STEM else None
             if bloom is not None:
                 placed += [kit.attach(BLOOM, bloom, host, offset, turn, "flower on its stalk")
                            for offset, turn in BLOOMS]
