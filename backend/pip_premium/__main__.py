@@ -5,7 +5,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from .agent import UPPER_TARGET, run
+from .agent import MAX_SPEND, run
 from .export import export
 from .geometry import Library
 from .references import Shelf, placement_text
@@ -24,11 +24,11 @@ def main():
     parser.add_argument("--library", type=Path, help="Directory of searchable MPD and LDR sets")
     parser.add_argument("--ldraw", type=Path, default=Path.home() / "ldraw")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--budget", type=Decimal, help="Enforce a strict spending ceiling in USD")
+    parser.add_argument("--budget", type=Decimal, default=MAX_SPEND)
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Local design sandbox requires macOS")
-    if args.budget is not None and (not args.budget.is_finite() or not 0 < args.budget <= UPPER_TARGET):
+    if not args.budget.is_finite() or not 0 < args.budget <= MAX_SPEND:
         parser.error("Budget must be positive and at most $1.50")
     references, descriptions = {}, {}
     for name, source, description in args.ref:
@@ -36,13 +36,13 @@ def main():
         references[path] = placement_text(Path(source).read_text())
         descriptions[path] = description
     shelf = Shelf(args.library) if args.library else None
-    studio = Studio(Library(args.ldraw), references, descriptions, shelf, prompt=args.prompt)
+    studio = Studio(Library(args.ldraw), references, descriptions, shelf)
     args.out.mkdir(mode=0o700, parents=True)
     with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
         run(client, studio, args.prompt, args.out, args.budget)
     if not studio.published:
         sys.exit("No final model. Check events and any saved draft.")
-    export(args.out, studio, studio.published[0])
+    export(args.out, studio.lib, studio.published[0])
 
 
 if __name__ == "__main__":

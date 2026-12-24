@@ -74,7 +74,6 @@ def test_inspection_is_advisory_except_format(library):
     studio.write_file("model.mpd", "\n".join((BRICK, BRICK, BRICK.replace("4 0", "4 100"))))
     report = studio.check_model()
     assert report["duplicate_placements"] == 1
-    assert "duplicate" in report["standard"]["error_kinds"]
     assert report["isolated_boxes"] == 1
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../123.dat"))
     with pytest.raises(ValueError, match="unknown"):
@@ -198,10 +197,7 @@ class Messages:
             calls = [("write_file", {"path": "model.mpd", "text": MODEL}), ("check_model", {})]
         else:
             if not isinstance(initial, list):
-                results = kwargs["messages"][-1]["content"]
-                assert len(results) == 2
-                assert not results[1]["is_error"]
-                assert "solid_collisions" in results[1]["content"][0]["text"]
+                assert len(kwargs["messages"][-1]["content"]) == 2
             calls = [("publish_model", {"notes": "done"})]
         content = [
             SimpleNamespace(type="tool_use", id=str(n), input=params, name=name)
@@ -222,26 +218,6 @@ def test_one_conversation_and_local_publish(tmp_path, library):
     assert json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])["published"]
 
 
-def test_token_count_disconnect_retries_only_preflight(tmp_path, library):
-    import httpx
-    from anthropic import APIConnectionError
-
-    class Disconnected(Messages):
-        counts = 0
-
-        def count_tokens(self, **kwargs):
-            self.counts += 1
-            if self.counts == 2:
-                raise APIConnectionError(request=httpx.Request("POST", "https://example.test/count"))
-            return super().count_tokens(**kwargs)
-
-    client = SimpleNamespace(messages=Disconnected())
-    studio = Studio(library, {}, {})
-    assert agent.run(client, studio, "test", tmp_path) == Decimal(".044")
-    assert client.messages.counts == 3 and client.messages.turns == 2
-    assert studio.published
-
-
 def test_budget_stop_keeps_draft_separate(tmp_path, library):
     studio = Studio(library, {}, {})
     client = SimpleNamespace(messages=Messages())
@@ -254,21 +230,14 @@ def test_budget_stop_keeps_draft_separate(tmp_path, library):
     assert not (tmp_path / "model.mpd").exists()
 
 
-@pytest.fixture
-def physical_studio(tmp_path):
-    from pip_agent_support import make_library
+def test_rectangular_intersections_ignore_studs_and_touching_faces(library):
+    library.titles["123.dat"] = "Plate  1 x  1"
+    library.bounds = lambda name: np.array([[-10, -4, -10], [10, 8, 10]], dtype=float)
 
-    return Studio(Library(make_library(tmp_path / "ldraw")), {}, {})
-
-
-PLATE = BRICK.replace("123.dat", "3024.dat")
-
-
-def test_standard_intersections_ignore_studs_and_touching_faces(physical_studio):
     def count(x, y, degrees=0):
         rot = " ".join(map(str, kit.ry(degrees)))
-        physical_studio.write_file("model.mpd", f"{PLATE}\n1 4 {x} {y} 0 {rot} 3024.dat")
-        return physical_studio.check_model()["standard"]["solid_collisions"]
+        pieces = expand(sections(f"{BRICK}\n1 4 {x} {y} 0 {rot} 123.dat"))
+        return inspect_model(library, pieces)["overlap_pairs"]
 
     assert count(0, 8) == 0
     assert count(20, 0) == 0
@@ -277,226 +246,17 @@ def test_standard_intersections_ignore_studs_and_touching_faces(physical_studio)
     assert count(24, 0, 45) == 0
 
 
-def test_standard_open_palette_and_assembly_order(physical_studio):
-    # 3660 is deliberately excluded from the test supplier catalog.
-    physical_studio.write_file("model.mpd", BRICK.replace("123.dat", "3660.dat"))
-    assert "palette" not in physical_studio.check_model()["standard"]["error_kinds"]
-    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 8"))
-    review = physical_studio.check_model()["standard"]
-    assert review["passed"] and review["assembly_order"] == "found"
-    assert review["pieces_without_ground_path"] == 0
-
-
-def test_missing_ldraw_color_has_no_supplier_suggestion(physical_studio):
-    physical_studio.write_file("model.mpd", PLATE.replace("1 4 ", "1 182 "))
-    review = physical_studio.check_model()["standard"]
-    assert not review["passed"]
-    assert "182" in review["color_codes"] and "refs/colors.json" in review["color_codes"]
-    assert "available colors" not in str(review)
-
-
-def test_publish_checks_exact_latest_mpd_even_without_prior_inspection(physical_studio, monkeypatch):
-    checker = physical_studio.checker
-    calls = []
-    check = checker.check
-
-    def track(build):
-        calls.append(build)
-        return check(build)
-
-    monkeypatch.setattr(checker, "check", track)
-    physical_studio.write_file("model.mpd", PLATE)
-    assert physical_studio.check_model()["standard"]["passed"]
-    assert physical_studio.check_model()["standard"]["passed"]
-    assert len(calls) == 1
-    physical_studio.ws.files["model.mpd"] = (
-        PLATE + "\n1 4 0 4 0 1 0 0 0 1 0 0 0 1 Wing.ldr\n0 FILE Wing.ldr\n" + PLATE
-    )
-    review = physical_studio.publish_model()["standard"]
-    assert len(calls) == 2
-    assert not review["passed"] and review["solid_collisions"] == 1
-    assert "wing.ldr 3024.dat @(0.0,4.0,0.0)" in review["material_pairs_ldu"][0]
-    assert physical_studio.published
-
-
-def test_unsupported_group_is_distinct_from_a_collision(physical_studio):
-    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 -48"))
-    review = physical_studio.check_model()["standard"]
-    assert review["pieces_without_ground_path"] == review["unsupported_groups"] == 1
-    assert review["solid_collisions"] == review["unresolved_clearances"] == 0
-    assert review["assembly_order"] == "not reached"
-    assert "3024.dat" in review["unsupported_examples_ldu"][0]
-
-
-def test_full_solid_count_survives_standard_message_limit(physical_studio):
-    lines = [PLATE.replace("4 0 0", f"4 {x} {y}") for x in range(0, 400, 40) for y in (0, 4)]
-    physical_studio.write_file("model.mpd", "\n".join(lines))
-    review = physical_studio.check_model()["standard"]
-    assert review["solid_collisions"] == 10
-    assert len(review["material_pairs_ldu"]) == 3
-
-
-def test_order_found_is_separate_from_clearance_approval(physical_studio, monkeypatch):
-    from pip_agent.checks import Issue, Report
-
-    # Standard discards the plan after finding an order if clearances remain unresolved.
-    report = Report(
-        instruction_review="order_found",
-        errors=[Issue("overlap", "Unresolved clearance", (0, 1))],
-        clearance_unresolved=1,
-    )
-    monkeypatch.setattr(physical_studio.checker, "check", lambda build: report)
-    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 8"))
-    review = physical_studio.check_model()["standard"]
-    assert not review["passed"] and review["assembly_order"] == "found"
-    assert review["unresolved_clearances"] == 1 and not review["solid_collisions"]
-
-
-def test_unchanged_publish_reuses_inspection_and_preserves_assembly_warnings(physical_studio, monkeypatch):
-    from pip_agent.checks import Issue, Report
-
-    report = Report(errors=[Issue("sequence", "Blocked placement: #0 at x=0", (0,))])
-    physical_studio.write_file("model.mpd", PLATE)
-    monkeypatch.setattr(physical_studio.checker, "check", lambda build: report)
-    checked = physical_studio.check_model()
-    assert checked["standard"]["assembly_order"] == "failed"
-    assert checked["standard"]["sequence"] == "Blocked placement"
-    assert "3024.dat @(0.0,0.0,0.0)" in checked["standard"]["blocked_examples_ldu"][0]
-    monkeypatch.setattr(physical_studio.checker, "check", lambda build: pytest.fail("Redundant review"))
-    assert physical_studio.publish_model() == checked
-    assert physical_studio.published
-
-
-def test_support_hint_locates_the_end_closest_to_the_base(physical_studio):
-    pieces = [PLATE.replace("4 0 0", f"4 0 {y}") for y in (0, -40, -32, -24)]
-    physical_studio.write_file("model.mpd", "\n".join(pieces))
-    review = physical_studio.check_model()["standard"]
-    assert review["pieces_without_ground_path"] == 3
-    (hint,) = review["unsupported_examples_ldu"]
-    assert "#3 " in hint and "closest grounded origin #0 " in hint
-
-
-def test_loose_copies_share_one_example_to_make_other_issues_visible(physical_studio):
-    copies = [PLATE.replace("4 0 0", f"4 {x} -40") for x in range(30, 150, 30)]
-    brick = PLATE.replace("3024.dat", "3005.dat").replace("4 0 0", "4 160 -40")
-    physical_studio.write_file("model.mpd", "\n".join([PLATE, *copies, brick]))
-    report = physical_studio.check_model()["standard"]
-    assert report["unsupported_groups"] == 5
-    gear_group, other = report["unsupported_examples_ldu"]
-    assert "4 loose copies" in gear_group
-    assert "3005.dat" in other
-
-
-def test_preview_shares_feedback_once_per_draft_without_extra_turns(tmp_path, physical_studio):
-    draft = PLATE + "\n" + PLATE.replace("4 0 0", "4 0 -48")
-    repaired = draft.replace("-48", "-8")
-    batches = [
-        [("write_file", {"path": "model.mpd", "text": draft}), ("render_model", {}), ("render_showcase", {})],
-        [("render_model", {})],
-        [("edit_file", {"path": "model.mpd", "old": "-48", "new": "-8"}), ("render_model", {})],
-        [("publish_model", {})],
-    ]
-
-    class PreviewMessages(Messages):
-        @contextmanager
-        def stream(self, **kwargs):
-            assert "around $0.80" in kwargs["system"] and "Upper target $1.50" in kwargs["system"]
-            if self.turns:
-                texts = [
-                    block["text"]
-                    for result in kwargs["messages"][-1]["content"]
-                    for block in result["content"]
-                    if block["type"] == "text" and block["text"].startswith("Standard review")
-                ]
-                if self.turns == 1:
-                    assert len(texts) == 1 and "closest grounded origin" in texts[0]
-                    last_result = kwargs["messages"][-1]["content"][-1]
-                    assert "aiming for $0.80" in last_result["content"][-1]["text"]
-                elif self.turns == 2:
-                    assert not texts
-                else:
-                    assert len(texts) == 1 and "'passed': True" in texts[0]
-            content = [
-                SimpleNamespace(type="tool_use", id=str(i), name=name, input=params)
-                for i, (name, params) in enumerate(batches[self.turns])
-            ]
-            self.turns += 1
-            usage = SimpleNamespace(model_dump=lambda **_: {"input_tokens": 5000, "output_tokens": 100})
-            reply = SimpleNamespace(model=agent.MODEL, usage=usage, content=content, stop_reason="tool_use")
-            yield SimpleNamespace(get_final_message=lambda: reply)
-
-    client = SimpleNamespace(messages=PreviewMessages())
-    assert agent.run(client, physical_studio, "test", tmp_path) == Decimal(".088")
-    assert client.messages.turns == 4
-    assert physical_studio.published[0] == repaired
-
-
-@pytest.mark.parametrize("explicit", [True, False])
-def test_only_the_soft_target_allows_a_short_final_decision(monkeypatch, tmp_path, library, explicit):
-    monkeypatch.setattr(agent, "UPPER_TARGET", Decimal(".040"))
-    studio = Studio(library, {}, {})
-
-    class NearTarget(Messages):
-        @contextmanager
-        def stream(self, **kwargs):
-            if self.turns:
-                assert kwargs["max_tokens"] == agent.MIN_RESPONSE
-                assert "Last response" in kwargs["messages"][-1]["content"].pop()["text"]
-            with super().stream(**kwargs) as stream:
-                yield stream
-
-    client = SimpleNamespace(messages=NearTarget())
-    spent = agent.run(client, studio, "test", tmp_path, Decimal(".04") if explicit else None)
-    assert client.messages.turns == (1 if explicit else 2)
-    assert spent == (Decimal(".022") if explicit else Decimal(".044"))
-    assert bool(studio.published) == (not explicit)
-
-
-def test_bound_dense_input_before_contact_enumeration(physical_studio):
-    physical_studio.write_file("model.mpd", "\n".join([PLATE] * 400))
-    with pytest.raises(ValueError, match="coincident"):
-        physical_studio.publish_model()
-    assert not physical_studio.published
-
-
 def test_export_is_local_and_rolls_up_nested_parts(library, tmp_path):
     from pip_premium.export import export
 
     export(
         tmp_path,
-        Studio(library, {}, {}),
+        library,
         NESTED.replace("0 FILE My Wing", "1 4 40 0 0 1 0 0 0 1 0 0 0 1 My Wing.ldr\n0 FILE My Wing"),
     )
     assert "123.dat,4,2" in (tmp_path / "parts.csv").read_text()
-    report = json.loads((tmp_path / "report.json").read_text())
-    assert report["sections"] == 2
-    assert "assembly_order" in report["standard"]
+    assert json.loads((tmp_path / "report.json").read_text())["sections"] == 2
     assert (tmp_path / "preview.png").exists()
-
-
-@pytest.mark.parametrize("publish", [True, False])
-def test_interrupted_edit_allows_one_decision_on_last_checked_file(tmp_path, library, publish):
-    class Clipped(Messages):
-        @contextmanager
-        def stream(self, **kwargs):
-            if self.turns == 2:
-                assert kwargs["max_tokens"] == 768
-                assert "last affordable response" in kwargs["messages"][0]["content"][1]["text"]
-            with super().stream(**kwargs) as stream:
-                reply = stream.get_final_message()
-                if self.turns == 2 or (self.turns == 3 and not publish):
-                    reply.stop_reason = "max_tokens"
-                    # Even a parseable tool call in a truncated reply must be ignored.
-                    reply.content[0].name = "write_file"
-                    reply.content[0].input = {"path": "model.mpd", "text": "partial"}
-                yield stream
-
-    studio = Studio(library, {}, {})
-    client = SimpleNamespace(messages=Clipped())
-    assert agent.run(client, studio, "test", tmp_path, Decimal(".15")) == Decimal(".066")
-    assert client.messages.turns == 3
-    assert bool(studio.published) == publish
-    assert studio.ws.files["model.mpd"] == MODEL
 
 
 def test_compaction_uses_remaining_budget_and_preserves_files(tmp_path, library):

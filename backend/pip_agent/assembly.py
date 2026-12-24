@@ -132,7 +132,6 @@ class AssemblyReview:
         if len(duplicates) > MAX_LISTED:
             report.errors.append(Issue("duplicate", f"{len(duplicates) - MAX_LISTED} more duplicate placements."))
         pairs = self._material.collisions(build.placements)
-        report.material_collisions = len(pairs)
         report.overlap_pairs.update(pairs)
         for first, second in pairs[:MAX_LISTED]:
             report.errors.append(Issue(

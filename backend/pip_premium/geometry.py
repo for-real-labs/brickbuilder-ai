@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .diagnostics import overlaps
+
 
 @dataclass
 class Piece:
@@ -78,7 +80,6 @@ def expand(groups, root=None):
 
 class Library:
     def __init__(self, root: Path):
-        self.root = root
         self.mesh = lru_cache(maxsize=2048)(self._mesh)
         self.bounds = lru_cache(maxsize=2048)(self._bounds)
         self.files = {}
@@ -151,12 +152,10 @@ def inspect_model(library, parts):
     known = [p for p in parts if p.name in library.titles]
     if not known:
         return report
+    report.update(overlaps(library, known))
     lo, hi = boxes(library, known).transpose(1, 0, 2)
     report["size_studs_xyz"] = ((hi.max(0) - lo.min(0)) / 20).round(2).tolist()
     tree = cKDTree((lo + hi) / 2)
-    # Bound work before Standard enumerates contacts in a pile of coincident pieces.
-    if (tree.count_neighbors(tree, 2, p=np.inf) - len(known)) // 2 > 50_000:
-        raise ValueError("Too many coincident parts to diagnose")
     radius = (hi - lo).max(axis=1) / 2
     isolated = []
     max_radius = radius.max()
