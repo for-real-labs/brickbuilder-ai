@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-24
 - **Agent** Pip Premium (`pip-agent`, `claude-opus-5-6-premium`)
+- **Pull request** [#638](https://github.com/for-real-labs/brickbuilder-ai/pull/638)
 
 ## What changed
 
