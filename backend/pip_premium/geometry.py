@@ -1,15 +1,11 @@
 """Read hierarchical MPDs and resolve actual geometry from a local LDraw installation."""
 
 import re
-from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
-
-from .diagnostics import overlaps
 
 
 @dataclass
@@ -136,37 +132,3 @@ def boxes(library, parts):
         half = abs(part.rotation) @ ((hi - lo) / 2)
         out.append([center - half, center + half])
     return np.array(out)
-
-
-def inspect_model(library, parts):
-    """Broad-phase only. Proximity does not imply a connection."""
-    missing = Counter(p.name for p in parts if p.name not in library.titles)
-    invalid = [p.name for p in parts if not np.allclose(p.rotation.T @ p.rotation, np.eye(3), atol=0.005)]
-    report = {
-        "parts": len(parts),
-        "combinations": len({(p.name, p.color) for p in parts}),
-        "unknown": dict(missing),
-        "non_rigid": len(invalid),
-        "examples": invalid[:5],
-    }
-    known = [p for p in parts if p.name in library.titles]
-    if not known:
-        return report
-    report.update(overlaps(library, known))
-    lo, hi = boxes(library, known).transpose(1, 0, 2)
-    report["size_studs_xyz"] = ((hi.max(0) - lo.min(0)) / 20).round(2).tolist()
-    tree = cKDTree((lo + hi) / 2)
-    radius = (hi - lo).max(axis=1) / 2
-    isolated = []
-    max_radius = radius.max()
-    for i in range(len(known)):
-        near = tree.query_ball_point((lo[i] + hi[i]) / 2, radius[i] + max_radius + 2, p=np.inf)
-        if not any(j != i and np.all(lo[i] <= hi[j] + 2) and np.all(lo[j] <= hi[i] + 2) for j in near):
-            p = known[i]
-            isolated.append(f"{p.section} {p.name} at {p.xyz.round(1).tolist()}")
-    report["isolated_boxes"] = len(isolated)
-    report["isolated_examples"] = isolated[:6]
-    report["duplicate_placements"] = len(known) - len(
-        {(p.name, *p.xyz.round(2), *p.rotation.flatten().round(3)) for p in known}
-    )
-    return report

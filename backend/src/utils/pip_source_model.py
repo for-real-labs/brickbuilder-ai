@@ -134,6 +134,10 @@ def import_source(content: bytes, max_parts: int | None = None) -> tuple[str, st
 
 def flat_view(text: str) -> str:
     """Existing image and edit-comparison consumers read physical world-space rows."""
+    if text.startswith(("0 FILE premium.ldr\r\n0 Pip Premium\r\n", "0 FILE premium.ldr\n0 Pip Premium\n")):
+        from pip_premium.assembly import row
+        from pip_premium.geometry import expand, sections
+        return "\n".join(map(row, expand(sections(text))))
     from pip_agent.kit import PANEL_HEADER
     if not has_routes(text) and not text.startswith(PANEL_HEADER):
         return text

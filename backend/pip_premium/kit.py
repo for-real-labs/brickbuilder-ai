@@ -1,6 +1,7 @@
 """Optional, dependency-free helpers copied into the design workspace."""
 
-from math import cos, radians, sin
+import json
+from math import atan2, cos, degrees, dist, hypot, radians, sin
 
 I = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
@@ -29,6 +30,40 @@ def mul(a, b, *rest):
     return mul(ab, *rest) if rest else ab
 
 
+def _inverse(matrix):
+    return tuple(matrix[col * 3 + row] for row in range(3) for col in range(3))
+
+
+def _point(placement, site):
+    return tuple(a + b for a, b in zip(placement[1], apply(placement[2], site[:3])))
+
+
+def _delta(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def _align_brace(joints, brace, group, section, frame, inverse, origin, anchor):
+    """Find the twist about the first joint that seats the second one."""
+    support, foot, stud, socket = brace
+    if support[3] != group or foot[3] != section:
+        raise ValueError("Both supports and both feet must be in their respective sections.")
+    try:
+        top = joints[support[0]]["stud"][stud]
+        seat = joints[foot[0]]["socket"][socket]
+    except (KeyError, IndexError) as exc:
+        raise ValueError("Measure both brace parts and choose listed sites.") from exc
+    # The first stud's frame points along -Y. Work in its XZ plane so
+    # the construction also works on a wall or a rotated parent.
+    if (dist(apply(support[2], top[3:]), apply(frame, (0, -1, 0))) > 0.001 or
+            dist(apply(inverse, apply(foot[2], seat[3:])), (0, 1, 0)) > 0.001):
+        raise ValueError("Choose parallel studs and parallel sockets for the brace.")
+    x, y, z = apply(inverse, _delta(_point(foot, seat), anchor))
+    u, v, w = apply(_inverse(frame), _delta(_point(support, top), origin))
+    if hypot(x, z) < 0.1 or abs(y - v) > 0.05 or abs(hypot(x, z) - hypot(u, w)) > 0.05:
+        raise ValueError("Choose two distinct anchors with equal spacing and matching height offsets.")
+    return degrees(atan2(z*u - x*w, x*u + z*w))
+
+
 def read(path):
     with open(path, encoding="utf-8") as stream:
         for line in stream:
@@ -52,6 +87,45 @@ class Model:
             name += ".dat"
         numbers = " ".join(f"{v:.6f}".rstrip("0").rstrip(".") for v in (x, y, z, *rot))
         self.groups.setdefault(group, []).append(f"1 {color} {numbers} {name}")
+        return name, (x, y, z), rot, group
+
+    def snap(self, part, color, onto, stud=0, socket=0, twist=0, foot=None, brace=None):
+        """Seat a part or a rigid submodel by a measured pair of anchors."""
+        if not hasattr(self, "_joints"):
+            with open("refs/joints.json") as stream:
+                self._joints = json.load(stream)
+        parent, base, frame, group = onto
+        name = str(part)
+        if "." not in name:
+            name += ".dat"
+        child, origin, turn, section = foot or (name, (0, 0, 0), I, name)
+        if section != name:
+            raise ValueError("The foot placement must belong to the requested section.")
+        try:
+            top = self._joints[parent]["stud"][stud]
+            seat = self._joints[child]["socket"][socket]
+        except (KeyError, IndexError) as exc:
+            raise ValueError("Use measure_joints on both parts and choose a listed stud and socket.") from exc
+        # The measured sockets open towards local +Y. Map -Y to the
+        # parent's stud normal, then twist around that same line.
+        facing = {
+            (0, -1, 0): I, (0, 1, 0): rx(180),
+            (1, 0, 0): rz(90), (-1, 0, 0): rz(-90),
+            (0, 0, -1): rx(90), (0, 0, 1): rx(-90),
+        }.get(tuple(top[3:]))
+        if facing is None:
+            raise ValueError("Use add for a stud angled within its own part.")
+        inverse = _inverse(turn)
+        anchor = _point((child, origin, turn, section), seat)
+        target = _point(onto, top)
+        normal_frame = mul(frame, facing)
+        if brace is not None:
+            if twist:
+                raise ValueError("The brace determines the twist.")
+            twist = _align_brace(self._joints, brace, group, name, normal_frame, inverse, target, anchor)
+        rotation = mul(normal_frame, ry(twist), inverse)
+        xyz = _delta(target, apply(rotation, anchor))
+        return self.add(part, color, *xyz, rot=rotation, group=group)
 
     def save(self, path="model.mpd"):
         with open(path, "w", encoding="utf-8") as stream:

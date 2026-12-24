@@ -1,0 +1,259 @@
+"""World space contacts and collision queries for Premium's assembly search."""
+
+from collections import defaultdict
+from functools import lru_cache
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from .profiles import PITCH
+
+TOL = 0.18
+# Radius of the inscribed sample, slightly shrunk for mesh tessellation.
+CONTACT = PITCH * 0.58
+
+
+def key(vector):
+    return tuple(float(x) for x in vector.round(5).flat)
+
+
+def _matches(plug, socket):
+    """Yield legal directions for moving the socket away from the plug."""
+    at, direction = plug
+    target, normal = socket
+    if direction @ normal < -0.9999 and np.linalg.norm(at - target) < TOL:
+        yield direction
+
+
+def contacts(parts, profiles, stud_sites=None):
+    by_kind = defaultdict(list)
+    for i, p in enumerate(parts):
+        for port in profiles.get(p.name).ports:
+            by_kind[port.kind].append((i, p.xyz + p.rotation @ port.point, p.rotation @ port.axis))
+    links = [dict() for _ in parts]
+
+    def join(i, j, directions):
+        if i == j:
+            return
+        # Simultaneous contacts must all release with the same translation.
+        choices = {key(v) for v in directions}
+        if j in links[i]:
+            choices = {v for v in choices if any(np.dot(v, w) > 0.9999 for w in links[j][i])}
+        links[j][i] = choices
+        links[i][j] = {tuple(-x for x in v) for v in choices}
+
+    for male, female in (("stud", "socket"), ("pin", "hole")):
+        sockets = by_kind[female]
+        if not sockets:
+            continue
+        tree = cKDTree([p for _, p, _ in sockets])
+        for i, pos, axis in by_kind[male]:
+            for k in tree.query_ball_point(pos, TOL):
+                j, center, normal = sockets[k]
+                # A pin projects into the mouth of a bore. A stud projects
+                # opposite the outward normal of the underside.
+                for direction in _matches((pos, axis), (center, normal if male == "stud" else -normal)):
+                    if stud_sites is not None and male == "stud":
+                        stud_sites.setdefault((min(i, j), max(i, j)), set()).add(key(pos))
+                    join(i, j, [direction])
+    for kind in ("bore", "clip"):
+        seats = by_kind[kind]
+        if not seats:
+            continue
+        tree = cKDTree([p for _, p, _ in seats])
+        for i, pos, span in by_kind["bar"]:
+            length = np.linalg.norm(span)
+            axis = span / length
+            for k in tree.query_ball_point(pos + span / 2, length / 2 + 2):
+                j, center, normal = seats[k]
+                depth = (center - pos) @ axis
+                # Bores carry a half-span. Require at least 2 LDU of axial
+                # engagement. Clips must sit completely on the bar.
+                if kind == "bore":
+                    half = np.linalg.norm(normal)
+                    normal = normal / half
+                    clearance = 2 - half
+                else:
+                    clearance = 4
+                if (abs(normal @ axis) > 0.9999 and clearance - TOL <= depth <= length - clearance + TOL
+                        and np.linalg.norm(center - pos - depth * axis) < TOL):
+                    join(i, j, [axis, -axis])
+    return links
+
+
+class Bodies:
+    """Sampled volumes with cached relative-pose tests for repeated details."""
+
+    def __init__(self, parts, profiles):
+        self.parts = parts
+        self.profiles = profiles
+        self._test = lru_cache(maxsize=30000)(self._intersects)
+        self._tree = lru_cache(maxsize=96)(self._index)
+        centers, radii = [], []
+        for p in parts:
+            lo, hi = profiles.library.bounds(p.name)
+            centers.append(p.xyz + p.rotation @ ((lo + hi) / 2))
+            radii.append(abs(p.rotation) @ ((hi - lo) / 2))
+        self.center = np.array(centers)
+        self.half = np.array(radii)
+
+    def _index(self, name):
+        return cKDTree(self.profiles.get(name).samples)
+
+    def _intersects(self, moving, fixed, offset, rotation, pull):
+        points = self.profiles.get(moving).samples @ np.reshape(rotation, (3, 3)).T + offset
+        if pull is None:
+            # Test only the portion of the cloud inside the other part.
+            lo, hi = self.profiles.library.bounds(fixed)
+            points = points[((points > lo - 0.6) & (points < hi + 0.6)).all(axis=1)]
+            if not len(points):
+                return False
+            distances, _ = self._tree(fixed).query(points, distance_upper_bound=CONTACT)
+            return np.isfinite(distances).any()
+        # A sample sweeps a half-line. Project both clouds onto a plane normal
+        # to that line. Only columns with material ahead of the mover block it.
+        direction = np.array(pull)
+        axis = np.argmin(abs(direction))
+        across = np.cross(direction, np.eye(3)[axis])
+        across /= np.linalg.norm(across)
+        basis = np.column_stack([across, np.cross(direction, across), direction])
+        a = points @ basis
+        b = self.profiles.get(fixed).samples @ basis
+        if not len(a) or not len(b) or b[:, 2].max() <= a[:, 2].min():
+            return False
+        # For grid-aligned pairs compare exact column depths on the
+        # shared lattice. This is the common case for large foundations.
+        if (np.max(abs(direction)) == 1 and np.count_nonzero(rotation) == 3
+                and np.allclose(a[0, :2] % PITCH, b[0, :2] % PITCH, atol=1e-4)):
+            return _lattice_hit(a, b)
+        return _skew_hit(a, b)
+
+    def hit(self, i, j, pull=None):
+        a, b = self.parts[i], self.parts[j]
+        return self._test(a.name, b.name, key(b.rotation.T @ (a.xyz - b.xyz)),
+                          key(b.rotation.T @ a.rotation),
+                          key(b.rotation.T @ pull) if pull is not None else None)
+
+    def collisions(self):
+        # Sweep the widest world axis; don't materialize a quadratic pair list.
+        axis = np.ptp(self.center, axis=0).argmax()
+        low, high = self.center - self.half, self.center + self.half
+        order = np.argsort(low[:, axis])
+        ends = np.searchsorted(low[order, axis], high[:, axis] - 0.4)
+        tested = 0
+        for k, i in enumerate(order):
+            others = order[k+1:ends[i]]
+            overlap = np.minimum(high[i], high[others]) - np.maximum(low[i], low[others])
+            for j in others[(overlap > 0.4).all(axis=1)]:
+                tested += 1
+                if tested > 100000:
+                    raise ValueError("Too many intersecting bounds. Check repeated sections.")
+                if self.hit(i, j):
+                    yield int(i), int(j)
+
+    def seat(self, group, shift):
+        """Move one rigid group only if its new pose clears all other pieces."""
+        outside = np.ones(len(self.parts), dtype=bool)
+        outside[group] = False
+        for i in group:
+            overlap = self.half + self.half[i] - abs(self.center - (self.center[i] + shift))
+            nearby = np.flatnonzero(outside & (overlap > 0.4).all(axis=1))
+            part = self.parts[i]
+            original = part.xyz
+            try:
+                part.xyz = original + shift
+                if any(self.hit(i, j) for j in nearby):
+                    return False
+            finally:
+                part.xyz = original
+        self.center[group] += shift
+        for i in group:
+            self.parts[i].xyz += shift
+        return True
+
+    def blocker(self, i, direction, obstacles):
+        # Time interval where projected bounds overlap on all three axes.
+        delta = self.center - self.center[i]
+        span = self.half + self.half[i] - 0.4
+        enter, exit = np.zeros(len(delta)), np.full(len(delta), np.inf)
+        for k, speed in enumerate(direction):
+            if abs(speed) < 1e-7:
+                exit[abs(delta[:, k]) >= span[:, k]] = -1
+            else:
+                middle, width = delta[:, k] / speed, span[:, k] / abs(speed)
+                enter = np.maximum(enter, middle - width)
+                exit = np.minimum(exit, middle + width)
+        for j in np.flatnonzero(exit > enter):
+            if j in obstacles and self.hit(i, j, direction):
+                return int(j)
+        return None
+
+
+def _lattice_hit(a, b):
+    lo = b[:, :2].min(0)
+    size = np.rint((b[:, :2].max(0) - lo) / PITCH).astype(int) + 1
+    depths = np.full(size, -np.inf)
+    ix, iy = np.rint((b[:, :2] - lo) / PITCH).astype(int).T
+    np.maximum.at(depths, (ix, iy), b[:, 2])
+    xy = np.rint((a[:, :2] - lo) / PITCH).astype(int)
+    valid = ((xy >= 0) & (xy < size)).all(axis=1)
+    return np.any(depths[tuple(xy[valid].T)] > a[valid, 2] + 0.01)
+
+
+def _skew_hit(a, b):
+    # Query short batches to bound the number of candidate ray pairs.
+    tree = cKDTree(b[:, :2])
+    for start in range(0, len(a), 512):
+        batch = a[start:start + 512]
+        pairs = cKDTree(batch[:, :2]).sparse_distance_matrix(tree, CONTACT, output_type="coo_matrix")
+        if np.any(b[pairs.col, 2] > batch[pairs.row, 2] + 0.01):
+            return True
+    return False
+
+
+def support_warning(bodies):
+    """Estimate balance in the display pose. Handheld builds need no floor.
+
+    Use the actual mesh for the footprint, including tilted parts. Weight
+    the centre by sampled plastic volume, assuming uniform material.
+    """
+    from scipy.spatial import ConvexHull, QhullError
+
+    floor = -np.inf
+    candidates = []
+    moments = {}
+    mass = 0
+    moment = np.zeros(3)
+    for i, part in enumerate(bodies.parts):
+        if part.name not in moments:
+            points = bodies.profiles.get(part.name).samples
+            moments[part.name] = (len(points), points.sum(axis=0))
+        count, local = moments[part.name]
+        mass += count
+        moment += part.xyz * count + part.rotation @ local
+        if bodies.center[i, 1] + bodies.half[i, 1] < floor - TOL:
+            continue
+        vertices = bodies.profiles.library.mesh(part.name)[0].reshape(-1, 3)
+        y = vertices @ part.rotation[1] + part.xyz[1]
+        bottom = y.max()
+        if bottom > floor:
+            floor = bottom
+        if bottom >= floor - TOL:
+            low = np.unique(vertices[y >= floor - TOL], axis=0)
+            candidates.append((i, low @ part.rotation.T + part.xyz))
+
+    if not mass:
+        return
+    feet = [(i, points[points[:, 1] >= floor - TOL]) for i, points in candidates]
+    footprint = np.concatenate([points[:, [0, 2]] for _, points in feet])
+    try:
+        planes = ConvexHull(footprint).equations
+        center = moment[[0, 2]] / mass
+        if np.max(planes[:, :2] @ center + planes[:, 2]) <= TOL:
+            return
+    except QhullError:
+        pass  # A line or point cannot support a free-standing display.
+    i = next(i for i, points in feet if len(points))
+    p = bodies.parts[i]
+    return (f"Check standing pose. Lowest contact #{i} {p.section[:45]} {p.name} at y={floor:.2f}. "
+            "The footprint is narrow or misses the estimated weight center. Raise hanging details or widen the base.")

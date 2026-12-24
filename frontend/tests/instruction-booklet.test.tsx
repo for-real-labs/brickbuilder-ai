@@ -62,7 +62,11 @@ it('batches repeated previous bricks with their original placements and only rev
   } finally { previous.dispose(); geometry.dispose(); edges.dispose(); }
 });
 
-it('reports an estimate, prevents duplicate downloads, and re-enables export on success or failure', async () => {
+it.each([
+  [content, false],
+  ['0 Pip Premium\n' + content, true],
+  ['0 FILE premium.ldr\r\n0 Pip Premium\r\n' + content, true],
+] as const)('selects the correct booklet, reports progress, and prevents duplicate downloads (case %#)', async (source, premium) => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -74,7 +78,7 @@ it('reports an estimate, prevents duplicate downloads, and re-enables export on 
     await new Promise<void>(resolve => { finish = resolve; });
   });
   try {
-    await act(async () => root.render(<BookletExport model={model} content={content} ldrContent={content} names={new Map()} colors={new Map()} generationId={id} localKey={null} embedded />));
+    await act(async () => root.render(<BookletExport model={model} content={content} ldrContent={source} names={new Map()} colors={new Map()} generationId={id} localKey={null} embedded />));
     const button = container.querySelector('button')!;
     const pdf = Array.from(container.querySelectorAll('dialog button')).find(button => button.textContent?.includes('PDF booklet'))!;
     await act(async () => button.click());
@@ -82,6 +86,7 @@ it('reports an estimate, prevents duplicate downloads, and re-enables export on 
     expect(mocks.create).not.toHaveBeenCalled();
     await act(async () => { pdf.click(); pdf.click(); });
     expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0][0].premium).toBe(premium);
     const url = new URL(mocks.create.mock.calls[0][0].url);
     expect(url.searchParams.get('id')).toBe(id);
     expect(url.searchParams.get('exact')).toBe('1');

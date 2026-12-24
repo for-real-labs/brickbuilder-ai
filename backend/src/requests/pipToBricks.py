@@ -80,6 +80,8 @@ PROGRESS = {
     "find_refs": "Finding construction examples", "extract_ref": "Studying the selected examples",
     "find_blueprint": "Finding construction examples", "use_blueprint": "Studying the selected examples",
     "find_parts": "Choosing parts", "search_parts_semantic": "Choosing parts",
+    "measure_joints": "Measuring attachment points", "try_sections": "Testing individual assemblies",
+    "fit_groups": "Aligning loose sections",
     "write_file": "Building the model", "run_python": "Building the model", "edit_file": "Improving the model",
     "check_model": "Checking the model", "render_model": "Reviewing the rendered model",
     "render_showcase": "Reviewing the rendered model", "render_steps": "Reviewing the rendered model",

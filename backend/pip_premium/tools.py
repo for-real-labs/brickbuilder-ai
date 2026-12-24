@@ -10,7 +10,9 @@ from inspect import signature
 from io import BytesIO
 from pathlib import Path
 
-from .geometry import expand, inspect_model, sections
+from .assembly import Profiles, inspect, row
+from .assembly.fit import Bodies
+from .geometry import expand, sections
 from .references import matches
 from .render import render
 from .workspace import Workspace
@@ -60,7 +62,11 @@ class Studio:
         self.ws.write("kit.py", Path(__file__).with_name("kit.py").read_text())
         self.views = {}
         self.view_number = 0
+        self.profiles = Profiles(lib)
+        self.fittings = {}
         self.published = None
+        self.instructions = None
+        self._last_review = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
         }
@@ -85,7 +91,8 @@ class Studio:
             "20 LDU per stud, plate 8, brick 24. Top surface center is the usual origin, "
             "stud protrusion 4 up (-Y). For a face pointing toward -Z use rx(90). "
             "5 plates span two studs sideways. Stagger seams. Anchor tilted modules around "
-            "a pivot with clips, bars, hinges or ball joints. Check rear support and balance."
+            "a pivot with a measured clip and bar. Test a small instance before repeating. "
+            "Check rear support and balance."
         )
 
     @tool
@@ -244,16 +251,93 @@ class Studio:
         return [encode_image(self.views[path])]
 
     @tool
+    def measure_joints(self, ids: str):
+        """Measure up to 32 part IDs and load their studs and sockets for Model.snap. Local XYZ then axis."""
+        result = {}
+        updated = self.fittings.copy()
+        for token in re.split(r"[,\s]+", ids.strip().lower())[:32]:
+            name = token.removesuffix(".dat") + ".dat"
+            if name not in self.lib.titles:
+                result[token] = "Unknown part"
+                continue
+            fittings = {}
+            for port in self.profiles.get(name).ports:
+                fittings.setdefault(port.kind, []).append([*port.point.round(4).tolist(), *port.axis.round(4).tolist()])
+            updated[name] = fittings
+            result[token] = {kind: rows[:12] for kind, rows in fittings.items()}
+        data = json.dumps(updated, separators=(",", ":"))
+        if len(data) > 1_000_000:
+            raise ValueError("Too many measured joints for this studio.")
+        self.fittings = updated
+        self.ws.references["refs/joints.json"] = data
+        return result
+
+    @tool
+    def try_sections(self, names: str, path: str = "model.mpd"):
+        """Test individual mounts or MPD sections before repeating them. Comma-separated names. Geometry only."""
+        groups = sections(self.ws.read(path))
+        requested = names.lower().split(",")
+        if len(requested) > 20:
+            raise ValueError("Try at most 20 sections together.")
+        results = {}
+        count = 0
+        for name in requested:
+            name = name.strip()
+            parts = expand(groups, name)
+            count += len(parts)
+            if count > 1200:
+                raise ValueError("Keep trials within 1200 pieces. Use check_model for the full build.")
+            for part in parts:
+                if part.color == 16:
+                    part.color = 4  # Stand-in for an unset parent color in this trial only.
+            report = inspect(self.profiles, parts).report
+            results[name] = report["error"][:200] if "error" in report else report
+        return results
+
+    def _review(self, text):
+        if self._last_review and self._last_review[0] == text:
+            return self._last_review[1]
+        result = inspect(self.profiles, expand(sections(text)), self.validate_parts)
+        self.ws.references.pop("refs/fit.json", None)
+        if result.repairs:
+            data = json.dumps(result.repairs, separators=(",", ":"))
+            if len(data) <= 3_000_000:
+                self.ws.references["refs/fit.json"] = data
+                result.report["details"] = "refs/fit.json"
+        self._last_review = text, result
+        return result
+
+    @tool
     def check_model(self, path: str = "model.mpd"):
-        """Check IDs, transforms, duplicates, dimensions, rectangular body overlaps and isolated bounds. No physical guarantee."""
-        parts = expand(sections(self.ws.read(path)))
-        report = inspect_model(self.lib, parts)
-        if self.validate_parts and not report["unknown"] and not report["non_rigid"]:
-            try:
-                self.validate_parts(parts)
-            except ValueError as exc:
-                report["constraint_error"] = str(exc)[:1500]
-        return report
+        """Test measured joints, solid intersections and insertion paths. Repair errors until steps are returned."""
+        return self._review(self.ws.read(path)).report
+
+    @tool
+    def fit_groups(self, output: str, path: str = "model.mpd"):
+        """Try shifting loose groups onto nearby studs. Write a new flat file only if fit improves. Inspect the result."""
+        if output == path or output in self.ws.files:
+            raise ValueError("Choose a new output file.")
+        text = self.ws.read(path)
+        prior = self._review(text)
+        if not prior.repairs or not prior.repairs["translations"]:
+            raise ValueError("No nearby matching mounts. Add a bracket or adjust the joint.")
+        parts = expand(sections(text))
+        bodies = Bodies(parts, self.profiles)
+        changed = []
+        for group, options in prior.repairs["translations"].items():
+            for option in options:
+                if bodies.seat(prior.repairs["groups"][group], option["shift"]):
+                    changed.append(group)
+                    break
+        if not changed:
+            raise ValueError("All nearby mounts are obstructed. Change the joint or add a bracket.")
+        candidate = "\n".join(row(p) for p in parts)
+        result = inspect(self.profiles, expand(sections(candidate)), self.validate_parts)
+        if (result.report.get("components", len(parts)) >= prior.report["components"]
+                or result.report["collisions"] > prior.report["collisions"]):
+            raise ValueError("Combined shifts did not improve fit. Try individual offsets from refs/fit.json.")
+        self.ws.write(output, candidate)
+        return {**result.report, "moved_groups": changed}
 
     @tool
     def render_showcase(self, path: str = "model.mpd", yaw: float = 18, pitch: float = 11):
@@ -262,16 +346,19 @@ class Studio:
 
     @tool
     def render_steps(self, count: int, path: str = "model.mpd"):
-        """Preview assembly progress at the given flattened piece count."""
-        return self.preview(expand(sections(self.ws.read(path)))[:count], 25, 18)
+        """Show the first count pieces in the actual insertion order."""
+        review = self._review(self.ws.read(path))
+        if not review.instructions:
+            raise ValueError(review.report["error"])
+        return self.preview(expand(sections(review.instructions))[:count], 25, 18)
 
     @tool
     def publish_model(self, path: str = "model.mpd", notes: str = ""):
         """Finalize a complete local MPD and end the session. State any limitations in notes."""
-        report = self.check_model(path)
-        if report.get("constraint_error"):
-            raise ValueError(report["constraint_error"])
-        if report["unknown"] or report["non_rigid"]:
-            raise ValueError(str(report))
-        self.published = (self.ws.read(path), notes)
-        return report
+        text = self.ws.read(path)
+        review = self._review(text)
+        if not review.instructions:
+            raise ValueError(review.report["error"])
+        self.published = (text, notes)
+        self.instructions = review.instructions
+        return review.report

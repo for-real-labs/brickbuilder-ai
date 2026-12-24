@@ -11,9 +11,9 @@ from anthropic import Anthropic
 from pip_agent.examples.premium_library import SetShelf
 from pip_agent.ldraw import default_library_dir
 from pip_agent.studio import studio_preview
-from src.utils.pip_source_model import import_source
 
 from . import agent
+from .assembly import row
 from .geometry import Library, boxes, expand, sections
 from .render import render
 from .tools import Studio
@@ -54,13 +54,20 @@ def _brief(prompt, photos, inventory, max_parts, files):
 
 
 def _editable(parts):
-    # Only validated physical placements enter the public file and future Standard edits.
-    # Never retain agent-authored Python, arbitrary MPD directives or workspace files.
-    rows = []
+    # Generate only literals and placement calls. Keep the saved edit script
+    # within the editor's 400 kB limit, even for repeated complex rotations.
+    rotations = {}
+    calls = []
     for p in parts:
-        transform = " ".join(format(n, ".12g") for n in (*p.xyz, *p.rotation.flat))
-        rows.append(f"1 {p.color} {transform} {p.name}")
-    return import_source("\n".join(rows).encode())
+        part = p.name.removesuffix(".dat")
+        xyz = ",".join(format(v, ".12g") for v in p.xyz)
+        matrix = ",".join(format(v, ".12g") for v in p.rotation.flat)
+        orientation = rotations.setdefault(matrix, f"r{len(rotations)}")
+        calls.append(f"place_ldu({part!r},{p.color},({xyz}),{orientation})")
+    script = "\n".join([f"{var}=({matrix})" for matrix, var in rotations.items()] + calls)
+    if not script or len(script.encode()) > 400_000:
+        raise ValueError("Simplify repeated transforms to stay within the edit file limit.")
+    return script, "\n".join(map(row, parts))
 
 
 def _preview(root, library, parts, ldraw):
@@ -127,7 +134,8 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
     parts = expand(sections(studio.published[0]))
-    script, ldraw = _editable(parts)
+    script, _ = _editable(parts)
+    ldraw = studio.instructions
     if on_event:
         on_event("studio_render", {})
     return ldraw, script, _preview(root, studio.lib, parts, ldraw)

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from pip_premium import agent, kit
-from pip_premium.geometry import Library, expand, inspect_model, sections
+from pip_premium.geometry import Library, expand, sections
 from pip_premium.references import Shelf, matches
 from pip_premium.tools import Studio
 from pip_premium.workspace import Workspace, validate
@@ -69,17 +69,19 @@ def test_invalid_mpd(invalid):
         expand(sections(invalid))
 
 
-def test_inspection_is_advisory_except_format(library):
+def test_publication_requires_library_parts_unique_poses_and_rotations(library):
     studio = Studio(library, {}, {})
-    studio.write_file("model.mpd", "\n".join((BRICK, BRICK, BRICK.replace("4 0", "4 100"))))
-    report = studio.check_model()
-    assert report["duplicate_placements"] == 1
-    assert report["isolated_boxes"] == 1
-    studio.write_file("model.mpd", BRICK.replace("123.dat", "../123.dat"))
-    with pytest.raises(ValueError, match="unknown"):
-        studio.publish_model()
-    assert not studio.published
-    assert inspect_model(library, expand(sections(BRICK.replace("1 0 0", "2 0 0", 1))))["non_rigid"] == 1
+    for model, reason in [
+        (BRICK + "\n" + BRICK, "Duplicate"),
+        (BRICK.replace("123.dat", "../123.dat"), "unknown"),
+        (BRICK.replace("1 0 0", "2 0 0", 1), "shear"),
+        (BRICK.replace("1 0 0", "-1 0 0", 1), "reflection"),
+    ]:
+        studio.write_file("model.mpd", model)
+        assert reason in studio.check_model()["error"]
+        with pytest.raises(ValueError, match=reason):
+            studio.publish_model()
+        assert not studio.published
 
 
 def test_kit(tmp_path):
@@ -98,7 +100,7 @@ def test_search_extract_and_preview(tmp_path, library):
     (tmp_path / "raptor.mpd").write_text(NESTED)
     (tmp_path / "decoy.mpd").symlink_to(tmp_path / "raptor.mpd")
     studio = Studio(library, {}, {}, Shelf(tmp_path))
-    assert len(studio.actions) == 19
+    assert len(studio.actions) == 22
     assert len(studio.find_refs()) == 1
     (path,) = studio.find_refs("raptor")
     assert path not in studio.list_files()
@@ -214,6 +216,7 @@ def test_one_conversation_and_local_publish(tmp_path, library):
     assert agent.run(client, studio, "test", tmp_path) == Decimal(".044")
     assert client.messages.turns == 2
     assert (tmp_path / "model.mpd").read_text() == MODEL
+    assert (tmp_path / "model.ldr").read_text().splitlines()[-2:] == [BRICK, "0 STEP"]
     assert (tmp_path / "notes.txt").read_text() == "done"
     assert json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])["published"]
 
@@ -228,22 +231,6 @@ def test_budget_stop_keeps_draft_separate(tmp_path, library):
     assert client.messages.turns == 1
     assert (tmp_path / "draft.mpd").exists()
     assert not (tmp_path / "model.mpd").exists()
-
-
-def test_rectangular_intersections_ignore_studs_and_touching_faces(library):
-    library.titles["123.dat"] = "Plate  1 x  1"
-    library.bounds = lambda name: np.array([[-10, -4, -10], [10, 8, 10]], dtype=float)
-
-    def count(x, y, degrees=0):
-        rot = " ".join(map(str, kit.ry(degrees)))
-        pieces = expand(sections(f"{BRICK}\n1 4 {x} {y} 0 {rot} 123.dat"))
-        return inspect_model(library, pieces)["overlap_pairs"]
-
-    assert count(0, 8) == 0
-    assert count(20, 0) == 0
-    assert count(0, 4) == 1
-    assert count(12, 0, 45) == 1
-    assert count(24, 0, 45) == 0
 
 
 def test_export_is_local_and_rolls_up_nested_parts(library, tmp_path):
@@ -366,7 +353,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
 
     @contextmanager
     def stream(**kwargs):
-        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 19
+        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 22
         assert kwargs["messages"][0]["content"][1]["source"]["data"] == "anBlZw=="
         assert kwargs["output_config"]["effort"] == "low"
         calls = [
@@ -412,7 +399,8 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
         inventory=inventory,
         pip_run=True,
     )
-    assert built.ldraw == "1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat"
+    assert built.ldraw.splitlines()[-2:] == ["1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat", "0 STEP"]
+    assert "private note" not in built.ldraw
     assert "place_ldu('123'" in built.script and "private note" not in built.script
     assert built.preview.startswith(b"\x89PNG")
     assert [data["usage"] for kind, data in events if kind == "turn"] == [
