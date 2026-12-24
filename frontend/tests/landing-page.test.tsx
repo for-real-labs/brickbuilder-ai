@@ -243,7 +243,12 @@ describe('LandingPage', () => {
       expect(container.textContent).not.toContain('200 credits');
       expect(container.querySelector('#landing-agent-examples')).toBeNull();
       expect(container.querySelector('#landing-agent-model')).toBeNull();
+      const larger = () => container.querySelector<HTMLInputElement>('#landing-larger-parts');
+      expect(larger()?.checked).toBe(false);
+      act(() => larger()!.click());
+      expect(larger()?.checked).toBe(true);
       act(() => standard.click());
+      expect(larger()).toBeNull();
       models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.value).toBe('gpt-6.2-sol');
       choose(models, 'claude-opus-5-6');
@@ -256,7 +261,11 @@ describe('LandingPage', () => {
       expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith('landing_agent_examples_toggled', { building_agent: 'pip-agent', enabled: false });
       act(() => container.querySelector<HTMLInputElement>('#landing-agent-examples')!.click());
       expect(container.querySelector<HTMLInputElement>('#landing-agent-examples')!.checked).toBe(true);
-      if (mode === 'production') act(() => premium.click());
+      if (mode === 'production') {
+        act(() => premium.click());
+        expect(larger()?.checked).toBe(false);
+        act(() => larger()!.click());
+      }
       const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
@@ -267,6 +276,7 @@ describe('LandingPage', () => {
         buildingAgent: 'pip-agent', agentModel: mode === 'production' ? 'claude-opus-5-6-premium' : 'claude-opus-5-6',
         useExamples: true, prompt: 'A red boat',
       }), authSettings.session?.access_token);
+      expect(generate.mock.calls.at(-1)![0].useLargerParts).toBe(mode === 'production' ? true : undefined);
       const notice = container.querySelector('[aria-label="Generation in progress actions"]')?.textContent;
       if (mode === 'production') expect(notice).toContain('This typically takes 5-20 minutes.');
       else expect(notice).not.toContain('5-20 minutes');

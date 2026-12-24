@@ -310,7 +310,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          inventory: PartsInventory | None = None, jev_key: str | None = None, image_example_query: bool = False,
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
-         instruction_source: str | None = None, validation_guidance: str = "") -> Built:
+         instruction_source: str | None = None, validation_guidance: str = "",
+         use_larger_parts: bool = False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -323,7 +324,12 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
             from pip_premium.generation import UnpublishedDraft, build
 
             try:
-                return Built(*build(root, prompt, references, key, on_event, inventory, max_parts))
+                options = {}
+                if use_larger_parts:
+                    from pip_premium.large_parts import SYSTEM_BRIEF
+
+                    options["system_brief"] = SYSTEM_BRIEF
+                return Built(*build(root, prompt, references, key, on_event, inventory, max_parts, **options))
             except UnpublishedDraft as exc:
                 raise RejectedDraft(_draft_archive(root), str(exc)) from exc
         pictures = []
@@ -496,6 +502,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
                         "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))

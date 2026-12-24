@@ -179,6 +179,8 @@ def test_price_includes_cache_and_ceiling():
 
 
 class Messages:
+    expected_prompt = "test"
+
     def __init__(self):
         self.turns = 0
 
@@ -192,7 +194,7 @@ class Messages:
             assert initial[0]["text"] == "test"
             assert sum(block["type"] == "image" for block in initial) == 2
         else:
-            assert initial == "test"
+            assert initial == self.expected_prompt
         assert kwargs["max_tokens"] <= 24000
         self.turns += 1
         if self.turns == 1:
@@ -208,6 +210,33 @@ class Messages:
         usage = SimpleNamespace(model_dump=lambda **_: {"input_tokens": 5000, "output_tokens": 100})
         reply = SimpleNamespace(model=agent.MODEL, usage=usage, content=content, stop_reason="tool_use")
         yield SimpleNamespace(get_final_message=lambda: reply)
+
+
+def test_large_part_guidance_preserves_scale_and_user_limits(tmp_path, library):
+    from pip_premium.generation import _brief
+    from pip_premium.large_parts import SYSTEM_BRIEF
+
+    class DesignMessages(Messages):
+        @contextmanager
+        def stream(self, **kwargs):
+            if self.turns == 0:
+                system = kwargs["system"]
+                assert "1000–2000 pieces" not in system
+                assert "Design to pass Standard" not in system
+                assert "largest well-fitting part" in system
+                assert "Keep that scale and richness" in system
+                assert "Use small pieces" in system
+                assert "Use at most 50 physical pieces" in kwargs["messages"][0]["content"]
+            with super().stream(**kwargs) as stream:
+                yield stream
+
+    prompt = _brief("A sculpture", [], None, 50, {})
+    client = SimpleNamespace(messages=DesignMessages())
+    client.messages.expected_prompt = prompt
+    studio = Studio(library, {}, {})
+    agent.run(client, studio, prompt, tmp_path, system_brief=SYSTEM_BRIEF)
+    assert studio.published and client.messages.turns == 2
+    assert studio.instructions.startswith("0 Pip Premium")
 
 
 def test_one_conversation_and_local_publish(tmp_path, library):

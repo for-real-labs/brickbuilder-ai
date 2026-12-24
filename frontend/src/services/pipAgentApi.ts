@@ -28,6 +28,7 @@ export interface PipBuilderOptions {
   agentModel?: AgentModel;
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
+  useLargerParts?: boolean;
   savedPartsListId?: string;
 }
 
@@ -153,6 +154,8 @@ export class PipAgentApiService {
         building_agent: DEFAULT_BUILDING_AGENT,
         agent_model: request.agentModel,
         use_examples: request.useExamples || undefined,
+        use_larger_parts: request.agentModel === 'claude-opus-5-6-premium' && !request.sourceGenerationId
+          && request.useLargerParts ? true : undefined,
       }),
     });
     if (!response.ok) {

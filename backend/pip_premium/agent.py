@@ -81,7 +81,7 @@ def checkpoint(studio, prompt, remaining, *, concise=False):
     return [{"role": "user", "content": content}]
 
 
-def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
+def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None, system_brief=BRIEF):
     if not 0 < budget <= MAX_SPEND:
         raise ValueError("Budget must be positive and at most $1.50")
     started = monotonic()
@@ -89,7 +89,7 @@ def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
     messages = [{"role": "user", "content": prompt}]
     request = {
         "model": MODEL,
-        "system": BRIEF
+        "system": system_brief
         + "\nAvailable reference MPDs: "
         + str(studio.descriptions)
         + f"\nSession budget ${budget} including input. Output costs $0.02 per thousand tokens.",
