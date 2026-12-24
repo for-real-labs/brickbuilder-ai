@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-23
 - **Agent** Pip Premium (`pip-agent`, `claude-opus-5-6-premium`)
+- **Pull request** [#635](https://github.com/for-real-labs/brickbuilder-ai/pull/635)
 
 ## What changed
 
@@ -19,7 +20,7 @@ Premium retains its ID, model, spending ceiling, pricing, inventory constraints 
 
 ## Results
 
-Two local tests with real LDraw 3001 bricks used staggered walls written top down. The studio planned and replayed 25 steps for 48 bricks and 225 steps for 1,008 bricks. Offline tests also exercise failed publication and correction within one session.
+Two local tests with real LDraw 3001 bricks used staggered walls written top down. The studio planned and replayed 25 steps for 48 bricks and 225 steps for 1,008 bricks. All 240 tests across Premium, instruction generation, Pip web and assembly passed. Offline tests exercise failed publication and correction within one session.
 
 ## Not verified
 
