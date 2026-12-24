@@ -11,9 +11,9 @@ from anthropic import Anthropic
 from pip_agent.examples.premium_library import SetShelf
 from pip_agent.ldraw import default_library_dir
 from pip_agent.studio import studio_preview
-from src.utils.pip_source_model import import_source
 
 from . import agent
+from .construction import editable
 from .geometry import Library, boxes, expand, sections
 from .render import render
 from .tools import Studio
@@ -53,16 +53,6 @@ def _brief(prompt, photos, inventory, max_parts, files):
     ]
 
 
-def _editable(parts):
-    # Only validated physical placements enter the public file and future Standard edits.
-    # Never retain agent-authored Python, arbitrary MPD directives or workspace files.
-    rows = []
-    for p in parts:
-        transform = " ".join(format(n, ".12g") for n in (*p.xyz, *p.rotation.flat))
-        rows.append(f"1 {p.color} {transform} {p.name}")
-    return import_source("\n".join(rows).encode())
-
-
 def _preview(root, library, parts, ldraw):
     lo, hi = boxes(library, parts).transpose(1, 0, 2)
     bounds = lo.min(axis=0).tolist() + hi.max(axis=0).tolist()
@@ -88,7 +78,7 @@ def _save_draft(root, studio):
         parts = expand(sections(text))
         if any(p.name not in studio.lib.titles or not 0 <= p.color <= 65535 for p in parts):
             return
-        _, ldraw = _editable(parts)
+        _, ldraw = editable(parts)
     except (ValueError, KeyError):
         return
     message = "Premium stopped before publication. Verify the entire model and its connections."
@@ -116,7 +106,6 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
             catalog.validate(Counter((p.name.removesuffix(".dat"), p.color) for p in parts))
         if any(p.color in (16, 24) or not 0 <= p.color <= 65535 for p in parts):
             raise ValueError("Use explicit LDraw colors on physical parts after inheritance.")
-        _editable(parts)
 
     studio = Studio(_library(), files, {}, SetShelf(on_event), validate_parts=validate)
     # Fail before a paid call if this host cannot isolate scripts.
@@ -127,7 +116,7 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
     parts = expand(sections(studio.published[0]))
-    script, ldraw = _editable(parts)
+    script, ldraw = studio.instructions
     if on_event:
         on_event("studio_render", {})
     return ldraw, script, _preview(root, studio.lib, parts, ldraw)

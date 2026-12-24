@@ -46,7 +46,7 @@ class Measured:
 
 class AssemblyReview:
     def __init__(self, library: LDrawLibrary, shapes: ShapeLibrary, connectors: ConnectorReview | None = None,
-                 vehicle: str | None = None, *, retry_order: bool = False, clearance=None):
+                 vehicle: str | None = None, *, retry_order: bool = False, clearance=None, replay_instructions=False):
         self._library = library
         self._material = MaterialReview(library, shapes)
         self._fits = FitFinder(library)
@@ -56,6 +56,7 @@ class AssemblyReview:
         self._retry_order = retry_order
         self._sequence = SequencePlanner(shapes, retry_order=retry_order, clearance=clearance)
         self._wheels = WheelReview(library)
+        self._replay_instructions = bool(vehicle) or replay_instructions
         self._vehicle = vehicle  # what the request is about (see ``vehicle.vehicle_kind``)
 
     def measure(self, placements) -> Measured:
@@ -216,14 +217,15 @@ class AssemblyReview:
             options = {"threaded_stops": stops} if stops else {}
             report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts, **options) if shafts
                            else self._sequence.plan(build, contacts, boxes, fits))
-            if self._vehicle:
+            if self._replay_instructions:
                 pairs = fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
                 try:
                     replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
                 except InstructionError:
                     report.plan = self._sequence.plan(build, contacts, boxes, fits, shafts, single_root=True, **options)
                     replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
-                report.vehicle_instruction_pairs = pairs
+                if self._vehicle:
+                    report.vehicle_instruction_pairs = pairs
         except InstructionError as exc:
             report.plan = None
             report.errors.append(Issue("sequence", str(exc)))

@@ -80,6 +80,7 @@ def expand(groups, root=None):
 
 class Library:
     def __init__(self, root: Path):
+        self.root = root
         self.mesh = lru_cache(maxsize=2048)(self._mesh)
         self.bounds = lru_cache(maxsize=2048)(self._bounds)
         self.files = {}
@@ -166,7 +167,14 @@ def inspect_model(library, parts):
             isolated.append(f"{p.section} {p.name} at {p.xyz.round(1).tolist()}")
     report["isolated_boxes"] = len(isolated)
     report["isolated_examples"] = isolated[:6]
-    report["duplicate_placements"] = len(known) - len(
-        {(p.name, *p.xyz.round(2), *p.rotation.flatten().round(3)) for p in known}
-    )
+    seen = set()
+    duplicates = []
+    for p in known:
+        pose = (p.name, *p.xyz.round(2), *p.rotation.flatten().round(3))
+        if pose in seen and len(duplicates) < 4:
+            duplicates.append(f"{p.section[:60]} {p.name} at {p.xyz.round(2).tolist()}")
+        seen.add(pose)
+    report["duplicate_placements"] = len(known) - len(seen)
+    if duplicates:
+        report["duplicate_examples"] = duplicates
     return report

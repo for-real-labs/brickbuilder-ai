@@ -16,7 +16,7 @@ def export(directory, lib, text):
     report["colors"] = len({p.color for p in parts})
     report["shapes"] = len({p.name for p in parts})
     report["scope"] = (
-        "Rectangular body overlaps and isolated bounds only. Connections and balance unverified."
+        "Geometry summary only. See model.ldr for checked assembly steps. Strength and balance unverified."
     )
     (directory / "report.json").write_text(json.dumps(report, indent=2))
     counts = Counter((p.name, p.color) for p in parts)

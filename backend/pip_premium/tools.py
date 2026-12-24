@@ -6,10 +6,12 @@ import re
 import shlex
 import subprocess
 from collections import Counter
+from dataclasses import dataclass
 from inspect import signature
 from io import BytesIO
 from pathlib import Path
 
+from .construction import Construction
 from .geometry import expand, inspect_model, sections
 from .references import matches
 from .render import render
@@ -44,6 +46,13 @@ def encode_image(image):
     }
 
 
+@dataclass(frozen=True)
+class Review:
+    text: str
+    report: dict
+    instructions: tuple[str, str] | None
+
+
 class Studio:
     def __init__(self, lib, references, descriptions, shelf=None, *, validate_parts=None):
         self.validate_parts = validate_parts
@@ -61,6 +70,9 @@ class Studio:
         self.views = {}
         self.view_number = 0
         self.published = None
+        self.instructions = None
+        self.construction = Construction(lib.root)
+        self._checked = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
         }
@@ -245,15 +257,28 @@ class Studio:
 
     @tool
     def check_model(self, path: str = "model.mpd"):
-        """Check IDs, transforms, duplicates, dimensions, rectangular body overlaps and isolated bounds. No physical guarantee."""
-        parts = expand(sections(self.ws.read(path)))
+        """Check physical connections and building order. Fix constraint_error before publishing."""
+        return self._review(self.ws.read(path)).report
+
+    def _review(self, text):
+        if self._checked and self._checked.text == text:
+            return self._checked
+        parts = expand(sections(text))
         report = inspect_model(self.lib, parts)
-        if self.validate_parts and not report["unknown"] and not report["non_rigid"]:
+        instructions = None
+        if not report["unknown"] and not report["non_rigid"]:
             try:
-                self.validate_parts(parts)
+                if self.validate_parts:
+                    self.validate_parts(parts)
+                if report["duplicate_placements"]:
+                    raise ValueError("Remove duplicate placements: " + ", ".join(report["duplicate_examples"]))
+                script, ldraw, steps = self.construction.plan(parts)
+                instructions = script, ldraw
+                report = {"verified_steps": steps, **report}
             except ValueError as exc:
-                report["constraint_error"] = str(exc)[:1500]
-        return report
+                report = {"constraint_error": str(exc)[:2000], **report}
+        self._checked = Review(text, report, instructions)
+        return self._checked
 
     @tool
     def render_showcase(self, path: str = "model.mpd", yaw: float = 18, pitch: float = 11):
@@ -262,16 +287,22 @@ class Studio:
 
     @tool
     def render_steps(self, count: int, path: str = "model.mpd"):
-        """Preview assembly progress at the given flattened piece count."""
-        return self.preview(expand(sections(self.ws.read(path)))[:count], 25, 18)
+        """Preview the first count pieces in verified order, or file order for an unchecked draft."""
+        text = self.ws.read(path)
+        if self._checked and self._checked.text == text and self._checked.instructions:
+            text = self._checked.instructions[1]
+        return self.preview(expand(sections(text))[:count], 25, 18)
 
     @tool
     def publish_model(self, path: str = "model.mpd", notes: str = ""):
         """Finalize a complete local MPD and end the session. State any limitations in notes."""
-        report = self.check_model(path)
+        text = self.ws.read(path)
+        review = self._review(text)
+        report = review.report
         if report.get("constraint_error"):
             raise ValueError(report["constraint_error"])
-        if report["unknown"] or report["non_rigid"]:
+        if review.instructions is None:
             raise ValueError(str(report))
-        self.published = (self.ws.read(path), notes)
+        self.instructions = review.instructions
+        self.published = (text, notes)
         return report

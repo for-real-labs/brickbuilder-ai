@@ -151,6 +151,7 @@ class Workbench:
         pip_checks = bool(settings.get("pip_recovery"))
         assembly = (AssemblyReview(library, shapes, ConnectorReview(articulated_steering=pip_checks),
                                    vehicle=settings.get("vehicle"), retry_order=pip_checks,
+                                   replay_instructions=bool(settings.get("replay_instructions")),
                                    clearance=SurfaceClearance(library, connectors) if pip_checks else None)
                     if connectors else None)
         if renderer is None:

@@ -69,12 +69,14 @@ def test_invalid_mpd(invalid):
         expand(sections(invalid))
 
 
-def test_inspection_is_advisory_except_format(library):
+def test_inspection_reports_duplicates_and_blocks_publication(library):
     studio = Studio(library, {}, {})
     studio.write_file("model.mpd", "\n".join((BRICK, BRICK, BRICK.replace("4 0", "4 100"))))
     report = studio.check_model()
     assert report["duplicate_placements"] == 1
     assert report["isolated_boxes"] == 1
+    with pytest.raises(ValueError, match="duplicate"):
+        studio.publish_model()
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../123.dat"))
     with pytest.raises(ValueError, match="unknown"):
         studio.publish_model()
@@ -214,6 +216,7 @@ def test_one_conversation_and_local_publish(tmp_path, library):
     assert agent.run(client, studio, "test", tmp_path) == Decimal(".044")
     assert client.messages.turns == 2
     assert (tmp_path / "model.mpd").read_text() == MODEL
+    assert (tmp_path / "model.ldr").read_text().endswith("0 STEP\n")
     assert (tmp_path / "notes.txt").read_text() == "done"
     assert json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])["published"]
 
@@ -269,6 +272,7 @@ def test_compaction_uses_remaining_budget_and_preserves_files(tmp_path, library)
     assert agent.run(client, studio, "test", tmp_path, Decimal(".10")) == Decimal(".044")
     assert client.messages.turns == 2
     assert (tmp_path / "model.mpd").read_text() == MODEL
+    assert (tmp_path / "model.ldr").read_text().endswith("0 STEP\n")
     rows = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
     assert sum(1 for r in rows if r.get("checkpoint")) == 1
     assert rows[-1]["published"]
@@ -412,7 +416,8 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
         inventory=inventory,
         pip_run=True,
     )
-    assert built.ldraw == "1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat"
+    assert "1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat" in built.ldraw.splitlines()
+    assert built.ldraw.count("0 STEP") == 1 and "private note" not in built.ldraw
     assert "place_ldu('123'" in built.script and "private note" not in built.script
     assert built.preview.startswith(b"\x89PNG")
     assert [data["usage"] for kind, data in events if kind == "turn"] == [
@@ -441,3 +446,75 @@ def test_premium_unpublished_draft_has_only_sanitized_geometry_and_no_design_cod
     assert "123.dat,4,1" in (tmp_path / "parts.csv").read_text()
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../invalid.dat"))
     _save_draft(tmp_path, studio)
+
+
+@pytest.fixture()
+def brick_studio(tmp_path):
+    from pip_agent_support import make_library
+
+    return Studio(Library(make_library(tmp_path / "bricks")), {}, {})
+
+
+BASE = BRICK.replace("123.dat", "3005.dat")
+TOP = BASE.replace("1 4 0 0", "1 15 0 -24")
+
+
+@pytest.mark.parametrize("offset,kind", [("20 0", "separate"), ("0 -32", "floating"), ("0 -8", "overlap")])
+def test_physical_errors_identify_world_origins_and_allow_repair(brick_studio, offset, kind):
+    studio = brick_studio
+    model = "\n".join([
+        "0 FILE main.ldr", "1 15 0 -24 0 1 0 0 0 1 0 0 0 1 detail.ldr",
+        BASE, "0 FILE detail.ldr", BASE.replace("1 4", "1 16"),
+    ])
+    studio.write_file("model.mpd", model.replace("0 -24", offset))
+    error = studio.check_model()["constraint_error"]
+    assert kind in error
+    if kind == "separate":
+        # Equal-sized groups. The checker identifies the second as disconnected.
+        assert "main.ldr 3005.dat (0, 0, 0)" in error
+    else:
+        assert "detail.ldr" in error and f"({offset.replace(' ', ', ')}, 0)" in error
+    with pytest.raises(ValueError, match=kind):
+        studio.publish_model()
+    assert studio.published is None and studio.instructions is None
+
+    studio.write_file("model.mpd", model)
+    assert studio.check_model()["verified_steps"] == 2
+    studio.publish_model()
+    script, instructions = studio.instructions
+    assert [row for row in instructions.splitlines() if row.startswith(("1 ", "0 STEP"))] == [
+        BASE, "0 STEP", TOP, "0 STEP"
+    ]
+    assert script.count("place_ldu(") == 2
+
+
+def test_changed_draft_cannot_reuse_checked_steps(brick_studio):
+    studio = brick_studio
+    studio.write_file("model.mpd", BASE)
+    assert studio.check_model()["verified_steps"] == 1
+    studio.write_file("model.mpd", BASE.replace("1 0 0 0 1", "-1 0 0 0 1"))
+    with pytest.raises(ValueError, match="reflection"):
+        studio.publish_model()
+    assert studio.published is None
+
+
+def test_failed_instruction_replay_blocks_publish(brick_studio, monkeypatch):
+    from pip_agent import assembly
+
+    def reject(*args):
+        raise assembly.InstructionError("Missing attachment")
+
+    monkeypatch.setattr(assembly, "replay", reject)
+    brick_studio.write_file("model.mpd", BASE + "\n" + TOP)
+    with pytest.raises(ValueError, match="Missing attachment"):
+        brick_studio.publish_model()
+    assert brick_studio.instructions is None and brick_studio.published is None
+
+
+def test_checked_step_preview_uses_planned_order(brick_studio, monkeypatch):
+    studio = brick_studio
+    monkeypatch.setattr(studio, "preview", lambda parts, *_: [p.color for p in parts])
+    studio.write_file("model.mpd", TOP + "\n" + BASE)
+    assert studio.render_steps(1) == [15]
+    assert studio.check_model()["verified_steps"] == 2
+    assert studio.render_steps(1) == [4]
