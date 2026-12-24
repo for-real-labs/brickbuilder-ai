@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+
 from pip_premium import agent, kit
 from pip_premium.geometry import Library, expand, sections
 from pip_premium.references import Shelf, matches
@@ -458,3 +459,171 @@ def test_premium_unpublished_draft_has_only_sanitized_geometry_and_no_design_cod
     assert "123.dat,4,1" in (tmp_path / "parts.csv").read_text()
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../invalid.dat"))
     _save_draft(tmp_path, studio)
+
+
+class ReviewMessages:
+    """Simulated Opus calls. A transcript may include one or more design and review passes."""
+
+    def __init__(self, *replies):
+        self.replies = iter(replies)
+        self.requests = []
+
+    def count_tokens(self, **request):
+        assert request["model"] == agent.MODEL == "claude-opus-5-6"
+        return SimpleNamespace(input_tokens=5000)
+
+    @contextmanager
+    def stream(self, **request):
+        assert request["model"] == agent.MODEL and request["service_tier"] == "standard_only"
+        self.requests.append(request)
+        calls = next(self.replies)
+        if isinstance(calls, Exception):
+            raise calls
+        content = [SimpleNamespace(type="tool_use", id=str(i), name=name, input=params)
+                   for i, (name, params) in enumerate(calls)]
+        usage = SimpleNamespace(model_dump=lambda **_: {"input_tokens": 5000, "output_tokens": 100})
+        message = SimpleNamespace(model=agent.MODEL, usage=usage, content=content,
+                                  stop_reason="tool_use" if content else "end_turn")
+        yield SimpleNamespace(get_final_message=lambda: message)
+
+
+OBSERVATION = [("describe", {"subject": "Red gear", "profile": "round", "palette": "red",
+                                 "landmarks": "spokes", "display": "fixed"})]
+
+
+def propose(text):
+    return [("write_file", {"path": "model.mpd", "text": text}), ("publish_model", {})]
+
+
+def assess(choice, complete=False):
+    return [("assess", {"choice": choice, "complete": complete, "feedback": "Keep the spokes."})]
+
+
+def refined_build(tmp_path, library, *outputs, limit="2", prompt="A red gear"):
+    from pip_premium import refinement
+    from src.utils.parts_catalog import PartsCatalog
+
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    studio = Studio(library, {}, {})
+    client = SimpleNamespace(messages=ReviewMessages(*outputs))
+    events = []
+    cost = refinement.run(client, studio, prompt, tmp_path, Decimal(limit),
+                          inventory=stock, on_event=lambda *event: events.append(event))
+    return studio, cost, client.messages.requests, [data["usage"] for k, data in events if k == "turn"]
+
+
+def test_opt_in_passes_keep_reference_review_each_candidate_and_meter_once(tmp_path, library):
+    from pip_premium.generation import _brief
+    from pip_premium.large_parts import SYSTEM_BRIEF
+    from pip_premium.subject import design_brief
+
+    assert "largest well-fitting part" in design_brief(SYSTEM_BRIEF, True)
+    prompt = _brief("A red gear", [b"reference"], None, 12, {})
+    studio, cost, calls, usage = refined_build(
+        tmp_path, library, OBSERVATION, propose(MODEL), assess("neither"),
+        propose(NESTED), assess("new"), propose(MODEL), assess("earlier"), prompt=prompt,
+    )
+    assert studio.published[0] == NESTED == studio.ws.read("model.mpd")
+    assert (tmp_path / "model.mpd").read_text() == NESTED
+    assert (tmp_path / "model.ldr").read_text().splitlines() == studio.instructions.splitlines()
+    assert len(calls) == len(usage) == 7
+    assert cost == sum(Decimal(item["estimated_cost_usd"]) for item in usage) == Decimal("0.154")
+    assert all(item["model"] == agent.MODEL for item in usage)
+    assert all(request["messages"][0]["content"][:2] == prompt for request in calls)
+    for i in (3, 5):
+        assert "Keep the spokes" not in calls[i]["system"]
+        assert "Keep the spokes" in calls[i]["messages"][0]["content"][3]["text"]
+    assert sum(b["type"] == "image" for b in calls[-1]["messages"][0]["content"]) == 5
+    assert all("stand.ldr" not in calls[i]["system"] for i in (1, 3, 5))
+    rows = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert [row["published"] for row in rows if "published" in row] == [True]
+    assert Decimal(rows[-1]["spent_usd"]) == cost
+
+
+@pytest.mark.parametrize("bad", [[], assess("earlier"), assess("neither"), [("assess", {"choice": "new"})]])
+def test_missing_or_rejected_identity_never_publishes_a_structurally_valid_substitute(tmp_path, library, bad):
+    studio, _, _, _ = refined_build(tmp_path, library, OBSERVATION, propose(MODEL), bad, [], [])
+    assert studio.published is None and studio.instructions is None
+    assert not (tmp_path / "model.mpd").exists() and (tmp_path / "draft.mpd").exists()
+
+
+def test_provider_failure_during_an_optional_revision_restores_approved_design(tmp_path, library):
+    import httpx
+    from anthropic import APIConnectionError
+
+    error = APIConnectionError(request=httpx.Request("POST", "https://test.invalid"))
+    studio, _, calls, _ = refined_build(tmp_path, library, OBSERVATION, propose(MODEL), assess("new"), error)
+    assert studio.published[0] == MODEL and len(calls) == 4
+
+
+def test_last_checked_design_is_recovered_and_still_needs_a_review(tmp_path, library):
+    calls = [("write_file", {"path": "model.mpd", "text": MODEL}), ("check_model", {}),
+             ("write_file", {"path": "model.mpd", "text": "0 invalid"})]
+    studio, _, requests, _ = refined_build(tmp_path, library, OBSERVATION, calls, [], assess("new", True))
+    assert len(requests) == 4 and studio.published[0] == MODEL
+
+
+def test_invalid_observations_and_unpriced_calls_stop_before_design(tmp_path, library):
+    studio, _, calls, _ = refined_build(tmp_path, library, [("describe", {"subject": "x"})])
+    assert not studio.published and len(calls) == 1
+    with pytest.raises(ValueError):
+        refined_build(tmp_path, library, limit="2.01")
+    session = agent.Session(None, tmp_path, Decimal("0.05"), None)
+    with pytest.raises(ValueError, match="allowance"):
+        session.send({"model": agent.MODEL}, 20000, 100)
+    with pytest.raises(ValueError, match="allowance"):
+        session.send({"model": "unexpected"}, 100, 100)
+
+
+def test_refinement_respects_user_stock_and_caps_instead_of_falling_back_to_store(tmp_path, library):
+    bad_color = MODEL.replace("1 4 ", "1 1 ")
+    calls = propose(bad_color) + propose(BRICK + "\n" + BRICK.replace("0 0 0", "30 0 0", 1)) + propose(MODEL)
+    studio, _, _, _ = refined_build(tmp_path, library, OBSERVATION, calls, assess("new", True))
+    assert studio.published[0] == MODEL
+    assert json.loads(studio.ws.read("refs/stock.json")) == {"123": [4]}
+
+
+def test_replacement_never_reaches_optional_visual_vote(tmp_path, library):
+    from pip_premium import refinement
+    from src.utils.parts_catalog import PartsCatalog
+
+    library.colors[1] = ("Blue", (0, 0, 255))
+    studio = Studio(library, {}, {})
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new"),
+                              propose(MODEL.replace("1 4 ", "1 1 ")))
+    stock = PartsCatalog.from_csv("part_id,color_id\n123,4\n123,1\n")
+    refinement.run(SimpleNamespace(messages=messages), studio, "Red gear", tmp_path, inventory=stock)
+    assert len(messages.requests) == 4
+    assert studio.published[0] == studio.ws.read("model.mpd") == MODEL
+    assert '"stop": "replacement"' in (tmp_path / "events.jsonl").read_text()
+
+
+def test_web_refinement_is_explicit_and_exports_only_checked_data(tmp_path, library, monkeypatch):
+    from contextlib import nullcontext
+
+    from pip_premium import generation
+    from src.utils.parts_inventory import PartsInventory
+
+    renders = []
+    monkeypatch.setenv("PIP_PREMIUM_METHOD", "refine-v2")
+    monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
+    monkeypatch.setattr(generation, "_library", lambda: library)
+    monkeypatch.setattr(generation, "studio_preview", lambda root, **kwargs: renders.append(kwargs))
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new", True))
+    monkeypatch.setattr(generation, "Anthropic", lambda **_: nullcontext(SimpleNamespace(messages=messages)))
+    inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
+    result, script, png = generation.build(tmp_path, "Red gear", [], "test", None, inventory, 1)
+    assert len(messages.requests) == 3 and renders == [{"refined": True}]
+    assert "0 STEP" in result and BRICK in result
+    assert "place_ldu('123'" in script and "import " not in script
+    assert png.startswith(b"\x89PNG")
+
+
+def test_truncated_draft_preserves_the_working_script_in_checkpoint(library):
+    studio = Studio(library, {}, {})
+    studio.ws.write("model.mpd", "1 4 10 10")
+    studio.ws.write("build.py", "# working script")
+    message = agent.checkpoint(studio, "Red gear", Decimal(".48"))[0]["content"]
+    assert message[0]["text"] == "Red gear"
+    assert "Repair model.mpd" in message[1]["text"] and "working script" in message[1]["text"]
+    assert all(block["type"] == "text" for block in message)

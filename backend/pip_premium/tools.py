@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .assembly import Profiles, inspect, row
 from .assembly.fit import Bodies
+from .display import check_lift
 from .geometry import expand, sections
 from .references import matches
 from .render import render
@@ -67,6 +68,8 @@ class Studio:
         self.published = None
         self.instructions = None
         self._last_review = None
+        self.require_lift = False
+        self.checked = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
         }
@@ -297,7 +300,16 @@ class Studio:
     def _review(self, text):
         if self._last_review and self._last_review[0] == text:
             return self._last_review[1]
-        result = inspect(self.profiles, expand(sections(text)), self.validate_parts)
+        groups = sections(text)
+        parts = expand(groups)
+        result = inspect(self.profiles, parts, self.validate_parts)
+        if self.require_lift and result.instructions:
+            try:
+                result.report["release_studs"] = check_lift(self.profiles, groups, parts)
+            except ValueError as exc:
+                result.instructions = ""
+                result.report.pop("steps")
+                result.report["error"] = str(exc)
         self.ws.references.pop("refs/fit.json", None)
         if result.repairs:
             data = json.dumps(result.repairs, separators=(",", ":"))
@@ -310,7 +322,10 @@ class Studio:
     @tool
     def check_model(self, path: str = "model.mpd"):
         """Test measured joints, solid intersections and insertion paths. Repair errors until steps are returned."""
-        return self._review(self.ws.read(path)).report
+        review = self._review(self.ws.read(path))
+        if path == "model.mpd" and review.instructions:
+            self.checked = self.ws.files.copy()
+        return review.report
 
     @tool
     def fit_groups(self, output: str, path: str = "model.mpd"):

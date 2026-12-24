@@ -1,13 +1,12 @@
 """Measure a part once, in local coordinates. All distances are in LDraw units."""
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
-import re
 
 import numpy as np
 
 from ..geometry import placement
-
 
 # Two samples along a stud's height, ten across a unit brick. Cast along
 # all three axes because library meshes can have open seams and internal faces.
@@ -45,16 +44,17 @@ def _scan(triangles, shape):
     return inside[:, :, :-1] & (1 - inside[:, :, -1:])
 
 
-def _sample(triangles):
-    lower = np.floor(triangles.min((0, 1)) / PITCH)
-    size = np.maximum(1, np.ceil(triangles.max((0, 1)) / PITCH) - lower).astype(int)
+def _sample(triangles, pitch=None):
+    pitch = PITCH if pitch is None else pitch
+    lower = np.floor(triangles.min((0, 1)) / pitch)
+    size = np.maximum(1, np.ceil(triangles.max((0, 1)) / pitch) - lower).astype(int)
     if np.prod(size) > MAX_CELLS:
         raise ValueError("Part is too large to sample.")
-    local = triangles / PITCH - lower
+    local = triangles / pitch - lower
     votes = np.zeros(size, np.uint8)
     for axes in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
         votes.transpose(axes)[:] += _scan(local[:, :, axes], size[list(axes)])
-    return lower * PITCH, votes >= 2
+    return lower * pitch, votes >= 2
 
 
 # A receiving cavity must admit a stud AND have opposing material to grip
@@ -84,7 +84,7 @@ def _sockets(triangles, origin, solid):
     padded = np.pad(solid, ((1, 1), (0, 0), (1, 1)))
     used = set()
     for level in reversed(levels):
-        y = int(round((level - origin[1]) / PITCH))
+        y = round((level - origin[1]) / PITCH)
         if y < 2 or y > solid.shape[1] or y in used:
             continue
         used.add(y)
@@ -121,7 +121,17 @@ class Profiles:
     def __init__(self, library):
         self.library = library
         self.get = lru_cache(maxsize=384)(self._measure)
+        self.fine_samples = lru_cache(maxsize=64)(self._fine_samples)
         self._children = lru_cache(maxsize=4096)(self._read)
+
+    def _fine_samples(self, name):
+        # Independently sample plastic at 1 LDU. Leave socket and port detection
+        # on their calibrated grid and keep both caches local to this studio.
+        origin, solid = _sample(self.library.mesh(name)[0], pitch=1)
+        points = np.argwhere(solid)
+        if not len(points):
+            raise ValueError(f"Unable to measure fine plastic for {name}.")
+        return origin + points + .5
 
     def _read(self, name):
         lines = self.library.files[name].read_text(errors="replace").splitlines()

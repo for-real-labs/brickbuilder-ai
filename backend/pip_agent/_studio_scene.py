@@ -8,6 +8,7 @@ p = Path(sys.argv[sys.argv.index("--") + 1])
 
 data = json.loads((p / "geometry.json").read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
+refined = data.get("refined", False)
 s = bpy.context.scene
 s.render.engine = "CYCLES"
 s.cycles.samples = 30
@@ -25,8 +26,8 @@ s.view_settings.view_transform = "AgX"
 s.view_settings.look = "AgX - Medium High Contrast"
 world = bpy.data.worlds.new("Sky")
 world.use_nodes = True
-world.node_tree.nodes.get("Background").inputs[0].default_value = (0.84, 0.9, 1, 1)
-world.node_tree.nodes.get("Background").inputs[1].default_value = 0.65
+world.node_tree.nodes.get("Background").inputs[0].default_value = (0.96, 0.97, 1, 1) if refined else (0.84, 0.9, 1, 1)
+world.node_tree.nodes.get("Background").inputs[1].default_value = 0.83 if refined else 0.65
 s.world = world
 
 
@@ -41,6 +42,9 @@ def mat(name, c, r):
         transmission = "Transmission Weight" if "Transmission Weight" in bs.inputs else "Transmission"
         bs.inputs[transmission].default_value = 0.83
         bs.inputs["Roughness"].default_value = 0.12
+    elif refined and name in (82, 297, 179):
+        bs.inputs["Metallic"].default_value = 0.48
+        bs.inputs["Roughness"].default_value = 0.29
     elif name in data["silver"]:
         bs.inputs["Metallic"].default_value = 0.5
     return m
@@ -82,7 +86,8 @@ for k, c, t in data["parts"]:
     obj.scale = tuple(x * 0.996 * scale for x in obj.scale)
 z = -scale * (hi.y - origin.y)
 bpy.ops.mesh.primitive_plane_add(size=2000, location=(0, 0, z - 0.012))
-bpy.context.object.data.materials.append(mat("table", (0.67, 0.72, 0.78), 0.72))
+table = (0.86, 0.88, 0.91) if refined else (0.67, 0.72, 0.78)
+bpy.context.object.data.materials.append(mat("table", table, 0.72))
 
 
 def light(xyz, e, w):

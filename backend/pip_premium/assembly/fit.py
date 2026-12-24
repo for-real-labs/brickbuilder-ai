@@ -30,7 +30,7 @@ def contacts(parts, profiles, stud_sites=None):
     for i, p in enumerate(parts):
         for port in profiles.get(p.name).ports:
             by_kind[port.kind].append((i, p.xyz + p.rotation @ port.point, p.rotation @ port.axis))
-    links = [dict() for _ in parts]
+    links = [{} for _ in parts]
 
     def join(i, j, directions):
         if i == j:
@@ -84,9 +84,12 @@ def contacts(parts, profiles, stud_sites=None):
 class Bodies:
     """Sampled volumes with cached relative-pose tests for repeated details."""
 
-    def __init__(self, parts, profiles):
+    def __init__(self, parts, profiles, *, fine=False):
         self.parts = parts
         self.profiles = profiles
+        self.pitch = 1 if fine else PITCH
+        self.contact = .58 if fine else CONTACT
+        self.samples = profiles.fine_samples if fine else lambda name: profiles.get(name).samples
         self._test = lru_cache(maxsize=30000)(self._intersects)
         self._tree = lru_cache(maxsize=96)(self._index)
         centers, radii = [], []
@@ -98,17 +101,17 @@ class Bodies:
         self.half = np.array(radii)
 
     def _index(self, name):
-        return cKDTree(self.profiles.get(name).samples)
+        return cKDTree(self.samples(name))
 
     def _intersects(self, moving, fixed, offset, rotation, pull):
-        points = self.profiles.get(moving).samples @ np.reshape(rotation, (3, 3)).T + offset
+        points = self.samples(moving) @ np.reshape(rotation, (3, 3)).T + offset
         if pull is None:
             # Test only the portion of the cloud inside the other part.
             lo, hi = self.profiles.library.bounds(fixed)
             points = points[((points > lo - 0.6) & (points < hi + 0.6)).all(axis=1)]
             if not len(points):
                 return False
-            distances, _ = self._tree(fixed).query(points, distance_upper_bound=CONTACT)
+            distances, _ = self._tree(fixed).query(points, distance_upper_bound=self.contact)
             return np.isfinite(distances).any()
         # A sample sweeps a half-line. Project both clouds onto a plane normal
         # to that line. Only columns with material ahead of the mover block it.
@@ -118,15 +121,15 @@ class Bodies:
         across /= np.linalg.norm(across)
         basis = np.column_stack([across, np.cross(direction, across), direction])
         a = points @ basis
-        b = self.profiles.get(fixed).samples @ basis
+        b = self.samples(fixed) @ basis
         if not len(a) or not len(b) or b[:, 2].max() <= a[:, 2].min():
             return False
         # For grid-aligned pairs compare exact column depths on the
         # shared lattice. This is the common case for large foundations.
         if (np.max(abs(direction)) == 1 and np.count_nonzero(rotation) == 3
-                and np.allclose(a[0, :2] % PITCH, b[0, :2] % PITCH, atol=1e-4)):
-            return _lattice_hit(a, b)
-        return _skew_hit(a, b)
+                and np.allclose(a[0, :2] % self.pitch, b[0, :2] % self.pitch, atol=1e-4)):
+            return _lattice_hit(a, b, self.pitch)
+        return _skew_hit(a, b, self.contact)
 
     def hit(self, i, j, pull=None):
         a, b = self.parts[i], self.parts[j]
@@ -189,23 +192,23 @@ class Bodies:
         return None
 
 
-def _lattice_hit(a, b):
+def _lattice_hit(a, b, pitch):
     lo = b[:, :2].min(0)
-    size = np.rint((b[:, :2].max(0) - lo) / PITCH).astype(int) + 1
+    size = np.rint((b[:, :2].max(0) - lo) / pitch).astype(int) + 1
     depths = np.full(size, -np.inf)
-    ix, iy = np.rint((b[:, :2] - lo) / PITCH).astype(int).T
+    ix, iy = np.rint((b[:, :2] - lo) / pitch).astype(int).T
     np.maximum.at(depths, (ix, iy), b[:, 2])
-    xy = np.rint((a[:, :2] - lo) / PITCH).astype(int)
+    xy = np.rint((a[:, :2] - lo) / pitch).astype(int)
     valid = ((xy >= 0) & (xy < size)).all(axis=1)
     return np.any(depths[tuple(xy[valid].T)] > a[valid, 2] + 0.01)
 
 
-def _skew_hit(a, b):
+def _skew_hit(a, b, contact):
     # Query short batches to bound the number of candidate ray pairs.
     tree = cKDTree(b[:, :2])
     for start in range(0, len(a), 512):
         batch = a[start:start + 512]
-        pairs = cKDTree(batch[:, :2]).sparse_distance_matrix(tree, CONTACT, output_type="coo_matrix")
+        pairs = cKDTree(batch[:, :2]).sparse_distance_matrix(tree, contact, output_type="coo_matrix")
         if np.any(b[pairs.col, 2] > batch[pairs.row, 2] + 0.01):
             return True
     return False
@@ -236,8 +239,7 @@ def support_warning(bodies):
         vertices = bodies.profiles.library.mesh(part.name)[0].reshape(-1, 3)
         y = vertices @ part.rotation[1] + part.xyz[1]
         bottom = y.max()
-        if bottom > floor:
-            floor = bottom
+        floor = max(floor, bottom)
         if bottom >= floor - TOL:
             low = np.unique(vertices[y >= floor - TOL], axis=0)
             candidates.append((i, low @ part.rotation.T + part.xyz))

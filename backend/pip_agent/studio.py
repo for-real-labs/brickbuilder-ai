@@ -39,13 +39,16 @@ def geometry(folder: Path, library: LDrawLibrary) -> dict:
     return dict(bounds=bounds, mesh=meshes, parts=parts, rgb=colors, transparent=transparent, silver=silver)
 
 
-def studio_preview(folder: Path) -> Path | None:
+def studio_preview(folder: Path, *, refined: bool = False) -> Path | None:
     """Leave the checked preview intact if rendering is unavailable."""
     try:
         blender = shutil.which("blender") or "/Applications/Blender.app/Contents/MacOS/Blender"
         with tempfile.TemporaryDirectory(prefix="pip-studio-") as tmp:
             scene = Path(tmp)
-            (scene / "geometry.json").write_text(json.dumps(geometry(folder, LDrawLibrary()), allow_nan=False))
+            data = geometry(folder, LDrawLibrary())
+            if refined:
+                data["refined"] = True
+            (scene / "geometry.json").write_text(json.dumps(data, allow_nan=False))
             # Blender receives only mesh data and our fixed scene script, never the generated Python.
             subprocess.run([blender, "--background", "--factory-startup", "--disable-autoexec",
                             "--python-exit-code", "1", "--python", str(Path(__file__).with_name("_studio_scene.py")),

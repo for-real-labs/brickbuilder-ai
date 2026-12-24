@@ -1,6 +1,6 @@
 # Pip Premium design engine
 
-Pip Premium uses Claude Opus to design LDraw models. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
+Pip Premium uses Claude Opus to design LDraw models. The default method runs one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The local CLI uses the operator's supplied sets.
 
@@ -17,8 +17,19 @@ uv run python -m pip_premium \
 
 - Use `--ref bird path/to/bird.mpd "Articulated bird with a long neck"` for each handpicked reference. This makes the full file available immediately as `refs/bird.mpd`.
 - Optional `--library` indexes top-level MPDs and LDRs in a directory for on-demand retrieval. Share only references intended for this session. Set descriptions, selected geometry, script output and renders may be sent to Anthropic.
-- The part source is the complete local LDraw parts directory. No shop inventory or available-color filter is applied.
+- The default CLI uses the entire local LDraw parts directory without filtering for availability.
 - `events.jsonl` logs tool names, paths, elapsed time and token charges. A saved `draft.mpd` may be incomplete. Only a successful local publish produces the source `model.mpd`, the ordered guide `model.ldr` and `notes.txt`. The CLI then writes a preview, inspection report and parts CSV.
+
+## Experimental visual refinement
+
+Add `--refine` to the CLI command above. Set `PIP_PREMIUM_METHOD=refine-v2` on a test server to use the same method for new Premium jobs. Unset it to restore the default. This method uses `claude-opus-5-6` for every model call. The local budget defaults to $2.00 and accepts $0.35 through $2.00. The web adapter uses the $2.00 cap. The default method keeps its $1.50 cap. These estimates cover model usage, including rejected work. Rendering and infrastructure are separate.
+
+1. Opus identifies the subject, shape, palette, landmarks and display type. Each stage receives the original prompt and any reference photos. Every call uses the same job ledger.
+2. The designer builds in the isolated workspace. It can use relief tiles and bearing caps from [details.py](details.py). A straight double-edged sword with a complete compatible profile can start from [a measured frame](blade.py). The profile selects the proportions, fittings, wrap, metal, gem and emblem. Explicit inventories, piece caps and other categories use freeform construction. The supplied inventory takes precedence over the configured supplier catalog.
+3. Physical checks run on each proposal. A removable display needs separate plans for the stand and object, two to four vertical retaining studs and a clear upward path. The studio checks plastic overlaps and vertical clearance on both 0.8 mm and 0.4 mm grids. Port detection and the instruction planner keep the standard grid.
+4. Opus compares front and reverse renders to the request. Up to two further passes may revise the design. The first approved object or a measured frame anchors subsequent checks. A local edit must retain 75% overlap in color counts and, for objects of ten or more pieces, half the exact colored placements. Both fractions use the larger piece count. A stand cannot mask a replaced object. A marked frame must keep its three triangle tiles on each face and on the stand. If a later candidate fails, the last approved model and its own instructions win. Without an approved model, the job stays unpublished.
+
+The filter can reject a good redesign. It cannot establish subject fidelity on its own. Check the actual render and prototype long spans, pivots and release forces in real bricks. The optional studio lighting in the web adapter changes the presentation of the approved geometry only.
 
 ## How the studio works
 
