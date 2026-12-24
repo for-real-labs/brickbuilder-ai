@@ -7,8 +7,8 @@ import re
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .fit import Bodies, TOL, contacts
-from .order import components, dismantle
+from .fit import Bodies, TOL, contacts, support_warning
+from .order import blocked_pairs, components, dismantle
 from .profiles import Profiles
 
 
@@ -34,6 +34,10 @@ def _instruction(outward, assembly):
     return f"0 !BRICKBUILDER DIRECTION Slide {subject}{motion}."
 
 
+def _approach(outward):
+    return "0 !BRICKBUILDER APPROACH " + " ".join(format(v, ".6g") for v in outward)
+
+
 def _directions(parts, moves, links, bodies):
     """Emit ordinary STEP files, introducing MPD scopes only for independent builds."""
     sections = []
@@ -57,6 +61,7 @@ def _directions(parts, moves, links, bodies):
                 sections.append(child)
                 child.extend(emit(move.children))
                 lines.append(f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}")
+                lines.append(_approach(move.outward))
                 lines.append(_instruction(move.outward, True))
                 previous = None
             else:
@@ -70,6 +75,7 @@ def _directions(parts, moves, links, bodies):
                 else:
                     run = []
                     if move.outward and move.outward != (0, -1, 0):
+                        lines.append(_approach(move.outward))
                         lines.append(_instruction(move.outward, False))
                 run.append(i)
                 lines.append(row(piece))
@@ -128,6 +134,21 @@ def _proposals(parts, profiles, groups):
     return proposals
 
 
+def _single_stud_mounts(parts, moves, links, sites):
+    # Examine the finished build. A module attached with one stud during
+    # construction may be tied into the frame by later placements.
+    for move in moves:
+        if len(move.members) < 20:
+            continue
+        members = set(move.members)
+        edges = [(i, j) for i in members for j in links[i] if j not in members]
+        if len(edges) == 1:
+            i, j = edges[0]
+            if len(sites.get((min(i, j), max(i, j)), ())) == 1:
+                yield (f"{len(members)} pieces in {parts[i].section[:45]} supported by one stud "
+                       f"between #{i} and #{j}. Add a second spaced anchor or brace.")
+
+
 def inspect(profiles: Profiles, parts, validate=None):
     """An accepted result owns the exact instruction text to publish."""
     report = {
@@ -161,13 +182,21 @@ def inspect(profiles: Profiles, parts, validate=None):
             if not len(profiles.get(name).samples):
                 return Result({**report, "error": f"Unable to measure plastic for {name}. Try another part."})
     hits = list(bodies.collisions())
-    links = contacts(parts, profiles)
+    stud_sites = {}
+    links = contacts(parts, profiles, stud_sites)
     groups = components(links)
     report.update(components=len(groups), collisions=len(hits), joined_pairs=sum(map(len, links)) // 2)
     stuck = []
+    blockers = []
     if not hits and len(groups) == 1:
         moves, stuck = dismantle(links, bodies)
         if moves:
+            weak = list(_single_stud_mounts(parts, moves, links, stud_sites))
+            if weak:
+                report["mount_warnings"] = weak[:5]
+            warning = support_warning(bodies)
+            if warning:
+                report["display_warning"] = warning
             count, text = _directions(parts, moves, links, bodies)
             return Result({"steps": count, **report}, text)
 
@@ -191,10 +220,17 @@ def inspect(profiles: Profiles, parts, validate=None):
             if k in solutions:
                 problems.append(f"Trial translation in world LDU {solutions[k][0]['shift']}. Recheck clearance.")
     if stuck:
-        problems.append(f"No clear insertion sequence for {len(stuck)} pieces including {label(stuck[0])}. "
-                        "Move the obstructing trim or change the mounting axis.")
+        blockers = blocked_pairs(links, bodies, stuck)
+        problems.append(f"No clear insertion sequence for {len(stuck)} pieces.")
+        if blockers:
+            i, j = blockers[0]
+            problems.append(f"{label(j)} blocks withdrawal of {label(i)}.")
+            if (j, i) in blockers:
+                problems.append("They obstruct each other. Recess or replace one of them.")
+        else:
+            problems.append(f"Check {label(stuck[0])} and change the mounting axis.")
     repairs = {
         "parts": [[p.section[:80], p.name, *p.xyz.round(4).tolist()] for p in parts],
-        "groups": groups, "conflicts": hits, "translations": solutions, "locked": stuck,
+        "groups": groups, "conflicts": hits, "translations": solutions, "locked": stuck, "blockers": blockers,
     }
     return Result({"error": " ".join(problems), **report}, repairs=repairs)

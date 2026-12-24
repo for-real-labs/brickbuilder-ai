@@ -3,7 +3,7 @@ import type { LDrawPart, LDrawStep } from './ldrawParser';
 
 const MAX_PARTS_PER_STEP = 5;
 const filenameKey = (name: string) => name.trim().replaceAll('\\', '/').toLowerCase();
-type Group = { parts: LDrawPart[]; direction?: string; buildTogether?: boolean };
+type Group = { parts: LDrawPart[]; direction?: string; buildTogether?: boolean; approach?: number[] };
 type Section = { name: string; groups: Group[]; atomic: boolean };
 export interface InstructionScope { name: string; start: number; end: number }
 export interface InstructionView {
@@ -12,6 +12,8 @@ export interface InstructionView {
   end: number;
   rootStep: number;
   attachments: string[];
+  /** World-space vector from the seat toward the incoming part (LDraw axes). */
+  approach?: number[];
 }
 
 function sectionsOf(content: string) {
@@ -46,6 +48,9 @@ function sectionsOf(content: string) {
     } else if (section !== root && /^[2-5]\s/.test(line)) {
       // Mixed geometry and placements form one drawable custom part.
       section.atomic = true;
+    } else if (line.startsWith('0 !BRICKBUILDER APPROACH ')) {
+      const vector = line.split(/\s+/).slice(3).map(Number);
+      if (vector.length === 3 && Math.abs(Math.hypot(...vector) - 1) < 0.001) group.approach = vector;
     } else if (line.startsWith('0 !BRICKBUILDER DIRECTION ')) {
       group.direction = line.slice('0 !BRICKBUILDER DIRECTION '.length, 265);
     } else if (line === '0 !BRICKBUILDER BUILD_TOGETHER') {
@@ -116,7 +121,8 @@ export function buildInstructionSteps(content: string) {
         parts.push(...added);
         if (parts.length > 100000 || steps.length >= 200000) throw new Error('This instruction model is too large to display.');
         const end = parts.length;
-        const view = { scope, firstAdded, end, rootStep, attachments: offset === 0 ? attachments : [] };
+        const view = { scope, firstAdded, end, rootStep, attachments: offset === 0 ? attachments : [],
+          ...(group.approach && { approach: group.approach }) };
         steps.push({ stepNumber: steps.length + 1, parts: added, view,
           get cumulativeParts() { return parts.slice(scope.start, end); },
           ...(group.direction && { direction: group.direction }),

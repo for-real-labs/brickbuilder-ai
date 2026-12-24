@@ -25,7 +25,7 @@ def _matches(plug, socket):
         yield direction
 
 
-def contacts(parts, profiles):
+def contacts(parts, profiles, stud_sites=None):
     by_kind = defaultdict(list)
     for i, p in enumerate(parts):
         for port in profiles.get(p.name).ports:
@@ -53,6 +53,8 @@ def contacts(parts, profiles):
                 # A pin projects into the mouth of a bore. A stud projects
                 # opposite the outward normal of the underside.
                 for direction in _matches((pos, axis), (center, normal if male == "stud" else -normal)):
+                    if stud_sites is not None and male == "stud":
+                        stud_sites.setdefault((min(i, j), max(i, j)), set()).add(key(pos))
                     join(i, j, [direction])
     for kind in ("bore", "clip"):
         seats = by_kind[kind]
@@ -207,3 +209,51 @@ def _skew_hit(a, b):
         if np.any(b[pairs.col, 2] > batch[pairs.row, 2] + 0.01):
             return True
     return False
+
+
+def support_warning(bodies):
+    """Estimate balance in the display pose. Handheld builds need no floor.
+
+    Use the actual mesh for the footprint, including tilted parts. Weight
+    the centre by sampled plastic volume, assuming uniform material.
+    """
+    from scipy.spatial import ConvexHull, QhullError
+
+    floor = -np.inf
+    candidates = []
+    moments = {}
+    mass = 0
+    moment = np.zeros(3)
+    for i, part in enumerate(bodies.parts):
+        if part.name not in moments:
+            points = bodies.profiles.get(part.name).samples
+            moments[part.name] = (len(points), points.sum(axis=0))
+        count, local = moments[part.name]
+        mass += count
+        moment += part.xyz * count + part.rotation @ local
+        if bodies.center[i, 1] + bodies.half[i, 1] < floor - TOL:
+            continue
+        vertices = bodies.profiles.library.mesh(part.name)[0].reshape(-1, 3)
+        y = vertices @ part.rotation[1] + part.xyz[1]
+        bottom = y.max()
+        if bottom > floor:
+            floor = bottom
+        if bottom >= floor - TOL:
+            low = np.unique(vertices[y >= floor - TOL], axis=0)
+            candidates.append((i, low @ part.rotation.T + part.xyz))
+
+    if not mass:
+        return
+    feet = [(i, points[points[:, 1] >= floor - TOL]) for i, points in candidates]
+    footprint = np.concatenate([points[:, [0, 2]] for _, points in feet])
+    try:
+        planes = ConvexHull(footprint).equations
+        center = moment[[0, 2]] / mass
+        if np.max(planes[:, :2] @ center + planes[:, 2]) <= TOL:
+            return
+    except QhullError:
+        pass  # A line or point cannot support a free-standing display.
+    i = next(i for i, points in feet if len(points))
+    p = bodies.parts[i]
+    return (f"Check standing pose. Lowest contact #{i} {p.section[:45]} {p.name} at y={floor:.2f}. "
+            "The footprint is narrow or misses the estimated weight center. Raise hanging details or widen the base.")

@@ -137,6 +137,62 @@ def _splits(links, bodies, active):
                 yield base, set(top), direction
 
 
+def _modules(links, bodies):
+    """Find separate sections and small branches mounted by a single pair.
+
+    A section name is only a hint. Copies may have different obstructions,
+    and a decorative section can contain several disconnected placements.
+    """
+    named = {}
+    for i, part in enumerate(bodies.parts):
+        named.setdefault(part.section, []).append(i)
+    for indices in named.values():
+        for group in components(links, indices):
+            if 3 <= len(group) <= min(120, len(links) // 2):
+                yield group
+
+    # Also recover movable details from a flat file. Stop walking once the
+    # far side of the joint connects back or grows beyond a small module.
+    branches = []
+    for i, neighbours in enumerate(links):
+        for j in neighbours:
+            seen = {i}
+            branch = [i]
+            for k in branch:
+                if len(branch) > 32 or j in seen:
+                    break
+                for n in links[k]:
+                    if n not in seen and (k, n) != (i, j):
+                        seen.add(n)
+                        branch.append(n)
+            if j not in seen and 5 <= len(branch) <= min(32, len(links) // 3):
+                branches.append(branch)
+    yield from sorted(branches, key=len, reverse=True)
+
+
+def _prefabricate(links, bodies, active):
+    """Remove accessible modules intact, checking both build and mounting."""
+    for index, group in enumerate(_modules(links, bodies)):
+        if index >= 256:
+            break
+        if len(active) < 2 * len(group) or not active.issuperset(group):
+            continue
+        rest = active.difference(group)
+        joints = [axes for i in group for j, axes in links[i].items() if j in rest]
+        if not joints or not _connected_after(links, group, rest):
+            continue
+        for direction in sorted(set.intersection(*joints), key=lambda d: (d[1], d)):
+            if any(bodies.blocker(i, direction, rest) is not None for i in group):
+                continue
+            order = sorted(group, key=lambda i: (bodies.center[i, 1], -i))
+            remaining = set(group)
+            moves = _remove(links, bodies, remaining, order)
+            if not remaining:
+                active.difference_update(group)
+                yield Move(tuple(group), direction, tuple(reversed(moves)))
+            break
+
+
 def dismantle(links, bodies):
     # Bound alternative decompositions. Failure gives the agent the locked
     # core to redesign, never an unchecked fallback order.
@@ -169,4 +225,33 @@ def dismantle(links, bodies):
                     return [*lower, mount, *tail], []
         return [], sorted(best)
 
-    return plan(set(range(len(links))), 0)
+    whole = set(range(len(links)))
+    if len(links) >= 24:
+        core = whole.copy()
+        modules = list(_prefabricate(links, bodies, core))
+        if modules:
+            base, _ = plan(core, 0)
+            if base:
+                return [*base, *reversed(modules)], []
+            attempts = 24
+    return plan(whole, 0)
+
+
+def blocked_pairs(links, bodies, stuck):
+    """Prioritize parts blocking one another over incidental obstructions."""
+    active = set(stuck)
+    pairs = []
+    seen = set()
+    for i in stuck[:512]:
+        joints = [axes for j, axes in links[i].items() if j in active]
+        if not joints:
+            continue
+        for direction in sorted(set.intersection(*joints)):
+            j = bodies.blocker(i, direction, active - {i})
+            if j is None:
+                continue
+            if (j, i) in seen:
+                return [(j, i), (i, j)]
+            seen.add((i, j))
+            pairs.append((i, j))
+    return pairs[:8]

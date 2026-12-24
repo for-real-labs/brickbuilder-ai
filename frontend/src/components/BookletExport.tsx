@@ -49,6 +49,7 @@ export function BookletExport({ model, content, ldrContent, names, colors, gener
       let perItem = 0.22;
       await createBooklet({
         model, content, colors, names, url: url.href, signal: job.signal,
+        premium: /^(?:0 FILE premium\.ldr\r?\n)?0 Pip Premium\r?\n/.test(ldrContent ?? ''),
         progress(done, total) {
           if (job.signal.aborted) return;
           const now = performance.now();

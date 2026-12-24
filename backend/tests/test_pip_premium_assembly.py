@@ -181,3 +181,85 @@ def test_library_stud_side_mount_pin_and_bar():
         m.add(second, 4, *xyz, rot)
         result = inspect(profiles, expand(sections("\n".join(m.groups["main.ldr"]))))
         assert result.instructions, (first, second, result.report)
+
+
+def test_named_module_has_a_separate_build_and_a_measured_mount(studio):
+    base = [f"1 4 0 {-8*n} 0 1 0 0 0 1 0 0 0 1 plate.dat" for n in range(24)]
+    text = "\n".join(["0 FILE root.ldr", *base[:20], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 cap.ldr",
+                      "0 FILE cap.ldr", *base[20:]])
+    studio.write_file("model.mpd", text)
+    studio.publish_model()
+    guide = studio.instructions
+    groups = sections(guide)
+    cap = next(name for name, pieces in groups.items() if sorted(map(row, pieces)) == sorted(base[20:]))
+    mount = guide.lower().split(f" {cap}\r\n", 1)[1].split("0 step", 1)[0]
+    axis = mount.split("0 !brickbuilder approach ", 1)[1].splitlines()[0]
+    assert list(map(float, axis.split())) == [0, -1, 0]
+    assert "slide the completed assembly down from above." in mount
+    assert sorted(map(row, expand(sections(guide)))) == sorted(base)
+
+
+def test_balance_warning_uses_actual_ground_contacts(studio):
+    from pip_premium.assembly.fit import support_warning
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 50, -8, 0))
+    assert "Lowest contact #0" in support_warning(Bodies(parts, studio.profiles))
+    parts[1].xyz[1] = 0
+    assert support_warning(Bodies(parts, studio.profiles)) is None
+
+
+def test_first_blocker_can_be_far_from_the_mutual_obstruction():
+    from pip_premium.assembly.order import blocked_pairs
+
+    class Blocked:
+        def blocker(self, i, direction, obstacles):
+            return {0: 1, 1: 3, 2: 4, 4: 2}.get(i)
+
+    links = [{(i+1) % 5: {(0, -1, 0)}} for i in range(5)]
+    assert blocked_pairs(links, Blocked(), list(range(5))) == [(2, 4), (4, 2)]
+
+
+def test_short_bearing_strips_are_measured_in_all_four_rotations():
+    from pip_premium.assembly.profiles import _sockets
+
+    solid = np.zeros((10, 2, 10), dtype=bool)
+    # A diagonal tube and two short, perpendicular bearing walls.
+    solid[2, :, 2] = solid[8, :, 3] = solid[3, :, 8] = True
+    lip = np.array([[[-10, 4, -10], [10, 4, -10], [10, 4, 10]]])
+    origin = np.array([-10, 0, -10])
+    for k in range(4):
+        assert (0, 4, 0) in set(_sockets(lip, origin, np.rot90(solid, k, (0, 2))))
+    solid[8, :, 3] = False
+    assert (0, 4, 0) not in set(_sockets(lip, origin, solid))
+
+
+def test_two_anchor_mount_solves_the_twist_in_the_stud_plane(studio, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "refs").mkdir()
+    studio.measure_joints("plate,side")
+    (tmp_path / "refs/joints.json").write_text(studio.ws.read("refs/joints.json"))
+    m = kit.Model()
+    left = m.add("side", 4, 0, 0, 0)
+    right = m.add("side", 4, 0, 100, 20)
+    first = m.add("plate", 16, 0, 0, 0, group="arm.ldr")
+    last = m.add("plate", 16, 100, 0, -20, group="arm.ldr")
+    with pytest.raises(ValueError, match="equal spacing"):
+        m.snap("arm.ldr", 4, left, foot=first, brace=(left, last, 0, 0))
+    _, base, rot, _ = m.snap("arm.ldr", 4, left, foot=first, brace=(right, last, 0, 0))
+    np.testing.assert_allclose(np.array(base) + kit.apply(rot, (0, 8, 0)), (10, 0, 0), atol=1e-6)
+    np.testing.assert_allclose(np.array(base) + kit.apply(rot, (100, 8, -20)), (10, 100, 20), atol=1e-6)
+
+
+def test_large_module_warning_counts_actual_studs_and_later_braces(studio):
+    from pip_premium.assembly import _single_stud_mounts
+    from pip_premium.assembly.order import Move
+
+    parts = model(studio, *(("plate", 0, -8*n, 0) for n in range(21)))
+    moves = [Move(tuple(range(1, 21)), (0, -1, 0))]
+    links = [set() for _ in parts]
+    links[1].add(0)
+    sites = {(0, 1): {(0, 0, 0)}}
+    assert len(list(_single_stud_mounts(parts, moves, links, sites))) == 1
+    assert not list(_single_stud_mounts(parts, moves, links, {(0, 1): {(0, 0, 0), (20, 0, 0)}}))
+    links[2].add(0)
+    assert not list(_single_stud_mounts(parts, moves, links, sites))

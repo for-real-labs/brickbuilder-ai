@@ -7,6 +7,7 @@ import { getColorNameWithFallback, type LDrawColor } from '../colorParser';
 import { assemblyPaper, coverPaper, createBookletIllustrations, plateHeight, plateWidth, views } from './illustrations';
 
 export interface BookletInput {
+  premium?: boolean;
   model: LDrawModel;
   content: string;
   url: string;
@@ -182,7 +183,16 @@ function inventoryPage(pdf: jsPDF, items: Item[], title: string, colors: Map<num
   text(pdf, 'In each step, add the pieces in full color. Faded pieces show your earlier work.', 16, 272.5, 10, false);
 }
 
-export async function createBooklet({ model, content, url, names, colors, signal, progress }: BookletInput) {
+export async function createBooklet(input: BookletInput) {
+  const { model, content, url, names, colors, signal, progress } = input;
+  if (input.premium) {
+    const { premiumManual } = await import('./premiumManual');
+    const pdf = await premiumManual(input, bookletParts(model));
+    signal.throwIfAborted();
+    await saveBooklet(pdf, model.name);
+    progress(1, 1);
+    return;
+  }
   const { pieces, steps } = bookletParts(model);
   const total = 2 + pieces.length + steps.length;
   let completed = 0;
@@ -255,10 +265,14 @@ export async function createBooklet({ model, content, url, names, colors, signal
     // Let the last status paint before jsPDF assembles the download.
     await new Promise(resolve => setTimeout(resolve, 0));
     signal.throwIfAborted();
-    const filename = (model.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').trim().slice(0, 90) || 'BrickBuilder') + ' - building instructions.pdf';
-    await pdf.save(filename, { returnPromise: true });
+    await saveBooklet(pdf, model.name);
     progress(total, total);
   } finally {
     art.dispose();
   }
+}
+
+async function saveBooklet(pdf: jsPDF, name: string) {
+  const filename = (name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').trim().slice(0, 90) || 'BrickBuilder') + ' - building instructions.pdf';
+  await pdf.save(filename, { returnPromise: true });
 }

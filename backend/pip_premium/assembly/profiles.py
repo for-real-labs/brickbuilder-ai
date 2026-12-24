@@ -60,7 +60,12 @@ def _sample(triangles):
 # A receiving cavity must admit a stud AND have opposing material to grip
 # it near the rim. Test both axial and diagonal supports (underside tubes).
 _INNER = np.array([(x, z) for x in range(-5, 6, 2) for z in range(-5, 6, 2) if x*x + z*z <= 30])
-_RING = np.array([(7, 1), (5, 5), (1, 7), (-5, 5), (-7, -1), (-5, -5), (-1, -7), (5, -5)])
+# Sample the central strip of each flat bearing as well as its edges.
+# This catches short curved walls without favouring one orientation.
+_RING = np.array([
+    [(7, t), (5, 5), (t, 7), (-5, 5), (-7, t), (-5, -5), (t, -7), (5, -5)]
+    for t in (-3, -1, 1, 3)
+]).reshape(-1, 2)
 
 
 def _sockets(triangles, origin, solid):
@@ -89,6 +94,7 @@ def _sockets(triangles, origin, solid):
         walls = padded[rim[:, :, 0]+1, y-2:y, rim[:, :, 1]+1].all(axis=2)
         if y < solid.shape[1]:
             walls &= ~padded[rim[:, :, 0]+1, y, rim[:, :, 1]+1]
+        walls = walls.reshape(len(centers), 4, 8).any(axis=1)
         # Every semicircle must have a bearing surface. A corner socket
         # often uses two perpendicular walls and one diagonal tube.
         opposed = np.logical_and.reduce([
