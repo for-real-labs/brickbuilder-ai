@@ -100,7 +100,7 @@ def test_search_extract_and_preview(tmp_path, library):
     (tmp_path / "raptor.mpd").write_text(NESTED)
     (tmp_path / "decoy.mpd").symlink_to(tmp_path / "raptor.mpd")
     studio = Studio(library, {}, {}, Shelf(tmp_path))
-    assert len(studio.actions) == 19
+    assert len(studio.actions) == 20
     assert len(studio.find_refs()) == 1
     (path,) = studio.find_refs("raptor")
     assert path not in studio.list_files()
@@ -370,7 +370,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
 
     @contextmanager
     def stream(**kwargs):
-        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 19
+        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 20
         assert kwargs["messages"][0]["content"][1]["source"]["data"] == "anBlZw=="
         assert kwargs["output_config"]["effort"] == "low"
         calls = [
@@ -518,3 +518,55 @@ def test_checked_step_preview_uses_planned_order(brick_studio, monkeypatch):
     assert studio.render_steps(1) == [15]
     assert studio.check_model()["verified_steps"] == 2
     assert studio.render_steps(1) == [4]
+
+
+def test_pivot_and_batch_trials_keep_rotated_detail_attached(brick_studio, tmp_path):
+    studio = brick_studio
+    data = studio.find_parts("3005", mounts=True)["3005"][-1]
+    assert data["stud_count"] == 1 and data["body"][1][1] == 24
+    model = kit.Model()
+    model.add("3005", 16, 0, 0, 0, group="wing.ldr")
+    model.add("3005", 15, 20, 0, 0, group="detail.ldr")
+    model.mount("detail.ldr", 16, (20, 24, 0), (0, 0, 0), kit.ry(90), group="wing.ldr")
+    model.add("3005", 4, 0, 0, 0, group="bad.ldr")
+    model.add("3005", 4, 0, -32, 0, group="bad.ldr")
+    model.add("wing.ldr", 4, 100, 0, 50)
+    model.save(tmp_path / "trial.mpd")
+    studio.write_file("model.mpd", (tmp_path / "trial.mpd").read_text())
+    results = studio.test_assemblies("wing.ldr, bad.ldr")
+    assert results["wing.ldr"] == {"steps": 2}
+    assert "detached" in results["bad.ldr"]
+    assert studio.published is None
+    studio.publish_model()
+    pieces = expand(sections(studio.instructions[1]))
+    assert [p.xyz.tolist() for p in pieces] == [[100, 0, 50], [100, -24, 50]]
+    assert [p.color for p in pieces] == [4, 15]
+
+
+def test_repair_map_includes_multiple_failure_types_and_clears_on_success(brick_studio):
+    studio = brick_studio
+    studio.write_file("model.mpd", "\n".join([BASE, TOP, TOP.replace("-24", "-16"), TOP.replace("-24", "-80")]))
+    error = studio.check_model()["constraint_error"]
+    assert "conflicts" in error and "detached" in error
+    data = json.loads(studio.ws.read("refs/construction.json"))
+    assert data["parts"][3] == ["main.ldr", "3005.dat", 15, 0, -80, 0]
+    assert [0, 1] in data["joints"] and [1, 2] in data["overlaps"]
+    assert [3] in data["floating"]
+    studio.write_file("model.mpd", BASE)
+    studio.publish_model()
+    assert "refs/construction.json" not in studio.ws.references
+
+
+def test_frame_rotates_insert_offset_and_refuses_unknown_pairs(brick_studio, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs/inserts.json").write_text(brick_studio.ws.read("refs/inserts.json"))
+    model = kit.Model()
+    with pytest.raises(ValueError, match="Unknown frame"):
+        model.frame(60594, 15, 3005, 4, 0, 0, 0)
+    model.frame(60594, 15, 60603, 43, -130, -120, 0, kit.ry(90))
+    model.save()
+    host, pane = expand(sections((tmp_path / "model.mpd").read_text()))
+    assert host.name == "60594.dat" and pane.name == "60603.dat"
+    assert pane.xyz.tolist() == [-135, -112, 0]
+    np.testing.assert_array_equal(host.rotation, pane.rotation)

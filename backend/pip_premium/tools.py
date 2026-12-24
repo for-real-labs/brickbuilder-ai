@@ -11,6 +11,8 @@ from inspect import signature
 from io import BytesIO
 from pathlib import Path
 
+from pip_agent.seats import FRAMES
+
 from .construction import Construction
 from .geometry import expand, inspect_model, sections
 from .references import matches
@@ -23,7 +25,7 @@ def tool(method):
     for name, parameter in signature(method).parameters.items():
         if name == "self":
             continue
-        field = {"type": {str: "string", int: "integer", float: "number"}[parameter.annotation]}
+        field = {"type": {str: "string", int: "integer", float: "number", bool: "boolean"}[parameter.annotation]}
         if parameter.default is parameter.empty:
             schema["required"].append(name)
         else:
@@ -62,6 +64,7 @@ class Studio:
         self.ws = Workspace(
             {
                 **references,
+                "refs/inserts.json": json.dumps(FRAMES),
                 "refs/parts.json": json.dumps(lib.titles),
                 "refs/colors.json": json.dumps({k: v[0] for k, v in lib.colors.items()}),
             }
@@ -150,8 +153,8 @@ class Studio:
         return self.ws.write(path, "\n".join(lines))
 
     @tool
-    def find_parts(self, ids: str):
-        """Space or comma separated part IDs. Return exact names and local XYZ bounds in LDU."""
+    def find_parts(self, ids: str, mounts: bool = False):
+        """Part IDs separated by spaces. mounts=true adds stud positions/directions and connector axes in local LDU."""
         out = {}
         for id_ in re.split(r"[ ,\n]+", ids.lower().strip())[:45]:
             name = id_.removesuffix(".dat") + ".dat"
@@ -160,6 +163,17 @@ class Studio:
                 if name in self.lib.titles
                 else "unknown"
             )
+            if mounts and name in self.lib.titles:
+                bench = self.construction.bench
+                part = name.removesuffix(".dat")
+                shape = bench.shapes.get(part)
+                out[id_].append({
+                    "body": [shape.lo, shape.hi],
+                    "stud_xyz_direction": shape.studs[:16],
+                    "stud_count": len(shape.studs),
+                    "ports": bench.connectors.seat_description(part),
+                    "insert_offsets": FRAMES.get(part, {}),
+                })
         return out
 
     @tool
@@ -256,6 +270,34 @@ class Studio:
         return [encode_image(self.views[path])]
 
     @tool
+    def test_assemblies(self, names: str, path: str = "model.mpd"):
+        """Test comma-separated MPD sections as independent joint or module trials. Max 24 trials, 500 parts total."""
+        groups = sections(self.ws.read(path))
+        requested = [name.strip().lower() for name in names.split(",")]
+        if len(requested) > 24 or any(name not in groups for name in requested):
+            raise ValueError("Specify up to 24 existing sections.")
+        results = {}
+        count = 0
+        for name in requested:
+            parts = expand(groups, name)
+            count += len(parts)
+            if count > 500:
+                raise ValueError("Keep the combined trials within 500 parts.")
+            if any(part.name not in self.lib.titles for part in parts):
+                results[name] = "Unknown part. Check IDs with find_parts."
+                continue
+            # Resolve inherited colors for isolated geometry trials only.
+            for part in parts:
+                if part.color == 16:
+                    part.color = 4
+            try:
+                _, _, steps = self.construction.plan(parts)
+                results[name] = {"steps": steps}
+            except ValueError as exc:
+                results[name] = str(exc)[:160]
+        return results
+
+    @tool
     def check_model(self, path: str = "model.mpd"):
         """Check physical connections and building order. Fix constraint_error before publishing."""
         return self._review(self.ws.read(path)).report
@@ -263,20 +305,29 @@ class Studio:
     def _review(self, text):
         if self._checked and self._checked.text == text:
             return self._checked
+        self._checked = None
+        self.ws.references.pop("refs/construction.json", None)
         parts = expand(sections(text))
         report = inspect_model(self.lib, parts)
         instructions = None
+        diagnostics = {}
         if not report["unknown"] and not report["non_rigid"]:
             try:
                 if self.validate_parts:
                     self.validate_parts(parts)
                 if report["duplicate_placements"]:
                     raise ValueError("Remove duplicate placements: " + ", ".join(report["duplicate_examples"]))
-                script, ldraw, steps = self.construction.plan(parts)
+                script, ldraw, steps = self.construction.plan(parts, diagnostics=diagnostics)
                 instructions = script, ldraw
                 report = {"verified_steps": steps, **report}
             except ValueError as exc:
-                report = {"constraint_error": str(exc)[:2000], **report}
+                message = str(exc)
+                if diagnostics:
+                    data = json.dumps(diagnostics, separators=(",", ":"))
+                    if len(data) <= 3_000_000:
+                        self.ws.references["refs/construction.json"] = data
+                        message = "See refs/construction.json for indexed repairs. " + message
+                report = {"constraint_error": message[:2000], **report}
         self._checked = Review(text, report, instructions)
         return self._checked
 

@@ -6,8 +6,9 @@
 
 ## What changed
 
-- Pip starts with a connected core and checks additions as it designs. The studio reports construction errors with section names and world coordinates when the checker identifies individual pieces.
-- Publication requires a connected plan for the sanitized placements and a successful replay of the exported steps. If the first order fails replay, the planner tries starting from a single foundation piece. There is no approximate fallback.
+- Pip keeps the collector-scale design goal and tests joint variants before repeating detailed assemblies. It can query stud and port positions, rotate a whole section around its mount and seat panes and doors in measured frames.
+- Pip starts with a connected core and checks additions as it designs. The studio reports construction errors with section names and world coordinates when the checker identifies individual pieces. Scripts can inspect a repair map of contacts, overlaps, detached groups and blocked placements.
+- Premium checks surface clearance and tries alternative orders. Publication requires a connected plan for the sanitized placements and a successful replay of the exported steps. If the first order fails replay, the planner tries starting from a single foundation piece. There is no approximate fallback.
 - The web viewer and local `model.ldr` receive the checked order and step boundaries. A changed draft must pass again.
 
 ## Why
@@ -20,7 +21,9 @@ Premium retains its ID, model, spending ceiling, pricing, inventory constraints 
 
 ## Results
 
-Two local tests with real LDraw 3001 bricks used staggered walls written top down. The studio planned and replayed 25 steps for 48 bricks and 225 steps for 1,008 bricks. All 240 tests across Premium, instruction generation, Pip web and assembly passed. Offline tests exercise failed publication and correction within one session.
+Two local tests with real LDraw 3001 bricks used staggered walls written top down. The studio planned and replayed 25 steps for 48 bricks and 225 steps for 1,008 bricks. All 243 tests across Premium, instruction generation, Pip web and assembly passed. Offline tests exercise failed publication and correction within one session.
+
+All 12 archived comparison models failed the full check. Of 184 isolated submodels with 2–500 pieces, 58 passed. Sections can depend on the surrounding build. One 924-piece deck and tower assembly retained its original placements and replayed in 466 steps. These results measure existing geometry, not the success rate of new generations.
 
 ## Not verified
 
