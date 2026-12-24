@@ -78,7 +78,12 @@ _in_flight = 0
 PROGRESS = {
     "search_parts": "Choosing parts", "inspect_part": "Choosing parts", "view_parts": "Choosing parts",
     "find_refs": "Finding construction examples", "extract_ref": "Studying the selected examples",
-    "test_component": "Checking how a section attaches",
+    "find_blueprint": "Finding construction examples", "use_blueprint": "Studying the selected examples",
+    "find_parts": "Choosing parts", "search_parts_semantic": "Choosing parts",
+    "write_file": "Building the model", "run_python": "Building the model", "edit_file": "Improving the model",
+    "check_model": "Checking the model", "render_model": "Reviewing the rendered model",
+    "render_showcase": "Reviewing the rendered model", "render_steps": "Reviewing the rendered model",
+    "publish_model": "Saving your model and building instructions",
     "look_up": "Choosing parts", "write_script": "Building the model", "build": "Building the model",
     "request_redesign": "Redesigning the section", "install_section": "Building a replacement section",
     "edit_script": "Improving the model", "patch": "Improving the model",
@@ -312,6 +317,13 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
     validation = validation_sections is not None
     with tempfile.TemporaryDirectory(prefix="pip-generation-") as scratch:
         root = Path(scratch)
+        if variant.premium:
+            from pip_chat.premium import UnpublishedDraft, build
+
+            try:
+                return Built(*build(root, prompt, references, key, on_event, inventory, max_parts))
+            except UnpublishedDraft as exc:
+                raise RejectedDraft(_draft_archive(root), str(exc)) from exc
         pictures = []
         for index, reference in enumerate(references or (), start=1):
             picture = root / f"reference-upload-{index}.jpg"
@@ -332,7 +344,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                        "Use look_up for additional parts and exact quantities.\n" + "\n".join(rows))
         verify_edit = bool(script and pip_run and not validation)
         options = Options(inventory_csv=inventory_csv, model=variant.provider_model, method=variant.method,
-                          effort=variant.effort, premium=variant.premium,
+                          effort=variant.effort,
                           max_parts=max_parts, api_key=key, max_seconds=BUILD_SECONDS,
                           examples=examples and variant.method in EXAMPLE_METHODS, example_query=example_query,
                           recipe_query=prompt if validation else None, validation_sections=validation_sections,
@@ -374,11 +386,6 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
         if pip_run and on_event is not None:
             on_event("recipe_usage", {"included": included_recipes(build_script)})
         preview = published / "preview.png"
-        if variant.premium:
-            from pip_agent.studio import studio_preview
-            if on_event:
-                on_event("studio_render", {})
-            preview = studio_preview(published) or preview
         title = result.published.get("title") if result.published.get("vehicle_start") else None
         if result.published.get("set_chassis"):
             title = fallback_title(vehicle_subject(example_query or prompt))
@@ -469,9 +476,10 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
 
     def work() -> Built:
         """Runs on a build thread once one is free; time spent waiting for it does not count."""
-        if not variant.premium:
-            clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
-        build_prompt = design.validation_prompt if design and design.validation_prompt else _change_request(guided_build_prompt(prompt), design)
+        clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
+        build_prompt = prompt if variant.premium else _change_request(guided_build_prompt(prompt), design)
+        if design and design.validation_prompt:
+            build_prompt = design.validation_prompt
         if request.saved_parts_list_id and request.parts_inventory and design and design.source_ldraw and not design.validation_prompt:
             try:
                 request.parts_inventory.catalog().validate(flat_model_inventory(flat_view(design.source_ldraw)))

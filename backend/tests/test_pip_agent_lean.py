@@ -1766,47 +1766,9 @@ def test_small_inventory_limit_counts_colors_separately():
         assert fits(palette) == (count == MAX_LOTS)
 
 
-def test_premium_reviews_actual_views_and_retrieves_the_set_and_its_components(tmp_path):
-    options = Options(premium=True, method="lean-v2", model="claude-opus-5-6", pip_recovery=True,
-                      max_parts=None, max_seconds=1, budget_usd=0.01)
-    resolved = options.resolved("lean-v2")
-    assert (resolved.max_steps, resolved.effort, resolved.max_seconds) == (16, "medium", None)
-    assert resolved.budget_usd == float("inf")
-    rounds = three_rounds()
-    rounds.insert(1, reply({"type": "text", "text": "Raise the walls by one course."}))
-    result, client, session, _ = run(tmp_path, rounds, options=options)
-    assert result.status == "published"
-    assert client.requests[0]["max_tokens"] == 48000
-    assert not client.requests[1]["tools"] and pictures(client.requests[1])
-    assert session.meta["design_review"]["feedback"] == "Raise the walls by one course."
-    assert any("Raise the walls" in block.get("text", "") for block in client.requests[2]["messages"][0]["content"])
-    references = session.meta["example_selection"]["presented"]
-    assert len(references) >= 2 and all(item["id"].startswith("premium/5766-1/") for item in references)
-    assert any(item["id"].endswith("/model") for item in references)
-
-
-def test_premium_bridge_references_and_cables_respect_customer_limits(tmp_path):
-    from pip_agent.app import save_reference
-    from pip_agent.premium import add_references, with_cables
-    for limit in (None, 100):
-        session = Session.create(tmp_path / str(limit), system="", tools=[], model="claude-opus-5-6", settings={})
-        blocks = []
-        add_references(session, "Golden Gate Bridge", blocks, None, save_reference, limit, tmp_path)
-        if limit:
-            assert not session.meta["settings"].get("suspension_span")
-            assert "mainlines" not in session.meta["system"]
-        else:
-            assert session.meta["settings"]["suspension_span"]
-            assert len(session.meta["example_selection"]["presented"]) == 10
-            assert len([block for block in blocks if block["type"] == "image"]) == 5
-    code = with_cables("mainlines(44)")
-    assert with_cables(code) == code
-    assert code.count("def mainlines(") == 1
-
-
 def test_premium_catalogue_attribution_and_script_sizes():
     from pip_agent.examples import entries, load
-    from pip_agent.premium import REFERENCES
+    from pip_agent.examples.premium_library import REFERENCES
     for entry in entries(REFERENCES):
         example = load(entry.id, REFERENCES)
         assert entry.chars == len(example.script)

@@ -38,7 +38,7 @@ class Shelf:
             ):
                 continue
             key = f"refs/library/{len(self.paths) + 1}.mpd"
-            text = path.read_text(errors="replace")
+            text = placement_text(path.read_text(errors="replace"))
             if not re.search(r"^1[ \t]", text, re.MULTILINE):
                 continue
             self.paths[key] = path
@@ -53,4 +53,17 @@ class Shelf:
         path = self.paths[key]
         if path.is_symlink() or path.stat().st_size > 3_000_000:
             raise ValueError("Reference changed")
-        return path.read_text(errors="replace")
+        return placement_text(path.read_text(errors="replace"))
+
+
+def placement_text(text):
+    """Keep assemblies and their original credits. Resolve .dat parts from the trusted library."""
+    lines = []
+    embedded = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.upper().startswith("0 FILE "):
+            embedded = line.lower().endswith(".dat")
+        if not embedded and line and not line.startswith("0 //"):
+            lines.append(line)
+    return "\n".join(lines) + "\n"

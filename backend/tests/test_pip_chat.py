@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-
 from pip_chat import agent, kit
 from pip_chat.geometry import Library, expand, inspect_model, sections
 from pip_chat.references import Shelf, matches
@@ -142,7 +141,7 @@ def test_sandbox_denies_host_files_process_network_and_secrets(tmp_path, monkeyp
 
 
 def test_fail_closed_on_unsupported_platform(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "unsupported")
     with pytest.raises(RuntimeError, match="macOS"):
         Workspace({}).run("pass")
 
@@ -285,3 +284,149 @@ def test_short_checkpoint_keeps_prompt_and_views_but_omits_script_text(library):
     assert small[0]["content"][0]["text"] == "test"
     assert sum(b["type"] == "image" for b in small[0]["content"]) == 2
     assert studio.read_file("source.py") == "print('design snapshot')"
+
+
+def test_packaged_mpds_preserve_assemblies_authors_and_known_problem_sets(library):
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    from pip_agent.examples.premium_library import ARCHIVE, SetShelf
+
+    events = []
+    shelf = SetShelf(lambda kind, data: events.append((kind, data)))
+    studio = Studio(library, {}, {}, shelf)
+    blocked = {
+        s.split("-")[0]
+        for s in (Path(__file__).parents[1] / "scripts/omr-excluded-examples.txt").read_text().splitlines()
+    }
+    assert len(shelf.paths) >= 1500 and len(shelf.assemblies) > 16000
+    with ZipFile(ARCHIVE) as archive:
+        for path, entry in shelf.paths.items():
+            assert entry["file"].split("-")[0] not in blocked
+            text = archive.read(path)
+            assert b"0 Author:" in text and b"0 !LICENSE" in text
+    for number in ("40354", "5770"):
+        path = next(iter(studio.find_refs(number)))
+        assert studio.extract_ref(path)["count"] > 50
+        assert not any(n.endswith(".dat") for n in sections(studio.ws.read(path)))
+    assert events[-1][0] == "example_selection" and len(events[-1][1]["presented"]) == 2
+    with pytest.raises(KeyError):
+        shelf.load("../../.env")
+
+
+def test_checkpoints_preserve_photo_and_inventory(library):
+    from pip_chat.premium import _brief
+    from src.utils.parts_inventory import PartsInventory
+
+    files = {}
+    inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
+    brief = _brief("build", [b"jpeg"], inventory, 1, files)
+    assert "123,4,1" in files["refs/inventory.csv"] and "at most 1" in brief[0]["text"]
+    studio = Studio(library, files, {})
+    studio.write_file("model.mpd", MODEL)
+    content = agent.checkpoint(studio, brief, Decimal(".20"))[0]["content"]
+    assert len(brief) == 2 and content[:2] == brief
+    assert brief[1]["source"]["data"] == "anBlZw=="
+
+
+def test_linux_rejects_shared_account(monkeypatch):
+    from pip_agent import sandbox_account
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sandbox_account, "script_account", lambda: SimpleNamespace(separate=False))
+    with pytest.raises(RuntimeError, match="separate Linux"):
+        Workspace({}).run("pass")
+
+
+def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_path, monkeypatch, library):
+    from contextlib import nullcontext
+
+    from pip_chat import premium
+    from src.requests import pipToBricks
+    from src.utils.building_agents import PIP_AGENT, PIP_CONFIGS, PREMIUM
+    from src.utils.parts_inventory import PartsInventory
+
+    events = []
+    monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
+    monkeypatch.setattr(premium, "_library", lambda: library)
+    monkeypatch.setattr(premium, "studio_preview", lambda root: None)
+    monkeypatch.setattr(pipToBricks, "start_build", lambda *a, **k: pytest.fail("Legacy Premium path"))
+    inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
+
+    @contextmanager
+    def stream(**kwargs):
+        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 19
+        assert kwargs["messages"][0]["content"][1]["source"]["data"] == "anBlZw=="
+        assert kwargs["output_config"]["effort"] == "low"
+        calls = [
+            ("write_file", {"path": "model.mpd", "text": MODEL.replace("1 4 ", "1 1 ")}),
+            ("publish_model", {}),
+            ("write_file", {"path": "model.mpd", "text": BRICK + "\n" + BRICK}),
+            ("publish_model", {}),
+            ("write_file", {"path": "model.mpd", "text": NESTED + "0 // private note"}),
+            ("publish_model", {}),
+        ]
+        content = [
+            SimpleNamespace(type="tool_use", name=n, input=args, id=str(i))
+            for i, (n, args) in enumerate(calls)
+        ]
+        counters = {
+            "input_tokens": 5000,
+            "output_tokens": 100,
+            "cache_creation_input_tokens": 1000,
+            "cache_read_input_tokens": 250,
+        }
+        reply = SimpleNamespace(
+            model=agent.MODEL,
+            content=content,
+            stop_reason="tool_use",
+            usage=SimpleNamespace(model_dump=lambda **_: counters),
+        )
+        yield SimpleNamespace(get_final_message=lambda: reply)
+
+    def client(**kwargs):
+        assert kwargs["api_key"] == "test" and kwargs["max_retries"] == 0
+        messages = SimpleNamespace(count_tokens=lambda **_: SimpleNamespace(input_tokens=5000), stream=stream)
+        return nullcontext(SimpleNamespace(messages=messages))
+
+    monkeypatch.setattr(premium, "Anthropic", client)
+    built = pipToBricks._run(
+        "build",
+        PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
+        1,
+        [b"jpeg"],
+        None,
+        "test",
+        lambda kind, data: events.append((kind, data)),
+        inventory=inventory,
+        pip_run=True,
+    )
+    assert built.ldraw == "1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat"
+    assert "place_ldu('123'" in built.script and "private note" not in built.script
+    assert built.preview.startswith(b"\x89PNG")
+    assert [data["usage"] for kind, data in events if kind == "turn"] == [
+        {
+            "model": agent.MODEL,
+            "estimated_cost_usd": "0.02705",
+            "input_tokens": 5000,
+            "output_tokens": 100,
+            "cache_write_tokens": 1000,
+            "cache_read_tokens": 250,
+        }
+    ]
+    assert sum(kind == "tool_call" for kind, _ in events) == 6
+    assert events[-1][0] == "studio_render"
+
+
+def test_premium_unpublished_draft_has_only_sanitized_geometry_and_no_design_code(library, tmp_path):
+    from pip_chat.premium import UnpublishedDraft, _save_draft
+
+    studio = Studio(library, {}, {})
+    studio.write_file("model.mpd", NESTED + "0 // arbitrary notes")
+    with pytest.raises(UnpublishedDraft):
+        _save_draft(tmp_path, studio)
+    assert (tmp_path / "model.ldr").read_text() == "1 4 10 30 0 0 -1 0 1 0 0 0 1 123.dat"
+    assert not json.loads((tmp_path / "verification.json").read_text())["passed"]
+    assert "123.dat,4,1" in (tmp_path / "parts.csv").read_text()
+    studio.write_file("model.mpd", BRICK.replace("123.dat", "../invalid.dat"))
+    _save_draft(tmp_path, studio)

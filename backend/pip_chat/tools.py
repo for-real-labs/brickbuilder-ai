@@ -45,7 +45,8 @@ def encode_image(image):
 
 
 class Studio:
-    def __init__(self, lib, references, descriptions, shelf=None):
+    def __init__(self, lib, references, descriptions, shelf=None, *, validate_parts=None):
+        self.validate_parts = validate_parts
         self.shelf = shelf
         self.lib = lib
         self.descriptions = descriptions
@@ -58,6 +59,7 @@ class Studio:
         )
         self.ws.write("kit.py", Path(__file__).with_name("kit.py").read_text())
         self.views = {}
+        self.view_number = 0
         self.published = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
@@ -98,7 +100,10 @@ class Studio:
         if self.shelf and path in self.shelf.paths and path not in self.ws.references:
             if len(self.ws.references) >= 35:
                 raise ValueError("Reference workspace full")
-            self.ws.references[path] = self.shelf.load(path)
+            text = self.shelf.load(path)
+            if sum(len(v.encode()) for v in self.ws.references.values()) + len(text.encode()) > 16_000_000:
+                raise ValueError("Reference workspace full")
+            self.ws.references[path] = text
         return self.ws.read(path)
 
     @tool
@@ -218,7 +223,10 @@ class Studio:
     def preview(self, parts, yaw, pitch, showcase=False):
         known = [p for p in parts if p.name in self.lib.titles]
         image = render(self.lib, known, yaw, pitch, 1000 if showcase else 840, showcase)
-        key = f"view-{len(self.views) + 1}.jpg"
+        self.view_number += 1
+        if len(self.views) >= 16:
+            self.views.pop(next(iter(self.views)))
+        key = f"view-{self.view_number}.jpg"
         self.views[key] = image
         return [
             {"type": "text", "text": f"{key} | {len(known)} shown, {len(parts) - len(known)} missing"},
@@ -238,7 +246,14 @@ class Studio:
     @tool
     def check_model(self, path: str = "model.mpd"):
         """Check IDs, transforms, duplicates, dimensions, rectangular body overlaps and isolated bounds. No physical guarantee."""
-        return inspect_model(self.lib, expand(sections(self.ws.read(path))))
+        parts = expand(sections(self.ws.read(path)))
+        report = inspect_model(self.lib, parts)
+        if self.validate_parts and not report["unknown"] and not report["non_rigid"]:
+            try:
+                self.validate_parts(parts)
+            except ValueError as exc:
+                report["constraint_error"] = str(exc)[:1500]
+        return report
 
     @tool
     def render_showcase(self, path: str = "model.mpd", yaw: float = 18, pitch: float = 11):
@@ -254,6 +269,8 @@ class Studio:
     def publish_model(self, path: str = "model.mpd", notes: str = ""):
         """Finalize a complete local MPD and end the session. State any limitations in notes."""
         report = self.check_model(path)
+        if report.get("constraint_error"):
+            raise ValueError(report["constraint_error"])
         if report["unknown"] or report["non_rigid"]:
             raise ValueError(str(report))
         self.published = (self.ws.read(path), notes)

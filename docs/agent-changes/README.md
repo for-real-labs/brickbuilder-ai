@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-23 | Pip Premium | [Pip Chat studio and 100-credit builds](2026-12-23-pip-agent-premium-studio.md) |
 | 2026-12-23 | Pip Chat | [Independent LDraw design experiment](2026-12-23-pip-chat-local.md) |
 | 2026-12-22 | Pip agent | [Premium light aircraft construction and studio materials](2026-12-22-pip-agent-light-aircraft.md) |
 | 2026-12-22 | Pip agent | [Premium reference search and component trials](2026-12-22-pip-agent-premium-research.md) |

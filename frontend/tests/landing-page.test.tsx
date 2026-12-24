@@ -237,7 +237,10 @@ describe('LandingPage', () => {
       choose(models, 'gpt-6.3-astra');
       expect(models.value).toBe('gpt-6.3-astra');
       act(() => premium.click());
-      expect(container.textContent).toContain('Opus 5.6 · 200 credits');
+      expect(container.textContent).toContain('Opus 5.6 · 100 credits');
+      expect(premium.getAttribute('aria-pressed')).toBe('true');
+      expect(Array.from(container.querySelectorAll('.generation-mode-cost')).map(el => el.textContent)).toContain('100credits');
+      expect(container.textContent).not.toContain('200 credits');
       expect(container.querySelector('#landing-agent-examples')).toBeNull();
       expect(container.querySelector('#landing-agent-model')).toBeNull();
       act(() => standard.click());

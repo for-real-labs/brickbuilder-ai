@@ -1,13 +1,15 @@
-# pip-chat
+# Pip Premium design engine
 
-An independent macOS experiment for designing original LDraw models with Claude Opus. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. Existing Pip agents, the web app, billing and production jobs are unchanged.
+Pip Premium uses the Pip Chat studio to design LDraw models with Claude Opus. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](premium.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves expanded LDraw for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
+
+The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The local CLI uses the operator's supplied sets.
 
 ## Run locally
 
 Use a trusted local LDraw installation containing `parts/`, `p/` and `LDConfig.ldr`. Set `ANTHROPIC_API_KEY` in the calling environment. From `backend/` run the following with an unused output directory.
 
 ```sh
-uv run --with anthropic==2.25.0 python -m pip_chat \
+uv run python -m pip_chat \
   "A mechanical heron fishing beside a rocky stream" \
   --ldraw ~/ldraw --library ~/reference-sets \
   --budget 1.25 --out ~/Desktop/heron-trial
@@ -20,9 +22,9 @@ uv run --with anthropic==2.25.0 python -m pip_chat \
 
 ## How the experiment works
 
-The 19 commands approximate publicly visible workflow labels. Exact part lookup includes geometric bounds. Descriptive lookup uses word matches and synonyms. Blueprints are searchable MPD sections. Building memory is a short construction reference. The shell tool implements a few text commands without invoking a host shell. Step previews show a prefix of the expanded part list. Publication is a local export.
+The 19 commands approximate publicly visible workflow labels. Exact part lookup includes geometric bounds. Descriptive lookup uses word matches and synonyms. Blueprints are searchable MPD sections. Building memory is a short construction reference. The shell tool implements a few text commands without invoking a host shell. Step previews show a prefix of the expanded part list. Publication hands a model back to the caller.
 
-A fresh isolated Python interpreter runs each script with the standard library, a disposable directory, cleared environment, a macOS sandbox profile and resource limits. Only approved text files persist across actions. This prototype depends on macOS sandbox support and fails closed on other platforms. It has not been hardened for running an untrusted multi-user service.
+Each script starts a fresh interpreter in an isolated temporary directory with a cleared environment and resource limits. The local CLI uses the macOS sandbox. The Linux service starts an isolated bootstrap, restricts the filesystem to a per-run workspace, drops all groups and switches to the dedicated unprivileged script account. A seccomp allowlist blocks networking, subprocesses and execution of other programs. Only a bounded set of validated text files persists between actions. The container tests its isolation and reference library before becoming ready.
 
 The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer. Inspection checks referenced IDs and rigid transforms, then flags duplicate placements, isolated bounds and intersections between simple rectangular bodies. These warnings cannot establish actual clutch, stability, complete collision freedom or availability in the chosen colors.
 

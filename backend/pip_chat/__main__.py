@@ -8,7 +8,7 @@ from pathlib import Path
 from .agent import MAX_SPEND, run
 from .export import export
 from .geometry import Library
-from .references import Shelf
+from .references import Shelf, placement_text
 from .tools import Studio
 from .workspace import validate
 
@@ -33,7 +33,7 @@ def main():
     references, descriptions = {}, {}
     for name, source, description in args.ref:
         path = validate(f"refs/{name}.mpd")
-        references[path] = Path(source).read_text()
+        references[path] = placement_text(Path(source).read_text())
         descriptions[path] = description
     shelf = Shelf(args.library) if args.library else None
     studio = Studio(Library(args.ldraw), references, descriptions, shelf)

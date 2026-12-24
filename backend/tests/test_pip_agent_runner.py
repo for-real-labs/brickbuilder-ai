@@ -168,10 +168,9 @@ def test_a_build_past_its_time_limit_stops_and_keeps_its_last_clean_revision(tmp
     assert result.status == "draft" and result.published["parts"] > 4
 
 
-@pytest.mark.parametrize("premium", [False, True])
-def test_pip_web_runs_more_than_six_thousand_placements(tmp_path, premium):
+def test_pip_web_runs_more_than_six_thousand_placements(tmp_path):
     world = World(tmp_path / "world")
-    settings = {**world.settings(), "pip_recovery": True, "premium": premium,
+    settings = {**world.settings(), "pip_recovery": True,
                 "software_rendering": True, "max_parts": None}
     bench = Workbench.open(settings)
     assert bench.renderer._max_triangles == 16_000_000
