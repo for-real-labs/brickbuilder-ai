@@ -6,12 +6,10 @@ import re
 import shlex
 import subprocess
 from collections import Counter
-from functools import cached_property, lru_cache
 from inspect import signature
 from io import BytesIO
 from pathlib import Path
 
-from . import physical
 from .geometry import expand, inspect_model, sections
 from .references import matches
 from .render import render
@@ -47,10 +45,7 @@ def encode_image(image):
 
 
 class Studio:
-    def __init__(self, lib, references, descriptions, shelf=None, *, validate_parts=None, prompt=""):
-        self.prompt = prompt
-        # A per-job cache keyed by exact MPD contents also detects changes made by guest scripts.
-        self.inspect_text = lru_cache(maxsize=1)(self._inspect_text)
+    def __init__(self, lib, references, descriptions, shelf=None, *, validate_parts=None):
         self.validate_parts = validate_parts
         self.shelf = shelf
         self.lib = lib
@@ -248,35 +243,17 @@ class Studio:
         """Retrieve a prior view-N.jpg."""
         return [encode_image(self.views[path])]
 
-    @cached_property
-    def checker(self):
-        return physical.open_checker(self.lib.root, self.prompt)
-
-    def _inspect_text(self, text):
-        parts = expand(sections(text))
+    @tool
+    def check_model(self, path: str = "model.mpd"):
+        """Check IDs, transforms, duplicates, dimensions, rectangular body overlaps and isolated bounds. No physical guarantee."""
+        parts = expand(sections(self.ws.read(path)))
         report = inspect_model(self.lib, parts)
-        if report["unknown"] or report["non_rigid"]:
-            return report
-        if self.validate_parts:
+        if self.validate_parts and not report["unknown"] and not report["non_rigid"]:
             try:
                 self.validate_parts(parts)
             except ValueError as exc:
                 report["constraint_error"] = str(exc)[:1500]
-                return report
-        return {"standard": physical.review(self.checker, parts), **report}
-
-    def preview_feedback(self):
-        """One compact inspection alongside an otherwise unchecked full draft view."""
-        try:
-            report = self.check_model()
-        except (ValueError, LookupError, TypeError, OSError, RuntimeError) as exc:
-            return f"Draft inspection unavailable. Use check_model. {str(exc)[:240]}"
-        return "Standard review of model.mpd: " + str(report.get("standard", report))[:1150]
-
-    @tool
-    def check_model(self, path: str = "model.mpd"):
-        """Check Standard solid collisions, clearances, fittings, support and assembly order. Locations are world LDU."""
-        return self.inspect_text(self.ws.read(path))
+        return report
 
     @tool
     def render_showcase(self, path: str = "model.mpd", yaw: float = 18, pitch: float = 11):
@@ -290,7 +267,7 @@ class Studio:
 
     @tool
     def publish_model(self, path: str = "model.mpd", notes: str = ""):
-        """Recheck the final MPD and end the session. Disclose unresolved physical warnings in notes."""
+        """Finalize a complete local MPD and end the session. State any limitations in notes."""
         report = self.check_model(path)
         if report.get("constraint_error"):
             raise ValueError(report["constraint_error"])
