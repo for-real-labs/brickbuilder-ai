@@ -1,7 +1,11 @@
 """Photograph the LDraw part assemblies using an orthographic product camera."""
 
-import bpy, sys, json, math
+import json
+import math
+import sys
 from pathlib import Path
+
+import bpy
 from mathutils import Matrix, Vector
 
 p = Path(sys.argv[sys.argv.index("--") + 1])
