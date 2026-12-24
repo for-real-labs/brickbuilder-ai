@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-24
 - **Agent** Pip Premium (`pip-agent`, `claude-opus-5-6-premium`)
+- **Pull request** [#637](https://github.com/for-real-labs/brickbuilder-ai/pull/637)
 
 ## What changed
 
@@ -19,7 +20,7 @@ This is a per-request option on the existing agent ID. The default Premium brief
 
 ## Results
 
-Offline tests exercised selection, reset, request serialization, server routing and publication with simulated model replies.
+171 backend tests and 121 frontend tests passed. The production web build succeeded. Offline tests exercised selection, reset, request serialization, server routing and publication with simulated model replies.
 
 ## Not verified
 
