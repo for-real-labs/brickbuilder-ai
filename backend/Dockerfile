@@ -5,6 +5,7 @@ FROM python:3.12-slim
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         libx11-6 \
+        libseccomp2 \
         libgomp1 \
         xvfb \
         blender \

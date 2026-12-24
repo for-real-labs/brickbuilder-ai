@@ -99,6 +99,7 @@ const MODEL_QUALITY_PRESETS: { label: string; value: ModelQuality; modelOption: 
 const DEFAULT_PROMPT_OPTION = "a";
 
 type GenerationMethod = "3d" | "llm" | "pip";
+const PREMIUM_CREDITS = 100;
 const BUILD_MODES = [
   { value: 'llm', label: 'Basic bricks', credits: 2 },
   { value: 'pip', label: 'All parts', credits: 20 },
@@ -1374,7 +1375,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
 
               {premium && displayedMethod === 'pip' && !landingModel.model && !settingsOpen && !loading && (
                 <p role="status" className="mt-2 text-center text-sm font-medium text-slate-700">
-                  Premium · 200 credits
+                  Premium · {PREMIUM_CREDITS} credits
                 </p>
               )}
               {waitingForSubmission && <p role="status" className="mt-3 px-2 text-center text-sm leading-6 text-slate-600">
@@ -1418,7 +1419,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         }}
                         className={`min-h-9 flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-50 ${(displayedMethod === '3d' ? 'llm' : displayedMethod) === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                         <span>{label}</span>
-                        <span className="credit-balance generation-mode-cost"><Coins size={14} aria-hidden="true" /><span>{value === 'pip' && premium ? 200 : credits}</span><span>credits</span></span>
+                        <span className="credit-balance generation-mode-cost"><Coins size={14} aria-hidden="true" /><span>{value === 'pip' && premium ? PREMIUM_CREDITS : credits}</span><span>credits</span></span>
                       </button>
                     ))}
                   </div>
@@ -1447,7 +1448,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                           }}
                           className={`min-h-11 flex-1 rounded-xl border px-2 py-2 text-sm font-medium ${active
                             ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-200 text-slate-700'}`}>
-                          {tier}<span className="block text-xs">{tier === 'Premium' ? 'Opus 5.6 · 200 credits' : '20 credits'}</span>
+                          {tier}<span className="block text-xs">{tier === 'Premium' ? `Opus 5.6 · ${PREMIUM_CREDITS} credits` : '20 credits'}</span>
                         </button>
                       );
                     })}

@@ -1553,20 +1553,29 @@ def test_premium_reservation_and_refund_are_atomic(db, status):
     with pytest.raises(psycopg.Error, match="BB_PREMIUM_UNAVAILABLE"):
         db.execute(insert, (gid, uid))
     db.execute("update auth.users set email=%s, email_confirmed_at=now() where id=%s", (PIP_ADMIN_EMAIL, uid))
-    db.execute("update billing_accounts set monthly_remaining=199 where user_id=%s", (uid,))
+    # A pre-rollout build must still get its whole 200-credit reservation back.
+    previous = str(uuid4())
+    db.execute("update billing_accounts set monthly_remaining=200 where user_id=%s", (uid,))
+    db.execute(insert, (previous, uid))
+    assert wallet(db, uid)["monthly_remaining"] == 0
+    db.execute((MIGRATION.parent / "20261223190000_pip_premium_100_credits.sql").read_text())
+    db.execute("update generations set status=%s where id=%s", (status, previous))
+    assert wallet(db, uid)["monthly_remaining"] == 200
+    db.execute("update billing_accounts set monthly_remaining=99 where user_id=%s", (uid,))
     with pytest.raises(psycopg.Error, match="BB_CREDITS_EXHAUSTED"):
         db.execute(insert, (gid, uid))
-    assert wallet(db, uid)["monthly_remaining"] == 199
+    assert wallet(db, uid)["monthly_remaining"] == 99
     db.execute("update billing_accounts set apple_remaining=21 where user_id=%s", (uid,))
     db.execute(insert, (gid, uid))
+    assert db.execute("select amount from billing_credit_history where reference=%s", (gid,)).fetchone()["amount"] == -100
     assert wallet(db, uid)["monthly_remaining"] == 0
     assert wallet(db, uid)["apple_remaining"] == 20
     for _ in range(2):
         db.execute("update generations set status=%s where id=%s", (status, gid))
-    assert wallet(db, uid)["monthly_remaining"] == 199
+    assert wallet(db, uid)["monthly_remaining"] == 99
     assert wallet(db, uid)["apple_remaining"] == 21
     generate(db, uid, "pipModelCall")
-    assert wallet(db, uid)["monthly_remaining"] == 179
+    assert wallet(db, uid)["monthly_remaining"] == 79
 
 
 def test_standard_pip_respects_large_explicit_limits_and_only_admin_test_overrides(monkeypatch):
