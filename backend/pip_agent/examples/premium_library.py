@@ -3,14 +3,14 @@
 import json
 import re
 from functools import lru_cache
-from urllib.parse import quote
 from zipfile import ZipFile
 
 from . import LIBRARY
+from .selection import REPOSITORY
 
 REFERENCES = LIBRARY.parent / "premium"
 ARCHIVE = LIBRARY.parent / "archive" / "models.zip"
-SOURCE = "https://github.com/jjohnson5253/ldraw-nova/blob/54e8ddf0e3a3f9b18cf80ef91487411495bb5d5b/data/models-annotated/"
+SOURCE = REPOSITORY + "examples/archive/NOTICE.md"
 
 
 @lru_cache(maxsize=1)
@@ -44,7 +44,7 @@ class SetShelf:
             "id": f"mpd/{file}",
             "title": entry["title"],
             "type": "prompt",
-            "source_url": SOURCE + quote(file),
+            "source_url": SOURCE,
             **links,
             **({"preview_label": "Set preview"} if links.get("preview_url") else {}),
         }
