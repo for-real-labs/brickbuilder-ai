@@ -425,7 +425,7 @@ def test_premium_unpublished_draft_has_only_sanitized_geometry_and_no_design_cod
     studio.write_file("model.mpd", NESTED + "0 // arbitrary notes")
     with pytest.raises(UnpublishedDraft):
         _save_draft(tmp_path, studio)
-    assert (tmp_path / "model.ldr").read_text() == "1 4 10 30 0 0 -1 0 1 0 0 0 1 123.dat"
+    assert (tmp_path / "model.ldr").read_text() == "1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat"
     assert not json.loads((tmp_path / "verification.json").read_text())["passed"]
     assert "123.dat,4,1" in (tmp_path / "parts.csv").read_text()
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../invalid.dat"))
