@@ -265,6 +265,14 @@ class Studio:
                 return report
         return {"standard": physical.review(self.checker, parts), **report}
 
+    def preview_feedback(self):
+        """One compact inspection alongside an otherwise unchecked full draft view."""
+        try:
+            report = self.check_model()
+        except (ValueError, LookupError, TypeError, OSError, RuntimeError) as exc:
+            return f"Draft inspection unavailable. Use check_model. {str(exc)[:240]}"
+        return "Standard review of model.mpd: " + str(report.get("standard", report))[:1150]
+
     @tool
     def check_model(self, path: str = "model.mpd"):
         """Check Standard solid collisions, clearances, fittings, support and assembly order. Locations are world LDU."""

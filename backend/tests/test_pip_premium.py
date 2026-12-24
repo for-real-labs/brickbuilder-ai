@@ -222,6 +222,26 @@ def test_one_conversation_and_local_publish(tmp_path, library):
     assert json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])["published"]
 
 
+def test_token_count_disconnect_retries_only_preflight(tmp_path, library):
+    import httpx
+    from anthropic import APIConnectionError
+
+    class Disconnected(Messages):
+        counts = 0
+
+        def count_tokens(self, **kwargs):
+            self.counts += 1
+            if self.counts == 2:
+                raise APIConnectionError(request=httpx.Request("POST", "https://example.test/count"))
+            return super().count_tokens(**kwargs)
+
+    client = SimpleNamespace(messages=Disconnected())
+    studio = Studio(library, {}, {})
+    assert agent.run(client, studio, "test", tmp_path) == Decimal(".044")
+    assert client.messages.counts == 3 and client.messages.turns == 2
+    assert studio.published
+
+
 def test_budget_stop_keeps_draft_separate(tmp_path, library):
     studio = Studio(library, {}, {})
     client = SimpleNamespace(messages=Messages())
@@ -265,6 +285,14 @@ def test_standard_open_palette_and_assembly_order(physical_studio):
     review = physical_studio.check_model()["standard"]
     assert review["passed"] and review["assembly_order"] == "found"
     assert review["pieces_without_ground_path"] == 0
+
+
+def test_missing_ldraw_color_has_no_supplier_suggestion(physical_studio):
+    physical_studio.write_file("model.mpd", PLATE.replace("1 4 ", "1 182 "))
+    review = physical_studio.check_model()["standard"]
+    assert not review["passed"]
+    assert "182" in review["color_codes"] and "refs/colors.json" in review["color_codes"]
+    assert "available colors" not in str(review)
 
 
 def test_publish_checks_exact_latest_mpd_even_without_prior_inspection(physical_studio, monkeypatch):
@@ -327,14 +355,101 @@ def test_order_found_is_separate_from_clearance_approval(physical_studio, monkey
 def test_unchanged_publish_reuses_inspection_and_preserves_assembly_warnings(physical_studio, monkeypatch):
     from pip_agent.checks import Issue, Report
 
-    report = Report(errors=[Issue("sequence", "Blocked placement")])
+    report = Report(errors=[Issue("sequence", "Blocked placement: #0 at x=0", (0,))])
     physical_studio.write_file("model.mpd", PLATE)
     monkeypatch.setattr(physical_studio.checker, "check", lambda build: report)
     checked = physical_studio.check_model()
     assert checked["standard"]["assembly_order"] == "failed"
+    assert checked["standard"]["sequence"] == "Blocked placement"
+    assert "3024.dat @(0.0,0.0,0.0)" in checked["standard"]["blocked_examples_ldu"][0]
     monkeypatch.setattr(physical_studio.checker, "check", lambda build: pytest.fail("Redundant review"))
     assert physical_studio.publish_model() == checked
     assert physical_studio.published
+
+
+def test_support_hint_locates_the_end_closest_to_the_base(physical_studio):
+    pieces = [PLATE.replace("4 0 0", f"4 0 {y}") for y in (0, -40, -32, -24)]
+    physical_studio.write_file("model.mpd", "\n".join(pieces))
+    review = physical_studio.check_model()["standard"]
+    assert review["pieces_without_ground_path"] == 3
+    (hint,) = review["unsupported_examples_ldu"]
+    assert "#3 " in hint and "closest grounded origin #0 " in hint
+
+
+def test_loose_copies_share_one_example_to_make_other_issues_visible(physical_studio):
+    copies = [PLATE.replace("4 0 0", f"4 {x} -40") for x in range(30, 150, 30)]
+    brick = PLATE.replace("3024.dat", "3005.dat").replace("4 0 0", "4 160 -40")
+    physical_studio.write_file("model.mpd", "\n".join([PLATE, *copies, brick]))
+    report = physical_studio.check_model()["standard"]
+    assert report["unsupported_groups"] == 5
+    gear_group, other = report["unsupported_examples_ldu"]
+    assert "4 loose copies" in gear_group
+    assert "3005.dat" in other
+
+
+def test_preview_shares_feedback_once_per_draft_without_extra_turns(tmp_path, physical_studio):
+    draft = PLATE + "\n" + PLATE.replace("4 0 0", "4 0 -48")
+    repaired = draft.replace("-48", "-8")
+    batches = [
+        [("write_file", {"path": "model.mpd", "text": draft}), ("render_model", {}), ("render_showcase", {})],
+        [("render_model", {})],
+        [("edit_file", {"path": "model.mpd", "old": "-48", "new": "-8"}), ("render_model", {})],
+        [("publish_model", {})],
+    ]
+
+    class PreviewMessages(Messages):
+        @contextmanager
+        def stream(self, **kwargs):
+            assert "around $0.80" in kwargs["system"] and "Upper target $1.50" in kwargs["system"]
+            if self.turns:
+                texts = [
+                    block["text"]
+                    for result in kwargs["messages"][-1]["content"]
+                    for block in result["content"]
+                    if block["type"] == "text" and block["text"].startswith("Standard review")
+                ]
+                if self.turns == 1:
+                    assert len(texts) == 1 and "closest grounded origin" in texts[0]
+                    last_result = kwargs["messages"][-1]["content"][-1]
+                    assert "aiming for $0.80" in last_result["content"][-1]["text"]
+                elif self.turns == 2:
+                    assert not texts
+                else:
+                    assert len(texts) == 1 and "'passed': True" in texts[0]
+            content = [
+                SimpleNamespace(type="tool_use", id=str(i), name=name, input=params)
+                for i, (name, params) in enumerate(batches[self.turns])
+            ]
+            self.turns += 1
+            usage = SimpleNamespace(model_dump=lambda **_: {"input_tokens": 5000, "output_tokens": 100})
+            reply = SimpleNamespace(model=agent.MODEL, usage=usage, content=content, stop_reason="tool_use")
+            yield SimpleNamespace(get_final_message=lambda: reply)
+
+    client = SimpleNamespace(messages=PreviewMessages())
+    assert agent.run(client, physical_studio, "test", tmp_path) == Decimal(".088")
+    assert client.messages.turns == 4
+    assert physical_studio.published[0] == repaired
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_only_the_soft_target_allows_a_short_final_decision(monkeypatch, tmp_path, library, explicit):
+    monkeypatch.setattr(agent, "UPPER_TARGET", Decimal(".040"))
+    studio = Studio(library, {}, {})
+
+    class NearTarget(Messages):
+        @contextmanager
+        def stream(self, **kwargs):
+            if self.turns:
+                assert kwargs["max_tokens"] == agent.MIN_RESPONSE
+                assert "Last response" in kwargs["messages"][-1]["content"].pop()["text"]
+            with super().stream(**kwargs) as stream:
+                yield stream
+
+    client = SimpleNamespace(messages=NearTarget())
+    spent = agent.run(client, studio, "test", tmp_path, Decimal(".04") if explicit else None)
+    assert client.messages.turns == (1 if explicit else 2)
+    assert spent == (Decimal(".022") if explicit else Decimal(".044"))
+    assert bool(studio.published) == (not explicit)
 
 
 def test_bound_dense_input_before_contact_enumeration(physical_studio):
@@ -357,6 +472,31 @@ def test_export_is_local_and_rolls_up_nested_parts(library, tmp_path):
     assert report["sections"] == 2
     assert "assembly_order" in report["standard"]
     assert (tmp_path / "preview.png").exists()
+
+
+@pytest.mark.parametrize("publish", [True, False])
+def test_interrupted_edit_allows_one_decision_on_last_checked_file(tmp_path, library, publish):
+    class Clipped(Messages):
+        @contextmanager
+        def stream(self, **kwargs):
+            if self.turns == 2:
+                assert kwargs["max_tokens"] == 768
+                assert "last affordable response" in kwargs["messages"][0]["content"][1]["text"]
+            with super().stream(**kwargs) as stream:
+                reply = stream.get_final_message()
+                if self.turns == 2 or (self.turns == 3 and not publish):
+                    reply.stop_reason = "max_tokens"
+                    # Even a parseable tool call in a truncated reply must be ignored.
+                    reply.content[0].name = "write_file"
+                    reply.content[0].input = {"path": "model.mpd", "text": "partial"}
+                yield stream
+
+    studio = Studio(library, {}, {})
+    client = SimpleNamespace(messages=Clipped())
+    assert agent.run(client, studio, "test", tmp_path, Decimal(".15")) == Decimal(".066")
+    assert client.messages.turns == 3
+    assert bool(studio.published) == publish
+    assert studio.ws.files["model.mpd"] == MODEL
 
 
 def test_compaction_uses_remaining_budget_and_preserves_files(tmp_path, library):

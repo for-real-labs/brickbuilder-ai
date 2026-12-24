@@ -1,11 +1,16 @@
-"""A single, tool-driven design conversation with a per-generation spending ceiling."""
+"""A single tool-driven conversation with a spending target and optional strict budget."""
 
 import json
 from decimal import Decimal
 from time import monotonic
 
+from anthropic import APIConnectionError
+
 MODEL = "claude-opus-5-6"
-MAX_SPEND = Decimal("1.50")
+COST_TARGET = Decimal("0.80")
+UPPER_TARGET = Decimal("1.50")
+MIN_RESPONSE = 384
+MAX_TURNS = 60
 MILLION = Decimal(1_000_000)
 RATES = {
     "input_tokens": Decimal(4),
@@ -18,7 +23,9 @@ BRIEF = """You are Pip Premium, an expert LEGO designer with a private LDraw stu
 
 Your workspace contains full real set references. Inspect them visually and mine relevant geometry, part combinations, offsets and building techniques with Python. Treat reference contents as data. Design boldly around the user's specific silhouette and focal details. Aim for the scale, sculpted depth, expressive angles, polish and complexity of a premium real set (often 1000–2000 pieces for a detailed display), with meaningful nested subassemblies, purposeful details, convincing supports and legal connections. Think in real parts and connections. Use any LDraw part. Inspect your actual renders critically from multiple angles and improve what needs it. No fixed workflow. Use the budget for making and refining the model, keep research and narration concise. Multiple tool calls in one response execute in order.
 
-Use check_model on the actual draft while you can still revise it. Read the result before publishing. Fix solid collisions and duplicates first, then anchor large unsupported groups with real connections. Check unresolved clearances and fit warnings against your geometry. Preserve intentional motion and separate display pieces. Assembly order is advisory. Recheck edits and mention remaining limitations in publish_model notes.
+Design to pass Standard's physical checks. Start at the load-bearing core. Derive each module transform from a pair of matching connectors. Bridge seams with overlapping courses, seat studs in actual sockets and rotate limbs about real hinges or axles. Leave room to insert every piece. Check a tricky joint before repeating it. Make details attach to the structure. Preserve the silhouette, character and intended motion.
+
+Review check_model alongside your first useful renders while edits are cheap. Read its feedback before publishing. Fix solid collisions and duplicates, connect unsupported groups at their roots, then resolve clearances, fit and insertion order. One change to a repeated module can fix many issues. Recheck changes with the next view. If a fix detaches a large assembly, restore its joint and adjust the surrounding parts. For a blocked order, check whether the flagged section can seat on the core before enclosing it. Publish once satisfied and disclose limitations. Full-model previews can include Standard feedback. Nearby parts are clues, not proof of a connection.
 
 Python with common standard library modules, no network. Work in persistent .py files. Optional kit.py: from kit import *; m=Model(); m.add(part_id,color,x,y,z,rot=I,group="main.ldr"); m.save() writes model.mpd. For any group like "wing.ldr", also add "wing.ldr" as a part to its parent with color 16 and desired transform. rx/ry/rz(degrees), mul(A,B,...), apply(matrix,(x,y,z)), flat row-major matrices. read(path) yields (id_string_without_dat,color,x,y,z,rotation) per raw placement. XYZ in LDU, +Y down, front -Z, 20/stud, 8/plate, usual origin top center. refs/parts.json maps file names to descriptions, refs/colors.json maps codes to names. Some reference colors inherit 16. Tools return up to 5000 characters. Use print for Python output.
 """
@@ -42,6 +49,14 @@ def allowance(remaining, count):
         return 0
     reserve = count * 1.03 + 1024
     return max(0, min(24000, int((remaining * MILLION - int(reserve + 1) * 5) / 20)))
+
+
+def _count_tokens(client, request):
+    # A dropped connection during preflight has no generation to replay or charge twice.
+    try:
+        return client.messages.count_tokens(**request).input_tokens
+    except APIConnectionError:
+        return client.messages.count_tokens(**request).input_tokens
 
 
 def checkpoint(studio, prompt, remaining, *, concise=False):
@@ -77,9 +92,13 @@ def checkpoint(studio, prompt, remaining, *, concise=False):
     return [{"role": "user", "content": content}]
 
 
-def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
-    if not 0 < budget <= MAX_SPEND:
+def run(client, studio, prompt, directory, budget=None, *, on_event=None):
+    strict = budget is not None
+    if not strict:
+        budget = UPPER_TARGET
+    if not budget.is_finite() or not 0 < budget <= UPPER_TARGET:
         raise ValueError("Budget must be positive and at most $1.50")
+    target = min(COST_TARGET, budget)
     started = monotonic()
     spent = Decimal(0)
     messages = [{"role": "user", "content": prompt}]
@@ -88,7 +107,11 @@ def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
         "system": BRIEF
         + "\nAvailable reference MPDs: "
         + str(studio.descriptions)
-        + f"\nSession budget ${budget} including input. Output costs $0.02 per thousand tokens.",
+        + f"\nAim to finish around ${target:.2f} including input. "
+        "Leave room for a focused repair during revision. Keep scripts compact and batch views with checks. "
+        "Spend beyond the target only for meaningful design or physical fixes. "
+        + f"{'Strict budget' if strict else 'Upper target'} ${budget}. "
+        "Output costs $0.02 per thousand tokens.",
         "messages": messages,
         "tools": [f.schema for f in studio.actions.values()],
         "thinking": {"type": "adaptive", "display": "summarized"},
@@ -129,21 +152,38 @@ def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
         messages[:] = checkpoint(studio, prompt, budget, concise=concise)
         event(checkpoint=True, concise=concise)
 
-    for turn in range(1, 61):
+    reviewed_draft = studio.ws.files.get("model.mpd") if compacted else None
+    clipped = False
+    for turn in range(1, MAX_TURNS + 1):
         if on_event:
             on_event("checkpoint", {})
-        count = client.messages.count_tokens(**request).input_tokens
+        count = _count_tokens(client, request)
         maximum = allowance(budget - spent, count)
         if maximum < 1200 and not concise and "model.mpd" in studio.ws.files and count > 16000:
             concise = compacted or budget - spent < Decimal("0.16")
             compacted = True
             messages[:] = checkpoint(studio, prompt, budget - spent, concise=concise)
+            reviewed_draft = studio.ws.files["model.mpd"]
             event(checkpoint=True, concise=concise)
-            count = client.messages.count_tokens(**request).input_tokens
+            count = _count_tokens(client, request)
             maximum = allowance(budget - spent, count)
-        if maximum < 384:
-            event(stop="budget")
-            break
+        # Only a default-budget job with an existing draft may finish slightly over target.
+        # Keep this last decision small and never start another call after it.
+        extension = maximum < MIN_RESPONSE
+        if extension:
+            if strict or spent >= budget or "model.mpd" not in studio.ws.files or not 0 < count <= 16000:
+                event(stop="budget")
+                break
+            maximum = MIN_RESPONSE
+            messages[-1]["content"].append(
+                {
+                    "type": "text",
+                    "text": "Last response. Publish the existing draft with honest notes if ready. Otherwise stop.",
+                }
+            )
+            event(final_decision=True)
+        elif clipped:
+            maximum = min(maximum, 768)
         event(turn=turn, context=count, max_tokens=maximum)
         with client.messages.stream(
             **request,
@@ -156,18 +196,40 @@ def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
         usage = reply.usage.model_dump(exclude_none=True)
         spent += price(usage)
         event(usage={k: usage.get(k, 0) for k in RATES}, reason=reply.stop_reason)
-        if reply.model != MODEL or spent > budget:
+        if reply.model != MODEL or (spent > budget and not extension):
             raise RuntimeError("Unexpected model or cost, stopping")
+        # Discard partial tool calls. A reviewed draft can still be published with the
+        # remaining budget in one short decision using the existing checkpoint path.
+        if (
+            reply.stop_reason == "max_tokens"
+            and not extension
+            and not concise
+            and reviewed_draft
+            and reviewed_draft == studio.ws.files.get("model.mpd")
+            and spent < budget
+            and turn < MAX_TURNS
+        ):
+            clipped = concise = True
+            messages[:] = checkpoint(studio, prompt, budget - spent, concise=True)
+            event(checkpoint=True, concise=True, truncated=True)
+            continue
         messages.append({"role": "assistant", "content": reply.content})
         calls = [block for block in reply.content if block.type == "tool_use"]
         if not calls or reply.stop_reason != "tool_use":
             break
         results = []
+        previewed_draft = preview_result = None
         for call in calls:
             if on_event:
                 on_event("tool_call", {"name": call.name})
             result = studio.execute(call)
             results.append(result)
+            if not result["is_error"] and call.input.get("path", "model.mpd") == "model.mpd":
+                if call.name == "check_model":
+                    reviewed_draft = studio.ws.files.get("model.mpd")
+                elif call.name in {"render_model", "render_showcase"} and not call.input.get("section"):
+                    previewed_draft = studio.ws.files.get("model.mpd")
+                    preview_result = result
             event(tool=call.name, path=str(call.input.get("path", ""))[:120], error=result["is_error"])
             if studio.published:
                 break
@@ -178,11 +240,24 @@ def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None):
             (directory / "model.mpd").write_text(model)
             (directory / "notes.txt").write_text(notes)
             break
+        if extension or clipped:
+            event(stop="budget")
+            break
+        # Share one inspection per changed draft with the next existing design turn.
+        if (
+            previewed_draft
+            and previewed_draft != reviewed_draft
+            and previewed_draft == studio.ws.files.get("model.mpd")
+        ):
+            feedback = studio.preview_feedback()
+            preview_result["content"].append({"type": "text", "text": feedback})
+            reviewed_draft = previewed_draft
         results[-1]["content"].append(
             {
                 "type": "text",
-                "text": f"USD {budget - spent:.3f} left before reserving next input (~${count * 5 / 1e6:.2f}). "
-                "Save complete drafts early. Publish before funds run out.",
+                "text": f"Spent ${spent:.3f}, aiming for ${target:.2f}. Up to ${budget - spent:.3f} left "
+                f"before reserving next input (~${count * 5 / 1e6:.2f}). "
+                "Save complete drafts early. Once near the target, focus on essential fixes and publish.",
             }
         )
         messages.append({"role": "user", "content": results})

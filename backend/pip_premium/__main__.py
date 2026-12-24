@@ -5,7 +5,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from .agent import MAX_SPEND, run
+from .agent import UPPER_TARGET, run
 from .export import export
 from .geometry import Library
 from .references import Shelf, placement_text
@@ -24,11 +24,11 @@ def main():
     parser.add_argument("--library", type=Path, help="Directory of searchable MPD and LDR sets")
     parser.add_argument("--ldraw", type=Path, default=Path.home() / "ldraw")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--budget", type=Decimal, default=MAX_SPEND)
+    parser.add_argument("--budget", type=Decimal, help="Enforce a strict spending ceiling in USD")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Local design sandbox requires macOS")
-    if not args.budget.is_finite() or not 0 < args.budget <= MAX_SPEND:
+    if args.budget is not None and (not args.budget.is_finite() or not 0 < args.budget <= UPPER_TARGET):
         parser.error("Budget must be positive and at most $1.50")
     references, descriptions = {}, {}
     for name, source, description in args.ref:
