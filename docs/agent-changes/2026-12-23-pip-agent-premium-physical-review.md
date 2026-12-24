@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-23
 - **Agent** Pip Premium (`pip-agent`, `claude-opus-5-6-premium`)
+- **Pull request** [#634](https://github.com/for-real-labs/brickbuilder-ai/pull/634)
 
 ## What changed
 
@@ -20,7 +21,7 @@ Premium retains its ID because existing builds remain compatible. It still uses 
 
 ## Results
 
-Replaying the 12 saved Premium builds reproduced the independent Standard results for solid collision counts, unsupported pieces and unresolved clearances. Ten had reported solid collisions and none passed the complete review. The replay used no generation credits or model calls.
+Replaying the 12 saved Premium builds reproduced the independent Standard results for solid collision counts, unsupported pieces and unresolved clearances. Ten had reported solid collisions and none passed the complete review. The median local check took about 7.6 seconds across those 12 builds. The same tests matched the independent reports for 12 additional comparison models, including a model with a complete assembly order and ten unresolved clearances. The replay used no generation credits or model calls.
 
 ## Not verified
 
