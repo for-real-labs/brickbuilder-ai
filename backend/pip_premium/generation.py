@@ -1,4 +1,4 @@
-"""Run the Pip Chat studio inside the existing Premium generation job."""
+"""Run the Pip Premium studio inside a generation job."""
 
 import base64
 import csv

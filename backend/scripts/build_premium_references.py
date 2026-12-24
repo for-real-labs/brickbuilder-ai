@@ -7,8 +7,8 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from pip_agent.examples.importer import REUSABLE, read_file
-from pip_chat.geometry import expand, sections
-from pip_chat.references import placement_text
+from pip_premium.geometry import expand, sections
+from pip_premium.references import placement_text
 
 
 def pack(folder: Path, target: Path, links: Path):

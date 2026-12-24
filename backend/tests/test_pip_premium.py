@@ -1,6 +1,7 @@
-"""Offline coverage for Pip Chat. No provider or installed LDraw library needed."""
+"""Offline coverage for Pip Premium. No provider or installed LDraw library needed."""
 
 import json
+import runpy
 import sys
 from contextlib import contextmanager
 from decimal import Decimal
@@ -8,11 +9,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from pip_chat import agent, kit
-from pip_chat.geometry import Library, expand, inspect_model, sections
-from pip_chat.references import Shelf, matches
-from pip_chat.tools import Studio
-from pip_chat.workspace import Workspace, validate
+from pip_premium import agent, kit
+from pip_premium.geometry import Library, expand, inspect_model, sections
+from pip_premium.references import Shelf, matches
+from pip_premium.tools import Studio
+from pip_premium.workspace import Workspace, validate
 
 BRICK = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 123.dat"
 MODEL = f"0 FILE main.ldr\n{BRICK}\n0 NOFILE"
@@ -22,6 +23,16 @@ NESTED = (
     "0 FILE My Wing.ldr\n"
     "1 16 30 0 0 1 0 0 0 1 0 0 0 1 123.dat\n"
 )
+
+
+def test_premium_module_help(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["pip_premium", "--help"])
+    with pytest.raises(SystemExit) as result:
+        runpy.run_module("pip_premium", run_name="__main__")
+    assert result.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "python -m pip_premium" in help_text
+    assert "Pip Premium" in help_text
 
 
 @pytest.fixture()
@@ -236,7 +247,7 @@ def test_rectangular_intersections_ignore_studs_and_touching_faces(library):
 
 
 def test_export_is_local_and_rolls_up_nested_parts(library, tmp_path):
-    from pip_chat.export import export
+    from pip_premium.export import export
 
     export(
         tmp_path,
@@ -315,7 +326,7 @@ def test_packaged_mpds_preserve_assemblies_authors_and_known_problem_sets(librar
 
 
 def test_checkpoints_preserve_photo_and_inventory(library):
-    from pip_chat.premium import _brief
+    from pip_premium.generation import _brief
     from src.utils.parts_inventory import PartsInventory
 
     files = {}
@@ -341,15 +352,15 @@ def test_linux_rejects_shared_account(monkeypatch):
 def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_path, monkeypatch, library):
     from contextlib import nullcontext
 
-    from pip_chat import premium
+    from pip_premium import generation
     from src.requests import pipToBricks
     from src.utils.building_agents import PIP_AGENT, PIP_CONFIGS, PREMIUM
     from src.utils.parts_inventory import PartsInventory
 
     events = []
     monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
-    monkeypatch.setattr(premium, "_library", lambda: library)
-    monkeypatch.setattr(premium, "studio_preview", lambda root: None)
+    monkeypatch.setattr(generation, "_library", lambda: library)
+    monkeypatch.setattr(generation, "studio_preview", lambda root: None)
     monkeypatch.setattr(pipToBricks, "start_build", lambda *a, **k: pytest.fail("Legacy Premium path"))
     inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
 
@@ -389,7 +400,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
         messages = SimpleNamespace(count_tokens=lambda **_: SimpleNamespace(input_tokens=5000), stream=stream)
         return nullcontext(SimpleNamespace(messages=messages))
 
-    monkeypatch.setattr(premium, "Anthropic", client)
+    monkeypatch.setattr(generation, "Anthropic", client)
     built = pipToBricks._run(
         "build",
         PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
@@ -419,7 +430,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
 
 
 def test_premium_unpublished_draft_has_only_sanitized_geometry_and_no_design_code(library, tmp_path):
-    from pip_chat.premium import UnpublishedDraft, _save_draft
+    from pip_premium.generation import UnpublishedDraft, _save_draft
 
     studio = Studio(library, {}, {})
     studio.write_file("model.mpd", NESTED + "0 // arbitrary notes")

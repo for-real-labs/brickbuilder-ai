@@ -1,4 +1,4 @@
-"""The production Pip Chat shelf. Only names from the packaged index can be opened."""
+"""The production Pip Premium shelf. Only names from the packaged index can be opened."""
 
 import json
 import re
