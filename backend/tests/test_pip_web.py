@@ -1620,3 +1620,26 @@ def test_inferred_inventory_reaches_pip_and_records_original_choice(monkeypatch)
     asyncio.run(fable.pip_to_bricks(manual, ACCOUNT))
     infer.assert_awaited_once()
     assert create.await_args.kwargs['selected_sources'] == create.await_args.kwargs['pip_sources']
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_optional_larger_parts_is_scoped_to_new_premium_jobs(monkeypatch, enabled):
+    from pip_premium import agent, generation, large_parts
+
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, use_larger_parts=enabled)
+    build = Mock(return_value=("guide", "script", b"preview"))
+    monkeypatch.setattr(generation, "build", build)
+    fable._run(request.prompt, PIP_CONFIGS[PIP_AGENT].using(PREMIUM), 50, None, None, "test", None,
+               use_larger_parts=request.use_larger_parts)
+    assert build.call_args.args[-1] == 50
+    assert build.call_args.kwargs == ({"system_brief": large_parts.SYSTEM_BRIEF} if enabled else {})
+    assert "1000–2000 pieces" in agent.BRIEF and "largest well-fitting part" not in agent.BRIEF
+    assert "1000–2000 pieces" not in large_parts.SYSTEM_BRIEF
+    assert "largest well-fitting part" in large_parts.SYSTEM_BRIEF
+    assert "measure_joints" in large_parts.SYSTEM_BRIEF and "check_model" in large_parts.SYSTEM_BRIEF
+
+
+def test_larger_parts_rejected_for_standard_or_edits():
+    for fields in ({}, {"agent_model": PREMIUM, "source_generation_id": str(uuid4())}):
+        with pytest.raises(ValidationError, match="Use larger parts"):
+            dispatch.PipModelCallRequest(prompt="Boat", use_larger_parts=True, **fields)

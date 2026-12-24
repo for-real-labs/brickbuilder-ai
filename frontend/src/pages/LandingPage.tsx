@@ -174,6 +174,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
+  const [largerPartsOwner, setLargerPartsOwner] = useState<string>();
   const [premiumOwner, setPremiumOwner] = useState<string>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
   const settingsOwner = session?.user.id ?? (localDevelopment ? 'local' : undefined);
@@ -323,12 +324,14 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const generation = landingModel.model?.generation;
   // A completed build always opens in Standard. Only a deliberate test selection changes its model.
   const premium = !generation && offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
+  const useLargerParts = premium && largerPartsOwner === settingsOwner;
   const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
   useEffect(() => {
     if (generation) {
       setPremiumOwner(undefined);
+      setLargerPartsOwner(undefined);
       setModelChoice(undefined);
     }
   }, [generation?.generation_id]);
@@ -720,6 +723,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           buildingAgent,
           agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
+          ...(useLargerParts && { useLargerParts: true }),
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
           detailLevel: getVoxelSize(size),
@@ -1443,6 +1447,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         <button key={tier} type="button" aria-pressed={active} disabled={loading || modelBusy || buddyChat.routing}
                           onClick={() => {
                             setModelChoice(undefined);
+                            if (tier === 'Standard') setLargerPartsOwner(undefined);
                             setPremiumOwner(tier === 'Premium' ? settingsOwner : undefined);
                             posthog.capture('landing_pip_quality_selected', { quality: tier });
                           }}
@@ -1453,6 +1458,24 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       );
                     })}
                   </div>
+                )}
+                {displayedMethod === "pip" && premium && (
+                  <label htmlFor="landing-larger-parts" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                    <input id="landing-larger-parts" type="checkbox" checked={useLargerParts}
+                      disabled={loading || modelBusy || buddyChat.routing}
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 disabled:opacity-50"
+                      onChange={event => {
+                        const enabled = event.target.checked;
+                        setLargerPartsOwner(enabled ? settingsOwner : undefined);
+                        posthog.capture('landing_pip_larger_parts_toggled', { enabled });
+                      }} />
+                    <span className="min-w-0 text-sm font-medium text-slate-700">
+                      Use larger parts
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                        Prefer larger bricks, plates and curved pieces while keeping small details.
+                      </span>
+                    </span>
+                  </label>
                 )}
                 {displayedMethod === "pip" && !premium && agentModels.length > 1 && (
                   <div className="mt-3 w-full text-sm font-medium text-slate-700 sm:max-w-72">

@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-24 | Pip Premium | [Optional preference for larger parts](2026-12-24-pip-agent-optional-larger-parts.md) |
 | 2026-12-24 | Pip Premium | [Two-point mounts and illustrated assembly guides](2026-12-24-pip-agent-illustrated-manual.md) |
 | 2026-12-23 | Pip Premium | [Plan construction before publishing](2026-12-23-pip-agent-independent-assembly.md) |
 | 2026-12-23 | Pip Premium | [Pip Chat studio and 100-credit builds](2026-12-23-pip-agent-premium-studio.md) |

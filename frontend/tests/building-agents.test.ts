@@ -66,6 +66,18 @@ describe('building agents', () => {
     expect((await PipAgentApiService.buildingAgents('token', signal)).examples).toEqual([]);
   });
 
+  it('only sends the larger parts flag for an opted-in new Premium build', async () => {
+    const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g' }), headers: new Headers() }));
+    vi.stubGlobal('fetch', sent);
+    const request = { prompt: 'Boat', model: 'claude-opus-5-5', agentModel: 'claude-opus-5-6-premium' as const,
+      authMode: 'api_key' as const, buildingAgent: 'pip-agent' as const };
+    await PipAgentApiService.generate(request, 'token');
+    await PipAgentApiService.generate({ ...request, useLargerParts: true }, 'token');
+    await PipAgentApiService.generate({ ...request, agentModel: 'gpt-6.2-sol', useLargerParts: true }, 'token');
+    const bodies = sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
+    expect(bodies.map(body => body.use_larger_parts)).toEqual([undefined, true, undefined]);
+  });
+
   it('sends the examples setting only when it is on', async () => {
     const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g', message: 'ok' }), headers: new Headers() }));
     vi.stubGlobal('fetch', sent);
