@@ -1,4 +1,4 @@
-"""Local CLI for the standalone Pip Chat experiment."""
+"""Design a LEGO model locally with Pip Premium."""
 
 import argparse
 import sys
@@ -16,7 +16,7 @@ from .workspace import validate
 def main():
     from anthropic import Anthropic
 
-    parser = argparse.ArgumentParser(prog="pip-chat", description=__doc__)
+    parser = argparse.ArgumentParser(prog="python -m pip_premium", description=__doc__)
     parser.add_argument("prompt")
     parser.add_argument(
         "--ref", nargs=3, action="append", default=[], metavar=("NAME", "FILE", "DESCRIPTION")

@@ -30,7 +30,7 @@ No second paid run of the fully automated recovery path. The budget transitions 
 
 ## Where it lives
 
-- [Usage and limitations](../../backend/pip_chat/README.md)
-- [Conversation and budget](../../backend/pip_chat/agent.py)
-- [Workspace tools](../../backend/pip_chat/tools.py)
-- [Offline tests](../../backend/tests/test_pip_chat.py)
+- [Usage and limitations](../../backend/pip_premium/README.md)
+- [Conversation and budget](../../backend/pip_premium/agent.py)
+- [Workspace tools](../../backend/pip_premium/tools.py)
+- [Offline tests](../../backend/tests/test_pip_premium.py)

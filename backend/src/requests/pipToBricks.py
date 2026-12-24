@@ -318,7 +318,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
     with tempfile.TemporaryDirectory(prefix="pip-generation-") as scratch:
         root = Path(scratch)
         if variant.premium:
-            from pip_chat.premium import UnpublishedDraft, build
+            from pip_premium.generation import UnpublishedDraft, build
 
             try:
                 return Built(*build(root, prompt, references, key, on_event, inventory, max_parts))

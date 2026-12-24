@@ -1,6 +1,6 @@
 # Pip Premium reference sets
 
-Pip Chat reads the index of 1,525 sets and 17,162 sections from `models.zip`. It opens individual MPDs on demand as **data only**. The [notice](NOTICE.md) and [CC BY-SA 4.0 license](LICENSE-CC-BY-SA-4.0.md) apply to the reference data independently of the application license.
+Pip Premium reads the index of 1,525 sets and 17,162 sections from `models.zip`. It opens individual MPDs on demand as **data only**. The [notice](NOTICE.md) and [CC BY-SA 4.0 license](LICENSE-CC-BY-SA-4.0.md) apply to the reference data independently of the application license.
 
 The archive replaces the former flattened script examples with nested MPDs for inspection, rendering and measurement. Build from `backend/` with the [pinned annotated data](https://github.com/jjohnson5253/ldraw-nova/tree/54e8ddf0e3a3f9b18cf80ef91487411495bb5d5b/data/models-annotated). Preserve the existing set links.
 

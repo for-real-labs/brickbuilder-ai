@@ -30,6 +30,6 @@ The trials used different reference selections and did not exercise a paid produ
 
 ## Where it lives
 
-- [Premium adapter](../../backend/pip_chat/premium.py) and [conversation](../../backend/pip_chat/agent.py)
+- [Premium adapter](../../backend/pip_premium/generation.py) and [conversation](../../backend/pip_premium/agent.py)
 - [Generation worker](../../backend/src/requests/pipToBricks.py)
 - [Billing migration](../../supabase/migrations/20261223190000_pip_premium_100_credits.sql) and [Premium selector](../../frontend/src/pages/LandingPage.tsx)

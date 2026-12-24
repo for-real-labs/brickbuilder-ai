@@ -1,6 +1,6 @@
 # Pip Premium design engine
 
-Pip Premium uses the Pip Chat studio to design LDraw models with Claude Opus. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](premium.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves expanded LDraw for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
+Pip Premium uses Claude Opus to design LDraw models. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves expanded LDraw for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The local CLI uses the operator's supplied sets.
 
@@ -9,7 +9,7 @@ The production [reference archive](../pip_agent/examples/archive/README.md) cont
 Use a trusted local LDraw installation containing `parts/`, `p/` and `LDConfig.ldr`. Set `ANTHROPIC_API_KEY` in the calling environment. From `backend/` run the following with an unused output directory.
 
 ```sh
-uv run python -m pip_chat \
+uv run python -m pip_premium \
   "A mechanical heron fishing beside a rocky stream" \
   --ldraw ~/ldraw --library ~/reference-sets \
   --budget 1.25 --out ~/Desktop/heron-trial
@@ -20,7 +20,7 @@ uv run python -m pip_chat \
 - The part source is the complete local LDraw parts directory. No shop inventory or available-color filter is applied.
 - `events.jsonl` logs tool names, paths, elapsed time and token charges. A saved `draft.mpd` may be incomplete. Only a successful local publish produces `model.mpd` and `notes.txt`. The CLI then writes a preview, inspection report and parts CSV.
 
-## How the experiment works
+## How the studio works
 
 The 19 commands approximate publicly visible workflow labels. Exact part lookup includes geometric bounds. Descriptive lookup uses word matches and synonyms. Blueprints are searchable MPD sections. Building memory is a short construction reference. The shell tool implements a few text commands without invoking a host shell. Step previews show a prefix of the expanded part list. Publication hands a model back to the caller.
 
@@ -37,5 +37,5 @@ Estimated cost uses the configured Opus 5.6 rates per million tokens of $4 input
 ## Offline tests
 
 ```sh
-uv run --group dev pytest -q tests/test_pip_chat.py
+uv run --group dev pytest -q tests/test_pip_premium.py
 ```

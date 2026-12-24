@@ -17,7 +17,7 @@ fi
 
 # Verify script isolation in the actual container runtime before passing health checks.
 if [ -n "${PIP_SANDBOX_USER:-}" ]; then
-    uv run python -m pip_chat.probe || exit 1
+    uv run python -m pip_premium.probe || exit 1
 fi
 
 # Use uv run to automatically use the virtual environment
