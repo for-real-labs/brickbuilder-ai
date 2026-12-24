@@ -1,6 +1,6 @@
 # Pip Premium design engine
 
-Pip Premium uses Claude Opus to design LDraw models. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves expanded LDraw for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
+Pip Premium uses Claude Opus to design LDraw models. Run one conversation per build. The model chooses how to inspect references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The local CLI uses the operator's supplied sets.
 
@@ -18,15 +18,36 @@ uv run python -m pip_premium \
 - Use `--ref bird path/to/bird.mpd "Articulated bird with a long neck"` for each handpicked reference. This makes the full file available immediately as `refs/bird.mpd`.
 - Optional `--library` indexes top-level MPDs and LDRs in a directory for on-demand retrieval. Share only references intended for this session. Set descriptions, selected geometry, script output and renders may be sent to Anthropic.
 - The part source is the complete local LDraw parts directory. No shop inventory or available-color filter is applied.
-- `events.jsonl` logs tool names, paths, elapsed time and token charges. A saved `draft.mpd` may be incomplete. Only a successful local publish produces `model.mpd` and `notes.txt`. The CLI then writes a preview, inspection report and parts CSV.
+- `events.jsonl` logs tool names, paths, elapsed time and token charges. A saved `draft.mpd` may be incomplete. Only a successful local publish produces the source `model.mpd`, the ordered guide `model.ldr` and `notes.txt`. The CLI then writes a preview, inspection report and parts CSV.
 
 ## How the studio works
 
-The 19 commands approximate publicly visible workflow labels. Exact part lookup includes geometric bounds. Descriptive lookup uses word matches and synonyms. Blueprints are searchable MPD sections. Building memory is a short construction reference. The shell tool implements a few text commands without invoking a host shell. Step previews show a prefix of the expanded part list. Publication hands a model back to the caller.
+The studio offers 22 commands. Exact part lookup includes geometric bounds. Descriptive lookup uses word matches and synonyms. Blueprints are searchable MPD sections. Building memory is a short construction reference. The shell tool implements a few text commands without invoking a host shell. Step previews show the first requested pieces in planned insertion order.
 
 Each script starts a fresh interpreter in an isolated temporary directory with a cleared environment and resource limits. The local CLI uses the macOS sandbox. The Linux service starts an isolated bootstrap, restricts the filesystem to a per-run workspace, drops all groups and switches to the dedicated unprivileged script account. A seccomp allowlist blocks networking, subprocesses and execution of other programs. Only a bounded set of validated text files persists between actions. The container tests its isolation and reference library before becoming ready.
 
-The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer. Inspection checks referenced IDs and rigid transforms, then flags duplicate placements, isolated bounds and intersections between simple rectangular bodies. These warnings cannot establish actual clutch, stability, complete collision freedom or availability in the chosen colors.
+The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer.
+
+## From a joint to an instruction
+
+1. Call `measure_joints` on the parts in a tricky mount. The studio writes measured locations and axes to `refs/joints.json`. `Model.snap` aligns a socket to a stud and can position a rigid section using a foot piece. Use `try_sections` to test up to 20 named sections totaling at most 1,200 pieces. A trial checks geometry in isolation, with a temporary color for inherited parts.
+2. Call `check_model` on the complete draft. The studio checks part and color IDs, poses, job limits, selected inventory, intersections, joints and assembly order. If the geometry needs work, `refs/fit.json` gives zero-based expanded part indices, conflicting pairs, loose groups, possible translations and any unresolved core. Large reports may be summarized. `fit_groups` tries small rigid translations on a copy and writes a new candidate only if it connects more pieces without increasing conflicts. Review the new file and publish that path explicitly.
+3. `publish_model` requires a plan for the exact current file. The guide contains physical placements, STEP boundaries and, when necessary, separate FILE sections to build on the bench before mounting them. The web adapter creates a separate placement-only script for later edits.
+
+For example, after measuring `3005,3024`, this script fits a 1×1 plate on a 1×1 brick in the sandbox.
+
+```python
+from kit import Model
+
+m = Model()
+base = m.add("3005", 4, 0, 0, 0)
+m.snap("3024", 15, base)
+m.save()
+```
+
+[The Premium planner](assembly/) samples raw LDraw triangles at 2 LDU along three axes. It uses the resulting material and cavities plus transformed library primitives to infer stud seats and selected pin, hole, bar and clip contacts. The planner tries removing parts along compatible joint axes, checking for obstructions and preserving a connected remainder. It can remove a small group together or split the model into independently planned assemblies. Reversing a successful sequence yields the steps.
+
+Sampling can miss thin features or report false conflicts. The bounded search can reject valid designs. It models straight translations and a subset of connectors. It cannot certify clutch strength, balance, hand clearance, flexible or articulated motion, or commercial availability of a part in a given color.
 
 ## Cost controls
 
@@ -37,5 +58,5 @@ Estimated cost uses the configured Opus 5.6 rates per million tokens of $4 input
 ## Offline tests
 
 ```sh
-uv run --group dev pytest -q tests/test_pip_premium.py
+uv run --group dev pytest -q tests/test_pip_premium*.py tests/test_pip_web.py
 ```

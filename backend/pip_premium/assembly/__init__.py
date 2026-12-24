@@ -1,0 +1,200 @@
+"""Independent mesh-based fit and instruction planning for the Premium studio."""
+
+from collections import Counter
+from dataclasses import dataclass
+import re
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from .fit import Bodies, TOL, contacts
+from .order import components, dismantle
+from .profiles import Profiles
+
+
+@dataclass
+class Result:
+    report: dict
+    instructions: str = ""
+    repairs: dict | None = None
+
+
+def row(piece):
+    transform = " ".join(format(v, ".12g") for v in (*piece.xyz, *piece.rotation.flat))
+    return f"1 {piece.color} {transform} {piece.name}"
+
+
+def _instruction(outward, assembly):
+    motion = {
+        (0, -1, 0): "down from above", (0, 1, 0): "up from below",
+        (1, 0, 0): "in from the right", (-1, 0, 0): "in from the left",
+        (0, 0, 1): "in from the back", (0, 0, -1): "in from the front",
+    }.get(outward, "along the angled joint")
+    subject = "the completed assembly " if assembly else ""
+    return f"0 !BRICKBUILDER DIRECTION Slide {subject}{motion}."
+
+
+def _directions(parts, moves, links, bodies):
+    """Emit ordinary STEP files, introducing MPD scopes only for independent builds."""
+    sections = []
+
+    def independent(i, j, direction):
+        # Require a disjoint projection perpendicular to insertion. Pieces
+        # shown together may be put in place in either order by the builder.
+        return j not in links[i] and any(
+            speed == 0 and abs(bodies.center[i, k] - bodies.center[j, k]) >= bodies.half[i, k] + bodies.half[j, k]
+            for k, speed in enumerate(direction)
+        )
+
+    def emit(sequence):
+        lines = []
+        previous = None
+        run = []
+        for move in sequence:
+            if move.children:
+                name = f"Assembly-{len(sections) + 1}.ldr"
+                child = [f"0 FILE {name}"]
+                sections.append(child)
+                child.extend(emit(move.children))
+                lines.append(f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}")
+                lines.append(_instruction(move.outward, True))
+                previous = None
+            else:
+                # Keep dependent placements on separate steps, even when
+                # adjacent on the same course (e.g. a sideways stack).
+                i, = move.members
+                piece = parts[i]
+                signature = (piece.section, move.outward, round(piece.xyz[1], 1))
+                if previous == signature and len(run) < 4 and all(independent(i, j, move.outward) for j in run):
+                    lines.pop()  # Continue the last step.
+                else:
+                    run = []
+                    if move.outward and move.outward != (0, -1, 0):
+                        lines.append(_instruction(move.outward, False))
+                run.append(i)
+                lines.append(row(piece))
+                previous = signature
+            lines.append("0 STEP")
+        return lines
+
+    lines = ["0 Pip Premium", "0 Name: model.ldr", *emit(moves)]
+    if sections:
+        lines.insert(0, "0 FILE premium.ldr")
+        for section in sections:
+            lines.extend(section)
+        lines.append("0 NOFILE")
+    return lines.count("0 STEP"), "\r\n".join(lines) + "\r\n"
+
+
+def _proposals(parts, profiles, groups):
+    """Find small translations that register whole islands with the largest body.
+
+    Suggestions only. A translation still has to clear the surrounding geometry.
+    """
+    # An internal joint of a module cannot be reused to connect that
+    # module. Exclude occupied sites on both sides before comparing shifts.
+    ports = {"stud": [], "socket": []}
+    for k, group in enumerate(groups):
+        for i in group:
+            p = parts[i]
+            for f in profiles.get(p.name).ports:
+                if f.kind in ports:
+                    ports[f.kind].append((k, p.xyz + p.rotation @ f.point, p.rotation @ f.axis))
+    if not all(ports.values()):
+        return {}
+    trees = {kind: cKDTree([p for _, p, _ in sites]) for kind, sites in ports.items()}
+    free = {}
+    for kind, other in (("stud", "socket"), ("socket", "stud")):
+        available = [[] for _ in groups]
+        for k, at, normal in ports[kind]:
+            if not any(normal @ ports[other][j][2] < -0.9999 for j in trees[other].query_ball_point(at, TOL)):
+                available[k].append((at, normal))
+        free[kind] = available
+    proposals = {}
+    for fixed, moving in (("stud", "socket"), ("socket", "stud")):
+        targets = free[fixed][0]
+        if not targets:
+            continue
+        tree = cKDTree([v for v, _ in targets])
+        for k in range(1, min(129, len(groups))):
+            shifts = Counter()
+            for at, normal in free[moving][k]:
+                for j in tree.query_ball_point(at, 22):
+                    target, axis = targets[j]
+                    if axis @ normal < -0.9999:
+                        shifts[tuple((target - at).round(3))] += 1
+            for delta in sorted(shifts, key=lambda d: (np.linalg.norm(d), -shifts[d]))[:4]:
+                proposals.setdefault(k, []).append({"shift": list(delta), "aligned": shifts[delta]})
+    return proposals
+
+
+def inspect(profiles: Profiles, parts, validate=None):
+    """An accepted result owns the exact instruction text to publish."""
+    report = {
+        "parts": len(parts),
+        "shapes": len({p.name for p in parts}),
+        "colors": len({p.color for p in parts}),
+        "sections": len({p.section for p in parts}),
+    }
+    if not parts:
+        return Result({**report, "error": "Empty assembly."})
+    poses = set()
+    for i, p in enumerate(parts):
+        if p.name not in profiles.library.titles or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*\.dat", p.name):
+            return Result({**report, "error": f"unknown library part #{i} {p.name[:80]}"})
+        if p.color not in profiles.library.colors or p.color in (16, 24):
+            return Result({**report, "error": f"#{i} {p.name} needs an explicit library color after inheritance."})
+        if not np.allclose(p.rotation.T @ p.rotation, np.eye(3), atol=1e-5, rtol=0) or np.linalg.det(p.rotation) < 0:
+            return Result({**report, "error": f"#{i} {p.name} in {p.section} needs a rotation without reflection or shear."})
+        pose = (p.name, *p.xyz.round(4), *p.rotation.round(5).flat)
+        if pose in poses:
+            return Result({**report, "error": f"Duplicate #{i} {p.name} in {p.section} at {p.xyz.tolist()}"})
+        poses.add(pose)
+    if validate:
+        try:
+            validate(parts)
+        except ValueError as exc:
+            return Result({**report, "error": str(exc)[:1000]})
+    bodies = Bodies(parts, profiles)
+    if len(parts) > 1:
+        for name in {p.name for p in parts}:
+            if not len(profiles.get(name).samples):
+                return Result({**report, "error": f"Unable to measure plastic for {name}. Try another part."})
+    hits = list(bodies.collisions())
+    links = contacts(parts, profiles)
+    groups = components(links)
+    report.update(components=len(groups), collisions=len(hits), joined_pairs=sum(map(len, links)) // 2)
+    stuck = []
+    if not hits and len(groups) == 1:
+        moves, stuck = dismantle(links, bodies)
+        if moves:
+            count, text = _directions(parts, moves, links, bodies)
+            return Result({"steps": count, **report}, text)
+
+    def label(i):
+        p = parts[i]
+        return f"#{i} {p.section[:45]} {p.name} at {p.xyz.round(2).tolist()}"
+
+    problems = []
+    solutions = {}
+    if hits:
+        patterns = Counter(tuple(sorted([parts[i].name, parts[j].name])) for i, j in hits)
+        problems.append(f"{len(hits)} plastic conflicts. Most frequent pairs {patterns.most_common(3)}.")
+        problems.extend(f"{label(i)} intersects {label(j)}." for i, j in hits[:2])
+    if len(groups) > 1:
+        solutions = _proposals(parts, profiles, groups)
+        for options in solutions.values():
+            options.sort(key=lambda item: (np.linalg.norm(item["shift"]), -item["aligned"]))
+        problems.append(f"{len(groups)} disconnected assemblies. Main group has {len(groups[0])} pieces.")
+        for k, group in enumerate(groups[1:4], 1):
+            problems.append(f"Group {k} ({len(group)} pieces) includes {label(group[0])}.")
+            if k in solutions:
+                problems.append(f"Trial translation in world LDU {solutions[k][0]['shift']}. Recheck clearance.")
+    if stuck:
+        problems.append(f"No clear insertion sequence for {len(stuck)} pieces including {label(stuck[0])}. "
+                        "Move the obstructing trim or change the mounting axis.")
+    repairs = {
+        "parts": [[p.section[:80], p.name, *p.xyz.round(4).tolist()] for p in parts],
+        "groups": groups, "conflicts": hits, "translations": solutions, "locked": stuck,
+    }
+    return Result({"error": " ".join(problems), **report}, repairs=repairs)
