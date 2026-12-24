@@ -4,19 +4,20 @@ import csv
 import json
 from collections import Counter
 
-from .geometry import expand, inspect_model, sections
+from .geometry import expand, sections
 from .render import render
 
 
-def export(directory, lib, text):
+def export(directory, studio, text):
+    lib = studio.lib
     groups = sections(text)
     parts = expand(groups)
-    report = inspect_model(lib, parts)
+    report = dict(studio.inspect_text(text))
     report["sections"] = len(groups)
     report["colors"] = len({p.color for p in parts})
     report["shapes"] = len({p.name for p in parts})
     report["scope"] = (
-        "Rectangular body overlaps and isolated bounds only. Connections and balance unverified."
+        "Standard physical checks with all LDraw parts. Strength, balance and insertion clearance remain unverified."
     )
     (directory / "report.json").write_text(json.dumps(report, indent=2))
     counts = Counter((p.name, p.color) for p in parts)

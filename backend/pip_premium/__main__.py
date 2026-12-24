@@ -36,13 +36,13 @@ def main():
         references[path] = placement_text(Path(source).read_text())
         descriptions[path] = description
     shelf = Shelf(args.library) if args.library else None
-    studio = Studio(Library(args.ldraw), references, descriptions, shelf)
+    studio = Studio(Library(args.ldraw), references, descriptions, shelf, prompt=args.prompt)
     args.out.mkdir(mode=0o700, parents=True)
     with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
         run(client, studio, args.prompt, args.out, args.budget)
     if not studio.published:
         sys.exit("No final model. Check events and any saved draft.")
-    export(args.out, studio.lib, studio.published[0])
+    export(args.out, studio, studio.published[0])
 
 
 if __name__ == "__main__":

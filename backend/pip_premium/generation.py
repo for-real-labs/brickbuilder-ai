@@ -3,6 +3,7 @@
 import base64
 import csv
 import json
+import logging
 from collections import Counter
 from functools import lru_cache
 from io import BytesIO
@@ -118,7 +119,7 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
             raise ValueError("Use explicit LDraw colors on physical parts after inheritance.")
         _editable(parts)
 
-    studio = Studio(_library(), files, {}, SetShelf(on_event), validate_parts=validate)
+    studio = Studio(_library(), files, {}, SetShelf(on_event), validate_parts=validate, prompt=prompt)
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
@@ -126,6 +127,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
     if not studio.published:
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
+    report = studio.inspect_text(studio.published[0])["standard"]
+    logging.getLogger(__name__).info(
+        "Pip Premium physical review passed=%s solid_pairs=%s unsupported_parts=%s clearances=%s order=%s",
+        report["passed"], report["solid_collisions"], report["pieces_without_ground_path"],
+        report["unresolved_clearances"], report["assembly_order"],
+    )
     parts = expand(sections(studio.published[0]))
     script, ldraw = _editable(parts)
     if on_event:

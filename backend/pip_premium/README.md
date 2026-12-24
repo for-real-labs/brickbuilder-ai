@@ -26,7 +26,15 @@ The 19 commands approximate publicly visible workflow labels. Exact part lookup 
 
 Each script starts a fresh interpreter in an isolated temporary directory with a cleared environment and resource limits. The local CLI uses the macOS sandbox. The Linux service starts an isolated bootstrap, restricts the filesystem to a per-run workspace, drops all groups and switches to the dedicated unprivileged script account. A seccomp allowlist blocks networking, subprocesses and execution of other programs. Only a bounded set of validated text files persists between actions. The container tests its isolation and reference library before becoming ready.
 
-The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer. Inspection checks referenced IDs and rigid transforms, then flags duplicate placements, isolated bounds and intersections between simple rectangular bodies. These warnings cannot establish actual clutch, stability, complete collision freedom or availability in the chosen colors.
+The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer.
+
+## Physical checks
+
+Both `check_model` and `publish_model` run [Standard’s checker](../pip_agent/checks.py) with assembly rules, surface clearance review and the full LDraw library. The [adapter](physical.py) uses the expanded placements and identifies sample problem parts by MPD section, part ID and world coordinates in LDU. The studio reuses the last report for identical file contents within one job. Changing a placement triggers a fresh review.
+
+The `standard` section distinguishes solid collisions from unresolved clearances. These counts may overlap. One unverified connection can leave many pieces without a path to ground. An order can be found even when clearances remain, and Standard can skip planning after earlier errors. The local CLI includes the findings in `report.json`.
+
+The designer is instructed to inspect the draft early enough to revise it. Physical findings are advisory. A direct publish still runs the checks and may finish before the designer sees their results. There is no extra AI phase or automatic geometry repair. Unknown parts, non-rigid transforms and explicit web job constraints remain blocking. The checks cannot establish actual clutch, strength, balance or complete collision freedom.
 
 ## Cost controls
 

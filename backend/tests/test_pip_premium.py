@@ -74,6 +74,7 @@ def test_inspection_is_advisory_except_format(library):
     studio.write_file("model.mpd", "\n".join((BRICK, BRICK, BRICK.replace("4 0", "4 100"))))
     report = studio.check_model()
     assert report["duplicate_placements"] == 1
+    assert "duplicate" in report["standard"]["error_kinds"]
     assert report["isolated_boxes"] == 1
     studio.write_file("model.mpd", BRICK.replace("123.dat", "../123.dat"))
     with pytest.raises(ValueError, match="unknown"):
@@ -197,7 +198,10 @@ class Messages:
             calls = [("write_file", {"path": "model.mpd", "text": MODEL}), ("check_model", {})]
         else:
             if not isinstance(initial, list):
-                assert len(kwargs["messages"][-1]["content"]) == 2
+                results = kwargs["messages"][-1]["content"]
+                assert len(results) == 2
+                assert not results[1]["is_error"]
+                assert "solid_collisions" in results[1]["content"][0]["text"]
             calls = [("publish_model", {"notes": "done"})]
         content = [
             SimpleNamespace(type="tool_use", id=str(n), input=params, name=name)
@@ -230,14 +234,21 @@ def test_budget_stop_keeps_draft_separate(tmp_path, library):
     assert not (tmp_path / "model.mpd").exists()
 
 
-def test_rectangular_intersections_ignore_studs_and_touching_faces(library):
-    library.titles["123.dat"] = "Plate  1 x  1"
-    library.bounds = lambda name: np.array([[-10, -4, -10], [10, 8, 10]], dtype=float)
+@pytest.fixture
+def physical_studio(tmp_path):
+    from pip_agent_support import make_library
 
+    return Studio(Library(make_library(tmp_path / "ldraw")), {}, {})
+
+
+PLATE = BRICK.replace("123.dat", "3024.dat")
+
+
+def test_standard_intersections_ignore_studs_and_touching_faces(physical_studio):
     def count(x, y, degrees=0):
         rot = " ".join(map(str, kit.ry(degrees)))
-        pieces = expand(sections(f"{BRICK}\n1 4 {x} {y} 0 {rot} 123.dat"))
-        return inspect_model(library, pieces)["overlap_pairs"]
+        physical_studio.write_file("model.mpd", f"{PLATE}\n1 4 {x} {y} 0 {rot} 3024.dat")
+        return physical_studio.check_model()["standard"]["solid_collisions"]
 
     assert count(0, 8) == 0
     assert count(20, 0) == 0
@@ -246,16 +257,105 @@ def test_rectangular_intersections_ignore_studs_and_touching_faces(library):
     assert count(24, 0, 45) == 0
 
 
+def test_standard_open_palette_and_assembly_order(physical_studio):
+    # 3660 is deliberately excluded from the test supplier catalog.
+    physical_studio.write_file("model.mpd", BRICK.replace("123.dat", "3660.dat"))
+    assert "palette" not in physical_studio.check_model()["standard"]["error_kinds"]
+    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 8"))
+    review = physical_studio.check_model()["standard"]
+    assert review["passed"] and review["assembly_order"] == "found"
+    assert review["pieces_without_ground_path"] == 0
+
+
+def test_publish_checks_exact_latest_mpd_even_without_prior_inspection(physical_studio, monkeypatch):
+    checker = physical_studio.checker
+    calls = []
+    check = checker.check
+
+    def track(build):
+        calls.append(build)
+        return check(build)
+
+    monkeypatch.setattr(checker, "check", track)
+    physical_studio.write_file("model.mpd", PLATE)
+    assert physical_studio.check_model()["standard"]["passed"]
+    assert physical_studio.check_model()["standard"]["passed"]
+    assert len(calls) == 1
+    physical_studio.ws.files["model.mpd"] = (
+        PLATE + "\n1 4 0 4 0 1 0 0 0 1 0 0 0 1 Wing.ldr\n0 FILE Wing.ldr\n" + PLATE
+    )
+    review = physical_studio.publish_model()["standard"]
+    assert len(calls) == 2
+    assert not review["passed"] and review["solid_collisions"] == 1
+    assert "wing.ldr 3024.dat @(0.0,4.0,0.0)" in review["material_pairs_ldu"][0]
+    assert physical_studio.published
+
+
+def test_unsupported_group_is_distinct_from_a_collision(physical_studio):
+    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 -48"))
+    review = physical_studio.check_model()["standard"]
+    assert review["pieces_without_ground_path"] == review["unsupported_groups"] == 1
+    assert review["solid_collisions"] == review["unresolved_clearances"] == 0
+    assert review["assembly_order"] == "not reached"
+    assert "3024.dat" in review["unsupported_examples_ldu"][0]
+
+
+def test_full_solid_count_survives_standard_message_limit(physical_studio):
+    lines = [PLATE.replace("4 0 0", f"4 {x} {y}") for x in range(0, 400, 40) for y in (0, 4)]
+    physical_studio.write_file("model.mpd", "\n".join(lines))
+    review = physical_studio.check_model()["standard"]
+    assert review["solid_collisions"] == 10
+    assert len(review["material_pairs_ldu"]) == 3
+
+
+def test_order_found_is_separate_from_clearance_approval(physical_studio, monkeypatch):
+    from pip_agent.checks import Issue, Report
+
+    # Standard discards the plan after finding an order if clearances remain unresolved.
+    report = Report(
+        instruction_review="order_found",
+        errors=[Issue("overlap", "Unresolved clearance", (0, 1))],
+        clearance_unresolved=1,
+    )
+    monkeypatch.setattr(physical_studio.checker, "check", lambda build: report)
+    physical_studio.write_file("model.mpd", PLATE + "\n" + PLATE.replace("4 0 0", "4 0 8"))
+    review = physical_studio.check_model()["standard"]
+    assert not review["passed"] and review["assembly_order"] == "found"
+    assert review["unresolved_clearances"] == 1 and not review["solid_collisions"]
+
+
+def test_unchanged_publish_reuses_inspection_and_preserves_assembly_warnings(physical_studio, monkeypatch):
+    from pip_agent.checks import Issue, Report
+
+    report = Report(errors=[Issue("sequence", "Blocked placement")])
+    physical_studio.write_file("model.mpd", PLATE)
+    monkeypatch.setattr(physical_studio.checker, "check", lambda build: report)
+    checked = physical_studio.check_model()
+    assert checked["standard"]["assembly_order"] == "failed"
+    monkeypatch.setattr(physical_studio.checker, "check", lambda build: pytest.fail("Redundant review"))
+    assert physical_studio.publish_model() == checked
+    assert physical_studio.published
+
+
+def test_bound_dense_input_before_contact_enumeration(physical_studio):
+    physical_studio.write_file("model.mpd", "\n".join([PLATE] * 400))
+    with pytest.raises(ValueError, match="coincident"):
+        physical_studio.publish_model()
+    assert not physical_studio.published
+
+
 def test_export_is_local_and_rolls_up_nested_parts(library, tmp_path):
     from pip_premium.export import export
 
     export(
         tmp_path,
-        library,
+        Studio(library, {}, {}),
         NESTED.replace("0 FILE My Wing", "1 4 40 0 0 1 0 0 0 1 0 0 0 1 My Wing.ldr\n0 FILE My Wing"),
     )
     assert "123.dat,4,2" in (tmp_path / "parts.csv").read_text()
-    assert json.loads((tmp_path / "report.json").read_text())["sections"] == 2
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["sections"] == 2
+    assert "assembly_order" in report["standard"]
     assert (tmp_path / "preview.png").exists()
 
 

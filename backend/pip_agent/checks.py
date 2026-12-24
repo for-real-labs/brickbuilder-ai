@@ -56,6 +56,7 @@ class Report:
     overlap_pairs: set[tuple[int, int]] = field(default_factory=set, repr=False)
     unplaced: tuple[int, ...] = field(default=(), repr=False)
     floating_groups: list[list[int]] = field(default_factory=list, repr=False)
+    material_collisions: int = 0  # detected solid pairs before message truncation
     clearance_candidates: int = 0
     clearance_unresolved: int = 0
     estimated_parts_cost: str | None = None
