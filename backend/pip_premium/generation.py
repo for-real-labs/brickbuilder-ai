@@ -117,7 +117,7 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
-    refined = os.getenv("PIP_PREMIUM_METHOD") == "refine-v2"
+    refined = os.getenv("PIP_PREMIUM_METHOD", "refine-v2") == "refine-v2"
 
     def validate(parts):
         if max_parts is not None and len(parts) > max_parts:

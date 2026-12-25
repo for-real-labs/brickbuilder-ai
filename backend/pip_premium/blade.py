@@ -26,7 +26,16 @@ FITTINGS = {
     "red": (320, 4, 320),
     "green": (288, 288, 288),
 }
-COLORS = {"black": 0, "brown": 70, "red": 320, "green": 288, "teal": 321, "violet": 85, "blue": 1, "gold": 297}
+COLORS = {
+    "black": 0,
+    "brown": 70,
+    "red": 320,
+    "green": 288,
+    "teal": 321,
+    "violet": 85,
+    "blue": 1,
+    "gold": 297,
+}
 METALS = {"steel": (71, 179), "white": (15, 71), "ice-blue": (15, 212), "dark": (72, 0)}
 
 
@@ -38,28 +47,33 @@ def widths(count, parts, first=0):
         count -= n
 
 
-def spine(model, length, base, edge, trim):
+def spine(model, length, base, edge, trim, *, wrapped=False):
     def row(parts, color, y, start, stop, first=0):
         for n in widths(stop - start, parts, first):
             model.add(parts[n], color, 20 * start + 10 * n, y, 0, group=OBJECT)
             start += n
 
+    # The wrapped core replaces the spine to the left of the neck at X=-6.
     # Stagger long plate joints. The two bearings are deliberately at different heights.
     row(TILES, edge, -8, 0, length)
-    row(TILES, base, -8, -27, -5, 4)
+    start = -6 if wrapped else -27
+    row(TILES, base, -8, start, -5, 1 if wrapped else 4)
     row(PLATES, base, -8, -5, 0)
     for y, first in ((0, 8), (72, 12)):
-        row(PLATES, base, y, -27, length, first)
+        row(PLATES, base, y, start, length, first)
     for y, first in ((32, 10), (40, 5)):
-        row(PLATES, edge, y, -28, length + 5, first)
+        row(PLATES, edge, y, -6 if wrapped else -28, length + (7 if wrapped else 5), first)
     row(PLATES, edge, 80, -5, length, 6)
-    seats = [-28, -26, -24, -23, -17, -12, -8, -5, -3, -1, *range(0, length, 6), length]
+    handle = [-6] if wrapped else [-28, -26, -24, -23, -17, -12, -8]
+    seats = [*handle, -5, -3, -1, *range(0, length, 6), length]
     for y in (8, 48):
-        start = -28
+        start = seats[0]
         for x in seats:
             row(BRICKS, edge if start >= 0 else base, y, start, x)
-            n = 1 if x in (-24, -1) else 2
-            model.add(47905 if n == 1 else 52107, edge if x >= 0 else base, 20 * x + 10 * n, y, 0, group=OBJECT)
+            n = 1 if x in (-24, -6, -1) else 2
+            model.add(
+                47905 if n == 1 else 52107, edge if x >= 0 else base, 20 * x + 10 * n, y, 0, group=OBJECT
+            )
             start = x + n
 
     for y in (-32, -72, 88, 128):
@@ -89,20 +103,24 @@ class Face:
             self.add(parts[n], color, start + n / 2, row, layer)
             start += n
 
-    def blade(self, length, edge, fuller, mark, trim):
+    def blade(self, length, edge, fuller, mark, trim, *, wrapped=False):
         repeats = [12] * ((length - 16) // 12)
         self.strip(DOUBLE, edge, 0, -1.5, 0, [8, *repeats, 8])
         self.strip(DOUBLE, edge, 0, 1.5, 0, [*repeats, 10, 6])
         self.strip(PLATES, edge, 0, 0, 0, [6, 10, *repeats])
-        self.add(3710, edge, length + 2, 0, 0)
-        wide = fuller == 212
+        # A six-stud wedge above a four-stud wedge lengthens the taper by two studs.
+        extension = 2 if wrapped else 0
+        tip = length + extension
+        self.add(PLATES[4 + extension], edge, length + 2 + extension / 2, 0, 0)
+        wide = wrapped or fuller == 212
         if wide:
             self.strip(DOUBLE, edge, 8, 0.5, 1, widths(length - 8, DOUBLE))
             self.strip(PLATES, edge, 8, -1, 1, widths(length - 8, PLATES, 6))
             for r in (-1, 0, 1):
-                self.strip(TILES, fuller, 8, r, 2, widths(length - 8, TILES))
-            self.add("3023b", edge, length + 1, 0, 1)
-            self.add("3069b", fuller, length + 1, 0, 2)
+                tone = edge if wrapped and r else fuller
+                self.strip(TILES, tone, 8, r, 2, widths(length - 8, TILES))
+            self.add(PLATES[2 + extension], edge, length + 1 + extension / 2, 0, 1)
+            self.add(TILES[2 + extension], fuller, length + 1 + extension / 2, 0, 2)
         else:
             self.strip(PLATES, edge, 8, 0, 1, [*repeats, 10])
             self.strip(TILES, fuller, 8, 0, 2, widths(length - 12, TILES))
@@ -113,21 +131,31 @@ class Face:
             for x in range(8 + half_span, length, 2 * half_span):
                 self.add(
                     85984 if wide else 88930,
-                    edge,
+                    15 if wrapped and edge == 71 else edge,
                     x,
                     sign * (2 if wide else 1.5),
                     1,
                     0 if top else 180,
                     bearing=True,
                 )
-            self.add(43722 if top else 43723, edge, length + 1.5, sign * 1.5, 0, -90)
-            self.add(24307 if top else 24299, edge, length + 1, sign * 1.5, 1, -90)
-            self.add("3069b", fuller if wide else edge, length + 1, sign, 2)
-            self.add(15573, edge, length + 2.5 + (sign < 0), 0.5 * sign, 1, 90)
+            if wrapped:
+                self.add(78444 if top else 78443, edge, length + 3, sign * 1.5, 0, -90)
+                self.add(41769 if top else 41770, edge, length + 2, sign * 1.5, 1, -90)
+            else:
+                self.add(43722 if top else 43723, edge, length + 1.5, sign * 1.5, 0, -90)
+                self.add(24307 if top else 24299, edge, length + 1, sign * 1.5, 1, -90)
+            self.add(
+                TILES[2 + extension],
+                fuller if wide and not wrapped else edge,
+                length + 1 + extension / 2,
+                sign,
+                2,
+            )
+            self.add(15573, edge, tip + 2.5 + (sign < 0), 0.5 * sign, 1, 90)
             if sign < 0:
-                self.add("3070b", edge, length + 2.5, sign, 1)
-            self.add(65426 if top else 65429, edge, length + 4, sign, 2, -90)
-        self.add(22385, fuller if wide else edge, length + 3.5, 0, 3, -90)
+                self.add("3070b", edge, tip + 2.5, sign, 1)
+            self.add(65426 if top else 65429, edge, tip + 4, sign, 2, -90)
+        self.add(22385, fuller if wide else edge, tip + 3.5, 0, 3, -90)
         self.collar(mark, edge, trim)
 
     def collar(self, mark, edge, trim):
@@ -140,7 +168,12 @@ class Face:
                 self.add("3070b", edge, x, 0, 1)
                 self.add(3666, edge, x, 0, 2, 90)
             triangles(
-                self.model, OBJECT, (70, 38, -34 * self.side), edge, trim, mul(self.rotation, rz(90 * self.side))
+                self.model,
+                OBJECT,
+                (70, 38, -34 * self.side),
+                edge,
+                trim,
+                mul(self.rotation, rz(90 * self.side)),
             )
         else:
             for x in (1.5, 2.5, 3.5, 4.5, 5.5):
@@ -247,6 +280,80 @@ class Face:
         self.add("3069b", relief, -26, 1, 2)
         for y in (-1, 0, 1):
             self.add(54200, relief, -24.5, y, 2, -90, bearing=True)
+
+
+def wrapped_grip(model, base, binding, trim):
+    """Four outward-facing rails tie a horizontal core to studs on both sides of the guard."""
+    along = rz(-90)
+    for x in range(-440, -120, 40):
+        model.add(4733, base, x, 38, 0, along, OBJECT)
+        for distance in (24, 32):
+            model.add(3024, base, x + distance, 38, 0, along, OBJECT)
+
+    for turn in (0, 90, 180, 270):
+        wrap_face(model, turn, base, binding, trim)
+
+    # Two offset courses convert the central stud to a square seat for the cone.
+    def cap(part, color, distance, y=0, z=0, spin=0):
+        model.add(part, color, -440 - distance, 38 + y, z, mul(along, ry(spin)), OBJECT)
+
+    cap(3623, base, 8)
+    for y in (-20, 0, 20):
+        cap(3623, base, 16, y, spin=90)
+        cap(34103, base, 24, y, spin=90)
+    cap(3021, trim, 32)
+    for z in (-10, 10):
+        cap(34103, trim, 40, z=z)
+    cap("3943b", trim if base in (288, 320) else base, 88)
+    cap("4032a", trim, 96)
+    cap("3942c", base, 144)
+    cap(98138, trim, 152)
+
+
+def wrap_face(model, turn, base, binding, trim):
+    """The lowest diamond rests on the tiled bearing at Y=80."""
+    # The supplier has turquoise 1x2 tiles and plates but no matching 1x1 tile.
+    end = base if binding == 3 else binding
+    rotation = rx(turn)
+
+    def put(part, color, x, layer, row=0, spin=0):
+        _, y, z = apply(rotation, (0, -18 - 8 * layer, 20 * row))
+        model.add(part, color, 20 * x, 38 + y, z, mul(rotation, ry(spin)), OBJECT)
+
+    # Stagger the two layers. The wider side rails reach onto the neck.
+    for layer in (0, 1):
+        if turn in (90, 270):
+            for parts, row, spans in (
+                (DOUBLE | {3: 3021}, layer - 0.5, (10, 4, 3) if not layer else (8, 3, 6)),
+                (PLATES, 1 - 2 * layer, (12, 5) if not layer else (6, 8, 3)),
+            ):
+                start = -22
+                for n in spans:
+                    put(parts[n], base, start + n / 2, layer, row)
+                    start += n
+        else:
+            start = -22
+            for n in (8, 8) if not layer else (10, 6):
+                put(PLATES[n], base, start + n / 2, layer)
+                start += n
+
+    if turn in (90, 270):
+        for row in (-1, 1):
+            for x in range(-21, -7, 2):
+                put("3069b", binding, x, 2, row)
+            put("3070b", end, -7.5, 2, row)
+        put(63864, trim, -5.5, 2, spin=90)
+        put(63864, base, -6.5, 2, spin=90)
+    else:
+        put("3070b", trim, -6.5, 2)
+    for i in range(5):
+        x = -20.5 + 3 * i
+        put(3024, binding, x, 2)
+        put("3068b", base, x, 3, spin=45)
+        if i < 4:
+            put("3069b", binding, x + 1.5, 2)
+    for x in (-21.5, -7.5):
+        put("3070b", end, x, 2)
 
 
 def display(model, colors, trim, binding, mark):
@@ -361,12 +468,17 @@ def build(length, guard, fittings, binding, wrap, metal, gem, mark):
     colors = FITTINGS[fittings]
     edge, fuller = METALS[metal]
     trim = 297 if gem == "gold" or fittings == "gold" else 179
-    spine(model, length, colors[0], edge, trim)
+    wrapped = wrap == "four-sided"
+    spine(model, length, colors[0], edge, trim, wrapped=wrapped)
+    if wrapped:
+        # Use dark turquoise where stocked. The matching stand tiles come in azure.
+        wrapped_grip(model, colors[0], 3 if binding == "teal" else COLORS[binding], trim)
     for side in (1, -1):
         face = Face(model, side)
-        face.blade(length, edge, fuller, mark, trim)
+        face.blade(length, edge, fuller, mark, trim, wrapped=wrapped)
         face.guard(guard, colors, gem, trim)
-        face.handle(colors, COLORS[binding], wrap, trim)
+        if not wrapped:
+            face.handle(colors, COLORS[binding], wrap, trim)
     display(model, colors, trim, COLORS[binding], mark)
     for group in (STAND, OBJECT):
         model.add(group, 16, 0, 0, 0)

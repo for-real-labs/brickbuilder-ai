@@ -126,7 +126,7 @@ class Candidate:
         studio.ws.files = self.files.copy()
 
 
-def _refine(session, studio, prompt, brief, frame=None):
+def _refine(session, studio, prompt, brief, frame=None, *, preset=False):
     """Only a visually accepted result can replace a previously accepted model."""
     best = None
     anchor = None
@@ -148,7 +148,7 @@ def _refine(session, studio, prompt, brief, frame=None):
         try:
             seeded = index == 0 and frame and _frame(studio, frame)
             if seeded:
-                session.event(frame="blade")
+                session.event(frame="blade", wrap=frame["wrap"])
                 anchor = studio.published[0]
                 marked = frame["mark"] == "three triangles in a pyramid"
                 (session.directory / "draft.mpd").write_text(studio.published[0])
@@ -180,7 +180,8 @@ def _refine(session, studio, prompt, brief, frame=None):
             if review["choice"] == "new":
                 best = candidate
                 anchor = anchor or best.published[0]
-            if best and (review["complete"] or review["choice"] != "new"):
+            # Preserve the repeatable recipe once the reviewer has accepted it.
+            if best and ((preset and seeded) or review["complete"] or review["choice"] != "new"):
                 break
             candidate.restore(studio)
             instructions = brief + "\n" + subject.REVISION
@@ -215,20 +216,26 @@ def run(
     if not budget.is_finite() or not Decimal("0.35") <= budget <= MAX_SPEND:
         raise ValueError("The refinement budget must be between $0.35 and $2.00")
     session = agent.Session(client, directory, budget, on_event)
-    session.stage = "observe"
-    reply = _opinion(session, subject.observation(prompt))
-    cues = subject.read_subject(reply) if reply else {}
+    unrestricted = inventory is None and max_parts is None
+    preset = subject.sword_preset(prompt) if unrestricted else None
+    session.stage = "preset" if preset else "observe"
+    if preset:
+        cues = preset
+    else:
+        reply = _opinion(session, subject.observation(prompt))
+        cues = subject.read_subject(reply) if reply else {}
     if not cues:
         session.event(stop="missing_subject")
         return session.finish(studio)
     prepare(studio, cues, inventory)
     session.event(display=cues["display"])
-    frame = cues.get("blade") if inventory is None and max_parts is None else None
+    frame = cues.get("blade") if unrestricted else None
     _refine(
         session,
         studio,
         subject.with_subject(prompt, cues),
         subject.design_brief(system_brief, studio.require_lift),
         frame,
+        preset=bool(preset),
     )
     return session.finish(studio)

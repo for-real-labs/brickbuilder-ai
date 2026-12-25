@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--library", type=Path, help="Directory of searchable MPD and LDR sets")
     parser.add_argument("--ldraw", type=Path, default=Path.home() / "ldraw")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--refine", action="store_true", help="Use the Opus-only visual review experiment")
+    parser.add_argument("--refine", action="store_true", help="Use the web method with Opus visual review")
     parser.add_argument("--budget", type=Decimal, help="Total USD cap, including reviews")
     args = parser.parse_args()
     if sys.platform != "darwin":

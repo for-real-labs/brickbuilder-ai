@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-24 | Pip Premium | [Default Opus review and two removable sword designs](2026-12-24-pip-agent-sword-displays.md) |
 | 2026-12-24 | Pip Premium | [Opus visual review and removable display checks](2026-12-24-pip-agent-opus-refinement.md) |
 | 2026-12-24 | Pip Premium | [Optional preference for larger parts](2026-12-24-pip-agent-optional-larger-parts.md) |
 | 2026-12-24 | Pip Premium | [Two-point mounts and illustrated assembly guides](2026-12-24-pip-agent-illustrated-manual.md) |

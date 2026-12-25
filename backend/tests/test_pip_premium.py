@@ -375,6 +375,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
     from src.utils.parts_inventory import PartsInventory
 
     events = []
+    monkeypatch.setenv("PIP_PREMIUM_METHOD", "single-pass")
     monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
     monkeypatch.setattr(generation, "_library", lambda: library)
     monkeypatch.setattr(generation, "studio_preview", lambda root: None)
@@ -512,7 +513,7 @@ def refined_build(tmp_path, library, *outputs, limit="2", prompt="A red gear"):
     return studio, cost, client.messages.requests, [data["usage"] for k, data in events if k == "turn"]
 
 
-def test_opt_in_passes_keep_reference_review_each_candidate_and_meter_once(tmp_path, library):
+def test_refinement_passes_keep_reference_review_each_candidate_and_meter_once(tmp_path, library):
     from pip_premium.generation import _brief
     from pip_premium.large_parts import SYSTEM_BRIEF
     from pip_premium.subject import design_brief
@@ -563,6 +564,49 @@ def test_last_checked_design_is_recovered_and_still_needs_a_review(tmp_path, lib
     assert len(requests) == 4 and studio.published[0] == MODEL
 
 
+@pytest.mark.parametrize("prompt,wrap", [
+    ("Master sword from zelda", "crossed"),
+    ("Master Sword from Zelda with a four-sided grip", "four-sided"),
+])
+def test_approved_sword_recipe_needs_only_one_opus_review(tmp_path, library, monkeypatch, prompt, wrap):
+    from pip_premium import refinement
+
+    def seed(studio, frame):
+        assert studio.require_lift and frame["wrap"] == wrap
+        assert frame["mark"] == "three triangles in a pyramid"
+        studio.published = (MODEL, "fixture")
+        studio.instructions = BRICK
+        return True
+
+    monkeypatch.setattr(refinement, "_frame", seed)
+    studio = Studio(library, {}, {})
+    messages = ReviewMessages(assess("new", complete=False))
+    refinement.run(SimpleNamespace(messages=messages), studio, prompt, tmp_path)
+    assert studio.published[0] == MODEL
+    assert len(messages.requests) == 1
+    request = messages.requests[0]
+    assert request["tools"][0]["name"] == "assess"
+    blocks = request["messages"][0]["content"]
+    assert blocks[0]["text"] == prompt
+    assert sum(b["type"] == "image" for b in blocks) == 2
+
+
+@pytest.mark.parametrize("limit", ["inventory", "max_parts"])
+def test_sword_recipe_cannot_bypass_limits(tmp_path, library, monkeypatch, limit):
+    from pip_premium import refinement
+    from src.utils.parts_catalog import PartsCatalog
+
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    monkeypatch.setattr(refinement, "_catalog", lambda *_: stock)
+    constraints = {"max_parts": 3} if limit == "max_parts" else {"inventory": stock}
+    monkeypatch.setattr(refinement, "_frame", lambda *_: pytest.fail("constrained frame"))
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new", True))
+    studio = Studio(library, {}, {})
+    refinement.run(SimpleNamespace(messages=messages), studio, "Master sword from zelda", tmp_path, **constraints)
+    assert messages.requests[0]["tools"][0]["name"] == "describe"
+    assert len(messages.requests) == 3
+
+
 def test_invalid_observations_and_unpriced_calls_stop_before_design(tmp_path, library):
     studio, _, calls, _ = refined_build(tmp_path, library, [("describe", {"subject": "x"})])
     assert not studio.published and len(calls) == 1
@@ -598,14 +642,18 @@ def test_replacement_never_reaches_optional_visual_vote(tmp_path, library):
     assert '"stop": "replacement"' in (tmp_path / "events.jsonl").read_text()
 
 
-def test_web_refinement_is_explicit_and_exports_only_checked_data(tmp_path, library, monkeypatch):
+@pytest.mark.parametrize("method", [None, "refine-v2"])
+def test_web_refinement_is_default_and_exports_only_checked_data(tmp_path, library, monkeypatch, method):
     from contextlib import nullcontext
 
     from pip_premium import generation
     from src.utils.parts_inventory import PartsInventory
 
     renders = []
-    monkeypatch.setenv("PIP_PREMIUM_METHOD", "refine-v2")
+    if method is None:
+        monkeypatch.delenv("PIP_PREMIUM_METHOD", raising=False)
+    else:
+        monkeypatch.setenv("PIP_PREMIUM_METHOD", method)
     monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
     monkeypatch.setattr(generation, "_library", lambda: library)
     monkeypatch.setattr(generation, "studio_preview", lambda root, **kwargs: renders.append(kwargs))

@@ -1,6 +1,7 @@
 """Observe the requested subject before making construction decisions."""
 
 import json
+import re
 
 from .agent import MODEL
 
@@ -15,17 +16,53 @@ FIELDS = {
     "architecture, vehicles, figures, sets, small builds, or if user wants no rack or another mount.",
 }
 
-# A shape family, not a lookup by title. Omit it for unrelated or incompatible builds.
+# The freeform observer can also use these profiles for other straight swords.
 BLADE = {
     "length": ["short", "medium", "long"],
     "guard": ["straight", "swept"],
     "fittings": ["black", "steel", "gold", "red", "blue", "violet", "blue-violet", "green"],
     "binding": ["black", "brown", "red", "blue", "violet", "green", "teal"],
-    "wrap": ["crossed", "bands", "plain"],
+    "wrap": ["crossed", "bands", "plain", "four-sided"],
     "metal": ["steel", "ice-blue", "white", "dark"],
     "gem": ["gold", "red", "blue", "green", "none"],
     "mark": ["three triangles in a pyramid", "diamond", "none"],
 }
+
+
+def sword_preset(prompt):
+    """Match only the two unmodified, text-only display requests.
+
+    Full matching leaves custom versions, colors, sizes and negative constraints
+    with the observer. The web adapter represents photo requests as blocks.
+    """
+    if not isinstance(prompt, str):
+        return None
+    text = " ".join(prompt.casefold().split()).rstrip(".!?")
+    match = re.fullmatch(
+        r"(?:(?:build|make|create|design) (?:me )?)?(?:(?:a|the) )?"
+        r"(?:zelda(?:['’]s)? )?master sword(?: from (?:the legend of )?zelda)?"
+        r"(?P<wrapped> with (?:a )?(?:turquoise )?four[ -]sided (?:diamond )?(?:grip|handle|wrap)"
+        r"(?:,? (?:and )?a tapered pommel)?(?:,? and a beveled (?:steel )?blade)?)?"
+        r"(?: on a (?:display )?stand)?",
+        text,
+    )
+    if not match:
+        return None
+    wrapped = bool(match["wrapped"])
+    return {
+        "subject": "Master Sword from The Legend of Zelda",
+        "display": "lift",
+        "blade": {
+            "length": "long",
+            "guard": "swept",
+            "fittings": "blue-violet",
+            "binding": "teal" if wrapped else "green",
+            "wrap": "four-sided" if wrapped else "crossed",
+            "metal": "steel",
+            "gem": "gold",
+            "mark": "three triangles in a pyramid",
+        },
+    }
 
 
 def observation(prompt):
@@ -36,7 +73,10 @@ def observation(prompt):
         "description": "For a lift-off straight double-edged sword with a crossguard, record the closest "
         "visible features for a modular frame. Omit for all other subjects, curved blades, "
         "unusual silhouettes or incompatible constraints. Fittings are the guard and pommel. "
-        "Binding is the grip wrap. Mark is the blade emblem. Use none for absent decoration.",
+        "Binding is the grip wrap. Use crossed for a standard diamond or crisscross grip. "
+        "Choose four-sided for an explicit all-around diamond wrap or a tapered pommel with "
+        "a beveled blade. This option has five diamonds on each face and a longer taper. "
+        "Use teal for a turquoise wrap. Mark is the blade emblem. Use none for absent decoration.",
         "properties": {key: {"type": "string", "enum": values} for key, values in BLADE.items()},
         "required": list(BLADE),
         "additionalProperties": False,
