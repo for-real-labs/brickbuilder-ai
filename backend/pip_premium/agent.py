@@ -137,12 +137,12 @@ class Session:
             self.on_event("checkpoint", {})
         return self.client.messages.count_tokens(**request).input_tokens
 
-    def send(self, request, count, maximum, **options):
+    def send(self, request, count, maximum, *, effort="high", **options):
         if request["model"] != MODEL or not 0 < maximum <= allowance(self.remaining, count):
             raise ValueError("Invalid model or allowance for this session")
-        self.event(request_max_tokens=maximum, context=count, effort="high")
+        self.event(request_max_tokens=maximum, context=count, effort=effort)
         with self.client.messages.stream(
-            **request, max_tokens=maximum, output_config={"effort": "high"},
+            **request, max_tokens=maximum, output_config={"effort": effort},
             service_tier="standard_only", **options,
         ) as stream:
             reply = stream.get_final_message()
