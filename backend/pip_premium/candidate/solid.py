@@ -139,11 +139,16 @@ class Solid:
                     for k in (j, j + 1):
                         slope(54200, i, k, crown, c, a)
 
-    def visor(self, x, z, h, width, color, glass=40, trim=None):
+    def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
         if width not in (4, 6):
             raise ValueError("Curved glazing must be four or six studs wide.")
         self.part(65633 if width == 6 else 18973, x, z, h, glass)
+        if panorama:
+            self.part(65633 if width == 6 else 18973, x, z + 6, h, glass, 180)
+            # Bridge both pairs of raised bosses with one real tile.
+            self.part(87079, x + width // 2 - 2, z + 5, h + 4, color if trim is None else trim)
+            return
         self.box(x, z + 6, h, width, 3, 4, color)
         self.box(x, z + 6, h + 4, width, 2, 1, color)
         self.box(x, z + 9, h, width, 3, 1, color)
@@ -284,6 +289,24 @@ class Solid:
         if length not in (3, 6) or hand not in (-1, 1):
             raise ValueError("Vane length 3 or 6 and hand -1 or 1 required.")
         self.features.append(("vane", (x, z, h, a, length, hand, color, accent, base)))
+
+    def fringe(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=0):
+        """Bond a contoured spar under individual curved caps and tapered side panels."""
+        if a not in (0, 90, 180, 270) or rise not in (-2, -1, 0, 1, 2):
+            raise ValueError("Use quarter turns and an integer rise between -2 and 2.")
+        if not 2 <= len(lengths) <= 12 or any(size not in (3, 6) for size in lengths):
+            raise ValueError("Use 2-12 tapered ends of length 3 or 6.")
+        if hand not in (-1, 1):
+            raise ValueError("Use hand -1 or 1.")
+        sideways = a % 180 != 0
+        w, d = (3, 2) if sideways else (2, 3)
+        for i, size in enumerate(lengths):
+            u = x if sideways else x + 2 * i
+            v = z + 2 * i if sideways else z
+            bottom = h + i * rise
+            self.box(u, v, bottom, w, d, 6, base)
+            self.vane(u + 2 * (a == 270), v + 2 * (a == 180), bottom + 1, a, size, hand, color, accent, base)
+            self.part(24309, u, v, bottom + 6, accent, a)
 
     def band(self, x, z, h, a, colors, base=0):
         """Flush sideways mosaic arranged along the exposed side of a wall."""

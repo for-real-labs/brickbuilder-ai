@@ -113,6 +113,13 @@ def context(ref, refs, layout):
             + " cladding colors "
             + str(sorted(set(available["93273"]) & set(available["50950"]))[:26])
         )
+        if available.get("87079"):
+            lines.append(
+                "For a seamless low teardrop profile use f.visor(...,panorama=True). "
+                "Two opposing swept screens joined by a 4x2 roof tile in trim (defaults to color). "
+                "The same 12-stud length. Height 5 plates. Needs continuous support under both END rows "
+                "at h, interior below h. Roof colors " + str(available["87079"][:25])
+            )
     if glass and all(available.get(pid) for pid in ("92583", "3823", "15068")):
         lines.append(
             "f.canopy(x,z,h,width,depth,color,glass=40) seats a complete glazed enclosure "
@@ -149,6 +156,19 @@ def context(ref, refs, layout):
             "Repeat every 2 studs, vary height, hand, accent and length. Reserve two studs "
             "of clear space outward. Common colors " + str(sorted(palette)[:26])
         )
+        caps = palette.intersection(available.get("24309", ()))
+        if caps:
+            lines.append(
+                "f.fringe(x,z,h,a,lengths,hand,color,accent,base=0,rise=0) is a SELF-SUPPORTING "
+                "strip of 2-12 individually tapered vanes with a bonded spar and curved caps. "
+                "Useful for projecting wings, fluting, layered scales and ribbed edges. "
+                "Prefer this over slabs. Example lengths=[3,6,6,6,3], hand=-1 or 1. "
+                "Footprint 2*len(lengths) wide x3 deep at a=0/180, 3 wide x2*len along +Z on sides. "
+                "First bay bottom h, top h+9. Each next bay along +X or +Z steps up by rise "
+                "(-2..2 plates). Attach at least one bay underneath with a broad support. "
+                "Leave 2 studs clear outward and 13 plates down for length 6. Caps in accent. "
+                "Common color choices " + str(sorted(caps)[:26])
+            )
     if all(available.get(pid) for pid in ("3070b", "87087")):
         lines.append(
             "f.band(x,z,h,a,colors,base=0) inlays a row of smooth 1x1 tiles snapped sideways "

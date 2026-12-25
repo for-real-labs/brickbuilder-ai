@@ -3,6 +3,7 @@
 import json
 import sys
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1605,3 +1606,138 @@ def test_sculpt_compact_catalog_preserves_stock_and_customer_constraints(real_st
     edited = sculpt.edit_context(content)
     assert edited[0] == ref.content[0]
     assert "same colors as 11477" in edited[-1]["text"]
+
+
+def test_repeat_reinforcement_keeps_old_seams_before_a_new_order_search(monkeypatch):
+    from pip_premium.candidate import strength
+
+    part = SimpleNamespace(name="3023b.dat")
+    studio = SimpleNamespace(lib=SimpleNamespace(titles={part.name: "Plate"}))
+    seams = []
+
+    def pack(bonds):
+        seams.append(dict(bonds))
+        return {"main.ldr": [part] * (6 + len(seams))}
+
+    def plan(_studio, parts, weak):
+        a = 2 * len(parts)
+        yield {a: a + 1, a + 1: a}
+
+    monkeypatch.setattr(strength, "bond_plans", plan)
+    monkeypatch.setattr(strength, "inspect", lambda _, parts: ["weak"] if len(parts) < 9 else [])
+    (candidate,) = strength.reweave(studio, [part] * 6, ["weak"], pack)
+    assert len(candidate["main.ldr"]) == 9
+    assert list(map(len, seams)) == [2, 4, 6]
+    assert all(a.items() <= b.items() for a, b in pairwise(seams))
+    seams.clear()
+    monkeypatch.setattr(strength, "inspect", lambda *_: ["still weak"])
+    assert not list(strength.reweave(studio, [part] * 6, ["weak"], pack))
+    assert len(seams) == 3
+
+
+def test_repeat_reinforcement_does_not_bypass_fit_or_accept_conflicting_seams(monkeypatch):
+    from pip_premium.candidate import strength
+
+    part = SimpleNamespace(name="3023b.dat")
+    studio = SimpleNamespace(lib=SimpleNamespace(titles={part.name: "Plate"}))
+    result = {"main.ldr": [part, part]}
+    monkeypatch.setattr(strength, "bond_plans", lambda s, p, w: iter([{0: len(p), len(p): 0}]))
+    monkeypatch.setattr(strength, "inspect", lambda *_: ["weak"])
+    assert not list(strength.reweave(studio, [part], ["weak"], lambda _: result))
+
+    weak = strength.WeakJoint((0, 1), 25, (10, -8, 10))
+    task = SimpleNamespace(groups=result, parts=result["main.ldr"], code="", option=0)
+    monkeypatch.setattr(strength, "inspect", lambda *_: [weak])
+    monkeypatch.setattr(interfaces, "tie_seams", lambda *args, **kwargs: [])
+    monkeypatch.setattr(strength, "reweave", lambda *args: iter([result]))
+    rejected = []
+
+    def fail(*args):
+        rejected.append(args[2])
+        raise ValueError("Invalid fit")
+
+    monkeypatch.setattr(build, "_fit", fail)
+    with pytest.raises(ValueError, match="25 pieces on one stud"):
+        build._reinforce(studio, task, "load", lambda _: result)
+    assert rejected == [result]
+
+
+@pytest.mark.parametrize("angle,rise,hand", [(0, 2, -1), (90, 0, 1), (180, 1, -1), (270, -1, 1)])
+def test_tapered_strip_has_a_real_bonded_spar_at_quarter_turns(real_studio, angle, rise, hand):
+    from pip_premium.candidate import replay
+
+    code = f"""def design(f):
+    f.box(-4,-4,0,14,14,2,72)
+    f.box(0,0,2,3,3,16,70)
+    f.fringe(0,0,18,{angle},[3,3,6,6,6,3],{hand},70,19,70,{rise})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="strip", brief="taper", checks=["profile"], box=(0, 0, 14, 14, 0, 40))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    ids = [p.name for p in task.parts]
+    assert ids.count("78444.dat" if hand == 1 else "78443.dat") == 3
+    assert ids.count("43722.dat" if hand == 1 else "43723.dat") == 3
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_fringe_rejects_unsupported_pitch_and_geometry():
+    from pip_premium.candidate.solid import Solid
+
+    for fall, lengths, hand in ((3, [3, 3], 1), (0, [4, 6], 1), (0, [3, 3], 0)):
+        with pytest.raises(ValueError):
+            Solid(None).fringe(0, 0, 0, 90, lengths, hand, 70, 19, 70, fall)
+
+
+@pytest.mark.parametrize("width", [4, 6])
+def test_panoramic_roof_tile_engages_both_real_glazed_ends(real_studio, width):
+    from pip_premium.assembly.fit import contacts
+
+    code = f"""def design(f):
+    f.box(0,0,0,{width},12,3,1)
+    f.box(1,1,1,{width - 2},10,2,None)
+    f.visor(0,0,3,{width},1,40,0,panorama=True)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="roof", brief="glass", checks=["profile"], box=(0, 0, width, 12, 0, 10))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    tile = next(i for i, p in enumerate(parts) if p.name == "87079.dat" and p.xyz[1] == -64)
+    assert parts[tile].color == 0
+    links = contacts(parts, real_studio.profiles)
+    assert [parts[i].name for i in links[tile]] == ["18973.dat" if width == 4 else "65633.dat"] * 2
+
+
+def test_sculpt_organizes_only_the_selected_fully_checked_row(tmp_path, monkeypatch):
+    from pip_premium.candidate import repeats, review, sculpt
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    original = SimpleNamespace(code="a", parts=[])
+    selected = SimpleNamespace(code="b", parts=[])
+    grouped = SimpleNamespace(code="b", parts=[], adjusted_seats=())
+    checked = []
+    monkeypatch.setattr(sculpt, "context", lambda *_: ([], []))
+    monkeypatch.setattr(build, "script", lambda *a, **kw: original.code)
+    monkeypatch.setattr(build, "_retain", lambda *_: None)
+    monkeypatch.setattr(build, "_finish", lambda *_: [selected])
+    monkeypatch.setattr(review, "select", lambda *a: a[-2][1])
+
+    def propose(*args, **kwargs):
+        assert not kwargs["organize"]
+        return [original]
+
+    def factor(studio, tasks, task, title):
+        assert task is selected
+        return grouped
+
+    monkeypatch.setattr(build, "proposals", propose)
+    monkeypatch.setattr(repeats, "factor", factor)
+    monkeypatch.setattr(assembly, "final", lambda s, ts, l: checked.append(ts))
+    layout = SimpleNamespace(modules=[SimpleNamespace(name="test")], lift=False)
+    assert build.design(session, None, None, None, layout, [], "", set()) is grouped
+    assert checked == [[grouped]]

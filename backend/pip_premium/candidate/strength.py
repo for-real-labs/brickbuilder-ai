@@ -168,3 +168,45 @@ def bond_plans(studio, parts, weak):
         if not reverse or bonds != first:
             yield bonds
         first = bonds
+
+
+def reweave(studio, parts, weak, repack):
+    """Retain earlier cross-bonds when a changed seam exposes a new load path.
+
+    A partial solution is only a search state. Pass the resulting proposal
+    through the full validator, including the independent strength check.
+    """
+    for first in bond_plans(studio, parts, weak):
+        bonds = dict(first)
+        for _ in range(3):
+            try:
+                groups = repack(bonds)
+                packed = groups["main.ldr"]
+            except (KeyError, ValueError):
+                break
+            if len(groups) != 1 or len(packed) > 3000:
+                break
+            if any(p.name not in studio.lib.titles for p in packed):
+                break
+            try:
+                remaining = inspect(studio, packed)
+            except ValueError:
+                # A disconnected packing may be recoverable by the ordinary
+                # seam and alignment pass, which rechecks all its placements.
+                yield groups
+                break
+            if not remaining:
+                yield groups
+                break
+            plan = next(
+                (
+                    candidate
+                    for candidate in bond_plans(studio, packed, remaining)
+                    if all(a not in bonds or bonds[a] == b for a, b in candidate.items())
+                    and candidate.keys() - bonds.keys()
+                ),
+                None,
+            )
+            if not plan:
+                break
+            bonds.update(plan)

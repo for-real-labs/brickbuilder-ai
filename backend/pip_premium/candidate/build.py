@@ -296,9 +296,8 @@ def _reinforce(studio, trial, title, repack):
             return revised
         except ValueError:
             continue
-    for bonds in strength.bond_plans(studio, trial.parts, weak):
+    for groups in strength.reweave(studio, trial.parts, weak, repack):
         try:
-            groups = repack(bonds)
             revised = _fit(studio, [], groups, title, trial.code, trial.option)
             strength.require_braces(studio, revised.parts)
             return revised
@@ -307,7 +306,7 @@ def _reinforce(studio, trial, title, repack):
     raise ValueError(" ".join(joint.describe(trial.parts) for joint in weak[:3]))
 
 
-def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
+def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize=True):
     module = plan.modules[len(tasks)]
     valid, errors = [], []
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
@@ -346,7 +345,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
             if whole or any(p.name == "2458.dat" for p in trial.parts):
                 sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)
-            trial = repeats.factor(studio, tasks, trial, module.name)
+            if organize:
+                trial = repeats.factor(studio, tasks, trial, module.name)
             if len(tasks) + 1 == len(plan.modules):
                 assembly.final(studio, [*tasks, trial], plan.lift)
             if not any(poses(t.parts) == poses(trial.parts) for t in valid):
@@ -378,12 +378,18 @@ def _retain(session, studio, tasks, layout, choice):
 
 def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, locked=False):
     """Discard only the failing edit group when a decoration conflicts with a checked draft."""
+    # The sculpt comparison shows the whole model. Recovering optional
+    # repeated units cannot change those poses, so do it once after selection.
+    # Each actual alternative still undergoes full physical and guide checks.
+    options = {"aliases": aliases, "locked": locked}
+    if getattr(session, "sculpt", False):
+        options["organize"] = False
     try:
-        return proposals(studio, tasks, plan, code, aliases=aliases, locked=locked)
+        return proposals(studio, tasks, plan, code, **options)
     except (KeyError, ValueError) as original:
         for i, partial in enumerate(variants):
             try:
-                result = proposals(studio, tasks, plan, partial, aliases=aliases, locked=locked)
+                result = proposals(studio, tasks, plan, partial, **options)
             except (KeyError, ValueError, subprocess.TimeoutExpired):
                 continue
             session.event(isolated_edit_group=i, original_error=_problem(original)[:180])
@@ -465,6 +471,9 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 choices.extend(_finish(session, studio, content, guidance, tasks, plan, choices[0], aliases))
                 choices = choices[:3]
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
+            if whole:
+                selected = repeats.factor(studio, tasks, selected, plan.modules[index].name)
+                assembly.final(studio, [*tasks, selected], plan.lift)
             if selected.adjusted_seats:
                 plan.modules[index].reserve = list(selected.adjusted_seats)
                 (session.directory / "plan.json").write_text(plan.model_dump_json())
