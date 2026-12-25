@@ -849,3 +849,21 @@ def test_repeated_sections_share_only_exact_relative_geometry_within_a_studio(st
     parts[1].xyz[1] = 0
     assert DualResolutionBodies(parts, studio.profiles).hit(0, 1)
     assert second._test.cache_info().misses == 2
+
+
+def test_press_repair_can_reverse_a_small_connected_build_but_cannot_skip_access(studio, monkeypatch):
+    from pip_premium.assembly import replay
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8, 0), ("tile", 0, -16, 0))
+    guide = "".join(row(part) + "\n0 STEP\n" for part in parts)
+    # Simulate the upper surface being inaccessible to a pressing pad. All
+    # contacts, insertion paths, pose agreement and replay use the real solver.
+    monkeypatch.setattr(replay, "_access", lambda bodies, members, axis, fixed: axis[1] > 0)
+    assert replay.verify(studio, parts, guide)["tight_access"] == [2, 3]
+    repaired, result = replay.improve_access(studio, parts, guide)
+    assert not result["tight_access"]
+    assert replay.step_member(repaired, 1).name == "tile.dat"
+    assert replay.verify(studio, parts, repaired)["steps"] == 3
+    monkeypatch.setattr(replay, "_access", lambda *args: False)
+    _, failed = replay.improve_access(studio, parts, guide)
+    assert failed["tight_access"] == [2, 3]

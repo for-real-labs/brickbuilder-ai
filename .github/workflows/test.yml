@@ -59,6 +59,7 @@ jobs:
         run: >-
           uv run --group dev pytest -q tests/test_pip_assembly.py tests/test_pip_connectors.py tests/test_pip_recipe_targets.py
           tests/test_pip_full_vehicle.py tests/test_pip_sian_chassis.py tests/test_pip_surface_clearance.py
+          tests/test_pip_feature_build.py tests/test_pip_feature_search.py
           tests/test_pip_examples.py::test_brickwith_vintage_car_passes_pip_road_assembly_and_inventory
           tests/test_pip_vehicle_models.py::test_selected_inventory_can_build_two_different_widths_with_replay
           tests/test_pip_helpers_real.py::test_molded_skull_recipe_measures_the_mount_and_uses_supplier_geometry

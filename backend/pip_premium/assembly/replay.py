@@ -195,7 +195,7 @@ def verify(studio, approved, guide, *, standalone=True):
 
 
 def improve_access(studio, approved, guide):
-    """Move small independent trim before an obstruction, within its own build only.
+    """Move independent trim or change the starting piece of a small bench build.
 
     Input must already have passed replay apart from the press clearance screen.
     Re-evaluate every path and placement in the regenerated guide before accepting it.
@@ -206,10 +206,48 @@ def improve_access(studio, approved, guide):
     bodies = DualResolutionBodies(parts, studio.profiles)
     links = contacts(parts, studio.profiles)
     trials = 0
+    remaining = 384
+
+    def restart(order):
+        """Try another connected prefix within this leaf. Never move parts across mounts."""
+        nonlocal remaining
+        indices = [move.members[0] for move in order]
+        visited = set()
+
+        def extend(fixed):
+            nonlocal remaining
+            if len(fixed) == len(indices):
+                return ()
+            if remaining <= 0 or fixed in visited:
+                return None
+            # Feasibility of all subsequent additions depends only on which
+            # pieces are present. Do not explore permutations of the same set.
+            visited.add(fixed)
+            remaining -= 1
+            for i in indices:
+                if i in fixed:
+                    continue
+                joints = [axes for j, axes in links[i].items() if j in fixed]
+                if fixed and not joints:
+                    continue
+                directions = sorted(set.intersection(*joints)) if joints else [(0, -1, 0)]
+                for direction in directions:
+                    if fixed and not _access(bodies, (i,), direction, fixed):
+                        continue
+                    if bodies.blocker(i, direction, fixed) is not None:
+                        continue
+                    rest = extend(fixed | {i})
+                    if rest is not None:
+                        return (Move((i,), direction), *rest)
+                    break  # Other approaches lead to the same fixed geometry.
+            return None
+
+        return extend(frozenset())
 
     def schedule(steps):
         nonlocal trials
         ordered = []
+        unresolved = False
         fixed = set()
         for batch in steps:
             for move in batch:
@@ -234,10 +272,13 @@ def improve_access(studio, approved, guide):
                         if _access(bodies, move.members, move.outward, before):
                             earliest = k
                             break
+                    unresolved |= earliest == len(ordered)
                     ordered.insert(earliest, move)
                 else:
                     ordered.append(move)
                 fixed.update(move.members)
+        if unresolved and len(ordered) <= 12 and not any(m.children for m in ordered):
+            return restart(ordered) or tuple(ordered)
         return tuple(ordered)
 
     _, revised = _directions(parts, schedule(sequence), links, bodies)
