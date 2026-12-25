@@ -1,6 +1,7 @@
 """Build the silhouette and its openings together before the first visual inspection."""
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -35,13 +36,39 @@ Give surface edges real specialized curves, layered detail, intentional negative
 color hierarchy and all-around finish, avoiding a blocky mosaic. Honor all user priorities. Aim for
 65-115 concise lines. Invest most of your design effort in specialized part silhouettes and rich, three-dimensional surface details. Use contrasting layers of trim. Avoid single-color walls. BUILD UP REAL CURVES with the specialty pieces all around the silhouette,
 avoid every plain slab face and stair-step contour. Make the result delightful in close-up.
+Break up tall limbs and columns into distinct load-bearing ends, tapered or piston-like shafts
+and wider collars. Tie them into shaped shoulders. Vary the outline of large masses in two axes.
+Prioritize a flowing three-dimensional outline over patterning a block. At small scales plan from the
+stock wheel or round element outward. Never oversize a body relative to these elements.
 When provided numbered code, follow the EDIT instruction instead. Do not output other text."""
+
+
+def _specialties(ref, refs, layout):
+    """Offer long, specialized mechanical recipes only for relevant design problems.
+
+    Use the design study (including photo-derived features) rather than the raw
+    supplier suggestions, which often include irrelevant example hardware.
+    """
+    terms = [ref.vision, *(b["text"] for b in ref.content if b["type"] == "text")]
+    terms.extend(" ".join(f.values()) for f in refs.features)
+    terms.extend(re.findall(r"f\.(\w+)\(", layout.rules))
+    words = " ".join(terms).lower()
+    rails = re.search(
+        r"\b(rail\w*|spoked drivers|driving wheels|drivers|locomotive\w*|train|tram|track|connecting rods?)\b",
+        words,
+    )
+    wheels = rails or re.search(
+        r"\b(wheels?|t[iy]res?|fenders?|axles?|mudguards?|chassis|rolling|landing gear|vehicle\w*)\b", words
+    )
+    glass = re.search(r"\b(glass\w*|winds\w*|windows?|glazing|cockpit|canopy|visor|cab(in)?|roof)\b", words)
+    return bool(rails), bool(wheels), bool(glass)
 
 
 def context(ref, refs, layout):
     target = layout.modules[0]
     lines = [ref.vision, layout.rules]
     available = refs.stock
+    rails, rolling, glass = _specialties(ref, refs, layout)
     wheels = []
     if all(available.get(p) for p in ("87081", "3941", "4032a")):
         lines.append(
@@ -74,7 +101,7 @@ def context(ref, refs, layout):
             "For raised arches over wheels center z+3 at axle z, h=6 small, h=8 large. These reach h12 or h14 and suit TALL bodies. Leave cavity clear. Colors "
             + str(sorted(set(available["92950"]) & set(available["24309"]))[:28])
         )
-    if all(available.get(pid) for pid in ("65633", "18973", "93273", "50950")):
+    if glass and all(available.get(pid) for pid in ("65633", "18973", "93273", "50950")):
         lines.append(
             "For low, flowing shapes prefer f.visor(x,z,h,width,color,glass=40,trim=None). A single "
             "raked curved screen sweeps into a rounded roof and tapers back into the deck. "
@@ -86,7 +113,7 @@ def context(ref, refs, layout):
             + " cladding colors "
             + str(sorted(set(available["93273"]) & set(available["50950"]))[:26])
         )
-    if all(available.get(pid) for pid in ("92583", "3823", "15068")):
+    if glass and all(available.get(pid) for pid in ("92583", "3823", "15068")):
         lines.append(
             "f.canopy(x,z,h,width,depth,color,glass=40) seats a complete glazed enclosure "
             "with real inclined front and rear windscreens, side windows and curved tiled roof. "
@@ -95,7 +122,7 @@ def context(ref, refs, layout):
             "Use whenever a sloped glasshouse suits the silhouette. Glass colors "
             + str(sorted(set(available["92583"]) & set(available["3823"])))
         )
-    if 0 in available.get("2458", ()):
+    if rolling and 0 in available.get("2458", ()):
         for rim, tyre, big, diameter, height in (
             ("66727", "18977", False, 3, 8),
             ("55981", "92402", True, 3.8, 10),
@@ -128,7 +155,7 @@ def context(ref, refs, layout):
             "on 1x1x3 side studs at the outer wall. One color per tile, extending along +X "
             "for front/back, +Z for sides. Use for scales, markings, brightwork, stripes, lights."
         )
-    if all(
+    if rails and all(
         available.get(pid) for pid in ("87087", "87081", "4032a", "3069b", "98138", "2431", "6636", "4162")
     ):
         lines.append(
@@ -139,7 +166,7 @@ def context(ref, refs, layout):
             "Next centers every pitch studs (4,6,8). Needs wall under and behind, projects 2 studs "
             "outward. Clear circular envelope h-2 to h+8. Colors " + str(available["87081"][:20])
         )
-    if all(available.get(pid) for pid in ("85489a", "3673", "3700", "3707", "41239")):
+    if rails and all(available.get(pid) for pid in ("85489a", "3673", "3700", "3707", "41239")):
         lines.append(
             "For real spoked driving wheels and connecting rods use f.drivers(x,z,floor,count=3,pitch=6,"
             "color=4,link=71) along +Z. Required orientation: long axis along Z. Width 8 across wheels, "
@@ -159,7 +186,7 @@ def context(ref, refs, layout):
                 "studs back from track start. Keep both sides clear, especially the outer 3 columns "
                 "per side between z-11 and z+1 below floor+12. Do not duplicate these components."
             )
-    if all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
+    if rails and all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
         lines.append(
             "For a stationary rail display f.track(x,z,width,length,rail=71,ties=70) builds tiled rails "
             "at h4, sleepers and inset center support to h5, starting two studs from each end. Chassis touches this "
@@ -247,6 +274,7 @@ def context(ref, refs, layout):
     lines.append(
         "Use real finishing pieces where they fit. ID, footprint width x depth, height in plates, stocked colors"
     )
+    palettes = {}
     for pid, w, d, n, kind in [
         ("11477", 1, 2, 2, "curved slope"),
         ("15068", 2, 2, 2, "curved slope"),
@@ -303,7 +331,10 @@ def context(ref, refs, layout):
                 484,
             )
             tones = [str(c) for c in preferred if c in stock] or list(map(str, stock[:10]))
-            lines.append(f"{pid} {kind} {w}x{d}x{n} " + ",".join(tones))
+            colors = ",".join(tones)
+            legend = palettes.setdefault(colors, pid)
+            palette = colors if legend == pid else "same colors as " + legend
+            lines.append(f"{pid} {kind} {w}x{d}x{n} " + palette)
     examples = []
     for i in target.studies:
         if 0 <= i < len(refs.features):

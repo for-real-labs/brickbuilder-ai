@@ -1568,3 +1568,40 @@ def test_guide_direction_accounts_for_the_precision_of_the_written_diagonal():
     assert direction == pytest.approx((-(0.5**0.5), 0, -(0.5**0.5)))
     with pytest.raises(ValueError, match="unit approach"):
         replay._steps(guide.replace("0.70711", "0.70712"), "main.ldr")
+
+
+@pytest.mark.parametrize(
+    "vision,parts,rules,expected",
+    [
+        ("A striped animal with talons", "feather", "", (False, False, False)),
+        ("Glazed cabin", "rim and tyres", "", (False, True, True)),
+        ("Covered bridge", "railway", "", (True, True, False)),
+        ("Geometric shapes", "smooth panel", "f.visor(0,0,0,4,1)", (False, False, True)),
+    ],
+)
+def test_sculpt_specialist_briefs_follow_photo_studies_and_scale_tools(vision, parts, rules, expected):
+    from pip_premium.candidate import sculpt
+
+    ref = SimpleNamespace(vision=vision, content=[{"type": "image"}, text("Use the uploaded design")])
+    refs = SimpleNamespace(features=[{"feature": "structure", "parts": parts}])
+    assert sculpt._specialties(ref, refs, SimpleNamespace(rules=rules)) == expected
+
+
+def test_sculpt_compact_catalog_preserves_stock_and_customer_constraints(real_studio):
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    refs = Studies(real_studio, [])
+    refs.stock["15068"] = refs.stock["11477"] = [14, 71]
+    refs.stock["24309"] = [14, 70]
+    ref = SimpleNamespace(vision="Symmetrical animal", content=[text("Only yellow and gray")])
+    layout = SimpleNamespace(modules=[SimpleNamespace(studies=[])], rules="Use short legs")
+    content, examples = sculpt.context(ref, refs, layout)
+    palette = content[-1]["text"]
+    assert not examples and "f.drivers(" not in palette and "f.visor(" not in palette
+    assert "11477 curved slope 1x2x2 14,71" in palette
+    assert "15068 curved slope 2x2x2 same colors as 11477" in palette
+    assert "24309 curved slope 2x3x3 14,70" in palette
+    edited = sculpt.edit_context(content)
+    assert edited[0] == ref.content[0]
+    assert "same colors as 11477" in edited[-1]["text"]
