@@ -927,7 +927,7 @@ def test_every_system_gets_its_own_study_and_checked_module_before_integration(t
         assert f"system_{n}.build" in studio.ws.read("build.py")
         assert (tmp_path / "systems" / f"system_{n}.png").is_file()
     assert "System notes" in str(messages.requests[4]["messages"][0])
-    assert "System notes" not in str(messages.requests[4])
+    assert "System notes" not in str(messages.requests[-1])
     # A complete redesign is allowed. Only the surviving prototype can be saved.
     assert store.system(features[0])["code"] == "1"
     assert store.system(features[-1]) is None
