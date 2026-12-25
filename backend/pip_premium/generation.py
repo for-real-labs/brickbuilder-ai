@@ -3,11 +3,13 @@
 import base64
 import csv
 import json
+import os
 from collections import Counter
 from functools import lru_cache
 from io import BytesIO
 
 from anthropic import Anthropic
+
 from pip_agent.examples.premium_library import SetShelf
 from pip_agent.ldraw import default_library_dir
 from pip_agent.studio import studio_preview
@@ -70,12 +72,12 @@ def _editable(parts):
     return script, "\n".join(map(row, parts))
 
 
-def _preview(root, library, parts, ldraw):
+def _preview(root, library, parts, ldraw, *, refined=False):
     lo, hi = boxes(library, parts).transpose(1, 0, 2)
     bounds = lo.min(axis=0).tolist() + hi.max(axis=0).tolist()
     (root / "model.ldr").write_text(ldraw)
     (root / "report.json").write_text(json.dumps({"bounds": bounds}))
-    preview = studio_preview(root)
+    preview = studio_preview(root, refined=True) if refined else studio_preview(root)
     if preview:
         return preview.read_bytes()
     buffer = BytesIO()
@@ -115,11 +117,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
+    refined = os.getenv("PIP_PREMIUM_METHOD", "refine-v2") == "refine-v2"
 
     def validate(parts):
         if max_parts is not None and len(parts) > max_parts:
             raise ValueError(f"Reduce the model to {max_parts} pieces or fewer.")
-        if catalog:
+        if catalog and not refined:
             catalog.validate(Counter((p.name.removesuffix(".dat"), p.color) for p in parts))
         if any(p.color in (16, 24) or not 0 <= p.color <= 65535 for p in parts):
             raise ValueError("Use explicit LDraw colors on physical parts after inheritance.")
@@ -129,7 +132,13 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        agent.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief)
+        if refined:
+            from . import refinement
+
+            refinement.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief,
+                           inventory=catalog, max_parts=max_parts)
+        else:
+            agent.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief)
     if not studio.published:
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
@@ -138,4 +147,4 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     ldraw = studio.instructions
     if on_event:
         on_event("studio_render", {})
-    return ldraw, script, _preview(root, studio.lib, parts, ldraw)
+    return ldraw, script, _preview(root, studio.lib, parts, ldraw, refined=refined)

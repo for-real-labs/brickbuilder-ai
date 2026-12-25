@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from pip_agent import studio
@@ -43,7 +44,8 @@ def test_studio_materials_follow_published_colors_without_changing_the_mesh(tmp_
     assert list(data["mesh"]) == ["3005"] and len(data["parts"]) == 4
 
 
-def test_studio_isolated_process_and_fallback(tmp_path, monkeypatch):
+@pytest.mark.parametrize("options", [{}, {"refined": True}])
+def test_studio_isolated_process_and_fallback(tmp_path, monkeypatch, options):
     monkeypatch.setattr(studio, "LDrawLibrary", Mock())
     monkeypatch.setattr(studio, "geometry", lambda *args: {"parts": []})
     monkeypatch.setenv("ANTHROPIC_API_KEY", "private")
@@ -54,11 +56,11 @@ def test_studio_isolated_process_and_fallback(tmp_path, monkeypatch):
         assert "ANTHROPIC_API_KEY" not in env
         assert "--disable-autoexec" in command
         assert Path(command[command.index("--python") + 1]).name == "_studio_scene.py"
-        assert json.loads((cwd / "geometry.json").read_text()) == {"parts": []}
+        assert json.loads((cwd / "geometry.json").read_text()) == {"parts": [], **options}
         Image.new("RGB", (4, 4)).save(cwd / "Studio.png")
 
     monkeypatch.setattr(studio.subprocess, "run", render)
-    assert studio.studio_preview(tmp_path).name == "studio.png"
+    assert studio.studio_preview(tmp_path, **options).name == "studio.png"
     monkeypatch.setattr(studio.subprocess, "run", Mock(side_effect=OSError))
     assert studio.studio_preview(tmp_path) is None
     assert preview.read_bytes() == b"original"

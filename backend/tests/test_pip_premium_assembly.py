@@ -263,3 +263,64 @@ def test_large_module_warning_counts_actual_studs_and_later_braces(studio):
     assert not list(_single_stud_mounts(parts, moves, links, {(0, 1): {(0, 0, 0), (20, 0, 0)}}))
     links[2].add(0)
     assert not list(_single_stud_mounts(parts, moves, links, sites))
+
+
+def test_display_requires_two_real_retaining_studs_and_straight_lift(studio):
+    # Each layer is a single rigid part with two real studs and sockets.
+    file = studio.lib.files["plate.dat"].with_name("pair.dat")
+    file.write_text("0 Pair\n" + "\n".join(f"1 16 {x} 0 0 1 0 0 0 1 0 0 0 1 plate.dat" for x in (-10, 10)))
+    studio = Studio(Library(file.parents[1]), {}, {})
+    studio.require_lift = True
+
+    def display(part, stand=0, item=-8):
+        m = kit.Model()
+        for group, y in (("stand.ldr", stand), ("object.ldr", item)):
+            m.add(group, 16, 0, y, 0)
+            m.add(part, 4, 0, 0, 0, group=group)
+        studio.write_file("model.mpd", "\n".join(f"0 FILE {name}\n" + "\n".join(lines)
+                                                  for name, lines in m.groups.items()))
+    display("plate")
+    assert "1 retaining studs" in studio.check_model()["error"]
+    with pytest.raises(ValueError, match="retaining studs"):
+        studio.publish_model()
+    display("pair", -8, 0)
+    assert "upward release" in studio.check_model()["error"]
+    display("pair")
+    assert studio.publish_model()["release_studs"] == 2
+    assert studio.instructions.count("0 STEP") == 2
+
+
+def test_whole_object_sweep_catches_a_canopy_over_clear_joints(studio):
+    from pip_premium.display import check_lift
+
+    text = """0 FILE main.ldr
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 stand.ldr
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 object.ldr
+0 FILE stand.ldr
+1 4 0 -32 0 1 0 0 0 1 0 0 0 1 tile.dat
+0 FILE object.ldr
+1 4 0 -8 0 1 0 0 0 1 0 0 0 1 plate.dat"""
+    groups = sections(text)
+    with pytest.raises(ValueError, match="blocks lifting"):
+        check_lift(studio.profiles, groups, expand(groups))
+
+
+def test_fine_grid_catches_a_thin_flange_without_changing_port_measurements(studio):
+    from pip_premium.display import check_clearance
+
+    # A 0.9 LDU flange sits between the standard samples at x=-1 and x=1.
+    path = studio.lib.files["plate.dat"].with_name("flange.dat")
+    path.write_text("0 Flange\n" + "\n".join([
+        *box(-10, 0, -10, 8, 8, 20), *box(0, 0, -10, .9, 8, 20)
+    ]))
+    studio = Studio(Library(path.parents[1]), {}, {})
+    parts = model(studio, ("flange", 0, 0, 0), ("solid", 10, 0, 0))
+    before = studio.profiles.get("flange.dat")
+    regular = Bodies(parts, studio.profiles)
+    assert list(regular.collisions()) == []
+    with pytest.raises(ValueError, match="Fine mesh conflict"):
+        check_clearance(studio.profiles, parts, 1)
+    assert studio.profiles.get("flange.dat") is before
+    assert list(regular.collisions()) == []
+    with pytest.raises(ValueError, match="Fine mesh obstruction"):
+        check_clearance(studio.profiles, model(studio, ("tile", 0, -32, 0), ("tile", 0, 0, 0)), 1)

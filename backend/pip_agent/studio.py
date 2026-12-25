@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 import logging
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -36,16 +36,19 @@ def geometry(folder: Path, library: LDrawLibrary) -> dict:
     bounds = json.loads((folder / "report.json").read_text(encoding="utf-8"))["bounds"]
     transparent = [c for c in colors if c in palette and palette[c].transparent]
     silver = [c for c in colors if c in palette and "silver" in palette[c].name.casefold()]
-    return dict(bounds=bounds, mesh=meshes, parts=parts, rgb=colors, transparent=transparent, silver=silver)
+    return {"bounds": bounds, "mesh": meshes, "parts": parts, "rgb": colors, "transparent": transparent, "silver": silver}
 
 
-def studio_preview(folder: Path) -> Path | None:
+def studio_preview(folder: Path, *, refined: bool = False) -> Path | None:
     """Leave the checked preview intact if rendering is unavailable."""
     try:
         blender = shutil.which("blender") or "/Applications/Blender.app/Contents/MacOS/Blender"
         with tempfile.TemporaryDirectory(prefix="pip-studio-") as tmp:
             scene = Path(tmp)
-            (scene / "geometry.json").write_text(json.dumps(geometry(folder, LDrawLibrary()), allow_nan=False))
+            data = geometry(folder, LDrawLibrary())
+            if refined:
+                data["refined"] = True
+            (scene / "geometry.json").write_text(json.dumps(data, allow_nan=False))
             # Blender receives only mesh data and our fixed scene script, never the generated Python.
             subprocess.run([blender, "--background", "--factory-startup", "--disable-autoexec",
                             "--python-exit-code", "1", "--python", str(Path(__file__).with_name("_studio_scene.py")),
