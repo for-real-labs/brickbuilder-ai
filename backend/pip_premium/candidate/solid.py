@@ -4,9 +4,11 @@ import json
 
 if __package__:
     from ..grid import S, grid, wheel
-    from ..kit import apply, mul, rx, ry
+    from ..kit import apply, mul, rx, ry, rz
     from .laminate import laminate
     from .shapes import on_axle
+else:
+    from kit import rz
 
 
 class Solid:
@@ -74,6 +76,82 @@ class Solid:
         for dz in (0, 3):
             self.part(24309 if width == 2 else 50950, x, z + dz, h + 3, color, 180 if dz else 0)
 
+    def barrel(self, x, z, h, width, length, color, bands=(), pads=(), axis="z"):
+        """Round horizontal shell on a two-stud keel. Rings sit across the grain.
+
+        Each pair of longitudinal stations has two opposed inverted slopes.
+        Preserve one continuous tie course under the widest part of each ring.
+        """
+        if (
+            axis not in ("x", "z")
+            or width not in (6, 8)
+            or type(length) is not int
+            or not 2 <= length <= 96
+            or length % 2
+        ):
+            raise ValueError("Use width 6 or 8 and even length 2..96 along x or z.")
+        wraps = dict(bands)
+        seats = set(pads)
+        if any(type(k) is not int or k % 2 or not 0 <= k < length for k in [*wraps, *seats]):
+            raise ValueError("Each ring or pad needs an even offset inside the shell.")
+
+        def block(i, j, y, w, d, n, c):
+            if axis == "z":
+                self.box(x + i, z + j, h + y, w, d, n, c)
+            else:
+                self.box(x + j, z + i, h + y, d, w, n, c)
+
+        def slope(pid, i, j, y, c, a):
+            if axis == "z":
+                self.part(pid, x + i, z + j, h + y, c, a)
+            else:
+                self.part(pid, x + j, z + i, h + y, c, a - 90)
+
+        mid = width // 2
+        waist = 8 if width == 8 else 5
+        block(mid - 1, 0, 0, 2, length, 1, color)
+        block(mid - 3, 0, 4, 6, length, 1, color)
+        for j in range(0, length, 2):
+            c = wraps.get(j, color)
+            for i, a in ((mid - 3, 90), (mid, 270)):
+                slope("3747b", i, j, 1, c, a)
+            if width == 8:
+                for i, a in ((0, 90), (6, 270)):
+                    for k in (j, j + 1):
+                        slope("3665a", i, k, 5, c, a)
+                block(2, j, 5, 4, 2, 3, c)
+            block(0, j, waist, width, 2, 5, c)
+            block(1, j, waist + 5, width - 2, 2, 2, c)
+            for i, a in ((0, 90), (width - 1, 270)):
+                for k in (j, j + 1):
+                    slope(54200, i, k, waist + 5, c, a)
+            crown = waist + 7
+            if j not in seats:
+                for i, a in ((1, 90), (mid, 270)):
+                    slope(24309 if width == 8 else 15068, i, j, crown, c, a)
+                continue
+            block(mid - 1, j, crown, 2, 2, 3 if width == 8 else 2, c)
+            for i, a in ((1, 90), (mid + 1, 270)):
+                if width == 8:
+                    block(i, j, crown, 2, 2, 1, c)
+                    slope(15068, i, j, crown + 1, c, a)
+                else:
+                    for k in (j, j + 1):
+                        slope(54200, i, k, crown, c, a)
+
+    def visor(self, x, z, h, width, color, glass=40, trim=None):
+        """Swept glass with the lip, crown and rear slopes on distinct seats."""
+        if width not in (4, 6):
+            raise ValueError("Curved glazing must be four or six studs wide.")
+        self.part(65633 if width == 6 else 18973, x, z, h, glass)
+        self.box(x, z + 6, h, width, 3, 4, color)
+        self.box(x, z + 6, h + 4, width, 2, 1, color)
+        self.box(x, z + 9, h, width, 3, 1, color)
+        for i in range(width):
+            edge = trim if trim is not None and i in (0, width - 1) else color
+            self.part(93273, x + i, z + 5, h + 4, edge)
+            self.part(50950, x + i, z + 9, h + 1, color, 180)
+
     def canopy(self, x, z, h, width, depth, color, glass=40):
         """Two inclined glazed ends. Tie both corner studs into a curved roof."""
         if width not in (4, 6) or not width + 2 <= depth <= width + 14:
@@ -104,36 +182,62 @@ class Solid:
         self.box(x - 1, z, 0, width + 2, length, 1, 72)
         for j in range(z, z + length, 2):
             self.box(x - 1, j, 1, width + 2, 1, 1, ties)
-        self.box(x + 2, z, 1, width - 4, length, 4, 0)
+        inset = 3 if width >= 8 else 2
+        self.box(x + inset, z + 2, 1, width - 2 * inset, length - 4, 4, 0)
         for i in (x, x + width - 2):
             self.box(i, z, 2, 2, length, 1, 72)
             self.features.append(("rail", (i, z, length, rail)))
 
-    def drivers(self, x, z, floor, count=3, pitch=6, color=4, link=71):
+    def drivers(self, x, z, floor, count=3, pitch=6, color=4, link=71, drive=False):
         """Cross axles, flanged wheels and a pinned beam on each side."""
         if (count, pitch) not in ((2, 6), (3, 5), (3, 6), (3, 7)):
             raise ValueError("Use two drivers at pitch 6, or three at pitch 5, 6 or 7.")
-        self.features.append(("drivers", (x, z, floor, count, pitch, color, link)))
+        self.features.append(("drivers", (x, z, floor, count, pitch, color, link, drive)))
 
-    def _drivers(self, x, z, floor, count, pitch, color, link):
+    def _drivers(self, x, z, floor, count, pitch, color, link, drive):
         bottom = floor + 4
-        cy = -8 * (bottom + 3) + 10
+        cx, cy = 20 * x + 80, -8 * (bottom + 3) + 10
         span = (count - 1) * pitch
+        frame = (0, 1, 0, -1, 0, 0, 0, 0, 1)
+        # The eccentric pin normally sits above the axle. A quarter turn
+        # brings it forward, exactly level with a fixed crosshead bore.
+        height = cy if drive else cy - 20
+        front = z - 1 if drive else z
         for i in range(count):
             j = z + pitch * i
             self._vacate(x + 1, j - 1, bottom, 6, 2, 3)
             for col in (x + 1, x + 6):
                 self.place(3700, col, j - 1, bottom, 0, 90)
-            self.m.add(3707, 0, 20 * x + 80, cy, 20 * j)
+            self.m.add(3707, 0, cx, cy, 20 * j)
             for side in (-1, 1):
-                self.m.add("85489a", color, 20 * x + 80 + 70 * side, cy, 20 * j, ry(-90 * side))
-                self.m.add(3673, 0, 20 * x + 80 + 80 * side, cy - 20, 20 * j)
+                angle = ry(-90 * side)
+                if drive:
+                    angle = mul(angle, rz(-90 * side))
+                self.m.add("85489a", color, cx + 70 * side, cy, 20 * j, angle)
+                hole = 20 * (front + pitch * i)
+                if drive and i == 0:
+                    self.m.add(32556, 0, cx + 90 * side, height, hole, ry(180 if side < 0 else 0))
+                else:
+                    self.m.add(3673, 0, cx + 80 * side, height, hole)
         for side in (-1, 1):
             self._vacate(x - 1 if side < 0 else x + 7, z - 3, floor, 2, span + 6, 12)
             pid = {6: 32524, 10: 32525, 12: 41239, 14: 32278}[span]
-            self.m.add(
-                pid, link, 20 * x + 80 + 90 * side, cy - 20, 20 * z + 10 * span, (0, 1, 0, -1, 0, 0, 0, 0, 1)
-            )
+            self.m.add(pid, link, cx + 90 * side, height, 20 * front + 10 * span, frame)
+        if drive:
+            self._crosshead(x, front - 6, bottom, cx, cy, frame, link)
+
+    def _crosshead(self, x, j, bottom, cx, cy, frame, link):
+        """Static demonstration of a second pinned linkage. No claim of moving stroke."""
+        self.box(x - 1, j - 2, bottom - 3, 10, 3, 3, 0)
+        self.box(x - 1, j - 2, bottom, 10, 1, 3, 0)
+        self.box(x - 1, j - 2, bottom + 3, 10, 3, 1, 0)
+        for side in (-1, 1):
+            col = x - 1 if side < 0 else x + 8
+            self._vacate(col, j - 1, bottom, 1, 2, 3)
+            self.place(3700, col, j - 1, bottom, 0, 90)
+            self.m.add(3673, 0, cx + 100 * side, cy, 20 * j)
+            self.m.add(32524, link, cx + 110 * side, cy, 20 * (j + 3), frame)
+            self._drum(x - 1 if side < 0 else x + 7, j - 2, bottom, [(2, 3, 0), (2, 1, link)], 0, 0)
 
     def _rail(self, x, z, length, color):
         # Stagger seams away from the point of contact. A gap at the

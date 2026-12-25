@@ -11,7 +11,7 @@ from .. import large_parts, refinement
 from ..assembly.wheels import WheelFits
 from ..focus_plan import StopBuild
 from ..geometry import placement
-from . import assembly, build, interfaces, plan, review
+from . import assembly, build, interfaces, plan, replay, review
 from .ledger import CAPS, Meter
 
 
@@ -139,6 +139,9 @@ def run(
                 (directory / "draft.ldr").write_text(guide)
         if not approved:
             raise StopBuild("visual_approval_required")
+        # Verify the writer's actual order and arrows, independently of the
+        # alternate sequence that the general model inspector can find.
+        session.event(verified_steps=replay.verify(studio.profiles, source, guide))
         studio.ws.write("model.mpd", source)
         studio.publish_model(notes="Independently checked and assembled in the illustrated order.")
         studio.instructions = guide + "".join(dict.fromkeys("".join(refs.credits.values()).splitlines(True)))

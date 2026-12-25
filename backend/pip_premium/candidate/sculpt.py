@@ -53,6 +53,20 @@ def context(ref, refs, layout):
             "Round colors "
             + str(sorted(set(available["87081"]) & set(available["3941"]) & set(available["4032a"])))
         )
+    shell_ids = ("3747b", "3665a", "54200", "24309", "15068")
+    shells = set.intersection(*(set(available.get(pid, ())) for pid in shell_ids))
+    if shells:
+        lines.append(
+            "f.barrel(x,z,h,width,length,color,bands=(),pads=(),axis='z') builds a horizontal "
+            "round shell with real inverted slopes underneath and a curved crown. Prefer for boilers, "
+            "fuselages, rounded tanks, ducts. Width 6 -> 14 plates high, width 8 -> 18 high. "
+            "Even length along Z (or axis='x'). x,z front left of widest bounds. Rest the central "
+            "2-wide underside strip on support up to h. Keep the rest of the volume clear. "
+            "bands=[(offset,color),...] wraps two studs of length, pads=[offset,...] leaves central "
+            "2x2 seats at full top h+14 or h+18 for stacks or attachments. Offsets EVEN and "
+            "zero-based from front (left for x). End face accepts trim at h+5 for width 6 or "
+            "h+8 for width 8. Use slim contrasting bands. Colors " + str(sorted(shells)[:26])
+        )
     if all(available.get(pid) for pid in ("92950", "24309")):
         lines.append(
             "f.arch(x,z,h,color,width=2) spans 6 on Z with real arch elements and a continuous "
@@ -60,12 +74,24 @@ def context(ref, refs, layout):
             "For raised arches over wheels center z+3 at axle z, h=6 small, h=8 large. These reach h12 or h14 and suit TALL bodies. Leave cavity clear. Colors "
             + str(sorted(set(available["92950"]) & set(available["24309"]))[:28])
         )
+    if all(available.get(pid) for pid in ("65633", "18973", "93273", "50950")):
+        lines.append(
+            "For low, flowing shapes prefer f.visor(x,z,h,width,color,glass=40,trim=None). A single "
+            "raked curved screen sweeps into a rounded roof and tapers back into the deck. "
+            "Width 4 or 6, length 12 along Z, rises 6 plates at crown then falls to h+1. "
+            "Support front row, sides and rear half continuously to h. Recess interior furnishings "
+            "below h in the first six rows. Line up the front edge with the neighboring panels. "
+            "Optional outer roof trim. Glass colors "
+            + str(sorted(set(available["65633"]) & set(available["18973"])))
+            + " cladding colors "
+            + str(sorted(set(available["93273"]) & set(available["50950"]))[:26])
+        )
     if all(available.get(pid) for pid in ("92583", "3823", "15068")):
         lines.append(
             "f.canopy(x,z,h,width,depth,color,glass=40) seats a complete glazed enclosure "
             "with real inclined front and rear windscreens, side windows and curved tiled roof. "
             "Width 4 or 6, depth from width+2 to width+14. Height 9 plates. Needs solid "
-            "perimeter under all sides at h. Furnish the interior up to h+5 first. "
+            "perimeter under all sides at h. Keep the sill level with the surrounding panels, so most of the glass remains visible. For a streamlined silhouette use depth >= width+4. Furnish the interior up to h+5 first. "
             "Use whenever a sloped glasshouse suits the silhouette. Glass colors "
             + str(sorted(set(available["92583"]) & set(available["3823"])))
         )
@@ -121,13 +147,22 @@ def context(ref, refs, layout):
             "studs for three axles, pitch 6 for two. Floor is 4 on f.track(x,...,8,...), otherwise 0. "
             "Give it a continuous six-wide structural strip from x+1 spanning the whole length at floor+1 "
             "through floor+3 inclusive, and another from floor+7 through floor+9. Preserve both. "
-            "Running board above floor+12. Do not mix with other wheels at the same stations. Static. "
+            "Keep overhangs narrow and high (floor+14) to reveal the spokes through open daylight. Do not mix with other wheels at the same stations. Static. "
             "Wheel colors " + str(available["85489a"]) + " beam colors " + str(available["41239"][:16])
         )
+        if all(available.get(pid) for pid in ("32556", "32524", "3941", "4032a", "87087")):
+            lines.append(
+                "Add drive=True to f.drivers for a complete STATIC double linkage when the silhouette "
+                "shows cylinders and a main rod. Includes cylinders, crosshead supports, 3L pins and "
+                "a second beam on each flank reaching forward. The long pin engages both rods. "
+                "Reserve width 12 incl linkage, from x-2 to x+9. First wheel line z must be >=12 "
+                "studs back from track start. Keep both sides clear, especially the outer 3 columns "
+                "per side between z-11 and z+1 below floor+12. Do not duplicate these components."
+            )
     if all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
         lines.append(
             "For a stationary rail display f.track(x,z,width,length,rail=71,ties=70) builds tiled rails "
-            "at h4, sleepers, recessed support to h5 from x+2 through x+width-3. Chassis touches this "
+            "at h4, sleepers and inset center support to h5, starting two studs from each end. Chassis touches this "
             "support at h5. Use floor=4 with f.axle or seat f.rotors at h6 on the chassis outer wall, "
             "left x+2 yaw 90, right x+width-3 yaw 270. Keep the space over all wheels clear."
         )
@@ -292,8 +327,10 @@ def edit_context(content):
             if line.startswith(
                 (
                     "f.drum(",
+                    "f.barrel(",
                     "f.arch(",
                     "f.canopy(",
+                    "f.visor(",
                     "f.axle(",
                     "f.gear(",
                     "f.horn(",

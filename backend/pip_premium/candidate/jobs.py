@@ -79,11 +79,15 @@ def _save_result(root, studio):
         for lot, quantity in sorted(Counter((p.name[:-4], p.color) for p in parts).items()):
             writer.writerow([*lot, quantity])
     render(studio.lib, parts, width=1200, showcase=True, glazing=True).save(root / "preview.png")
+    steps = sum(line.strip() == "0 STEP" for line in studio.instructions.splitlines())
+    checks = dict(report.report)
+    checks["alternate_order_steps"] = checks["steps"]
+    checks["steps"] = steps
     return {
         "approved": True,
         "replay": True,
-        "steps": studio.instructions.count("0 STEP"),
-        "verification": report.report,
+        "steps": steps,
+        "verification": checks,
     }
 
 

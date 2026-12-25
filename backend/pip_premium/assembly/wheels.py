@@ -128,13 +128,19 @@ def pin_fit(receiver, pin, sign):
 BEAM_SPANS = {"32524.dat": 60, "32525.dat": 100, "41239.dat": 120, "32278.dat": 140}
 
 
+CRANK_PINS = {"3673.dat", "32556.dat"}
+
+
 def crank_pin_fit(receiver, pin, sign):
-    if pin.name != "3673.dat":
+    if pin.name not in CRANK_PINS:
         return None
     offset = receiver.rotation.T @ (pin.xyz - receiver.xyz)
     if receiver.name == "85489a.dat":
         axis = 2
         center = np.array([0., -20., 0.])
+    elif receiver.name == "3700.dat":
+        axis = 2
+        center = np.array([0., 10., 0.])
     elif receiver.name in BEAM_SPANS:
         axis = 1
         z = 20 * round(offset[2] / 20)
@@ -142,6 +148,18 @@ def crank_pin_fit(receiver, pin, sign):
             return None
         center = np.array([0., 0., z])
     else:
+        return None
+    if pin.name == "32556.dat":
+        # The asymmetric 3L pin has a stop at local X -10. Full-depth
+        # 20-LDU seats are centered at -20, 0 and +20 only. Withdrawal
+        # must move the stop away from the entire engaged bore.
+        along = pin.rotation[:, 0]
+        if abs(receiver.rotation[:, axis] @ along) < .999999:
+            return None
+        delta = receiver.rotation @ (center - offset)
+        for seat in (-20, 0, 20):
+            if np.linalg.norm(delta - seat * along) <= .01:
+                return Fit(sign * (1 if seat < 0 else -1) * along, False, False)
         return None
     direction = np.sign(offset[axis])
     outward = receiver.rotation[:, axis] * direction
@@ -183,9 +201,12 @@ class WheelFits:
                 self.mates[rim.name, tyre.name] = Mate(tuple(delta), flexible=True)
         self.names = {name for pair in self.mates for name in pair} | AXLES.keys() | BORES.keys() | PIN_SEATS.keys()
         if gears:
-            self.names.update(KEYED_SEATS, SHORT_AXLES, BEAM_SPANS, {"3673.dat"})
+            self.names.update(KEYED_SEATS, SHORT_AXLES, BEAM_SPANS, CRANK_PINS)
         mount_radius = max(np.linalg.norm(spec.offset) for spec in self.mates.values())
-        self.radius = max(max(AXLES.values()) + 10, mount_radius) + .1
+        # The outside holes on a 15L beam are farther from its center
+        # than the longest shaft. Include the full offset of a 3L pin.
+        pin_radius = np.hypot(max(BEAM_SPANS.values()), 20) if gears else 0
+        self.radius = max(max(AXLES.values()) + 10, mount_radius, pin_radius) + .1
         self.alias = lru_cache(maxsize=512)(self._alias)
 
     def _alias(self, name):
@@ -220,7 +241,7 @@ class WheelFits:
             return None
         if a.name in AXLES or b.name in AXLES or (self.gears and (a.name in SHORT_AXLES or b.name in SHORT_AXLES)):
             return axle_fit(a, b, gears=self.gears) or axle_fit(b, a, gears=self.gears)
-        if self.gears and (a.name == "3673.dat" or b.name == "3673.dat"):
+        if self.gears and (a.name in CRANK_PINS or b.name in CRANK_PINS):
             return crank_pin_fit(a, b, 1) or crank_pin_fit(b, a, -1)
         if b.name in AXLE_PINS and a.name in PIN_SEATS:
             return pin_fit(a, b, 1)

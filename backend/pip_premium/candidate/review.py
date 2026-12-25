@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from .. import subject
@@ -159,13 +160,45 @@ Call select_row once. Choose the strongest satisfactory row, or reject and give 
     return selected
 
 
+def closeup(image, size=336):
+    """Crop the densest interior detail. Exclude the backdrop and long silhouette edges."""
+    pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
+    occupied = np.any(np.abs(pixels - (243, 244, 247)) > 10, axis=2)
+    signal = np.zeros(pixels.shape[:2], dtype=np.int64)
+    for axis in (0, 1):
+        a, b = (slice(1, None), slice(None)), (slice(None, -1), slice(None))
+        if axis:
+            a, b = a[::-1], b[::-1]
+        contrast = np.abs(pixels[a] - pixels[b]).max(axis=2)
+        signal[a] += np.minimum(contrast, 80) * (occupied[a] & occupied[b])
+    h, w = signal.shape
+    dh, dw = min(size, h), min(size, w)
+    # A summed-area table lets each window compete on the same scale.
+    integral = np.pad(signal.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    values = integral[dh:, dw:] - integral[dh:, :-dw] - integral[:-dh, dw:] + integral[:-dh, :-dw]
+    if values.max() == 0:
+        x, y = (w - dw) // 2, (h - dh) // 2
+    else:
+        y, x = map(int, np.unravel_index(values.argmax(), values.shape))
+    return image.crop((x, y, x + dw, y + dh))
+
+
+def _views(studio, parts):
+    views, focus = [], []
+    for yaw, pitch in ANGLES:
+        detail = (yaw, pitch) in (ANGLES[3], ANGLES[4])
+        tile = render(studio.lib, parts, yaw, pitch, 1240 if detail else 760, showcase=True, glazing=True)
+        if detail:
+            focus.append(encode_image(closeup(tile)))
+            tile.thumbnail((760, 760), Image.Resampling.LANCZOS)
+        views.append(encode_image(tile))
+    return [*views, *focus]
+
+
 def evaluate(session, studio, ref, plan, tasks, *, recheck=False):
     session.allocate("final_review", "recheck" if recheck else "final")
     parts = [p for task in tasks for p in task.parts]
-    images = [
-        encode_image(render(studio.lib, parts, yaw, pitch, 760, showcase=True, glazing=True))
-        for yaw, pitch in ANGLES
-    ]
+    images = _views(studio, parts)
     details = [(f"Task {i}", task.parts, 25, 20) for i, task in enumerate(tasks)]
     images.append(encode_image(sheet(studio, [details[i : i + 3] for i in range(0, len(tasks), 3)], 300)))
     query = subject.comparison(ref.content, None, images)
@@ -174,7 +207,8 @@ def evaluate(session, studio, ref, plan, tasks, *, recheck=False):
         + RUBRIC
         + """
 When rejecting, begin feedback with the single highest impact 'Task N' to revise and a localized fix.
-Task numbers are zero based, as shown in the last image."""
+There are six full views, two detail crops and a final task sheet. Judge the overall silhouette in the full views.
+Task numbers are zero based, as shown on the last sheet."""
     )
     reply = send(session, query, 2100, Decimal(0), "medium")
     assessment = subject.assessment(reply, False) if reply.stop_reason == "tool_use" else None

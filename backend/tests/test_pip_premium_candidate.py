@@ -1394,3 +1394,177 @@ def test_large_tyres_cannot_claim_small_guard_fit():
     f = Solid(kit.Model())
     with pytest.raises(ValueError, match="small tyres only"):
         f.axle(0, 3, 8, large=True, guard=0)
+
+
+@pytest.mark.parametrize("axis", ["x", "z"])
+@pytest.mark.parametrize("width", [6, 8])
+def test_banded_shell_has_an_inverted_keel_and_two_sided_crown(real_studio, width, axis):
+    a, b = (width // 2 - 1, 0) if axis == "z" else (0, width // 2 - 1)
+    code = f"""def design(f):
+    f.box({a},{b},0,{2 if axis == "z" else 12},{12 if axis == "z" else 2},2,0)
+    f.barrel(0,0,2,{width},12,1,bands=[(2,297),(8,297)],pads=[6],axis='{axis}')
+    f.drum({a if axis == "z" else 6},{b if axis == "x" else 6},{16 if width == 6 else 20},[(2,3,0),(2,1,297)])
+    f.trim({a},{b},{7 if width == 6 else 10},{0 if axis == "z" else 90},'dial',71,1,0)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="tube", brief="chamfered", checks=["contour"], box=(0, 0, 12, 12, 0, 25))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "3747b.dat" and p.color == 297 for p in task.parts) == 4
+    assert sum(p.name == "3665a.dat" for p in task.parts) == (24 if width == 8 else 0)
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+
+
+def test_shell_rejects_partial_rings_and_out_of_range_seats():
+    from pip_premium.candidate.solid import Solid
+
+    f = Solid(kit.Model())
+    for bad in ({"pads": [3]}, {"pads": [12]}, {"bands": [(-2, 4)]}):
+        with pytest.raises(ValueError, match="offset"):
+            f.barrel(0, 0, 0, 6, 12, 4, **bad)
+
+
+@pytest.mark.parametrize(("width", "glass"), [(4, 40), (4, 47), (6, 40), (6, 47)])
+def test_swept_glazing_preserves_recess_and_connects_to_back(real_studio, width, glass):
+    from pip_premium.assembly.fit import contacts
+
+    code = f"""def design(f):
+    f.box(0,0,0,{width},12,4,1)
+    f.box(1,1,1,{width - 2},5,3,None)
+    f.box(1,3,1,{width - 2},2,1,19)
+    f.box(1,5,1,{width - 2},1,3,19)
+    f.visor(0,0,4,{width},1,{glass},0)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="visor", brief="glazing", checks=["trim"], box=(0, 0, width, 12, 0, 10))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    assert any(p.color == 19 for p in parts)
+    index = next(i for i, p in enumerate(parts) if p.name == ("18973.dat" if width == 4 else "65633.dat"))
+    assert parts[index].color == glass
+    links = contacts(parts, real_studio.profiles)
+    assert sum(parts[k].name == "93273.dat" for k in links[index]) == 2
+    assert len(links[index]) >= 3
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+
+
+def test_review_selects_detail_and_keeps_background_out_of_the_score():
+    from PIL import Image
+    from pip_premium.candidate.review import closeup
+
+    image = Image.new("RGB", (320, 90), (243, 244, 247))
+    for x in range(35):
+        for y in range(90):
+            image.putpixel((x, y), (0, 0, 0))
+            image.putpixel((x + 270, y), (185, 0, 10) if (x + y) % 2 else (45, 45, 45))
+    crop = closeup(image, 64)
+    assert crop.size == (64, 64)
+    assert crop.getcolors() and any(color == (185, 0, 10) for _, color in crop.getcolors())
+    assert closeup(image).size == image.size
+    assert closeup(Image.new("RGB", (100, 200)), 128).size == (100, 128)
+
+
+def test_asymmetric_long_pin_seats_respect_the_stop_and_bore_axis():
+    import numpy as np
+    from pip_premium.assembly.wheels import crank_pin_fit
+    from pip_premium.geometry import Piece
+
+    pin = Piece("32556.dat", 0, np.zeros(3), np.eye(3))
+    for x in (-20, 0, 20, 10, 30, -21):
+        receiver = Piece("32524.dat", 71, np.array([x, 0, -60]), np.reshape(kit.rz(90), (3, 3)))
+        fit = crank_pin_fit(receiver, pin, 1)
+        if x in (-20, 0, 20):
+            assert fit and not fit.reversible and not fit.interference_fit
+            assert fit.outward.tolist() == [1 if x == -20 else -1, 0, 0]
+        else:
+            assert not fit
+    for z in (70, 80):
+        receiver = Piece("32524.dat", 71, np.array([0, 0, z]), np.reshape(kit.rz(90), (3, 3)))
+        assert crank_pin_fit(receiver, pin, 1) is None
+    assert crank_pin_fit(Piece("32524.dat", 71, np.zeros(3), np.eye(3)), pin, 1) is None
+
+
+@pytest.mark.parametrize("pitch", [5, 6, 7])
+def test_double_linkage_requires_both_pinned_beams_and_intact_assembly(real_studio, pitch):
+    from pip_premium.assembly.fit import contacts
+
+    code = f"""def design(f):
+    f.track(0,0,8,{16 + 2 * pitch})
+    f.box(1,1,5,6,{14 + 2 * pitch},3,0)
+    f.box(1,1,11,6,{14 + 2 * pitch},3,0)
+    f.drivers(0,12,4,3,{pitch},drive=True)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="rod", brief="links", checks=["rods"], box=(0, 0, 12, 30, 0, 18))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    pins = [i for i, p in enumerate(parts) if p.name == "32556.dat"]
+    assert len(pins) == 2
+    for i in pins:
+        assert {parts[j].name for j in links[i]} == {
+            "85489a.dat",
+            "32524.dat",
+            {5: "32525.dat", 6: "41239.dat", 7: "32278.dat"}[pitch],
+        }
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+
+
+def test_final_replay_checks_printed_order_even_if_the_pose_multiset_matches(real_studio):
+    from pip_premium.candidate import replay
+
+    rows = [f"1 4 10 {-8 * n} 10 1 0 0 0 1 0 0 0 1 3024.dat" for n in range(1, 4)]
+    source = "\n".join(rows)
+    guide = "\n0 STEP\n".join(rows) + "\n0 STEP\n"
+    assert replay.verify(real_studio.profiles, source, guide) == 3
+    reversed_order = "\n0 STEP\n".join([rows[0], rows[2], rows[1]]) + "\n0 STEP\n"
+    with pytest.raises(ValueError, match="no compatible"):
+        replay.verify(real_studio.profiles, source, reversed_order)
+    with pytest.raises(ValueError, match="final guide"):
+        replay.verify(real_studio.profiles, source, guide[:-7])
+    with pytest.raises(ValueError, match="does not match"):
+        replay.verify(real_studio.profiles, source, guide.replace("1 4 ", "1 0 ", 1))
+
+
+def test_final_replay_rejects_bad_assembly_arrows_and_missing_attachments(real_studio):
+    from pip_premium.candidate import replay
+
+    source = "1 4 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat\n1 1 10 -16 10 1 0 0 0 1 0 0 0 1 3024.dat"
+    guide = """0 FILE premium.ldr
+1 4 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 cap.ldr
+0 !BRICKBUILDER APPROACH 0 -1 0
+0 !BRICKBUILDER DIRECTION Slide the completed assembly down from above.
+0 STEP
+0 FILE cap.ldr
+1 1 10 -16 10 1 0 0 0 1 0 0 0 1 3024.dat
+0 STEP
+0 NOFILE
+"""
+    assert replay.verify(real_studio.profiles, source, guide) == 3
+    flipped = guide.replace("APPROACH 0 -1 0", "APPROACH 0 1 0")
+    with pytest.raises(ValueError, match="arrow"):
+        replay.verify(real_studio.profiles, source, flipped)
+    with pytest.raises(ValueError, match="no compatible"):
+        replay.verify(real_studio.profiles, source, flipped.replace("down from above", "up from below"))
+    with pytest.raises(ValueError, match="unit approach"):
+        replay.verify(real_studio.profiles, source, guide.replace("APPROACH 0 -1 0", "APPROACH 0 -3 0"))
+
+
+def test_guide_direction_accounts_for_the_precision_of_the_written_diagonal():
+    from pip_premium.candidate import replay
+
+    guide = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 cap.ldr\n0 !BRICKBUILDER APPROACH -0.70711 0 -0.70711\n0 STEP"
+    direction = replay._steps(guide, "main.ldr")["main.ldr"][0].direction
+    assert direction == pytest.approx((-(0.5**0.5), 0, -(0.5**0.5)))
+    with pytest.raises(ValueError, match="unit approach"):
+        replay._steps(guide.replace("0.70711", "0.70712"), "main.ldr")
