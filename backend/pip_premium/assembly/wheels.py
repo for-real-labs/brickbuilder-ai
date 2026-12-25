@@ -62,19 +62,31 @@ class Fit:
     interference_fit: bool
 
 
-def axle_fit(shaft, receiver):
-    if shaft.name not in AXLES or receiver.name not in BORES:
+# Central, keyed Z bores only. The four eccentric holes on 3649 are distinct.
+# Each entry is the half depth that must be fully engaged on a shaft.
+KEYED_SEATS = {"3648.dat": 10, "3649.dat": 10, "32123.dat": 5, "32123a.dat": 5}
+SHORT_AXLES = {"3704.dat": 20, "32062.dat": 20}
+
+
+def axle_fit(shaft, receiver, *, gears=False):
+    bore = BORES.get(receiver.name)
+    depth = KEYED_SEATS.get(receiver.name, 0) if gears else 0
+    length = AXLES.get(shaft.name)
+    if depth:
+        bore = (0, 0, 0)
+        length = length or SHORT_AXLES.get(shaft.name)
+    if length is None or bore is None:
         return None
     axes = receiver.rotation.T @ shaft.rotation
     if abs(axes[2, 0]) < .999999:
         return None
     if receiver.name != "3700.dat" and np.max(abs(axes[:2, 1])) < .999999:
         return None  # cross-shaped key must line up, unlike the round 3700 bore
-    delta = receiver.rotation.T @ (shaft.xyz - receiver.xyz) - BORES[receiver.name]
+    delta = receiver.rotation.T @ (shaft.xyz - receiver.xyz) - bore
     if np.linalg.norm(delta[:2]) > .01:
         return None
-    # Require the shaft to reach the middle of the 20 LDU seat.
-    if abs(delta[2]) > AXLES[shaft.name] + .01:
+    # Existing fits require the centreline. Cover the whole new gear or half bush.
+    if abs(delta[2]) + depth > length + .01:
         return None
     return Fit(shaft.rotation[:, 0], True, receiver.name == "56145.dat")
 
@@ -95,7 +107,8 @@ def pin_fit(receiver, pin, sign):
 
 
 class WheelFits:
-    def __init__(self, library):
+    def __init__(self, library, *, gears=False):
+        self.gears = gears
         self.library = library
         self.mates = dict(MATES)
         self.shortcuts = {}
@@ -122,6 +135,8 @@ class WheelFits:
             if np.linalg.norm(delta[:2]) < .01 and np.allclose(rotation, np.eye(3)):
                 self.mates[rim.name, tyre.name] = Mate(tuple(delta), flexible=True)
         self.names = {name for pair in self.mates for name in pair} | AXLES.keys() | BORES.keys() | PIN_SEATS.keys()
+        if gears:
+            self.names.update(KEYED_SEATS, SHORT_AXLES)
         mount_radius = max(np.linalg.norm(spec.offset) for spec in self.mates.values())
         self.radius = max(max(AXLES.values()) + 10, mount_radius) + .1
         self.alias = lru_cache(maxsize=512)(self._alias)
@@ -156,8 +171,8 @@ class WheelFits:
         """Return an allowed withdrawal vector of b away from a, or None."""
         if a.name not in self.names or b.name not in self.names:
             return None
-        if a.name in AXLES or b.name in AXLES:
-            return axle_fit(a, b) or axle_fit(b, a)
+        if a.name in AXLES or b.name in AXLES or (self.gears and (a.name in SHORT_AXLES or b.name in SHORT_AXLES)):
+            return axle_fit(a, b, gears=self.gears) or axle_fit(b, a, gears=self.gears)
         if b.name in AXLE_PINS and a.name in PIN_SEATS:
             return pin_fit(a, b, 1)
         if a.name in AXLE_PINS and b.name in PIN_SEATS:

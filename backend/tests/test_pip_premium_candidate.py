@@ -1,0 +1,471 @@
+"""Cost, layout, connector and real-library regressions for the opt-in engine."""
+
+import json
+import sys
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from pip_agent.ldraw import default_library_dir
+from pip_premium import agent, generation, kit, refinement, research, systems
+from pip_premium.assembly.wheels import WheelFits, axle_fit
+from pip_premium.candidate import assembly, build, interfaces, pipeline, plan
+from pip_premium.candidate.ledger import CAPS, Ledger, Meter
+from pip_premium.focus_plan import StopBuild, request, text
+from pip_premium.geometry import expand, placement, poses, sections
+from pip_premium.tools import Studio
+
+
+def test_restarts_do_not_reset_reservations_or_charges(tmp_path):
+    first = Meter(None, tmp_path)
+    second = Meter(None, tmp_path)
+    first.allocate("repair", "repair_0")
+    usage = {
+        "input_tokens": 101,
+        "output_tokens": 200,
+        "cache_creation_input_tokens": 210,
+        "cache_read_input_tokens": 7,
+    }
+    first._invoke = lambda *_a, **_k: SimpleNamespace(
+        model=agent.MODEL, stop_reason="max_tokens", usage=SimpleNamespace(model_dump=lambda **kw: usage)
+    )
+    query = request("system", [text("user"), {"type": "image"}])
+    first.send(query, 1000, 1000)
+    restart = Meter(None, tmp_path)
+    assert restart.spent == agent.price(usage)
+    assert restart.ledger.summary()[0]["images"] == 1
+    assert restart.ledger.summary()[0]["status"] == "max_tokens"
+    second.allocate("build", "design")
+    second._invoke = lambda *_a, **_k: (_ for _ in ()).throw(TimeoutError())
+    with pytest.raises(StopBuild, match="unsettled"):
+        second.send(query, 1000, 1000)
+    assert second.spent > restart.spent
+    with pytest.raises(StopBuild, match="unsettled"):
+        restart.send(query, 1000, 1000)
+
+
+def test_cost_reservations_are_atomic_and_protect_unfinished_work(tmp_path):
+    path = tmp_path / "charges.sqlite3"
+    a, b = Ledger(path), Ledger(path)
+    assert sum(CAPS.values()) == Decimal("1.50")
+    with pytest.raises(StopBuild, match="budget"):
+        a.reserve("first", "build", 6000, 4, 4000, Decimal("0.65"))
+    call = a.reserve("first", "build", 1000, 1, 1000, 0)
+    with pytest.raises(StopBuild, match="unsettled"):
+        b.reserve("second", "repair", 1000, 1, 1000, 0)
+    with pytest.raises(StopBuild, match="authorization"):
+        a.settle(call, "end_turn", {"input_tokens": 10000, "output_tokens": 1000})
+    with pytest.raises(StopBuild, match="unsettled"):
+        b.reserve("second", "build", 100, 1, 1000, 0)
+
+
+def test_study_prefers_two_different_techniques_over_incidental_subjects():
+    shelf = SimpleNamespace(
+        descriptions={"a": "container ship", "b": "eagle", "c": "flying bird"},
+        assemblies={
+            "a#hold.ldr": "container ship heavy cargo",
+            "b#wing.ldr": "wing wedge",
+            "b#wing2.ldr": "wing wedge",
+            "c#wing.ldr": "layered feather wing",
+        },
+    )
+    query = {"set": "clockwork owl", "feature": "wing", "parts": "layered wedge"}
+    found = list(research.select(shelf, [query], per_feature=3, require_technique=True))
+    assert {p for _, p, _ in found} == {"b", "c"} and len(found) == 2
+
+
+def test_layout_rejects_backward_module_reservations():
+    task = {
+        "name": "core",
+        "brief": "open",
+        "checks": ["flat"],
+        "box": (0.0, 0.0, 2.0, 2.0, 0.0, 1.0),
+        "reserve": [(0, 0.0, 0.0, 1.0)],
+    }
+    with pytest.raises(ValueError, match="later task"):
+        plan.Plan(rules="base", modules=[task])
+
+
+@pytest.mark.parametrize("gear", [3648, 3649])
+def test_keyed_gear_checks_axial_engagement_key_and_concentricity(gear):
+    def pair(rot, x=0, y=0):
+        m = kit.Model()
+        m.add(3707, 0, 0, 0, 0)
+        m.add(gear, 71, x, y, 0, rot)
+        return tuple(map(placement, m.groups["main.ldr"]))
+
+    shaft, gear_part = pair(kit.ry(90))
+    assert not axle_fit(shaft, gear_part)
+    assert axle_fit(shaft, gear_part, gears=True)
+    for invalid in [
+        pair(kit.I),
+        pair(kit.mul(kit.rx(45), kit.ry(90))),
+        pair(kit.ry(90), 90),
+        pair(kit.ry(90), 0, 1),
+    ]:
+        assert not axle_fit(*invalid, gears=True)
+
+
+@pytest.fixture(scope="module")
+def real_studio():
+    if sys.platform != "darwin" or not (default_library_dir() / "LDConfig.ldr").exists():
+        pytest.skip("Requires local LDraw and the macOS guest sandbox")
+    s = Studio(generation._library(), {}, {}, validate_parts=generation._editable)
+    s.profiles.wheels = WheelFits(s.lib, gears=True)
+    s.dual_resolution = True
+    s.profiles.pair_tests = {}
+    refinement.prepare(s, {})
+    interfaces.setup(s)
+    return s
+
+
+@pytest.mark.parametrize("name,count", [("car", 153), ("leg", 92), ("wing", 14), ("axle", 13)])
+def test_physical_fixtures(real_studio, name, count):
+    code = (Path(__file__).parent / "fixtures/pip-premium" / f"{name}.py").read_text()
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\nOPTION=0\n" + code))
+    task = assembly.check_task(real_studio, [], groups, name)
+    source, guide = assembly.final(real_studio, [task])
+    assert len(task.parts) == count
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    if name == "leg":
+        assert guide.count("COPY 4 4") == 3
+    if name == "car":
+        assert guide.count("COPY 4 4") == 2
+
+
+def test_future_access_side_ports_and_supplier_aliases(real_studio):
+    s = real_studio
+    assert pipeline.supplier_aliases(s, None)
+    assert not pipeline.supplier_aliases(s, object())
+    layout = plan.Plan.model_validate_json(
+        json.dumps(
+            {
+                "rules": "flat",
+                "modules": [
+                    {
+                        "name": "base",
+                        "brief": "wall",
+                        "checks": ["flat"],
+                        "box": [0, 0, 2, 1, 0, 3],
+                        "reserve": [[1, 0, 0, 3]],
+                    },
+                    {"name": "cap", "brief": "top", "checks": ["flat"], "box": [0, 0, 2, 1, 3, 4]},
+                ],
+            }
+        )
+    )
+
+    def task(prev, line):
+        code = build.SOURCE + "\ndef build(m):\n    p,b,t,q=grid(m)\n    " + line
+        return assembly.check_task(s, prev, sections(systems.run_guest(s, code)), "test")
+
+    first = task([], "q(30414,0,0,0,0)")
+    assert any(k == "stud" and a[2] == -1 for _, k, _, _, a in interfaces.open_ports(s, first.parts))
+    interfaces.reservations(s, [first], layout)
+    second = task([first], "p(0,0,2,1,3,0)")
+    interfaces.reservations(s, [first, second], layout)
+    with pytest.raises(ValueError, match="engage"):
+        interfaces.reservations(s, [first, task([first], "p(2,0,2,1,3,0)")], layout)
+    with pytest.raises(ValueError, match="free"):
+        interfaces.reservations(s, [task([], "q(30414,0,0,0,0);t(0,0,1,1,3,0)")], layout)
+
+
+def test_local_panel_selection_retests_both_finishes_and_seat_spacers(real_studio):
+    layout = plan.Plan.model_validate_json(
+        json.dumps(
+            {
+                "rules": "core",
+                "modules": [
+                    {
+                        "name": "panel",
+                        "brief": "trim",
+                        "checks": ["two rows"],
+                        "box": [0, 0, 4, 1, 0, 7],
+                        "reserve": [[1, 0, 0, 7]],
+                    },
+                    {"name": "cap", "brief": "cap", "checks": ["plate"], "box": [0, 0, 1, 1, 7, 8]},
+                ],
+            }
+        )
+    )
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,4,1,0,0)
+    for x,rows in [(0,1),(2,2)]:
+        anchors=panel_mount(m,x,0,1,0,rows)
+        panel(m,anchors,71,rows)
+"""
+    choices = build.proposals(real_studio, [], layout, code)
+    assert len(choices) == 2
+    assert {p.name for t in choices for p in t.parts} >= {"3069b.dat", "2412b.dat", "3024.dat"}
+    for task in choices:
+        assert len(task.parts) == 13
+        interfaces.reservations(real_studio, [task], layout)
+        more = build.proposals(real_studio, [task], layout, "def build(m):\n    grid(m)[0](0,0,1,1,7,0)")
+        assert len(more) == 1
+
+
+def test_truncated_calls_are_simplified_then_stopped(monkeypatch, tmp_path):
+    monkeypatch.setattr(build, "context", lambda *args: ([text("customer")], [text("optional study")]))
+    requests = []
+
+    def truncate(session, req, *args):
+        requests.append(req["messages"][0]["content"])
+        return SimpleNamespace(content=[], stop_reason="max_tokens")
+
+    monkeypatch.setattr(build, "send", truncate)
+    session = Meter(None, tmp_path)
+    with pytest.raises(build.TaskFailure):
+        build.design(session, None, None, None, SimpleNamespace(modules=[None]), [], "", set())
+    assert len(requests) == 2
+    assert requests[1][0] == text("customer")
+    assert text("optional study") not in requests[1]
+    assert "Simplify" in requests[1][-1]["text"]
+
+
+def test_release_gate_counts_attempts_ties_and_unpriced_work():
+    from pip_premium.candidate.benchmark import ARMS, TRIALS
+    from pip_premium.candidate.evaluation import AXES, COMPETITORS, gate
+
+    priced = {"compute_usd": "0.23", "delivery_usd": "0.08"}
+    costs = dict.fromkeys(TRIALS, priced)
+    proof = dict.fromkeys(["car", "leg", "wing", "axle"], True)
+    jobs = {
+        (key, arm): {
+            "arm": arm,
+            "settled": True,
+            "model_usd": "1.20",
+            "approved": True,
+            "replay": True,
+            "verification": {"steps": 40, "components": 1, "collisions": 0},
+        }
+        for key in TRIALS
+        for arm in ARMS
+    }
+    ratings = {(key, arm): (True, dict.fromkeys(AXES, 1)) for key in TRIALS for arm in COMPETITORS}
+    assert gate(jobs, ratings, costs, proof)["qualified"]
+    for key in TRIALS[:3]:
+        jobs[key, "candidate"]["approved"] = False
+    result = gate(jobs, ratings, costs, proof)
+    assert result["verified"] == 33 and result["qualified"]
+    assert Decimal(result["effective_usd"]) == Decimal("1.51") * 36 / 33
+    assert result["comparisons"]["archive"]["wins"] == 33
+    for key in TRIALS[-10:]:
+        ratings[key, "archive"] = (False, dict.fromkeys(AXES, 0))
+    assert not gate(jobs, ratings, costs, proof)["qualified"]
+    assert not gate(jobs, ratings, {}, proof)["effective_usd"]
+    jobs[TRIALS[-1], "candidate"]["verification"]["collisions"] = 1
+    assert any("unsafe" in i for i in gate(jobs, ratings, costs, proof)["issues"])
+    costs[TRIALS[-1]] = {"compute_usd": "0.72", "delivery_usd": "0.08"}
+    assert any("over budget" in i for i in gate(jobs, ratings, costs, proof)["issues"])
+
+
+def test_blind_vote_requires_three_scores_and_majority(tmp_path):
+    from pip_premium.candidate.evaluation import COLUMNS, votes
+
+    (tmp_path / "key.json").write_text(json.dumps({"x": ["Q01-1", "baseline", "right"]}))
+    for i, winner in enumerate(("right", "tie", "right"), 1):
+        (tmp_path / f"judge-{i}.csv").write_text(",".join(COLUMNS) + f"\nx,{winner},2,2,2,2,4,4,4,4\n")
+    choice, delta = votes(tmp_path)["Q01-1", "baseline"]
+    assert choice and delta["aesthetics"] == 2
+    (tmp_path / "judge-1.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,4,4,4,4\n")
+    assert not votes(tmp_path)["Q01-1", "baseline"][0]
+    (tmp_path / "judge-2.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,4,4,4,6\n")
+    assert not votes(tmp_path)
+
+
+def test_job_record_keeps_original_prompt_and_hierarchy_statistics(tmp_path, monkeypatch):
+    import csv
+
+    from PIL import Image
+    from pip_premium.candidate import benchmark, jobs
+
+    path = tmp_path / "briefs.csv"
+    with path.open("w") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "prompt", "attachment", "compare_to"])
+        for q in benchmark.SUBJECTS:
+            w.writerow([q, "original " + q, "photo" if q == "Q11" else "", "private comparison"])
+    image = tmp_path / "photo.png"
+    Image.new("RGB", (8, 10)).save(image)
+    root = tmp_path / "trial"
+    benchmark.prepare(root, path, image)
+    manifest = json.loads((root / "manifest.json").read_text())
+    assert "private comparison" not in str(manifest)
+    assert len(manifest["jobs"]) == 72 and len(manifest["holdout"]) >= 6
+    with pytest.raises(FileExistsError):
+        jobs.run_job(None, root, "baseline", "test")
+    m = kit.Model()
+    body = m.child("paired")
+    body.add("plate", 4, 0, 0, 0)
+    m.put(body)
+    m.put(body, 2)
+    m.save(tmp_path / "test.mpd")
+    stats = jobs.metrics((tmp_path / "test.mpd").read_text(), SimpleNamespace(parts={("plate", 4): 1}))
+    assert stats["reused_instances"] == stats["repeated_pieces"] == stats["depth"] == 1
+    assert stats["pieces"] == stats["supplier_matches"] == 2
+
+
+def test_reservation_adjustments_are_explicit_and_locked_after_approval(real_studio):
+    layout = plan.Plan.model_validate_json(
+        json.dumps(
+            {
+                "rules": "core",
+                "modules": [
+                    {
+                        "name": "core",
+                        "brief": "trim",
+                        "checks": ["plate"],
+                        "box": [0, 0, 3, 1, 0, 1],
+                        "reserve": [[1, 2, 0, 1]],
+                    },
+                    {"name": "cap", "brief": "cap", "checks": ["plate"], "box": [0, 0, 3, 1, 1, 2]},
+                ],
+            }
+        )
+    )
+    code = "def build(m):\n    grid(m)[0](0,0,2,1,0,0)"
+    with pytest.raises(ValueError, match="free"):
+        build.proposals(real_studio, [], layout, code)
+    layout.modules[0].flexible_seats = True
+    adjusted = build.proposals(real_studio, [], layout, code)[0]
+    assert adjusted.adjusted_seats == ((1, 1, 0, 1),)
+    assert layout.modules[0].reserve == [(1, 2, 0, 1)]
+    with pytest.raises(ValueError, match="free"):
+        build.proposals(real_studio, [], layout, code, locked=True)
+
+
+def test_alternative_selection_excludes_invalid_geometry(real_studio):
+    layout = plan.Plan(
+        rules="core",
+        modules=[
+            {"name": "core", "brief": "plate", "checks": ["flat"], "box": (0.0, 0.0, 2.0, 1.0, 0.0, 2.0)}
+        ],
+    )
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,2,1,0,0)
+    t(0,0,2,1,0 if OPTION==1 else 1,0 if OPTION==2 else 71)
+"""
+    choices = build.proposals(real_studio, [], layout, code)
+    assert [c.option for c in choices] == [0, 2]
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,2,1,0,0)
+    t(0,0,2,1,2,71)
+"""
+    detail = build.proposals(real_studio, [], layout, code)[0]
+    assert detail.parts[-1].xyz[1] == -16
+
+
+@pytest.mark.parametrize("shaft_id", [3704, 32062])
+@pytest.mark.parametrize("part_id,reach", [(32123, 15), ("32123a", 15), (3648, 10), (3649, 10)])
+def test_short_axles_must_fully_engage_the_new_seat(shaft_id, part_id, reach):
+    m = kit.Model()
+    m.add(shaft_id, 4, 0, 0, 0)
+    m.add(part_id, 71, reach, 0, 0, kit.ry(90))
+    shaft, seat = map(placement, m.groups["main.ldr"])
+    assert axle_fit(shaft, seat, gears=True)
+    assert not axle_fit(shaft, seat)
+    seat.xyz[0] += 1
+    assert not axle_fit(shaft, seat, gears=True)
+
+
+def test_small_gear_train_replays_with_its_bushes(real_studio):
+    code = """def build(m):
+    shaft=m.add(32062,4,0,0,0)
+    on_axle(m,shaft,3648,71)
+    for x in (-15,15):
+        on_axle(m,shaft,32123,71,x)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    task = assembly.check_task(real_studio, [], groups, "Axle")
+    source, guide = assembly.final(real_studio, [task])
+    assert guide.count("0 STEP") == 4 and poses(expand(sections(source))) == poses(expand(sections(guide)))
+    # A different, unverified cross bore must still fail the solid check.
+    groups["main.ldr"][1].name = "94925.dat"
+    with pytest.raises(ValueError):
+        assembly.check_task(real_studio, [], groups, "Axle")
+
+
+def test_guest_error_is_stable_across_ephemeral_directory_names():
+    def trace(path):
+        return ValueError(
+            f'Python exited 1: Traceback (most recent call last):\n  File "{path}/prototype.py", line 3\nKeyError: 3001'
+        )
+
+    assert build._problem(trace("/tmp/run-a")) == build._problem(trace("/tmp/run-b"))
+
+
+def test_unlabelled_subassemblies_are_recovered_without_pose_changes(real_studio):
+    from pip_premium.candidate import repeats
+
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,4,2,0,0)
+    for x in (0,3):
+        b(x,0,1,1,1,0)
+        p(x,0,1,1,4,71)
+        t(x,0,1,1,5,4)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    original = assembly.check_task(real_studio, [], groups, "test")
+    factored = repeats.factor(real_studio, [], original, "test")
+    assert len(factored.units) == 3 and len(factored.groups) == 2
+    assert poses(original.parts) == poses(factored.parts)
+    _, guide = assembly.final(real_studio, [factored])
+    assert guide.count("COPY 2 2") == 1
+    # Same geometry with different colors is not an identical repeat.
+    groups["main.ldr"][-1].color = 1
+    original = assembly.check_task(real_studio, [], groups, "test")
+    assert repeats.factor(real_studio, [], original, "test") is original
+
+
+def test_official_gear_and_bush_installations():
+    """Run in the real-parts CI job without needing a model client or running guest code."""
+    if not (default_library_dir() / "LDConfig.ldr").is_file():
+        pytest.skip("Requires the official library")
+    studio = Studio(generation._library(), {}, {})
+    studio.dual_resolution = True
+    studio.profiles.wheels = WheelFits(studio.lib, gears=True)
+    refinement.prepare(studio, {})
+    m = kit.Model()
+    m.add(32062, 4, 0, 0, 0)
+    m.add(3648, 71, 0, 0, 0, kit.ry(90))
+    for x in (-15, 15):
+        m.add(32123, 71, x, 0, 0, kit.ry(90))
+    groups = {"main.ldr": list(map(placement, m.groups["main.ldr"]))}
+    task = assembly.check_task(studio, [], groups, "Keyed fit")
+    source, guide = assembly.final(studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    groups["main.ldr"][-1].xyz[0] += 1
+    with pytest.raises(ValueError):
+        assembly.check_task(studio, [], groups, "Partial engagement")
+
+
+def test_local_seam_repair_adds_only_stocked_plates_and_preserves_every_existing_pose(real_studio):
+    layout = plan.Plan(
+        rules="base",
+        modules=[
+            {
+                "name": "Truss",
+                "brief": "two adjacent columns",
+                "checks": ["connected"],
+                "box": (0.0, 0.0, 3.0, 1.0, 0.0, 4.0),
+            }
+        ],
+    )
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    b(0,0,1,1,0,0)
+    b(1,0,1,1,0,71)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    original = poses(expand(groups))
+    assert len(list(interfaces.tie_seams(real_studio, groups))) == 2
+    trial = build.proposals(real_studio, [], layout, code)[0]
+    assert len(trial.parts) == 3 and original <= poses(trial.parts)
+    assert trial.parts[-1].name == "3023b.dat"
+    with pytest.raises(ValueError, match="disconnected"):
+        build.proposals(real_studio, [], layout, code.replace("b(1,", "b(2,"))

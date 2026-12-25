@@ -1,0 +1,68 @@
+# Premium assembly experiments
+
+Use this package to investigate completion, appearance, construction and cost on the same briefs. It has no web selector or customer delivery path. The six-subject development pilot produced no approved deliveries on either workflow. Keep the existing Premium workflow in service.
+
+## One job
+
+From the backend directory, set `LDRAW_DIR` to the installed official library and `ANTHROPIC_API_KEY` in the calling environment. The existing isolated Python workspace must be available. Run each paid attempt in a new private directory on persistent storage.
+
+```sh
+uv run python -m pip_premium.candidate 'A compact tabletop observatory' \
+  --arm candidate --max-parts 300 --out "$HOME/pip-trials/observatory-1"
+```
+
+Use `--arm baseline` for the merged one-by-one planner and builders. Both arms use the same customer brief, packaged set archive, supplier snapshot, model and $1.50 ceiling. Repeat `--photo PATH` for reference images. `--inventory PATH` accepts the existing inventory upload formats. `--larger-parts` supplies the standard design guidance. Photos, the prompt, inventory information and selected study material can be sent to the model. Keep trial outputs private.
+
+A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
+
+### What changes
+
+* The planner measures stock and considers several scales. It selects techniques independently from the local archive. The builder sees up to four small examples, up to two per feature, with measured geometry, joined parts, connectors, stock alternatives and credit. The studio caches study results within a job.
+* Up to six tasks run in fresh contexts. A builder can create local children, rotate them, use distinct handed elements, repeat a unit at many positions and snap to measured supports. Loose parts within a definition make its initial core. Referenced children attach in declaration order. Every instance must pass its own checks and mount intact on the previous work.
+* The host can align loose components or add same-color spacers below reserved studs. An explicitly flexible internal seat can move one stud horizontally before acceptance. Later tasks must engage the selected studs. Exact seats stay fixed. Alternative fits, including optional panel finishes, compete only after passing geometry checks.
+* For a flat task the host can identify identical rigid branches from the contact graph. Each candidate copy has to pass independent build and installation checks. The expanded pose multiset must be unchanged. The verified guide records actual copies, installation directions and orientation. The interactive viewer and booklet use the same sequence.
+* A failed interface can trigger a parent repair and revalidation of the dependent suffix. The final six-view review can request a localized correction. A failed revision retains the previous checkpoint. A rejected build cannot be rescued by skipping review.
+* Supported keyed fits include the central bores of 3648 and 3649 and the 32123 family of half bushes. The shaft must traverse the new seat, and both collision grids remain active. Pins, clips and bars retain the existing measured rules. An exposed connector is a candidate until the complete insertion path is checked. The support tests are conservative heuristics. Rotation under load, hinge motion, clutch force, handling and stability still require further evidence.
+
+### Accounting
+
+`charges.sqlite3` authorizes each model stream before it starts. Reservations and settled costs are in billionths of a dollar. The stored provider usage includes cache writes and reads, image input and billed reasoning in output. Truncations and failed calls stay in the ledger. An interrupted or uncertain call retains its reservation and blocks more calls. Job creation refuses to overwrite prior work. This is a single-host ledger requiring persistent storage. It does not restore an interrupted model conversation.
+
+| Candidate stage | Model cap |
+| --- | ---: |
+| Research and layout | $0.18 |
+| Construction | $0.72 |
+| Repairs and continuations | $0.30 |
+| Section reviews | $0.15 |
+| Final review and recheck | $0.15 |
+
+The model's task countdown is advisory. Authorization, maximum output and the no-retry client enforce the local spending policy. CPU seconds include child processes. Elapsed time and file sizes are diagnostic inputs. Production compute and delivery charges require independent metering. The $0.30 and $0.10 allowances are proposed ceilings for qualification.
+
+## Paired evaluation
+
+Use the private briefs CSV with unique IDs Q01 through Q12 and the original Q11 photo. Q01 is an original creation. The holdouts are Q05–08 and Q10–12. Keep stress subjects such as the narrow coupe and an unseen subject outside the release denominator. Freeze the checkout, model, catalog and LDraw installation across all jobs. Use separate directories for development runs and the release trial.
+
+```sh
+trial="$HOME/pip-trials/paired-1"
+uv run python -m pip_premium.candidate.benchmark "$trial" prepare briefs.csv input.png
+uv run python -m pip_premium.candidate.benchmark "$trial" run --limit 1
+uv run python -m pip_premium.candidate.benchmark "$trial" blind private-sources.json
+uv run python -m pip_premium.candidate.benchmark "$trial" report
+```
+
+Preparation freezes only original prompts and the user photo. The randomized schedule contains three attempts per workflow and prompt. The run command makes paid calls and skips recorded attempts. Its limit counts additional jobs. The batch stops on uncertain usage or four candidate failures, when 33 of 36 becomes impossible. Investigate before paying for another cohort.
+
+Run the blind command once after the paired trial. Only this offline command reads the private JSON mapping from prompt IDs to saved comparison MPD paths. It renders six matched views with consistent lighting. Incomplete geometry goes into `evaluation/incomparable.json`. Keep the key private. Each independent judge receives the anonymous images, original prompts and one shuffled CSV. Use `left`, `right` or `tie` and rate each side independently from 1 to 5.
+
+| Axis | Evidence |
+| --- | --- |
+| Aesthetics | Recognition, silhouette, proportions, palette, curvature, finish and focal detail |
+| Complexity | Distinct features, layered construction, interiors, mechanisms and purposeful modules |
+| Parts | Useful specialized shapes, sideways work, economical reuse and availability |
+| Buildability | Connection and clearance evidence, structural support, sequence and legible instructions |
+
+Use 1 for major deficiencies, 3 for a competent build and 5 for an exceptional result. Inspect anonymized instructions and physical evidence separately before completing buildability ratings. The render packet alone cannot certify buildability. A majority of three reviewers must prefer the candidate for a visual win. Ties and failed candidate jobs earn no win. A failed baseline loses to an approved candidate. Repeated views of an archived model represent one historical design.
+
+Supply measured candidate charges for **every** attempt in `costs.json`, keyed by trial ID such as `Q01-1`, with decimal `compute_usd` and `delivery_usd`. Include rendering, validation, guide generation, queue, storage and delivery exactly once. Record independent physical build outcomes in `physical.json` as booleans for `car`, `leg`, `wing` and `axle`. Require builders to work solely from the generated instructions. Leave missing evidence unset.
+
+The report rejects incomplete pricing, unsafe deliveries, missing ratings or physical evidence, and attempts at or above $2. It requires 33 verified results, 24 wins and a holdout majority against each comparator, improved mean aesthetics, complexity and parts scores, mean attempt cost at most $1.60 and total candidate spend per successful delivery below $2. These local checks do not replace a production spending guard.

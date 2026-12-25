@@ -194,8 +194,8 @@ def build_section(session, studio, ref, plan, index, accepted, guidance):
     raise StopBuild("section_not_verified")
 
 
-def run(client, studio, prompt, directory, *, on_event=None, inventory=None, larger_parts=False):
-    session = agent.Session(client, directory, BUDGET, on_event)
+def run(client, studio, prompt, directory, *, on_event=None, inventory=None, larger_parts=False, session=None):
+    session = session or agent.Session(client, directory, BUDGET, on_event)
     refinement.prepare(studio, {}, inventory)
     studio.dual_resolution = True
     guidance = "\n" + large_parts.GUIDANCE if larger_parts else ""

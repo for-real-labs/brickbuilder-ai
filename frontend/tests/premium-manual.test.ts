@@ -55,7 +55,10 @@ it('moves to the insertion side for an underside mount', () => {
 });
 
 it('prints two steps per sheet with a numbered build range, mount, arrows and inventory', async () => {
-  const model = LDrawParser.parseLDRContent(guide, 'Bench test');
+  const repeated = guide.replace('0 FILE Assembly-1.ldr', [
+    '0 FILE Assembly-1.ldr', '0 !BRICKBUILDER COPY 2 4', '0 !BRICKBUILDER ORIENTATION -1 0 0 0 1 0 0 0 -1',
+  ].join('\n'));
+  const model = LDrawParser.parseLDRContent(repeated, 'Bench test');
   const content = [brick,brick,brick,'0 FILE block.dat','0 Block','0 !LDRAW_ORG Part',
     '3 16 -10 -10 0 10 -10 0 10 10 0'].join('\n');
   vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({
@@ -72,7 +75,9 @@ it('prints two steps per sheet with a numbered build range, mount, arrows and in
   expect(pdf.getNumberOfPages()).toBe(4);
   const pages = pdf.internal.pages.flat().join('\n');
   expect(pages).toContain('Steps 2-3');
-  expect(pages).toContain('Attach Assembly-1');
+  expect(pages).toContain('Attach Assembly  2/4');
+  expect(pages).toContain('2 of 4');
+  expect(pages).toContain('Face 180');
   expect(pages).toContain('PARTS INVENTORY');
   expect(pages).toContain('3x');
   expect(pages).not.toContain('undefined');

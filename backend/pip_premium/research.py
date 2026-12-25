@@ -21,7 +21,7 @@ def _words(text):
     }
 
 
-def select(shelf, features):
+def select(shelf, features, *, per_feature=1, require_technique=False):
     """Rank set subject and local component separately. Prefer specific section hits."""
     titles = {key: _words(title) | concepts(title) for key, title in shelf.descriptions.items()}
     rows = []
@@ -30,6 +30,9 @@ def select(shelf, features):
         key, _, section = ref.partition("#")
         name = _words(section.rsplit(".", 1)[0])
         terms = _words(description) | name
+        if require_technique:
+            name |= concepts(section)
+            terms |= name | concepts(description)
         rows.append((key, section, terms, name))
         frequency.update(terms | titles[key])
     weights = {word: log(1 + len(rows) / count) for word, count in frequency.items()}
@@ -51,6 +54,13 @@ def select(shelf, features):
         for key, section, terms, name in rows:
             if (key, section) in used:
                 continue
+            if require_technique:
+                # Incidental vocabulary inherited from the set name is not evidence.
+                evidence = (terms - titles[key]) | name
+                if not (target & evidence or len(shapes & evidence) >= 2):
+                    continue
+                if "minifig" in terms and "minifig" not in target:
+                    continue
             context = titles[key] | terms
             if not (subject & context or target & terms):
                 continue
@@ -67,11 +77,18 @@ def select(shelf, features):
                     relevance += cutoff
                 if subject and subject <= titles[key]:
                     relevance += cutoff
+                if require_technique:
+                    relevance += 3 * score(target, terms) + 2 * score(shapes, terms)
                 ranked.append((-relevance, len(terms), key, section))
-        if ranked:
-            _, _, key, section = min(ranked)
+        parents = set()
+        for _, _, key, section in sorted(ranked):
+            if key in parents:
+                continue
             used.add((key, section))
+            parents.add(key)
             yield feature, key, section
+            if len(parents) >= per_feature:
+                break
 
 
 def _measure(studio, parts, feature, stock):

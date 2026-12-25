@@ -12,6 +12,10 @@ For a new Premium build, select **Generation settings → Premium → Pip Premiu
 
 Each section passes independent and cumulative assembly checks, an intact insertion check and visual review before acceptance. Identical translated copies retain their original geometry and get separate physical checks. Instructions preserve the verified section sequence. A missing approval, an exhausted budget or repeated unsuccessful repairs stops publication. The existing draft download can include the last checked sections. No builder scripts enter the web export.
 
+### Experimental assembly workflow
+
+The [candidate](candidate/README.md) has a private evaluation CLI for paired runs, measured assemblies and cost analysis. The existing one-by-one selector stays on the original workflow. The candidate has not met the delivery, physical or cost requirements for a customer release.
+
 ## Run locally
 
 Use a trusted local LDraw installation containing `parts/`, `p/` and `LDConfig.ldr`. Set `ANTHROPIC_API_KEY` in the calling environment. From `backend/` run the following with an unused output directory.

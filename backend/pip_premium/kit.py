@@ -80,8 +80,26 @@ def read(path):
 class Model:
     def __init__(self):
         self.groups = {"main.ldr": []}
+        self.name = "main.ldr"
 
-    def add(self, part, color, x, y, z, rot=I, group="main.ldr"):
+    def child(self, name):
+        """Define one reusable local assembly. All placements belong to its own frame."""
+        group = name.lower().removesuffix(".ldr") + ".ldr"
+        if group in self.groups:
+            raise ValueError("Use a fresh name or place the existing child again")
+        child = Model()
+        child.name, child.groups = group, self.groups
+        self.groups[group] = []
+        return child
+
+    def put(self, child, x=0, z=0, h=0, a=0, rot=None):
+        """Transform child origin in stud/plate coordinates, rotating around its local origin."""
+        if child.groups is not self.groups or (rot is not None and a):
+            raise ValueError("Use a local child and either yaw or rot")
+        return self.add(child.name, 16, 20*x, -8*h, 20*z, rot if rot is not None else ry(a))
+
+    def add(self, part, color, x, y, z, rot=I, group=None):
+        group = group or self.name
         name = str(part)
         if "." not in name:
             name += ".dat"

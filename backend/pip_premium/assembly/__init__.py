@@ -39,7 +39,7 @@ def _approach(outward):
     return "0 !BRICKBUILDER APPROACH " + " ".join(format(v, ".6g") for v in outward)
 
 
-def _directions(parts, moves, links, bodies):
+def _directions(parts, moves, links, bodies, *, labels=None):
     """Emit ordinary STEP files, introducing MPD scopes only for independent builds."""
     sections = []
 
@@ -57,13 +57,17 @@ def _directions(parts, moves, links, bodies):
         run = []
         for move in sequence:
             if move.children:
-                name = f"Assembly-{len(sections) + 1}.ldr"
-                child = [f"0 FILE {name}"]
+                label, metadata = (labels or {}).get(move.members, ("Assembly", []))
+                name = f"{label}-{len(sections) + 1}.ldr"
+                child = [f"0 FILE {name}", *metadata]
                 sections.append(child)
                 child.extend(emit(move.children))
                 lines.append(f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}")
-                lines.append(_approach(move.outward))
-                lines.append(_instruction(move.outward, True))
+                if move.outward is None:
+                    lines.append("0 !BRICKBUILDER BASE")
+                else:
+                    lines.append(_approach(move.outward))
+                    lines.append(_instruction(move.outward, True))
                 previous = None
             else:
                 # Keep dependent placements on separate steps, even when

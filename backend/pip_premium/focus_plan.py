@@ -121,9 +121,9 @@ def response_text(reply):
     return answer.strip()
 
 
-def design(session, schema, system, content, maximum, reserve):
+def design(session, schema, system, content, maximum, reserve, *, effort="high"):
     for attempt in range(2):
-        reply = send(session, request(system, content), maximum, reserve)
+        reply = send(session, request(system, content), maximum, reserve, effort)
         if reply.stop_reason == "end_turn":
             try:
                 return schema.model_validate_json(response_text(reply))

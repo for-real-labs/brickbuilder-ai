@@ -1,0 +1,138 @@
+"""Guest primitives. Coordinates refer to the grid sockets, not overhanging plastic."""
+
+import json
+
+if __package__:
+    # The isolated builder appends this file to grid.py, with no package imports.
+    from ..grid import grid
+
+# Footprint, LDraw origin above the seat, optional origin from the front left.
+# The lower end of each single curved slope is at -Z. Its high end overhangs.
+OPTION = 0
+SHAPES = {
+    "15068": (2, 2, 0),
+    "11477": (1, 2, 0),
+    "24309": (2, 3, 3),
+    "50950": (1, 3, 3),
+    "61678": (1, 4, 3),
+    "93273": (1, 4, 0),
+    "85080": (2, 2, 3, 0.5, 1.5),
+    "27925": (2, 2, 1, 0.5, 1.5),
+    "2412b": (2, 1, 1),
+    "1126": (2, 1, 1),
+    "3700": (2, 1, 3),
+    "87087": (1, 1, 3),
+    "30414": (4, 1, 3),
+    "92950": (6, 1, 3),
+    "98282": (4, 2, 3),
+    "3660": (2, 2, 3, 1, 1.5),
+    "36840": (1, 1, 1),
+    "36841": (1, 1, 1),
+    "44728": (2, 1, 1),
+    "3956": (2, 2, 1),
+    "43722": (2, 3, 1),
+    "43723": (2, 3, 1),
+    "78443": (2, 6, 1),
+    "78444": (2, 6, 1),
+    "92583": (6, 3, 6, 3, 2.5),
+    "3823": (4, 2, 6, 2, 1.5),
+    "62360": (6, 3, 3, 3, 2.5),
+    "30363": (2, 4, 3, 1, 3.5),
+    "60478": (2, 1, 1),
+    "3957b": (1, 1, 1),
+    "3680": (2, 2, 1),
+    "6191": (4, 1, 4),
+}
+
+
+def curve(q, pid, x, z, h, color, face="front"):
+    return q(pid, x, z, h, color, {"front": 0, "left": 90, "back": 180, "right": -90}[face])
+
+
+def fender(m, x, z, h, color, reverse=False):
+    """Two raised arches and a continuous crown, seated on the first and last rows."""
+    q = grid(m)[3]
+    for i in range(2):
+        q(92950, x + i, z, h, color, 90)
+    for i in range(2):
+        q(24309, x, z + 3 * i, h + 3, color, 180 * (i ^ reverse))
+
+
+def sidewall(m, x, z, h, w, color, a=0):
+    """Bond the vertical seam above and below a run of front studs."""
+    p, _, _, q = grid(m)
+    if a % 180 or w < 2:
+        raise ValueError("Use a front/back wall at least two wide. Rotate its parent for other sides.")
+    for y in (h, h + 4):
+        p(x, z, w, 1, y, color)
+    for i in range(w // 4):
+        q(30414, x + 4 * i, z, h + 1, color, a)
+    for i in range(w - w % 4, w):
+        q(87087, x + i, z, h + 1, color, a)
+
+
+def feather(m, x, z, h, length, hand, color, tip):
+    """An asymmetric tapered plate with a contrasting curved spine."""
+    pid = {(3, -1): 43723, (3, 1): 43722, (6, -1): 78443, (6, 1): 78444}[length, hand]
+    q = grid(m)[3]
+    q(pid, x, z, h, color)
+    q(50950 if length == 3 else 61678, x + (hand > 0), z, h + 1, tip)
+
+
+def stripes(t, x, z, d, h, bands):
+    """Parallel tiled bands of (width, color), using the largest stocked spans."""
+    for width, color in bands:
+        t(x, z, width, d, h, color)
+        x += width
+
+
+def on_axle(m, shaft, gear, color, along=0):
+    """Slide a keyed gear onto the shaft along local X. Keep the key aligned."""
+    from kit import apply, mul, ry
+
+    if gear not in (3648, 3649, 32123):
+        raise ValueError("Use a measured 24 or 40 tooth gear or half bush")
+    _, origin, axes, group = shaft
+    point = [v + d for v, d in zip(origin, apply(axes, (along, 0, 0)))]
+    return m.add(gear, color, *point, mul(axes, ry(90)), group=group)
+
+
+def panel_mount(m, x, z, h, color, rows=2, a=0):
+    """Build a bonded 2x1 core. Two rows stand 4 LDU proud of the underlying wall."""
+    p, b, _, q = grid(m)
+    if a % 180 or rows not in (1, 2):
+        raise ValueError("Use one or two rows facing the front or back.")
+    p(x, z, 2, 1, h, color)
+    if rows == 1:
+        left, right = [q(87087, x + i, z, h + 1, color, a) for i in range(2)]
+        p(x, z, 2, 1, h + 4, color)
+        return (right, left) if a % 360 else (left, right)
+    b(x, z, 2, 1, h + 1, color)
+    top = q(44728, x, z, h + 4, color, a)
+    return top, top
+
+
+def panel(m, supports, color, rows=2, pattern=None):
+    """Seat a 2-wide finish on two side studs, using an actual measured brace."""
+    if pattern is None:
+        pattern = OPTION % 2
+    left, right = supports
+    with open("refs/joints.json") as stream:
+        joints = json.load(stream)
+
+    def first_side(support):
+        return next(i for i, site in enumerate(joints[support[0]]["stud"]) if site[-1] == -1)
+
+    i, j = first_side(left), first_side(right)
+    if left == right:
+        i, j = i + 1, i
+    if rows == 1:
+        return m.snap("2412b" if pattern else "3069b", color, left, stud=i)
+    if rows != 2 or left != right:
+        raise ValueError("Use the matching two-row bracket.")
+    name = "panel" + str(len(m.groups))
+    plate = m.child(name)
+    base = plate.add(3022, color, 0, 0, 0)
+    for z in (-10, 10):
+        plate.add("2412b" if pattern else "3069b", color, 0, -8, z)
+    return m.snap(plate.name, 16, left, stud=i, foot=base, brace=(right, base, j, 1))

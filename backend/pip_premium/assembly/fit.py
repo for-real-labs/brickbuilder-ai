@@ -95,24 +95,16 @@ def contacts(parts, profiles, stud_sites=None):
     return links
 
 
-class Bodies:
-    """Sampled volumes with cached relative-pose tests for repeated details."""
+class PairTests:
+    """Pure local-frame tests shared across proposals using the same measured library and pitch."""
 
-    def __init__(self, parts, profiles, *, fine=False):
-        self.parts = parts
+    def __init__(self, profiles, fine):
         self.profiles = profiles
         self.pitch = 1 if fine else PITCH
         self.contact = .58 if fine else CONTACT
         self.samples = profiles.fine_samples if fine else lambda name: profiles.get(name).samples
-        self._test = lru_cache(maxsize=30000)(self._intersects)
+        self.test = lru_cache(maxsize=30000)(self._intersects)
         self._tree = lru_cache(maxsize=96)(self._index)
-        centers, radii = [], []
-        for p in parts:
-            lo, hi = profiles.library.bounds(p.name)
-            centers.append(p.xyz + p.rotation @ ((lo + hi) / 2))
-            radii.append(abs(p.rotation) @ ((hi - lo) / 2))
-        self.center = np.array(centers)
-        self.half = np.array(radii)
 
     def _index(self, name):
         return cKDTree(self.samples(name))
@@ -144,6 +136,30 @@ class Bodies:
                 and np.allclose(a[0, :2] % self.pitch, b[0, :2] % self.pitch, atol=1e-4)):
             return _lattice_hit(a, b, self.pitch)
         return _skew_hit(a, b, self.contact)
+
+
+class Bodies:
+    """Sampled volumes with cached relative-pose tests for repeated details."""
+
+    def __init__(self, parts, profiles, *, fine=False):
+        self.parts = parts
+        self.profiles = profiles
+        shared = getattr(profiles, "pair_tests", None)
+        if shared is None:
+            tests = PairTests(profiles, fine)
+        else:
+            if fine not in shared:
+                shared[fine] = PairTests(profiles, fine)
+            tests = shared[fine]
+        self.pitch = tests.pitch
+        self._test = tests.test
+        centers, radii = [], []
+        for p in parts:
+            lo, hi = profiles.library.bounds(p.name)
+            centers.append(p.xyz + p.rotation @ ((lo + hi) / 2))
+            radii.append(abs(p.rotation) @ ((hi - lo) / 2))
+        self.center = np.array(centers)
+        self.half = np.array(radii)
 
     def hit(self, i, j, pull=None):
         a, b = self.parts[i], self.parts[j]
