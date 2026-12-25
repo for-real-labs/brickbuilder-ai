@@ -1,4 +1,4 @@
-"""Shape selection, revision retention and the physical display frame."""
+"""Shape selection, visual approval and the physical display frame."""
 
 import sys
 from collections import Counter
@@ -106,27 +106,6 @@ def test_display_recipes_keep_their_distinct_handles_and_blades(
         assert not any(p.name == "4733.dat" for p in sword)
 
 
-def _object(count=12, offset=0, replacement=0, recolor=0):
-    model = kit.Model()
-    for group in ("stand.ldr", "object.ldr"):
-        model.add(group, 16, offset, 0, 0)
-    for n in range(80):
-        model.add(3005, 0, 20 * n, 24, 0, group="stand.ldr")
-    for n in range(count):
-        model.add(
-            3024 if n < replacement else 3005, 1 if n < recolor else 4, 20 * n, 0, 0, group="object.ldr"
-        )
-    return "\n".join(f"0 FILE {name}\n" + "\n".join(lines) for name, lines in model.groups.items())
-
-
-def test_stand_does_not_mask_a_replacement_or_recolor():
-    original = _object()
-    assert refinement.retained(original, _object(offset=30, replacement=3), True)
-    assert not refinement.retained(original, _object(replacement=9), True)
-    assert not refinement.retained(original, _object(recolor=4), True)
-    assert not refinement.retained(original, _object(count=25), True)
-
-
 def test_relief_and_bearings_in_a_rotated_local_frame(monkeypatch):
     monkeypatch.setitem(sys.modules, "kit", kit)
     from pip_premium import details
@@ -183,9 +162,5 @@ def test_frames_pass_real_catalog_joint_assembly_and_release_checks():
         assert len(expand(sections(model))) == len(expand(sections(studio.instructions)))
         if options["mark"].startswith("three"):
             assert model.count("35787.dat") == 9
-            assert refinement.retained(model, model, True, marked=True)
-            assert not refinement.retained(
-                model, model.replace("35787.dat", "3024.dat", 1), True, marked=True
-            )
         else:
             assert "35787.dat" not in model

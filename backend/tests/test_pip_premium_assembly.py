@@ -1,6 +1,7 @@
 """Independent test solids. No Standard kit, fixtures or validation code."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -324,3 +325,317 @@ def test_fine_grid_catches_a_thin_flange_without_changing_port_measurements(stud
     assert list(regular.collisions()) == []
     with pytest.raises(ValueError, match="Fine mesh obstruction"):
         check_clearance(studio.profiles, model(studio, ("tile", 0, -32, 0), ("tile", 0, 0, 0)), 1)
+
+
+def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, monkeypatch):
+    from pip_premium import recipes, research
+    from pip_premium.references import Shelf
+
+    monkeypatch.chdir(tmp_path)
+    parts = kit.Model()
+    parts.add("branch.ldr", 4, 100, 40, 70, kit.ry(90))
+    parts.add("plate", 16, 20, 0, 0, group="branch.ldr")
+    parts.add("tile", 16, 20, -8, 0, group="branch.ldr")
+    parts.add("side", 16, 20, 8, 0, group="branch.ldr")
+    parts.save("oak.mpd")
+    studio.shelf = Shelf(tmp_path)
+    studio.ws.references["refs/stock.json"] = json.dumps({"plate": [4], "tile": [4]})
+    feature = {"set": "oak", "feature": "branch", "parts": "plate"}
+    # The small fixture uses the complete parent transform.
+    studio.shelf.assemblies = {"refs/library/1.mpd#main.ldr": "Oak branch"}
+    example = research.collect(studio, [feature])["1"]
+    assert not example["download"]
+    assert [p["part"] for p in example["parts"]] == ["plate", "tile"]
+    assert [p["joins"] for p in example["parts"]] == [[1], [0]]
+    skipped, = example["shape_only"]
+    assert skipped["part"] == "side.dat" and skipped["reason"] == "outside inventory"
+    assert skipped["xyz"] == [0, 8, 0]
+    assert skipped["rotation"] == pytest.approx(kit.ry(90))
+    studio.ws.references["refs/stock.json"] = "{}"
+    report = studio.use_blueprint("refs/library/1.mpd#main.ldr", "branch.ldr")
+    assert report["unverified"] == 3 and not report["measured"]
+    assert json.loads(studio.ws.read(report["shape_only"]))[1]["xyz"] == [0, -8, 0]
+    studio.ws.references["refs/stock.json"] = json.dumps({"plate": [4], "tile": [4]})
+    proposal = {"indices": [0, 1], "feature": "branch", "steps": ["Lay plate", "Cap with tile"]}
+    selected, guide = recipes._select(studio, example, proposal)
+    assert guide.count("0 STEP") == 2
+    assert selected["parts"][1][2] == [0, -8, 0]
+    assert selected["parts"][0][3] == pytest.approx(kit.ry(90))
+    assert recipes._select(studio, example, dict(proposal, indices=[1]))
+    for invalid in ([0, 0], [0, -1], [False, 1], [0, 2], ["0", 1], [], {}, None):
+        assert recipes._select(studio, example, dict(proposal, indices=invalid)) is None
+    selected["source"] = "https://library.ldraw.org/omr/sets/1"
+    plan = {"1": selected}
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs/recipes.json").write_text(json.dumps(plan))
+    m = kit.Model()
+    with pytest.raises(ValueError):
+        m.recipe("1", [4], 0, 0, 0)
+    with pytest.raises(KeyError):
+        m.recipe("missing", [4, 4], 0, 0, 0)
+    base, tip = m.recipe(1, [4, 4], 60, 32, -20, kit.rz(90), group="trunk.ldr")
+    assert base[3] == tip[3] == "trunk.ldr"
+    np.testing.assert_allclose(tip[1], [68, 32, -20])
+    m.add("trunk.ldr", 16, 10, 0, 0, kit.ry(90))
+    m.save()
+    studio.write_file("model.mpd", Path("model.mpd").read_text())
+    studio.publish_model()
+    assembled = expand(sections(studio.published[0]))
+    assembled[0].color = 14
+    assert recipes.coverage(assembled, plan) == {"1": 2}
+    assert recipes.coverage(assembled[:1], plan) == {"1": 0}
+    assembled[1].xyz[2] += 8
+    assert recipes.coverage(assembled, plan) == {"1": 0}
+    example["parts"][0]["joins"].clear()
+    example["parts"][1]["joins"].clear()
+    assert recipes._select(studio, example, proposal) is None
+    example["parts"][1]["joins"] = [0]
+    example["parts"][1]["xyz"] = [0, -4, 0]
+    assert recipes._select(studio, example, proposal) is None  # Even a claimed join cannot bypass collisions.
+
+
+def test_reference_size_is_unsliced_and_larger_motif_can_be_selected(studio):
+    from pip_premium import engineering, recipes, research
+
+    parts = model(studio, *(("plate", 0, -8 * i, 0) for i in range(80)))
+    feature = {"feature": "plate", "parts": "plate"}
+    stock = {"plate": [4]}
+    studio.ws.references["refs/stock.json"] = json.dumps(stock)
+    rows, skipped = research._measure(studio, parts, feature, stock)
+    assert not skipped
+    assert len(rows) == 80
+    example = {"feature": "column", "title": "Column", "set": "1-1", "section": "main.ldr",
+                   "path": "refs/1.mpd", "source": None, "download": None, "parts": rows}
+    query = engineering.request(studio, [], {"1": example})
+    assert len(json.loads(query["messages"][0]["content"][0]["text"])["examples"]["1"][-1]) == 80
+    field = query["tools"][0]["input_schema"]["properties"]["indices"]
+    assert "maxItems" not in field and "minItems" not in field
+    proposal = {"indices": list(reversed(range(80))), "feature": "column", "steps": ["Build up.", "Seat on studs."]}
+    seed, steps = recipes._select(studio, example, proposal)
+    assert len(seed["parts"]) == len(expand(sections(steps))) == 80
+    assert not recipes._select(studio, example, dict(proposal, indices=[0, 79]))
+
+
+def _column_builder(studio):
+    studio.lib.colors[1] = ("Blue", (0, 0, 255))
+    studio.lib.titles["3024.dat"] = "Plate"
+    studio.lib.files["3024.dat"] = studio.lib.files["plate.dat"]
+    studio.ws.references["refs/stock.json"] = '{"plate":[4,1]}'
+    example = {
+        "feature": "column", "title": "Column", "set": "1-1", "section": "main.ldr", "path": "refs/1.mpd",
+        "source": None, "download": None, "parts": [
+            {"part": "plate", "color": 4, "xyz": [0, -8 * i, 0], "rotation": list(kit.I), "joins": [1-i]}
+            for i in range(2)
+        ],
+    }
+    spec = {
+        "example": "1", "indices": [0, 1], "feature": "Tower", "steps": ["Stack plates.", "Mount on one stud."],
+        "unit": "layers", "scope": "whole", "size": 3, "other_size": 5, "color": 4, "other_color": 1,
+        "code": """from kit import *
+def build(m, size, color):
+    m.recipe('seed', [color]*2, 20, 0, 0)
+    for i in range(2, size):
+        m.add('plate', color, 20, -8*i, 0)
+""",
+    }
+    return {"1": example}, spec
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_real_builder_variants_mount_persistence_and_reuse_without_research(studio, tmp_path, monkeypatch):
+    from decimal import Decimal
+
+    from pip_premium import agent, recipes
+    from pip_premium.builder_store import BuilderStore
+
+    examples, spec = _column_builder(studio)
+    definition, first = recipes._validate(studio, examples, spec)
+    assert [row["parts"] for row in definition["variants"]] == [3, 3, 5, 5]
+    assert first.measurements["mount"]["xyz"][0] == 20
+    store = BuilderStore(tmp_path / "private")
+    session = agent.Session(None, tmp_path, Decimal(2), None)
+    plan = recipes.Plan(definition, first, "whole").install(session, studio)
+    plan.record(session, studio, store)
+    assert not store.shortlist("tower")
+    plan.publish(studio)
+    plan.record(session, studio, store)
+    key, = store.shortlist("tower")
+    assert "code" not in store.shortlist("tower")[key]
+    assert not BuilderStore(tmp_path / "other").shortlist("tower")
+    assert "recipe-1.png" in {p.name for p in tmp_path.iterdir()}
+
+    fresh = Studio(studio.lib, {}, {}, shelf=object())
+    fresh.ws.references["refs/stock.json"] = '{"plate":[4,1]}'
+    monkeypatch.setattr(recipes.research, "collect", lambda *_: pytest.fail("Repeated research"))
+    choice = {"id": key, "size": "larger", "color": 1, "scope": "component"}
+    reused = recipes.prepare(session, fresh, [], [{}], store=BuilderStore(tmp_path / "private"), choice=choice)
+    assert reused.reused and reused.scope == "component"
+    assert len(reused.build.parts) == 5 and {p.color for p in reused.build.parts} == {1}
+    assert session.spent == 0
+    mount = reused.build.measurements["mount"]
+    y = 0 if mount["kind"] == "socket" else -8
+    fresh.run_python(f"""from kit import *
+m=Model()
+m.component('1', 60, 0, 40, ry(90))
+m.add('3024',4,60,{y},40)
+m.save()""")
+    assert fresh.check_model()["steps"] == 6
+    assert all(np.allclose(p.xyz[::2], [60, 40]) for p in expand(sections(fresh.ws.read("model.mpd"))))
+    fresh.validate_parts = lambda parts: (_ for _ in ()).throw(ValueError("no stock"))
+    assert not recipes.prepare(session, fresh, [], [], store=store, choice=choice)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_builder_rejects_fake_controls_and_missing_seed(studio):
+    from pip_premium import recipes
+
+    examples, spec = _column_builder(studio)
+    with pytest.raises(ValueError, match="Increasing size"):
+        recipes._validate(studio, examples, {**spec, "code": spec["code"].replace("2, size", "2, 3")})
+    with pytest.raises(ValueError, match="primary color"):
+        recipes._validate(studio, examples, {**spec, "code": spec["code"].replace("    m.recipe", "    color=4\n    m.recipe")})
+    with pytest.raises(ValueError, match="source geometry"):
+        recipes._validate(studio, examples, {**spec, "code": "def build(m,size,color): m.add('plate',4,0,0,0)"})
+
+
+def test_builder_fine_geometry_can_veto_a_standard_fit(studio, monkeypatch):
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8, 0))
+    monkeypatch.setattr(Bodies, "hit", lambda self, i, j, pull=None: self.pitch == 1)
+    assert inspect(studio.profiles, parts).instructions
+    assert inspect(studio.profiles, parts, dual=True).report["collisions"] == 1
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_specialized_builder_keeps_parent_and_rechecks_every_variant(studio, tmp_path):
+    from decimal import Decimal
+
+    from pip_premium import agent, recipes
+    from pip_premium.builder_store import BuilderStore
+
+    examples, spec = _column_builder(studio)
+    original, _ = recipes._validate(studio, examples, spec)
+    store = BuilderStore(tmp_path / "store")
+    parent = store.save(original)
+    revised = dict(spec, code=spec["code"].replace("2, size", "2, size+1"), feature="Column with a cap")
+    choice = {"id": parent, "size": "larger", "color": 1, "scope": "adapt"}
+    plan = recipes._specialize(studio, original, revised, choice)
+    assert len(plan.build.parts) == 6
+    assert [v["parts"] for v in plan.definition["variants"]] == [4, 4, 6, 6]
+    assert store.load(parent)["spec"] == spec
+    session = agent.Session(None, tmp_path, Decimal(4), None)
+    plan.install(session, studio)
+    plan.publish(studio)
+    plan.record(session, studio, store)
+    cards = store.shortlist("Column with a cap")
+    assert len(cards) == 2 and parent in cards
+    child, = cards.keys() - {parent}
+    assert store.load(child)["parent"] == parent
+    assert store.load(parent)["spec"] == spec
+
+
+def test_calibrated_mates_are_local_to_one_pair_and_pose(studio):
+    from pip_premium.assembly.wheels import axle_fit
+    from pip_premium.geometry import Piece
+
+    def part(name, xyz, rotation=kit.I):
+        return Piece(name + ".dat", 4, np.array(xyz, float), np.array(rotation).reshape(3, 3))
+
+    carrier = part("2458", (0, 0, 0))
+    rim = part("66727", (0, 10, -20))
+    wheels = studio.profiles.wheels
+    assert wheels.match(carrier, rim)
+    rim.xyz[2] += 1
+    assert not wheels.match(carrier, rim)
+    rim.xyz[2] -= 1
+    rim.rotation = np.array(kit.ry(180)).reshape(3, 3)
+    assert not wheels.match(carrier, rim)
+    assert not wheels.match(carrier, part("unknown", (0, 10, -20)))
+    assert not wheels.match(carrier, part("18976", (0, 10, -20)))  # cross bore
+    assert wheels.match(carrier, part("55981", (0, 10, -30), kit.ry(180)))
+    pin = part("3749", (40, 10, 0))
+    support = part("18975", (0, 0, 0))
+    assert wheels.match(support, pin)
+    assert not wheels.match(support, part("3749", (40, 11, 0)))
+    assert not wheels.match(support, part("3749", (40, 10, 0), kit.ry(180)))
+    assert wheels.match(part("3700", (0, 0, 0)), part("3749", (0, 10, -10), kit.ry(90)))
+    shaft = part("44294", (0, 0, 0))
+    hub = part("56145", (58, 0, 0), kit.ry(90))
+    assert axle_fit(shaft, hub)
+    assert not axle_fit(part("44294", (0, 0, 0), kit.rx(45)), hub)
+    assert not axle_fit(part("44294", (0, 1, 0)), hub)
+    assert not axle_fit(part("44294", (-30, 0, 0)), hub)
+    assert not axle_fit(shaft, part("3001", (58, 0, 0), kit.ry(90)))
+
+
+def test_verified_library_wheel_and_axle_builds_and_near_misses():
+    from copy import deepcopy
+
+    from pip_agent.examples.premium_library import SetShelf
+    from pip_agent.ldraw import default_library_dir
+    from pip_premium import refinement
+    from pip_premium.assembly import row
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.geometry import Piece
+
+    if not (default_library_dir() / "parts/18976c01.dat").exists():
+        pytest.skip("Requires local official LDraw parts")
+    shelf = SetShelf(None)
+    studio = Studio(Library(default_library_dir()), {}, {}, shelf)
+    refinement.prepare(studio, {"display": "fixed"})
+    path = next(k for k, v in shelf.descriptions.items() if v.startswith("75892-1 "))
+    key = path + "#75892 - wheel.ldr"
+    result = studio.use_blueprint(key, "wheel.ldr")
+    assert result["measured"] == 4 and result["joined_pairs"] == 3
+    assert result["source_fit"]["steps"] == 4 and result["source_fit"]["collisions"] == 0
+    assert not result["realigned_copy"]
+    parts = expand(sections(studio.ws.read("wheel.ldr")))
+    assert [p.name for p in parts] == ["18976.dat", "18977.dat", "18978a.dat", "3749.dat"]
+    for i, delta in [(1, (0, 1, 0)), (2, (0, 0, -3)), (3, (0, 0, 3))]:
+        moved = deepcopy(parts)
+        moved[i].xyz += delta
+        assert not inspect(studio.profiles, moved, dual=True).instructions
+    for p in parts:
+        r = np.array(kit.ry(90)).reshape(3, 3)
+        p.rotation = r @ p.rotation
+        p.xyz = r @ p.xyz + (40, -80, 10)
+    assert inspect(studio.profiles, parts, dual=True).instructions
+    parts.append(Piece("3001.dat", 4, parts[0].xyz.copy(), np.eye(3)))
+    assert inspect(studio.profiles, parts, dual=True).report["collisions"]
+
+    # One wheel in the rear and both in the front of this MPD are 1 LDU
+    # off their mount axes. Keep both originals and recheck each aligned copy.
+    source = expand(sections(studio.load_reference(path)))
+    wheels = list(studio.profiles.wheels.resolve(source))
+    carriers = [p for p in wheels if p.name == "18975.dat"]
+    assert len(carriers) == 2
+    for carrier in carriers:
+        unit = [p for p in wheels if (p is carrier or p.section == "75892 - wheel.ldr")
+                and abs(p.xyz[2] - carrier.xyz[2]) < .01]
+        assert len(unit) == 9
+        original = "\n".join(row(p) for p in unit)
+        studio.ws.references["refs/mount.ldr"] = original
+        result = studio.use_blueprint("refs/mount.ldr#main.ldr", "mount.ldr")
+        assert result["source_fit"]["collisions"] and "steps" not in result["source_fit"]
+        copy = result["realigned_copy"]
+        assert list(copy["shifts"].values()) in ([[0, -1, 0]], [[0, 1, 0]])
+        assert copy["fit"]["steps"] == 9 and copy["fit"]["joined_pairs"] == 8
+        assert studio.ws.read("refs/mount.ldr") == original
+        assert not inspect(studio.profiles, expand(sections(studio.ws.read("mount.ldr"))), dual=True).instructions
+    studio.use_blueprint(key, "wheel.ldr")
+    assert "refs/aligned.ldr" not in studio.ws.references
+
+    model = kit.Model()
+    for x in (-70, -30, 30, 70):
+        model.add(3700, 0, x, -64, 0, kit.ry(90))
+    model.add(3034, 0, 0, -72, 0)
+    for side in (-1, 1):
+        model.add(44294, 71, side * 75, -54, 0)
+        model.add(3713, 71, side * 90, -54, 0, kit.ry(90))
+        model.add(56145, 71, side * 133, -54, 0, kit.ry(90 * side))
+        model.add(44309, 0, side * 133, -54, 0, kit.ry(90 * side))
+    axle = expand(sections("\n".join(model.groups["main.ldr"])))
+    good = inspect(studio.profiles, axle, studio.validate_parts, dual=True)
+    assert good.instructions and good.report["components"] == 1 and not good.report["collisions"]
+    axle[5].rotation = np.array(kit.rx(45)).reshape(3, 3)
+    assert 7 not in contacts(axle, studio.profiles)[5]
+    assert not inspect(studio.profiles, axle, dual=True).instructions

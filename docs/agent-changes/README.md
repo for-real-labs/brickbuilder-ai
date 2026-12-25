@@ -8,6 +8,9 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-25 | Pip Premium | [Independent construction systems, wheel fits and visual approval](2026-12-25-pip-agent-system-design.md) |
+| 2026-12-24 | Pip Premium | [Reusable Python assemblies and the Opus output allowance](2026-12-24-pip-agent-parametric-builders.md) |
+| 2026-12-24 | Pip Premium | [LDraw construction recipes before design](2026-12-24-pip-agent-construction-recipes.md) |
 | 2026-12-24 | Pip Premium | [Default Opus review and two removable sword designs](2026-12-24-pip-agent-sword-displays.md) |
 | 2026-12-24 | Pip Premium | [Opus visual review and removable display checks](2026-12-24-pip-agent-opus-refinement.md) |
 | 2026-12-24 | Pip Premium | [Optional preference for larger parts](2026-12-24-pip-agent-optional-larger-parts.md) |

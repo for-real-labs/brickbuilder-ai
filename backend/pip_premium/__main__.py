@@ -5,7 +5,8 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from . import agent, refinement
+from . import refinement
+from .builder_store import BuilderStore
 from .export import export
 from .geometry import Library
 from .references import Shelf, placement_text
@@ -21,19 +22,22 @@ def main():
     parser.add_argument(
         "--ref", nargs=3, action="append", default=[], metavar=("NAME", "FILE", "DESCRIPTION")
     )
-    parser.add_argument("--library", type=Path, help="Directory of searchable MPD and LDR sets")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--library", type=Path, help="Directory of searchable MPD and LDR sets")
+    source.add_argument("--omr", action="store_true", help="Use the web catalog and verify downloads from LDraw")
     parser.add_argument("--ldraw", type=Path, default=Path.home() / "ldraw")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--refine", action="store_true", help="Use the web method with Opus visual review")
+    parser.add_argument("--refine", action="store_true", help="Retained for compatibility. Visual approval is always required.")
+    parser.add_argument("--trial", action="store_true", help="Allow an explicit local budget above the default")
+    parser.add_argument("--recipe-library", type=Path, help="Private directory for reusable, validated builders")
     parser.add_argument("--budget", type=Decimal, help="Total USD cap, including reviews")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Local design sandbox requires macOS")
-    engine = refinement if args.refine else agent
-    budget = args.budget if args.budget is not None else engine.MAX_SPEND
-    if not budget.is_finite() or not 0 < budget <= engine.MAX_SPEND:
-        parser.error(f"Budget must be positive and at most ${engine.MAX_SPEND}")
-    if args.refine and budget < Decimal("0.35"):
+    budget = args.budget if args.budget is not None else refinement.MAX_SPEND
+    if not budget.is_finite() or budget <= 0 or (not args.trial and budget > refinement.MAX_SPEND):
+        parser.error(f"Use a positive budget up to ${refinement.MAX_SPEND}, or --trial for a larger budget")
+    if budget < Decimal("0.35"):
         parser.error("Refinement requires at least $0.35")
     references, descriptions = {}, {}
     for name, source, description in args.ref:
@@ -41,10 +45,17 @@ def main():
         references[path] = placement_text(Path(source).read_text())
         descriptions[path] = description
     shelf = Shelf(args.library) if args.library else None
+    if args.omr:
+        from pip_agent.examples.premium_library import SetShelf
+
+        shelf = SetShelf(None)
     studio = Studio(Library(args.ldraw), references, descriptions, shelf)
     args.out.mkdir(mode=0o700, parents=True)
     with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        engine.run(client, studio, args.prompt, args.out, budget)
+        options = {"trial": True} if args.trial else {}
+        if args.recipe_library:
+            options["store"] = BuilderStore(args.recipe_library)
+        refinement.run(client, studio, args.prompt, args.out, budget, **options)
     if not studio.published:
         sys.exit("No final model. Check events and any saved draft.")
     export(args.out, studio.lib, studio.published[0])

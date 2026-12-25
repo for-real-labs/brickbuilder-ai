@@ -78,6 +78,20 @@ def contacts(parts, profiles, stud_sites=None):
                 if (abs(normal @ axis) > 0.9999 and clearance - TOL <= depth <= length - clearance + TOL
                         and np.linalg.norm(center - pos - depth * axis) < TOL):
                     join(i, j, [axis, -axis])
+    wheels = getattr(profiles, "wheels", None)
+    if wheels:
+        indices = [i for i, p in enumerate(parts) if p.name in wheels.names]
+        if indices:
+            centers = cKDTree([parts[i].xyz for i in indices])
+            for a, i in enumerate(indices):
+                for b in centers.query_ball_point(parts[i].xyz, wheels.radius):
+                    if a >= b:
+                        continue
+                    j = indices[b]
+                    match = wheels.match(parts[i], parts[j])
+                    if match:
+                        d = match.outward
+                        join(i, j, [d, -d] if match.reversible else [d])
     return links
 
 
@@ -133,6 +147,16 @@ class Bodies:
 
     def hit(self, i, j, pull=None):
         a, b = self.parts[i], self.parts[j]
+        if wheels := getattr(self.profiles, "wheels", None):
+            match = wheels.match(b, a)
+            if match and pull is None and match.interference_fit:
+                # A documented compliant tyre bead or keyed axle interface can
+                # have a press fit. Never ignore overlap away from the exact seat.
+                return False
+            if match and pull is not None:
+                projection = match.outward @ pull
+                if projection > .99999 or (match.reversible and projection < -.99999):
+                    return False
         return self._test(a.name, b.name, key(b.rotation.T @ (a.xyz - b.xyz)),
                           key(b.rotation.T @ a.rotation),
                           key(b.rotation.T @ pull) if pull is not None else None)
@@ -190,6 +214,17 @@ class Bodies:
             if j in obstacles and self.hit(i, j, direction):
                 return int(j)
         return None
+
+
+class DualResolutionBodies(Bodies):
+    """Require the same static fit and insertion path to clear both sample grids."""
+
+    def __init__(self, parts, profiles):
+        super().__init__(parts, profiles)
+        self.fine = Bodies(parts, profiles, fine=True)
+
+    def hit(self, i, j, pull=None):
+        return super().hit(i, j, pull) or self.fine.hit(i, j, pull)
 
 
 def _lattice_hit(a, b, pitch):

@@ -11,7 +11,8 @@ from io import BytesIO
 from pathlib import Path
 
 from .assembly import Profiles, inspect, row
-from .assembly.fit import Bodies
+from .assembly.fit import Bodies, DualResolutionBodies
+from .catalog import Catalog, blueprint_score, concepts, tokens
 from .display import check_lift
 from .geometry import expand, sections
 from .references import matches
@@ -47,6 +48,18 @@ def encode_image(image):
     }
 
 
+def _seat_groups(parts, profiles, repairs, *, dual):
+    """Move whole connected groups on a fresh expansion, never on the source MPD."""
+    bodies = (DualResolutionBodies if dual else Bodies)(parts, profiles)
+    shifts = {}
+    for group, options in repairs["translations"].items():
+        for option in options:
+            if bodies.seat(repairs["groups"][group], option["shift"]):
+                shifts[group] = list(map(float, option["shift"]))
+                break
+    return shifts
+
+
 class Studio:
     def __init__(self, lib, references, descriptions, shelf=None, *, validate_parts=None):
         self.validate_parts = validate_parts
@@ -65,18 +78,20 @@ class Studio:
         self.view_number = 0
         self.profiles = Profiles(lib)
         self.fittings = {}
+        self._catalog = None
         self.published = None
         self.instructions = None
         self._last_review = None
         self.require_lift = False
+        self.dual_resolution = False
         self.checked = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
         }
 
-    def execute(self, call):
+    def execute(self, call, *, actions=None):
         try:
-            result = self.actions[call.name](**call.input)
+            result = (self.actions if actions is None else actions)[call.name](**call.input)
             if isinstance(result, list):
                 content = result
             else:
@@ -120,8 +135,11 @@ class Studio:
     def extract_ref(self, path: str, section: str = ""):
         """Load a complete reference into the workspace and inspect parts, sections and spans in LDU."""
         groups = sections(self.load_reference(path))
-        parts = expand(groups, section or None)
+        parts = list(self.profiles.wheels.resolve(expand(groups, section or None)))
+        missing = Counter(p.name for p in parts if p.name not in self.lib.titles)
         return {
+            "unknown": dict(missing.most_common(10)),
+            "blueprints": [f"{path}#{name}" for name in groups if name != next(iter(groups))][:20],
             "count": len(parts),
             "sections": list(groups)[:40],
             "common": Counter(p.name for p in parts).most_common(25),
@@ -135,17 +153,53 @@ class Studio:
         for path, description in self.descriptions.items():
             for name, lines in sections(self.ws.read(path)).items():
                 blueprints[f"{path}#{name}"] = f"{len(lines)} entries. {description}"
-        return dict(matches(query, blueprints, 20))
+        # A match in a section name is much more informative than the same
+        # word in a parent set title shared by hundreds of sections.
+        words = tokens(query) | concepts(query)
+        ranked = []
+        for key, desc in blueprints.items():
+            parent, _, name = key.partition("#")
+            title = self.shelf.descriptions.get(parent, "") if self.shelf else ""
+            score = blueprint_score(words, tokens(name), tokens(desc), tokens(title))
+            if score <= 0:
+                continue
+            ranked.append((-score, len(desc), key))
+        return {k: blueprints[k] for _, _, k in sorted(ranked)[:20]}
 
     @tool
     def use_blueprint(self, blueprint: str, path: str):
-        """Copy a path#section blueprint as flat editable LDraw to path."""
+        """Extract path#section, poses and contacts. A verified realignment, if possible, is a separate copy."""
         source, name = blueprint.split("#", 1)
-        parts = expand(sections(self.load_reference(source)), name.lower())
+        raw = expand(sections(self.load_reference(source)), name.lower())
+        parts = list(self.profiles.wheels.resolve(raw))
         lines = [
             f"1 {p.color} " + " ".join(map(str, (*p.xyz, *p.rotation.flat))) + " " + p.name for p in parts
         ]
-        return self.ws.write(path, "\n".join(lines))
+        self.ws.write(path, "\n".join(lines))
+        from .research import _measure
+
+        stock = json.loads(self.ws.references.get("refs/stock.json", "null"))
+        if stock is None:
+            stock = {p.name[:-4]: [p.color] for p in parts}
+        rows, shapes = _measure(self, parts, {"feature": name, "parts": ""}, stock)
+        self.ws.references["refs/blueprint.json"] = json.dumps(rows, separators=(",", ":"))
+        self.ws.references["refs/shape_only.json"] = json.dumps(shapes, separators=(",", ":"))
+        source_fit = inspect(self.profiles, parts, dual=True)
+        self.ws.references.pop("refs/aligned.ldr", None)
+        aligned = None
+        if source_fit.repairs and source_fit.repairs["translations"]:
+            shifts = _seat_groups(parts, self.profiles, source_fit.repairs, dual=True)
+            if shifts:
+                candidate = "\n".join(row(p) for p in parts)
+                check = inspect(self.profiles, expand(sections(candidate)), dual=True)
+                if check.instructions:
+                    self.ws.references["refs/aligned.ldr"] = candidate
+                    aligned = {"path": "refs/aligned.ldr", "shifts": shifts, "fit": check.report}
+        return {"path": path, "parts": len(parts), "measured": len(rows),
+                "joined_pairs": sum(len(p["joins"]) for p in rows) // 2,
+                "unverified": len(shapes), "shape_only": "refs/shape_only.json",
+                "offsets_and_joins": "refs/blueprint.json", "source_fit": source_fit.report,
+                "realigned_copy": aligned}
 
     @tool
     def find_parts(self, ids: str):
@@ -160,26 +214,18 @@ class Studio:
             )
         return out
 
+    def catalog(self):
+        if self._catalog is None:
+            self._catalog = Catalog(self.lib)
+        return self._catalog
+
     @tool
-    def search_parts_semantic(self, query: str, limit: int = 12):
-        """Find parts by descriptive terms. Ranked word matches in the full LDraw catalog."""
-        words = re.findall(r"[a-z0-9]+", query.lower())
-        synonyms = {
-            "cog": "gear",
-            "cogs": "gear",
-            "smooth": "tile",
-            "bevel": "slope",
-            "teeth": "tooth",
-            "curved": "curve",
-            "disc": "round",
-            "grille": "grill",
-            "feather": "wing",
-            "claw": "tooth",
-            "talon": "claw",
-            "pivot": "hinge",
-        }
-        words.extend(synonyms[w] for w in words.copy() if w in synonyms)
-        return dict(matches(" ".join(words), self.lib.titles, limit))
+    def search_parts_semantic(self, query: str, limit: int = 12, system: int = 0):
+        """Find stocked parts by function, shape and footprint. Supply system number for evidence from its study."""
+        stock = json.loads(self.ws.references.get("refs/stock.json", "null"))
+        study = json.loads(self.ws.references["refs/studies.json"]).get(str(system), {}) if (
+            system and "refs/studies.json" in self.ws.references) else {}
+        return self.catalog().search(query, limit, stock, study.get("parts", ()))
 
     @tool
     def list_files(self):
@@ -298,11 +344,12 @@ class Studio:
         return results
 
     def _review(self, text):
-        if self._last_review and self._last_review[0] == text:
+        key = (text, self.dual_resolution, self.require_lift, self.validate_parts)
+        if self._last_review and self._last_review[0] == key:
             return self._last_review[1]
         groups = sections(text)
         parts = expand(groups)
-        result = inspect(self.profiles, parts, self.validate_parts)
+        result = inspect(self.profiles, parts, self.validate_parts, dual=self.dual_resolution)
         if self.require_lift and result.instructions:
             try:
                 result.report["release_studs"] = check_lift(self.profiles, groups, parts)
@@ -316,7 +363,7 @@ class Studio:
             if len(data) <= 3_000_000:
                 self.ws.references["refs/fit.json"] = data
                 result.report["details"] = "refs/fit.json"
-        self._last_review = text, result
+        self._last_review = key, result
         return result
 
     @tool
@@ -329,7 +376,7 @@ class Studio:
 
     @tool
     def fit_groups(self, output: str, path: str = "model.mpd"):
-        """Try shifting loose groups onto nearby studs. Write a new flat file only if fit improves. Inspect the result."""
+        """Try aligning loose groups with studs or pin holes. Write a copy only if fit improves. Inspect the result."""
         if output == path or output in self.ws.files:
             raise ValueError("Choose a new output file.")
         text = self.ws.read(path)
@@ -337,22 +384,16 @@ class Studio:
         if not prior.repairs or not prior.repairs["translations"]:
             raise ValueError("No nearby matching mounts. Add a bracket or adjust the joint.")
         parts = expand(sections(text))
-        bodies = Bodies(parts, self.profiles)
-        changed = []
-        for group, options in prior.repairs["translations"].items():
-            for option in options:
-                if bodies.seat(prior.repairs["groups"][group], option["shift"]):
-                    changed.append(group)
-                    break
+        changed = _seat_groups(parts, self.profiles, prior.repairs, dual=self.dual_resolution)
         if not changed:
             raise ValueError("All nearby mounts are obstructed. Change the joint or add a bracket.")
         candidate = "\n".join(row(p) for p in parts)
-        result = inspect(self.profiles, expand(sections(candidate)), self.validate_parts)
+        result = inspect(self.profiles, expand(sections(candidate)), self.validate_parts, dual=self.dual_resolution)
         if (result.report.get("components", len(parts)) >= prior.report["components"]
                 or result.report["collisions"] > prior.report["collisions"]):
             raise ValueError("Combined shifts did not improve fit. Try individual offsets from refs/fit.json.")
         self.ws.write(output, candidate)
-        return {**result.report, "moved_groups": changed}
+        return {**result.report, "moved_groups": list(changed)}
 
     @tool
     def render_showcase(self, path: str = "model.mpd", yaw: float = 18, pitch: float = 11):

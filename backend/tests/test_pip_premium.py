@@ -85,6 +85,21 @@ def test_publication_requires_library_parts_unique_poses_and_rotations(library):
         assert not studio.published
 
 
+def test_unchanged_model_is_rechecked_when_stock_rules_change(library):
+    studio = Studio(library, {}, {})
+    studio.write_file("model.mpd", MODEL)
+    assert studio.check_model()["steps"]
+
+    def out_of_stock(parts):
+        raise ValueError(f"No stock for {parts[0].name}")
+
+    studio.validate_parts = out_of_stock
+    assert studio.check_model()["error"] == "No stock for 123.dat"
+    with pytest.raises(ValueError, match="No stock"):
+        studio.publish_model()
+    assert not studio.published
+
+
 def test_kit(tmp_path):
     path = tmp_path / "nested.mpd"
     model = kit.Model()
@@ -177,6 +192,7 @@ def test_price_includes_cache_and_ceiling():
             maximum = agent.allowance(remaining, count)
             assert maximum == 0 or (count * 5 + maximum * 20) <= remaining * agent.MILLION
     assert agent.allowance(Decimal(1), 200000) == 0
+    assert agent.allowance(Decimal(5), 200000) == 128_000
 
 
 class Messages:
@@ -196,7 +212,7 @@ class Messages:
             assert sum(block["type"] == "image" for block in initial) == 2
         else:
             assert initial == self.expected_prompt
-        assert kwargs["max_tokens"] <= 24000
+        assert kwargs["max_tokens"] <= agent.OPUS_OUTPUT
         self.turns += 1
         if self.turns == 1:
             calls = [("write_file", {"path": "model.mpd", "text": MODEL}), ("check_model", {})]
@@ -255,7 +271,7 @@ def test_budget_stop_keeps_draft_separate(tmp_path, library):
     studio = Studio(library, {}, {})
     client = SimpleNamespace(messages=Messages())
     with pytest.raises(ValueError):
-        agent.run(client, studio, "test", tmp_path, Decimal("1.51"))
+        agent.run(client, studio, "test", tmp_path, agent.MAX_SPEND + Decimal("0.01"))
     assert client.messages.turns == 0
     assert agent.run(client, studio, "test", tmp_path, Decimal(".045")) == Decimal(".022")
     assert client.messages.turns == 1
@@ -378,15 +394,14 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
     monkeypatch.setenv("PIP_PREMIUM_METHOD", "single-pass")
     monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
     monkeypatch.setattr(generation, "_library", lambda: library)
-    monkeypatch.setattr(generation, "studio_preview", lambda root: None)
+    monkeypatch.setattr(generation, "studio_preview", lambda root, **kwargs: None)
     monkeypatch.setattr(pipToBricks, "start_build", lambda *a, **k: pytest.fail("Legacy Premium path"))
     inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
 
     @contextmanager
     def stream(**kwargs):
-        assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 22
         assert kwargs["messages"][0]["content"][1]["source"]["data"] == "anBlZw=="
-        assert kwargs["output_config"]["effort"] == "low"
+        assert kwargs["output_config"]["effort"] == "high"
         calls = [
             ("write_file", {"path": "model.mpd", "text": MODEL.replace("1 4 ", "1 1 ")}),
             ("publish_model", {}),
@@ -395,6 +410,12 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
             ("write_file", {"path": "model.mpd", "text": NESTED + "0 // private note"}),
             ("publish_model", {}),
         ]
+        if kwargs["tools"][0]["name"] == "describe":
+            calls = OBSERVATION
+        elif kwargs["tools"][0]["name"] == "assess":
+            calls = assess("new", True)
+        else:
+            assert "Pip Premium" in kwargs["system"] and len(kwargs["tools"]) == 22
         content = [
             SimpleNamespace(type="tool_use", name=n, input=args, id=str(i))
             for i, (n, args) in enumerate(calls)
@@ -443,7 +464,7 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
             "cache_write_tokens": 1000,
             "cache_read_tokens": 250,
         }
-    ]
+    ] * 3
     assert sum(kind == "tool_call" for kind, _ in events) == 6
     assert events[-1][0] == "studio_render"
 
@@ -489,7 +510,9 @@ class ReviewMessages:
 
 
 OBSERVATION = [("describe", {"subject": "Red gear", "profile": "round", "palette": "red",
-                                 "landmarks": "spokes", "display": "fixed"})]
+                                 "landmarks": "spokes", "display": "fixed",
+                                 "architecture": "gear mounted on an axle",
+                                 "features": [{"set": "gear", "feature": "gear", "parts": "axle"}]})]
 
 
 def propose(text):
@@ -522,7 +545,7 @@ def test_refinement_passes_keep_reference_review_each_candidate_and_meter_once(t
     prompt = _brief("A red gear", [b"reference"], None, 12, {})
     studio, cost, calls, usage = refined_build(
         tmp_path, library, OBSERVATION, propose(MODEL), assess("neither"),
-        propose(NESTED), assess("new"), propose(MODEL), assess("earlier"), prompt=prompt,
+        propose(NESTED), assess("new"), propose(MODEL), assess("earlier", True), prompt=prompt,
     )
     assert studio.published[0] == NESTED == studio.ws.read("model.mpd")
     assert (tmp_path / "model.mpd").read_text() == NESTED
@@ -534,7 +557,7 @@ def test_refinement_passes_keep_reference_review_each_candidate_and_meter_once(t
     for i in (3, 5):
         assert "Keep the spokes" not in calls[i]["system"]
         assert "Keep the spokes" in calls[i]["messages"][0]["content"][3]["text"]
-    assert sum(b["type"] == "image" for b in calls[-1]["messages"][0]["content"]) == 5
+    assert sum(b["type"] == "image" for b in calls[-1]["messages"][0]["content"]) == 9
     assert all("stand.ldr" not in calls[i]["system"] for i in (1, 3, 5))
     rows = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
     assert [row["published"] for row in rows if "published" in row] == [True]
@@ -548,13 +571,14 @@ def test_missing_or_rejected_identity_never_publishes_a_structurally_valid_subst
     assert not (tmp_path / "model.mpd").exists() and (tmp_path / "draft.mpd").exists()
 
 
-def test_provider_failure_during_an_optional_revision_restores_approved_design(tmp_path, library):
+def test_provider_failure_during_revision_cannot_export_an_incomplete_design(tmp_path, library):
     import httpx
     from anthropic import APIConnectionError
 
     error = APIConnectionError(request=httpx.Request("POST", "https://test.invalid"))
-    studio, _, calls, _ = refined_build(tmp_path, library, OBSERVATION, propose(MODEL), assess("new"), error)
-    assert studio.published[0] == MODEL and len(calls) == 4
+    with pytest.raises(APIConnectionError):
+        refined_build(tmp_path, library, OBSERVATION, propose(MODEL), assess("new"), error)
+    assert not (tmp_path / "model.ldr").exists()
 
 
 def test_last_checked_design_is_recovered_and_still_needs_a_review(tmp_path, library):
@@ -580,7 +604,7 @@ def test_approved_sword_recipe_needs_only_one_opus_review(tmp_path, library, mon
 
     monkeypatch.setattr(refinement, "_frame", seed)
     studio = Studio(library, {}, {})
-    messages = ReviewMessages(assess("new", complete=False))
+    messages = ReviewMessages(assess("new", complete=True))
     refinement.run(SimpleNamespace(messages=messages), studio, prompt, tmp_path)
     assert studio.published[0] == MODEL
     assert len(messages.requests) == 1
@@ -588,7 +612,7 @@ def test_approved_sword_recipe_needs_only_one_opus_review(tmp_path, library, mon
     assert request["tools"][0]["name"] == "assess"
     blocks = request["messages"][0]["content"]
     assert blocks[0]["text"] == prompt
-    assert sum(b["type"] == "image" for b in blocks) == 2
+    assert sum(b["type"] == "image" for b in blocks) == 4
 
 
 @pytest.mark.parametrize("limit", ["inventory", "max_parts"])
@@ -611,7 +635,7 @@ def test_invalid_observations_and_unpriced_calls_stop_before_design(tmp_path, li
     studio, _, calls, _ = refined_build(tmp_path, library, [("describe", {"subject": "x"})])
     assert not studio.published and len(calls) == 1
     with pytest.raises(ValueError):
-        refined_build(tmp_path, library, limit="2.01")
+        refined_build(tmp_path, library, limit="4.01")
     session = agent.Session(None, tmp_path, Decimal("0.05"), None)
     with pytest.raises(ValueError, match="allowance"):
         session.send({"model": agent.MODEL}, 20000, 100)
@@ -627,19 +651,20 @@ def test_refinement_respects_user_stock_and_caps_instead_of_falling_back_to_stor
     assert json.loads(studio.ws.read("refs/stock.json")) == {"123": [4]}
 
 
-def test_replacement_never_reaches_optional_visual_vote(tmp_path, library):
+def test_complete_replacement_goes_to_review_and_can_win(tmp_path, library):
     from pip_premium import refinement
     from src.utils.parts_catalog import PartsCatalog
 
     library.colors[1] = ("Blue", (0, 0, 255))
     studio = Studio(library, {}, {})
     messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new"),
-                              propose(MODEL.replace("1 4 ", "1 1 ")))
+                              propose(MODEL.replace("1 4 ", "1 1 ")), assess("new", True))
     stock = PartsCatalog.from_csv("part_id,color_id\n123,4\n123,1\n")
     refinement.run(SimpleNamespace(messages=messages), studio, "Red gear", tmp_path, inventory=stock)
-    assert len(messages.requests) == 4
-    assert studio.published[0] == studio.ws.read("model.mpd") == MODEL
-    assert '"stop": "replacement"' in (tmp_path / "events.jsonl").read_text()
+    assert len(messages.requests) == 5
+    assert studio.published[0] == studio.ws.read("model.mpd") == MODEL.replace("1 4 ", "1 1 ")
+    assert all(r["output_config"]["effort"] == "high" for r in messages.requests)
+    assert all(r["thinking"]["type"] == "adaptive" for r in messages.requests)
 
 
 @pytest.mark.parametrize("method", [None, "refine-v2"])
@@ -675,3 +700,231 @@ def test_truncated_draft_preserves_the_working_script_in_checkpoint(library):
     assert message[0]["text"] == "Red gear"
     assert "Repair model.mpd" in message[1]["text"] and "working script" in message[1]["text"]
     assert all(block["type"] == "text" for block in message)
+
+
+def test_paid_recipe_phase_precedes_design_and_stays_out_of_visual_vote(tmp_path, library, monkeypatch):
+    from pip_premium import recipes, refinement
+    from src.utils.parts_catalog import PartsCatalog
+
+    feature = {"set": "gear", "feature": "hub", "parts": "axle"}
+    obs = [("describe", {**OBSERVATION[0][1], "features": [feature]})]
+    recipe = {"joins": [[1], [0]], "feature": "central hub", "steps": ["Place hub", "Attach axle"],
+              "parts": [["123", 4, [0, 0, 0], list(kit.I)], ["456", 4, [0, 8, 0], list(kit.I)]],
+              "set": "1-1", "source": None}
+    measured = {"feature": "hub", "set": "1-1", "section": "main.ldr", "title": "gear",
+                "download": None, "parts": [
+                    {"part": "123", "color": 4, "name": "gear", "xyz": [0, 0, 0],
+                     "rotation": list(kit.I), "joins": [1]},
+                ]}
+    monkeypatch.setattr(recipes.research, "collect", lambda *_: {"1": measured})
+    spec = {"feature": recipe["feature"], "steps": recipe["steps"], "unit": "height", "scope": "component"}
+    definition = {"spec": spec, "seed": recipe, "credits": ""}
+    build = recipes.builders.Build(MODEL, MODEL, expand(sections(MODEL)), {"mount": {"xyz": [0, 0, 0]}})
+    monkeypatch.setattr(recipes, "_validate", lambda *_: (definition, build))
+    plan = [("engineer", {"example": "1", "code": "from kit import *"})]
+    messages = ReviewMessages(obs, plan, propose(MODEL), assess("new", True))
+    studio = Studio(library, {}, {}, SimpleNamespace(paths={}))
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    cost = refinement.run(SimpleNamespace(messages=messages), studio, "Gear", tmp_path, Decimal(4),
+                          inventory=stock, trial=True)
+    requests = messages.requests
+    assert cost == Decimal("0.088") and len(requests) == 4
+    assert [r["max_tokens"] for r in requests] == [128_000] * 4
+    assert requests[1]["tools"][0]["name"] == "engineer"
+    assert "main.ldr" in requests[1]["messages"][0]["content"][-1]["text"]
+    design = requests[2]["messages"][0]["content"]
+    assert "central hub" in design[-2]["text"] and "refs/recipe-1.ldr" in design[-2]["text"]
+    assert design[-1]["type"] == "image" and studio.ws.read("refs/recipe-1.ldr") == MODEL
+    assert "m.component(" in requests[2]["system"]
+    assert "central hub" not in str(requests[3])
+    assert json.loads(studio.ws.read("refs/recipes.json"))["1"]["feature"] == "central hub"
+    assert studio.ws.read("refs/recipes.json") == (tmp_path / "recipes.json").read_text()
+    assert studio.published[0] == MODEL
+    events = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert [e["stage"] for e in events if "usage" in e] == ["observe", "recipes", "structure", "review_structure"]
+    assert [e["builder_retained"] for e in events if "builder_retained" in e] == [True]
+
+
+def test_recipe_budget_and_empty_search_do_not_spend_on_planning(tmp_path, library, monkeypatch):
+    from pip_premium import recipes, refinement
+
+    studio = Studio(library, {}, {}, SimpleNamespace(paths={}, descriptions={}, assemblies={}))
+    session = agent.Session(None, tmp_path, Decimal("0.35"), None)
+    feature = {"set": "owl", "feature": "wings", "parts": "hinge clip"}
+    assert not recipes.prepare(session, studio, [], [feature])
+    assert not (tmp_path / "research.json").exists()
+    session.limit = Decimal(2)
+    studio.ws.references["refs/stock.json"] = "{}"
+    assert not recipes.prepare(session, studio, [], [feature])
+    assert session.spent == 0
+    assert json.loads((tmp_path / "research.json").read_text()) == {}
+    with pytest.raises(ValueError, match="4.00"):
+        refinement.run(None, studio, "owl", tmp_path, Decimal("4.01"))
+
+
+@pytest.mark.parametrize("flags", [
+    ["--budget", "5"], ["--budget", "0.10"], ["--omr", "--library", "."],
+    ["--refine", "--trial", "--budget", "Infinity"], ["--trial", "--budget", "-1"],
+])
+def test_recipe_cli_rejects_invalid_options_before_generation(monkeypatch, flags):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "argv", ["pip_premium", "owl", "--out", "unused", *flags])
+    with pytest.raises(SystemExit) as error:
+        runpy.run_module("pip_premium", run_name="__main__")
+    assert error.value.code == 2
+
+
+def test_builder_allowance_uses_provider_and_cost_limits_and_trial_budget(tmp_path, library):
+    from pip_premium import refinement
+
+    assert agent.allowance(Decimal(5), 200_000) == 128_000
+    assert 24000 < agent.allowance(Decimal(1), 2500) < 50000
+    assert agent.allowance(Decimal(10), 999_999) == 0
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new", True))
+    from src.utils.parts_catalog import PartsCatalog
+
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    refinement.run(SimpleNamespace(messages=messages), Studio(library, {}, {}), "gear", tmp_path,
+                   Decimal(5), inventory=stock, trial=True)
+
+
+def test_builder_resume_after_truncation_preserves_sections_and_completed_lines(tmp_path, monkeypatch):
+    from pip_premium import engineering
+
+    replies = iter([
+        ("tool_use", "save_section", {"code": "from kit import *"}),
+        ("max_tokens", "engineer", {"code": "def build(m,size,color):\n    m.ad"}),
+        ("tool_use", "engineer", {"code": "    m.add('3024',color,0,0,0)\n"}),
+        ("tool_use", "repair", {"changes": [{"old": "3024", "new": "3005"}]}),
+    ])
+
+    def reply(session, query):
+        stop, name, args = next(replies)
+        if args.get("code", "").startswith("    m.add"):
+            assert len(query["messages"]) == 1
+            assert "def build" in query["messages"][0]["content"][-1]["text"]
+        return SimpleNamespace(stop_reason=stop, content=[
+            SimpleNamespace(type="tool_use", name=name, id="call", input=args)
+        ])
+
+    def validate(spec):
+        if "3024" in spec["code"]:
+            raise ValueError("wrong piece")
+        return spec["code"]
+
+    session = agent.Session(None, tmp_path, Decimal(2), None)
+    query = {"messages": [{"role": "user", "content": []}]}
+    monkeypatch.setattr(engineering, "_submit", reply)
+    code = engineering.develop(session, query, validate)
+    assert code == "from kit import *\ndef build(m,size,color):\n    m.add('3005',color,0,0,0)\n"
+    assert '"interrupted": true' in (tmp_path / "events.jsonl").read_text()
+
+
+def test_builder_edit_is_atomic_and_keeps_original():
+    from pip_premium import engineering
+
+    original = {"code": "A B B"}
+    with pytest.raises(ValueError, match="unique"):
+        engineering.repair(original, [{"old": "A", "new": "C"}, {"old": "B", "new": "D"}])
+    assert engineering.repair(original, [{"old": "A", "new": "C"}]) == {"code": "C B B"}
+    assert original == {"code": "A B B"}
+
+
+def test_review_continues_past_two_revisions_and_needs_explicit_completion(tmp_path, library):
+    replies = [OBSERVATION, propose(MODEL), assess("neither", True)]
+    for _ in range(4):
+        replies.extend([propose(MODEL), assess("new")])
+    replies.extend([propose(NESTED), assess("new", True)])
+    studio, _, requests, _ = refined_build(tmp_path, library, *replies)
+    assert studio.published[0] == NESTED
+    reviews = [r for r in requests if r["tools"][0]["name"] == "assess"]
+    assert len(reviews) == 6
+    assert all("System notes" not in str(r) and "architecture" not in str(r) for r in reviews)
+
+
+@pytest.mark.parametrize("rejection", [assess("new"), assess("neither", True), []])
+def test_unapproved_model_stays_a_draft_on_stop(tmp_path, library, rejection):
+    studio, _, _, _ = refined_build(tmp_path, library, OBSERVATION, propose(MODEL), rejection, [])
+    assert not studio.published and not studio.instructions
+    assert (tmp_path / "draft.mpd").read_text() == MODEL
+    assert not (tmp_path / "model.mpd").exists() and not (tmp_path / "model.ldr").exists()
+
+
+def test_every_system_gets_its_own_study_and_checked_module_before_integration(tmp_path, library, monkeypatch):
+    from pip_premium import refinement, systems
+    from pip_premium.builder_store import BuilderStore
+
+    features = [{"feature": label, "set": "clock", "parts": "gear", "brief": "braced"}
+                for label in ("train", "hand", "bezel", "pendulum", "housing")]
+    outputs = [("describe", {**OBSERVATION[0][1], "features": features})]
+    examples = {str(i): {"feature": f["feature"], "set": f"{i}-1", "section": "gear.ldr",
+                         "parts": [], "download": None, "source": None}
+                for i, f in enumerate(features, 1)}
+
+    def studied(studio, plan):
+        assert plan == features
+        return examples
+
+    def guest(workspace, script):
+        if "build.py" in workspace.files:
+            assert "system_5.build" in script
+            return "OK"
+        assert "from prototype import build" in script
+        assert "build.py" not in workspace.files
+        index = int(workspace.read("prototype.py"))
+        workspace.write("model.mpd", MODEL.replace("1 4 0 ", f"1 4 {index - 1} "))
+
+    monkeypatch.setattr(systems.research, "collect", studied)
+    monkeypatch.setattr(Workspace, "run", guest)
+    calls = [("engineer_system", {"number": n, "technique": f"test {n}",
+                                 "interface": "stud on frame", "code": str(n)}) for n in range(1, 6)]
+    messages = ReviewMessages(outputs, calls[:2], calls[2:], propose(MODEL), assess("new", True))
+    studio = Studio(library, {}, {}, SimpleNamespace(paths={}))
+    store = BuilderStore(tmp_path / "private")
+    from src.utils.parts_catalog import PartsCatalog
+
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    monkeypatch.setattr(refinement, "_catalog", lambda *_: stock)
+    refinement.run(SimpleNamespace(messages=messages), studio, "clock", tmp_path, store=store)
+    assert studio.published[0] == MODEL
+    assert len(messages.requests) == 5
+    assert not any(t["name"] == "publish_model" for t in messages.requests[1]["tools"])
+    assert all(str(i) in json.loads(studio.ws.read("refs/studies.json")) for i in range(1, 6))
+    for n in range(1, 6):
+        assert f"system_{n}.build" in studio.ws.read("build.py")
+        assert (tmp_path / "systems" / f"system_{n}.png").is_file()
+    assert "System notes" in str(messages.requests[3]["messages"][0])
+    assert "System notes" not in str(messages.requests[4])
+    # A complete redesign is allowed. Only the surviving prototype can be saved.
+    assert store.system(features[0])["code"] == "1"
+    assert store.system(features[-1]) is None
+    assert not BuilderStore(tmp_path / "other").system(features[0])
+
+
+def test_workshop_requires_every_system_rechecked_after_edit(tmp_path, library, monkeypatch):
+    from pip_premium import systems
+
+    session = agent.Session(None, tmp_path, Decimal(2), None)
+    studio = Studio(library, {}, {})
+    workshop = systems.Workshop(session, studio, [{"feature": "shell"}, {"feature": "feet"}], {})
+    calls = []
+
+    def submit(studio, code):
+        calls.append(code)
+        if code == "bad":
+            raise ValueError("collision")
+        return MODEL, expand(sections(MODEL)), 1
+
+    monkeypatch.setattr(systems, "prototype", submit)
+    with pytest.raises(ValueError, match="number"):
+        workshop.engineer_system(-1, "stud", "socket", "foo")
+    workshop.engineer_system(1, "stud", "socket", "one")
+    with pytest.raises(ValueError, match="collision"):
+        workshop.engineer_system(2, "stud", "socket", "bad")
+    assert not workshop.ready
+    studio.ws.write("system_2.py", "two")
+    workshop.engineer_system(2, "stud", "socket", "")
+    assert workshop.ready
+    studio.ws.write("system_1.py", "one changed")
+    assert workshop.pending() == [1]
+    assert calls == ["one", "bad", "two"]

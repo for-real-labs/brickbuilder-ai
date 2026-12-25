@@ -1,13 +1,13 @@
 """Independent mesh-based fit and instruction planning for the Premium studio."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass
-import re
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .fit import Bodies, TOL, contacts, support_warning
+from .fit import TOL, Bodies, DualResolutionBodies, contacts, support_warning
 from .order import blocked_pairs, components, dismantle
 from .profiles import Profiles
 
@@ -99,25 +99,28 @@ def _proposals(parts, profiles, groups):
     """
     # An internal joint of a module cannot be reused to connect that
     # module. Exclude occupied sites on both sides before comparing shifts.
-    ports = {"stud": [], "socket": []}
+    pairs = (("stud", "socket"), ("socket", "stud"), ("pin", "hole"), ("hole", "pin"))
+    ports = {kind: [] for kind, _ in pairs}
     for k, group in enumerate(groups):
         for i in group:
             p = parts[i]
             for f in profiles.get(p.name).ports:
                 if f.kind in ports:
-                    ports[f.kind].append((k, p.xyz + p.rotation @ f.point, p.rotation @ f.axis))
-    if not all(ports.values()):
-        return {}
-    trees = {kind: cKDTree([p for _, p, _ in sites]) for kind, sites in ports.items()}
+                    # Hole profiles point into the part. Normalize to an outward
+                    # normal here so registration uses the same rule as studs.
+                    normal = -f.axis if f.kind == "hole" else f.axis
+                    ports[f.kind].append((k, p.xyz + p.rotation @ f.point, p.rotation @ normal))
+    trees = {kind: cKDTree([p for _, p, _ in sites]) for kind, sites in ports.items() if sites}
     free = {}
-    for kind, other in (("stud", "socket"), ("socket", "stud")):
+    pairs = [(a, b) for a, b in pairs if a in trees and b in trees]
+    for kind, other in pairs:
         available = [[] for _ in groups]
         for k, at, normal in ports[kind]:
             if not any(normal @ ports[other][j][2] < -0.9999 for j in trees[other].query_ball_point(at, TOL)):
                 available[k].append((at, normal))
         free[kind] = available
     proposals = {}
-    for fixed, moving in (("stud", "socket"), ("socket", "stud")):
+    for fixed, moving in pairs:
         targets = free[fixed][0]
         if not targets:
             continue
@@ -149,7 +152,7 @@ def _single_stud_mounts(parts, moves, links, sites):
                        f"between #{i} and #{j}. Add a second spaced anchor or brace.")
 
 
-def inspect(profiles: Profiles, parts, validate=None):
+def inspect(profiles: Profiles, parts, validate=None, *, dual=False):
     """An accepted result owns the exact instruction text to publish."""
     report = {
         "parts": len(parts),
@@ -176,7 +179,7 @@ def inspect(profiles: Profiles, parts, validate=None):
             validate(parts)
         except ValueError as exc:
             return Result({**report, "error": str(exc)[:1000]})
-    bodies = Bodies(parts, profiles)
+    bodies = (DualResolutionBodies if dual else Bodies)(parts, profiles)
     if len(parts) > 1:
         for name in {p.name for p in parts}:
             if not len(profiles.get(name).samples):
