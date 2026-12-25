@@ -12,6 +12,8 @@ For a new Premium build, select **Generation settings → Premium → Pip Premiu
 
 Each section passes independent and cumulative assembly checks, an intact insertion check and visual review before acceptance. Identical translated copies retain their original geometry and get separate physical checks. Instructions preserve the verified section sequence. A missing approval, an exhausted budget or repeated unsuccessful repairs stops publication. The existing draft download can include the last checked sections. No builder scripts enter the web export.
 
+The [feature research experiment](../../docs/pip-feature-builds.md) adds section-level studies, rigid copies, planned mounts, instruction replay and a persistent cost ledger to this version. It is disabled by default and requires a separately configured worker.
+
 ## Run locally
 
 Use a trusted local LDraw installation containing `parts/`, `p/` and `LDConfig.ldr`. Set `ANTHROPIC_API_KEY` in the calling environment. From `backend/` run the following with an unused output directory.
