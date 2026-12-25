@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .. import grid
 from ..assembly.fit import contacts
 
 
@@ -89,3 +90,81 @@ def require_braces(studio, parts):
     weak = inspect(studio, parts)
     if weak:
         raise ValueError(" ".join(joint.describe(parts) for joint in weak[:3]))
+
+
+def _rectangles(parts):
+    """Map stud cells back to ordinary upright, grid-aligned bricks and plates."""
+    sizes = {
+        f"{pid}.dat": (*size, height)
+        for table, height in ((grid.P, 1), (grid.B, 3))
+        for size, pid in table.items()
+    }
+    cells = {}
+    for i, part in enumerate(parts):
+        size = sizes.get(part.name)
+        if size is None or not np.allclose(part.rotation[:, 1], (0, 1, 0)):
+            continue
+        width, depth, height = size
+        if abs(part.rotation[0, 2]) > 0.99999:
+            width, depth = depth, width
+        elif abs(part.rotation[0, 0]) < 0.99999:
+            continue
+        x, y, z = part.xyz
+        origin = x / 20 - width / 2, z / 20 - depth / 2, -y / 8 - height
+        a, b, c = map(round, origin)
+        if not np.allclose(origin, (a, b, c), rtol=0, atol=1e-5):
+            continue
+        for u in range(a, a + width):
+            for v in range(b, b + depth):
+                for h in range(c, c + height):
+                    cells[u, v, h] = i
+    return cells
+
+
+def bond_plans(studio, parts, weak):
+    """Suggest cross-bonds through the actual loaded cuts, inside existing material.
+
+    A pair must be packed as one piece. A single new bond can bypass a chain
+    of weak joints. Prefer adjacent material a few studs away from the pivot.
+    """
+    order, cuts = _cuts(contacts(parts, studio.profiles))
+    mask = [0] * len(parts)
+    targets = {joint.edge: i for i, joint in enumerate(weak[:8])}
+    for edge, start, end in cuts:
+        if edge in targets:
+            for node in order[start:end]:
+                mask[node] |= 1 << targets[edge]
+    cells = _rectangles(parts)
+    candidates = []
+    for (x, z, h), i in cells.items():
+        for other in ((x + 1, z, h), (x, z + 1, h)):
+            j = cells.get(other)
+            if j is None or parts[i].color != parts[j].color:
+                continue
+            spans = mask[i] ^ mask[j]
+            if not spans:
+                continue
+            distances = []
+            for k in range(len(targets)):
+                if spans & (1 << k):
+                    a, b, c = weak[k].stud
+                    distances.append(
+                        (x + 0.5 - a / 20) ** 2 + (z + 0.5 - c / 20) ** 2 + ((h + 0.5 + b / 8) / 2.5) ** 2
+                    )
+            score = (spans.bit_count(), min(min(distances), 16), -max(distances))
+            candidates.append((score, spans, (x, z, h), other))
+    candidates.sort(reverse=True)
+    first = None
+    for reverse in (False, True):
+        covered, bonds = 0, {}
+        for _, spans, here, other in reversed(candidates) if reverse else candidates:
+            if not spans & ~covered or here in bonds or other in bonds:
+                continue
+            bonds[here] = other
+            bonds[other] = here
+            covered |= spans
+        if not bonds:
+            return
+        if not reverse or bonds != first:
+            yield bonds
+        first = bonds

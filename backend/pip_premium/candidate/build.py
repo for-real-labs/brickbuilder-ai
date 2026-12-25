@@ -264,7 +264,26 @@ def reserve(studio, tasks, plan, trial, *, locked):
         raise
 
 
-def _reinforce(studio, trial, title):
+def _fit(studio, tasks, groups, title, code, option):
+    try:
+        return assembly.check_task(studio, tasks, groups, title, code, option)
+    except ValueError as exc:
+        if "disconnected" not in str(exc):
+            raise
+        moves = (
+            realign(studio, tasks, groups)
+            if "Combined model" in str(exc)
+            else chain(align_details(studio, groups), interfaces.tie_seams(studio, groups))
+        )
+        for moved in moves:
+            try:
+                return assembly.check_task(studio, tasks, moved, title, code, option)
+            except ValueError:
+                continue
+        raise
+
+
+def _reinforce(studio, trial, title, repack):
     if len(trial.groups) != 1:
         return trial
     weak = strength.inspect(studio, trial.parts)
@@ -277,6 +296,14 @@ def _reinforce(studio, trial, title):
             return revised
         except ValueError:
             continue
+    for bonds in strength.bond_plans(studio, trial.parts, weak):
+        try:
+            groups = repack(bonds)
+            revised = _fit(studio, [], groups, title, trial.code, trial.option)
+            strength.require_braces(studio, revised.parts)
+            return revised
+        except (ValueError, KeyError):
+            continue
     raise ValueError(" ".join(joint.describe(trial.parts) for joint in weak[:3]))
 
 
@@ -287,12 +314,14 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
     measured = stock.requested_shapes(studio, code)
     whole = code.lstrip().startswith("def design(")
     automatic = whole and count == 1
-    # Smooth skin, economical curved packing, plain packing, seam straps,
-    # and finally a cross-bonded floor. Stop at the first checked fit.
-    for option in (3, 0, 1, 2, 4) if automatic else range(count):
+    # Try both bonds on the polished shell before dropping the tiled finish.
+    # A plain shell without automatic bevels is the last resort.
+    for option in (3, 5, 0, 2, 4, 1) if automatic else range(count):
         if automatic:
             if valid:
                 break
+            if option == 5 and not any("disconnected" in msg or "one stud" in msg for msg in errors):
+                continue
             if option == 2 and not any("disconnected" in msg for msg in errors):
                 continue
             if option == 4 and not any("on one stud" in msg for msg in errors):
@@ -300,33 +329,20 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
         try:
             phase = option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
-            groups = sections(
-                systems.run_guest(studio, library + (sculpt.wrap(code, phase) if whole else code))
-            )
-            for rows in groups.values():
-                for p in rows:
-                    if p.name == "6141.dat" and p.color in (aliases or ()):
-                        p.name = "4073.dat"
-            try:
-                trial = assembly.check_task(studio, tasks, groups, module.name, code, option)
-            except ValueError as exc:
-                if "disconnected" not in str(exc):
-                    raise
-                moves = (
-                    realign(studio, tasks, groups)
-                    if "Combined model" in str(exc)
-                    else chain(align_details(studio, groups), interfaces.tie_seams(studio, groups))
-                )
-                for moved in moves:
-                    try:
-                        trial = assembly.check_task(studio, tasks, moved, module.name, code, option)
-                        break
-                    except ValueError:
-                        continue
-                else:
-                    raise
+
+            def pack(bonds=None, source=library, phase=phase):
+                script = sculpt.wrap(code, phase, bonds) if whole else code
+                packed = sections(systems.run_guest(studio, source + script))
+                for rows in packed.values():
+                    for p in rows:
+                        if p.name == "6141.dat" and p.color in (aliases or ()):
+                            p.name = "4073.dat"
+                return packed
+
+            groups = pack()
+            trial = _fit(studio, tasks, groups, module.name, code, option)
             if whole and not tasks:
-                trial = _reinforce(studio, trial, module.name)
+                trial = _reinforce(studio, trial, module.name, pack)
             if whole or any(p.name == "2458.dat" for p in trial.parts):
                 sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)

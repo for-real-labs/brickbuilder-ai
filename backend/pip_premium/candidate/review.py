@@ -6,7 +6,7 @@ from decimal import Decimal
 from PIL import Image, ImageDraw
 
 from .. import subject
-from ..focus_plan import request, response_text, send, text
+from ..focus_plan import StopBuild, request, response_text, send, text
 from ..render import render
 from ..tools import encode_image
 
@@ -48,6 +48,51 @@ def proof(studio, task):
     return encode_image(sheet(studio, [row[:2], row[2:]], 400))
 
 
+def _ballot(count):
+    fields = {
+        "row": {"type": "integer", "minimum": 1, "maximum": count},
+        "approved": {"type": "boolean", "description": "True only if this row meets all visual targets."},
+        "feedback": {"type": "string", "description": "Brief evidence, or two concrete changes if rejected."},
+    }
+    return {
+        "name": "select_row",
+        "description": "Select the strongest physically checked design and state whether it passes.",
+        "input_schema": {
+            "type": "object",
+            "properties": fields,
+            "required": list(fields),
+            "additionalProperties": False,
+        },
+    }
+
+
+def _vote(reply, count):
+    """A favourite alone, a truncated decision or two different answers do not approve a design."""
+    actions = [b for b in reply.content if b.type == "tool_use"]
+    if reply.stop_reason == "tool_use" and len(actions) == 1 and actions[0].name == "select_row":
+        ballot = actions[0].input
+        if isinstance(ballot, dict) and set(ballot) == {"row", "approved", "feedback"}:
+            row, approved, feedback = ballot["row"], ballot["approved"], ballot["feedback"]
+            if (
+                type(row) is int
+                and 1 <= row <= count
+                and type(approved) is bool
+                and isinstance(feedback, str)
+                and feedback.strip()
+            ):
+                return row - 1, approved, feedback.strip()
+    elif reply.stop_reason == "end_turn" and not actions:
+        # Older builder sessions use the original, exact single-line protocol.
+        answer = response_text(reply)
+        pick = re.fullmatch(r"PASS ([1-3])\.?", answer, re.IGNORECASE)
+        if pick and int(pick[1]) <= count:
+            return int(pick[1]) - 1, True, ""
+        hint = re.match(r"(?:\*\*)?FIX ([1-3])", answer, re.IGNORECASE)
+        if hint and int(hint[1]) <= count:
+            return int(hint[1]) - 1, False, answer
+    return None
+
+
 def select(session, studio, ref, module, previous, proposals, remaining):
     rows = []
     fixed = [p for task in previous for p in task.parts]
@@ -67,13 +112,13 @@ def select(session, studio, ref, module, previous, proposals, remaining):
         """
 All rows show entire finished models. Inspect the actual pictures against the USER'S request.
 The vision is design intent. Check for missing features, abrupt transitions and unconvincing surfaces.
-Return PASS N for the strongest satisfactory row. If none pass, return FIX N for the nearest one,
-then the two most important concrete changes in 85 words. Use the measured inventory below to
+Call select_row once. Pick the strongest satisfying row. If none pass, select the nearest one,
+set approved to false and give the two most important concrete changes in 85 words. Use the measured inventory below to
 distinguish missing pieces from details hidden in these views."""
         if whole
         else """
 Judge only this task's visual targets. Future tasks and their finishes are absent by design.
-Choose the strongest satisfactory row. Reply only PASS 1 (or PASS 2 etc), or a concise specific fix."""
+Call select_row once. Choose the strongest satisfactory row, or reject and give a concise fix."""
     )
     inventory = []
     if whole:
@@ -91,19 +136,26 @@ Choose the strongest satisfactory row. Reply only PASS 1 (or PASS 2 etc), or a c
             encode_image(image),
         ],
     )
-    reply = send(session, query, 850, Decimal(0), "low")
-    answer = response_text(reply)
-    pick = re.fullmatch(r"PASS ([1-3])\.?", answer, re.IGNORECASE)
-    if reply.stop_reason != "end_turn" or not pick or int(pick[1]) > len(proposals):
-        hint = re.match(r"FIX ([1-3])", answer, re.IGNORECASE)
-        index = int(hint[1]) - 1 if hint and int(hint[1]) <= len(proposals) else 0
+    query["tools"] = [_ballot(len(rows))]
+    query["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
+    for attempt in range(2):
+        reply = send(session, query, 850, Decimal(0), "low")
+        vote = _vote(reply, len(rows))
+        if vote is not None:
+            break
+        session.event(invalid_ballot=reply.stop_reason)
+        if attempt:
+            raise StopBuild("section_review_incomplete")
+        query["system"] += "\nUse only the select_row tool. Keep feedback under 35 words."
+    index, approved, feedback = vote
+    selected = proposals[index]
+    session.event(options=len(rows), selected=selected.option, row=index + 1, section_pass=approved)
+    if not approved:
         raise Revision(
-            answer[:900] or "No approval. Simplify.",
-            proposals[index],
+            feedback[:900],
+            selected,
             encode_image(image.crop((0, index * 402, image.width, (index + 1) * 402))) if whole else None,
         )
-    selected = proposals[int(pick[1]) - 1]
-    session.event(options=len(rows), selected=selected.option, row=int(pick[1]))
     return selected
 
 

@@ -1287,3 +1287,110 @@ def test_explicit_rectangular_stocked_grid_parts_replay(real_studio):
     )
     task = build.proposals(real_studio, [], layout, code)[0]
     assert {p.name for p in task.parts} == {"3034.dat", "3004.dat", "3069b.dat"}
+
+
+def test_cross_bond_requires_adjacent_same_color_cells_on_different_sides(monkeypatch):
+    from pip_premium.candidate import strength
+
+    parts = [
+        placement(f"1 4 {x} {-8 * h} 10 1 0 0 0 1 0 0 0 1 3024.dat")
+        for x, h in ((10, 1), (10, 2), (30, 1), (30, 2))
+    ]
+    links = [{1}, {0, 3}, {3}, {1, 2}]
+    monkeypatch.setattr(strength, "contacts", lambda *args: links)
+    studio = SimpleNamespace(profiles=None)
+    weak = [strength.WeakJoint((1, 3), 24, (20, -16, 10))]
+    plans = list(strength.bond_plans(studio, parts, weak))
+    assert plans
+    for bonds in plans:
+        assert len(bonds) == 2
+        for a, b in bonds.items():
+            assert bonds[b] == a and a[1:] == b[1:] and abs(a[0] - b[0]) == 1
+    for part in parts[2:]:
+        part.color = 0
+    assert not list(strength.bond_plans(studio, parts, weak))
+
+
+def test_cross_bond_excludes_sideways_and_off_grid_parts():
+    from pip_premium.candidate import strength
+
+    parts = [placement(f"1 4 {x} -8 10 1 0 0 0 1 0 0 0 1 3024.dat") for x in (10, 35, 50)]
+    parts[2] = placement("1 4 50 -8 10 1 0 0 0 0 -1 0 1 0 3024.dat")
+    assert strength._rectangles(parts) == {(0, 0, 0): 0}
+
+
+def test_cross_bond_guest_rejects_void_or_contrast_instead_of_adding_material(real_studio):
+    from pip_premium.candidate import sculpt
+
+    code = "def design(f):\n    f.box(0,0,0,2,1,2,4)"
+    bonds = {(0, 0, 1): (1, 0, 1), (1, 0, 1): (0, 0, 1)}
+    parts = expand(sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 5, bonds))))
+    assert any(p.name == "3069b.dat" for p in parts)
+    for replacement in ("0", "None"):
+        changed = code + "\n    f.box(1,0,1,1,1,1," + replacement + ")"
+        with pytest.raises(ValueError, match="shape or color"):
+            systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(changed, 5, bonds))
+
+
+def test_review_tool_requires_one_valid_ballot_and_explicit_approval():
+    from pip_premium.candidate.review import _vote
+
+    data = {"row": 2, "approved": True, "feedback": "**Row 2** has the stronger profile."}
+    choice = SimpleNamespace(type="tool_use", name="select_row", input=data)
+    reply = SimpleNamespace(stop_reason="tool_use", content=[choice])
+    assert _vote(reply, 2) == (1, True, data["feedback"])
+    assert _vote(reply, 1) is None
+    for field, value in [("approved", "true"), ("row", True), ("row", 0), ("feedback", " ")]:
+        choice.input = {**data, field: value}
+        assert _vote(reply, 2) is None
+    choice.input = {**data, "approved": False}
+    assert _vote(reply, 2) == (1, False, data["feedback"])
+    reply.stop_reason = "max_tokens"
+    assert _vote(reply, 2) is None
+    reply.stop_reason = "tool_use"
+    reply.content.append(choice)
+    assert _vote(reply, 2) is None
+
+
+def test_unstructured_visual_commentary_requests_a_new_decision():
+    from pip_premium.candidate.review import _vote
+
+    block = SimpleNamespace(type="text", text="**PASS 2**\n\nRow 2 is the stronger model.")
+    reply = SimpleNamespace(stop_reason="end_turn", content=[block])
+    assert _vote(reply, 2) is None
+    block.text = "PASS 1\nFIX 2"
+    assert _vote(reply, 2) is None
+    block.text = "PASS 2."
+    assert _vote(reply, 2) == (1, True, "")
+    block.text = "**FIX 2**\nAdd two vents."
+    assert _vote(reply, 2) == (1, False, block.text)
+
+
+@pytest.mark.parametrize(("width", "flush"), [(6, True), (8, False), (8, True), (10, False)])
+def test_two_pairs_of_low_mudguards_clear_all_tyres_and_replay(real_studio, width, flush):
+    code = f"""def design(f):
+    f.box(2,0,1,{width - 4},14,4,1)
+    for z in (3,11):
+        f.axle(0,z,{width},guard=1,flush={flush})
+    for j in (0,5,8,13): f.box(0,j,2,{width},1,5,1)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[
+            plan.Task(name="guards", brief="check seats", checks=["arches"], box=(0, 0, width, 14, 0, 10))
+        ],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    names = [p.name for p in task.parts]
+    assert names.count("18977.dat") == names.count("98282.dat" if flush else "35789.dat") == 4
+    assert names.count("93273.dat") == (0 if flush else 8)
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+
+
+def test_large_tyres_cannot_claim_small_guard_fit():
+    from pip_premium.candidate.solid import Solid
+
+    f = Solid(kit.Model())
+    with pytest.raises(ValueError, match="small tyres only"):
+        f.axle(0, 3, 8, large=True, guard=0)

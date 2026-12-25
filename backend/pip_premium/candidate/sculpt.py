@@ -57,7 +57,7 @@ def context(ref, refs, layout):
         lines.append(
             "f.arch(x,z,h,color,width=2) spans 6 on Z with real arch elements and a continuous "
             "curved crown. Support first and last rows fully up to h. Width 1 or 2, height 6. "
-            "Over wheels center z+3 at axle z, h=6 small, h=8 large. Leave cavity clear. Colors "
+            "For raised arches over wheels center z+3 at axle z, h=6 small, h=8 large. These reach h12 or h14 and suit TALL bodies. Leave cavity clear. Colors "
             + str(sorted(set(available["92950"]) & set(available["24309"]))[:28])
         )
     if all(available.get(pid) for pid in ("92583", "3823", "15068")):
@@ -138,6 +138,21 @@ def context(ref, refs, layout):
             "Paint a continuous black central chassis h1-4 between axles. Helper clears the outer "
             "two columns each side over z-2..z+1. Start arches above this void. " + " | ".join(wheels)
         )
+        if any("large=False" in option for option in wheels):
+            for ids, flush, shape in (
+                (("35789", "93273", "3024"), False, "rolled concentric curves, h10 peak, inner edge h9"),
+                (("98282", "3068b"), True, "shallow tiled crown, h9 peak"),
+            ):
+                palette = set.intersection(*(set(available.get(pid, ())) for pid in ids))
+                if palette:
+                    lines.append(
+                        f"For a LOW continuous profile prefer f.axle(...,guard=bodyColor,flush={flush}) "
+                        f"on small tyres. Includes both molded mudguards ({shape}). "
+                        "Blends directly into the body. No f.arch at those axles! Occupies cols x+1,x+2 and "
+                        "x+width-3,x+width-2 from z-2..z+1. Bring adjacent body and door beltline "
+                        "to h8-9 and keep roofline 5-7 plates taller. Place glazing between the wheel cutouts. "
+                        f"Guard colors {sorted(palette)[:32]}."
+                    )
     if (
         71 in available.get("4519", ())
         and 72 in available.get("3713", ())
@@ -292,7 +307,7 @@ def edit_context(content):
     return [*original, text("\n".join(lines[start:]))]
 
 
-def wrap(code, phase):
+def wrap(code, phase, seams=None):
     return (
         SOURCE
         + "\n"
@@ -302,7 +317,7 @@ def build(m):
     f=Solid(m,{phase})
     f.bevel={phase != 1}
     design(f)
-    f.finish()
+    f.finish(seams={seams!r})
 """
     )
 

@@ -58,7 +58,7 @@ class Courses:
         def rank(p):
             x, z, h = p
             # Reverse alternate courses to stagger end joints.
-            flip = -1 if (h + (phase == 1)) % 2 else 1
+            flip = -1 if (h + (phase in (1, 5))) % 2 else 1
             return h, flip * z, flip * x
 
         for start in sorted(self.cells, key=rank):
@@ -66,7 +66,7 @@ class Courses:
                 continue
             x, z, h = start
             color = self.cells[start]
-            flip = -1 if (h + (phase == 1)) % 2 else 1
+            flip = -1 if (h + (phase in (1, 5))) % 2 else 1
             tile = self.smooth and start in exposed
             best, winner = None, None
             for pid, w, d, height, yaw, smooth in self.choices(color, tile):
@@ -108,7 +108,7 @@ class Courses:
                 # Leave a tile course where an otherwise cheap brick
                 # would put a broad field of studs on the finished shell.
                 can_finish = True
-                if phase == 3 and not smooth and self.smooth:
+                if phase in (3, 5) and not smooth and self.smooth:
                     visible = sum((i, j, h + height - 1) in exposed for i, j in feet)
                     can_finish = visible == 0
                 score = (
@@ -215,7 +215,7 @@ def inventory():
     return lots
 
 
-def laminate(m, cells, covered, smooth, phase, protected):
+def laminate(m, cells, covered, smooth, phase, protected, seams=None):
     with open("refs/stock.json") as stream:
         stock = json.load(stream)
     limits = inventory()
@@ -227,7 +227,9 @@ def laminate(m, cells, covered, smooth, phase, protected):
                 limits[key] -= 1
                 if limits[key] < 0:
                     raise ValueError(f"Inventory exceeded for {key}")
-    bonds = {}
+    bonds = dict(seams or {})
+    if any(pt not in cells or cells[pt] != cells.get(mate) for pt, mate in bonds.items()):
+        raise ValueError("A proposed bond would change the specified shape or color.")
     winner = None
     best = None
     for iteration in range(5):

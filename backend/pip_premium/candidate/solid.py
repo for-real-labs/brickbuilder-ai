@@ -159,10 +159,12 @@ class Solid:
         for pid, j, n in runs[z]:
             self.m.add(pid, color, 20 * (x + 1), -32, 20 * j + 10 * n, ry(90 if n == 4 else 0))
 
-    def axle(self, x, z, width, floor=0, rim=71, large=False):
+    def axle(self, x, z, width, floor=0, rim=71, large=False, guard=None, flush=False):
         if width < 6:
             raise ValueError("A measured wheel pair needs at least six studs of total width.")
-        self.features.append(("axle", (x, z, width, floor, rim, large)))
+        if guard is not None and large:
+            raise ValueError("The molded mudguard fits the small tyres only.")
+        self.features.append(("axle", (x, z, width, floor, rim, large, guard, flush)))
 
     def face(self, x, z, h, a, color, base=0, pid=98138):
         self.features.append(("face", (x, z, h, a, color, base, pid)))
@@ -204,7 +206,25 @@ class Solid:
             for j in range(z, z + d):
                 self.covered.add((i, j, h - 1))
 
-    def _axle(self, x, z, width, floor, rim, large):
+    def _fairing(self, col, z, seat, side, color, flush):
+        """Two underside sockets carry the shallow arch. The rolled version uses four.
+
+        On 35789 the two rows differ by one plate. The inner tips are
+        lower by one more plate, exactly matching 1x1 spacers and 93273.
+        """
+        outside = col + side
+        x = min(col, outside)
+        self._vacate(x, z - 2, seat, 2, 4, 4 if flush else 5)
+        self.place(98282 if flush else 35789, x, z - 2, seat, color, -90 * side)
+        if flush:
+            self.place("3068b", x, z - 1, seat + 3, color)
+            return
+        for j in (z - 2, z + 1):
+            self.place(3024, col, j, seat + 1, color)
+        self.place(93273, outside, z - 2, seat + 3, color)
+        self.place(93273, col, z - 2, seat + 2, color)
+
+    def _axle(self, x, z, width, floor, rim, large, guard, flush):
         # Clear the entire tyre envelope. Connect both pin bricks to one bearing course.
         bottom = floor + (3 if large else 2)
         self.box(x + 2, z - 1, bottom - 1, width - 4, 2, 1, 0)
@@ -213,6 +233,8 @@ class Solid:
             self._vacate(col - 2 if side < 0 else col + 1, z - 2, floor, 2, 4, 10 if large else 8)
             if not large:
                 wheel(self.m, col, z, bottom, side, rim, 0)
+                if guard is not None:
+                    self._fairing(col, z, bottom + 3, side, guard, flush)
                 continue
             # 2458 mates with the back of 55981 at Z=-30. The tyre and
             # rim share a centre, 38 LDU above the floor.
@@ -422,7 +444,7 @@ class Solid:
         pos = [v + t for v, t in zip(origin, apply(frame, (x, y, z)))]
         self.m.add(pid, color, *pos, frame)
 
-    def finish(self, smooth=True):
+    def finish(self, smooth=True, seams=None):
         self.place = grid(self.m)[3]
         for kind, params in self.features:
             if kind == "axle":
@@ -451,7 +473,7 @@ class Solid:
                 self._part(*params)
         if self.bevel:
             rounded_edges(self)
-        laminate(self.m, self.cells, self.covered, smooth, self.phase, self.protected)
+        laminate(self.m, self.cells, self.covered, smooth, self.phase, self.protected, seams)
 
 
 def rounded_edges(body):
