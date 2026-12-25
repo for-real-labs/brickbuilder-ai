@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-25 | Pip Premium | [Keep the inventory when a 3D substitute is ambiguous](2026-12-25-pip-agent-inventory-fallback.md) |
 | 2026-12-25 | Pip Premium | [Component search uses the selected models](2026-12-25-pip-agent-component-search.md) |
 | 2026-12-25 | Pip Premium | [Wheel placement hints during design](2026-12-25-pip-agent-wheel-placements.md) |
 | 2026-12-25 | Pip Premium | [Reference inventories during part selection](2026-12-25-pip-agent-reference-inventories.md) |

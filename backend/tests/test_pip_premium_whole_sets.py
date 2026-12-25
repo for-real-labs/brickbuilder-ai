@@ -181,6 +181,18 @@ def test_inventory_pack_covers_the_index_and_works_without_inline_space(offline)
     assert "65632,1095,Trans-Black,1" in studio.ws.read(original["path"])
 
 
+def test_ambiguous_title_keeps_the_skate_inventory_without_a_roller_coaster(offline):
+    session, studio, _ = offline
+    studio.lib.titles.update({"56145.dat": "Wheel Rim", "44309.dat": "Tyre"})
+    studio.ws.references["refs/stock.json"] = json.dumps({"56145": [82], "44309": [0]})
+    whole_sets.augment(session, studio, "set 31148")
+    info, = json.loads((session.directory / "whole_sets.json").read_text())
+    assert info["inventory"]["number"] == "31148-1"
+    assert "ldraw" not in info and not studio.whole_sources
+    assert "31148-1 (4x White)" in studio.find_set_parts("56145")["56145.dat"]["reference"]
+    assert "31148-1 (4x Bright Pink)" in studio.search_parts_semantic("tire")["44309.dat"]
+
+
 def test_component_inventories_stay_scoped_to_their_system(offline, monkeypatch):
     session, studio, _ = offline
     studio.lib.titles.update({"65632.dat": "Windscreen 6 x 6", "12.dat": "Windscreen 6 x 6"})

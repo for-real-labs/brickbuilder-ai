@@ -34,10 +34,16 @@ def match(shelf, targets, catalog):
         for other, row in available.items():
             if other in reserved or row["theme"] != target["theme"]:
                 continue
-            shared = terms & tokens(row["name"])
+            other_terms = tokens(row["name"]) - tokens(row["theme"])
+            shared = terms & other_terms
             if not shared:
                 continue
             overlap = target["parts"].keys() & row["parts"].keys()
+            # One shared modifier can be misleading ("roller" skate vs
+            # coaster). Keep the inventory, but require supporting evidence
+            # for a substitute when both titles have unmatched terms.
+            if len(shared) == 1 and terms != shared and other_terms != shared and not overlap:
+                continue
             score = sum(log(1 + len(catalog) / frequency[w]) for w in sorted(shared))
             score += len(overlap) / 2 - abs(row["year"] - target["year"]) / 20
             choices.append((-score, other))
