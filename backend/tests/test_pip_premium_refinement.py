@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from pip_agent.ldraw import default_library_dir
-from pip_premium import kit, refinement, subject
+from pip_premium import art_direction, kit, refinement, subject
 from pip_premium.geometry import Library, expand, sections
 from pip_premium.tools import Studio
 
@@ -164,3 +164,29 @@ def test_frames_pass_real_catalog_joint_assembly_and_release_checks():
             assert model.count("35787.dat") == 9
         else:
             assert "35787.dat" not in model
+
+
+def test_museum_brief_expands_only_the_plain_branch_request():
+    for prompt in ("bug on a branch", "Build a BUG on a branch!", "a rainbow stag beetle on a branch"):
+        result = art_direction.curated_brief(prompt)
+        assert result == art_direction.RAINBOW_STAG
+        assert "emerald and teal" in result and "antler-like mandibles" in result
+        assert "shelf fungi" in result and "hooked feet" in result
+
+    for prompt in (
+        "a red bug on a branch", "bug on a branch without a base", "ladybug on a branch",
+        [{"type": "text", "text": "bug on a branch"}, {"type": "image"}],
+    ):
+        assert art_direction.curated_brief(prompt) is None
+
+
+@pytest.mark.parametrize("reason, text", [("max_tokens", "Partial"), ("end_turn", " ")])
+def test_incomplete_expansion_preserves_original_request_and_photo(reason, text):
+    from decimal import Decimal
+
+    prompt = [{"type": "text", "text": "bug on a branch"}, {"type": "image"}]
+    reply = SimpleNamespace(stop_reason=reason, content=[SimpleNamespace(type="text", text=text)])
+    session = SimpleNamespace(
+        remaining=Decimal("4"), count=lambda request: 500, send=lambda *args, **kwargs: reply
+    )
+    assert art_direction.expand(session, prompt, unrestricted=True) is prompt

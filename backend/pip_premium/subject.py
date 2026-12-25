@@ -71,6 +71,8 @@ def observation(prompt, *, research=False, builders=None):
     system = OBSERVE
     if research:
         system += """
+Keep each observation field under 900 characters. Treat any suggested design brief as a proposal,
+separate from observations. Preserve the original request and photo evidence over suggestions.
 Also act as lead construction planner. In the same describe call, after observing the subject, develop
 a coherent original collector model with expressive shaping, depth, negative space and fine detail.
 Map ALL distinct construction systems in build order, including the smaller features that give this

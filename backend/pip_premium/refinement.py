@@ -10,7 +10,7 @@ from pathlib import Path
 from src.utils.parts_catalog import PartsCatalog
 from src.utils.supplier_catalog import catalog_path
 
-from . import agent, recipes, subject, systems
+from . import agent, art_direction, recipes, subject, systems
 from .builder_store import STORE_ERRORS
 from .geometry import expand, sections
 
@@ -187,18 +187,21 @@ def run(
         raise ValueError(f"Use $0.35 through ${MAX_SPEND} for normal runs or a finite local trial budget.")
     session = agent.Session(client, directory, budget, on_event)
     unrestricted = inventory is None and max_parts is None
+    design_prompt = prompt
     preset = subject.sword_preset(prompt) if unrestricted else None
-    session.stage = "preset" if preset else "observe"
+    session.stage = "preset" if preset else "expand"
     cards = {}
     if preset:
         cues = preset
     else:
+        design_prompt = art_direction.expand(session, prompt, unrestricted=unrestricted)
+        session.stage = "observe"
         if store and unrestricted:
             try:
                 cards = store.shortlist(prompt)
             except STORE_ERRORS:
                 session.event(builder_store="read failed")
-        reply = _opinion(session, subject.observation(prompt, research=True, builders=cards))
+        reply = _opinion(session, subject.observation(design_prompt, research=True, builders=cards))
         cues = subject.read_subject(reply) if reply else {}
     if not cues or (not preset and not cues.get("features")):
         session.event(stop="missing_subject")
@@ -210,7 +213,7 @@ def run(
     choice = cues.pop("reuse", None)
     if choice and choice["id"] not in cards:
         choice = None
-    observed = subject.with_subject(prompt, cues)
+    observed = subject.with_subject(design_prompt, cues)
     plan = workshop = None
     if not frame and (choice or len(features) == 1):
         plan = recipes.prepare(session, studio, observed, features if len(features) == 1 else [],
