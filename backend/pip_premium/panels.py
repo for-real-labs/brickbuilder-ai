@@ -85,6 +85,27 @@ def _layers(sizes, w, d):
             yield [*_rectangles(sizes, w, k), *_rectangles(sizes, w, d - k, 0, k)]
 
 
+def _enough_area(heights, d, options, balance, pools):
+    """Prune only when even an optimistic use of the remaining stock leaves holes."""
+    needed = len(heights) * d - sum(heights)
+    counted = set()
+    # Options are sorted by area. Count the largest shape that still fits for each shared lot.
+    for area, u, v, _, part in reversed(options):
+        pool = pools.get(str(part))
+        if pool in counted or balance.get(pool, 1) <= 0:
+            continue
+        # A future piece can sit above a notch but cannot cross an occupied column.
+        if not any(max(heights[i : i + u]) + v <= d for i in range(len(heights) - u + 1)):
+            continue
+        if pool is None:
+            return True
+        counted.add(pool)
+        needed -= area * balance[pool]
+        if needed <= 0:
+            return True
+    return False
+
+
 def _constrained(w, d, options, left, pools):
     """Bounded backtracking on the first uncovered cell. Commit only a complete panel."""
     # Column heights compactly describe the remaining area, including L-shaped gaps.
@@ -101,6 +122,8 @@ def _constrained(w, d, options, left, pools):
         if state in seen:
             continue
         seen.add(state)
+        if not _enough_area(heights, d, options, balance, pools):
+            continue
         x = heights.index(z)
         for _, u, v, angle, part in options:
             pool = pools.get(str(part))

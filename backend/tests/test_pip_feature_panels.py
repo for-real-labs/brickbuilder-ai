@@ -80,6 +80,21 @@ def test_quantity_limit_backtracks_and_counts_direct_placements_in_shared_pool(l
     assert [s.split()[-1] for s in model.groups["main.ldr"]] == ["3023.dat", "3024.dat", "3024.dat"]
 
 
+def test_finite_stock_search_leaves_room_for_long_plates(layout):
+    # The 1x8 must run along the long side. Early broad rows can strand it.
+    stock = {"3460": 1, "3024": 6, "3623": 2, "3021": 1, "3795": 1, "3666": 2, "3023b": 2}
+    quantities = "".join(f"{pid},0,{n},{pid}\n" for pid, n in stock.items())
+    model, plate, *_ = layout(stock, quantities=quantities)
+    plate(0, 0, 6, 9, 0, 0)
+    assert Counter(line.split()[-1][:-4] for line in model.groups["main.ldr"]) == stock
+
+
+def test_limited_stock_can_be_completed_with_unlimited_shapes(layout):
+    model, plate, *_ = layout([3710, "3023b"], quantities="3710,0,1,0\n")
+    plate(0, 0, 8, 1, 0, 0)
+    assert Counter(line.split()[-1] for line in model.groups["main.ldr"]) == {"3710.dat": 1, "3023b.dat": 2}
+
+
 def test_bond_counts_the_two_layers_together_and_can_bridge_a_split(layout):
     model, plate, *_ = layout([3710, "3023b"], quantities="3710,0,1,0\n3023b,0,2,1\n")
     grid.bond(plate, 0, 0, 4, 1, 0, 0, 0)
