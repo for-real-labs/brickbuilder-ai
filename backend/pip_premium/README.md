@@ -32,7 +32,11 @@ For a text request using the default web shelf or `--omr`, Pip looks up the whol
 uv run python -m scripts.build_premium_set_index /tmp/pip-set-snapshot
 ```
 
-The index uses the latest inventory version, omits spares, and stores the six most frequent opaque colors and up to 18 characteristic part IDs per set. These samples are search evidence. The separate LDraw study includes entire subassemblies. Search considers titles, themes, related terms, color counts and explicit set IDs. For Speed Champions it uses an approximate width hint based on the [change in format](https://api.brickfanatics.com/lego-speed-champions-changing-to-eight-wide-cars) and skips that hint on sets under 150 pieces.
+The lightweight search index uses the latest inventory version, six frequent opaque colors and up to 18 characteristic part IDs per set for discovery. Search considers titles, themes, related terms, color counts and explicit set IDs. For Speed Champions it uses an approximate width hint based on the [change in format](https://api.brickfanatics.com/lego-speed-champions-changing-to-eight-wide-cars) and skips that hint on sets under 150 pieces.
+
+The same command writes `set_parts.zip` alongside the index. It uses the existing Rebrickable importer to expand nested sets and minifigures, omit spares and retain every part and color combination in each selected inventory. Regenerate the files together from the same snapshot. Each run reads only its selected entries into `refs/sets/<number>.csv`. Every row preserves the Rebrickable ID, color ID, color name and quantity. A candidate LDraw ID and title appear when available. A print variant may suggest a plain piece. Verify its actual color and geometry before use.
+
+The planner, engineer and integrator receive the primary CSVs in full when three input passes fit 10% of the model budget, estimating one token per byte. All selected lists remain available by path and for part search regardless of that allowance, even without a photo or a corresponding MPD. A related LDraw model uses its own inventory. A system study can also use the parent set's inventory, with the actual alternate build or section recorded separately.
 
 For each of the top three matches, Pip checks for an exact main model in the [reviewed library](../pip_agent/examples/archive/README.md). A related model must share a theme and title terms. Set photos come from fixed numeric Rebrickable CDN paths. No prompt is sent to either catalog. An unavailable photo leaves the inventory and any geometry intact. The same OMR verification rules apply to whole sets and subassemblies.
 
@@ -61,7 +65,7 @@ If only part of a reference can be measured, the remaining placements stay in `r
 
 For a disconnected source, `use_blueprint` can try moving whole groups to align studs or pin holes. It returns the original report and, only if a separate copy passes both collision grids and the insertion search, a `realigned_copy` with the shifts and `refs/aligned.ldr`. These reference files describe the most recent extraction. Fitting a source never waives inventory checks on the construction.
 
-`search_parts_semantic` accepts descriptions such as “wheel arch”, “front glass” and “smooth 2x4”. It ranks local catalog entries using functional terms, dimensions, explicit colors and optionally the named system’s reference parts. This needs no extra inference service.
+`search_parts_semantic` accepts descriptions such as “wheel arch”, “front glass” and “smooth 2x4”. It ranks stocked candidates by function, dimensions, color, measured examples and use in the selected sets. Suggested parts identify their source sets, counts and colors. Other stocked parts remain eligible. `find_set_parts` also shows reference designs that lack stock, with eligible LDraw colors listed separately. Both tools accept a system number to include that study's parent set. An inventory says which parts occur in a set. Only placement files and physical checks provide evidence about their connections.
 
 ### Verified connections
 

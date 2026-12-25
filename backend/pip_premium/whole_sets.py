@@ -151,10 +151,18 @@ def augment(session, studio, prompt):
         "The first message is the user's request. Design an original model. Study the strongest examples for "
         "proportions, contours, negative space and small details. Identify the set numbers and specific cues "
         "you adopt in the architecture and relevant system briefs. Adapt techniques to the user's constraints. "
-        "Parts are sampled Rebrickable IDs and quantities, without poses or verified connections. Verify all "
-        "IDs, stock, fit and assembly in the studio. Use separate LDraw studies for measured geometry."
+        "The parts field highlights characteristic shapes. For part selection consult each inventory CSV "
+        "and find_set_parts, then search_parts_semantic for stock. Quantities and colors are examples. Use other "
+        "parts freely. Rebrickable color codes and LDraw candidates need checking against refs/stock.json "
+        "and refs/colors.json. Inventories contain no poses. Verify actual geometry and all connections."
     )}]
     models = whole_models.load(studio, whole_models.match(studio.shelf, matches, _index()[0]), session.limit)
+    primary = [row["number"] for row in matches]
+    related = [meta["number"] for meta, _ in models.values() if meta["match"] == "related"]
+    inventories = studio.load_set_parts(primary, related)
+    # Include ordinary sets in full. Larger lists remain searchable and readable by path
+    # even on small budgets. Allow 10% for three input passes at the cache-write rate.
+    room = int(session.limit * 1_000_000 / (10 * 3 * 5))
     if models:
         content.append({"type": "text", "text": (
             "Whole LDraw references are provided beside the catalog records. The MPD can be a RELATED "
@@ -170,17 +178,28 @@ def augment(session, studio, prompt):
         photo = _photo(row, deadline)
         info = {k: row[k] for k in ("number", "name", "theme", "year", "pieces", "palette")}
         info["parts"] = [[p, n, studio.lib.titles.get(p + ".dat", "")] for p, n in row["parts"].items()]
-        content.append({"type": "text", "text": json.dumps(info)})
+        inventory = ""
+        if record := inventories.get(row["number"]):
+            data = studio.ws.read(record["path"])
+            size = len(data.encode())
+            info["inventory"] = {**record, "inline": size <= room}
+            if size <= room:
+                inventory = "\n" + data
+                room -= size
+        content.append({"type": "text", "text": json.dumps(info) + inventory})
         if photo:
             content.append(photo)
         if row["number"] in models:
             meta, document = models[row["number"]]
+            if meta["match"] == "related" and meta["number"] in inventories:
+                meta["inventory"] = inventories[meta["number"]]
             info["ldraw"] = meta
             content.append({"type": "text", "text": json.dumps(meta) + "\n" + document})
         evidence.append({**info, "image_loaded": bool(photo),
                          "source_url": f"https://rebrickable.com/sets/{row['number']}/"})
     (session.directory / "whole_sets.json").write_text(json.dumps(evidence, indent=2))
-    session.event(whole_sets=[item["number"] for item in evidence], photos=sum(r["image_loaded"] for r in evidence),
+    session.event(whole_sets=[item["number"] for item in evidence], inventories=list(inventories.values()),
+                  photos=sum(r["image_loaded"] for r in evidence),
                   ldraw=[meta for meta, _ in models.values()])
     if session.on_event:
         session.on_event("example_selection", {"whole_sets": [

@@ -4,12 +4,15 @@ import re
 from collections import Counter, defaultdict
 from math import log
 
+from .set_parts import SetParts
+
 # Normalize both the designer's query and the LDraw terminology. Phrase matches
 # have priority over incidental matches (e.g. a steering wheel versus a tyre).
 CONCEPTS = {
     "tyre": ("tire", "rubber tire", "tyre", "tread rubber"),
     "rim": ("rim", "wheel hub", "alloy wheel", "spoked wheel"),
     "windscreen": ("windscreen", "windshield", "front glass", "front window", "wind screen"),
+    "chassis": ("chassis", "car base", "vehicle base", "automobile base"),
     "mudguard": ("mudguard", "fender", "wheel arch", "wheel well", "haunch", "over the wheel"),
     "grille": ("grill", "grille", "air intake", "vent", "louvre", "louver", "slat"),
     "spoiler": ("spoiler", "rear wing", "ducktail"),
@@ -58,6 +61,7 @@ def dimensions(text):
 class Catalog:
     def __init__(self, library):
         self.titles = library.titles
+        self.set_parts = SetParts()
         self.colors = {v[0].lower().replace("_", " "): k for k, v in library.colors.items()}
         self.index = defaultdict(set)
         self.labels = {}
@@ -70,7 +74,7 @@ class Catalog:
                 self.index[token].add(name)
         self.weight = {term: log(1 + len(self.labels) / len(ids)) for term, ids in self.index.items()}
 
-    def search(self, query, limit, stock=None, example=()):
+    def search(self, query, limit, stock=None, example=(), *, in_sets=False, study=""):
         text = query.lower()
         plain = tokens(text)
         intent = concepts(text)
@@ -90,6 +94,9 @@ class Catalog:
         for name in pool:
             if name not in self.labels:
                 continue
+            sources = self.set_parts.matches(name, study)
+            if in_sets and not sources:
+                continue
             part = name.removesuffix(".dat")
             if stock is not None and not stock.get(part):
                 continue
@@ -107,13 +114,20 @@ class Catalog:
                 score += 18 if self.dimensions[name] == size else -6
             if numbers and not size:
                 score += 12 * len(numbers.intersection(re.findall(r"\b[0-9]+\b", self.titles[name])))
+            # Break close matches using real set evidence. Never add unrelated inventory
+            # rows to the candidate pool or override explicit IDs and stock constraints.
+            if sources and (matched or (size and self.dimensions[name] == size)):
+                score += 2 + log(1 + len(sources))
+                if self.set_parts.primary.intersection(sources):
+                    score += 2
             if name in explicit:
                 score += 100
             if re.search(r"\d+p[a-z0-9]+\.dat", name) or "pattern" in terms:
                 score -= 4
             if score > 0:
                 ranked.append((-score, len(self.titles[name]), name))
-        return {name: self.titles[name] for _, _, name in sorted(ranked)[:min(40, max(1, limit))]}
+        return {name: self.titles[name] + self.set_parts.describe(name, study)
+                for _, _, name in sorted(ranked)[:min(40, max(1, limit))]}
 
 
 def blueprint_score(words, local, text, context):

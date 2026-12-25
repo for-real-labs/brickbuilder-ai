@@ -7,11 +7,13 @@ import re
 from collections import Counter, defaultdict
 from math import log1p
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from scripts.import_lego_sets import SOURCE, download, read_rows
+from scripts.import_lego_sets import FILES as INVENTORY_FILES
+from scripts.import_lego_sets import SOURCE, build_catalog, download, read_rows
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ("sets", "themes", "inventories", "inventory_parts", "colors")
+FILES = (*INVENTORY_FILES, "themes", "colors")
 INDEX = ROOT / "pip_premium" / "set_index.json.gz"
 
 
@@ -61,6 +63,23 @@ def build(files, excluded):
     return {"source": SOURCE, "sets": rows}
 
 
+def write_parts(files, numbers, destination):
+    """Keep the large inventories independently readable without inflating the search index."""
+    colors = {row["id"]: row["name"] for row in read_rows(files["colors"])}
+    with ZipFile(destination, "w") as archive:
+        def write(key, data):
+            # ZipInfo's fixed timestamp makes a refresh with identical inputs reproducible.
+            archive.writestr(ZipInfo(key + ".json"), json.dumps(data, separators=(",", ":")), ZIP_DEFLATED)
+
+        write("colors", colors)
+        count = 0
+        for row in build_catalog(files, imported_at=""):
+            if row["set_num"] in numbers:
+                write(row["set_num"], row["inventory"])
+                count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path, help="Use a fresh directory to refresh the downloads")
@@ -72,6 +91,9 @@ def main():
     data = build(files, {line.split("-")[0] for line in exclusions if line})
     args.output.write_bytes(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0))
     print(f"Indexed {len(data['sets'])} sets in {args.output}")
+    path = args.output.with_name("set_parts.zip")
+    count = write_parts(files, {r["number"] for r in data["sets"]}, path)
+    print(f"Stored {count} expanded inventories in {path}")
 
 
 if __name__ == "__main__":

@@ -89,6 +89,8 @@ class Studio:
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
         }
+        # Personal libraries and restricted-inventory jobs have no catalog examples to search.
+        self.actions.pop("find_set_parts")
 
     def execute(self, call, *, actions=None):
         try:
@@ -124,7 +126,7 @@ class Studio:
 
     def load_reference(self, path):
         if self.shelf and path in self.shelf.paths and path not in self.ws.references:
-            if len(self.ws.references) >= 35:
+            if sum(not k.startswith("refs/sets/") for k in self.ws.references) >= 35:
                 raise ValueError("Reference workspace full")
             text = self.shelf.load(path)
             if sum(len(v.encode()) for v in self.ws.references.values()) + len(text.encode()) > 16_000_000:
@@ -223,13 +225,32 @@ class Studio:
             self._catalog = Catalog(self.lib)
         return self._catalog
 
+    def load_set_parts(self, primary, related):
+        inventories = self.catalog().set_parts.load(self, primary, related)
+        if inventories:
+            self.actions["find_set_parts"] = self.find_set_parts
+        return inventories
+
+    def _study(self, system):
+        return json.loads(self.ws.references["refs/studies.json"]).get(str(system), {}) if (
+            system and "refs/studies.json" in self.ws.references) else {}
+
     @tool
     def search_parts_semantic(self, query: str, limit: int = 12, system: int = 0):
-        """Find stocked parts by function, shape and footprint. Supply system number for evidence from its study."""
+        """Search stock by function, shape and footprint. Set counts and colors are examples. Add system for study hits."""
         stock = json.loads(self.ws.references.get("refs/stock.json", "null"))
-        study = json.loads(self.ws.references["refs/studies.json"]).get(str(system), {}) if (
-            system and "refs/studies.json" in self.ws.references) else {}
-        return self.catalog().search(query, limit, stock, study.get("parts", ()))
+        study = self._study(system)
+        number = study.get("inventory", {}).get("number", "")
+        return self.catalog().search(query, limit, stock, study.get("parts", ()), study=number)
+
+    @tool
+    def find_set_parts(self, query: str, limit: int = 12, system: int = 0):
+        """Study reference parts even out of stock. Add system for its set. Compare source and eligible LDraw colors."""
+        stock = json.loads(self.ws.references.get("refs/stock.json", "{}"))
+        number = self._study(system).get("inventory", {}).get("number", "")
+        matches = self.catalog().search(query, limit, in_sets=True, study=number)
+        return {name: {"reference": description, "stock_colors": stock.get(name[:-4], [])}
+                for name, description in matches.items()}
 
     @tool
     def list_files(self):

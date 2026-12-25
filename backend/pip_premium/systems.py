@@ -39,9 +39,9 @@ working prototypes early. Do not spend multiple calls trying to predict the outc
 indexed by system number as a string. If unsuitable or absent, look up better references or derive
 an original physical solution using the parts catalog and measure_joints. Be honest about substitutes.
 Use find_blueprint for subassemblies and use_blueprint for flat placements and a joint report.
-search_parts_semantic accepts a functional description, dimensions and system number. Check
-suggested parts for actual fit. Honor stock and choose color by ID. Each section is a reference,
-not an obligation to replicate a fragment. Prototype real code promptly; let geometry tests expose mistakes.
+search_parts_semantic accepts a functional description, dimensions and system number. Where supplied,
+study refs/sets/*.csv and the set numbers, quantities and colors beside suggested parts. These are
+examples. Use other stocked shapes and colors freely, check fit and prototype your own arrangement.
 Never copy a complete model. Check actual part IDs and colors using json.load(open('refs/stock.json'))
 mapping id without .dat to valid colors. Inspect refs/parts.json for names, find_parts for dimensions.
 Use measure_joints to check nontrivial contact points. The physical checks recognize stud/socket,
@@ -76,6 +76,7 @@ def study(example):
     indices = sorted(set(range(min(3, len(rows)))) | set(rows[0]["joins"] if rows else []))
     return {
         "set": example["set"], "section": example["section"], "measured": len(rows),
+        "inventory": example.get("inventory"),
         "sample": {i: rows[i] for i in indices},
         "joined_pairs": sum(len(row["joins"]) for row in rows) // 2,
         "unverified": dict(Counter(p["reason"] for p in example.get("shape_only", ()))),
@@ -87,7 +88,7 @@ def prototype(studio, code):
     """Run each builder in a separate guest. Never import a generated module on the host."""
     ws = Workspace({k: v for k, v in studio.ws.references.items() if k in (
         "refs/joints.json", "refs/stock.json", "refs/parts.json", "refs/colors.json", "refs/inventory.csv"
-    )})
+    ) or k.startswith("refs/sets/")})
     ws.write("kit.py", Path(__file__).with_name("kit.py").read_text())
     ws.write("prototype.py", code)
     ws.run("from kit import Model\nfrom prototype import build\nm=Model()\nbuild(m)\nm.save()")
@@ -172,7 +173,8 @@ class Workshop:
         for i, f in self.features.items():
             reference = self.examples.get(i)
             rows = reference["parts"] if reference else []
-            candidates = self.studio.catalog().search(f["feature"] + " " + f["parts"], 6, stock, rows)
+            number = reference.get("inventory", {}).get("number", "") if reference else ""
+            candidates = self.studio.catalog().search(f["feature"] + " " + f["parts"], 6, stock, rows, study=number)
             tasks[i] = {**f, "reference": study(reference) if reference else None, "stocked": candidates}
         (self.session.directory / "studies.json").write_text(json.dumps(tasks, indent=2))
         return tasks
@@ -252,6 +254,8 @@ def _poses(parts):
 def prepare(session, studio, features, store):
     session.stage = "research"
     examples = research.collect(studio, features) if studio.shelf else {}
+    if examples:
+        studio.catalog().set_parts.add_studies(studio, examples)
     (session.directory / "research.json").write_text(json.dumps(examples))
     session.event(planned=len(features), sources=[
         {"set": item["set"], "downloaded": bool(item["download"]), "parts": len(item["parts"])}
