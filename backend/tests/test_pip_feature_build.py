@@ -129,15 +129,23 @@ def test_failed_fourth_instance_never_commits_partial_copies(monkeypatch):
 
 
 def test_inventory_balance_per_copy_and_scope_restoration():
-    inventory = PartsCatalog([CatalogPart("3005", 4, "brick", "item", None, None, 5)])
-    refs = {"refs/stock.json": '{"3005":[4]}'}
-    studio = SimpleNamespace(ws=SimpleNamespace(references=refs), lib=SimpleNamespace(titles={"3005.dat": "brick"}))
-    part = Piece("3005.dat", 4, np.zeros(3), np.eye(3))
+    inventory = PartsCatalog(
+        [CatalogPart(pid, 4, "plate", "shared stock", None, None, 5) for pid in ("3023", "3023b")]
+    )
+    refs = {"refs/stock.json": '{"3023":[4]}'}
+    titles = {"3023.dat": "plate", "3023b.dat": "plate"}
+    studio = SimpleNamespace(ws=SimpleNamespace(references=refs), lib=SimpleNamespace(titles=titles))
+    part = Piece("3023.dat", 4, np.zeros(3), np.eye(3))
     with feature_build.remaining_stock(studio, inventory, [part], 4) as stock:
-        assert stock["3005"] == [4] and "3005,4,1" in refs["refs/inventory.csv"]
+        assert dict(stock) == {"3023": [4], "3023b": [4]}
+        assert set(refs["refs/inventory.csv"].splitlines()) == {
+            "part_id,color,quantity,pool",
+            "3023,4,1,0",
+            "3023b,4,1,0",
+        }
     with feature_build.remaining_stock(studio, inventory, [part, part], 4) as stock:
         assert not stock
-    assert refs == {"refs/stock.json": '{"3005":[4]}'}
+    assert refs == {"refs/stock.json": '{"3023":[4]}'}
 
 
 def test_no_approval_when_review_truncated_or_wrong_response(tmp_path, monkeypatch):
@@ -270,9 +278,17 @@ def test_local_revision_rechecks_the_unchanged_lid_and_only_rewrites_repeated_de
         verdict(True),
     ]
     feature_build.construct(session, studio, "Teal jewel box with gold accents", None, False)
-    assert studio.published and len(expand(sections(studio.instructions))) == 20
+    assert studio.published
+    parts = expand(sections(studio.instructions))
+    assert len(parts) == 17
+    # Two 4x2 tiles plus one rotated 2x4 still cover the unchanged 6x4 lid.
+    assert sorted((p.name, tuple(p.xyz), p.rotation[0, 0]) for p in parts if p.color == 3) == [
+        ("87079.dat", (40, -48, 20), 1),
+        ("87079.dat", (40, -48, 60), 1),
+        ("87079.dat", (100, -48, 40), 0),
+    ]
     replays = [c.kwargs["replay"] for c in session.event.call_args_list if "replay" in c.kwargs]
-    assert [(r["parts"], r["steps"], r["mounts"]) for r in replays] == [(16, 17, 5), (20, 21, 5)]
+    assert [(r["parts"], r["steps"], r["mounts"]) for r in replays] == [(13, 16, 5), (17, 20, 5)]
     assert "spacer=14" in (tmp_path / "section_2.py").read_text()
     assert session.send.call_count == 13
 

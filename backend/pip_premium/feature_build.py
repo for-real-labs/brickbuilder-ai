@@ -26,13 +26,21 @@ from .shapes import SPECIAL
 from .tools import encode_image
 
 HELPERS = (
-    subassemblies.GRID + "\nS.update(" + repr(SPECIAL) + ")\n" + Path(__file__).with_name("contours.py").read_text()
+    subassemblies.GRID
+    + "\nS.update("
+    + repr(SPECIAL)
+    + ")\n"
+    + Path(__file__).with_name("contours.py").read_text()
+    + "\n"
+    + Path(__file__).with_name("panels.py").read_text()
+    + "\nfrom functools import partial\ngrid = partial(grid, panels=Panels)\n"
 )
 GUIDANCE = """
 Build just ONE original at the first box. The host generates and checks every copy. Respect parent
 stud targets and clearances for future mounts. Use the fewest purposeful shapes, conceal the frame,
 stagger seams, curve edges, layer thin details, keep deliberate negative space and a finished reverse.
 No printed decoration unless requested. refs/stock.json is filtered by remaining lots per copy.
+Use contiguous p,b,t rectangles for clean surfaces. The grid plans cuts and checks per-copy quantities.
 For irregular measured shapes seat(m,id,color,x,z,h,socket=0,a=0) aligns a downward socket on an
 existing (x,z) cell at height h. Arbitrary yaw a needs clearance and sufficient bracing.
 For measured shapes use m.snap(id,color,onto,stud=0,socket=0,twist=0) on a placement from m.add.
@@ -65,7 +73,8 @@ def remaining_stock(studio, inventory, used, count):
         return
     spent = Counter(inventory.parts[p.name[:-4], p.color].sku for p in used)
     stock = defaultdict(list)
-    rows = ["part_id,color,quantity"]
+    pools = {}
+    rows = ["part_id,color,quantity,pool"]
     for (part, color), item in inventory.parts.items():
         if part + ".dat" not in studio.lib.titles:
             continue
@@ -73,7 +82,8 @@ def remaining_stock(studio, inventory, used, count):
             left = (item.max_quantity - spent[item.sku]) // count
             if left < 1:
                 continue
-            rows.append(f"{part},{color},{left}")
+            pool = pools.setdefault(item.sku, len(pools))
+            rows.append(f"{part},{color},{left},{pool}")
         stock[part].append(color)
     refs["refs/stock.json"] = json.dumps(stock)
     refs["refs/inventory.csv"] = "\n".join(rows)
