@@ -1692,7 +1692,7 @@ def test_premium_versions_rejected_for_edits_standard_and_unknown_version_names(
 def test_feature_rollout_is_only_for_one_by_one_jobs(monkeypatch, flag, version, selected):
     from pip_premium import generation, job_cost
 
-    web_storage(monkeypatch)
+    storage, _ = web_storage(monkeypatch)
     request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version)
     monkeypatch.setenv("PIP_ONE_BY_ONE_FEATURES", flag)
     configured = Mock()
@@ -1703,6 +1703,7 @@ def test_feature_rollout_is_only_for_one_by_one_jobs(monkeypatch, flag, version,
                                      None, None, "test", on_progress=AsyncMock()))
     assert error is None and configured.called is selected
     assert ("feature_cost" in build.call_args.kwargs) is selected
+    assert storage.store_parts_list_csv.await_args.kwargs.get("verify_inventory", False) is selected
     if selected:
         assert build.call_args.kwargs["feature_cost"] is configured.return_value
         configured.return_value.finish.assert_called_once_with(True, uploading=True, interrupted=False)

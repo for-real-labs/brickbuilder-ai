@@ -593,7 +593,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                                                   processed_image_url=image)
         await generation_storage.store_model_file(generation_id, built.ldraw, "ldr", raise_on_error=True)
         await generation_storage.store_parts_list_csv(generation_id, parts_ldraw, raise_on_error=True,
-                                                      supplier_parts=agent_id in PIP_AGENTS)
+                                                      supplier_parts=agent_id in PIP_AGENTS,
+                                                      **({"verify_inventory": True} if feature_cost is not None else {}))
         if built.preview:
             await generation_storage.store_preview_image(generation_id, built.preview)
         if feature_cost is not None:

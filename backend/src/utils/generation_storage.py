@@ -26,7 +26,7 @@ from .generation_retry_guard import retry_guard_error
 from .auth import subscription_required, supabase_client
 from .storage_upload import upload_artifact
 from .supplier_catalog import brickwith_csv, get_supplier_catalog
-from .parts_catalog import flat_model_inventory
+from .parts_catalog import flat_model_inventory, parts_csv_inventory
 from .community_likes import is_community_likes_schema_error
 from .image_processing import convert_base64_to_png
 from .brickowl_utils import parse_ldr_file, generate_parts_list_csv
@@ -713,7 +713,7 @@ class GenerationStorage:
         generation_id: str,
         ldr_content: str,
         raise_on_error: bool = False,
-        *, supplier_parts: bool = False
+        *, supplier_parts: bool = False, verify_inventory: bool = False
     ) -> Optional[str]:
         """
         Generate and store a parts list CSV from LDR content in Supabase Storage
@@ -743,6 +743,13 @@ class GenerationStorage:
             if csv_content is None:
                 csv_content = generate_parts_list_csv(ldr_content)
                 brick_count = sum(parse_ldr_file(ldr_content).values())
+
+            if verify_inventory:
+                # Check the exact upload bytes, including the fallback for an inventory
+                # with no supplier SKU. An aggregate brick count alone misses swaps.
+                exported = parts_csv_inventory(csv_content)
+                if exported != flat_model_inventory(ldr_content) or sum(exported.values()) != brick_count:
+                    raise ValueError("Exported parts CSV differs from the verified model")
 
             # Upload to Supabase Storage (timestamp for unique URL to bust CDN cache)
             timestamp = int(time.time())
