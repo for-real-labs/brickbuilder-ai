@@ -111,7 +111,7 @@ def _constrained(w, d, options, left, pools):
     # Column heights compactly describe the remaining area, including L-shaped gaps.
     stack = [((0,) * w, (), left)]
     seen = set()
-    for _ in range(2048):
+    for _ in range(1024):
         if not stack:
             break
         heights, layout, balance = stack.pop()
@@ -223,4 +223,10 @@ class Panels:
             proposal = _constrained(w, d, options, left, pools)
             if proposal:
                 return proposal
+            # Split the 2,048 states between both sweep directions. Swap the grid axes
+            # for the search only, keeping each physical part in its original orientation.
+            transposed = sorted((area, v, u, angle, part) for area, u, v, angle, part in options)
+            proposal = _constrained(d, w, transposed, left, pools)
+            if proposal:
+                return [(z, x, v, u, angle, part) for x, z, u, v, angle, part in proposal]
         raise ValueError(f"No panel layout found for {w} x {d} in color {color} within remaining quantities.")

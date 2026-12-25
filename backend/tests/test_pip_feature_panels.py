@@ -40,28 +40,32 @@ def test_rotate_tiles_to_avoid_an_unfillable_strip(layout):
     assert all(row[-1] == "3069b.dat" for row in rows)
 
 
+def measure(model, parts, w, d):
+    sizes = {str(p) + ".dat": dims for dims, p in parts.items()}
+    used = Counter()
+    perimeter = 0
+    for row in model.groups["main.ldr"]:
+        fields = row.split()
+        u, v = sizes[fields[-1]]
+        if float(fields[5]) == 0:
+            u, v = v, u
+        left = float(fields[2]) / 20 - u / 2
+        front = float(fields[4]) / 20 - v / 2
+        used.update((x + left, z + front) for x in range(u) for z in range(v))
+        perimeter += u + v
+    assert used == Counter((x, z) for x in range(w) for z in range(d))
+    return len(model.groups["main.ldr"]), perimeter - w - d
+
+
 @pytest.mark.parametrize("parts,w,d", [(grid.P, 11, 13), (grid.B, 13, 9), (grid.T, 10, 12)])
 def test_no_missing_cells_or_growth_in_count_or_joint_length(layout, parts, w, d):
-    def measure(old):
+    def measured_fill(old):
         model, *helpers = layout(parts.values(), old=old)
         helpers[[grid.P, grid.B, grid.T].index(parts)](0, 0, w, d, 0, 0)
-        sizes = {str(p) + ".dat": dims for dims, p in parts.items()}
-        used = Counter()
-        perimeter = 0
-        for row in model.groups["main.ldr"]:
-            fields = row.split()
-            u, v = sizes[fields[-1]]
-            if float(fields[5]) == 0:
-                u, v = v, u
-            left = float(fields[2]) / 20 - u / 2
-            front = float(fields[4]) / 20 - v / 2
-            used.update((x + left, z + front) for x in range(u) for z in range(v))
-            perimeter += u + v
-        assert used == Counter((x, z) for x in range(w) for z in range(d))
-        return len(model.groups["main.ldr"]), perimeter - w - d
+        return measure(model, parts, w, d)
 
-    count, seams = measure(True)
-    new_count, new_seams = measure(False)
+    count, seams = measured_fill(True)
+    new_count, new_seams = measured_fill(False)
     assert new_count <= count and new_seams <= seams
 
 
@@ -87,6 +91,18 @@ def test_finite_stock_search_leaves_room_for_long_plates(layout):
     model, plate, *_ = layout(stock, quantities=quantities)
     plate(0, 0, 6, 9, 0, 0)
     assert Counter(line.split()[-1][:-4] for line in model.groups["main.ldr"]) == stock
+
+
+def test_second_search_axis_preserves_plate_rotation_and_exact_coverage(layout):
+    # Sweeping only the short axis exhausts the state budget for this mixed collection.
+    stock = {3028: 1, 2445: 1, 60479: 1, 3020: 1, 3024: 4, "3023b": 3, 3623: 2, 3022: 1, 3460: 1, 3027: 1}
+    quantities = "".join(f"{pid},0,{n},{pid}\n" for pid, n in stock.items())
+    model, plate, *_ = layout(stock, quantities=quantities)
+    plate(0, 0, 16, 15, 0, 0)
+    assert Counter(row.split()[-1] for row in model.groups["main.ldr"]) == {
+        f"{pid}.dat": count for pid, count in stock.items()
+    }
+    measure(model, grid.P, 16, 15)
 
 
 def test_limited_stock_can_be_completed_with_unlimited_shapes(layout):
