@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-25
 - **Agent** Pip Premium (`pip-agent`, `claude-opus-5-6-premium`)
-- **Pull request** Pending
+- **Pull request** [#640](https://github.com/for-real-labs/brickbuilder-ai/pull/640)
 
 ## What changed
 
@@ -22,6 +22,19 @@ Pip Standard, user photos, explicit inventory and piece limits, private librarie
 ## Results
 
 The unchanged prompt “A blue sports car, 8 studs wide” retrieved McLaren Elva 76902, Ford Mustang Dark Horse 76920 and Bugatti Vision GT 77253. The corresponding related files were the McLaren Senna 75892, Ford Mustang Hoonicorn 77262 and Bugatti Chiron 75878. All three live downloads matched the reviewed placements. Planning received 762 placements across 28 sections. A separate White House lookup found an exact file for 21006 with 556 placements and 11 sections.
+
+Four independent local Opus 5.6 builds used the same prompt, a $4 limit and no saved builders. Costs cover all model calls in each run.
+
+| Configuration | Calls | Time | Cost | Pieces | Width in studs |
+|---|---:|---:|---:|---:|---:|
+| Existing Medium | 20 | 10m 00s | $2.07 | 198 | 8 |
+| Existing High | 21 | 11m 33s | $2.41 | 203 | 8 |
+| High with catalog photos and inventory samples | 20 | 13m 19s | $2.71 | 239 | 9 |
+| High with catalog and complete LDraw placements | 16 | 12m 27s | $3.47 | 226 | 8 |
+
+The last run included the three related MPDs in the planner input, which grew from 5,066 to 41,339 tokens. The plan cited the Mustang's axle spacing, Chiron wheel arches and Senna curves. The final low fastback had a raised wing, side intakes and fixed doors. It passed review with 15 independently checked systems, one connected assembly, 300 detected joins, zero detected collisions and 140 assembly steps. The catalog-only experiment passed visual review even though the full width including mirrors exceeded the request. Each setting was sampled once.
+
+The local Premium, examples and web suites passed 284 tests. The live trials used local code during development. Follow-up edits improved credits, error messages and handling of duplicate matches.
 
 ## Not verified
 
