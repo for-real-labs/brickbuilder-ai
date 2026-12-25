@@ -136,3 +136,45 @@ def panel(m, supports, color, rows=2, pattern=None):
     for z in (-10, 10):
         plate.add("2412b" if pattern else "3069b", color, 0, -8, z)
     return m.snap(plate.name, 16, left, stud=i, foot=base, brace=(right, base, j, 1))
+
+
+def contour(m, x, z, h, runs, color, top=None):
+    """Laminate an irregular footprint across the grain. Each row is (depth, offset, width).
+
+    Rows progress along Z. Adjacent runs may taper, widen or drift sideways.
+    Use the exact same footprint for both courses so no plate is left floating.
+    """
+    p = grid(m)[0]
+    rows, cols = {}, {}
+    front = 0
+    for depth, offset, width in runs:
+        if (
+            any(type(v) is not int for v in (depth, offset, width))
+            or min(width, depth) < 1
+            or max(width, front + depth) > 128
+        ):
+            raise ValueError("Use integer runs within 128 studs, with positive depth and width.")
+        for row in range(front, front + depth):
+            rows[row] = range(offset, offset + width)
+            for col in rows[row]:
+                cols.setdefault(col, []).append(row)
+        front += depth
+    if not rows:
+        raise ValueError("Use at least one profile run.")
+
+    def strips(lines):
+        for line, cells in lines.items():
+            start = last = cells[0]
+            for cell in cells[1:]:
+                # Stagger seams in long runs. Stop at each gap on a concave edge.
+                limit = 6 if line % 2 and start == cells[0] and cells[-1] - start >= 12 else 12
+                if cell != last + 1 or cell - start == limit:
+                    yield line, start, last - start + 1
+                    start = cell
+                last = cell
+            yield line, start, last - start + 1
+
+    for row, start, width in strips(rows):
+        p(x + start, z + row, width, 1, h, color)
+    for col, start, depth in strips(cols):
+        p(x + col, z + start, 1, depth, h + 1, color if top is None else top)

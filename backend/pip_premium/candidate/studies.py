@@ -12,6 +12,7 @@ from ..geometry import boxes, expand, sections
 from ..render import render
 from ..tools import encode_image
 from .shapes import SHAPES
+from .stock import suggestions
 
 
 def open_ports(studio, parts):
@@ -74,7 +75,7 @@ class Studies:
             if pid in self.stock:
                 alternatives.append((pid, self.stock[pid][:3]))
             else:
-                matches = s.search_parts_semantic(s.lib.titles[pid + ".dat"], limit=2)
+                matches = suggestions(s, s.lib.titles[pid + ".dat"], limit=2)
                 alternatives.append((pid, list(matches)))
             if len(alternatives) >= 2:
                 break
@@ -130,7 +131,7 @@ class Studies:
         """Test plausible X/Z/H envelopes against actual stocked part bounds."""
         candidates = []
         for feature in self.features:
-            names = self.studio.search_parts_semantic(feature["parts"], limit=5)
+            names = suggestions(self.studio, feature["parts"], limit=5)
             for name in names:
                 pid = name[:-4]
                 try:

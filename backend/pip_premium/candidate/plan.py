@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import Field, model_validator
 
 from ..focus_plan import Data, Module, Reference, design, text
+from .stock import suggestions
 from .studies import Studies
 
 
@@ -90,7 +91,7 @@ def prepare(session, studio, prompt, guidance):
     stock = json.loads(studio.ws.read("refs/stock.json"))
     query = " ".join(b["text"] for b in content if b["type"] == "text")[:600]
     measured = []
-    for name, title in studio.search_parts_semantic(query, limit=8).items():
+    for name, title in suggestions(studio, query, limit=8).items():
         lo, hi = studio.lib.bounds(name)
         w, h, d = (hi - lo) / [20, 8, 20]
         measured.append((name[:-4], title[:48], round(float(w), 2), round(float(d), 2), round(float(h), 2)))

@@ -469,3 +469,66 @@ def test_local_seam_repair_adds_only_stocked_plates_and_preserves_every_existing
     assert trial.parts[-1].name == "3023b.dat"
     with pytest.raises(ValueError, match="disconnected"):
         build.proposals(real_studio, [], layout, code.replace("b(1,", "b(2,"))
+
+
+def test_contour_preserves_tapered_edges_and_open_notches(real_studio):
+    code = """def build(m):
+    contour(m,0,0,0,[(2,1,4),(2,0,6),(2,2,4),(3,0,6),(5,1,4)],0,71)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    task = assembly.check_task(real_studio, [], groups, "Bent profile")
+    assembly.final(real_studio, [task])
+    # A longitudinal top plate must never cross the open notch on the left.
+    for piece in task.parts:
+        lo, hi = real_studio.lib.bounds(piece.name)
+        extent = abs(piece.rotation) @ (hi - lo) / 2
+        if piece.xyz[0] < 40:
+            assert piece.xyz[2] + extent[2] <= 80.01 or piece.xyz[2] - extent[2] >= 119.99
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+def test_dynamic_grid_uses_only_measured_socket_planes(real_studio, yaw):
+    from pip_premium.candidate import stock
+
+    assert stock.footprint(real_studio, "3828.dat") is None
+    assert "3828.dat" not in stock.suggestions(real_studio, "Car Steering Wheel", 8)
+    assert stock.footprint(real_studio, "16091.dat") == (3, 3, 1, 1.5, 1.5)
+    layout = plan.Plan(
+        rules="mount",
+        modules=[
+            {"name": "column", "brief": "steering wheel", "checks": ["tilted"], "box": (0, 0, 3, 3, 0, 8)}
+        ],
+    )
+    code = f"""def build(m):
+    p,b,t,q=grid(m)
+    b(1,1,1,1,0,0)
+    q(16091,0,0,3,0,{yaw})
+"""
+    trial = build.proposals(real_studio, [], layout, code)[0]
+    assert trial.parts[-1].name == "16091.dat"
+    assert trial.parts[-1].xyz.tolist() == [30, -32, 30]
+    with pytest.raises(ValueError):
+        build.proposals(real_studio, [], layout, code.replace("16091", "3828"))
+
+
+def test_truncated_script_can_resume_in_the_middle_of_a_part_id(tmp_path, monkeypatch):
+    session = Meter(None, tmp_path)
+    prefix = "def build(m):\n    p,b,t,q=grid(m)\n" + "    # placement\n" * 35
+    observed = []
+
+    def send_reply(session, req, *args):
+        observed.append((session.bucket, req["messages"][0]["content"]))
+        if len(observed) == 1:
+            return SimpleNamespace(
+                stop_reason="max_tokens", content=[SimpleNamespace(type="text", text=prefix + "    q(160")]
+            )
+        return SimpleNamespace(
+            stop_reason="end_turn", content=[SimpleNamespace(type="text", text="    q(16091,0,0,0,0)")]
+        )
+
+    monkeypatch.setattr(build, "send", send_reply)
+    context = ([text("customer"), text("current task")], [text("reference")])
+    assert build.script(session, context, "", 0) == prefix + "    q(16091,0,0,0,0)"
+    assert observed[0][0] == "build" and observed[1][0] == "repair"
+    assert observed[1][1][0] == text("current task")
+    assert text("reference") not in observed[1][1]
