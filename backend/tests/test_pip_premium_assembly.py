@@ -733,3 +733,119 @@ def test_one_by_one_repairs_before_advancing_and_keeps_the_verified_steps(studio
     else:
         assert studio.published is studio.instructions is None
         assert not (tmp_path / "model.ldr").exists()
+
+
+def test_serialized_replay_proves_order_direction_and_poses(studio):
+    from pip_premium.assembly.replay import verify
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8, 0), ("tile", 0, -16, 0))
+    for p in parts:
+        assert p.color == 4
+    first, second, third = map(row, parts)
+    guide = f"{first}\n0 STEP\n{second}\n0 STEP\n{third}\n0 STEP\n"
+    result = verify(studio, parts, guide)
+    assert result == {"steps": 3, "parts": 3, "mounts": 0, "lots": 2, "tight_access": []}
+    with pytest.raises(ValueError, match="approach"):
+        verify(studio, parts, guide.replace(second, "0 !BRICKBUILDER APPROACH 1 0 0\n" + second))
+    with pytest.raises(ValueError, match="joint"):
+        verify(studio, parts, f"{first}\n0 STEP\n{third}\n0 STEP\n{second}\n0 STEP\n")
+    with pytest.raises(ValueError, match="poses"):
+        verify(studio, parts, guide.replace("1 4 ", "1 0 ", 1))
+    with pytest.raises(ValueError, match="poses"):
+        verify(studio, parts, guide.replace(third, third.replace("1 0 0 0 1 0 0 0 1", "-1 0 0 0 1 0 0 0 -1")))
+    with pytest.raises(ValueError, match="STEP"):
+        verify(studio, parts, guide[:-7])
+    with pytest.raises(ValueError, match="joint|dependent"):
+        verify(studio, parts, guide.replace(second + "\n0 STEP", second))
+
+
+def test_replay_recurses_with_rotated_parent_and_rejects_unreferenced_steps(studio):
+    from pip_premium.assembly.replay import verify
+
+    guide = """0 FILE premium.ldr
+0 Pip Premium
+1 4 0 0 0 1 0 0 0 1 0 0 0 1 plate.dat
+0 STEP
+1 4 0 -8 0 0 0 1 0 1 0 -1 0 0 cap.ldr
+0 !BRICKBUILDER APPROACH 0 -1 0
+0 STEP
+0 FILE cap.ldr
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 plate.dat
+0 STEP
+1 16 0 -8 0 1 0 0 0 1 0 0 0 1 tile.dat
+0 STEP
+0 NOFILE
+"""
+    parts = expand(sections(guide))
+    assert verify(studio, parts, guide)["mounts"] == 1
+    assert verify(studio, parts, guide)["steps"] == 4
+    from pip_premium.assembly.replay import step_member
+    assert step_member(guide, 3).name == "tile.dat"
+    with pytest.raises(ValueError, match="Unknown"):
+        step_member(guide, 5)
+    with pytest.raises(ValueError, match="Unreachable"):
+        verify(studio, parts, guide + "0 FILE extra.ldr\n" + row(parts[0]) + "\n0 STEP\n")
+    with pytest.raises(ValueError, match="duplicate"):
+        verify(studio, parts, guide.replace("0 STEP", "0 !BRICKBUILDER APPROACH 1 0 0\n0 STEP"))
+    studio.validate_parts = lambda ps: (_ for _ in ()).throw(ValueError("depleted"))
+    with pytest.raises(ValueError, match="depleted"):
+        verify(studio, parts, guide)
+
+
+def test_boundary_mount_is_checked_against_the_required_parent_and_stud(studio):
+    from pip_premium.assembly import modules
+    from pip_premium.interfaces import Design, Layout, Mount, check_instances
+
+    base = Design(name="Core", brief="base", box=(0, 0, 1, 1, 0, 1), checks=["flat"])
+    cap = base.model_copy(update={"name": "Cap", "mount": Mount(parent=1, stud=(0, 0, 1), clearance="top")})
+    plan = Layout(rules="stone", modules=[base, cap])
+    parts = model(studio, ("plate", 10, -8, 10), ("tile", 10, -16, 10))
+    fixed = [modules.check(studio, [], parts[:1])]
+    assert len(check_instances(studio, plan, 1, fixed, parts[1:])) == 2
+    cap.mount.stud = (1, 0, 1)
+    with pytest.raises(ValueError, match="planned stud"):
+        check_instances(studio, plan, 1, fixed, parts[1:])
+    assert len(fixed) == 1
+
+
+def test_replay_rejects_arrow_text_that_disagrees_with_viewer(studio):
+    from pip_premium.assembly.replay import verify
+
+    parts = model(studio, ("plate", 0, 0, 0), ("tile", 0, -8, 0))
+    guide = (row(parts[0]) + "\n0 STEP\n0 !BRICKBUILDER APPROACH 0 -1 0\n"
+             "0 !BRICKBUILDER DIRECTION Slide up from below.\n" + row(parts[1]) + "\n0 STEP\n")
+    with pytest.raises(ValueError, match="contradicts"):
+        verify(studio, parts, guide)
+    assert verify(studio, parts, guide.replace("up from below", "down from above"))["steps"] == 2
+
+
+def test_glazed_review_shows_the_interior_and_respects_occlusion(studio):
+    from pip_premium.render import render
+
+    studio.lib.colors[42] = ("Trans_Blue", (0, 0, 255))
+    parts = model(studio, ("solid", 0, 0, 0), ("solid", 0, 0, 24))
+    parts[0].color = 42
+    def preview(pieces, glazing):
+        return np.asarray(render(studio.lib, pieces, pitch=0, width=80, glazing=glazing))
+    matte = preview(parts, False)
+    clear = preview(parts, True)
+    assert clear[..., 0].min() > matte[..., 0].min()
+    assert np.array_equal(clear, preview(parts[::-1], True))
+    parts[0].xyz[2] = 48
+    assert np.array_equal(preview(parts, False), preview(parts, True))
+
+
+def test_repeated_sections_share_only_exact_relative_geometry_within_a_studio(studio):
+    from pip_premium.assembly.fit import DualResolutionBodies
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8, 0))
+    studio.profiles.pair_tests = {}
+    first = DualResolutionBodies(parts, studio.profiles)
+    assert not first.hit(0, 1)
+    second = DualResolutionBodies(parts, studio.profiles)
+    assert not second.hit(0, 1)
+    assert first._test is second._test and first._test is not second.fine._test
+    assert second._test.cache_info().hits == second.fine._test.cache_info().hits == 1
+    parts[1].xyz[1] = 0
+    assert DualResolutionBodies(parts, studio.profiles).hit(0, 1)
+    assert second._test.cache_info().misses == 2

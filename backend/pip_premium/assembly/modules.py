@@ -17,7 +17,7 @@ class Section:
     outward: tuple | None
 
 
-def _mount(profiles, parts, split):
+def _mount(profiles, parts, split, outward=None):
     links = contacts(parts, profiles)
     fixed = set(range(split))
     moving = range(split, len(parts))
@@ -26,6 +26,8 @@ def _mount(profiles, parts, split):
         raise ValueError("Add a real connector across the section boundary.")
     bodies = DualResolutionBodies(parts, profiles)
     for axis in sorted(set.intersection(*joints)):
+        if outward is not None and np.dot(axis, outward) < 0.9999:
+            continue
         if all(bodies.blocker(i, axis, fixed) is None for i in moving):
             return axis
     raise ValueError(
@@ -47,7 +49,7 @@ def _verify(result, parts, label):
         raise ValueError(f"{label}: instruction geometry mismatch.")
 
 
-def check(studio, previous, parts):
+def check(studio, previous, parts, *, outward=None):
     """Only the caller can commit this proposal. A failed repeat leaves the prefix unchanged."""
     solo = inspect(studio.profiles, parts, studio.validate_parts, dual=True)
     _verify(solo, parts, "Section alone")
@@ -57,7 +59,7 @@ def check(studio, previous, parts):
         combined = fixed + parts
         whole = inspect(studio.profiles, combined, studio.validate_parts, dual=True)
         _verify(whole, combined, "Combined model")
-        direction = _mount(studio.profiles, combined, len(fixed))
+        direction = _mount(studio.profiles, combined, len(fixed), outward)
     lo, hi = boxes(studio.lib, parts).transpose(1, 0, 2)
     x, y, z = lo.min(axis=0)
     right, bottom, back = hi.max(axis=0)
