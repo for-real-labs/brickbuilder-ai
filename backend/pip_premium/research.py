@@ -13,6 +13,8 @@ from .assembly.fit import contacts
 from .catalog import concepts
 from .geometry import expand, sections
 
+OPPOSITE = {"front": "rear", "rear": "front", "left": "right", "right": "left", "upper": "lower", "lower": "upper"}
+
 
 def _words(text):
     tokens = re.findall(r"[a-z0-9]+", text.lower())
@@ -21,7 +23,7 @@ def _words(text):
     }
 
 
-def select(shelf, features):
+def select(shelf, features, preferred=()):
     """Rank set subject and local component separately. Prefer specific section hits."""
     titles = {key: _words(title) | concepts(title) for key, title in shelf.descriptions.items()}
     rows = []
@@ -42,6 +44,8 @@ def select(shelf, features):
     for feature in features:
         subject = _words(feature["set"]) | concepts(feature["set"])
         target = _words(feature["feature"]) | concepts(feature["feature"])
+        positions = target & OPPOSITE.keys()
+        opposite = {OPPOSITE[word] for word in positions} - positions
         specific = target - {"left", "right", "mid", "mounted", "front", "rear", "side", "back", "top", "lower",
                              "upper", "bottom", "two", "outer", "inner", "low", "high", "base", "red", "black"}
         if specific:
@@ -67,6 +71,20 @@ def select(shelf, features):
                     relevance += cutoff
                 if subject and subject <= titles[key]:
                     relevance += cutoff
+                # A named section of a selected model has both subject and
+                # component evidence, even when its only description is "roof".
+                # Downrank partial name collisions without any subject evidence.
+                if named and preferred:
+                    # A rear bumper remains an option for a front bumper, but
+                    # should not inherit a boost from its parent model.
+                    if name & opposite and not name & positions:
+                        relevance -= cutoff
+                    elif key in preferred:
+                        relevance += 4 * cutoff
+                    elif named != target and not subject & context:
+                        relevance -= cutoff
+                    if name & positions:
+                        relevance += cutoff
                 ranked.append((-relevance, len(terms), key, section))
         if ranked:
             _, _, key, section = min(ranked)
@@ -130,7 +148,8 @@ def collect(studio, features):
     shelf = studio.shelf
     sources, examples = {}, {}
     deadline = monotonic() + 9
-    for n, (feature, key, section) in enumerate(select(shelf, features), 1):
+    preferred = {source["path"] for source in studio.whole_sources}
+    for n, (feature, key, section) in enumerate(select(shelf, features, preferred), 1):
         if key not in sources:
             try:
                 text = studio.load_reference(key)

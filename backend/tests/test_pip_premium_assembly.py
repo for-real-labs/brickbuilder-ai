@@ -567,6 +567,25 @@ def test_calibrated_mates_are_local_to_one_pair_and_pose(studio):
     assert not axle_fit(shaft, part("3001", (58, 0, 0), kit.ry(90)))
 
 
+def test_wheel_placement_hints_require_relevance_and_stock(studio, tmp_path):
+    from types import SimpleNamespace
+
+    from pip_premium.systems import Workshop
+
+    assert "verified_pairs" not in studio.measure_joints("plate")
+    studio.lib.titles.update({"18976.dat": "Wheel Rim", "18978a.dat": "Wheel Cover", "3749.dat": "Axle Pin"})
+    stock = {"18976": [0], "18978a": [179]}
+    wheels = studio.profiles.wheels
+    assert not wheels.templates({"plate.dat"}, stock)
+    assert not wheels.templates({"18978a.dat"}, {"18978a": [179]})
+    pair, = wheels.templates({"18978a.dat"}, stock)
+    assert pair == {"base": "18976.dat", "child": "18978a.dat", "offset": [0, 0, -17], "rotation": list(kit.I)}
+    studio.ws.references["refs/stock.json"] = json.dumps(stock)
+    task = {"feature": "Wheel rim", "parts": "18976"}
+    study = Workshop(SimpleNamespace(directory=tmp_path), studio, [task], {}).studies()[1]
+    assert study["verified_pairs"] == [pair]
+
+
 def test_verified_library_wheel_and_axle_builds_and_near_misses():
     from copy import deepcopy
 
@@ -590,6 +609,13 @@ def test_verified_library_wheel_and_axle_builds_and_near_misses():
     assert not result["realigned_copy"]
     parts = expand(sections(studio.ws.read("wheel.ldr")))
     assert [p.name for p in parts] == ["18976.dat", "18977.dat", "18978a.dat", "3749.dat"]
+    hints = studio.measure_joints("18976 18978a")["verified_pairs"]
+    assert "verified_pairs" not in json.loads(studio.ws.read("refs/joints.json"))
+    rim = parts[0]
+    for child in parts[1:]:
+        hint, = [h for h in hints if h["base"] == rim.name and h["child"] == child.name]
+        assert np.allclose(rim.xyz + rim.rotation @ hint["offset"], child.xyz)
+        assert np.allclose(rim.rotation @ np.reshape(hint["rotation"], (3, 3)), child.rotation)
     for i, delta in [(1, (0, 1, 0)), (2, (0, 0, -3)), (3, (0, 0, 3))]:
         moved = deepcopy(parts)
         moved[i].xyz += delta

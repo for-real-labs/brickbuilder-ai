@@ -8,6 +8,11 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-25 | Pip Premium | [Keep the inventory when a 3D substitute is ambiguous](2026-12-25-pip-agent-inventory-fallback.md) |
+| 2026-12-25 | Pip Premium | [Component search uses the selected models](2026-12-25-pip-agent-component-search.md) |
+| 2026-12-25 | Pip Premium | [Wheel placement hints during design](2026-12-25-pip-agent-wheel-placements.md) |
+| 2026-12-25 | Pip Premium | [Reference inventories during part selection](2026-12-25-pip-agent-reference-inventories.md) |
+| 2026-12-25 | Pip Premium | [Whole-set search and complete LDraw models before planning](2026-12-25-pip-agent-whole-set-search.md) |
 | 2026-12-25 | Pip Premium | [Independent construction systems, wheel fits and visual approval](2026-12-25-pip-agent-system-design.md) |
 | 2026-12-24 | Pip Premium | [Reusable Python assemblies and the Opus output allowance](2026-12-24-pip-agent-parametric-builders.md) |
 | 2026-12-24 | Pip Premium | [LDraw construction recipes before design](2026-12-24-pip-agent-construction-recipes.md) |

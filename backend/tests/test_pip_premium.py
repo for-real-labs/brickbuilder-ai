@@ -928,3 +928,29 @@ def test_workshop_requires_every_system_rechecked_after_edit(tmp_path, library, 
     studio.ws.write("system_1.py", "one changed")
     assert workshop.pending() == [1]
     assert calls == ["one", "bad", "two"]
+
+
+def test_whole_set_file_reaches_planning_and_design_but_not_the_vote(tmp_path, library, monkeypatch):
+    from pip_agent.examples.premium_library import SetShelf
+    from pip_premium import omr, refinement, whole_sets
+    from src.utils.parts_catalog import PartsCatalog
+
+    monkeypatch.setattr(whole_sets, "_photo", lambda *_: {"type": "image", "source": {"data": "catalog-image"}})
+    monkeypatch.setattr(omr, "fetch", lambda shelf, key, text, deadline: (text, None))
+    monkeypatch.setattr(refinement.recipes, "prepare", lambda *args, **kwargs: None)
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    monkeypatch.setattr(refinement, "_catalog", lambda *_: stock)
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new", True))
+    studio = Studio(library, {}, {}, SetShelf(None))
+    prompt = "A blue sports car, 8 studs wide"
+    refinement.run(SimpleNamespace(messages=messages), studio, prompt, tmp_path)
+    planning, design, vote = (request["messages"][0]["content"] for request in messages.requests)
+    for content in (planning, design):
+        assert content[0]["text"] == prompt
+        assert "76902-1" in str(content) and "76920-1" in str(content)
+        assert "catalog-image" in str(content)
+        for ref in studio.whole_sources:
+            assert any(block.get("text", "").endswith(studio.ws.read(ref["path"])) for block in content)
+    assert len(studio.whole_sources) == 3 and "Magnus Forsberg" in studio.instructions
+    assert vote[0]["text"] == prompt and "catalog-image" not in str(vote) and "0 FILE" not in str(vote)
+    assert studio.published[0] == MODEL

@@ -152,6 +152,20 @@ class WheelFits:
             else:
                 yield Piece(name, p.color, p.xyz, p.rotation, p.section)
 
+    def templates(self, names, stock=None):
+        """Expose the same rigid transforms used by match, expressed in the base part's frame."""
+        result = []
+        for (base, child), mate in sorted(self.mates.items()):
+            if base not in names and child not in names:
+                continue
+            if base not in self.library.titles or child not in self.library.titles:
+                continue
+            if stock is not None and (not stock.get(base[:-4]) or not stock.get(child[:-4])):
+                continue
+            result.append({"base": base, "child": child, "offset": list(map(float, mate.offset)),
+                           "rotation": list(map(float, mate.rotation))})
+        return result
+
     def match(self, a, b):
         """Return an allowed withdrawal vector of b away from a, or None."""
         if a.name not in self.names or b.name not in self.names:

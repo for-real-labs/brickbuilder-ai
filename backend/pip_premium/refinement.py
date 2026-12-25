@@ -10,7 +10,7 @@ from pathlib import Path
 from src.utils.parts_catalog import PartsCatalog
 from src.utils.supplier_catalog import catalog_path
 
-from . import agent, recipes, subject, systems
+from . import agent, recipes, subject, systems, whole_sets
 from .builder_store import STORE_ERRORS
 from .geometry import expand, sections
 
@@ -190,6 +190,7 @@ def run(
     preset = subject.sword_preset(prompt) if unrestricted else None
     session.stage = "preset" if preset else "observe"
     cards = {}
+    design_prompt = prompt
     if preset:
         cues = preset
     else:
@@ -198,7 +199,9 @@ def run(
                 cards = store.shortlist(prompt)
             except STORE_ERRORS:
                 session.event(builder_store="read failed")
-        reply = _opinion(session, subject.observation(prompt, research=True, builders=cards))
+        if unrestricted:
+            design_prompt = whole_sets.augment(session, studio, prompt)
+        reply = _opinion(session, subject.observation(design_prompt, research=True, builders=cards))
         cues = subject.read_subject(reply) if reply else {}
     if not cues or (not preset and not cues.get("features")):
         session.event(stop="missing_subject")
@@ -210,7 +213,7 @@ def run(
     choice = cues.pop("reuse", None)
     if choice and choice["id"] not in cards:
         choice = None
-    observed = subject.with_subject(prompt, cues)
+    observed = subject.with_subject(design_prompt, cues)
     plan = workshop = None
     if not frame and (choice or len(features) == 1):
         plan = recipes.prepare(session, studio, observed, features if len(features) == 1 else [],
@@ -226,4 +229,6 @@ def run(
         plan.record(session, studio, store if unrestricted else None)
     if workshop and studio.published:
         workshop.record()
+    if studio.published and studio.whole_sources:
+        studio.instructions += recipes._credits(studio, studio.whole_sources)
     return session.finish(studio)
