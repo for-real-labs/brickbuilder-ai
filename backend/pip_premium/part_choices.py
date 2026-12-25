@@ -30,8 +30,12 @@ class Identities:
             if len(geometry) != 1 or not geometry[0].startswith("1 "):
                 return part
             child = placement(geometry[0])
-            if (child.color == 16 and not child.xyz.any() and np.array_equal(child.rotation, np.eye(3))
-                    and child.name in self.library.titles):
+            if (
+                child.color == 16
+                and not child.xyz.any()
+                and np.array_equal(child.rotation, np.eye(3))
+                and child.name in self.library.titles
+            ):
                 return child.name.removesuffix(".dat")
         except (OSError, KeyError, ValueError):
             pass

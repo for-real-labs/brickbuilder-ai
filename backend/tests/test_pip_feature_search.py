@@ -1,4 +1,5 @@
 """Local section evidence. The search must never consult private builds or label files."""
+
 import json
 from types import SimpleNamespace
 
@@ -17,8 +18,11 @@ from pip_premium.tools import Studio
 def test_analogy_beats_title_and_does_not_force_a_match():
     shelf = SimpleNamespace(
         descriptions={"a": "New robot dinosaur", "b": "Cargo plane", "c": "Raven perched on a tree"},
-        assemblies={"a#eye.ldr": "Robot with a large eye", "b#wing.ldr": "Wing with large jet engine",
-                    "c#wing.ldr": "Bird wing with tapered layered feathers on hinge and wedge plates"},
+        assemblies={
+            "a#eye.ldr": "Robot with a large eye",
+            "b#wing.ldr": "Wing with large jet engine",
+            "c#wing.ldr": "Bird wing with tapered layered feathers on hinge and wedge plates",
+        },
     )
     index = Index(shelf)
     query = Query("feather wing", "robin bird", "tapered feather hinge")
@@ -38,12 +42,15 @@ def test_packaged_candidates_are_private_until_selected():
     assert shelf.load(key) == data and len(events) == 1
 
 
-@pytest.mark.parametrize("row", [
-    "1 16 1 0 0 1 0 0 0 1 0 0 0 1 3.dat",
-    "1 16 0 0 0 -1 0 0 0 1 0 0 0 1 3.dat",
-    "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3.dat",
-    "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3.dat\n2 24 0 0 0 1 1 1",
-])
+@pytest.mark.parametrize(
+    "row",
+    [
+        "1 16 1 0 0 1 0 0 0 1 0 0 0 1 3.dat",
+        "1 16 0 0 0 -1 0 0 0 1 0 0 0 1 3.dat",
+        "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3.dat",
+        "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3.dat\n2 24 0 0 0 1 1 1",
+    ],
+)
 def test_only_trusted_identity_redirects_are_bidirectional(tmp_path, row):
     titles = {"1.dat": "~Moved to 3", "2.dat": "=Plate", "3.dat": "Plate"}
     lib = SimpleNamespace(titles=titles, files={name: tmp_path / name for name in titles})
@@ -69,3 +76,123 @@ def test_full_archive_connected_local_excerpt_and_same_color_alias():
     assert len(sample["rows"]) <= 6 and sample["rows"][0][4]
     assert len(json.dumps(sample)) < 3000
     assert search.ids.canonical("4073") == "6141"
+
+
+def test_part_index_finds_actual_nested_hardware_without_reading_comments():
+    from pip_premium.section_parts import index_model, related
+
+    row = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 "
+    text = "\n".join(
+        [
+            "0 FILE box.ldr",
+            "0 // Decorative flowers",
+            row + "brace.ldr",
+            row + "brace.ldr",
+            "0 FILE brace.ldr",
+            row + "clip.dat",
+            row.replace("1 16", "1 47") + "plate.dat",
+        ]
+    )
+
+    def terms(name):
+        return {name.split(".")[0]}
+
+    (assembly,) = list(index_model(text, terms, {"47"}))
+    assert assembly[0:2] == ("box.ldr", 4)
+    assert assembly[2] == {"clip": 2, "plate": 2, "transparent": 2}
+    index = {"clip": {"A": (16, 4), "B": (10, 5)}, "transparent": {"A": (16, 2)}}
+    assert list(related(index, {"clip", "transparent"})) == ["A"]
+
+
+def test_spanning_members_and_glazed_rooms_are_distinct_from_solid_blocks():
+    from pip_premium.openings import score
+
+    lo = np.array([[0, 30, 0], [120, 30, 0], [0, 0, 0]])
+    hi = np.array([[20, 136, 20], [140, 136, 20], [140, 30, 20]])
+    assert score({"portal"}, [], None, lo, hi) > 0
+    assert score({"arch", "mudguard"}, [], None, lo, hi) == 0
+    hi[0, 0] = 120
+    assert score({"gantry"}, [], None, lo, hi) < 0
+    lib = SimpleNamespace(colors={44: ("Trans_Blue", ())})
+    parts = [SimpleNamespace(color=code) for code in (0, 44, 0)]
+    low = np.array([[0, 0, 0], [0, 10, 0], [0, 60, 0]])
+    high = np.array([[60, 10, 60], [60, 60, 60], [60, 70, 60]])
+    assert score({"skylight"}, parts, lib, low, high) > score({"skylight"}, parts[:2], lib, low[:2], high[:2])
+
+
+def test_parent_mate_uses_the_section_frame_and_measured_joints(monkeypatch):
+    import pip_premium.feature_search as module
+
+    name = "body.ldr"
+    child = "insert.ldr"
+    mat = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    part = Piece("3005.dat", 4, np.zeros(3), np.eye(3))
+    root = Piece(child, 16, np.array([20, 8, 20]), mat)
+    support = Piece("3004.dat", 1, np.array([20, 32, 20]), mat)
+    hit = SimpleNamespace(section=child, key="one", parts=[part], bounds=[[-10, 0, -10], [10, 24, 10]])
+    search = module.Search.__new__(module.Search)
+    search._groups = lambda _: {name: [root, support], child: [part]}
+    search.studio = SimpleNamespace(
+        profiles=SimpleNamespace(wheels=SimpleNamespace(resolve=lambda p: p)),
+        lib=SimpleNamespace(titles={"3004.dat": "Brick"}),
+    )
+    search.ids = SimpleNamespace(resolve=lambda p: p)
+
+    def joints(peers, profiles, sites):
+        assert np.allclose(peers[1].xyz, [0, 24, 0]) and np.allclose(peers[1].rotation, np.eye(3))
+        sites[0, 1] = {(0, 24, 0)}
+        return [{1: {(0, -1, 0)}}, {0: {(0, 1, 0)}}]
+
+    monkeypatch.setattr(module, "contacts", joints)
+    section, mates = search.parent_joints(hit)
+    assert section == name and mates[0][0] == 0 and mates[0][3] == [(0, 24, 0)]
+    root.rotation = np.diag([-1, 1, 1])
+    assert search.parent_joints(hit) == ("", [])
+
+
+def test_planner_sees_three_options_but_only_chosen_sections_reach_the_builder(monkeypatch):
+    from unittest.mock import Mock
+
+    from PIL import Image
+
+    search = Mock(stock={})
+    studio = Mock()
+    studio.shelf.descriptions = {str(i): f"{i} model" for i in range(5)}
+    studio.ws.read.return_value = "0 Author: Reference artist"
+    hits = [
+        SimpleNamespace(
+            key=str(i),
+            section=f"piece{i}.ldr",
+            parts=[i],
+            bounds=[[0, 0, 0], [80, 8, 20]],
+            description=f"shape {i}",
+            gaps={},
+            summary=dict,
+        )
+        for i in range(5)
+    ]
+    search.find.return_value = hits
+    search.rejected = {}
+    monkeypatch.setattr(evidence, "Search", lambda _: search)
+
+    def render(lib, parts, **kwargs):
+        if not parts[0]:
+            raise ValueError("unrenderable mesh")
+        return Image.new("RGB", (320, 240))
+
+    monkeypatch.setattr(evidence, "render", render)
+    monkeypatch.setattr(
+        evidence, "excerpt", lambda studio, hit, *args: {"observed_mates": [], "source": hit.section}
+    )
+    session = Mock()
+    question = Mock()
+    question.model_dump.return_value = {"feature": "scalloped edges"}
+    index, options, previews = evidence.shortlist(session, studio, [question])
+    assert len(previews) == 2 and len(options) == 3
+    assert "#3 shape 3" in previews[0]["text"] and "shape 4" not in previews[0]["text"]
+    studio.load_reference.assert_not_called()
+    plan = SimpleNamespace(modules=[SimpleNamespace(studies=[3, 16]), SimpleNamespace(studies=[3])])
+    examples, credits = evidence.select(session, studio, index, options, plan)
+    studio.load_reference.assert_called_once_with("3")
+    assert list(examples) == [3] and examples[3][0]["source"] == "piece3.ldr"
+    assert "piece3.ldr" in credits and "piece1.ldr" not in credits and "Reference artist" in credits

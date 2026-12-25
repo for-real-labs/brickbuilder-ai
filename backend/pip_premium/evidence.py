@@ -4,6 +4,7 @@ import json
 from dataclasses import asdict
 
 import numpy as np
+from PIL import Image
 
 from pip_agent.examples.premium_library import SOURCE
 
@@ -15,15 +16,23 @@ from .render import render
 from .tools import encode_image
 
 
-def excerpt(studio, hit, query, stock):
+def excerpt(studio, hit, query, stock, interface=("", ())):
     """Anchor on a useful part and show a connected neighborhood in one frame."""
     terms = words(query.feature + " " + query.technique)
     parts = hit.parts
+    parent, boundary = interface
+    attached = {i for i, *_ in boundary}
 
     def priority(i):
         piece = parts[i]
-        return (bool(hit.joins[i]), piece.color in stock.get(piece.name[:-4], ()),
-                len(terms & words(studio.lib.titles[piece.name])), len(hit.joins[i]), -i)
+        return (
+            bool(hit.joins[i]),
+            piece.color in stock.get(piece.name[:-4], ()),
+            len(terms & words(studio.lib.titles[piece.name])),
+            i in attached,
+            len(hit.joins[i]),
+            -i,
+        )
 
     anchor = max(range(len(parts)), key=priority)
     order = [anchor]
@@ -36,6 +45,23 @@ def excerpt(studio, hit, query, stock):
     used = {}
     contacts(parts, studio.profiles, used)
     engaged = set().union(*used.values())
+    mounts = []
+    for i, other, axis, points in boundary:
+        if i not in ids:
+            continue
+        engaged.update(points)
+        if len(mounts) < 2:
+            mounts.append(
+                {
+                    "row": ids[i],
+                    "mate": other.name,
+                    "color": other.color,
+                    "offset": (other.xyz - origin).round(4).tolist(),
+                    "rotation": other.rotation.round(5).ravel().tolist(),
+                    "outward": axis,
+                    "stud_sites": [(point - origin).round(4).tolist() for point in points[:2]],
+                }
+            )
     rows, sites = [], []
     for i, n in ids.items():
         part = parts[i]
@@ -44,63 +70,141 @@ def excerpt(studio, hit, query, stock):
         rotation = "I" if np.array_equal(part.rotation, np.eye(3)) else part.rotation.round(6).ravel().tolist()
         colors = stock.get(pid, [])
         eligible = [part.color] if part.color in colors else colors[:4]
-        rows.append([pid, part.color, offset.round(4).tolist(), rotation,
-                     sorted(ids[j] for j in hit.joins[i] if j in ids), eligible])
+        rows.append(
+            [
+                pid,
+                part.color,
+                offset.round(4).tolist(),
+                rotation,
+                sorted(ids[j] for j in hit.joins[i] if j in ids),
+                eligible,
+            ]
+        )
         for port in studio.profiles.get(part.name).ports:
             if port.kind not in ("stud", "socket") or len(sites) >= 4:
                 continue
             world = part.xyz + part.rotation @ port.point
             if key(world) not in engaged:
-                sites.append([n, port.kind, (world - origin).round(4).tolist(),
-                              (part.rotation @ port.axis).round(4).tolist()])
+                sites.append(
+                    [
+                        n,
+                        port.kind,
+                        (world - origin).round(4).tolist(),
+                        (part.rotation @ port.axis).round(4).tolist(),
+                    ]
+                )
     return {
-        "source": hit.section, "description": hit.description,
+        "source": hit.section,
+        "description": hit.description,
+        "identity_redirects": hit.aliases,
         "size_ldu": (np.array(hit.bounds)[1] - hit.bounds[0]).round(3).tolist(),
-        "approximate_source_pose": hit.rounded, "stock_gaps": sum(hit.gaps.values()),
-        "rows": rows, "possible_sites": sites,
+        "approximate_source_pose": hit.rounded,
+        "stock_gaps": sum(hit.gaps.values()),
+        "rows": rows,
+        "possible_sites": sites,
+        "parent": parent,
+        "observed_mates": mounts,
     }
 
 
-def collect(session, studio, questions):
+def shortlist(session, studio, questions):
+    """Let the already-budgeted planner pick techniques visually, without another model turn."""
     if not studio.shelf:
-        return {}, ""
+        return None, {}, []
     search = Search(studio)
-    selected = []
+    choices, previews = {}, []
     used = set()
-    examples = {}
     for n, question in enumerate(questions, 1):
         query = Query(**question.model_dump())
         hits = search.find(query)
-        winner = next((h for h in hits if (h.key, h.section) not in used), None)
-        session.event(feature=n, query=asdict(query), ranked=[h.summary() for h in hits],
-                      omitted=dict(search.rejected), selected=winner.section if winner else None)
-        if winner is None:
+        labels, images = [], []
+        for hit in hits:
+            if (hit.key, hit.section) in used:
+                continue
+            try:
+                preview = render(studio.lib, hit.parts, yaw=30, pitch=25, width=320, showcase=True, glazing=True)
+            except (OSError, ValueError, KeyError):
+                continue
+            number = len(choices) + 1
+            choices[number] = (hit, query, encode_image(preview))
+            used.add((hit.key, hit.section))
+            size = np.subtract(*hit.bounds[::-1]).round().astype(int).tolist()
+            labels.append(f"#{number} {hit.description[:85]} {size} LDU, {sum(hit.gaps.values())} stock gaps")
+            preview.thumbnail((174, 146))
+            images.append(preview)
+            if len(images) == 3:
+                break
+        session.event(
+            feature=n,
+            query=asdict(query),
+            ranked=[h.summary() for h in hits],
+            omitted=dict(search.rejected),
+            shown=labels,
+        )
+        if images:
+            board = Image.new("RGB", (180 * len(images), 150), "white")
+            for i, image in enumerate(images):
+                board.paste(image, (i * 180 + (180 - image.width) // 2, (150 - image.height) // 2))
+            previews.extend(
+                [text(f"{query.feature} options left to right: " + " | ".join(labels)), encode_image(board)]
+            )
+    return search, choices, previews
+
+
+def select(session, studio, search, choices, plan):
+    """Load, measure and attribute only requested studies, once per distinct selection."""
+    selected, examples = [], {}
+    for n in sorted({number for module in plan.modules for number in module.studies}):
+        if n not in choices:
+            session.event(study=n, unavailable=True)
             continue
+        winner, query, preview = choices[n]
         try:
+            record = excerpt(studio, winner, query, search.stock, search.parent_joints(winner))
             studio.load_reference(winner.key)
-            preview = encode_image(render(studio.lib, winner.parts, yaw=30, pitch=25, width=320, showcase=True))
-            record = excerpt(studio, winner, query, search.stock)
         except (OSError, ValueError, KeyError):
-            session.event(feature=n, unavailable=True)
+            session.event(study=n, unavailable=True)
             continue
-        selected.append({"path": winner.key, "section": winner.section, "source": SOURCE,
-                         "set": studio.shelf.descriptions[winner.key].split()[0]})
-        used.add((winner.key, winner.section))
+        session.event(study=n, archive_key=winner.key, selected=winner.section, mates=len(record["observed_mates"]))
+        selected.append(
+            {
+                "path": winner.key,
+                "section": winner.section,
+                "source": SOURCE,
+                "set": studio.shelf.descriptions[winner.key].split()[0],
+            }
+        )
         examples[n] = (record, preview)
     credits = recipes._credits(studio, selected)
     if selected:
-        credits += "0 // Section descriptions by Carlos Antelo, adapted from ldraw-nova, CC BY-SA 4.0 " + SOURCE + "\r\n"
+        credits += (
+            "0 // Section descriptions by Carlos Antelo, adapted from ldraw-nova, CC BY-SA 4.0 " + SOURCE + "\r\n"
+        )
     return examples, credits
 
 
-def for_builder(examples, numbers):
+def for_builder(examples, numbers, stock=None):
     blocks = []
     for n in numbers:
         if n not in examples:
             continue
         record, preview = examples[n]
-        blocks.extend([text("Construction study only. Re-engineer and validate. Rows: id, original color (16 "
-                            "inherits), relative XYZ LDU, rotation, neighbor indices, available colors. "
-                            "Possible sites: row, kind, relative XYZ, normal. Check all clearances. "
-                            + json.dumps(record, separators=(",", ":"))), preview])
+        if stock is not None:
+            rows = []
+            for pid, color, *details, _ in record["rows"]:
+                colors = stock.get(pid, [])
+                rows.append([pid, color, *details, [color] if color in colors else colors[:4]])
+            record = {**record, "rows": rows}
+            record.pop("stock_gaps", None)
+        blocks.extend(
+            [
+                text(
+                    "Construction study only. Re-engineer and validate. Rows: id, original color (16 "
+                    "inherits), relative XYZ LDU, rotation, neighbor indices, available colors. "
+                    "Possible sites: row, kind, relative XYZ, normal. Check all clearances. "
+                    + json.dumps(record, separators=(",", ":"))
+                ),
+                preview,
+            ]
+        )
     return blocks
