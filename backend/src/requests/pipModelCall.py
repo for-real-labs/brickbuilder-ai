@@ -23,6 +23,7 @@ class PipModelCallRequest(LlmToBricksRequest):
     building_agent: str = PIP_AGENT
     agent_model: str | None = Field(default=None, max_length=64)
     use_examples: bool = False
+    premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies"] | None = None
     use_larger_parts: bool = Field(default=False, strict=True)
     auth_mode: Literal["api_key"] = "api_key"
     parts_inventory: PartsInventory | None = None
@@ -41,6 +42,8 @@ class PipModelCallRequest(LlmToBricksRequest):
                 raise ValueError("Choose one model for Pip")
             self.agent_model = self.model
         variant = PIP_CONFIGS[self.building_agent].using(self.agent_model)
+        if self.premium_version and (not variant.premium or self.generation_id):
+            raise ValueError("Choose a version for new Pip Premium builds only.")
         if self.use_larger_parts and (not variant.premium or self.generation_id):
             raise ValueError("Use larger parts is available for new Pip Premium builds only.")
         return self

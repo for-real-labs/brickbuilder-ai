@@ -1,8 +1,16 @@
 # Pip Premium design engine
 
-Pip Premium uses Claude Opus 5.6 for every model call. All new web builds and local CLI builds require explicit visual approval. Planning, design, repair and review use high reasoning effort. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The design workspace is temporary. A private recipe directory can retain verified builder functions separately.
+Pip Premium uses Claude Opus 5.6 for every model call. All new web builds and local CLI builds require explicit visual approval. In the default version, planning, design, repair and review use high reasoning effort. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The design workspace is temporary. A private recipe directory can retain verified builder functions separately.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The CLI can use that catalog with `--refine --omr`, or a personal library with `--refine --library DIRECTORY`.
+
+## One-by-one subassemblies
+
+For a new Premium build, select **Generation settings → Premium → Pip Premium version → One-by-one subassemblies**. The API uses the existing `claude-opus-5-6-premium` agent model with `premium_version` set to `pip-one-by-one-subassemblies`. Omitting the field or choosing `pip-premium` keeps the default workflow. Both use the same access and credit rules.
+
+[The section builder](subassemblies.py) shares a $1.50 model usage ceiling across planning, construction, retries and reviews. Opus studies the request and uploaded photos, chooses a relevant set from the packaged archive when available, then plans from renders and part counts. High effort is used for planning and visual review. Each Python builder runs at medium effort in a new context with the plan, the relevant reference detail and the measured bounds and render of the accepted sections.
+
+Each section passes independent and cumulative assembly checks, an intact insertion check and visual review before acceptance. Identical translated copies retain their original geometry and get separate physical checks. Instructions preserve the verified section sequence. A missing approval, an exhausted budget or repeated unsuccessful repairs stops publication. The existing draft download can include the last checked sections. No builder scripts enter the web export.
 
 ## Run locally
 

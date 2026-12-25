@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .fit import TOL, Bodies, DualResolutionBodies, contacts, support_warning
-from .order import blocked_pairs, components, dismantle
+from .order import Move, blocked_pairs, components, dismantle
 from .profiles import Profiles
 
 
@@ -17,6 +17,7 @@ class Result:
     report: dict
     instructions: str = ""
     repairs: dict | None = None
+    moves: tuple[Move, ...] = ()
 
 
 def row(piece):
@@ -201,7 +202,7 @@ def inspect(profiles: Profiles, parts, validate=None, *, dual=False):
             if warning:
                 report["display_warning"] = warning
             count, text = _directions(parts, moves, links, bodies)
-            return Result({"steps": count, **report}, text)
+            return Result({"steps": count, **report}, text, moves=tuple(moves))
 
     def label(i):
         p = parts[i]

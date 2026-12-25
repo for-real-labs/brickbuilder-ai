@@ -639,3 +639,97 @@ def test_verified_library_wheel_and_axle_builds_and_near_misses():
     axle[5].rotation = np.array(kit.rx(45)).reshape(3, 3)
     assert 7 not in contacts(axle, studio.profiles)[5]
     assert not inspect(studio.profiles, axle, dual=True).instructions
+
+
+def test_one_by_one_rejects_loose_colliding_and_over_inventory_sections(studio):
+    from pip_premium.assembly import modules
+
+    base = modules.check(studio, [], model(studio, ("plate", 0, 0, 0)))
+    with pytest.raises(ValueError, match="Section alone.*disconnected"):
+        modules.check(studio, [base], model(studio, ("plate", 0, -8, 0), ("plate", 80, -8, 0)))
+    with pytest.raises(ValueError, match="Combined model.*disconnected"):
+        modules.check(studio, [base], model(studio, ("plate", 40, -8, 0)))
+    with pytest.raises(ValueError, match="Combined model.*conflict"):
+        modules.check(studio, [base], model(studio, ("plate", 2, 0, 0)))
+
+    def validate(parts):
+        if len(parts) > 1:
+            raise ValueError("No more red plates")
+
+    studio.validate_parts = validate
+    with pytest.raises(ValueError, match="Combined model.*No more red plates"):
+        modules.check(studio, [base], model(studio, ("plate", 0, -8, 0)))
+    assert base.parts[0].xyz.tolist() == [0, 0, 0]
+
+
+def test_one_by_one_requires_a_clear_intact_mount(studio, monkeypatch):
+    from pip_premium.assembly import modules
+
+    base = modules.check(studio, [], model(studio, ("plate", 0, 0, 0)))
+    top = model(studio, ("plate", 0, -8, 0))
+    assert modules.check(studio, [base], top).outward == (0, -1, 0)
+    studs = modules.mounting_studs(studio.profiles, base.parts + top, [-1, -1, 2, 2, 0, 3])
+    assert studs == [(-0.5, -0.5, 1.0)]
+    monkeypatch.setattr(modules, "DualResolutionBodies", lambda *_: type("Blocked", (), {"blocker": lambda *_: 0})())
+    with pytest.raises(ValueError, match="slide into place intact"):
+        modules.check(studio, [base], top)
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_one_by_one_repairs_before_advancing_and_keeps_the_verified_steps(studio, monkeypatch, tmp_path, approved):
+    from types import SimpleNamespace
+    from pip_premium import agent, subassemblies, systems
+    from pip_premium.geometry import poses
+    from src.utils.parts_catalog import PartsCatalog
+
+    responses = iter([
+        json.dumps(dict(reference=0, vision="Red tower", search="plate")),
+        json.dumps(dict(rules="Tower", modules=[
+            dict(name="Base", brief="plate", box=[0, 0, 1, 1, 0, 1], checks=["red"]),
+            dict(name="Cap", brief="stack", box=[0, 0, 1, 1, 1, 3], checks=["two plates"]),
+        ])),
+        "bad", "base", "Please correct the outline", "fixed", "PASS", "cap", "PASS",
+    ])
+    turns = []
+
+    def send(self, request, count, maximum, *, effort="high", **kwargs):
+        assert len(request["messages"]) == 1
+        turns.append((effort, request))
+        if "tools" in request:
+            verdict = dict(choice="new", complete=approved, feedback="Checked")
+            block = SimpleNamespace(type="tool_use", name="assess", input=verdict)
+            return SimpleNamespace(stop_reason="tool_use", content=[block])
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=next(responses))])
+
+    def run_builder(studio, code):
+        if code.endswith("bad"):
+            raise ValueError("Gap at the rear")
+        data = [("plate", 0, -8, 0), ("plate", 0, -16, 0)] if code.endswith("cap") else [("plate", 0, 0, 0)]
+        m = kit.Model()
+        for name, x, y, z in data:
+            m.add(name, 4, x, y, z)
+        return "", expand(sections("\n".join(m.groups["main.ldr"])))
+
+    monkeypatch.setattr(systems, "run_builder", run_builder)
+    monkeypatch.setattr(agent.Session, "count", lambda *_: 1000)
+    monkeypatch.setattr(agent.Session, "send", send)
+    catalog = PartsCatalog.from_csv("part_id,color_id,max_quantity\nplate,4,3")
+    subassemblies.run(None, studio, "Red tower", tmp_path, inventory=catalog, larger_parts=True)
+    assert [effort for effort, _ in turns] == [
+        "high", "high", "medium", "medium", "high", "medium", "high", "medium", "high", "high"]
+    assert "Gap at the rear" in str(turns[3])
+    assert "correct the outline" in str(turns[5])
+    assert "largest well-fitting part" in turns[7][1]["system"]
+    assert "Verified Base 1 pieces" in str(turns[7])
+    assert "Last script" not in str(turns[7])
+    assert any(item["type"] == "image" for item in turns[7][1]["messages"][0]["content"])
+    draft = studio.ws.read("model.mpd")
+    assert len(expand(sections(draft))) == 3
+    if approved:
+        assert studio.published[0] == draft
+        assert poses(expand(sections(studio.instructions))) == poses(expand(sections(draft)))
+        assert "0 FILE Assembly-1.ldr" in studio.instructions
+        assert "Slide the completed assembly down from above" in studio.instructions
+    else:
+        assert studio.published is studio.instructions is None
+        assert not (tmp_path / "model.ldr").exists()

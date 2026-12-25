@@ -18,6 +18,7 @@ export interface BuildingAgentChoices {
   models: Partial<Record<BuildingAgent, AgentModel[]>>;
   examples: BuildingAgent[];
 }
+export const ONE_BY_ONE = 'pip-one-by-one-subassemblies';
 export type PipAuthMode = 'api_key' | 'native';
 
 export interface PipBuilderOptions {
@@ -29,6 +30,7 @@ export interface PipBuilderOptions {
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
   useLargerParts?: boolean;
+  premiumVersion?: typeof ONE_BY_ONE;
   savedPartsListId?: string;
 }
 
@@ -138,6 +140,7 @@ export class PipAgentApiService {
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const endpoint = 'pipModelCall';
     const inventory = request.partsInventory;
+    const newPremium = request.agentModel === 'claude-opus-5-6-premium' && !request.sourceGenerationId;
     const response = await (authToken ? apiFetch : authenticatedApiFetch)(`${BUILDER_API_BASE_URL}/${endpoint}`, {
       method: 'POST', headers,
       body: JSON.stringify({
@@ -154,8 +157,8 @@ export class PipAgentApiService {
         building_agent: DEFAULT_BUILDING_AGENT,
         agent_model: request.agentModel,
         use_examples: request.useExamples || undefined,
-        use_larger_parts: request.agentModel === 'claude-opus-5-6-premium' && !request.sourceGenerationId
-          && request.useLargerParts ? true : undefined,
+        premium_version: newPremium ? request.premiumVersion : undefined,
+        use_larger_parts: newPremium && request.useLargerParts ? true : undefined,
       }),
     });
     if (!response.ok) {

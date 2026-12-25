@@ -1,6 +1,7 @@
 """Read hierarchical MPDs and resolve actual geometry from a local LDraw installation."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -132,3 +133,7 @@ def boxes(library, parts):
         half = abs(part.rotation) @ ((hi - lo) / 2)
         out.append([center - half, center + half])
     return np.array(out)
+
+
+def poses(parts):
+    return Counter((p.name, p.color, *p.xyz.round(4), *p.rotation.round(5).flat) for p in parts)

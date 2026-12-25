@@ -57,7 +57,7 @@ import { useGenerationActivity, isGenerationActive } from "../hooks/useGeneratio
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
-import { DEFAULT_PIP_OPTIONS, PipAgentApiService } from "../services/pipAgentApi";
+import { DEFAULT_PIP_OPTIONS, ONE_BY_ONE, PipAgentApiService } from "../services/pipAgentApi";
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
@@ -174,6 +174,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
     models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
+  const [oneByOneOwner, setOneByOneOwner] = useState<string>();
   const [largerPartsOwner, setLargerPartsOwner] = useState<string>();
   const [premiumOwner, setPremiumOwner] = useState<string>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
@@ -324,6 +325,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const generation = landingModel.model?.generation;
   // A completed build always opens in Standard. Only a deliberate test selection changes its model.
   const premium = !generation && offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
+  const oneByOne = premium && oneByOneOwner === settingsOwner;
   const useLargerParts = premium && largerPartsOwner === settingsOwner;
   const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
@@ -331,6 +333,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   useEffect(() => {
     if (generation) {
       setPremiumOwner(undefined);
+      setOneByOneOwner(undefined);
       setLargerPartsOwner(undefined);
       setModelChoice(undefined);
     }
@@ -723,6 +726,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           buildingAgent,
           agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
+          ...(oneByOne && { premiumVersion: ONE_BY_ONE }),
           ...(useLargerParts && { useLargerParts: true }),
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
@@ -1447,7 +1451,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         <button key={tier} type="button" aria-pressed={active} disabled={loading || modelBusy || buddyChat.routing}
                           onClick={() => {
                             setModelChoice(undefined);
-                            if (tier === 'Standard') setLargerPartsOwner(undefined);
+                            if (tier === 'Standard') {
+                              setLargerPartsOwner(undefined);
+                              setOneByOneOwner(undefined);
+                            }
                             setPremiumOwner(tier === 'Premium' ? settingsOwner : undefined);
                             posthog.capture('landing_pip_quality_selected', { quality: tier });
                           }}
@@ -1457,6 +1464,22 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                         </button>
                       );
                     })}
+                  </div>
+                )}
+                {displayedMethod === "pip" && premium && (
+                  <div className="mt-3 w-full min-w-0 text-sm font-medium text-slate-700">
+                    <label htmlFor="landing-premium-version">Pip Premium version</label>
+                    <select id="landing-premium-version" value={oneByOne ? ONE_BY_ONE : 'pip-premium'}
+                      disabled={loading || modelBusy || buddyChat.routing}
+                      className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base disabled:opacity-50 sm:text-sm"
+                      onChange={event => {
+                        const version = event.target.value;
+                        setOneByOneOwner(version === ONE_BY_ONE ? settingsOwner : undefined);
+                        posthog.capture('landing_pip_premium_version_selected', { premium_version: version });
+                      }}>
+                      <option value="pip-premium">Current Pip Premium</option>
+                      <option value={ONE_BY_ONE}>One-by-one subassemblies</option>
+                    </select>
                   </div>
                 )}
                 {displayedMethod === "pip" && premium && (
@@ -1496,7 +1519,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 )}
                 {displayedMethod === "pip" && premium && (
                   <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
-                    Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.
+                    {oneByOne
+                      ? 'Pip plans the model from references, then builds and checks each section before starting the next.'
+                      : 'Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.'}
                   </p>
                 )}
                 {displayedMethod === "pip" && !generation && !premium && (localDevelopment || agentModels.length > 1) && offersExamples && (
