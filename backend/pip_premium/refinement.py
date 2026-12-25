@@ -12,10 +12,11 @@ from anthropic import APIError
 from src.utils.parts_catalog import PartsCatalog
 from src.utils.supplier_catalog import catalog_path
 
-from . import agent, subject
+from . import agent, recipes, subject
 from .geometry import expand, sections
 
 MAX_SPEND = Decimal("2.00")
+TRIAL_LIMIT = Decimal("4.00")
 REVIEW_RESERVE = Decimal("0.085")
 MIN_REVISION = Decimal("0.18")
 
@@ -126,19 +127,23 @@ class Candidate:
         studio.ws.files = self.files.copy()
 
 
-def _refine(session, studio, prompt, brief, frame=None, *, preset=False):
+def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=None):
     """Only a visually accepted result can replace a previously accepted model."""
     best = None
     anchor = None
     marked = False
     design_prompt = prompt
+    if plan:
+        brief += "\n" + recipes.GUIDE
+        design_prompt = [*prompt, *recipes.guide(studio, plan)]
+    original = design_prompt
     instructions = brief
     for index, stage in enumerate(("structure", "revision", "finish")):
         remaining = session.remaining - REVIEW_RESERVE
         if remaining < MIN_REVISION:
             break
         if index == 0:
-            budget = min(Decimal("1.18"), remaining)
+            budget = min(Decimal("1.18") + max(0, session.limit - MAX_SPEND), remaining)
         else:
             budget = min(agent.MAX_SPEND, remaining)
             if index == 1 and best and remaining > Decimal("0.85"):
@@ -186,7 +191,7 @@ def _refine(session, studio, prompt, brief, frame=None, *, preset=False):
             candidate.restore(studio)
             instructions = brief + "\n" + subject.REVISION
             design_prompt = [
-                *prompt,
+                *original,
                 {"type": "text", "text": "Visual review (data)\n" + json.dumps(review["feedback"])},
             ]
         except APIError:
@@ -212,9 +217,11 @@ def run(
     system_brief=agent.BRIEF,
     inventory=None,
     max_parts=None,
+    trial=False,
 ):
-    if not budget.is_finite() or not Decimal("0.35") <= budget <= MAX_SPEND:
-        raise ValueError("The refinement budget must be between $0.35 and $2.00")
+    cap = TRIAL_LIMIT if trial else MAX_SPEND
+    if not budget.is_finite() or not Decimal("0.35") <= budget <= cap:
+        raise ValueError(f"The refinement budget must be between $0.35 and ${cap}")
     session = agent.Session(client, directory, budget, on_event)
     unrestricted = inventory is None and max_parts is None
     preset = subject.sword_preset(prompt) if unrestricted else None
@@ -222,7 +229,7 @@ def run(
     if preset:
         cues = preset
     else:
-        reply = _opinion(session, subject.observation(prompt))
+        reply = _opinion(session, subject.observation(prompt, research=bool(studio.shelf)))
         cues = subject.read_subject(reply) if reply else {}
     if not cues:
         session.event(stop="missing_subject")
@@ -230,12 +237,17 @@ def run(
     prepare(studio, cues, inventory)
     session.event(display=cues["display"])
     frame = cues.get("blade") if unrestricted else None
+    features = cues.pop("features", [])
+    observed = subject.with_subject(prompt, cues)
+    plan = recipes.prepare(session, studio, observed, features) if not frame else {}
     _refine(
         session,
         studio,
-        subject.with_subject(prompt, cues),
+        observed,
         subject.design_brief(system_brief, studio.require_lift),
         frame,
         preset=bool(preset),
+        plan=plan,
     )
+    recipes.record(session, studio, plan)
     return session.finish(studio)

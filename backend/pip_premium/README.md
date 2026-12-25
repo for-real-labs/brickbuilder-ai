@@ -2,7 +2,7 @@
 
 Pip Premium uses Claude Opus 5.6 for every model call. New web builds use visual review by default. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The service discards the guest scripts.
 
-The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The local CLI uses the operator's supplied sets.
+The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The CLI can use that catalog with `--refine --omr`, or a personal library with `--refine --library DIRECTORY`.
 
 ## Run locally
 
@@ -22,7 +22,21 @@ uv run python -m pip_premium \
 
 ## Visual refinement
 
-The web adapter uses `refine-v2` by default. Set `PIP_PREMIUM_METHOD=single-pass` to restore the earlier web method. Add `--refine` to the local command to reproduce the web method. Refined runs use `claude-opus-5-6` and have a $2.00 cap. The local refinement budget accepts $0.35 through $2.00. Single-pass jobs retain the $1.50 cap. Estimates include rejected work and exclude rendering and infrastructure.
+The web adapter uses `refine-v2` by default. Set `PIP_PREMIUM_METHOD=single-pass` to restore the earlier web method. Add `--refine` to the local command to reproduce the web method. Refined runs use `claude-opus-5-6` and have a $2.00 cap. The local refinement budget accepts $0.35 through $2.00. Only the local `--trial` flag permits an explicit `--budget` up to $4.00. It gives the extra allowance to the initial construction stage. Single-pass jobs retain the $1.50 cap. Estimates include rejected work and exclude rendering and infrastructure.
+
+### Research before construction
+
+```sh
+uv run python -m pip_premium \
+  "A woodland cottage with a pitched roof and a spreading oak tree" \
+  --ldraw ~/ldraw --refine --omr --trial --budget 4 --out ~/Desktop/cottage-trial
+```
+
+1. The observer names up to three features, likely set subjects and part shapes. Pip ranks the local index by set and section, weighting distinctive terms more heavily. A secondary feature can come from a different set.
+2. The web catalog and `--omr` can fetch the matching MPD from [LDraw OMR](https://library.ldraw.org/omr). Only indexed filenames on that host are eligible. No prompts, photos, inventory or generated code go to LDraw. Each job uses a short shared download window. Redirects, oversized responses, changes to placement rows, credits or licenses, missing links and network failures fall back to the reviewed local copy. The guest never receives network access. Personal directories stay offline for lookup.
+3. Pip expands the selected sections, filters by available part IDs and measures contacts near each feature. Opus receives up to 24 connected placements per excerpt. It selects small connected fragments and writes integration steps. The studio independently checks each fragment for collisions, connectivity and an assembly order before making it available. If there is no useful fragment, the designer proceeds normally. Low-budget sessions, measured sword frames and single-pass jobs skip this planning call.
+4. The designer sees a render, bounds and a placement example per accepted recipe. In the guest, `m.recipe("1", colors, x, y, z, rot=I, group="main.ldr")` positions the first part at the origin supplied and transforms all relative poses together. Choose one color per piece. A designer can adapt an assembly to preserve the requested silhouette. All ordinary inventory, quantity, fit and visual checks still apply to the finished model. The independent reviewer sees the customer request, observations and candidates without recipe previews.
+5. In the local output, `research.json` records selected sections and verified download URLs, with null indicating local data. `recipes.json` and `recipe-N.ldr` store accepted instructions and measured parts. Use the LDraw guide for exact placement order. Opus prose can be imprecise. `events.jsonl` includes planning charges, full matches and the largest connected subset of each recipe present in the final model. Matching tolerates rigid motion and recoloring. A match may occur independently, especially for common two-part joints.
 
 ### Removable swords
 

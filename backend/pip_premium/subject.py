@@ -65,9 +65,28 @@ def sword_preset(prompt):
     }
 
 
-def observation(prompt):
+def observation(prompt, *, research=False):
     properties = {key: {"type": "string", "description": value} for key, value in FIELDS.items()}
     properties["display"]["enum"] = ["fixed", "lift"]
+    if research:
+        properties["features"] = {
+            "type": "array",
+            "description": "Identify up to three distinct construction problems worth learning from real sets. "
+            "Use short English search terms. Start with the most characteristic assembly. "
+            "Include secondary details like a tree branch even if from a different kind of set. "
+            "Return [] for trivial requests.",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "set": {"type": "string", "description": "Closest generic set subject, e.g. tow truck."},
+                    "feature": {"type": "string", "description": "Named component, e.g. chassis or lifting boom."},
+                    "parts": {"type": "string", "description": "2–4 likely part keywords, e.g. axle wheel holder."},
+                },
+                "required": ["set", "feature", "parts"],
+                "additionalProperties": False,
+            },
+        }
     properties["blade"] = {
         "type": "object",
         "description": "For a lift-off straight double-edged sword with a crossguard, record the closest "
@@ -92,7 +111,7 @@ def observation(prompt):
                 "input_schema": {
                     "type": "object",
                     "properties": properties,
-                    "required": list(FIELDS),
+                    "required": [*FIELDS, *(["features"] if research else [])],
                     "additionalProperties": False,
                 },
             }
@@ -111,6 +130,13 @@ def read_subject(reply):
         result = {key: cues.get(key) for key in FIELDS}
         if not all(isinstance(s, str) and s.strip() and len(s) <= 1200 for s in result.values()):
             continue
+        features = cues.get("features")
+        if isinstance(features, list):
+            result["features"] = [
+                item for item in features[:3]
+                if isinstance(item, dict) and item.keys() == {"set", "feature", "parts"}
+                and all(isinstance(v, str) and v.strip() and len(v) <= 100 for v in item.values())
+            ]
         blade = cues.get("blade")
         if (
             result["display"] == "lift"

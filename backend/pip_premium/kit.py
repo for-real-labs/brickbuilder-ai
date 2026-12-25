@@ -89,12 +89,24 @@ class Model:
         self.groups.setdefault(group, []).append(f"1 {color} {numbers} {name}")
         return name, (x, y, z), rot, group
 
+    def recipe(self, key, colors, x, y, z, rot=I, group="main.ldr"):
+        """Place a measured assembly with its first part centered at the supplied origin."""
+        with open("refs/recipes.json") as stream:
+            parts = json.load(stream)[str(key)]["parts"]
+        if len(colors) != len(parts) or any(type(color) is not int for color in colors):
+            raise ValueError("Choose one integer color per recipe part in listed order.")
+        placements = []
+        for (part, _, offset, matrix), color in zip(parts, colors):
+            dx, dy, dz = apply(rot, offset)
+            placements.append(self.add(part, color, x + dx, y + dy, z + dz, mul(rot, matrix), group))
+        return placements
+
     def snap(self, part, color, onto, stud=0, socket=0, twist=0, foot=None, brace=None):
         """Seat a part or a rigid submodel by a measured pair of anchors."""
         if not hasattr(self, "_joints"):
             with open("refs/joints.json") as stream:
                 self._joints = json.load(stream)
-        parent, base, frame, group = onto
+        parent, _, frame, group = onto
         name = str(part)
         if "." not in name:
             name += ".dat"

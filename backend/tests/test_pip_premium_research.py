@@ -1,0 +1,132 @@
+"""Offline selection, bounded downloads and fallback. Never contact LDraw or a provider in CI."""
+
+from time import monotonic
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from pip_premium import omr, research, subject
+
+MPD = """0 FILE wing.ldr
+0 Author: Illustrator
+0 !LICENSE CC BY 4.0
+1 4 0 0 0 1 0 0 0 1 0 0 0 1 100.dat
+"""
+KEY = "refs/library/1.mpd"
+LINKS = {
+    "source_url": omr.HOST + "/omr/sets/34",
+    "preview_url": omr.HOST + "/media/omr_models/23/conversions/123-1-thumb.png",
+}
+
+
+@pytest.fixture
+def server(monkeypatch):
+    response = {"body": MPD, "status": 200, "requests": []}
+
+    def respond(request):
+        response["requests"].append(str(request.url))
+        assert request.url.host == "library.ldraw.org"
+        assert request.headers["accept-encoding"] == "identity"
+        if request.url.path.startswith("/omr/sets/"):
+            return httpx.Response(200, stream=httpx.ByteStream(
+                b'<img src="https://library.ldraw.org/media/omr_models/45/123-1_Bird.png?v=123">'
+            ))
+        if response["status"] == 408:
+            raise httpx.ReadTimeout("offline")
+        return httpx.Response(response["status"], stream=httpx.ByteStream(response["body"].encode()),
+                              headers={"location": "https://example.org/"})
+
+    client = httpx.Client
+    transport = httpx.MockTransport(respond)
+    monkeypatch.setattr(httpx, "Client", lambda **opts: client(transport=transport, **opts))
+    return response
+
+
+def fetch(file="123-1.mpd", links=LINKS, timeout=6):
+    shelf = SimpleNamespace(presented={KEY: links}, paths={KEY: {"file": file}})
+    return omr.fetch(shelf, KEY, MPD, monotonic() + timeout)
+
+
+def test_verifies_download_and_strips_untrusted_comments(server):
+    server["body"] = MPD.replace("0 Author", "0 // Untrusted prose\n0 Author") + "0 FILE own.dat\n2 3 4"
+    model, url = fetch()
+    assert "100.dat" in model and "Untrusted" not in model and "own.dat" not in model
+    assert url == omr.HOST + "/media/omr_models/23/123-1.mpd"
+    assert server["requests"] == [url]
+
+
+def test_alternate_build_uses_exact_filename_and_numeric_media_id(server):
+    _, url = fetch("123-1_Bird.mpd")
+    assert url == omr.HOST + "/media/omr_models/45/123-1_Bird.mpd"
+    assert server["requests"] == [LINKS["source_url"], url]
+    assert fetch("123-1_House.mpd") == (MPD, None)
+
+
+@pytest.mark.parametrize("status", [302, 408, 410, 503])
+def test_reference_service_failure_uses_reviewed_local_geometry(server, status):
+    server["status"] = status
+    assert fetch() == (MPD, None)
+    assert len(server["requests"]) == 1
+
+
+def test_download_limits_and_identity(server, monkeypatch):
+    for token in ("100.dat", "wing.ldr", "Illustrator", "CC BY 4.0"):
+        server["body"] = MPD.replace(token, "changed")
+        assert fetch() == (MPD, None)
+    server["body"] = MPD
+    monkeypatch.setattr(omr, "MAX_BYTES", len(MPD) - 1)
+    assert fetch() == (MPD, None)
+    server["requests"].clear()
+    assert fetch(timeout=0) == (MPD, None)
+    assert fetch("123-1_../../abc.mpd") == (MPD, None)
+    assert fetch(links={"source_url": "https://other.invalid/omr/sets/34"}) == (MPD, None)
+    assert fetch(links={}) == (MPD, None)
+    assert not server["requests"]
+
+
+def test_rank_specific_section_from_relevant_set_and_skip_unrelated_searches():
+    shelf = SimpleNamespace(
+        descriptions={"one": "1 Crane", "two": "2 Yellow truck", "three": "3 Tow truck"},
+        assemblies={"one#boom.ldr": "lifting boom", "two#main.ldr": "Yellow truck",
+                    "three#main.ldr": "Truck with a lifting boom", "three#boom.ldr": "Lifting boom"},
+    )
+    feature = {"set": "tow truck", "feature": "lifting boom", "parts": "hook"}
+    unrelated = {"set": "butterfly", "feature": "wing", "parts": "hinge"}
+    assert list(research.select(shelf, [feature, unrelated])) == [(feature, "three", "boom.ldr")]
+
+
+def test_observer_bounds_untrusted_searches_and_preserves_ordinary_cues():
+    valid = {"set": "owl", "feature": "wings", "parts": "hinge clip"}
+    cue = dict.fromkeys(subject.FIELDS, "owl")
+    cue.update(display="fixed", features=[dict(valid, url="bad"), dict(valid, parts=1), valid, valid])
+    block = SimpleNamespace(type="tool_use", name="describe", input=cue)
+    assert subject.read_subject(SimpleNamespace(content=[block]))["features"] == [valid]
+    for enabled in (False, True):
+        schema = subject.observation("owl", research=enabled)["tools"][0]["input_schema"]
+        assert ("features" in schema["required"]) is enabled
+
+
+def test_audit_requires_connected_neighbors_and_keeps_attribution_out_of_geometry():
+    from pip_premium import kit, recipes
+    from pip_premium.geometry import expand, sections
+    from pip_premium.workspace import Workspace
+
+    plan = {"A": {
+        "parts": [["100", 4, [0, y, 0], list(kit.I)] for y in (0, -8, -16)],
+        "joins": [[1], [0, 2], [1]], "path": KEY, "section": "wing.ldr",
+        "set": "123-1", "source": LINKS["source_url"],
+    }}
+    model = kit.Model()
+    model.add(100, 14, 60, 40, 10, kit.rz(90))
+    model.add(100, 14, 76, 40, 10, kit.rz(90))
+    text = "\n".join(model.groups["main.ldr"])
+    assert recipes.coverage(expand(sections(text)), plan) == {"A": 0}
+    model.add(100, 14, 84, 40, 10, kit.rz(90))
+    text = "\n".join(model.groups["main.ldr"])
+    studio = SimpleNamespace(ws=Workspace({KEY: MPD}), published=(text, ""), instructions=text+"\n")
+    log = {}
+    recipes.record(SimpleNamespace(event=log.update), studio, plan)
+    assert log == {"matched_recipes": [], "matched_parts": {"A": 2}}
+    assert LINKS["source_url"] in studio.instructions and "Author: Illustrator" in studio.instructions
+    assert "CC BY 4.0" in studio.instructions and len(expand(sections(studio.instructions))) == 3

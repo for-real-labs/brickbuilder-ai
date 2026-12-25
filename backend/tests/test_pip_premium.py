@@ -675,3 +675,69 @@ def test_truncated_draft_preserves_the_working_script_in_checkpoint(library):
     assert message[0]["text"] == "Red gear"
     assert "Repair model.mpd" in message[1]["text"] and "working script" in message[1]["text"]
     assert all(block["type"] == "text" for block in message)
+
+
+def test_paid_recipe_phase_precedes_design_and_stays_out_of_visual_vote(tmp_path, library, monkeypatch):
+    from pip_premium import recipes, refinement
+    from src.utils.parts_catalog import PartsCatalog
+
+    feature = {"set": "gear", "feature": "hub", "parts": "axle"}
+    obs = [("describe", {**OBSERVATION[0][1], "features": [feature]})]
+    recipe = {"feature": "central hub", "steps": ["Place hub", "Attach axle"],
+              "parts": [["123", 4, [0, 0, 0], list(kit.I)], ["456", 4, [0, 8, 0], list(kit.I)]],
+              "set": "1-1", "source": None}
+    measured = {"feature": "hub", "set": "1-1", "section": "main.ldr", "title": "gear",
+                "download": None, "parts": [
+                    {"part": "123", "color": 4, "name": "gear", "xyz": [0, 0, 0],
+                     "rotation": list(kit.I), "joins": [1]},
+                ]}
+    monkeypatch.setattr(recipes.research, "collect", lambda *_: {"1": measured})
+    monkeypatch.setattr(recipes, "_select", lambda *_: (recipe, MODEL))
+    plan = [("plan", {"recipes": [{"example": "1"}, {"example": "99"}, {"example": 0}]})]
+    messages = ReviewMessages(obs, plan, propose(MODEL), assess("new", True))
+    studio = Studio(library, {}, {}, SimpleNamespace(paths={}))
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    cost = refinement.run(SimpleNamespace(messages=messages), studio, "Gear", tmp_path, Decimal(4),
+                          inventory=stock, trial=True)
+    requests = messages.requests
+    assert cost == Decimal("0.088") and len(requests) == 4
+    assert requests[1]["tools"][0]["name"] == "plan"
+    assert "Measured excerpts" in requests[1]["messages"][0]["content"][-1]["text"]
+    design = requests[2]["messages"][0]["content"]
+    assert "central hub" in design[-2]["text"] and "refs/recipe-1.ldr" in design[-2]["text"]
+    assert design[-1]["type"] == "image" and studio.ws.read("refs/recipe-1.ldr") == MODEL
+    assert "m.recipe(" in requests[2]["system"]
+    assert "central hub" not in str(requests[3])
+    assert json.loads(studio.ws.read("refs/recipes.json")) == {"1": recipe}
+    assert studio.ws.read("refs/recipes.json") == (tmp_path / "recipes.json").read_text()
+    assert studio.published[0] == MODEL
+    events = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert [e["stage"] for e in events if "usage" in e] == ["observe", "recipes", "structure", "review_structure"]
+    assert [e["matched_recipes"] for e in events if "matched_recipes" in e] == [[]]
+
+
+def test_recipe_budget_and_empty_search_do_not_spend_on_planning(tmp_path, library, monkeypatch):
+    from pip_premium import recipes, refinement
+
+    studio = Studio(library, {}, {}, SimpleNamespace(paths={}, descriptions={}, assemblies={}))
+    session = agent.Session(None, tmp_path, Decimal("0.35"), None)
+    feature = {"set": "owl", "feature": "wings", "parts": "hinge clip"}
+    assert not recipes.prepare(session, studio, [], [feature])
+    assert not (tmp_path / "research.json").exists()
+    session.limit = Decimal(2)
+    studio.ws.references["refs/stock.json"] = "{}"
+    assert not recipes.prepare(session, studio, [], [feature])
+    assert session.spent == 0
+    assert json.loads((tmp_path / "research.json").read_text()) == {}
+    with pytest.raises(ValueError, match="4.00"):
+        refinement.run(None, studio, "owl", tmp_path, Decimal("4.01"), trial=True)
+
+
+@pytest.mark.parametrize("flags", [["--trial"], ["--omr"], ["--refine", "--budget", "4"],
+                                  ["--refine", "--omr", "--library", "."], ["--refine", "--trial", "--budget", "5"]])
+def test_recipe_cli_rejects_invalid_options_before_generation(monkeypatch, flags):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "argv", ["pip_premium", "owl", "--out", "unused", *flags])
+    with pytest.raises(SystemExit) as error:
+        runpy.run_module("pip_premium", run_name="__main__")
+    assert error.value.code == 2

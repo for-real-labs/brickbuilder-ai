@@ -324,3 +324,60 @@ def test_fine_grid_catches_a_thin_flange_without_changing_port_measurements(stud
     assert list(regular.collisions()) == []
     with pytest.raises(ValueError, match="Fine mesh obstruction"):
         check_clearance(studio.profiles, model(studio, ("tile", 0, -32, 0), ("tile", 0, 0, 0)), 1)
+
+
+def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, monkeypatch):
+    from pip_premium import recipes, research
+    from pip_premium.references import Shelf
+
+    monkeypatch.chdir(tmp_path)
+    parts = kit.Model()
+    parts.add("branch.ldr", 4, 100, 40, 70, kit.ry(90))
+    parts.add("plate", 16, 20, 0, 0, group="branch.ldr")
+    parts.add("tile", 16, 20, -8, 0, group="branch.ldr")
+    parts.add("side", 16, 20, 8, 0, group="branch.ldr")
+    parts.save("oak.mpd")
+    studio.shelf = Shelf(tmp_path)
+    studio.ws.references["refs/stock.json"] = json.dumps({"plate": [4], "tile": [4]})
+    feature = {"set": "oak", "feature": "branch", "parts": "plate"}
+    # The small fixture uses the complete parent transform.
+    studio.shelf.assemblies = {"refs/library/1.mpd#main.ldr": "Oak branch"}
+    example = research.collect(studio, [feature])["1"]
+    assert not example["download"]
+    assert [p["part"] for p in example["parts"]] == ["plate", "tile"]
+    assert [p["joins"] for p in example["parts"]] == [[1], [0]]
+    proposal = {"indices": [0, 1], "feature": "branch", "steps": ["Lay plate", "Cap with tile"]}
+    selected, guide = recipes._select(studio, example, proposal)
+    assert guide.count("0 STEP") == 2
+    assert selected["parts"][1][2] == [0, -8, 0]
+    assert selected["parts"][0][3] == pytest.approx(kit.ry(90))
+    for invalid in ([0, 0], [0, -1], [False, 1], [0, 2], ["0", 1], [1], {}, None):
+        assert recipes._select(studio, example, dict(proposal, indices=invalid)) is None
+    selected["source"] = "https://library.ldraw.org/omr/sets/1"
+    plan = {"1": selected}
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs/recipes.json").write_text(json.dumps(plan))
+    m = kit.Model()
+    with pytest.raises(ValueError):
+        m.recipe("1", [4], 0, 0, 0)
+    with pytest.raises(KeyError):
+        m.recipe("missing", [4, 4], 0, 0, 0)
+    base, tip = m.recipe(1, [4, 4], 60, 32, -20, kit.rz(90), group="trunk.ldr")
+    assert base[3] == tip[3] == "trunk.ldr"
+    np.testing.assert_allclose(tip[1], [68, 32, -20])
+    m.add("trunk.ldr", 16, 10, 0, 0, kit.ry(90))
+    m.save()
+    studio.write_file("model.mpd", Path("model.mpd").read_text())
+    studio.publish_model()
+    assembled = expand(sections(studio.published[0]))
+    assembled[0].color = 14
+    assert recipes.coverage(assembled, plan) == {"1": 2}
+    assert recipes.coverage(assembled[:1], plan) == {"1": 0}
+    assembled[1].xyz[2] += 8
+    assert recipes.coverage(assembled, plan) == {"1": 0}
+    example["parts"][0]["joins"].clear()
+    example["parts"][1]["joins"].clear()
+    assert recipes._select(studio, example, proposal) is None
+    example["parts"][1]["joins"] = [0]
+    example["parts"][1]["xyz"] = [0, -4, 0]
+    assert recipes._select(studio, example, proposal) is None  # Even a claimed join cannot bypass collisions.
