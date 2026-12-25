@@ -177,6 +177,7 @@ def test_price_includes_cache_and_ceiling():
             maximum = agent.allowance(remaining, count)
             assert maximum == 0 or (count * 5 + maximum * 20) <= remaining * agent.MILLION
     assert agent.allowance(Decimal(1), 200000) == 0
+    assert agent.allowance(Decimal(5), 200000) == 128_000
 
 
 class Messages:
@@ -196,7 +197,7 @@ class Messages:
             assert sum(block["type"] == "image" for block in initial) == 2
         else:
             assert initial == self.expected_prompt
-        assert kwargs["max_tokens"] <= 24000
+        assert kwargs["max_tokens"] <= agent.OPUS_OUTPUT
         self.turns += 1
         if self.turns == 1:
             calls = [("write_file", {"path": "model.mpd", "text": MODEL}), ("check_model", {})]
@@ -255,7 +256,7 @@ def test_budget_stop_keeps_draft_separate(tmp_path, library):
     studio = Studio(library, {}, {})
     client = SimpleNamespace(messages=Messages())
     with pytest.raises(ValueError):
-        agent.run(client, studio, "test", tmp_path, Decimal("1.51"))
+        agent.run(client, studio, "test", tmp_path, agent.MAX_SPEND + Decimal("0.01"))
     assert client.messages.turns == 0
     assert agent.run(client, studio, "test", tmp_path, Decimal(".045")) == Decimal(".022")
     assert client.messages.turns == 1
@@ -611,7 +612,7 @@ def test_invalid_observations_and_unpriced_calls_stop_before_design(tmp_path, li
     studio, _, calls, _ = refined_build(tmp_path, library, [("describe", {"subject": "x"})])
     assert not studio.published and len(calls) == 1
     with pytest.raises(ValueError):
-        refined_build(tmp_path, library, limit="2.01")
+        refined_build(tmp_path, library, limit="4.01")
     session = agent.Session(None, tmp_path, Decimal("0.05"), None)
     with pytest.raises(ValueError, match="allowance"):
         session.send({"model": agent.MODEL}, 20000, 100)
@@ -683,7 +684,7 @@ def test_paid_recipe_phase_precedes_design_and_stays_out_of_visual_vote(tmp_path
 
     feature = {"set": "gear", "feature": "hub", "parts": "axle"}
     obs = [("describe", {**OBSERVATION[0][1], "features": [feature]})]
-    recipe = {"feature": "central hub", "steps": ["Place hub", "Attach axle"],
+    recipe = {"joins": [[1], [0]], "feature": "central hub", "steps": ["Place hub", "Attach axle"],
               "parts": [["123", 4, [0, 0, 0], list(kit.I)], ["456", 4, [0, 8, 0], list(kit.I)]],
               "set": "1-1", "source": None}
     measured = {"feature": "hub", "set": "1-1", "section": "main.ldr", "title": "gear",
@@ -692,8 +693,11 @@ def test_paid_recipe_phase_precedes_design_and_stays_out_of_visual_vote(tmp_path
                      "rotation": list(kit.I), "joins": [1]},
                 ]}
     monkeypatch.setattr(recipes.research, "collect", lambda *_: {"1": measured})
-    monkeypatch.setattr(recipes, "_select", lambda *_: (recipe, MODEL))
-    plan = [("plan", {"recipes": [{"example": "1"}, {"example": "99"}, {"example": 0}]})]
+    spec = {"feature": recipe["feature"], "steps": recipe["steps"], "unit": "height", "scope": "component"}
+    definition = {"spec": spec, "seed": recipe, "credits": ""}
+    build = recipes.builders.Build(MODEL, MODEL, expand(sections(MODEL)), {"mount": {"xyz": [0, 0, 0]}})
+    monkeypatch.setattr(recipes, "_validate", lambda *_: (definition, build))
+    plan = [("engineer", {"example": "1", "code": "from kit import *"})]
     messages = ReviewMessages(obs, plan, propose(MODEL), assess("new", True))
     studio = Studio(library, {}, {}, SimpleNamespace(paths={}))
     stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
@@ -701,19 +705,20 @@ def test_paid_recipe_phase_precedes_design_and_stays_out_of_visual_vote(tmp_path
                           inventory=stock, trial=True)
     requests = messages.requests
     assert cost == Decimal("0.088") and len(requests) == 4
-    assert requests[1]["tools"][0]["name"] == "plan"
-    assert "Measured excerpts" in requests[1]["messages"][0]["content"][-1]["text"]
+    assert [r["max_tokens"] for r in requests] == [128_000] * 4
+    assert requests[1]["tools"][0]["name"] == "engineer"
+    assert "main.ldr" in requests[1]["messages"][0]["content"][-1]["text"]
     design = requests[2]["messages"][0]["content"]
     assert "central hub" in design[-2]["text"] and "refs/recipe-1.ldr" in design[-2]["text"]
     assert design[-1]["type"] == "image" and studio.ws.read("refs/recipe-1.ldr") == MODEL
-    assert "m.recipe(" in requests[2]["system"]
+    assert "m.component(" in requests[2]["system"]
     assert "central hub" not in str(requests[3])
-    assert json.loads(studio.ws.read("refs/recipes.json")) == {"1": recipe}
+    assert json.loads(studio.ws.read("refs/recipes.json"))["1"]["feature"] == "central hub"
     assert studio.ws.read("refs/recipes.json") == (tmp_path / "recipes.json").read_text()
     assert studio.published[0] == MODEL
     events = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
     assert [e["stage"] for e in events if "usage" in e] == ["observe", "recipes", "structure", "review_structure"]
-    assert [e["matched_recipes"] for e in events if "matched_recipes" in e] == [[]]
+    assert [e["builder_retained"] for e in events if "builder_retained" in e] == [True]
 
 
 def test_recipe_budget_and_empty_search_do_not_spend_on_planning(tmp_path, library, monkeypatch):
@@ -730,14 +735,70 @@ def test_recipe_budget_and_empty_search_do_not_spend_on_planning(tmp_path, libra
     assert session.spent == 0
     assert json.loads((tmp_path / "research.json").read_text()) == {}
     with pytest.raises(ValueError, match="4.00"):
-        refinement.run(None, studio, "owl", tmp_path, Decimal("4.01"), trial=True)
+        refinement.run(None, studio, "owl", tmp_path, Decimal("4.01"))
 
 
-@pytest.mark.parametrize("flags", [["--trial"], ["--omr"], ["--refine", "--budget", "4"],
-                                  ["--refine", "--omr", "--library", "."], ["--refine", "--trial", "--budget", "5"]])
+@pytest.mark.parametrize("flags", [["--trial"], ["--omr"], ["--refine", "--budget", "5"],
+                                  ["--refine", "--omr", "--library", "."], ["--refine", "--trial", "--budget", "Infinity"], ["--recipe-library", "."]])
 def test_recipe_cli_rejects_invalid_options_before_generation(monkeypatch, flags):
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(sys, "argv", ["pip_premium", "owl", "--out", "unused", *flags])
     with pytest.raises(SystemExit) as error:
         runpy.run_module("pip_premium", run_name="__main__")
     assert error.value.code == 2
+
+
+def test_builder_allowance_uses_provider_and_cost_limits_and_trial_budget(tmp_path, library):
+    from pip_premium import refinement
+
+    assert agent.allowance(Decimal(5), 200_000) == 128_000
+    assert 24000 < agent.allowance(Decimal(1), 2500) < 50000
+    assert agent.allowance(Decimal(10), 999_999) == 0
+    messages = ReviewMessages(OBSERVATION, propose(MODEL), assess("new", True))
+    from src.utils.parts_catalog import PartsCatalog
+
+    stock = PartsCatalog.from_csv("part_id,color_id,max_quantity\n123,4,1\n")
+    refinement.run(SimpleNamespace(messages=messages), Studio(library, {}, {}), "gear", tmp_path,
+                   Decimal(5), inventory=stock, trial=True)
+
+
+def test_builder_resume_after_truncation_preserves_sections_and_completed_lines(tmp_path, monkeypatch):
+    from pip_premium import engineering
+
+    replies = iter([
+        ("tool_use", "save_section", {"code": "from kit import *"}),
+        ("max_tokens", "engineer", {"code": "def build(m,size,color):\n    m.ad"}),
+        ("tool_use", "engineer", {"code": "    m.add('3024',color,0,0,0)\n"}),
+        ("tool_use", "repair", {"changes": [{"old": "3024", "new": "3005"}]}),
+    ])
+
+    def reply(session, query):
+        stop, name, args = next(replies)
+        if args.get("code", "").startswith("    m.add"):
+            assert len(query["messages"]) == 1
+            assert "def build" in query["messages"][0]["content"][-1]["text"]
+        return SimpleNamespace(stop_reason=stop, content=[
+            SimpleNamespace(type="tool_use", name=name, id="call", input=args)
+        ])
+
+    def validate(spec):
+        if "3024" in spec["code"]:
+            raise ValueError("wrong piece")
+        return spec["code"]
+
+    session = agent.Session(None, tmp_path, Decimal(2), None)
+    query = {"messages": [{"role": "user", "content": []}]}
+    monkeypatch.setattr(engineering, "_submit", reply)
+    code = engineering.develop(session, query, validate)
+    assert code == "from kit import *\ndef build(m,size,color):\n    m.add('3005',color,0,0,0)\n"
+    assert '"interrupted": true' in (tmp_path / "events.jsonl").read_text()
+
+
+def test_builder_edit_is_atomic_and_keeps_original():
+    from pip_premium import engineering
+
+    original = {"code": "A B B"}
+    with pytest.raises(ValueError, match="unique"):
+        engineering.repair(original, [{"old": "A", "new": "C"}, {"old": "B", "new": "D"}])
+    assert engineering.repair(original, [{"old": "A", "new": "C"}]) == {"code": "C B B"}
+    assert original == {"code": "A B B"}

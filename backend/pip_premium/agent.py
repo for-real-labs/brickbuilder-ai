@@ -5,7 +5,8 @@ from decimal import Decimal
 from time import monotonic
 
 MODEL = "claude-opus-5-6"
-MAX_SPEND = Decimal("1.50")
+MAX_SPEND = Decimal("4.00")
+REVIEW_RESERVE = Decimal("0.085")
 MILLION = Decimal(1_000_000)
 RATES = {
     "input_tokens": Decimal(4),
@@ -40,12 +41,18 @@ def price(usage):
     return total / MILLION
 
 
+# https://platform.claude.com/docs/en/models/opus-5-6/overview
+OPUS_OUTPUT = 128_000
+OPUS_CONTEXT = 1_000_000
+
+
 def allowance(remaining, count):
     # Reserve the whole context as a cache miss plus room for estimation overhead.
-    if not 0 < count < 150_000:
+    if not 0 < count < OPUS_CONTEXT:
         return 0
     reserve = count * 1.03 + 1024
-    return max(0, min(24000, int((remaining * MILLION - int(reserve + 1) * 5) / 20)))
+    output = min(OPUS_OUTPUT, OPUS_CONTEXT - int(reserve + 1))
+    return max(0, min(output, int((remaining * MILLION - int(reserve + 1) * 5) / 20)))
 
 
 def checkpoint(studio, prompt, remaining, *, concise=False):
@@ -133,6 +140,7 @@ class Session:
     def send(self, request, count, maximum, **options):
         if request["model"] != MODEL or not 0 < maximum <= allowance(self.remaining, count):
             raise ValueError("Invalid model or allowance for this session")
+        self.event(request_max_tokens=maximum, context=count)
         with self.client.messages.stream(
             **request, max_tokens=maximum, output_config={"effort": "low"},
             service_tier="standard_only", **options,
@@ -157,7 +165,7 @@ class Session:
 
 def run(client, studio, prompt, directory, budget=MAX_SPEND, *, on_event=None, system_brief=BRIEF):
     if not 0 < budget <= MAX_SPEND:
-        raise ValueError("Budget must be positive and at most $1.50")
+        raise ValueError(f"Budget must be positive and at most ${MAX_SPEND}")
     session = Session(client, directory, budget, on_event)
     design(session, studio, prompt, system_brief, budget)
     return session.finish(studio)

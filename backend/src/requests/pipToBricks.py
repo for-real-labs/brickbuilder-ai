@@ -13,53 +13,83 @@ import tempfile
 import threading
 import time
 import zipfile
-from uuid import NAMESPACE_URL, uuid4, uuid5
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import httpx
+from fastapi import HTTPException
+from storage3.exceptions import StorageApiError
+
 from pip_agent.app import ASSISTED as EXAMPLE_METHODS
 from pip_agent.app import Options, start_build
 from pip_agent.authored_guide import has_routes
 from pip_agent.examples.vehicle_parts import pack_vehicle_parts
 from pip_agent.ldraw import default_library_dir
-from pip_agent.provider import ProviderError
-from pip_agent.render import find_leocad
 from pip_agent.pip_routing import ROUTES, SOL
+from pip_agent.provider import ProviderError
 from pip_agent.recipes import included_recipes
+from pip_agent.render import find_leocad
 from pip_agent.runner import SandboxError, script_account
 from pip_agent.sandbox import validate_script
 from pip_agent.set_vehicle import vehicle_subject
-from fastapi import HTTPException
-from storage3.exceptions import StorageApiError
 
 from ..utils import auth, owner_alerts
+from ..utils.agent_artifacts import INSTRUCTIONS_FILE
 from ..utils.auth import handle_auth_and_tracking
 from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
-from ..utils.building_agents import (PIP_CONFIGS, PIP_AGENT, PIP_AGENTS, PIP_ENDPOINT, PipModel,
-                                    ADMIN_MODELS, can_choose_building_agent, open_to_everyone, selectable_models)
+from ..utils.building_agents import (
+    ADMIN_MODELS,
+    PIP_AGENT,
+    PIP_AGENTS,
+    PIP_CONFIGS,
+    PIP_ENDPOINT,
+    PipModel,
+    can_choose_building_agent,
+    open_to_everyone,
+    selectable_models,
+)
 from ..utils.generation_budget import current_generation_usage
-from ..utils.generation_mode import IMPORTED_MODEL_ENDPOINTS, ALL_PARTS_AGENT_ENDPOINTS
+from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS
 from ..utils.generation_storage import generation_storage
 from ..utils.generation_tasks import start_generation_task
 from ..utils.generation_titles import fallback_title
+from ..utils.inventory_routing import InventorySource, describe, infer_inventory
 from ..utils.llm_output import run_with_output
-from ..utils.pip_drafts import (VALIDATION_MESSAGES, _read_model, can_repeat_validation, draft_archive, draft_credit_refunded,
-                               validate_preserved_sections, validation_attempt, validation_findings, validation_status)
-from ..utils.pip_drafts import DRAFT_ARCHIVE, DRAFT_ERROR, DRAFT_MODEL, MAX_DRAFT_FILE_BYTES, is_model_draft, is_pip_draft, read_draft_model
-from ..utils.pip_suggestions import USE_PARTS
-from ..utils.pip_source_model import flat_view, import_source
-from ..utils.agent_artifacts import INSTRUCTIONS_FILE
 from ..utils.parts_catalog import PartsUnavailable, flat_model_inventory
 from ..utils.parts_inventory import PartsInventory
-from ..utils.inventory_routing import InventorySource, describe, infer_inventory
+from ..utils.pip_drafts import (
+    DRAFT_ARCHIVE,
+    DRAFT_ERROR,
+    DRAFT_MODEL,
+    MAX_DRAFT_FILE_BYTES,
+    VALIDATION_MESSAGES,
+    _read_model,
+    can_repeat_validation,
+    draft_archive,
+    draft_credit_refunded,
+    is_model_draft,
+    is_pip_draft,
+    read_draft_model,
+    validate_preserved_sections,
+    validation_attempt,
+    validation_findings,
+    validation_status,
+)
+from ..utils.pip_source_model import flat_view, import_source
+from ..utils.pip_suggestions import USE_PARTS
 from ..utils.prompt_parts_limit import saved_parts_limit, tighter_parts_limit
-from ..utils.reference_photos import prepare_reference_photos
-from ..utils.saved_parts_inventory import load_inventory_snapshot, load_owned_parts_list, save_inventory
-from ..utils.storage_upload import upload_artifact
 from ..utils.provider_keys import pip_keys
+from ..utils.reference_photos import prepare_reference_photos
+from ..utils.saved_parts_inventory import (
+    load_inventory_snapshot,
+    load_owned_parts_list,
+    save_inventory,
+)
+from ..utils.storage_upload import upload_artifact
 from .imageToBricks import ImageToBricksResponse
 
 DESIGN_FILE = "pip-design.json"
@@ -311,7 +341,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False) -> Built:
+         use_larger_parts: bool = False, recipe_dir: Path | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -324,7 +354,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
             from pip_premium.generation import UnpublishedDraft, build
 
             try:
-                options = {}
+                options = {"recipe_dir": recipe_dir} if recipe_dir else {}
                 if use_larger_parts:
                     from pip_premium.large_parts import SYSTEM_BRIEF
 
@@ -414,7 +444,7 @@ def _change_request(prompt: str, design: Design | None) -> str:
 
 
 async def _build(generation_id, request, agent_id, variant, design, references, key, jev_key=None, _on_thinking=None, *,
-                 on_progress):
+                 on_progress, recipe_dir=None):
     selection_metadata = {}
     saved_selection = None
     selection_lock = asyncio.Lock()
@@ -502,6 +532,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"recipe_dir": recipe_dir} if recipe_dir else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
@@ -775,7 +806,12 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if validate:
             return ImageToBricksResponse(generation_id=job_id, message="Validation could not start.")
         raise
-    start_generation_task(job_id, run_with_output(job_id, _build, request, agent_id, variant, design, references,
+    generate = _build
+    recipe_root = os.getenv("PIP_PREMIUM_RECIPE_DIR")
+    if variant.premium and recipe_root and user_type == "authenticated" and auth_info.get("user_id"):
+        owner = uuid5(NAMESPACE_URL, "premium-builders/" + str(auth_info["user_id"]))
+        generate = partial(_build, recipe_dir=Path(recipe_root) / owner.hex)
+    start_generation_task(job_id, run_with_output(job_id, generate, request, agent_id, variant, design, references,
                                                   key, jev_key, native_progress=True))
     return ImageToBricksResponse(generation_id=job_id, message="Pip generation started.")
 

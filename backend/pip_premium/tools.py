@@ -69,6 +69,7 @@ class Studio:
         self.instructions = None
         self._last_review = None
         self.require_lift = False
+        self.dual_resolution = False
         self.checked = None
         self.actions = {
             f.schema["name"]: getattr(self, f.__name__) for f in vars(Studio).values() if hasattr(f, "schema")
@@ -302,7 +303,7 @@ class Studio:
             return self._last_review[1]
         groups = sections(text)
         parts = expand(groups)
-        result = inspect(self.profiles, parts, self.validate_parts)
+        result = inspect(self.profiles, parts, self.validate_parts, dual=self.dual_resolution)
         if self.require_lift and result.instructions:
             try:
                 result.report["release_studs"] = check_lift(self.profiles, groups, parts)

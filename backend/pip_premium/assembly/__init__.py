@@ -1,13 +1,13 @@
 """Independent mesh-based fit and instruction planning for the Premium studio."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass
-import re
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .fit import Bodies, TOL, contacts, support_warning
+from .fit import TOL, Bodies, DualResolutionBodies, contacts, support_warning
 from .order import blocked_pairs, components, dismantle
 from .profiles import Profiles
 
@@ -149,7 +149,7 @@ def _single_stud_mounts(parts, moves, links, sites):
                        f"between #{i} and #{j}. Add a second spaced anchor or brace.")
 
 
-def inspect(profiles: Profiles, parts, validate=None):
+def inspect(profiles: Profiles, parts, validate=None, *, dual=False):
     """An accepted result owns the exact instruction text to publish."""
     report = {
         "parts": len(parts),
@@ -176,7 +176,7 @@ def inspect(profiles: Profiles, parts, validate=None):
             validate(parts)
         except ValueError as exc:
             return Result({**report, "error": str(exc)[:1000]})
-    bodies = Bodies(parts, profiles)
+    bodies = (DualResolutionBodies if dual else Bodies)(parts, profiles)
     if len(parts) > 1:
         for name in {p.name for p in parts}:
             if not len(profiles.get(name).samples):

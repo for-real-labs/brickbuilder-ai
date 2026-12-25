@@ -1,6 +1,7 @@
 """Independent test solids. No Standard kit, fixtures or validation code."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -351,7 +352,8 @@ def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, 
     assert guide.count("0 STEP") == 2
     assert selected["parts"][1][2] == [0, -8, 0]
     assert selected["parts"][0][3] == pytest.approx(kit.ry(90))
-    for invalid in ([0, 0], [0, -1], [False, 1], [0, 2], ["0", 1], [1], {}, None):
+    assert recipes._select(studio, example, dict(proposal, indices=[1]))
+    for invalid in ([0, 0], [0, -1], [False, 1], [0, 2], ["0", 1], [], {}, None):
         assert recipes._select(studio, example, dict(proposal, indices=invalid)) is None
     selected["source"] = "https://library.ldraw.org/omr/sets/1"
     plan = {"1": selected}
@@ -381,3 +383,141 @@ def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, 
     example["parts"][1]["joins"] = [0]
     example["parts"][1]["xyz"] = [0, -4, 0]
     assert recipes._select(studio, example, proposal) is None  # Even a claimed join cannot bypass collisions.
+
+
+def test_reference_size_is_unsliced_and_larger_motif_can_be_selected(studio):
+    from pip_premium import engineering, recipes, research
+
+    parts = model(studio, *(("plate", 0, -8 * i, 0) for i in range(80)))
+    feature = {"feature": "plate", "parts": "plate"}
+    stock = {"plate": [4]}
+    studio.ws.references["refs/stock.json"] = json.dumps(stock)
+    rows = research._neighborhood(studio, parts, feature, stock)
+    assert len(rows) == 80
+    example = {"feature": "column", "title": "Column", "set": "1-1", "section": "main.ldr",
+                   "path": "refs/1.mpd", "source": None, "download": None, "parts": rows}
+    query = engineering.request(studio, [], {"1": example})
+    assert len(json.loads(query["messages"][0]["content"][0]["text"])["examples"]["1"][-1]) == 80
+    field = query["tools"][0]["input_schema"]["properties"]["indices"]
+    assert "maxItems" not in field and "minItems" not in field
+    proposal = {"indices": list(reversed(range(80))), "feature": "column", "steps": ["Build up.", "Seat on studs."]}
+    seed, steps = recipes._select(studio, example, proposal)
+    assert len(seed["parts"]) == len(expand(sections(steps))) == 80
+    assert not recipes._select(studio, example, dict(proposal, indices=[0, 79]))
+
+
+def _column_builder(studio):
+    studio.lib.colors[1] = ("Blue", (0, 0, 255))
+    studio.lib.titles["3024.dat"] = "Plate"
+    studio.lib.files["3024.dat"] = studio.lib.files["plate.dat"]
+    studio.ws.references["refs/stock.json"] = '{"plate":[4,1]}'
+    example = {
+        "feature": "column", "title": "Column", "set": "1-1", "section": "main.ldr", "path": "refs/1.mpd",
+        "source": None, "download": None, "parts": [
+            {"part": "plate", "color": 4, "xyz": [0, -8 * i, 0], "rotation": list(kit.I), "joins": [1-i]}
+            for i in range(2)
+        ],
+    }
+    spec = {
+        "example": "1", "indices": [0, 1], "feature": "Tower", "steps": ["Stack plates.", "Mount on one stud."],
+        "unit": "layers", "scope": "whole", "size": 3, "other_size": 5, "color": 4, "other_color": 1,
+        "code": """from kit import *
+def build(m, size, color):
+    m.recipe('seed', [color]*2, 20, 0, 0)
+    for i in range(2, size):
+        m.add('plate', color, 20, -8*i, 0)
+""",
+    }
+    return {"1": example}, spec
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_real_builder_variants_mount_persistence_and_reuse_without_research(studio, tmp_path, monkeypatch):
+    from decimal import Decimal
+
+    from pip_premium import agent, recipes
+    from pip_premium.builder_store import BuilderStore
+
+    examples, spec = _column_builder(studio)
+    definition, first = recipes._validate(studio, examples, spec)
+    assert [row["parts"] for row in definition["variants"]] == [3, 3, 5, 5]
+    assert first.measurements["mount"]["xyz"][0] == 20
+    store = BuilderStore(tmp_path / "private")
+    session = agent.Session(None, tmp_path, Decimal(2), None)
+    plan = recipes.Plan(definition, first, "whole").install(session, studio)
+    plan.record(session, studio, store)
+    assert not store.shortlist("tower")
+    plan.publish(studio)
+    plan.record(session, studio, store)
+    key, = store.shortlist("tower")
+    assert "code" not in store.shortlist("tower")[key]
+    assert not BuilderStore(tmp_path / "other").shortlist("tower")
+    assert "recipe-1.png" in {p.name for p in tmp_path.iterdir()}
+
+    fresh = Studio(studio.lib, {}, {}, shelf=object())
+    fresh.ws.references["refs/stock.json"] = '{"plate":[4,1]}'
+    monkeypatch.setattr(recipes.research, "collect", lambda *_: pytest.fail("Repeated research"))
+    choice = {"id": key, "size": "larger", "color": 1, "scope": "component"}
+    reused = recipes.prepare(session, fresh, [], [{}], store=BuilderStore(tmp_path / "private"), choice=choice)
+    assert reused.reused and reused.scope == "component"
+    assert len(reused.build.parts) == 5 and {p.color for p in reused.build.parts} == {1}
+    assert session.spent == 0
+    mount = reused.build.measurements["mount"]
+    y = 0 if mount["kind"] == "socket" else -8
+    fresh.run_python(f"""from kit import *
+m=Model()
+m.component('1', 60, 0, 40, ry(90))
+m.add('3024',4,60,{y},40)
+m.save()""")
+    assert fresh.check_model()["steps"] == 6
+    assert all(np.allclose(p.xyz[::2], [60, 40]) for p in expand(sections(fresh.ws.read("model.mpd"))))
+    fresh.validate_parts = lambda parts: (_ for _ in ()).throw(ValueError("no stock"))
+    assert not recipes.prepare(session, fresh, [], [], store=store, choice=choice)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_builder_rejects_fake_controls_and_missing_seed(studio):
+    from pip_premium import recipes
+
+    examples, spec = _column_builder(studio)
+    with pytest.raises(ValueError, match="Increasing size"):
+        recipes._validate(studio, examples, {**spec, "code": spec["code"].replace("2, size", "2, 3")})
+    with pytest.raises(ValueError, match="primary color"):
+        recipes._validate(studio, examples, {**spec, "code": spec["code"].replace("    m.recipe", "    color=4\n    m.recipe")})
+    with pytest.raises(ValueError, match="source geometry"):
+        recipes._validate(studio, examples, {**spec, "code": "def build(m,size,color): m.add('plate',4,0,0,0)"})
+
+
+def test_builder_fine_geometry_can_veto_a_standard_fit(studio, monkeypatch):
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8, 0))
+    monkeypatch.setattr(Bodies, "hit", lambda self, i, j, pull=None: self.pitch == 1)
+    assert inspect(studio.profiles, parts).instructions
+    assert inspect(studio.profiles, parts, dual=True).report["collisions"] == 1
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS guest integration")
+def test_specialized_builder_keeps_parent_and_rechecks_every_variant(studio, tmp_path):
+    from decimal import Decimal
+
+    from pip_premium import agent, recipes
+    from pip_premium.builder_store import BuilderStore
+
+    examples, spec = _column_builder(studio)
+    original, _ = recipes._validate(studio, examples, spec)
+    store = BuilderStore(tmp_path / "store")
+    parent = store.save(original)
+    revised = dict(spec, code=spec["code"].replace("2, size", "2, size+1"), feature="Column with a cap")
+    choice = {"id": parent, "size": "larger", "color": 1, "scope": "adapt"}
+    plan = recipes._specialize(studio, original, revised, choice)
+    assert len(plan.build.parts) == 6
+    assert [v["parts"] for v in plan.definition["variants"]] == [4, 4, 6, 6]
+    assert store.load(parent)["spec"] == spec
+    session = agent.Session(None, tmp_path, Decimal(4), None)
+    plan.install(session, studio)
+    plan.publish(studio)
+    plan.record(session, studio, store)
+    cards = store.shortlist("Column with a cap")
+    assert len(cards) == 2 and parent in cards
+    child, = cards.keys() - {parent}
+    assert store.load(child)["parent"] == parent
+    assert store.load(parent)["spec"] == spec

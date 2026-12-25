@@ -101,6 +101,14 @@ class Model:
             placements.append(self.add(part, color, x + dx, y + dy, z + dz, mul(rot, matrix), group))
         return placements
 
+    def component(self, key, x, y, z, rot=I, group="main.ldr"):
+        """Place a verified assembly by its exposed mount, preserving designed colors."""
+        with open("refs/recipes.json") as stream:
+            recipe = json.load(stream)[str(key)]
+        dx, dy, dz = apply(rot, recipe["mount"]["xyz"])
+        colors = [p[1] for p in recipe["parts"]]
+        return self.recipe(key, colors, x - dx, y - dy, z - dz, rot, group)
+
     def snap(self, part, color, onto, stud=0, socket=0, twist=0, foot=None, brace=None):
         """Seat a part or a rigid submodel by a measured pair of anchors."""
         if not hasattr(self, "_joints"):

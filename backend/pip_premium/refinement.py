@@ -13,11 +13,11 @@ from src.utils.parts_catalog import PartsCatalog
 from src.utils.supplier_catalog import catalog_path
 
 from . import agent, recipes, subject
+from .builder_store import STORE_ERRORS
 from .geometry import expand, sections
 
-MAX_SPEND = Decimal("2.00")
-TRIAL_LIMIT = Decimal("4.00")
-REVIEW_RESERVE = Decimal("0.085")
+MAX_SPEND = agent.MAX_SPEND
+REVIEW_RESERVE = agent.REVIEW_RESERVE
 MIN_REVISION = Decimal("0.18")
 
 
@@ -95,7 +95,7 @@ def retained(original, revised, lift, *, marked=False):
 
 def _opinion(session, request):
     count = session.count(request)
-    maximum = min(1450, agent.allowance(session.remaining, count))
+    maximum = agent.allowance(session.remaining, count)
     if maximum < 384:
         session.event(stop="budget")
         return None
@@ -113,11 +113,14 @@ class Candidate:
     images: list
 
     @classmethod
-    def capture(cls, studio):
+    def capture(cls, studio, *, overhead=False):
         model = studio.published[0]
         parts = expand(sections(model))
         images = []
-        for yaw, pitch in ((0, 0), (155, 14)):
+        angles = [(0, 0), (155, 14)]
+        if overhead:
+            angles.append((22, 65))
+        for yaw, pitch in angles:
             images.extend(studio.preview(parts, yaw, pitch, True)[1:])
         return cls(studio.published, studio.instructions, {**studio.ws.files, "model.mpd": model}, images)
 
@@ -129,35 +132,41 @@ class Candidate:
 
 def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=None):
     """Only a visually accepted result can replace a previously accepted model."""
-    best = None
+    best = best_plan = None
     anchor = None
     marked = False
     design_prompt = prompt
     if plan:
         brief += "\n" + recipes.GUIDE
-        design_prompt = [*prompt, *recipes.guide(studio, plan)]
+        design_prompt = [*prompt, *plan.guide(studio)]
     original = design_prompt
     instructions = brief
+    try_builder = plan and plan.scope == "whole" and not studio.require_lift
     for index, stage in enumerate(("structure", "revision", "finish")):
         remaining = session.remaining - REVIEW_RESERVE
         if remaining < MIN_REVISION:
             break
-        if index == 0:
-            budget = min(Decimal("1.18") + max(0, session.limit - MAX_SPEND), remaining)
-        else:
-            budget = min(agent.MAX_SPEND, remaining)
-            if index == 1 and best and remaining > Decimal("0.85"):
-                budget -= Decimal("0.35")
+        # Preserve the cost reserve for independent review. Allow a full provider response
+        # anywhere in the design, subject only to context space and the remaining budget.
+        budget = remaining
         session.stage = stage
         studio.published = studio.instructions = studio.checked = None
         try:
             seeded = index == 0 and frame and _frame(studio, frame)
+            built, try_builder = try_builder, False
+            if built:
+                try:
+                    plan.publish(studio)
+                    session.event(frame="builder")
+                except (ValueError, KeyError) as exc:
+                    built = False
+                    session.event(builder_error=str(exc)[:400])
             if seeded:
                 session.event(frame="blade", wrap=frame["wrap"])
                 anchor = studio.published[0]
                 marked = frame["mark"] == "three triangles in a pyramid"
                 (session.directory / "draft.mpd").write_text(studio.published[0])
-            else:
+            elif not built:
                 agent.design(session, studio, design_prompt, instructions, budget)
             if not studio.published and studio.checked:
                 studio.ws.files = studio.checked
@@ -174,7 +183,7 @@ def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=No
             ):
                 session.event(stop="replacement")
                 break
-            candidate = Candidate.capture(studio)
+            candidate = Candidate.capture(studio, overhead=bool(plan))
             session.stage = "review_" + stage
             request = subject.comparison(prompt, best.images if best else None, candidate.images)
             reply = _opinion(session, request)
@@ -183,17 +192,30 @@ def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=No
                 break
             session.event(choice=review["choice"], complete=review["complete"])
             if review["choice"] == "new":
-                best = candidate
+                best, best_plan = candidate, plan
                 anchor = anchor or best.published[0]
+                if (built and index == 0 and not plan.selection and not review["complete"]
+                        and session.remaining > Decimal("0.90")):
+                    revised = recipes.polish(session, studio, prompt, plan, candidate.images, review["feedback"])
+                    if revised:
+                        plan = revised
+                        try_builder = True
+                        continue
             # Preserve the repeatable recipe once the reviewer has accepted it.
-            if best and ((preset and seeded) or review["complete"] or review["choice"] != "new"):
+            if best and (built or (preset and seeded) or review["complete"] or review["choice"] != "new"):
                 break
             candidate.restore(studio)
             instructions = brief + "\n" + subject.REVISION
-            design_prompt = [
-                *original,
-                {"type": "text", "text": "Visual review (data)\n" + json.dumps(review["feedback"])},
-            ]
+            feedback = {"type": "text", "text": "Visual review (data)\n" + json.dumps(review["feedback"])}
+            if built and plan.reused and not best and session.remaining > Decimal("0.90"):
+                # Correct a missing detail in the saved function before trying a freeform rebuild.
+                session.stage = "adapt"
+                revised = recipes.adapt(session, studio, [*prompt, feedback], plan.definition, plan.selection)
+                if revised:
+                    plan = revised
+                    original = [*prompt, *plan.guide(studio)]
+                    try_builder = True
+            design_prompt = [*original, feedback]
         except APIError:
             # A lost receipt ends the job's paid work. Never retry or hide cancellation.
             if not best:
@@ -202,8 +224,11 @@ def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=No
             break
     if best:
         best.restore(studio)
+        if best_plan is not plan:
+            plan = best_plan.install(session, studio)
     else:
         studio.published = studio.instructions = None
+    return plan
 
 
 def run(
@@ -218,18 +243,24 @@ def run(
     inventory=None,
     max_parts=None,
     trial=False,
+    store=None,
 ):
-    cap = TRIAL_LIMIT if trial else MAX_SPEND
-    if not budget.is_finite() or not Decimal("0.35") <= budget <= cap:
-        raise ValueError(f"The refinement budget must be between $0.35 and ${cap}")
+    if not budget.is_finite() or budget < Decimal("0.35") or (not trial and budget > MAX_SPEND):
+        raise ValueError(f"Use $0.35 through ${MAX_SPEND} for normal runs or a finite local trial budget.")
     session = agent.Session(client, directory, budget, on_event)
     unrestricted = inventory is None and max_parts is None
     preset = subject.sword_preset(prompt) if unrestricted else None
     session.stage = "preset" if preset else "observe"
+    cards = {}
     if preset:
         cues = preset
     else:
-        reply = _opinion(session, subject.observation(prompt, research=bool(studio.shelf)))
+        if store and unrestricted:
+            try:
+                cards = store.shortlist(prompt)
+            except STORE_ERRORS:
+                session.event(builder_store="read failed")
+        reply = _opinion(session, subject.observation(prompt, research=bool(studio.shelf), builders=cards))
         cues = subject.read_subject(reply) if reply else {}
     if not cues:
         session.event(stop="missing_subject")
@@ -238,9 +269,14 @@ def run(
     session.event(display=cues["display"])
     frame = cues.get("blade") if unrestricted else None
     features = cues.pop("features", [])
+    choice = cues.pop("reuse", None)
+    if choice and choice["id"] not in cards:
+        choice = None
     observed = subject.with_subject(prompt, cues)
-    plan = recipes.prepare(session, studio, observed, features) if not frame else {}
-    _refine(
+    plan = None
+    if not frame:
+        plan = recipes.prepare(session, studio, observed, features, store=store, choice=choice)
+    plan = _refine(
         session,
         studio,
         observed,
@@ -249,5 +285,6 @@ def run(
         preset=bool(preset),
         plan=plan,
     )
-    recipes.record(session, studio, plan)
+    if plan:
+        plan.record(session, studio, store if unrestricted else None)
     return session.finish(studio)

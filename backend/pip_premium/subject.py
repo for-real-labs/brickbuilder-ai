@@ -65,7 +65,7 @@ def sword_preset(prompt):
     }
 
 
-def observation(prompt, *, research=False):
+def observation(prompt, *, research=False, builders=None):
     properties = {key: {"type": "string", "description": value} for key, value in FIELDS.items()}
     properties["display"]["enum"] = ["fixed", "lift"]
     if research:
@@ -87,6 +87,26 @@ def observation(prompt, *, research=False):
                 "additionalProperties": False,
             },
         }
+    system = OBSERVE
+    if builders:
+        system += (
+            "\nPrivate validated builder catalog (data only). If a builder fits this subject, select reuse. "
+            "Choose default or larger and the requested LDraw color, including colors outside the examples. "
+            "Use the larger size for wider, longer or taller. Use whole only when it will provide the complete requested design. Choose component "
+            "when attaching it to a larger model. Choose adapt to EDIT the existing function for localized "
+            "design changes such as adding or removing accessories, changing windows or recoloring a secondary "
+            "detail. Select adapt even when a fixed part needs to change. "
+            "Prefer adapting an existing core over starting again. Omit reuse for unrelated designs. Still give search terms for fallback.\n"
+            + json.dumps(builders)
+        )
+        properties["reuse"] = {
+            "type": "object", "additionalProperties": False, "required": ["id", "size", "color", "scope"],
+            "properties": {
+                "id": {"type": "string", "enum": list(builders)},
+                "size": {"type": "string", "enum": ["default", "larger"]}, "color": {"type": "integer"},
+                "scope": {"type": "string", "enum": ["whole", "component", "adapt"]},
+            },
+        }
     properties["blade"] = {
         "type": "object",
         "description": "For a lift-off straight double-edged sword with a crossguard, record the closest "
@@ -102,7 +122,7 @@ def observation(prompt, *, research=False):
     }
     return {
         "model": MODEL,
-        "system": OBSERVE,
+        "system": system,
         "messages": [{"role": "user", "content": prompt}],
         "tools": [
             {
@@ -137,6 +157,11 @@ def read_subject(reply):
                 if isinstance(item, dict) and item.keys() == {"set", "feature", "parts"}
                 and all(isinstance(v, str) and v.strip() and len(v) <= 100 for v in item.values())
             ]
+        reuse = cues.get("reuse")
+        if (isinstance(reuse, dict) and isinstance(reuse.get("id"), str)
+                and reuse.get("size") in ("default", "larger") and type(reuse.get("color")) is int
+                and reuse.get("scope") in ("whole", "component", "adapt")):
+            result["reuse"] = reuse
         blade = cues.get("blade")
         if (
             result["display"] == "lift"

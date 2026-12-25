@@ -125,8 +125,26 @@ def test_audit_requires_connected_neighbors_and_keeps_attribution_out_of_geometr
     model.add(100, 14, 84, 40, 10, kit.rz(90))
     text = "\n".join(model.groups["main.ldr"])
     studio = SimpleNamespace(ws=Workspace({KEY: MPD}), published=(text, ""), instructions=text+"\n")
-    log = {}
-    recipes.record(SimpleNamespace(event=log.update), studio, plan)
-    assert log == {"matched_recipes": [], "matched_parts": {"A": 2}}
+    assert recipes.coverage(expand(sections(text)), plan) == {"A": 2}
+    studio.instructions += recipes._credits(studio, [plan["A"]])
     assert LINKS["source_url"] in studio.instructions and "Author: Illustrator" in studio.instructions
     assert "CC BY 4.0" in studio.instructions and len(expand(sections(studio.instructions))) == 3
+
+
+def test_private_catalog_exposes_only_metadata_and_accepts_only_known_choices(tmp_path):
+    from pip_premium.builder_store import BuilderStore
+
+    store = BuilderStore(tmp_path / "A")
+    spec = {"feature": "Lorry", "unit": "length", "size": 8, "other_size": 12, "color": 4,
+            "other_color": 1, "code": "sensitive-source", "scope": "whole"}
+    key = store.save({"spec": spec})
+    cards = store.shortlist([{"type": "text", "text": "red lorry"}, {"type": "image"}])
+    assert not BuilderStore(tmp_path / "B").shortlist("red lorry")
+    with pytest.raises(ValueError, match="unavailable"):
+        BuilderStore(tmp_path / "B").load(key)
+    request = subject.observation("Empty lorry", builders=cards, research=True)
+    assert "sensitive-source" not in str(request)
+    options = request["tools"][0]["input_schema"]["properties"]["reuse"]["properties"]
+    assert options["id"]["enum"] == [key]
+    assert options["scope"]["enum"] == ["whole", "component", "adapt"]
+    assert options["size"]["enum"] == ["default", "larger"]

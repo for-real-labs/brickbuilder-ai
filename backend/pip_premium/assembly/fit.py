@@ -192,6 +192,17 @@ class Bodies:
         return None
 
 
+class DualResolutionBodies(Bodies):
+    """Require the same static fit and insertion path to clear both sample grids."""
+
+    def __init__(self, parts, profiles):
+        super().__init__(parts, profiles)
+        self.fine = Bodies(parts, profiles, fine=True)
+
+    def hit(self, i, j, pull=None):
+        return super().hit(i, j, pull) or self.fine.hit(i, j, pull)
+
+
 def _lattice_hit(a, b, pitch):
     lo = b[:, :2].min(0)
     size = np.rint((b[:, :2].max(0) - lo) / pitch).astype(int) + 1
