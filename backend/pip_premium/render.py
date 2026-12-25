@@ -39,7 +39,7 @@ def rasterize(faces, paint, rgb, depth, owner, number):
                         rgb[y, x, j] = min(255, paint[i, j] * shade + gloss)
 
 
-def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
+def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False):
     if not parts:
         raise ValueError("No known parts to render")
     a, b = map(math.radians, (yaw, pitch))
@@ -59,8 +59,17 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
     rgb = np.full((h, w, 3), [243, 244, 247], dtype=np.uint8)
     palette = {code: value[1] for code, value in lib.colors.items()}
     palette[16] = (172, 175, 184)
+    # Keep the original preview path for the comparison baseline. Composite
+    # the nearest glass surface once, so a closed mesh cannot self-occlude.
+    opacity = getattr(lib, "opacity", {}) if glazing else {}
+    alpha = np.array([opacity.get(p.color, 1) for p in parts], dtype=np.float32)
+    order = sorted(range(len(parts)), key=lambda i: alpha[i] < 1)
+    backing = None
     count = 0
-    for i, piece in enumerate(parts):
+    for i in order:
+        piece = parts[i]
+        if alpha[i] < 1 and backing is None:
+            backing = rgb.copy()
         faces, paint = lib.mesh(piece.name)
         count += len(faces)
         if count > 16000000:
@@ -75,6 +84,10 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
             labels, index = np.unique(np.where(paint == 16, piece.color, paint), return_inverse=True)
             colors = np.array([palette.get(code, palette[16]) for code in labels], np.uint8)[index]
         rasterize(screen, colors, rgb, depth, owner, i)
+    if backing is not None:
+        mask = (owner >= 0) & (alpha[owner] < 1)
+        amount = alpha[owner[mask], None]
+        rgb[mask] = rgb[mask] * amount + backing[mask] * (1 - amount)
     edge = (owner != np.roll(owner, 1, 0)) | (owner != np.roll(owner, 1, 1))
     rgb[edge & (owner >= 0)] = rgb[edge & (owner >= 0)] * 0.65
     if showcase:

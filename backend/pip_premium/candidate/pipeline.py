@@ -68,8 +68,11 @@ def _checkpoint(studio, directory, tasks):
         (directory / f"task_{i}.py").write_text(task.code)
 
 
-def run(client, studio, prompt, directory, *, on_event=None, inventory=None, larger_parts=False):
+def run(
+    client, studio, prompt, directory, *, on_event=None, inventory=None, larger_parts=False, sculpt=False
+):
     session = Meter(client, directory, on_event)
+    session.sculpt = sculpt
     start_cpu, start = process_time(), monotonic()
     refinement.prepare(studio, {}, inventory)
     studio.dual_resolution = True
@@ -80,7 +83,7 @@ def run(client, studio, prompt, directory, *, on_event=None, inventory=None, lar
     interfaces.setup(studio)
     tasks = []
     try:
-        ref, refs, layout = plan.prepare(session, studio, prompt, guidance)
+        ref, refs, layout = plan.prepare(session, studio, prompt, guidance, sculpt=sculpt)
         studio.require_lift = layout.lift
         for i, task in enumerate(layout.modules):
             if on_event:
@@ -144,6 +147,8 @@ def run(client, studio, prompt, directory, *, on_event=None, inventory=None, lar
             source = (directory / "checked.mpd").read_text()
             (directory / "draft.mpd").write_text(source)
             studio.ws.write("model.mpd", source)
+            if (directory / "checked.ldr").is_file():
+                (directory / "draft.ldr").write_text((directory / "checked.ldr").read_text())
         session.event(stop=str(exc)[:500])
     session.event(elapsed_s=round(monotonic() - start, 3), host_cpu_s=round(process_time() - start_cpu, 3))
     return session.finish(studio)

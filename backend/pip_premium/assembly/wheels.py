@@ -38,6 +38,17 @@ MATES = {
     ("2458.dat", "55981.dat"): Mate((0, 10, -30), (-1, 0, 0, 0, 1, 0, 0, 0, -1)),
 }
 
+# 40378 has a connect2 Technic pin along local -Z. At its opposite end
+# the LDraw !HELP gives the complete seat and X rotation of 40379.
+_DIAGONAL = 0.5**0.5
+CURVED_MATES = {
+    ("3700.dat", "40378.dat"): Mate((0, 10, -10), (-1, 0, 0, 0, 1, 0, 0, 0, -1)),
+    ("40378.dat", "40379.dat"): Mate(
+        (0, -36, 120), (1, 0, 0, 0, _DIAGONAL, -_DIAGONAL, 0, _DIAGONAL, _DIAGONAL),
+        (0, -_DIAGONAL, _DIAGONAL),
+    ),
+}
+
 # In the installed parts, 18975's outer pegholes open on local X at ±40
 # and 3700's on Z at ±10. Both are centered at Y=10. These accept the
 # compressible end of the axle pin. The wheel's cross bore takes its other end.
@@ -111,6 +122,8 @@ class WheelFits:
         self.gears = gears
         self.library = library
         self.mates = dict(MATES)
+        if gears:
+            self.mates.update(CURVED_MATES)
         self.shortcuts = {}
         # Only official two-part rim + tyre shortcuts in the trusted library.
         for name, title in library.titles.items():

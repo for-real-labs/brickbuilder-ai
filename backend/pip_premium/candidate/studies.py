@@ -107,7 +107,7 @@ class Studies:
             "unverified": len(missed),
             "optionsToTest": alternatives,
         }
-        image = encode_image(render(s.lib, parts, yaw=32, pitch=24, width=316, showcase=True))
+        image = encode_image(render(s.lib, parts, yaw=32, pitch=24, width=316, showcase=True, glazing=True))
         return similar, note, image, recipes._credits(s, [info])
 
     def examples(self, index):

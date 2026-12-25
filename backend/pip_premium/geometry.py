@@ -90,11 +90,14 @@ class Library:
                     with path.open(errors="replace") as source:
                         self.titles[key] = source.readline().strip()[2:]
         self.colors = {}
+        self.opacity = {}
         for line in (root / "LDConfig.ldr").read_text(errors="replace").splitlines():
             match = re.search(r"!COLOUR\s+(\S+)\s+CODE\s+(\d+)\s+VALUE\s+#(\w{6})", line)
             if match:
                 label, code, rgb = match.groups()
                 self.colors[int(code)] = (label, tuple(bytes.fromhex(rgb)))
+                if alpha := re.search(r"\bALPHA\s+(\d+)", line):
+                    self.opacity[int(code)] = int(alpha[1]) / 255
 
     def _mesh(self, name):
         if name not in self.files:

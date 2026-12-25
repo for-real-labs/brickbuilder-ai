@@ -11,7 +11,7 @@ uv run python -m pip_premium.candidate 'A compact tabletop observatory' \
   --arm candidate --max-parts 300 --out "$HOME/pip-trials/observatory-1"
 ```
 
-Use `--arm baseline` for the merged one-by-one planner and builders. Both arms use the same customer brief, packaged set archive, supplier snapshot, model and $1.50 ceiling. Repeat `--photo PATH` for reference images. `--inventory PATH` accepts the existing inventory upload formats. `--larger-parts` supplies the standard design guidance. Photos, the prompt, inventory information and selected study material can be sent to the model. Keep trial outputs private.
+Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm sculpt` for an experimental whole-model silhouette, surfacing and finish sequence. All three use the same customer brief, packaged set archive, supplier snapshot, model and $1.50 ceiling. Repeat `--photo PATH` for reference images. `--inventory PATH` accepts the existing inventory upload formats. `--larger-parts` supplies the standard design guidance. Photos, the prompt, inventory information and selected study material can be sent to the model. Keep trial outputs private.
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
@@ -25,6 +25,12 @@ A successful local run writes the approved source, ordered guide, inventory and 
 * For a flat task the host can identify identical rigid branches from the contact graph. Each candidate copy has to pass independent build and installation checks. The expanded pose multiset must be unchanged. The verified guide records actual copies, installation directions and orientation. The interactive viewer and booklet use the same sequence.
 * A failed interface can trigger a parent repair and revalidation of the dependent suffix. The final six-view review can request a localized correction. A failed revision retains the previous checkpoint. A rejected build cannot be rescued by skipping review.
 * Supported keyed fits include the central bores of 3648 and 3649 and the 32123 family of half bushes. The shaft must traverse the new seat, and both collision grids remain active. Pins, clips and bars retain the existing measured rules. An exposed connector is a candidate until the complete insertion path is checked. The support tests are conservative heuristics. Rotation under load, hinge motion, clutch force, handling and stability still require further evidence.
+
+### Sculpting and refinement
+
+The sculpting arm uses one set of shared coordinates. A first builder draws solid regions, erases negative space, and anchors shaped parts, exposed mechanisms and side-mounted details. Subsequent builders receive the rendered result and edit the source. The host packs stock into staggered courses and tries alternative contours and seam reinforcement locally. It tests repeated branches and cuts before naming real installation units. A physical failure discards the option. A visual failure preserves the latest checked draft for diagnosis.
+
+The two workflows trade off explicit control of assembly boundaries against automatic packing and discovery. Dense sculpture can take significant CPU time, and automatic cuts may still leave a single large core. Good silhouettes, glass, smooth transitions and the structural quality of thin protrusions need evaluation. A passing geometry check alone never earns a successful result.
 
 ### Accounting
 

@@ -85,7 +85,7 @@ h2, top h5, tyre ground h0, top h7.5. Reserve 1.5 studs outboard and +/-1.5 stud
 Raised fender helper spans 2x6, needs end supports, bottom h6, top h12."""
 
 
-def prepare(session, studio, prompt, guidance):
+def prepare(session, studio, prompt, guidance, *, sculpt=False):
     content = prompt if isinstance(prompt, list) else [text(prompt)]
     session.allocate("layout", "study", "0.085")
     stock = json.loads(studio.ws.read("refs/stock.json"))
@@ -102,10 +102,29 @@ def prepare(session, studio, prompt, guidance):
             f" If relevant, verified 2458+66727+18977 wheel helper diameter {diameter:g} studs. "
             "Scale the whole vehicle to those tires if using them. Respect explicit dimensions."
         )
+    if sculpt and all(pid in stock for pid in ("2458", "55981", "92402")):
+        constraints += " Second wheel option with measured helper 55981+92402 has diameter 3.8 studs."
     study = design(session, Study, STUDY, [*content, text(constraints)], 2200, Decimal(0), effort="low")
     features = [f.model_dump() for f in study.features]
     refs = Studies(studio, features)
     candidates = refs.scale_options(study.scales)
+    if sculpt:
+        width, depth, height = study.scales[0]
+        task = Task(
+            name="Complete silhouette",
+            brief=study.vision,
+            checks=["complete, distinctive, detailed and physically convincing"],
+            box=(0, 0, width, depth, 0, height),
+            studies=list(range(len(features))),
+        )
+        plan = Plan(
+            rules=f"Choose an envelope to suit the measured elements. Possible sizes W,D,H: {study.scales}. {constraints} {guidance}",
+            modules=[task],
+        )
+        (session.directory / "study.json").write_text(study.model_dump_json())
+        (session.directory / "plan.json").write_text(plan.model_dump_json())
+        session.event(planned=1, studies=refs.ranked)
+        return Reference(content, study.vision), refs, plan
     session.allocate("layout", "plan")
     plan = design(
         session,

@@ -78,7 +78,7 @@ def _save_result(root, studio):
         writer.writerow(["part_id", "color_id", "quantity"])
         for lot, quantity in sorted(Counter((p.name[:-4], p.color) for p in parts).items()):
             writer.writerow([*lot, quantity])
-    render(studio.lib, parts, width=1200, showcase=True).save(root / "preview.png")
+    render(studio.lib, parts, width=1200, showcase=True, glazing=True).save(root / "preview.png")
     return {
         "approved": True,
         "replay": True,
@@ -89,7 +89,7 @@ def _save_result(root, studio):
 
 def run_job(client, root, arm, prompt, *, photos=(), inventory=None, max_parts=None, larger_parts=False):
     if (
-        arm not in ("candidate", "baseline")
+        arm not in ("candidate", "baseline", "sculpt")
         or not prompt.strip()
         or (max_parts is not None and max_parts < 1)
     ):
@@ -103,8 +103,8 @@ def run_job(client, root, arm, prompt, *, photos=(), inventory=None, max_parts=N
     try:
         studio, brief, catalog = generation.prepare_studio(prompt, photos, inventory, max_parts, None)
         options = {"inventory": catalog, "larger_parts": larger_parts}
-        if arm == "candidate":
-            pipeline.run(client, studio, brief, root, **options)
+        if arm in ("candidate", "sculpt"):
+            pipeline.run(client, studio, brief, root, sculpt=arm == "sculpt", **options)
         else:
             session = Meter(client, root, baseline=True)
             subassemblies.run(client, studio, brief, root, session=session, **options)

@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prompt")
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--arm", choices=("baseline", "candidate"), default="candidate")
+    parser.add_argument("--arm", choices=("baseline", "candidate", "sculpt"), default="candidate")
     parser.add_argument("--photo", type=Path, action="append", default=[])
     parser.add_argument("--inventory", type=Path)
     parser.add_argument("--max-parts", type=int)

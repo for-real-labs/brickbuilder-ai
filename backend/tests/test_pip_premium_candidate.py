@@ -538,3 +538,312 @@ def test_truncated_script_can_resume_in_the_middle_of_a_part_id(tmp_path, monkey
     assert observed[0][0] == "build" and observed[1][0] == "repair"
     assert observed[1][1][0] == text("current task")
     assert text("reference") not in observed[1][1]
+
+
+def test_lamination_uses_stocked_alternative_fills_and_hard_quantities():
+    from pip_premium.candidate.laminate import Courses
+
+    cells = {(x, 0, 0): 4 for x in range(4)}
+    stock = {"3710": [4], "3023b": [4], "3024": [4]}
+    limits = {("3710", 4): 0, ("3023b", 4): 2}
+    packed = Courses(cells, set(), stock, limits.copy(), False)
+    packed.pack(0, {})
+    assert [row[0] for row in packed.output] == ["3023b", "3023b"]
+    assert packed.limits["3023b", 4] == 0
+    limits["3023b", 4] = 1
+    with pytest.raises(ValueError, match="stocked fill"):
+        Courses(cells, set(), stock, limits, False).pack(0, {})
+
+
+def test_volume_boolean_operations_keep_negative_space():
+    from pip_premium.candidate.solid import Solid
+
+    body = Solid(kit.Model())
+    body.runs(1, 0, 0, [(2, 1, 2, 0, 2), (4, 0, 4, 0, 2)], 0)
+    body.box(2, 3, 1, 1, 1, 1, 4)
+    body.box(3, 3, 0, 1, 2, 2, None)
+    assert len(body.cells) == 36 and body.cells[2, 3, 1] == 4
+    assert (3, 4, 0) not in body.cells
+    body.oval(0, 0, 2, 5, 5, 1, 71)
+    assert (0, 0, 2) not in body.cells and body.cells[2, 2, 2] == 71
+    with pytest.raises(ValueError):
+        body.box(0, 0, 0, 1000, 1000, 1, 1)
+
+
+def test_sculpted_notch_and_sideways_detail_replay(real_studio):
+    code = """def design(f):
+    f.box(1,2,0,7,5,4,0)
+    f.box(4,4,0,1,3,4,None)
+    f.oval(1,2,4,7,5,1,71)
+    f.face(2,2,1,0,4)
+    f.part(15068,3,2,5,1)
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="test", brief="relief", checks=["light"], box=(0, 0, 9, 9, 0, 8))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    lamp = next(p for p in task.parts if p.name == "98138.dat")
+    assert lamp.xyz[2] < 40 and lamp.color == 4
+
+
+@pytest.mark.parametrize("large,tire", [(False, "18977.dat"), (True, "92402.dat")])
+def test_sculpted_wheel_pairs_touch_ground_and_reject_hanging_trim(real_studio, large, tire):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.box(2,0,1,4,12,3,0)
+    for z in (3,9):
+        f.axle(0,z,8,large=LARGE)
+""".replace("LARGE", str(large))
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="test", brief="chassis", checks=["ground"], box=(0, 0, 8, 12, 0, 9))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == tire for p in task.parts) == 4
+    sculpt.ground(real_studio, task.parts)
+    hanging = placement("1 0 10 0 30 1 0 0 0 1 0 0 0 1 3024.dat")
+    with pytest.raises(ValueError, match="ground"):
+        sculpt.ground(real_studio, [*task.parts, hanging])
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+def test_sculpt_gear_is_retained_on_a_fully_engaged_axle(real_studio, yaw):
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,10,0)
+    f.gear(3,3,3,{yaw})
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="mechanism", brief="gear", checks=["bearing"], box=(0, 0, 8, 8, 0, 10))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert {"3700.dat", "3648.dat", "4519.dat", "3713.dat"} <= {p.name for p in task.parts}
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    gear = next(p for p in task.groups["main.ldr"] if p.name == "3648.dat")
+    gear.xyz[1] += 1
+    with pytest.raises(ValueError):
+        assembly.check_task(real_studio, [], task.groups, "gear")
+
+
+def test_numbered_edits_keep_original_line_offsets_and_reject_ambiguous_changes():
+    from pip_premium.candidate import sculpt
+
+    code = "def design(f):\n    a=1\n    b=2\n    c=3"
+    assert sculpt.numbered(code).splitlines()[-1] == "4|    c=3"
+    result = sculpt.patch(code, [[2, 2, "    a=2\n    d=4"], [4, 4, "    c=8"]])
+    assert result.splitlines()[2:] == ["    d=4", "    b=2", "    c=8"]
+    for bad in ([[2, 3, ""], [3, 4, ""]], [[1, 2, ""]], [[1, 5, ""]], [[True, 3, ""]], [[2, 2, 3]], [], [{}]):
+        with pytest.raises(ValueError):
+            sculpt.patch(code, bad)
+
+
+def test_finish_is_a_separate_design_pass_and_repairs_see_the_checked_image(tmp_path, monkeypatch):
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    captured = []
+
+    def reply(session, query, *args):
+        captured.append((session.bucket, query["messages"][0]["content"]))
+        return SimpleNamespace(
+            stop_reason="end_turn", content=[SimpleNamespace(type="text", text='[[2,2,"    a=3"]]')]
+        )
+
+    monkeypatch.setattr(build, "send", reply)
+    program = "def design(f):\n    a=1"
+    image = {"type": "image", "source": "checked"}
+    for finish in (True, False):
+        assert build.script(
+            session, ([text("user")], [text("reference")]), "", 0, program, "gap", image=image, finish=finish
+        ).endswith("    a=3")
+    assert [bucket for bucket, _ in captured] == ["build", "repair"]
+    assert all(image in body and text("reference") not in body for _, body in captured)
+
+
+def test_curved_tail_requires_the_documented_diagonal_joint_and_pin_seat():
+    import numpy as np
+    from pip_premium.assembly.wheels import WheelFits
+    from pip_premium.geometry import Piece
+
+    library = SimpleNamespace(titles={})
+    baseline = WheelFits(library)
+    fits = WheelFits(library, gears=True)
+    block = Piece("3700.dat", 72, np.zeros(3), np.eye(3))
+    shaft = Piece("40378.dat", 15, np.array([0.0, 10.0, -10.0]), np.reshape(kit.ry(180), (3, 3)))
+    tip = Piece(
+        "40379.dat", 15, np.array([0.0, -26.0, -130.0]), shaft.rotation @ np.reshape(kit.rx(45), (3, 3))
+    )
+    assert baseline.match(shaft, tip) is None
+    assert np.allclose(fits.match(block, shaft).outward, [0, 0, -1])
+    assert not fits.match(block, shaft).interference_fit
+    assert not fits.match(shaft, tip).interference_fit
+    assert np.allclose(fits.match(shaft, tip).outward, -fits.match(tip, shaft).outward)
+    tip.xyz[0] += 0.1
+    assert fits.match(shaft, tip) is None
+    tip.xyz[0] -= 0.1
+    tip.rotation[:] = np.eye(3)
+    assert fits.match(shaft, tip) is None
+    shaft.xyz[2] -= 1
+    assert fits.match(block, shaft) is None
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+def test_curved_pin_assembly_checks_real_clearance_and_replays(real_studio, yaw):
+    code = f"""def design(f):
+    f.box(-2,-2,0,6,6,4,0)
+    f.horn(0,0,4,{yaw})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="curve", brief="horn", checks=["balance"], box=(-2, -2, 6, 6, 0, 24))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    assert "0.707" in guide
+    if yaw == 0:
+        with pytest.raises(ValueError, match="standing pose"):
+            build.proposals(real_studio, [], layout, code.replace("-2,-2,0,6,6", "0,0,0,2,2"))
+        with pytest.raises(ValueError, match="plastic"):
+            build.proposals(real_studio, [], layout, code + "    f.box(0,-2,4,2,1,5,0)\n")
+
+
+@pytest.mark.parametrize(
+    "style,pid",
+    [
+        ("vent", "2412b"),
+        ("pipe", "3062b"),
+        ("dial", "3960"),
+        ("rivet", "4073"),
+        ("lens", "4740"),
+        ("shell", "15068"),
+        ("fin", "50950"),
+    ],
+)
+def test_side_detail_in_four_poses(real_studio, style, pid):
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,13,0)
+    for x,z,a in ((3,0,0),(0,3,90),(3,7,180),(7,3,270)):
+        f.trim(x,z,5,a,'{style}',297,4,72)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="trim", brief="wall", checks=["anchors"], box=(0, 0, 8, 8, 0, 14))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == pid + ".dat" for p in task.parts) >= 4
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_clear_parts_show_nearer_and_deeper_surfaces_in_either_order(real_studio):
+    import numpy as np
+    from pip_premium.render import render
+
+    clear = placement("1 47 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat")
+    rear = placement("1 1 0 0 40 1 0 0 0 1 0 0 0 1 3001.dat")
+
+    def center(order, glazing):
+        a = np.array(render(real_studio.lib, order, pitch=0, width=80, glazing=glazing))
+        return a[a.shape[0] // 2, a.shape[1] // 2].astype(int)
+
+    alpha = center([clear, rear], True)
+    opaque = center([clear, rear], False)
+    assert (alpha == center([rear, clear], True)).all()
+    assert opaque[0] > alpha[0] > center([rear], True)[0] and alpha[2] > alpha[0]
+    rear.xyz[2] = -40
+    assert (center([clear, rear], True) == center([rear], True)).all()
+
+
+def test_multi_stud_leg_pairs_are_identified_and_mounted_intact(real_studio):
+    from pip_premium.candidate import repeats
+
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    for x in (0,4):
+        b(x,0,2,1,0,0)
+        for side in (0,1):
+            b(x+side,0,1,1,3,4)
+            b(x+side,0,1,1,6,71)
+        p(x,0,2,1,9,72)
+    p(0,0,6,1,10,0)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + code))
+    task = assembly.check_task(real_studio, [], groups, "test")
+    result = repeats.factor(real_studio, [], task, "test")
+    assert len(result.groups) == 2 and len(result.units) == 3
+    assert len(result.units[-1].parts) == 6
+    assert poses(task.parts) == poses(result.parts)
+    source, guide = assembly.final(real_studio, [result])
+    assert "COPY 2 2" in guide
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_curved_alternative_respects_clearance_and_keeps_the_shoulder(real_studio):
+    code = """def design(f):
+    f.box(0,0,0,6,8,5,4)
+    f.box(0,1,5,6,6,1,4)
+    f.box(0,2,6,6,4,1,4)
+    f.part(98138,2,3,7,71)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="curve", brief="shell", checks=["balance"], box=(0, 0, 6, 8, 0, 8))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert any(p.name in ("24309.dat", "15068.dat", "50950.dat") for p in task.parts)
+    assert any(p.name == "98138.dat" and p.xyz.tolist() == [50, -64, 70] for p in task.parts)
+    flat = build.proposals(real_studio, [], layout, code + "    f.bevel=False\n")[0]
+    assert poses(task.parts) != poses(flat.parts)
+
+
+@pytest.mark.parametrize("angle", [None, 0, 90, 180, 270])
+def test_stepped_round_sections_replay(real_studio, angle):
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,14,0)
+    x,z,h={{0:(3,0,6),90:(0,3,6),180:(3,7,6),270:(7,3,6),None:(2,2,14)}}[{angle}]
+    f.drum(x,z,h,[(2,1,72),(4,3,70),(4,3,297),(4,6,70),(2,1,72)],{angle},72)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="column", brief="drum", checks=["clear"], box=(0, 0, 8, 8, 0, 30))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "87081.dat" for p in task.parts) == 4
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_overhang_braces_preserve_explicit_voids_and_connect_two_plates():
+    from pip_premium.candidate.laminate import Courses
+
+    cells = {(0, 0, 0): 0, (1, 0, 0): 4}
+    stock = {"3024": [0, 4], "3023b": [0, 4]}
+
+    def brace(protected):
+        packed = Courses(cells, set(), stock, None, True)
+        packed.pack(0, {})
+        assert len(packed.output) == 2
+        return packed.braces(protected)
+
+    assert brace({(1, 0, 1)}) == (cells, {})
+    revised, bonds = brace(set())
+    assert bonds[(0, 0, 1)] == (1, 0, 1) and len(revised) == 4
+    packed = Courses(revised, set(), stock, None, True)
+    packed.pack(0, bonds)
+    assert len(packed.output) == 3 and len({packed.root(i) for i in range(3)}) == 1
+
+
+def test_ellipsoid_has_recessed_upper_and_lower_edges():
+    from pip_premium.candidate.solid import Solid
+
+    f = Solid(kit.Model())
+    f.oval(0, 0, 0, 9, 9, 9, 71, "ball")
+    assert (4, 4, 0) in f.cells and (4, 4, 8) in f.cells
+    assert (0, 4, 4) in f.cells and (0, 4, 0) not in f.cells
+    assert (4, 0, 4) in f.cells and (4, 0, 8) not in f.cells
+    assert (0, 0, 4) not in f.cells

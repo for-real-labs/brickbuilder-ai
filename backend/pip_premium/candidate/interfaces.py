@@ -20,6 +20,8 @@ def setup(studio):
         dict.fromkeys(
             [
                 *SHAPES,
+                "3960",
+                "4740",
                 *map(str, grid.P.values()),
                 *map(str, grid.B.values()),
                 *map(str, grid.T.values()),

@@ -17,7 +17,7 @@ from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
-from . import assembly, interfaces, repeats, review, shapes, stock
+from . import assembly, interfaces, repeats, review, sculpt, shapes, stock
 
 SOURCE = (
     subassemblies.GRID
@@ -127,23 +127,44 @@ def context(studio, ref, refs, plan, index, tasks):
     return items, hints
 
 
-def script(session, content, guidance, remaining, code="", error=""):
-    repair = bool(error)
+def script(session, content, guidance, remaining, code="", error="", *, image=None, finish=False):
+    repair = bool(error) and not finish
+    whole = getattr(session, "sculpt", False)
     content, examples = content
     label = session.stage
     brief = next((b for b in reversed(content) if b["type"] == "text"), None)
     session.allocate(
         "repair" if repair else "build", label, Decimal(0) if repair else Decimal("0.084") * remaining
     )
-    if repair:
+    prompt = (sculpt.PROMPT if whole else BUILDER) + guidance
+    if whole and code:
+        prompt += "\n" + sculpt.EDIT
+        content = [
+            *content,
+            *([image] if image else []),
+            text(
+                f"Numbered program\n{sculpt.numbered(code)}\n{finish if isinstance(finish, str) else sculpt.FINISH if finish else error[-1200:]}"
+            ),
+        ]
+    elif repair:
         # Drop optional reference crops on repair. Preserve the actual prior draft and prompt.
         content = [*content, text(f"Last code\n{code}\nFix: {error[-1200:]}")]
     else:
         content = [*content, *examples]
-    query = request(BUILDER + guidance, content)
-    reply = send(session, query, 2400 if repair else 4600, Decimal(0), "low")
+    query = request(prompt, content)
+    reply = send(
+        session,
+        query,
+        (2400 if repair else 4500 if finish else 8200) if whole else (2400 if repair else 4600),
+        Decimal(0),
+        "medium" if whole and not code and not repair else "low",
+    )
     answer = response_text(reply)
-    if reply.stop_reason == "max_tokens" and answer.startswith("def build(") and len(answer) >= 500:
+    if (
+        reply.stop_reason == "max_tokens"
+        and answer.startswith(("def build(", "def design("))
+        and len(answer) >= 500
+    ):
         session.allocate("repair", label + "_continue")
         # The provider may have cut a number, identifier or string in half.
         # Have it replace the ENTIRE last line, including indentation.
@@ -164,7 +185,10 @@ def script(session, content, guidance, remaining, code="", error=""):
     if reply.stop_reason != "end_turn" or not answer:
         raise ValueError("Truncated. Simplify to one compact function under 25 lines. Use helper calls.")
     if answer.startswith("["):
-        return engineering.repair({"code": code}, json.loads(answer))["code"]
+        edits = json.loads(answer)
+        if whole and edits and isinstance(edits[0], list):
+            return sculpt.patch(code, edits)
+        return engineering.repair({"code": code}, edits)["code"]
     return answer
 
 
@@ -194,6 +218,8 @@ def align_details(studio, groups):
     offsets = _proposals(shifted, studio.profiles, islands)
     bodies = DualResolutionBodies(shifted, studio.profiles)
     for n, island in enumerate(islands[1:], 1):
+        if any(shifted[i].name in {"2458.dat", "18977.dat", "92402.dat"} for i in island):
+            return
         options = sorted(offsets.get(n, ()), key=lambda v: (-v["aligned"], np.linalg.norm(v["shift"])))
         if not any(
             np.linalg.norm(r["shift"]) <= 20 and bodies.seat(island, np.array(r["shift"])) for r in options
@@ -229,10 +255,19 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
     valid, errors = [], []
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
     measured = stock.requested_shapes(studio, code)
-    for option in range(count):
+    whole = code.lstrip().startswith("def design(")
+    for option in range(max(count, 3 if whole else 1)):
+        if (
+            whole
+            and count == 1
+            and (valid or (option == 2 and not any("disconnected" in message for message in errors)))
+        ):
+            break
         try:
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
-            groups = sections(systems.run_guest(studio, library + code))
+            groups = sections(
+                systems.run_guest(studio, library + (sculpt.wrap(code, option) if whole else code))
+            )
             for rows in groups.values():
                 for p in rows:
                     if p.name == "6141.dat" and p.color in (aliases or ()):
@@ -255,6 +290,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
                         continue
                 else:
                     raise
+            if whole or any(p.name == "2458.dat" for p in trial.parts):
+                sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)
             trial = repeats.factor(studio, tasks, trial, module.name)
             if len(tasks) + 1 == len(plan.modules):
@@ -277,22 +314,54 @@ def _problem(error):
     return message[-1200:]
 
 
+def _retain(session, studio, tasks, layout, choice):
+    """Keep the checked geometry and its own step sequence together, even on a visual rejection."""
+    all_tasks = [*tasks, choice]
+    (session.directory / "checked.mpd").write_text(assembly.model(all_tasks, layout.lift))
+    if len(all_tasks) == len(layout.modules):
+        guide = assembly.guide(studio, all_tasks, assembly.model(all_tasks, layout.lift))
+        (session.directory / "checked.ldr").write_text(guide)
+
+
+def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
+    """A separate design pass with its own view of the built structure."""
+    pool = [base]
+    for stage, brief in (("surfaces", sculpt.SURFACES), ("finish", sculpt.FINISH)):
+        session.stage = stage
+        target = pool[-1]
+        try:
+            code = script(
+                session, content, guidance, 0, target.code, image=review.proof(studio, target), finish=brief
+            )
+            extra = proposals(studio, tasks, plan, code, aliases=aliases)
+            if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):
+                pool.append(extra[0])
+        except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+            session.event(detail_failed=_problem(exc)[:400])
+    return pool[1:]
+
+
 def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=None, feedback=""):
     index = len(tasks)
     remaining = len(plan.modules) - index - 1
-    content = context(studio, ref, refs, plan, index, tasks)
+    whole = getattr(session, "sculpt", False)
+    content = sculpt.context(ref, refs, plan) if whole else context(studio, ref, refs, plan, index, tasks)
     code = old.code if old else ""
+    image = review.proof(studio, old) if whole and old else None
+    finish = whole and not old
     problems = Counter()
-    for attempt in range(1 if old else 4):
+    attempts = (3 if old else 7) if whole else (1 if old else 4)
+    for attempt in range(attempts):
         session.stage = f"task_{index}_try_{attempt}"
         try:
-            code = script(session, content, guidance, remaining, code, feedback)
+            code = script(session, content, guidance, remaining, code, feedback, image=image)
             choices = proposals(studio, tasks, plan, code, aliases=aliases, locked=old is not None)
             if not old:
-                # Retain a physically checked option if the visual call times out
-                # or rejects it. An accepted prefix always takes priority.
-                candidate = session.directory / "checked.mpd"
-                candidate.write_text(assembly.model([*tasks, choices[0]]))
+                _retain(session, studio, tasks, plan, choices[0])
+            if finish:
+                finish = False
+                choices.extend(_finish(session, studio, content, guidance, tasks, plan, choices[0], aliases))
+                choices = choices[:3]
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
             if selected.adjusted_seats:
                 plan.modules[index].reserve = list(selected.adjusted_seats)
@@ -300,12 +369,21 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 session.event(seats=selected.adjusted_seats)
             return selected
         except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+            if isinstance(exc, review.Revision):
+                code, image = exc.task.code, exc.view
+                if not old:
+                    _retain(session, studio, tasks, plan, exc.task)
+            else:
+                image = None
             feedback = _problem(exc)
             problems[feedback] += 1
             session.event(failed=feedback[:400])
             if problems[feedback] >= 2:
                 break
-            feedback += "\nAfter local fitting, change the support or split off a child if needed."
+            if "Truncated" in feedback and whole and code:
+                feedback = "Edit just one area. Keep output within 400 tokens. " + feedback
+            if not whole:
+                feedback += "\nAfter local fitting, change the support or split off a child if needed."
     raise TaskFailure(feedback)
 
 
