@@ -10,6 +10,7 @@ import numpy as np
 
 from . import omr
 from .assembly.fit import contacts
+from .catalog import concepts
 from .geometry import expand, sections
 
 
@@ -22,7 +23,7 @@ def _words(text):
 
 def select(shelf, features):
     """Rank set subject and local component separately. Prefer specific section hits."""
-    titles = {key: _words(title) for key, title in shelf.descriptions.items()}
+    titles = {key: _words(title) | concepts(title) for key, title in shelf.descriptions.items()}
     rows = []
     frequency = Counter()
     for ref, description in shelf.assemblies.items():
@@ -39,9 +40,13 @@ def select(shelf, features):
 
     used = set()
     for feature in features:
-        subject = _words(feature["set"])
-        target = _words(feature["feature"])
-        shapes = _words(feature["parts"])
+        subject = _words(feature["set"]) | concepts(feature["set"])
+        target = _words(feature["feature"]) | concepts(feature["feature"])
+        specific = target - {"left", "right", "mid", "mounted", "front", "rear", "side", "back", "top", "lower",
+                             "upper", "bottom", "two", "outer", "inner", "low", "high", "base", "red", "black"}
+        if specific:
+            target = specific
+        shapes = _words(feature["parts"]) | concepts(feature["parts"])
         ranked = []
         for key, section, terms, name in rows:
             if (key, section) in used:
@@ -51,38 +56,57 @@ def select(shelf, features):
                 continue
             relevance = (
                 1.5 * score(subject, context) + score(subject, terms) * 0.5
-                + 2 * score(target, terms) + score(target, name) + 0.6 * score(shapes, terms)
+                + 2 * score(target, terms) + 2 * score(target, name) + 0.6 * score(shapes, terms)
             )
-            # A loose common word alone isn't a useful match.
-            if relevance >= cutoff and (subject & context or target and target <= terms):
-                ranked.append((not (subject and subject <= titles[key]), -relevance, len(terms), key, section))
+            # A specific named subassembly can beat a weak title match (e.g.
+            # a boxer engine inside a set titled only with its make and year).
+            named = target & name
+            technique = (target & terms) and (shapes & terms)
+            if relevance >= cutoff and (subject & context or named or technique or target and target <= terms):
+                if subject & titles[key]:
+                    relevance += cutoff
+                if subject and subject <= titles[key]:
+                    relevance += cutoff
+                ranked.append((-relevance, len(terms), key, section))
         if ranked:
-            _, _, _, key, section = min(ranked)
+            _, _, key, section = min(ranked)
             used.add((key, section))
             yield feature, key, section
 
 
-def _neighborhood(studio, parts, feature, stock):
-    """Keep the entire measurable section, with relevant parts first for prompt paging."""
+def _measure(studio, parts, feature, stock):
+    """Use one shared origin for the usable rows and the rest of the reference."""
     target = _words(feature["feature"] + " " + feature["parts"])
-    usable, scores = [], []
+    usable, scores, skipped = [], [], []
     for part in parts:
-        if not stock.get(part.name.removesuffix(".dat")) or part.name not in studio.lib.titles:
+        if part.name not in studio.lib.titles:
+            skipped.append((part, "unknown part"))
+            continue
+        if not stock.get(part.name.removesuffix(".dat")):
+            skipped.append((part, "outside inventory"))
             continue
         try:
-            if not studio.profiles.get(part.name).ports:
+            if not studio.profiles.get(part.name).ports and part.name not in studio.profiles.wheels.names:
+                skipped.append((part, "no known connector"))
                 continue
         except (KeyError, ValueError):
+            skipped.append((part, "unreadable geometry"))
             continue
         title = studio.lib.titles[part.name]
         usable.append(part)
         scores.append(3 * len(target & _words(title)) + len(target & _words(part.section)))
-    if not usable:
-        return []
+    if not parts:
+        return [], []
     links = contacts(usable, studio.profiles)
-    anchor = max(range(len(usable)), key=lambda i: (scores[i], len(links[i])))
+    anchor = max(range(len(usable)), key=lambda i: (scores[i], len(links[i])), default=None)
+    origin = usable[anchor].xyz if usable else parts[0].xyz
+    shapes = [
+        {"part": p.name, "color": p.color, "xyz": (p.xyz - origin).round(5).tolist(),
+         "rotation": p.rotation.round(6).ravel().tolist(), "reason": reason}
+        for p, reason in skipped
+    ]
     order = sorted(range(len(usable)), key=lambda i: (
-        i != anchor, np.linalg.norm(usable[i].xyz - usable[anchor].xyz), i
+        i != anchor, np.linalg.norm(usable[i].xyz - origin), i
     ))
     index = {i: n for n, i in enumerate(order)}
     result = []
@@ -93,12 +117,12 @@ def _neighborhood(studio, parts, feature, stock):
         result.append({
             "part": part_id,
             "name": studio.lib.titles[part.name][:80],
-            "color": part.color if part.color in colors else colors[0],
-            "xyz": (part.xyz - usable[anchor].xyz).round(5).tolist(),
+            "color": part.color if part.color in colors else 0 if part.color == 256 and 0 in colors else colors[0],
+            "xyz": (part.xyz - origin).round(5).tolist(),
             "rotation": part.rotation.round(6).ravel().tolist(),
             "joins": sorted(index[j] for j in links[i]),
         })
-    return result
+    return result, shapes
 
 
 def collect(studio, features):
@@ -116,8 +140,8 @@ def collect(studio, features):
             sources[key] = data, url
         data, url = sources[key]
         try:
-            parts = expand(sections(data), section)
-            rows = _neighborhood(studio, parts, feature, stock)
+            parts = list(studio.profiles.wheels.resolve(expand(sections(data), section)))
+            rows, shapes = _measure(studio, parts, feature, stock)
         except (ValueError, KeyError):
             continue
         links = getattr(shelf, "presented", {}).get(key, {})
@@ -125,6 +149,6 @@ def collect(studio, features):
             "feature": feature["feature"], "path": key, "section": section,
             "source": links.get("source_url"), "download": url,
             "set": shelf.descriptions[key].split()[0], "title": shelf.assemblies[f"{key}#{section}"][:180],
-            "parts": rows,
+            "parts": rows, "shape_only": shapes,
         }
     return examples

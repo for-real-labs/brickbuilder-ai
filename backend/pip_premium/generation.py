@@ -3,7 +3,6 @@
 import base64
 import csv
 import json
-import os
 from collections import Counter
 from functools import lru_cache
 from io import BytesIO
@@ -118,13 +117,10 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
-    refined = os.getenv("PIP_PREMIUM_METHOD", "refine-v2") == "refine-v2"
 
     def validate(parts):
         if max_parts is not None and len(parts) > max_parts:
             raise ValueError(f"Reduce the model to {max_parts} pieces or fewer.")
-        if catalog and not refined:
-            catalog.validate(Counter((p.name.removesuffix(".dat"), p.color) for p in parts))
         if any(p.color in (16, 24) or not 0 <= p.color <= 65535 for p in parts):
             raise ValueError("Use explicit LDraw colors on physical parts after inheritance.")
         _editable(parts)
@@ -133,15 +129,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        if refined:
-            from . import refinement
-            from .builder_store import BuilderStore
+        from . import refinement
+        from .builder_store import BuilderStore
 
-            refinement.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief,
-                           inventory=catalog, max_parts=max_parts,
-                           store=BuilderStore(recipe_dir) if recipe_dir else None)
-        else:
-            agent.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief)
+        refinement.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief,
+                       inventory=catalog, max_parts=max_parts,
+                       store=BuilderStore(recipe_dir) if recipe_dir else None)
     if not studio.published:
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
@@ -150,4 +143,4 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     ldraw = studio.instructions
     if on_event:
         on_event("studio_render", {})
-    return ldraw, script, _preview(root, studio.lib, parts, ldraw, refined=refined)
+    return ldraw, script, _preview(root, studio.lib, parts, ldraw, refined=True)

@@ -86,6 +86,7 @@ def request(studio, prompt, examples):
     text = json.dumps({"palette": palette, "stock": catalog, "examples": data}, separators=(",", ":"))
     return {
         "model": agent.MODEL, "system": AUTHOR,
+        "thinking": {"type": "adaptive", "display": "summarized"},
         "messages": [{"role": "user", "content": [*prompt, {"type": "text", "text": text}]}],
         "tools": [{
             "name": "engineer", "description": "Submit a parameterized Python construction for validation.",
@@ -143,6 +144,7 @@ def adaptation(prompt, definition, choice):
     data = {"current": definition["spec"], "seed": definition["seed"]["parts"], "requested": choice}
     return {
         "model": agent.MODEL,
+        "thinking": {"type": "adaptive", "display": "summarized"},
         "system": """Adapt this private, already working Python LEGO function. Use repair for small, exact
 code replacements. Keep its measured seed, coordinate system, adjustable size, main color, mounting
 and other details intact. Implement the requested local change at all sizes and colors. The caller

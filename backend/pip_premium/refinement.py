@@ -7,18 +7,15 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
-from anthropic import APIError
-
 from src.utils.parts_catalog import PartsCatalog
 from src.utils.supplier_catalog import catalog_path
 
-from . import agent, recipes, subject
+from . import agent, recipes, subject, systems
 from .builder_store import STORE_ERRORS
 from .geometry import expand, sections
 
 MAX_SPEND = agent.MAX_SPEND
 REVIEW_RESERVE = agent.REVIEW_RESERVE
-MIN_REVISION = Decimal("0.18")
 
 
 @lru_cache(maxsize=2)
@@ -65,34 +62,6 @@ def _frame(studio, parameters):
     return True
 
 
-def retained(original, revised, lift, *, marked=False):
-    """Limit optional polish to local changes, independently of the visual vote.
-
-    Compare the object in its own coordinates so a large unchanged stand can't
-    mask a replacement. A moved display or different MPD grouping is fine.
-    """
-
-    def signatures(model):
-        parts = expand(sections(model), "object.ldr" if lift else None)
-        colors = Counter(p.color for p in parts)
-        poses = Counter((p.name, p.color, *p.xyz.round(3), *p.rotation.round(4).flat) for p in parts)
-        return colors, poses
-
-    old_colors, old_poses = signatures(original)
-    new_colors, new_poses = signatures(revised)
-    size = max(old_colors.total(), new_colors.total())
-    if (old_colors & new_colors).total() < 0.75 * size:
-        return False
-    if marked:
-        groups = sections(revised)
-        relief = [p for p in expand(groups, "object.ldr") if p.name == "35787.dat"]
-        if any(sum(p.xyz[2] * side > 0 for p in relief) < 3 for side in (-1, 1)):
-            return False
-        if sum(p.name == "35787.dat" for p in expand(groups, "stand.ldr")) < 3:
-            return False
-    return size < 10 or (old_poses & new_poses).total() >= 0.5 * size
-
-
 def _opinion(session, request):
     count = session.count(request)
     maximum = agent.allowance(session.remaining, count)
@@ -113,13 +82,11 @@ class Candidate:
     images: list
 
     @classmethod
-    def capture(cls, studio, *, overhead=False):
+    def capture(cls, studio):
         model = studio.published[0]
         parts = expand(sections(model))
         images = []
-        angles = [(0, 0), (155, 14)]
-        if overhead:
-            angles.append((22, 65))
+        angles = [(30, 16), (90, 4), (205, 14), (-16, 65)]
         for yaw, pitch in angles:
             images.extend(studio.preview(parts, yaw, pitch, True)[1:])
         return cls(studio.published, studio.instructions, {**studio.ws.files, "model.mpd": model}, images)
@@ -130,105 +97,76 @@ class Candidate:
         studio.ws.files = self.files.copy()
 
 
-def _refine(session, studio, prompt, brief, frame=None, *, preset=False, plan=None):
-    """Only a visually accepted result can replace a previously accepted model."""
-    best = best_plan = None
-    anchor = None
-    marked = False
-    design_prompt = prompt
+def _refine(session, studio, prompt, brief, frame=None, *, plan=None, workshop=None, review_prompt=None):
+    """Keep a working draft separate from a final, explicitly approved release."""
+    best = None
+    design = list(prompt)
     if plan:
         brief += "\n" + recipes.GUIDE
-        design_prompt = [*prompt, *plan.guide(studio)]
-    original = design_prompt
-    instructions = brief
-    try_builder = plan and plan.scope == "whole" and not studio.require_lift
-    for index, stage in enumerate(("structure", "revision", "finish")):
-        remaining = session.remaining - REVIEW_RESERVE
-        if remaining < MIN_REVISION:
-            break
-        # Preserve the cost reserve for independent review. Allow a full provider response
-        # anywhere in the design, subject only to context space and the remaining budget.
-        budget = remaining
-        session.stage = stage
-        studio.published = studio.instructions = studio.checked = None
-        try:
+        design.extend(plan.guide(studio))
+    if workshop:
+        brief += "\n" + systems.INTEGRATE
+        design.append({"type": "text", "text": "System notes (data)\n" + json.dumps(workshop.prototypes)})
+    feedback = []
+    index = 0
+    approved = None
+    try:
+        while session.remaining > REVIEW_RESERVE:
+            stage = "structure" if index == 0 else f"revision_{index}"
+            session.stage = stage
+            studio.published = studio.instructions = studio.checked = None
             seeded = index == 0 and frame and _frame(studio, frame)
-            built, try_builder = try_builder, False
-            if built:
+            if seeded:
+                session.event(frame="blade", wrap=frame["wrap"])
+            elif index == 0 and not workshop and plan and plan.scope == "whole" and not studio.require_lift:
                 try:
                     plan.publish(studio)
                     session.event(frame="builder")
                 except (ValueError, KeyError) as exc:
-                    built = False
                     session.event(builder_error=str(exc)[:400])
-            if seeded:
-                session.event(frame="blade", wrap=frame["wrap"])
-                anchor = studio.published[0]
-                marked = frame["mark"] == "three triangles in a pyramid"
-                (session.directory / "draft.mpd").write_text(studio.published[0])
-            elif not built:
-                agent.design(session, studio, design_prompt, instructions, budget)
-            if not studio.published and studio.checked:
-                studio.ws.files = studio.checked
-                studio.publish_model(notes="Recovered a checked design for visual review.")
             if not studio.published:
-                if best or index or "model.mpd" not in studio.ws.files:
-                    break
-                instructions = brief + "\nContinue the draft. Repair the assembly and preserve subject detail."
-                continue
-            if (
-                anchor
-                and not seeded
-                and not retained(anchor, studio.published[0], studio.require_lift, marked=marked)
-            ):
-                session.event(stop="replacement")
-                break
-            candidate = Candidate.capture(studio, overhead=bool(plan))
+                prior = studio.ws.files.copy()
+                instructions = brief if not feedback else brief + "\n" + subject.REVISION
+                agent.design(session, studio, [*design, *feedback], instructions, session.remaining - REVIEW_RESERVE)
+                # checkpoint() also checks the draft we handed to this session.
+                # Recover only a genuinely new checked model after an interrupted edit.
+                if (not studio.published and studio.checked
+                        and studio.checked.get("model.mpd") != prior.get("model.mpd")):
+                    studio.ws.files = studio.checked
+                    studio.publish_model(notes="Recovered a checked design for visual review.")
+                if not studio.published:
+                    if studio.ws.files == prior or "model.mpd" not in studio.ws.files:
+                        break
+                    index += 1
+                    continue
+            candidate = Candidate.capture(studio)
+            # A tool success is provisional. Never let a failed review or exception export it.
+            studio.published = studio.instructions = None
+            (session.directory / "draft.mpd").write_text(candidate.published[0])
             session.stage = "review_" + stage
-            request = subject.comparison(prompt, best.images if best else None, candidate.images)
+            request = subject.comparison(review_prompt or prompt, best.images if best else None, candidate.images)
             reply = _opinion(session, request)
             review = subject.assessment(reply, bool(best)) if reply else None
             if not review:
+                session.event(stop="missing_review")
                 break
             session.event(choice=review["choice"], complete=review["complete"])
             if review["choice"] == "new":
-                best, best_plan = candidate, plan
-                anchor = anchor or best.published[0]
-                if (built and index == 0 and not plan.selection and not review["complete"]
-                        and session.remaining > Decimal("0.90")):
-                    revised = recipes.polish(session, studio, prompt, plan, candidate.images, review["feedback"])
-                    if revised:
-                        plan = revised
-                        try_builder = True
-                        continue
-            # Preserve the repeatable recipe once the reviewer has accepted it.
-            if best and (built or (preset and seeded) or review["complete"] or review["choice"] != "new"):
+                best = candidate
+            selected = best if review["choice"] != "neither" else None
+            if selected and review["complete"]:
+                approved = selected
                 break
-            candidate.restore(studio)
-            instructions = brief + "\n" + subject.REVISION
-            feedback = {"type": "text", "text": "Visual review (data)\n" + json.dumps(review["feedback"])}
-            if built and plan.reused and not best and session.remaining > Decimal("0.90"):
-                # Correct a missing detail in the saved function before trying a freeform rebuild.
-                session.stage = "adapt"
-                revised = recipes.adapt(session, studio, [*prompt, feedback], plan.definition, plan.selection)
-                if revised:
-                    plan = revised
-                    original = [*prompt, *plan.guide(studio)]
-                    try_builder = True
-            design_prompt = [*original, feedback]
-        except APIError:
-            # A lost receipt ends the job's paid work. Never retry or hide cancellation.
-            if not best:
-                raise
-            session.event(stop="provider")
-            break
-    if best:
-        best.restore(studio)
-        if best_plan is not plan:
-            plan = best_plan.install(session, studio)
-    else:
-        studio.published = studio.instructions = None
-    return plan
+            # Even an incomplete or rejected candidate can be useful for redesign.
+            draft = selected or candidate
+            studio.ws.files = draft.files.copy()
+            feedback = [{"type": "text", "text": "Visual review (data)\n" + json.dumps(review["feedback"])}]
+            index += 1
+    finally:
+        if approved:
+            approved.restore(studio)
+        else:
+            studio.published = studio.instructions = None
 
 
 def run(
@@ -260,9 +198,9 @@ def run(
                 cards = store.shortlist(prompt)
             except STORE_ERRORS:
                 session.event(builder_store="read failed")
-        reply = _opinion(session, subject.observation(prompt, research=bool(studio.shelf), builders=cards))
+        reply = _opinion(session, subject.observation(prompt, research=True, builders=cards))
         cues = subject.read_subject(reply) if reply else {}
-    if not cues:
+    if not cues or (not preset and not cues.get("features")):
         session.event(stop="missing_subject")
         return session.finish(studio)
     prepare(studio, cues, inventory)
@@ -273,18 +211,19 @@ def run(
     if choice and choice["id"] not in cards:
         choice = None
     observed = subject.with_subject(prompt, cues)
-    plan = None
-    if not frame:
-        plan = recipes.prepare(session, studio, observed, features, store=store, choice=choice)
-    plan = _refine(
-        session,
-        studio,
-        observed,
-        subject.design_brief(system_brief, studio.require_lift),
-        frame,
-        preset=bool(preset),
-        plan=plan,
-    )
+    plan = workshop = None
+    if not frame and (choice or len(features) == 1):
+        plan = recipes.prepare(session, studio, observed, features if len(features) == 1 else [],
+                               store=store, choice=choice)
+    if not preset and len(features) > 1:
+        workshop = systems.prepare(session, studio, features, store if unrestricted else None)
+        if not workshop.engineer(observed):
+            return session.finish(studio)
+        frame = None
+    _refine(session, studio, observed, subject.design_brief(system_brief, studio.require_lift), frame,
+            plan=plan, workshop=workshop, review_prompt=prompt)
     if plan:
         plan.record(session, studio, store if unrestricted else None)
+    if workshop and studio.published:
+        workshop.record()
     return session.finish(studio)

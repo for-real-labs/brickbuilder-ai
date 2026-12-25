@@ -148,3 +148,40 @@ def test_private_catalog_exposes_only_metadata_and_accepts_only_known_choices(tm
     assert options["id"]["enum"] == [key]
     assert options["scope"]["enum"] == ["whole", "component", "adapt"]
     assert options["size"]["enum"] == ["default", "larger"]
+
+
+def test_part_queries_use_function_stock_dimensions_and_real_usage():
+    from pip_premium.catalog import Catalog
+
+    lib = SimpleNamespace(colors={4: ("Red", (255, 0, 0)), 1: ("Blue", (0, 0, 255))},
+                          titles={"1.dat": "Car Mudguard", "2.dat": "Tile  2 x  4", "3.dat": "Tile 1 x 2",
+                                  "4.dat": "Windscreen  2 x  6", "5.dat": "Minifig Red Head",
+                                  "6.dat": "Car Mudguard", "7.dat": "Technic Axle  7", "8.dat": "Technic Axle 11"})
+    catalog = Catalog(lib)
+    stock = {"1": [1], "2": [4], "3": [4], "4": [1], "6": [4]}
+    assert next(iter(catalog.search("front glass", 4, stock))) == "4.dat"
+    assert next(iter(catalog.search("smooth 4x2", 4, stock))) == "2.dat"
+    assert catalog.search("red wheel arch", 4, stock) == {"6.dat": "Car Mudguard"}
+    assert next(iter(catalog.search("fender", 2, stock, [{"part": "6"}]))) == "6.dat"
+    assert next(iter(catalog.search("Technic axle 7", 2))) == "7.dat"
+    assert not catalog.search("7", 8, stock)
+
+
+def test_subassembly_name_ranks_ahead_of_the_parent_set_title():
+    from pip_premium.catalog import blueprint_score, tokens
+
+    words = tokens("Ferrari engine hood")
+    title = tokens("Ferrari with hood and engine")
+    named = blueprint_score(words, {"engine", "hood"}, {"vent"}, title)
+    unrelated = blueprint_score(words, {"mirror"}, {"mirror", "side"}, title)
+    assert named > unrelated == 0
+
+
+def test_planning_does_not_truncate_distinct_systems_and_deduplicates_queries():
+    features = [{"set": "owl", "feature": str(n), "parts": "feather", "brief": "paired"} for n in range(20)]
+    data = dict.fromkeys(subject.FIELDS, "observed")
+    data.update(display="fixed", architecture="axes", features=[*features, features[0]])
+    block = SimpleNamespace(name="describe", type="tool_use", input=data)
+    cues = subject.read_subject(SimpleNamespace(content=[block]))
+    assert cues["architecture"] == "axes" and cues["features"] == features
+    assert "maxItems" not in subject.observation("owl", research=True)["tools"][0]["input_schema"]["properties"]["features"]

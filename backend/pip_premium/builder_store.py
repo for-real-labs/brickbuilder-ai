@@ -18,7 +18,21 @@ class BuilderStore:
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.directory / "builders-v1.sqlite", timeout=2)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS builders (id TEXT PRIMARY KEY, card TEXT, definition TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS systems (query TEXT PRIMARY KEY, definition TEXT)")
             yield db
+
+    @staticmethod
+    def _key(feature):
+        return json.dumps([sorted(_words(feature[k])) for k in ("set", "feature")])
+
+    def system(self, feature):
+        with self._connection() as db:
+            row = db.execute("SELECT definition FROM systems WHERE query = ?", (self._key(feature),)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_system(self, feature, definition):
+        with self._connection() as db:
+            db.execute("INSERT OR REPLACE INTO systems VALUES (?, ?)", (self._key(feature), json.dumps(definition)))
 
     def save(self, definition):
         spec = definition["spec"]

@@ -1633,7 +1633,7 @@ def test_optional_larger_parts_is_scoped_to_new_premium_jobs(monkeypatch, enable
                use_larger_parts=request.use_larger_parts)
     assert build.call_args.args[-1] == 50
     assert build.call_args.kwargs == ({"system_brief": large_parts.SYSTEM_BRIEF} if enabled else {})
-    assert "1000–2000 pieces" in agent.BRIEF and "largest well-fitting part" not in agent.BRIEF
+    assert "visual benchmarks" not in agent.BRIEF and "largest well-fitting part" not in agent.BRIEF
     assert "1000–2000 pieces" not in large_parts.SYSTEM_BRIEF
     assert "largest well-fitting part" in large_parts.SYSTEM_BRIEF
     assert "measure_joints" in large_parts.SYSTEM_BRIEF and "check_model" in large_parts.SYSTEM_BRIEF

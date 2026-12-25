@@ -7,6 +7,7 @@ from functools import lru_cache
 import numpy as np
 
 from ..geometry import placement
+from .wheels import WheelFits
 
 # Two samples along a stud's height, ten across a unit brick. Cast along
 # all three axes because library meshes can have open seams and internal faces.
@@ -120,6 +121,7 @@ class Profile:
 class Profiles:
     def __init__(self, library):
         self.library = library
+        self.wheels = WheelFits(library)
         self.get = lru_cache(maxsize=384)(self._measure)
         self.fine_samples = lru_cache(maxsize=64)(self._fine_samples)
         self._children = lru_cache(maxsize=4096)(self._read)

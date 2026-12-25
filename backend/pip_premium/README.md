@@ -1,6 +1,6 @@
 # Pip Premium design engine
 
-Pip Premium uses Claude Opus 5.6 for every model call. New web builds use visual review by default. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The design workspace is temporary. A private recipe directory can retain verified builder functions separately.
+Pip Premium uses Claude Opus 5.6 for every model call. All new web builds and local CLI builds require explicit visual approval. Planning, design, repair and review use high reasoning effort. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. The existing Premium option costs 100 credits per new generation. It retains its account restrictions and refund policy. Edits still use Standard. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The design workspace is temporary. A private recipe directory can retain verified builder functions separately.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The CLI can use that catalog with `--refine --omr`, or a personal library with `--refine --library DIRECTORY`.
 
@@ -17,12 +17,12 @@ uv run python -m pip_premium \
 
 - Use `--ref bird path/to/bird.mpd "Articulated bird with a long neck"` for each handpicked reference. This makes the full file available immediately as `refs/bird.mpd`.
 - Optional `--library` indexes top-level MPDs and LDRs in a directory for on-demand retrieval. Share only references intended for this session. Set descriptions, selected geometry, script output and renders may be sent to Anthropic.
-- The default CLI uses the entire local LDraw parts directory without filtering for availability.
+- The CLI validates the build against the supplier catalog and the installed LDraw library.
 - `events.jsonl` logs tool names, paths, elapsed time and token charges. A saved `draft.mpd` may be incomplete. Only a successful local publish produces the source `model.mpd`, the ordered guide `model.ldr` and `notes.txt`. The CLI then writes a preview, inspection report and parts CSV.
 
 ## Visual refinement
 
-The web adapter uses `refine-v2` by default. Set `PIP_PREMIUM_METHOD=single-pass` to restore the earlier web method. Add `--refine` to the local command to reproduce the web method. Premium jobs use `claude-opus-5-6` with a $4.00 default model budget. Local refinement accepts budgets from $0.35. Add `--trial` to specify a larger finite local budget. Estimates include rejected work and exclude rendering and infrastructure.
+The web adapter and CLI always run visual review. The legacy environment switch cannot bypass review. The CLI accepts `--refine` for compatibility. Premium jobs use `claude-opus-5-6` with a $4.00 default model budget. Local refinement accepts budgets from $0.35. Add `--trial` to specify a larger finite local budget. Estimates include rejected work and exclude rendering and infrastructure.
 
 ### Research before construction
 
@@ -33,13 +33,30 @@ uv run python -m pip_premium \
   --budget 4 --out ~/Desktop/cottage-trial
 ```
 
-1. The observer names up to three features, likely set subjects and part shapes. Pip ranks the local index by set and section, weighting distinctive terms more heavily. A secondary feature can come from a different set.
-2. The web catalog and `--omr` can fetch the matching MPD from [LDraw OMR](https://library.ldraw.org/omr). Only indexed filenames on that host are eligible. No prompts, photos, inventory or generated code go to LDraw. Each job uses a short shared download window. Redirects, oversized responses, changes to placement rows, credits or licenses, missing links and network failures fall back to the reviewed local copy. The guest never receives network access. Personal directories stay offline for lookup.
-3. Pip expands each selected section and measures contacts across all stocked parts with measurable connectors. Opus selects connected geometry and writes an original Python `build(m, size, color)` function using it. The selection can contain a single part, a joint or a large connected section. Model context, cost, file, expansion and inventory protections still apply.
-4. The host runs each size and color combination in a separate confined guest. It checks that the measured geometry survives, resizing changes both extent and part count, and changing color preserves geometry. It checks stock, connectivity, interference and insertion order. The same path must clear both 0.8 and 0.4 mm grids. Pip tries an additional 1×1 plate at an exposed socket or stud to prove a mount, then omits that test plate from the output.
-5. The designer sees instructions, a preview, dimensions and the interface. In the guest, `m.component("1", x, y, z, rot=I)` seats the complete assembly at that mount. Complete designs go directly to visual review. An unfinished new function can receive one detail pass, with both versions compared before replacement. The reviewer sees the request, observations and renders of the actual models. It never sees the set pictures or the builder proposal. If engineering fails, freeform design can continue with the remaining funds.
+1. Opus proposes a shared layout, scale, interfaces and a separate study for each construction system. The set, component, shape keywords and design brief are independent for each study. There is no three-feature cutoff.
+2. Pip ranks named subassemblies and parent sets separately. With the web catalog or `--omr`, it tries a verified download from [LDraw OMR](https://library.ldraw.org/omr). Only catalogued filenames are eligible. It falls back to the bundled coordinates if a download fails, times out or differs from the archive. No customer data goes to the repository.
+3. Each study gets source placements, orientation, measured joins and a shortlist of stocked parts. The shortlist uses functions, shapes, dimensions and part use in the example. A source without measurable joins can still supply shape information. The model can request more references or design an original solution.
+4. For a multi-system build, Opus submits a Python module per feature through `engineer_system`. A fresh confined guest runs each module at its default settings. The host checks parts, placement conflicts and insertion paths for each connected group and renders a preview. A pair of mirrors can have two separate mounts. All planned modules must pass before integration.
+5. A new design session receives the combined editable model and system notes. It solves the interfaces, repairs clearances and inspects the whole build. The final model must be connected and pass both sampling resolutions. A single-system request may use the existing `build(m, size, color)` route, including tests at two sizes and two colors with an exposed mount.
+
+### Finding and extracting blueprints
+
+A blueprint in Pip is a named submodel in a reference MPD. `find_blueprint` ranks sections with the subject of their parent set. `extract_ref` names available sections and reports unresolved parts. `use_blueprint` expands a selected section into editable LDraw, checks its source geometry and writes measured part offsets and joins to `refs/blueprint.json`. The original source remains read-only. A digital fit result applies to the tested placements only.
+
+If only part of a reference can be measured, the remaining placements stay in `refs/shape_only.json` with the same origin as the measured rows. Each one includes the reason it was excluded, such as a missing connector profile or a part outside the selected inventory. The automatic studies keep both lists in `research.json`. A row with no joins supplies no evidence that it attaches to its neighbors.
+
+For a disconnected source, `use_blueprint` can try moving whole groups to align studs or pin holes. It returns the original report and, only if a separate copy passes both collision grids and the insertion search, a `realigned_copy` with the shifts and `refs/aligned.ldr`. These reference files describe the most recent extraction. Fitting a source never waives inventory checks on the construction.
+
+`search_parts_semantic` accepts descriptions such as “wheel arch”, “front glass” and “smooth 2x4”. It ranks local catalog entries using functional terms, dimensions, explicit colors and optionally the named system’s reference parts. This needs no extra inference service.
+
+### Verified connections
+
+[Wheel fits](assembly/wheels.py) expands two-part rim and tyre shortcuts from the installed LDraw library and resolves known aliases in source models. The connector checks recognize indexed tyre seats, pin and cover positions, and coaxial Technic shafts with adequate engagement and matching key orientation. Compliant movement and press-fit handling apply only to the specific matching pair. A shifted mount, different part or third-party obstruction still goes through the ordinary geometry checks. A downloaded MPD or generated script cannot install a validation exception. New fit rules and regression tests live in source control.
 
 ### Private reuse
+
+- After approval, the host retests each system script in a fresh guest. It records whether the default part IDs, colors, coordinates and rotations all appear in the final build. Only matching modules can enter private storage. Future jobs can adapt matching scripts and must test them again. This recording step never blocks visual redesign.
+- Local multi-system trials save the study notes in `studies.json` and the individual prototypes, test models and previews in `systems/`. The prototypes describe the pre-integration stage. Refer to the final LDraw files for the approved design.
 
 - Use the same `--recipe-library` directory on future local runs. For the web worker set `PIP_PREMIUM_RECIPE_DIR` to a private persistent filesystem that supports SQLite locking. The server derives a directory per authenticated account. There is no shared or anonymous collection. Jobs with explicit inventory or part limits bypass the private library.
 - On a new request, Opus sees short catalog descriptions before any search. It may choose a tested size and a requested color, use the assembly as part of another model, or specialize the saved Python with targeted edits. New colors are checked against the original geometry. A rejected reuse can also be repaired using the visual feedback. Successful edits get a new record. A missing or incompatible record allows normal research.
@@ -55,16 +72,15 @@ uv run python -m pip_premium \
 
 Both sword lengths exclude the stand. Both piece counts include it. Each sword has a swept guard, three gold triangles on each face and a two-stud mount. The stand repeats the three triangles.
 
-These text-only presets supply the construction parameters directly. They still need the supplier, assembly, clearance and two-view visual checks. After Opus approves a preset, Pip keeps that exact build and skips optional polish. A reference photo, custom request, piece limit or selected inventory bypasses preset selection. The observer can still choose a compatible sword frame for an unrestricted custom request.
+These text-only presets supply the construction parameters directly. They still need the supplier, assembly, clearance and four-view visual checks. A preset can be redesigned if it needs revision. A reference photo, custom request, piece limit or selected inventory bypasses preset selection. The observer can still choose a compatible sword frame for an unrestricted custom request.
 
 ### Other builds and revisions
 
 1. Opus identifies the subject, shape, palette, landmarks and display type. Each stage receives the original prompt and any reference photos. Every call uses the same job ledger.
 2. The designer builds in the isolated workspace. It can use relief tiles and bearing caps from [details.py](details.py). A straight double-edged sword with a complete compatible profile can start from [a measured frame](blade.py). The profile selects the proportions, fittings, wrap, metal, gem and emblem. Explicit inventories, piece caps and other categories use freeform construction. The supplied inventory takes precedence over the configured supplier catalog.
 3. Physical checks run on each proposal. A removable display needs separate plans for the stand and object, two to four vertical retaining studs and a clear upward path. The studio checks plastic overlaps and vertical clearance on both 0.8 mm and 0.4 mm grids. Port detection and the instruction planner keep the standard grid.
-4. Opus compares front and reverse renders to the request. Up to two further passes may revise the design. The first approved object or a measured frame anchors subsequent checks. A local edit must retain 75% overlap in color counts and, for objects of ten or more pieces, half the exact colored placements. Both fractions use the larger piece count. A stand cannot mask a replaced object. A marked frame must keep its three triangle tiles on each face and on the stand. If a later candidate fails, the last approved model and its own instructions win. Without an approved model, the job stays unpublished.
-
-The filter can reject a good redesign. It cannot establish subject fidelity on its own. Check the actual render and prototype long spans, pivots and release forces in real bricks. The refined studio lighting in the web adapter changes the presentation of the approved geometry only.
+4. An independent Opus reviewer sees front, side, reverse and overhead views, the user request and any user-supplied images. It sees no reference sets, designer notes or visual benchmark. It may compare the new model with the best previous draft. Only explicit approval of a specific candidate with `complete=true` releases it.
+5. A revision may change every placement, color, dimension and subsystem. There is no fixed turn or revision count. Physical checks, user constraints, provider context, job budget and cancellation still apply. If a build stops without approval, it stays a draft. The site can expose a sanitized failed-job download, separate from the publication path.
 
 ## How the studio works
 
@@ -72,7 +88,7 @@ The studio offers 22 commands. Exact part lookup includes geometric bounds. Desc
 
 Each script starts a fresh interpreter in an isolated temporary directory with a cleared environment and resource limits. The local CLI uses the macOS sandbox. The Linux service starts an isolated bootstrap, restricts the filesystem to a per-run workspace, drops all groups and switches to the dedicated unprivileged script account. A seccomp allowlist blocks networking, subprocesses and execution of other programs. Only a bounded set of validated text files persists between actions. The container tests its isolation and reference library before becoming ready.
 
-The model has the same tools on every turn. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer.
+The engineering stage substitutes a prototype tool for publication. It can use the optional `kit.py` transform helpers, write its own helpers or emit plain MPD placements directly. Previews resolve real part triangles and use an orthographic software renderer.
 
 ## From a joint to an instruction
 
@@ -103,7 +119,7 @@ Sampling can miss thin features or report false conflicts. The bounded search ca
 
 ## Cost controls
 
-Single-pass and refined jobs each share a $4.00 default budget across all calls. Every call can request the [Opus 5.6 output maximum of 128,000 tokens](https://platform.claude.com/docs/en/models/opus-5-6/overview) when remaining context and funds allow. That much output costs $2.56 plus input at the configured rates. The agent counts tokens before each request, reserves for the whole context at the 5-minute cache-write rate plus a margin, and limits output using the remaining budget. It uses the standard service tier with automatic retries disabled. When a large transcript would leave too little for another turn, the agent can replace it with the prompt, saved scripts, two fresh views and the current inspection. A final smaller snapshot can omit script text when there is only enough budget for a short response. The original spending limit still applies. Each freeform design stage allows 60 responses. Builder authoring can save Python sections across calls and resume after truncation from the last available lines while funds remain. An unfinished section never enters the permanent library. An unpriced model or failed request stops paid work. Check recorded usage before considering a new run.
+All stages of a job share a $4.00 default budget across all calls. Every call can request the [Opus 5.6 output maximum of 128,000 tokens](https://platform.claude.com/docs/en/models/opus-5-6/overview) when remaining context and funds allow. That much output costs $2.56 plus input at the configured rates. The agent counts tokens before each request, reserves for the whole context at the 5-minute cache-write rate plus a margin, and limits output using the remaining budget. It uses the standard service tier with automatic retries disabled. When a large transcript would leave too little for another turn, the agent can replace it with the prompt, saved scripts, two fresh views and the current inspection. A final smaller snapshot can omit script text when there is only enough budget for a short response. The original spending limit still applies. Builder authoring can save Python sections across calls and resume after truncation from the last available lines while funds remain. An unfinished section never enters the permanent library. An unpriced model or failed request stops paid work. Check recorded usage before considering a new run.
 
 Estimated cost uses the configured Opus 5.6 rates per million tokens of $4 input, $5 cache writes, $0.20 cache reads and $20 output. The cap applies to these API estimates and excludes local compute. Verify pricing when changing provider or model. There is no minimum spend.
 

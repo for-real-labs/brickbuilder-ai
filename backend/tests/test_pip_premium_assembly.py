@@ -347,6 +347,15 @@ def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, 
     assert not example["download"]
     assert [p["part"] for p in example["parts"]] == ["plate", "tile"]
     assert [p["joins"] for p in example["parts"]] == [[1], [0]]
+    skipped, = example["shape_only"]
+    assert skipped["part"] == "side.dat" and skipped["reason"] == "outside inventory"
+    assert skipped["xyz"] == [0, 8, 0]
+    assert skipped["rotation"] == pytest.approx(kit.ry(90))
+    studio.ws.references["refs/stock.json"] = "{}"
+    report = studio.use_blueprint("refs/library/1.mpd#main.ldr", "branch.ldr")
+    assert report["unverified"] == 3 and not report["measured"]
+    assert json.loads(studio.ws.read(report["shape_only"]))[1]["xyz"] == [0, -8, 0]
+    studio.ws.references["refs/stock.json"] = json.dumps({"plate": [4], "tile": [4]})
     proposal = {"indices": [0, 1], "feature": "branch", "steps": ["Lay plate", "Cap with tile"]}
     selected, guide = recipes._select(studio, example, proposal)
     assert guide.count("0 STEP") == 2
@@ -392,7 +401,8 @@ def test_reference_size_is_unsliced_and_larger_motif_can_be_selected(studio):
     feature = {"feature": "plate", "parts": "plate"}
     stock = {"plate": [4]}
     studio.ws.references["refs/stock.json"] = json.dumps(stock)
-    rows = research._neighborhood(studio, parts, feature, stock)
+    rows, skipped = research._measure(studio, parts, feature, stock)
+    assert not skipped
     assert len(rows) == 80
     example = {"feature": "column", "title": "Column", "set": "1-1", "section": "main.ldr",
                    "path": "refs/1.mpd", "source": None, "download": None, "parts": rows}
@@ -521,3 +531,111 @@ def test_specialized_builder_keeps_parent_and_rechecks_every_variant(studio, tmp
     child, = cards.keys() - {parent}
     assert store.load(child)["parent"] == parent
     assert store.load(parent)["spec"] == spec
+
+
+def test_calibrated_mates_are_local_to_one_pair_and_pose(studio):
+    from pip_premium.assembly.wheels import axle_fit
+    from pip_premium.geometry import Piece
+
+    def part(name, xyz, rotation=kit.I):
+        return Piece(name + ".dat", 4, np.array(xyz, float), np.array(rotation).reshape(3, 3))
+
+    carrier = part("2458", (0, 0, 0))
+    rim = part("66727", (0, 10, -20))
+    wheels = studio.profiles.wheels
+    assert wheels.match(carrier, rim)
+    rim.xyz[2] += 1
+    assert not wheels.match(carrier, rim)
+    rim.xyz[2] -= 1
+    rim.rotation = np.array(kit.ry(180)).reshape(3, 3)
+    assert not wheels.match(carrier, rim)
+    assert not wheels.match(carrier, part("unknown", (0, 10, -20)))
+    assert not wheels.match(carrier, part("18976", (0, 10, -20)))  # cross bore
+    assert wheels.match(carrier, part("55981", (0, 10, -30), kit.ry(180)))
+    pin = part("3749", (40, 10, 0))
+    support = part("18975", (0, 0, 0))
+    assert wheels.match(support, pin)
+    assert not wheels.match(support, part("3749", (40, 11, 0)))
+    assert not wheels.match(support, part("3749", (40, 10, 0), kit.ry(180)))
+    assert wheels.match(part("3700", (0, 0, 0)), part("3749", (0, 10, -10), kit.ry(90)))
+    shaft = part("44294", (0, 0, 0))
+    hub = part("56145", (58, 0, 0), kit.ry(90))
+    assert axle_fit(shaft, hub)
+    assert not axle_fit(part("44294", (0, 0, 0), kit.rx(45)), hub)
+    assert not axle_fit(part("44294", (0, 1, 0)), hub)
+    assert not axle_fit(part("44294", (-30, 0, 0)), hub)
+    assert not axle_fit(shaft, part("3001", (58, 0, 0), kit.ry(90)))
+
+
+def test_verified_library_wheel_and_axle_builds_and_near_misses():
+    from copy import deepcopy
+
+    from pip_agent.examples.premium_library import SetShelf
+    from pip_agent.ldraw import default_library_dir
+    from pip_premium import refinement
+    from pip_premium.assembly import row
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.geometry import Piece
+
+    if not (default_library_dir() / "parts/18976c01.dat").exists():
+        pytest.skip("Requires local official LDraw parts")
+    shelf = SetShelf(None)
+    studio = Studio(Library(default_library_dir()), {}, {}, shelf)
+    refinement.prepare(studio, {"display": "fixed"})
+    path = next(k for k, v in shelf.descriptions.items() if v.startswith("75892-1 "))
+    key = path + "#75892 - wheel.ldr"
+    result = studio.use_blueprint(key, "wheel.ldr")
+    assert result["measured"] == 4 and result["joined_pairs"] == 3
+    assert result["source_fit"]["steps"] == 4 and result["source_fit"]["collisions"] == 0
+    assert not result["realigned_copy"]
+    parts = expand(sections(studio.ws.read("wheel.ldr")))
+    assert [p.name for p in parts] == ["18976.dat", "18977.dat", "18978a.dat", "3749.dat"]
+    for i, delta in [(1, (0, 1, 0)), (2, (0, 0, -3)), (3, (0, 0, 3))]:
+        moved = deepcopy(parts)
+        moved[i].xyz += delta
+        assert not inspect(studio.profiles, moved, dual=True).instructions
+    for p in parts:
+        r = np.array(kit.ry(90)).reshape(3, 3)
+        p.rotation = r @ p.rotation
+        p.xyz = r @ p.xyz + (40, -80, 10)
+    assert inspect(studio.profiles, parts, dual=True).instructions
+    parts.append(Piece("3001.dat", 4, parts[0].xyz.copy(), np.eye(3)))
+    assert inspect(studio.profiles, parts, dual=True).report["collisions"]
+
+    # One wheel in the rear and both in the front of this MPD are 1 LDU
+    # off their mount axes. Keep both originals and recheck each aligned copy.
+    source = expand(sections(studio.load_reference(path)))
+    wheels = list(studio.profiles.wheels.resolve(source))
+    carriers = [p for p in wheels if p.name == "18975.dat"]
+    assert len(carriers) == 2
+    for carrier in carriers:
+        unit = [p for p in wheels if (p is carrier or p.section == "75892 - wheel.ldr")
+                and abs(p.xyz[2] - carrier.xyz[2]) < .01]
+        assert len(unit) == 9
+        original = "\n".join(row(p) for p in unit)
+        studio.ws.references["refs/mount.ldr"] = original
+        result = studio.use_blueprint("refs/mount.ldr#main.ldr", "mount.ldr")
+        assert result["source_fit"]["collisions"] and "steps" not in result["source_fit"]
+        copy = result["realigned_copy"]
+        assert list(copy["shifts"].values()) in ([[0, -1, 0]], [[0, 1, 0]])
+        assert copy["fit"]["steps"] == 9 and copy["fit"]["joined_pairs"] == 8
+        assert studio.ws.read("refs/mount.ldr") == original
+        assert not inspect(studio.profiles, expand(sections(studio.ws.read("mount.ldr"))), dual=True).instructions
+    studio.use_blueprint(key, "wheel.ldr")
+    assert "refs/aligned.ldr" not in studio.ws.references
+
+    model = kit.Model()
+    for x in (-70, -30, 30, 70):
+        model.add(3700, 0, x, -64, 0, kit.ry(90))
+    model.add(3034, 0, 0, -72, 0)
+    for side in (-1, 1):
+        model.add(44294, 71, side * 75, -54, 0)
+        model.add(3713, 71, side * 90, -54, 0, kit.ry(90))
+        model.add(56145, 71, side * 133, -54, 0, kit.ry(90 * side))
+        model.add(44309, 0, side * 133, -54, 0, kit.ry(90 * side))
+    axle = expand(sections("\n".join(model.groups["main.ldr"])))
+    good = inspect(studio.profiles, axle, studio.validate_parts, dual=True)
+    assert good.instructions and good.report["components"] == 1 and not good.report["collisions"]
+    axle[5].rotation = np.array(kit.rx(45)).reshape(3, 3)
+    assert 7 not in contacts(axle, studio.profiles)[5]
+    assert not inspect(studio.profiles, axle, dual=True).instructions

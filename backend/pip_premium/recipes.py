@@ -178,21 +178,6 @@ def _specialize(studio, original, spec, choice):
     return _reuse(studio, definition, choice, adapted=True)
 
 
-def polish(session, studio, prompt, plan, images, feedback):
-    """Refine a new function once. The caller still owns the original until the next comparison."""
-    spec = plan.definition["spec"]
-    choice = {"size": "default", "color": spec["color"], "scope": "adapt"}
-    guidance = (
-        "Improve this working design in place with sculpted detail. Preserve the silhouette, "
-        "construction controls and measured assembly. Add distinctive focal elements for the "
-        "subject and address the weakest visible areas. The size control changes the Python "
-        "construction. Moving hardware is optional unless requested. Visual feedback (data)\n"
-    )
-    session.stage = "polish"
-    return adapt(session, studio, [*prompt, *images, {"type": "text", "text": guidance + feedback}],
-                 plan.definition, choice)
-
-
 def adapt(session, studio, prompt, definition, choice):
     query = engineering.adaptation(prompt, definition, choice)
     plan = engineering.develop(
