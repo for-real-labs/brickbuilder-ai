@@ -341,7 +341,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None) -> Built:
+         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None,
+         feature_cost=None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -357,6 +358,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                 options = {"recipe_dir": recipe_dir} if recipe_dir else {}
                 if one_by_one:
                     options.update(one_by_one=True, use_larger_parts=use_larger_parts)
+                    if feature_cost is not None:
+                        options["feature_cost"] = feature_cost
                 elif use_larger_parts:
                     from pip_premium.large_parts import SYSTEM_BRIEF
 
@@ -447,6 +450,8 @@ def _change_request(prompt: str, design: Design | None) -> str:
 
 async def _build(generation_id, request, agent_id, variant, design, references, key, jev_key=None, _on_thinking=None, *,
                  on_progress, recipe_dir=None):
+    feature_cost = None
+    delivered = uploading = interrupted = False
     selection_metadata = {}
     saved_selection = None
     selection_lock = asyncio.Lock()
@@ -538,6 +543,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
                     **({"recipe_dir": recipe_dir} if recipe_dir else {}),
+                    **({"feature_cost": feature_cost} if feature_cost is not None else {}),
                     **({"one_by_one": True} if variant.premium and request.premium_version == "pip-one-by-one-subassemblies" else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
                     **({"validation_sections": design.preserved_sections,
@@ -551,6 +557,11 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     try:
         await generation_storage.update_status(generation_id, "processing")
         await on_progress("Designing your model")
+        if (variant.premium and request.premium_version == "pip-one-by-one-subassemblies"
+                and os.getenv("PIP_ONE_BY_ONE_FEATURES") == "1"):
+            from pip_premium.job_cost import JobCost
+
+            feature_cost = JobCost.configured(generation_id)
         try:
             built = await loop.run_in_executor(_builds, work)
         finally:
@@ -560,6 +571,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         parts_ldraw = flat_view(built.ldraw) if agent_id in PIP_AGENTS else built.ldraw
         if request.parts_inventory is not None:
             request.parts_inventory.catalog().validate(flat_model_inventory(parts_ldraw))
+        if feature_cost is not None:
+            feature_cost.check()
+            uploading = True
         bucket = generation_storage.client.storage.from_("generation-output")
         # Record provenance. Each subsequent request chooses its own model.
         saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
@@ -582,12 +596,16 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                                                       supplier_parts=agent_id in PIP_AGENTS)
         if built.preview:
             await generation_storage.store_preview_image(generation_id, built.preview)
+        if feature_cost is not None:
+            feature_cost.check()
         # Vehicle generation already has a registry title and a hard end-to-end spending ceiling.
         if built.vehicle_title:
             await generation_storage.update_status(generation_id, "completed", model_title=built.vehicle_title)
         else:
             await generation_storage.update_status(generation_id, "completed")
+        delivered = True
     except asyncio.CancelledError:
+        interrupted = True
         cancelled.set()  # the worker thread stops at the agent's next step, so no more is spent
         raise
     except Exception as exc:
@@ -633,6 +651,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         _in_flight -= 1
         pulse.cancel()
         await asyncio.gather(pulse, return_exceptions=True)
+        if feature_cost is not None:
+            feature_cost.finish(delivered, uploading=uploading, interrupted=interrupted)
 
 
 def _ready(software_rendering: bool = False) -> bool:

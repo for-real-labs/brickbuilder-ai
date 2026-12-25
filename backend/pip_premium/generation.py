@@ -113,7 +113,7 @@ def _save_draft(root, studio):
 
 
 def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *,
-          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False):
+          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False, feature_cost=None):
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
@@ -129,7 +129,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        if one_by_one:
+        if one_by_one and feature_cost is not None:
+            from . import feature_build
+
+            feature_build.run(client, studio, brief, root, cost=feature_cost, on_event=on_event,
+                              inventory=catalog, larger_parts=use_larger_parts)
+        elif one_by_one:
             from . import subassemblies
 
             subassemblies.run(client, studio, brief, root, on_event=on_event, inventory=catalog,
