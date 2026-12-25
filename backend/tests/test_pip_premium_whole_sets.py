@@ -108,6 +108,25 @@ def test_exact_match_stays_complete_in_workspace_even_when_expensive(offline):
         studio.use_blueprint("wheel", meta["path"])
 
 
+def test_system_inventory_follows_named_component_and_avoids_ambiguous_titles(offline):
+    session, studio, _ = offline
+    whole_sets.augment(session, studio, "blue sports car")
+    features = [
+        {"set": "coupe car", "feature": "Lift-off roof and glazing", "parts": "windscreen curved panel tile"},
+        {"set": "supercar engine", "feature": "Fastback rear deck and louvres", "parts": "slope curved grille tile"},
+        {"set": "supercar", "feature": "Front bumper, intakes and splitter", "parts": "bracket grille tile wedge"},
+    ]
+    studio.ws.references["refs/stock.json"] = "{}"
+    workshop = systems.prepare(session, studio, features, None)
+    roof, deck = workshop.examples[1], workshop.examples[2]
+    assert roof["inventory"]["number"] == "77262-1" and "roof" in roof["section"]
+    # The museum name also matches 'louvres'. A car deck from outside the
+    # primary references remains eligible even with whole-model context.
+    assert "deck" in deck["section"] and deck["inventory"]["number"] != "21024-1"
+    assert deck["path"] not in {s["path"] for s in studio.whole_sources}
+    assert "front bumper" in workshop.examples[3]["section"]
+
+
 def test_inventory_without_a_model_or_photo_reaches_part_selection(offline, monkeypatch):
     session, studio, _ = offline
     monkeypatch.setattr(whole_models, "load", lambda *_: {})

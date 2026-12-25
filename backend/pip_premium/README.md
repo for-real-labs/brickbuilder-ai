@@ -67,6 +67,8 @@ For a disconnected source, `use_blueprint` can try moving whole groups to align 
 
 `search_parts_semantic` accepts descriptions such as “wheel arch”, “front glass” and “smooth 2x4”. It ranks stocked candidates by function, dimensions, color, measured examples and use in the selected sets. Suggested parts identify their source sets, counts and colors. Other stocked parts remain eligible. `find_set_parts` also shows reference designs that lack stock, with eligible LDraw colors listed separately. Both tools accept a system number to include that study's parent set. An inventory says which parts occur in a set. Only placement files and physical checks provide evidence about their connections.
 
+During component research, a matching section name in a selected LDraw file earns extra weight. A partial name match in an unrelated subject gets less weight. The search still considers every set on the shelf. The winning section supplies the component study and its parent inventory when available.
+
 ### Verified connections
 
 [Wheel fits](assembly/wheels.py) expands two-part rim and tyre shortcuts from the installed LDraw library and resolves known aliases in source models. The connector checks recognize indexed tyre seats, pin and cover positions, and coaxial Technic shafts with adequate engagement and matching key orientation. Compliant movement and press-fit handling apply only to the specific matching pair. A shifted mount, different part or third-party obstruction still goes through the ordinary geometry checks. A downloaded MPD or generated script cannot install a validation exception. New fit rules and regression tests live in source control.
