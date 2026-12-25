@@ -8,7 +8,7 @@ from pathlib import Path
 from . import agent, recipes, research
 from .assembly import inspect
 from .builder_store import STORE_ERRORS
-from .geometry import expand, sections
+from .geometry import expand, poses, sections
 from .render import render
 from .tools import encode_image, tool
 from .workspace import Workspace
@@ -83,7 +83,7 @@ def study(example):
     }
 
 
-def prototype(studio, code):
+def run_builder(studio, code):
     """Run each builder in a separate guest. Never import a generated module on the host."""
     ws = Workspace({k: v for k, v in studio.ws.references.items() if k in (
         "refs/joints.json", "refs/stock.json", "refs/parts.json", "refs/colors.json", "refs/inventory.csv"
@@ -95,7 +95,11 @@ def prototype(studio, code):
     groups = sections(model)
     if list(groups) != ["main.ldr"]:
         raise ValueError("Add parts directly to main.ldr. The integrator creates the submodels.")
-    parts = expand(groups)
+    return model, expand(groups)
+
+
+def prototype(studio, code):
+    model, parts = run_builder(studio, code)
     check = inspect(studio.profiles, parts, studio.validate_parts, dual=True)
     if not check.instructions:
         if check.report.get("collisions") != 0 or check.report["components"] == 1:
@@ -219,7 +223,7 @@ class Workshop:
     def record(self):
         """Credit consulted sets. Cache only re-tested functions found in the approved build."""
         final = expand(sections(self.studio.published[0]))
-        available = _poses(final)
+        available = poses(final)
         credits = {}
         for i, info in self.prototypes.items():
             feature = self.features[i]
@@ -234,7 +238,7 @@ class Workshop:
             except (KeyError, ValueError, OSError, subprocess.TimeoutExpired):
                 self.session.event(system=i, incorporated=False)
                 continue
-            matched = _poses(parts) <= available
+            matched = poses(parts) <= available
             self.session.event(system=i, incorporated=matched, tested_parts=len(parts))
             if matched and self.store:
                 notes = dict(info, parts=len(parts), islands=islands)
@@ -243,10 +247,6 @@ class Workshop:
                 except STORE_ERRORS:
                     self.session.event(system_store="write failed")
         self.studio.instructions += "".join(line + "\r\n" for line in credits)
-
-
-def _poses(parts):
-    return Counter((p.name, p.color, *p.xyz.round(4), *p.rotation.round(5).flat) for p in parts)
 
 
 def prepare(session, studio, features, store):

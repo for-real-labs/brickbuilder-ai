@@ -341,7 +341,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, recipe_dir: Path | None = None) -> Built:
+         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -355,7 +355,9 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
 
             try:
                 options = {"recipe_dir": recipe_dir} if recipe_dir else {}
-                if use_larger_parts:
+                if one_by_one:
+                    options.update(one_by_one=True, use_larger_parts=use_larger_parts)
+                elif use_larger_parts:
                     from pip_premium.large_parts import SYSTEM_BRIEF
 
                     options["system_brief"] = SYSTEM_BRIEF
@@ -504,6 +506,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         elif kind in ("recipe_suggestions", "recipe_usage"):
             recipes = {**selection_metadata.get("recipes", {}), **data}
             selection_metadata = {**selection_metadata, "recipes": recipes}
+        elif kind == "premium_section":
+            progress = f"Building and checking section {data['number']} of {data['total']}"
+            asyncio.run_coroutine_threadsafe(on_progress(progress), loop)
         elif kind == "studio_render":
             asyncio.run_coroutine_threadsafe(on_progress("Rendering the studio preview"), loop)
         elif kind == "tool_call":
@@ -533,6 +538,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
                     **({"recipe_dir": recipe_dir} if recipe_dir else {}),
+                    **({"one_by_one": True} if variant.premium and request.premium_version == "pip-one-by-one-subassemblies" else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
@@ -558,6 +564,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         # Record provenance. Each subsequent request chooses its own model.
         saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
+        if variant.premium:
+            saved["premium_version"] = request.premium_version or "pip-premium"
         if built.vehicle_edit:
             saved["vehicle_edit"] = built.vehicle_edit
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
@@ -773,6 +781,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
     handle_auth_and_tracking(auth_info, f"/{endpoint}", {
         "building_agent": agent_id, "agent_model": variant.model, "has_image": bool(references),
         "use_examples": request.use_examples and variant.method in EXAMPLE_METHODS,
+        **({"premium_version": request.premium_version or "pip-premium"} if variant.premium else {}),
         "is_edit": bool(source)})
     try:
         job_id = await generation_storage.create_generation(

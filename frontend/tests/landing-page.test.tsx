@@ -236,7 +236,15 @@ describe('LandingPage', () => {
       expect(container.querySelector('#generation-max-parts')?.getAttribute('max')).toBe('100000');
       choose(models, 'gpt-6.3-astra');
       expect(models.value).toBe('gpt-6.3-astra');
+      const version = () => container.querySelector<HTMLSelectElement>('#landing-premium-version');
+      expect(version()).toBeNull();
       act(() => premium.click());
+      expect(version()?.labels?.[0].textContent).toBe('Pip Premium version');
+      expect(version()?.value).toBe('pip-premium');
+      choose(version()!, 'pip-one-by-one-subassemblies');
+      expect(container.textContent).toContain('checks each section');
+      expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith(
+        'landing_pip_premium_version_selected', { premium_version: 'pip-one-by-one-subassemblies' });
       expect(container.textContent).toContain('Opus 5.6 · 100 credits');
       expect(premium.getAttribute('aria-pressed')).toBe('true');
       expect(Array.from(container.querySelectorAll('.generation-mode-cost')).map(el => el.textContent)).toContain('100credits');
@@ -249,6 +257,7 @@ describe('LandingPage', () => {
       expect(larger()?.checked).toBe(true);
       act(() => standard.click());
       expect(larger()).toBeNull();
+      expect(version()).toBeNull();
       models = container.querySelector<HTMLSelectElement>('#landing-agent-model')!;
       expect(models.value).toBe('gpt-6.2-sol');
       choose(models, 'claude-opus-5-6');
@@ -263,6 +272,8 @@ describe('LandingPage', () => {
       expect(container.querySelector<HTMLInputElement>('#landing-agent-examples')!.checked).toBe(true);
       if (mode === 'production') {
         act(() => premium.click());
+        expect(version()?.value).toBe('pip-premium');
+        choose(version()!, 'pip-one-by-one-subassemblies');
         expect(larger()?.checked).toBe(false);
         act(() => larger()!.click());
       }
@@ -276,6 +287,7 @@ describe('LandingPage', () => {
         buildingAgent: 'pip-agent', agentModel: mode === 'production' ? 'claude-opus-5-6-premium' : 'claude-opus-5-6',
         useExamples: true, prompt: 'A red boat',
       }), authSettings.session?.access_token);
+      expect(generate.mock.calls.at(-1)![0].premiumVersion).toBe(mode === 'production' ? 'pip-one-by-one-subassemblies' : undefined);
       expect(generate.mock.calls.at(-1)![0].useLargerParts).toBe(mode === 'production' ? true : undefined);
       const notice = container.querySelector('[aria-label="Generation in progress actions"]')?.textContent;
       if (mode === 'production') expect(notice).toContain('This typically takes 5-20 minutes.');

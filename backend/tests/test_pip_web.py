@@ -1643,3 +1643,42 @@ def test_larger_parts_rejected_for_standard_or_edits():
     for fields in ({}, {"agent_model": PREMIUM, "source_generation_id": str(uuid4())}):
         with pytest.raises(ValidationError, match="Use larger parts"):
             dispatch.PipModelCallRequest(prompt="Boat", use_larger_parts=True, **fields)
+
+
+@pytest.mark.parametrize("version", [None, "pip-premium", "pip-one-by-one-subassemblies"])
+def test_premium_version_reaches_the_worker_without_changing_credit_or_access_rules(monkeypatch, version):
+    from pip_premium import generation, large_parts
+
+    create, _ = start_recorder(monkeypatch)
+    monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version,
+                                           use_larger_parts=True)
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
+    assert denied.value.status_code == 403
+    create.assert_not_called()
+    asyncio.run(dispatch.pip_model_call(request, {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}))
+    assert create.await_args.kwargs["pip_premium"] is True
+    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == (version or "pip-premium")
+
+    _, upload = web_storage(monkeypatch)
+    build = Mock(return_value=("0 Pip Premium\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n", "script", b"image"))
+    monkeypatch.setattr(generation, "build", build)
+    error = asyncio.run(fable._build("build", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
+                                     None, None, "test", on_progress=AsyncMock()))
+    assert error is None
+    assert build.call_args.kwargs.get("one_by_one", False) is (version == "pip-one-by-one-subassemblies")
+    design = json.loads(upload.await_args_list[0].kwargs["file"])
+    assert design["premium_version"] == (version or "pip-premium")
+    if version == "pip-one-by-one-subassemblies":
+        assert build.call_args.kwargs["use_larger_parts"] is True
+    else:
+        assert build.call_args.kwargs["system_brief"] == large_parts.SYSTEM_BRIEF
+
+
+def test_premium_versions_rejected_for_edits_standard_and_unknown_version_names():
+    for fields in ({}, {"agent_model": PREMIUM, "source_generation_id": str(uuid4())}):
+        with pytest.raises(ValidationError, match="new Pip Premium"):
+            dispatch.PipModelCallRequest(prompt="Boat", premium_version="pip-one-by-one-subassemblies", **fields)
+    with pytest.raises(ValidationError, match="premium_version"):
+        dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version="other")

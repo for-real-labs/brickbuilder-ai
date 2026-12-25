@@ -113,7 +113,7 @@ def _save_draft(root, studio):
 
 
 def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *,
-          system_brief=agent.BRIEF, recipe_dir=None):
+          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False):
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
@@ -129,12 +129,18 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        from . import refinement
-        from .builder_store import BuilderStore
+        if one_by_one:
+            from . import subassemblies
 
-        refinement.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief,
-                       inventory=catalog, max_parts=max_parts,
-                       store=BuilderStore(recipe_dir) if recipe_dir else None)
+            subassemblies.run(client, studio, brief, root, on_event=on_event, inventory=catalog,
+                              larger_parts=use_larger_parts)
+        else:
+            from . import refinement
+            from .builder_store import BuilderStore
+
+            refinement.run(client, studio, brief, root, on_event=on_event, system_brief=system_brief,
+                           inventory=catalog, max_parts=max_parts,
+                           store=BuilderStore(recipe_dir) if recipe_dir else None)
     if not studio.published:
         _save_draft(root, studio)
         raise ValueError("Pip could not finish this Premium build. Try a simpler request.")
