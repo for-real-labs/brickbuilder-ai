@@ -150,7 +150,7 @@ def check_instances(studio, plan, index, accepted, parts):
         instance = transform.place(parts)
         axis = design.mount.outward if design.mount else None
         outward = transform.axes() @ axis if axis else None
-        unit = modules.check(studio, candidate, instance, outward=outward)
+        unit = modules.check(studio, candidate, instance, outward=outward, explain=len(candidate) == len(accepted))
         if design.mount:
             mount = design.mount
             start = plan.start(mount.parent - 1)

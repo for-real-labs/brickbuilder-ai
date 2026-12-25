@@ -15,9 +15,12 @@ from pip_premium import (
     agent,
     feature_build,
     feature_plan,
+    focus_plan,
     interfaces,
     job_cost,
     refinement,
+    registration,
+    subassemblies,
     systems,
 )
 from pip_premium.assembly import inspect
@@ -299,7 +302,11 @@ def test_local_revision_rechecks_the_unchanged_lid_and_only_rewrites_repeated_de
     replays = [c.kwargs["replay"] for c in session.event.call_args_list if "replay" in c.kwargs]
     assert [(r["parts"], r["steps"], r["mounts"]) for r in replays] == [(13, 16, 5), (17, 20, 5)]
     assert "spacer=14" in (tmp_path / "section_2.py").read_text()
-    assert session.send.call_count == 13
+    assert [c.kwargs["effort"] for c in session.send.call_args_list] == (
+        ["medium"] * 3 + ["low", "medium"] * 3 + ["high", "low", "medium", "high"]
+    )
+    assert session.send.call_args_list[1].args[2] == 4800
+    assert session.send.call_args_list[4].args[2] == 1500
 
 
 @requires_guest
@@ -361,3 +368,122 @@ def test_final_judge_gets_only_original_target_views_and_labels_and_rejects_malf
     session.send.return_value.content[0].input["finish"] = True
     with pytest.raises(StopBuild, match="no_final_verdict"):
         feature_build._verdict(session, Mock(), ref, plan, [])
+
+
+def test_legacy_planning_and_builder_continuation_keep_default_effort(tmp_path):
+    session = scripted(tmp_path)
+    start = answer("def build(m):")
+    start.stop_reason = "max_tokens"
+    module = {"name": "post", "box": [0, 0, 2, 2, 0, 3], "brief": "upright", "checks": ["cap"]}
+    session.send.side_effect = [answer(module), start, answer("    pass")]
+    assert focus_plan.design(session, focus_plan.Module, "", [], 2600, Decimal(0)).name == "post"
+    assert subassemblies.script(session, [], "", "", Decimal(0), "") == "def build(m):\n    pass"
+    assert [c.kwargs["effort"] for c in session.send.call_args_list] == ["high", "medium", "medium"]
+
+
+def test_truncated_low_effort_continuation_is_never_executed(tmp_path):
+    session = scripted(tmp_path)
+    reply = answer("def build(m):")
+    reply.stop_reason = "max_tokens"
+    session.send.return_value = reply
+    with pytest.raises(ValueError, match="complete code"):
+        subassemblies.script(session, [], "", "", Decimal(0), "", effort="low")
+    assert [c.kwargs["effort"] for c in session.send.call_args_list] == ["low", "low"]
+
+
+def test_repair_lists_remaining_palette_without_recoloring():
+    ids = feature_build.Identities(SimpleNamespace(titles={}), {"3005": [4, 0]})
+    piece = Piece("3005.dat", 14, np.zeros(3), np.eye(3))
+    with pytest.raises(ValueError, match=r"3005 in 14 .*\[0, 4\]"):
+        ids.resolve_all([piece, piece])
+    assert piece.color == 14
+    with pytest.raises(ValueError, match="no remaining stock"):
+        ids.resolve_all([Piece("3004.dat", 14, np.zeros(3), np.eye(3))])
+
+
+def test_detached_detail_trial_is_rigid_bounded_and_atomic():
+    pieces = [Piece("3005.dat", 4, np.array([i * 20, 0, 0]), np.eye(3)) for i in range(7)]
+    options = [{"shift": [0, 8, 0], "aligned": 1}]
+    data = {"groups": [list(range(5)), [5, 6]], "translations": {1: options}, "conflicts": [], "locked": []}
+    trial, shifts = registration.register(pieces, data)
+    assert shifts == {5: (0, 8, 0), 6: (0, 8, 0)}
+    assert [p.xyz[1] for p in trial] == [0] * 5 + [8, 8]
+    assert all(p.xyz[1] == 0 for p in pieces)
+    for change in [
+        {"conflicts": [(0, 3)]},
+        {"locked": [1]},
+        {"groups": [list(range(5)), [5], [6]]},
+        {"groups": [list(range(4)), [4, 5, 6]]},
+    ]:
+        assert registration.register(pieces, {**data, **change}) is None
+    options.append({"shift": [0, -8, 0], "aligned": 1})
+    assert registration.register(pieces, data) is None
+    options[1]["shift"] = [-20, 0, 0]
+    assert registration.register(pieces, data) is None
+    options[1]["shift"] = [0, -8, 0]
+    options[1]["aligned"] = 2
+    assert registration.register(pieces, data)[1][5] == (0, -8, 0)
+    for offset in [[0, 16, 0], [20, 0, 0], [10, -8, 0], [20, 0, 20], [np.nan, 0, 0], [0, 0, 0]]:
+        options[:] = [{"shift": offset, "aligned": 1}]
+        assert registration.register(pieces, data) is None
+
+
+@requires_guest
+@pytest.mark.parametrize("revise", [False, True])
+def test_loose_tile_is_reseated_before_copies_approval_and_instruction_replay(tmp_path, guest_library, revise):
+    studio = Studio(guest_library, {}, {})
+    refinement.prepare(studio, {})
+    studio.dual_resolution = True
+    session = scripted(tmp_path)
+    brief = {
+        "vision": "two pads",
+        "scale": "four",
+        "palette": "black",
+        "landmarks": ["cap"],
+        "exclusions": [],
+        "questions": [{"feature": "support", "subject": "stand", "technique": "round"}],
+    }
+    layout = {
+        "rules": "compact",
+        "modules": [
+            {"name": "base", "box": [0, 0, 4, 2, 0, 1], "brief": "slab", "checks": ["flat"]},
+            {
+                "name": "pad",
+                "box": [0, 0, 2, 2, 1, 4],
+                "brief": "raised",
+                "checks": ["cap"],
+                "mount": {"parent": 1, "stud": [0, 0, 1], "clearance": "above"},
+                "copies": [{"shift": [2, 0, 0]}],
+            },
+        ],
+    }
+    build = "def build(m):\n    p,b,t,q=grid(m)\n    "
+    pad = "p(0,0,2,2,1,0);p(0,0,2,2,2,0);t(0,0,2,2,4,0)"
+    corrected = pad.replace("2,2,4,0", "2,2,3,0")
+    extra = [verdict(False), answer(build + corrected), answer("PASS")] if revise else []
+    session.send.side_effect = [
+        answer(brief),
+        answer(layout),
+        answer("PASS"),
+        answer(build + "p(0,0,4,2,0,0)"),
+        answer("PASS"),
+        answer(build + pad),
+        answer("PASS"),
+        *extra,
+        verdict(True),
+    ]
+    feature_build.construct(session, studio, "Two raised pads", None, False)
+    assert studio.published and session.send.call_count == 8 + len(extra)
+    parts = expand(sections(studio.instructions))
+    assert len(parts) == 7
+    assert sorted(tuple(p.xyz) for p in parts if p.name == "3068b.dat") == [(20, -32, 20), (60, -32, 20)]
+    record = tmp_path / "section_2.registration.json"
+    if revise:
+        assert (tmp_path / "section_2.py").read_text() == build + corrected
+        assert "Previously fitted" in str(session.send.call_args_list[8].args[0]["messages"])
+        assert not record.exists()
+    else:
+        assert (tmp_path / "section_2.py").read_text() == build + pad
+        assert json.loads(record.read_text()) == {"2": [0.0, 8.0, 0.0]}
+    session.event.assert_any_call(registration_trial={2: (0, 8, 0)})
+    assert any(c.kwargs.get("replay", {}).get("parts") == 7 for c in session.event.call_args_list)

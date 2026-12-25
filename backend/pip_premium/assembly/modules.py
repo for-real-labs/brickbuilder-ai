@@ -49,9 +49,19 @@ def _verify(result, parts, label):
         raise ValueError(f"{label}: instruction geometry mismatch.")
 
 
-def check(studio, previous, parts, *, outward=None):
+class LooseSection(ValueError):
+    """An isolated design has detached groups with measured connector offsets."""
+
+    def __init__(self, result):
+        super().__init__(f"Section alone: {result.report['error']}")
+        self.repairs = result.repairs
+
+
+def check(studio, previous, parts, *, outward=None, explain=False):
     """Only the caller can commit this proposal. A failed repeat leaves the prefix unchanged."""
     solo = inspect(studio.profiles, parts, studio.validate_parts, dual=True)
+    if explain and solo.repairs and len(solo.repairs["groups"]) > 1:
+        raise LooseSection(solo)
     _verify(solo, parts, "Section alone")
     fixed = [piece for unit in previous for piece in unit.parts]
     direction = None

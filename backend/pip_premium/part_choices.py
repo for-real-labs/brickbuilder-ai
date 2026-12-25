@@ -41,6 +41,25 @@ class Identities:
             pass
         return part
 
+    def resolve_all(self, pieces):
+        """Give the builder real options, while leaving color choice and quantities to their own checks."""
+        resolved = [self.resolve(piece) for piece in pieces]
+        missing = {}
+        for piece in resolved:
+            part = piece.name.removesuffix(".dat")
+            palette = self.stock.get(part, ())
+            if piece.color not in palette:
+                missing[part, piece.color] = sorted(palette)[:12]
+                if len(missing) == 5:
+                    break
+        if missing:
+            choices = [
+                f"{part} in {color} (stocked examples {colors})" if colors else f"{part} (no remaining stock)"
+                for (part, color), colors in missing.items()
+            ]
+            raise ValueError("Unavailable per copy: " + ", ".join(choices))
+        return resolved
+
     def resolve(self, piece):
         """Never change a color or substitute a similar design."""
         original = piece.name.removesuffix(".dat")

@@ -108,7 +108,7 @@ def context(studio, plan, index, accepted, *, specialties=None, suggestions=None
     return items
 
 
-def script(session, content, code, feedback, reserve, guidance):
+def script(session, content, code, feedback, reserve, guidance, *, effort="medium"):
     if feedback and not code:
         guidance += (
             "\nA previous attempt ran out of time. Use the suggested primitives. Make the simplest "
@@ -116,7 +116,7 @@ def script(session, content, code, feedback, reserve, guidance):
         )
     if feedback:
         content = [*content, text("Last script\n" + code + "\nRepair feedback\n" + feedback)]
-    reply = send(session, request(BUILD + guidance, content), 4800, reserve, "medium")
+    reply = send(session, request(BUILD + guidance, content), 4800, reserve, effort)
     answer = response_text(reply)
     if reply.stop_reason == "max_tokens" and answer.startswith("def build("):
         follow = [*content, text("Truncated script. Continue starting on the next line.\n" + answer)]
@@ -125,7 +125,7 @@ def script(session, content, code, feedback, reserve, guidance):
             request(BUILD + guidance + "\nReturn only the missing continuation with indentation.", follow),
             2400,
             reserve,
-            "medium",
+            effort,
         )
         continuation = "\n".join(b.text for b in reply.content if b.type == "text")
         if continuation.strip().startswith("```"):

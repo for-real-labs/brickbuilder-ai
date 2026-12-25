@@ -21,6 +21,7 @@ from .assembly.fit import contacts, key
 from .focus_plan import StopBuild, request, response_text, send, text
 from .interfaces import Copy, check_instances, ldu
 from .part_choices import Identities
+from .registration import register
 from .render import render
 from .shapes import SPECIAL
 from .tools import encode_image
@@ -187,7 +188,7 @@ def _approve(session, studio, ref, design, units, reserve):
         text("Proposed fit including copies"),
         subassemblies.view(studio, combined, yaw=-32, glazing=True),
     ]
-    reply = send(session, request(subassemblies.CHECK, content), 1050, reserve)
+    reply = send(session, request(subassemblies.CHECK, content), 1500, reserve, "medium")
     answer = response_text(reply)
     if reply.stop_reason != "end_turn" or answer.upper().rstrip(".") != "PASS":
         raise ValueError("Visual review: " + (answer[:500] or "No section approval"))
@@ -212,6 +213,12 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
     path = session.directory / f"section_{index + 1}.py"
     code = path.read_text() if revision else ""
     feedback = revision or ""
+    registration = path.with_suffix(".registration.json")
+    if revision and registration.exists():
+        feedback += (
+            "\nPreviously fitted after the script (zero-based placement to delta XYZ LDU): "
+            + registration.read_text()
+        )
     # During a revision, reserve the inventory of the unchanged suffix as well.
     kept = previous + [p for u in accepted[plan.start(index + 1) :] for p in u.parts]
     with remaining_stock(studio, inventory, kept, design.count) as stock:
@@ -238,11 +245,22 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
         for attempt in range(1 if revision else 4):
             session.stage = "revision" if revision else f"builder_{index + 1}"
             session.event(attempt=attempt + 1)
+            shifts = {}
             try:
-                code = subassemblies.script(session, content, code, feedback, reserve + APPROVAL_RESERVE, guidance)
+                code = subassemblies.script(
+                    session, content, code, feedback, reserve + APPROVAL_RESERVE, guidance, effort="low"
+                )
                 _, authored = systems.run_builder(studio, HELPERS + "\n" + code)
-                parts = [identities.resolve(piece) for piece in authored]
-                candidate = check_instances(studio, plan, index, original, parts)
+                parts = identities.resolve_all(authored)
+                try:
+                    candidate = check_instances(studio, plan, index, original, parts)
+                except modules.LooseSection as loose:
+                    trial = register(parts, loose.repairs)
+                    if trial is None:
+                        raise
+                    parts, shifts = trial
+                    session.event(registration_trial=shifts)
+                    candidate = check_instances(studio, plan, index, original, parts)
                 check_targets(studio, plan, index, candidate)
                 session.stage = f"approval_{index + 1}"
                 _approve(session, studio, ref, design, candidate, reserve)
@@ -253,7 +271,11 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
                 final = len(candidate) == plan.start(len(plan.modules))
                 model = _final_geometry(studio, plan, candidate) if final else modules.model(candidate)
             except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
-                reason = str(exc)[-1400:]
+                reason = str(exc)
+                if shifts:
+                    reason = "Trial after zero-based placement shifts XYZ LDU " + json.dumps(shifts) + ": " + reason
+                if len(reason) > 1400:
+                    reason = reason[:960] + " … " + reason[-430:]
                 session.event(repair=type(exc).__name__, rejection=reason)
                 if not code and attempt:
                     break
@@ -261,6 +283,10 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
                 continue
             studio.ws.write("model.mpd", model)
             path.write_text(code)
+            if shifts:
+                registration.write_text(json.dumps(shifts))
+            elif revision:
+                registration.unlink(missing_ok=True)
             session.event(accepted=len(candidate), pieces=sum(len(u.parts) for u in candidate))
             return candidate
     raise StopBuild("section_not_verified")
