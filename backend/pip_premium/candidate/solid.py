@@ -97,6 +97,68 @@ class Solid:
                 (i, j) for i in range(x, x + width) for j in range(z + run + 1, z + run + gap - 1)
             )
 
+    def track(self, x, z, width, length, rail=71, ties=70):
+        """A display support with level running surfaces. Never count a tyre as a joint."""
+        if not 6 <= width <= 32 or not 6 <= length <= 128:
+            raise ValueError("Track width must be 6-32, length 6-128.")
+        self.box(x - 1, z, 0, width + 2, length, 1, 72)
+        for j in range(z, z + length, 2):
+            self.box(x - 1, j, 1, width + 2, 1, 1, ties)
+        self.box(x + 2, z, 1, width - 4, length, 4, 0)
+        for i in (x, x + width - 2):
+            self.box(i, z, 2, 2, length, 1, 72)
+            self.features.append(("rail", (i, z, length, rail)))
+
+    def drivers(self, x, z, floor, count=3, pitch=6, color=4, link=71):
+        """Cross axles, flanged wheels and a pinned beam on each side."""
+        if (count, pitch) not in ((2, 6), (3, 5), (3, 6), (3, 7)):
+            raise ValueError("Use two drivers at pitch 6, or three at pitch 5, 6 or 7.")
+        self.features.append(("drivers", (x, z, floor, count, pitch, color, link)))
+
+    def _drivers(self, x, z, floor, count, pitch, color, link):
+        bottom = floor + 4
+        cy = -8 * (bottom + 3) + 10
+        span = (count - 1) * pitch
+        for i in range(count):
+            j = z + pitch * i
+            self._vacate(x + 1, j - 1, bottom, 6, 2, 3)
+            for col in (x + 1, x + 6):
+                self.place(3700, col, j - 1, bottom, 0, 90)
+            self.m.add(3707, 0, 20 * x + 80, cy, 20 * j)
+            for side in (-1, 1):
+                self.m.add("85489a", color, 20 * x + 80 + 70 * side, cy, 20 * j, ry(-90 * side))
+                self.m.add(3673, 0, 20 * x + 80 + 80 * side, cy - 20, 20 * j)
+        for side in (-1, 1):
+            self._vacate(x - 1 if side < 0 else x + 7, z - 3, floor, 2, span + 6, 12)
+            pid = {6: 32524, 10: 32525, 12: 41239, 14: 32278}[span]
+            self.m.add(
+                pid, link, 20 * x + 80 + 90 * side, cy - 20, 20 * z + 10 * span, (0, 1, 0, -1, 0, 0, 0, 0, 1)
+            )
+
+    def _rail(self, x, z, length, color):
+        # Stagger seams away from the point of contact. A gap at the
+        # exact lowest tread point is not a manufactured bearing.
+        with open("refs/stock.json") as stream:
+            stock = json.load(stream)
+        centers = {args[1] for kind, args in self.features if kind == "axle"}
+        for kind, args in self.features:
+            if kind == "drivers":
+                centers.update(args[1] + i * args[4] for i in range(args[3]))
+        finish = z + length
+        runs = {finish: []}
+        for j in range(finish - 1, z - 1, -1):
+            if j in centers:
+                continue
+            for pid, n in (("87079", 4), ("3068b", 2), ("3069b", 1)):
+                if color in stock.get(pid, ()) and j + n in runs:
+                    runs[j] = [(pid, j, n), *runs[j + n]]
+                    break
+        if z not in runs or finish in centers:
+            raise ValueError("No tile course clear of the axles. Adjust track length, spacing or color.")
+        self._vacate(x, z, 3, 2, length, 1)
+        for pid, j, n in runs[z]:
+            self.m.add(pid, color, 20 * (x + 1), -32, 20 * j + 10 * n, ry(90 if n == 4 else 0))
+
     def axle(self, x, z, width, floor=0, rim=71, large=False):
         if width < 6:
             raise ValueError("A measured wheel pair needs at least six studs of total width.")
@@ -104,6 +166,24 @@ class Solid:
 
     def face(self, x, z, h, a, color, base=0, pid=98138):
         self.features.append(("face", (x, z, h, a, color, base, pid)))
+
+    def rotors(self, x, z, h, a, count, pitch, color, link=71, base=0):
+        """A row of four-stud drums with rigid connecting bars for a static display."""
+        if not 1 <= count <= 12 or pitch not in (4, 6, 8):
+            raise ValueError("Use 1-12 rotors with pitch 4, 6 or 8.")
+        self.features.append(("rotors", (x, z, h, a, count, pitch, color, link, base)))
+
+    def vane(self, x, z, h, a, length, hand, color, accent, base=0):
+        """Handed downward taper. Local left and right are real wedge elements."""
+        if length not in (3, 6) or hand not in (-1, 1):
+            raise ValueError("Vane length 3 or 6 and hand -1 or 1 required.")
+        self.features.append(("vane", (x, z, h, a, length, hand, color, accent, base)))
+
+    def band(self, x, z, h, a, colors, base=0):
+        """Flush sideways mosaic arranged along the exposed side of a wall."""
+        if not 1 <= len(colors) <= 64:
+            raise ValueError("Use a short row of tile colors.")
+        self.features.append(("band", (x, z, h, a, colors, base)))
 
     def gear(self, x, z, h, a, color=297, base=72):
         self.features.append(("gear", (x, z, h, a, color, base)))
@@ -157,6 +237,46 @@ class Solid:
         _, (cx, cy, cz), _, _ = self.place(3700, x, z, h, base, a)
         return cx, cy + 10, cz, dx, dz
 
+    def _vane(self, x, z, h, a, length, hand, color, accent, base):
+        ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
+        px, pz = x - min(ux, 0), z - min(uz, 0)
+        first, stud = self._anchor(px, pz, h, a, base)
+        self._anchor(px + ux, pz + uz, h, a, base)
+        pid = {(3, -1): "43723", (3, 1): "43722", (6, -1): "78443", (6, 1): "78444"}[length, hand]
+        sockets = self.joints[pid + ".dat"]["socket"]
+        seat = next(i for i, v in enumerate(sockets) if v[:3] == [-10, 8, (length - 1) * 10])
+        wing = self.m.snap(pid, color, first, stud=stud, socket=seat)
+        if length == 3:
+            self._layer(wing, "50950", accent, 10 * hand, -24, 0)
+        else:
+            self._layer(wing, "61678", accent, 10 * hand, -24, -20)
+            self._layer(wing, "3069b", color, 0, -8, 50)
+            self._layer(wing, "98138", accent, 10 * hand, -8, 30)
+
+    def _band(self, x, z, h, a, colors, base):
+        dx, dz = (0, 1) if a % 180 else (1, 0)
+        for i, color in enumerate(colors):
+            anchor, stud = self._anchor(x + i * dx, z + i * dz, h, a, base)
+            self.m.snap("3070b", color, anchor, stud=stud)
+
+    def _rotors(self, x, z, h, a, count, pitch, color, link, base):
+        ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
+        for i in range(count):
+            j = i if ux + uz > 0 else count - 1 - i
+            seat = self._drum(x + j * pitch * abs(ux), z + j * pitch * abs(uz), h, [(4, 3, color)], a, base)
+            # Use the two offset pins of each link, leaving the other
+            # row of studs for a highlighted raised counterweight.
+            self._layer(seat, "3069b", color, 0, -32, 10)
+            for u in (-30, 30):
+                self._layer(seat, "98138", base, u, -32, 10)
+            if i < count - 1:
+                pid = {4: "2431", 6: "6636", 8: "4162"}[pitch]
+                self._layer(seat, pid, link, pitch * 10, -32, -10)
+            if not i:
+                self._layer(seat, "98138", link, -10, -32, -10)
+            if i == count - 1:
+                self._layer(seat, "98138", link, 10, -32, -10)
+
     def _drum(self, x, z, h, layers, a, base):
         if not layers or len(layers) > 96:
             raise ValueError("Give a short sequence of cylindrical layers")
@@ -181,6 +301,8 @@ class Solid:
                     self._layer(support, pid, color, 0, -8 * (advance + step), 0)
                 advance += step
                 n -= step
+        if a is not None:
+            return support
 
     def _horn(self, x, z, h, a, color, base):
         cx, cy, cz, dx, dz = self._bearing(x, z, h, a, base)
@@ -240,6 +362,15 @@ class Solid:
             if all((i + dx, j + dz, k) not in self.cells for k in range(h, h + 3)):
                 x, z = i, j
                 break
+        else:
+            # Only the alternative fit tries an outward turn. It must
+            # stay at the original seat and have a completely open face.
+            if (
+                self.phase == 1
+                and supported(x, z)
+                and all((x - dx, z - dz, k) not in self.cells for k in range(h, h + 3))
+            ):
+                a = (a + 180) % 360
         return self._anchor(x, z, h, a, base)
 
     def _anchor(self, x, z, h, a, base):
@@ -296,12 +427,22 @@ class Solid:
         for kind, params in self.features:
             if kind == "axle":
                 self._axle(*params)
+            elif kind == "drivers":
+                self._drivers(*params)
+            elif kind == "rail":
+                self._rail(*params)
             elif kind == "drum":
                 self._drum(*params)
             elif kind == "horn":
                 self._horn(*params)
             elif kind == "trim":
                 self._trim(*params)
+            elif kind == "rotors":
+                self._rotors(*params)
+            elif kind == "vane":
+                self._vane(*params)
+            elif kind == "band":
+                self._band(*params)
             elif kind == "gear":
                 self._gear(*params)
             elif kind == "face":

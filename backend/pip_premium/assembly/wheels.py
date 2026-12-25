@@ -75,7 +75,12 @@ class Fit:
 
 # Central, keyed Z bores only. The four eccentric holes on 3649 are distinct.
 # Each entry is the half depth that must be fully engaged on a shaft.
-KEYED_SEATS = {"3648.dat": 10, "3649.dat": 10, "32123.dat": 5, "32123a.dat": 5}
+# The common 85489s01 insert uses axlehol4 from local Z -10 to +10.
+# The offset round pin seats remain separate measured ports.
+KEYED_SEATS = {
+    "3648.dat": 10, "3649.dat": 10, "32123.dat": 5, "32123a.dat": 5,
+    "85489a.dat": 10, "85489b.dat": 10,
+}
 SHORT_AXLES = {"3704.dat": 20, "32062.dat": 20}
 
 
@@ -117,6 +122,35 @@ def pin_fit(receiver, pin, sign):
     return Fit(sign * outward, False, False)
 
 
+# The 3673 has a central stop and two compressible connect.dat ends.
+# Only the exact mouth of the crank hole or a full depth beam hole can
+# release axially. The static plastic tests still run at both resolutions.
+BEAM_SPANS = {"32524.dat": 60, "32525.dat": 100, "41239.dat": 120, "32278.dat": 140}
+
+
+def crank_pin_fit(receiver, pin, sign):
+    if pin.name != "3673.dat":
+        return None
+    offset = receiver.rotation.T @ (pin.xyz - receiver.xyz)
+    if receiver.name == "85489a.dat":
+        axis = 2
+        center = np.array([0., -20., 0.])
+    elif receiver.name in BEAM_SPANS:
+        axis = 1
+        z = 20 * round(offset[2] / 20)
+        if abs(z) > BEAM_SPANS[receiver.name]:
+            return None
+        center = np.array([0., 0., z])
+    else:
+        return None
+    direction = np.sign(offset[axis])
+    outward = receiver.rotation[:, axis] * direction
+    center[axis] = direction * 10
+    if abs(outward @ pin.rotation[:, 0]) < .999999 or np.linalg.norm(center - offset) > .01:
+        return None
+    return Fit(sign * outward, False, False)
+
+
 class WheelFits:
     def __init__(self, library, *, gears=False):
         self.gears = gears
@@ -149,7 +183,7 @@ class WheelFits:
                 self.mates[rim.name, tyre.name] = Mate(tuple(delta), flexible=True)
         self.names = {name for pair in self.mates for name in pair} | AXLES.keys() | BORES.keys() | PIN_SEATS.keys()
         if gears:
-            self.names.update(KEYED_SEATS, SHORT_AXLES)
+            self.names.update(KEYED_SEATS, SHORT_AXLES, BEAM_SPANS, {"3673.dat"})
         mount_radius = max(np.linalg.norm(spec.offset) for spec in self.mates.values())
         self.radius = max(max(AXLES.values()) + 10, mount_radius) + .1
         self.alias = lru_cache(maxsize=512)(self._alias)
@@ -186,6 +220,8 @@ class WheelFits:
             return None
         if a.name in AXLES or b.name in AXLES or (self.gears and (a.name in SHORT_AXLES or b.name in SHORT_AXLES)):
             return axle_fit(a, b, gears=self.gears) or axle_fit(b, a, gears=self.gears)
+        if self.gears and (a.name == "3673.dat" or b.name == "3673.dat"):
+            return crank_pin_fit(a, b, 1) or crank_pin_fit(b, a, -1)
         if b.name in AXLE_PINS and a.name in PIN_SEATS:
             return pin_fit(a, b, 1)
         if a.name in AXLE_PINS and b.name in PIN_SEATS:

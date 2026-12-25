@@ -30,20 +30,21 @@ def _branch(links, mount, foot):
     return queue
 
 
-def _sections(links, parts):
-    """Recover multi-stud repeats on both sides of horizontal construction seams.
+def _sections(links, parts, axis=1):
+    """Recover multi-stud repeats on both sides of a construction seam.
 
     A group has to detach by a common motion, not merely share a bounding
     box with a second group. This inexpensive search only proposes cuts.
     """
     levels = defaultdict(list)
     for i, part in enumerate(parts):
-        levels[round(float(part.xyz[1]), 3)].append(i)
+        levels[round(float(part.xyz[axis]), 3)].append(i)
     heights = sorted(levels)
     if len(heights) > 128:
         return
     seen = set()
     for sign in (1, -1):
+        outward = tuple(-sign if k == axis else 0 for k in range(3))
         active = set()
         for h in heights[::sign][:-1]:
             active.update(levels[h])
@@ -55,17 +56,14 @@ def _sections(links, parts):
                         if j in pending:
                             pending.remove(j)
                             queue.append(j)
-                if not 5 <= len(queue) <= min(240, (len(parts) - 1) // 2):
+                if not (5 if axis == 1 else 2) <= len(queue) <= min(240, (len(parts) - 1) // 2):
                     continue
                 members = frozenset(queue)
                 if members in seen:
                     continue
                 seen.add(members)
                 if any(
-                    (0, -sign, 0) not in axes
-                    for i in members
-                    for j, axes in links[i].items()
-                    if j not in members
+                    outward not in axes for i in members for j, axes in links[i].items() if j not in members
                 ):
                     continue
                 # Deterministic translation-invariant anchor. Preserve the real
@@ -109,14 +107,31 @@ def _motifs(studio, parts):
                 and any(studio.lib.titles[parts[i].name].startswith("Tyre ") for i in indices)
             ):
                 record(frozenset(indices), foot)
-    for indices, foot in _sections(links, parts):
-        record(indices, foot)
+    for axis in (1, 0, 2):
+        if axis != 1 and not any(abs(p.rotation[axis, 1]) > 0.9999 for p in parts):
+            continue
+        for indices, foot in _sections(links, parts, axis):
+            record(indices, foot)
     return sorted((v for v in candidates.values() if len(v) > 1), key=lambda v: -len(v) * len(v[0][0]))
 
 
 def _label(studio, local):
     """Use the most distinctive element to label the repeated group."""
-    titles = [studio.lib.titles[p.name].lower() for p in local]
+    ids = {p.name for p in local}
+    if ids & {"78443.dat", "78444.dat", "43722.dat", "43723.dat"}:
+        return "tapered-panel"
+    if "87081.dat" in ids and "4032a.dat" in ids:
+        return "drum"
+    if "92950.dat" in ids:
+        return "arch"
+    if "3648.dat" in ids:
+        return "gear"
+    if ids & {"18977.dat", "92402.dat"}:
+        return "wheel"
+    if "4740.dat" in ids:
+        return "dish"
+    titles = [studio.lib.titles[p.name].lower().strip("~ ") for p in local]
+    titles = [name for name in titles if not name.startswith(("moved to", "alias of"))] or ["detail"]
 
     def specificity(title):
         return (title.startswith(("brick ", "plate ", "tile ")), "with" in title, len(title))

@@ -1023,3 +1023,267 @@ def test_frozen_cohort_refuses_mixed_generation_strategies(tmp_path):
     check_workflows(tmp_path, manifest)
     with pytest.raises(ValueError, match="another workflow"):
         check_workflows(tmp_path, {"strategy": "candidate"})
+
+
+@pytest.mark.parametrize("large", [False, True])
+def test_elevated_axles_require_actual_contact_at_every_tire(real_studio, large):
+    from pip_premium.candidate import sculpt
+
+    code = f"""def design(f):
+    f.track(0,0,8,16)
+    f.box(2,1,5,4,14,3,0)
+    for z in (3,8,13):
+        f.axle(0,z,8,4,4,{large})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="rail", brief="support", checks=["bearing"], box=(0, 0, 8, 16, 0, 16))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    sculpt.ground(real_studio, task.parts)
+
+    def bearing(part):
+        return part.name == "87079.dat" and part.xyz.tolist() == [20, -32, 160]
+
+    without = [p for p in task.parts if not bearing(p)]
+    assert len(without) == len(task.parts) - 1
+    with pytest.raises(ValueError, match="ground"):
+        sculpt.ground(real_studio, without)
+    with pytest.raises(ValueError, match="ground"):
+        sculpt.ground(real_studio, [*without, placement("1 71 20 -24 160 0 0 1 0 1 0 -1 0 0 87079.dat")])
+
+
+@pytest.mark.parametrize("pitch", [4, 6, 8])
+def test_rotor_links_join_successive_discs_and_replay(real_studio, pitch):
+    from pip_premium.assembly.fit import contacts
+
+    code = f"""def design(f):
+    f.track(0,0,8,{6 + 2 * pitch})
+    f.box(2,0,5,4,{6 + 2 * pitch},7,0)
+    for a,x in ((90,2),(270,5)):
+        f.rotors(x,2,6,a,3,{pitch},4)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="rotor", brief="link", checks=["link"], box=(0, 0, 8, 22, 0, 16))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    rods = [
+        i
+        for i, p in enumerate(parts)
+        if p.name == {4: "2431.dat", 6: "6636.dat", 8: "4162.dat"}[pitch] and p.color == 71
+    ]
+    assert len(rods) == 4
+    assert all(sum(parts[j].name == "87081.dat" for j in links[i]) == 2 for i in rods)
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    with pytest.raises(ValueError, match="rotors"):
+        build.proposals(real_studio, [], layout, code.replace(f"a,3,{pitch},4", "a,3,3,4"))
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_sideways_tile_band_replays_with_exact_colors(real_studio, angle):
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,6,0)
+    x,z={{0:(1,0),90:(0,1),180:(1,7),270:(7,1)}}[{angle}]
+    f.band(x,z,2,{angle},[1,4,1,15,4,1])
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="band", brief="markings", checks=["markings"], box=(0, 0, 8, 8, 0, 6))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    _, guide = assembly.final(real_studio, [task])
+    tiles = [p for p in expand(sections(guide)) if p.name == "3070b.dat" and p.color]
+    tiles.sort(key=lambda p: p.xyz[2 if angle % 180 else 0])
+    assert [p.color for p in tiles] == [1, 4, 1, 15, 4, 1]
+    assert all(abs(t.rotation[1, 1]) < 1e-5 for t in tiles)
+
+
+def test_truncated_blueprint_does_not_repeat_or_replace_the_study(tmp_path, monkeypatch):
+    calls = []
+
+    def truncated(*args, **kwargs):
+        calls.append(args)
+        return SimpleNamespace(stop_reason="max_tokens", content=[])
+
+    session = Meter(None, tmp_path)
+    monkeypatch.setattr(plan, "send", truncated)
+    draft = SimpleNamespace(rules="chosen by first study")
+    plan.direct(session, None, draft, [text("task")], "")
+    assert len(calls) == 1 and draft.rules == "chosen by first study"
+    assert not (tmp_path / "blueprint.json").exists()
+
+    def uncertain(*args, **kwargs):
+        raise StopBuild("unsettled_request")
+
+    monkeypatch.setattr(plan, "send", uncertain)
+    with pytest.raises(StopBuild, match="unsettled"):
+        plan.direct(session, None, draft, [text("task")], "")
+
+
+def test_incomplete_edit_stream_keeps_only_closed_triples(tmp_path, monkeypatch):
+    from pip_premium.candidate import sculpt
+
+    answer = '[[2,2,"    a=3"], [3,3,"    b=1'
+
+    def truncated(*args, **kwargs):
+        return SimpleNamespace(stop_reason="max_tokens", content=[SimpleNamespace(type="text", text=answer)])
+
+    monkeypatch.setattr(build, "send", truncated)
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    code = "def design(f):\n    a=0\n    b=0"
+    assert build.script(session, ([text("test"), text("parts")], []), "", 0, code, "gap") == code.replace(
+        "a=0", "a=3"
+    )
+    assert sculpt.completed_edits('[[2,2,"cut off') == []
+
+
+def test_local_edit_isolation_preserves_locks_and_rechecks_every_option(tmp_path, monkeypatch):
+    from pip_premium.candidate import sculpt
+
+    source = "def design(f):\n    a=1\n    b=2"
+    changes = [[2, 2, "    a=3"], [3, 3, "    b=4"]]
+    checked = []
+
+    def check(studio, tasks, layout, code, *, aliases, locked):
+        assert locked and aliases == {1}
+        checked.append(code)
+        if "a=3" in code:
+            raise ValueError("plastic conflicts")
+        return [code]
+
+    monkeypatch.setattr(build, "proposals", check)
+    got = build._checked_options(
+        Meter(None, tmp_path),
+        None,
+        [],
+        None,
+        sculpt.patch(source, changes),
+        list(sculpt.alternatives(source, changes)),
+        {1},
+        locked=True,
+    )
+    assert got == [source.replace("b=2", "b=4")]
+    assert len(checked) == 3
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_handed_vanes_factor_as_two_different_repeated_panels(real_studio, angle):
+    code = f"""def design(f):
+    f.box(0,0,0,10,10,3,0)
+    f.box(1,1,3,8,8,20,0)
+    for i in range(4):
+        x,z={{0:(1+2*i,1),90:(1,1+2*i),180:(1+2*i,8),270:(8,1+2*i)}}[{angle}]
+        f.vane(x,z,18,{angle},6,-1 if i<2 else 1,70,19)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="fringe", brief="blades", checks=["taper"], box=(0, 0, 10, 10, 0, 23))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert {p.name for p in task.parts} >= {"78443.dat", "78444.dat", "61678.dat"}
+    source, guide = assembly.final(real_studio, [task])
+    assert source.count("0 FILE t1-tapered-panel-") == 2
+    assert guide.count("COPY 2 2") == 2
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+
+
+def test_polished_packing_finishes_the_top_without_changing_height():
+    from pip_premium.candidate.laminate import Courses
+
+    stock = {"3005": [1], "3024": [1], "3070b": [1]}
+    cells = {(0, 0, h): 1 for h in range(6)}
+    cheap = Courses(cells, set(), stock, None, True)
+    cheap.pack(0, {})
+    assert cheap.output[0][0] == "3005"
+    smooth = Courses(cells, set(), stock, None, True)
+    smooth.pack(3, {})
+    assert [p[0] for p in smooth.output] == ["3005", "3024", "3024", "3070b"]
+    assert cheap.output[-1][3] == smooth.output[-1][3] == -48
+
+
+def test_alt_orientation_turns_an_inward_decoration_only_at_a_clear_face(real_studio):
+    code = """def design(f):
+    f.box(0,0,0,8,8,10,0)
+    f.face(7,3,3,90,4)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="wall", brief="relief", checks=["visible"], box=(0, 0, 8, 8, 0, 12))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    lamp = next(p for p in task.parts if p.name == "98138.dat")
+    assert lamp.xyz[0] > 160
+    with pytest.raises(ValueError):
+        build.proposals(real_studio, [], layout, code.replace("f.face(7", "f.face(4"))
+
+
+def test_spoked_wheels_require_full_key_and_allow_only_exact_pin_seats():
+    import numpy as np
+    from pip_premium.assembly.wheels import crank_pin_fit
+    from pip_premium.geometry import Piece
+
+    wheel = Piece("85489a.dat", 4, np.zeros(3), np.eye(3))
+    pin = Piece("3673.dat", 0, np.array([0, -20, -10]), np.reshape(kit.ry(90), (3, 3)))
+    fit = crank_pin_fit(wheel, pin, 1)
+    assert fit.outward.tolist() == [0, 0, -1] and not fit.interference_fit and not fit.reversible
+    for offset in ([0, 0, -10], [0, -20, -9], [1, -20, -10]):
+        assert crank_pin_fit(wheel, Piece(pin.name, 0, np.array(offset), pin.rotation), 1) is None
+    assert crank_pin_fit(wheel, Piece(pin.name, 0, pin.xyz, np.eye(3)), 1) is None
+    for pid in ("85489a.dat", "85489b.dat"):
+        receiver = Piece(pid, 4, np.zeros(3), np.eye(3))
+        for dz, angle, ok in ((70, 0, True), (71, 0, False), (70, 45, False)):
+            axle = Piece(
+                "3707.dat", 0, np.array([0, 0, dz]), np.reshape(kit.mul(kit.ry(90), kit.rx(angle)), (3, 3))
+            )
+            assert axle_fit(axle, receiver) is None
+            assert bool(axle_fit(axle, receiver, gears=True)) == ok
+
+
+@pytest.mark.parametrize("pitch", [5, 6, 7])
+def test_linked_spoked_axles_validate_on_rails_and_reject_unverified_pin_fit(real_studio, pitch):
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import DualResolutionBodies, contacts
+
+    code = f"""def design(f):
+    f.track(0,0,8,{8 + 2 * pitch})
+    f.box(1,1,5,6,{6 + 2 * pitch},3,0)
+    f.box(1,1,11,6,{6 + 2 * pitch},3,0)
+    f.drivers(0,4,4,3,{pitch})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="wheels", brief="crank", checks=["spokes"], box=(0, 0, 8, 24, 0, 18))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    wheels = [i for i, p in enumerate(parts) if p.name == "85489a.dat"]
+    assert len(wheels) == 6
+    for i in wheels:
+        assert {parts[j].name for j in links[i]} == {"3707.dat", "3673.dat"}
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    i = wheels[0]
+    pin = next(j for j in links[i] if parts[j].name == "3673.dat")
+    wrong = [replace(parts[i], name="85489b.dat"), parts[pin]]
+    assert list(DualResolutionBodies(wrong, real_studio.profiles).collisions())
+
+
+def test_explicit_rectangular_stocked_grid_parts_replay(real_studio):
+    code = """def design(f):
+    f.part(3034,0,0,0,1)
+    f.part(3004,0,0,1,1)
+    f.part("3069b",0,0,4,1)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="plain", brief="parts", checks=["top"], box=(0, 0, 8, 2, 0, 5))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert {p.name for p in task.parts} == {"3034.dat", "3004.dat", "3069b.dat"}

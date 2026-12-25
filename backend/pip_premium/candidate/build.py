@@ -25,6 +25,9 @@ SOURCE = (
     + Path(shapes.__file__).read_text()
     + """
 S.update(SHAPES)
+for table,height in ((P,1),(T,1),(B,3)):
+    for size,pid in table.items():
+        S.setdefault(str(pid),(*size,height))
 def support(i):
     return json.load(open("refs/interfaces.json"))[str(i)]
 """
@@ -127,7 +130,9 @@ def context(studio, ref, refs, plan, index, tasks):
     return items, hints
 
 
-def script(session, content, guidance, remaining, code="", error="", *, image=None, commission=None):
+def script(
+    session, content, guidance, remaining, code="", error="", *, image=None, commission=None, variants=None
+):
     repair = bool(error) and not commission
     whole = getattr(session, "sculpt", False)
     content, examples = content
@@ -182,12 +187,21 @@ def script(session, content, guidance, remaining, code="", error="", *, image=No
         if not tail.strip() or tail.lstrip().startswith("def build("):
             raise ValueError("Continue in the original function. Simplify to under 25 lines.")
         answer = prefix + "\n" + tail.strip("\n")
+    if whole and code and reply.stop_reason == "max_tokens" and answer.startswith("["):
+        complete = sculpt.completed_edits(answer)
+        if complete:
+            result = sculpt.patch(code, complete)
+            session.event(partial_edits=len(complete))
+            return result
     if reply.stop_reason != "end_turn" or not answer:
         raise ValueError("Truncated. Simplify to one compact function under 25 lines. Use helper calls.")
     if answer.startswith("["):
         edits = json.loads(answer)
         if whole and edits and isinstance(edits[0], list):
-            return sculpt.patch(code, edits)
+            updated = sculpt.patch(code, edits)
+            if variants is not None:
+                variants.extend(sculpt.alternatives(code, edits))
+            return updated
         return engineering.repair({"code": code}, edits)["code"]
     return answer
 
@@ -272,21 +286,19 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
     measured = stock.requested_shapes(studio, code)
     whole = code.lstrip().startswith("def design(")
-    for option in range(max(count, 3 if whole else 1)):
-        if (
-            whole
-            and count == 1
-            and (
-                valid
-                or (
-                    option == 2
-                    and not any("disconnected" in message or "on one stud" in message for message in errors)
-                )
-            )
-        ):
-            break
+    automatic = whole and count == 1
+    # Smooth skin, economical curved packing, plain packing, seam straps,
+    # and finally a cross-bonded floor. Stop at the first checked fit.
+    for option in (3, 0, 1, 2, 4) if automatic else range(count):
+        if automatic:
+            if valid:
+                break
+            if option == 2 and not any("disconnected" in msg for msg in errors):
+                continue
+            if option == 4 and not any("on one stud" in msg for msg in errors):
+                continue
         try:
-            phase = 4 if whole and count == 1 and option == 1 and "on one stud" in errors[0] else option
+            phase = option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
             groups = sections(
                 systems.run_guest(studio, library + (sculpt.wrap(code, phase) if whole else code))
@@ -348,12 +360,34 @@ def _retain(session, studio, tasks, layout, choice):
         (session.directory / "checked.ldr").write_text(guide)
 
 
+def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, locked=False):
+    """Discard only the failing edit group when a decoration conflicts with a checked draft."""
+    try:
+        return proposals(studio, tasks, plan, code, aliases=aliases, locked=locked)
+    except (KeyError, ValueError) as original:
+        for i, partial in enumerate(variants):
+            try:
+                result = proposals(studio, tasks, plan, partial, aliases=aliases, locked=locked)
+            except (KeyError, ValueError, subprocess.TimeoutExpired):
+                continue
+            session.event(isolated_edit_group=i, original_error=_problem(original)[:180])
+            return result
+        raise
+
+
 def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
     """A separate design pass with its own view of the built structure."""
     pool = [base]
-    for stage, brief in (("surfaces", sculpt.SURFACES), ("finish", sculpt.FINISH)):
+    passes = [
+        ("surfaces", sculpt.SURFACES),
+        ("contour", sculpt.CONTOUR),
+        ("finish", sculpt.FINISH),
+        ("pattern", sculpt.PATTERN),
+    ]
+    for stage, brief in passes:
         session.stage = stage
         target = pool[-1]
+        variants = []
         try:
             code = script(
                 session,
@@ -363,12 +397,21 @@ def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
                 target.code,
                 image=review.proof(studio, target),
                 commission=brief,
+                variants=variants,
             )
-            extra = proposals(studio, tasks, plan, code, aliases=aliases)
+            extra = _checked_options(session, studio, tasks, plan, code, variants, aliases)
             if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):
                 pool.append(extra[0])
+        except StopBuild as exc:
+            if str(exc) != "budget_build":
+                raise
+            session.event(detail_failed=str(exc))
+            break
         except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
             session.event(detail_failed=_problem(exc)[:400])
+    # Keep the initial, intermediate and most detailed versions for one review.
+    if len(pool) > 3:
+        return [pool[len(pool) // 2], pool[-1]]
     return pool[1:]
 
 
@@ -386,8 +429,13 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     for attempt in range(attempts):
         session.stage = f"task_{index}_try_{attempt}"
         try:
-            code = script(session, content, guidance, remaining, code, feedback, image=image)
-            choices = proposals(studio, tasks, plan, code, aliases=aliases, locked=old is not None)
+            variants = []
+            code = script(
+                session, content, guidance, remaining, code, feedback, image=image, variants=variants
+            )
+            choices = _checked_options(
+                session, studio, tasks, plan, code, variants, aliases, locked=old is not None
+            )
             if not old and incumbent is None:
                 _retain(session, studio, tasks, plan, choices[0])
             if incumbent is not None:

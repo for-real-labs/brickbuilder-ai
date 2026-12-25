@@ -58,7 +58,7 @@ class Courses:
         def rank(p):
             x, z, h = p
             # Reverse alternate courses to stagger end joints.
-            flip = -1 if (h + phase) % 2 else 1
+            flip = -1 if (h + (phase == 1)) % 2 else 1
             return h, flip * z, flip * x
 
         for start in sorted(self.cells, key=rank):
@@ -66,7 +66,7 @@ class Courses:
                 continue
             x, z, h = start
             color = self.cells[start]
-            flip = -1 if (h + phase) % 2 else 1
+            flip = -1 if (h + (phase == 1)) % 2 else 1
             tile = self.smooth and start in exposed
             best, winner = None, None
             for pid, w, d, height, yaw, smooth in self.choices(color, tile):
@@ -105,7 +105,20 @@ class Courses:
                 attached = bool(roots) or (
                     not smooth and any((a, b, h + height - 1) not in exposed for a, b in feet)
                 )
-                score = (attached, smooth, area * (height + 1) + joins * 6, min(w, d), (w - d) * flip)
+                # Leave a tile course where an otherwise cheap brick
+                # would put a broad field of studs on the finished shell.
+                can_finish = True
+                if phase == 3 and not smooth and self.smooth:
+                    visible = sum((i, j, h + height - 1) in exposed for i, j in feet)
+                    can_finish = visible == 0
+                score = (
+                    attached,
+                    smooth,
+                    can_finish,
+                    area * (height + 1) + joins * 6,
+                    min(w, d),
+                    (w - d) * flip,
+                )
                 if best is None or score > best:
                     best = score
                     winner = (pid, left, front, w, d, height, yaw, points, feet, roots)

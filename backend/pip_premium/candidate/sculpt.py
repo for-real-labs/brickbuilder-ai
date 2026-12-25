@@ -1,7 +1,11 @@
 """Build the silhouette and its openings together before the first visual inspection."""
 
+import json
 from pathlib import Path
 
+import numpy as np
+
+from .. import grid
 from ..focus_plan import text
 from . import laminate, solid
 
@@ -74,6 +78,59 @@ def context(ref, refs, layout):
                 wheels.append(
                     f"large={big} diameter {diameter}, clear to h{height}, rim colors {available[rim][:15]}"
                 )
+    if all(
+        available.get(pid)
+        for pid in ("87087", "43722", "43723", "78443", "78444", "50950", "61678", "3069b", "98138")
+    ):
+        palette = set.intersection(
+            *(
+                set(available[pid])
+                for pid in ("43722", "43723", "78443", "78444", "50950", "61678", "3069b", "98138")
+            )
+        )
+        lines.append(
+            "f.vane(x,z,h,a,length,hand,color,accent,base=0) tapered vertical feather, blade or "
+            "pendant with a handed wedge and a curved spine. Length 3 or 6 studs, hand -1/+1. "
+            "Replaces two adjacent columns of an outside wall on side studs starting at h, "
+            "spanning +X for front/back, +Z for sides. Hangs 5 or 13 plates below h. "
+            "Repeat every 2 studs, vary height, hand, accent and length. Reserve two studs "
+            "of clear space outward. Common colors " + str(sorted(palette)[:26])
+        )
+    if all(available.get(pid) for pid in ("3070b", "87087")):
+        lines.append(
+            "f.band(x,z,h,a,colors,base=0) inlays a row of smooth 1x1 tiles snapped sideways "
+            "on 1x1x3 side studs at the outer wall. One color per tile, extending along +X "
+            "for front/back, +Z for sides. Use for scales, markings, brightwork, stripes, lights."
+        )
+    if all(
+        available.get(pid) for pid in ("87087", "87081", "4032a", "3069b", "98138", "2431", "6636", "4162")
+    ):
+        lines.append(
+            "f.rotors(x,z,h,a,count,pitch,color,link=71,base=0) fixed mechanical detail. Row of "
+            "4-stud discs on side studs with shared connecting rods, substituting for rolling wheels on "
+            "a static display. Do not add tyres to these. First disc anchored on two studs along "
+            "+X (a=0,180) or +Z (a=90,270) beginning at x,z. First center at x+1 or z+1, height h+3. "
+            "Next centers every pitch studs (4,6,8). Needs wall under and behind, projects 2 studs "
+            "outward. Clear circular envelope h-2 to h+8. Colors " + str(available["87081"][:20])
+        )
+    if all(available.get(pid) for pid in ("85489a", "3673", "3700", "3707", "41239")):
+        lines.append(
+            "For real spoked driving wheels and connecting rods use f.drivers(x,z,floor,count=3,pitch=6,"
+            "color=4,link=71) along +Z. Required orientation: long axis along Z. Width 8 across wheels, "
+            "10 including outer beams. z is first axle line. 4.6-stud diameter. Other centers every 5,6,7 "
+            "studs for three axles, pitch 6 for two. Floor is 4 on f.track(x,...,8,...), otherwise 0. "
+            "Give it a continuous six-wide structural strip from x+1 spanning the whole length at floor+1 "
+            "through floor+3 inclusive, and another from floor+7 through floor+9. Preserve both. "
+            "Running board above floor+12. Do not mix with other wheels at the same stations. Static. "
+            "Wheel colors " + str(available["85489a"]) + " beam colors " + str(available["41239"][:16])
+        )
+    if all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
+        lines.append(
+            "For a stationary rail display f.track(x,z,width,length,rail=71,ties=70) builds tiled rails "
+            "at h4, sleepers, recessed support to h5 from x+2 through x+width-3. Chassis touches this "
+            "support at h5. Use floor=4 with f.axle or seat f.rotors at h6 on the chassis outer wall, "
+            "left x+2 yaw 90, right x+width-3 yaw 270. Keep the space over all wheels clear."
+        )
     if wheels:
         lines.append(
             "f.axle(x,z,width,floor=0,rim=71,large=False) fits two real black tyres and independent "
@@ -104,7 +161,10 @@ def context(ref, refs, layout):
                 "projects 7 studs outward and sweeps up 16 plates. Colors " + str(colors)
             )
     styles = {
-        "lens": ("4740 4073 98138", "2-wide layered disc, centered dark pupil"),
+        "lens": (
+            "4740 4073 98138",
+            "2-wide dish in color, iris in accent, pupil in BASE (use base=0 for black eyes)",
+        ),
         "dial": ("3960 4740 98138", "4-wide dish and nested circular hub"),
         "rivet": ("4073 98138", "1-wide raised button"),
         "pipe": ("3062b 4073 98138", "1-wide projecting cylinder with band"),
@@ -249,7 +309,7 @@ def build(m):
 
 def ground(studio, parts):
     """Grounded tyre probes use the actual low vertices, not the part origin."""
-    tires = [p for p in parts if p.name in {"18977.dat", "92402.dat"}]
+    tires = [p for p in parts if p.name in {"18977.dat", "92402.dat", "85489a.dat", "85489b.dat"}]
     if len(tires) < 2:
         return
 
@@ -258,11 +318,47 @@ def ground(studio, parts):
         return float((vertices @ p.rotation[1]).max() + p.xyz[1])
 
     floor = max(map(bottom, parts))
-    if any(abs(floor - bottom(t)) > 0.18 for t in tires):
+    # A bearing can sit above a display base only where the actual tread
+    # touches a level tile. It still needs a real axle and an independently
+    # connected frame. Contact with a running surface is never a new joint.
+    tiles = {f"{pid}.dat" for pid in grid.T.values()}
+    supports = [p for p in parts if p.name in tiles and p.rotation[1, 1] > 0.99999]
+
+    def supported(tire):
+        low = bottom(tire)
+        if abs(floor - low) <= 0.18:
+            return True
+        vertices = studio.lib.mesh(tire.name)[0].reshape(-1, 3) @ tire.rotation.T + tire.xyz
+        tread = vertices[vertices[:, 1] >= low - 0.18]
+        for tile in supports:
+            if abs(tile.xyz[1] - low) > 0.18:
+                continue
+            lo, hi = studio.lib.bounds(tile.name)
+            local = (tread - tile.xyz) @ tile.rotation
+            # Keep clear of the bevel and require support under a real tread vertex.
+            if np.any(
+                np.all((local[:, [0, 2]] > lo[[0, 2]] + 1) & (local[:, [0, 2]] < hi[[0, 2]] - 1), axis=1)
+            ):
+                return True
+        return False
+
+    if not all(supported(tire) for tire in tires):
         raise ValueError(
             "Wheel contact is uneven or bodywork extends below the tyres. Clear the ground plane."
         )
 
+
+CONTOUR = """Construction task for an exhibition-quality model. Use the four views to identify the single
+weakest transition where two masses meet. Build a continuous outline with a strong hierarchy of convex
+surfaces, deep recesses and sharp accents. Support the detail with broad overlapping seats. Avoid blunt
+squared tips, straight slab edges, jagged tangents or a roof perched above gaps. Carry the main line
+across adjacent parts. Preserve scale and structural supports. Make separate edits for unrelated regions."""
+
+PATTERN = """Final material and craft task. Examine the built subject. Give the focal feature unmistakable
+shape and fine detail, using true LEGO parts, e.g. side-mounted relief, studless bands of inlaid markings,
+layered eyes, curved nestings, thin mechanical details or organic variations. Break up mechanical masses
+with real negative space and keep trim distinct from backgrounds. Finish the reverse. Follow the actual
+customer request and geometry. Use two small independent changes and protect what already works."""
 
 SURFACES = """Construction task 2. Sculpt the outer skin of this checked structure. Examine all four views.
 Design continuous flowing surfaces, expressive silhouettes and real negative space in place of
@@ -290,7 +386,37 @@ EDIT = """EDIT the numbered Python now. Return ONLY a compact JSON list of line 
 [[first,last,"replacement with indentation"], ...]. Inclusive 1-based ORIGINAL line numbers.
 Omit line numbers inside replacement text. Indent like adjacent lines. Use escaped newlines.
 To append, replace the last line with itself and new lines. Never include unchanged ranges.
-Make small self-contained edits, less than 600 tokens. No explanation, no complete program. Respond immediately."""
+Use a separate complete edit for each independent addition. Stay below 600 tokens. No explanation, no complete program. Respond immediately."""
+
+
+def completed_edits(answer):
+    """Decode complete inner triples only. Never complete a partial string or line."""
+    decoder = json.JSONDecoder()
+    rest = answer[1:].lstrip()
+    closed = []
+    while rest.startswith("[") and len(closed) < 32:
+        try:
+            edit, end = decoder.raw_decode(rest)
+        except json.JSONDecodeError:
+            break
+        closed.append(edit)
+        rest = rest[end:].lstrip()
+        if not rest.startswith(","):
+            break
+        rest = rest[1:].lstrip()
+    return closed
+
+
+def alternatives(code, edits):
+    """Leave out an edit or a group of edits. Never invent a replacement."""
+    if len(edits) < 2:
+        return
+    mid = (len(edits) + 1) // 2
+    for subset in (edits[:mid], edits[mid:]):
+        try:
+            yield patch(code, subset)
+        except ValueError:
+            continue
 
 
 def numbered(code):

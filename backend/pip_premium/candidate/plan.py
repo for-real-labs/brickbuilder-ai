@@ -3,9 +3,19 @@
 import json
 from decimal import Decimal
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 
-from ..focus_plan import Data, Module, Reference, StopBuild, design, text
+from ..focus_plan import (
+    Data,
+    Module,
+    Reference,
+    StopBuild,
+    design,
+    request,
+    response_text,
+    send,
+    text,
+)
 from . import sculpt as sculpture
 from .stock import suggestions
 from .studies import Studies
@@ -122,6 +132,27 @@ h2, top h5, tyre ground h0, top h7.5. Reserve 1.5 studs outboard and +/-1.5 stud
 Raised fender helper spans 2x6, needs end supports, bottom h6, top h12."""
 
 
+def direct(session, study, plan, material, guidance):
+    """One optional perspective on the complete brief. Keep the first plan on truncation."""
+    session.allocate("layout", "blueprint")
+    try:
+        reply = send(session, request(ART_DIRECTION + guidance, material), 3400, Decimal(0), effort="low")
+        if reply.stop_reason != "end_turn":
+            session.event(blueprint_skipped=reply.stop_reason)
+            return
+        blueprint = Blueprint.model_validate_json(response_text(reply))
+        blueprint.apply(study, plan)
+    except ValidationError:
+        session.event(blueprint_skipped="invalid_fields")
+        return
+    except StopBuild as exc:
+        if str(exc) not in ("budget_layout", "invalid_scale"):
+            raise
+        session.event(blueprint_skipped=str(exc))
+        return
+    (session.directory / "blueprint.json").write_text(blueprint.model_dump_json())
+
+
 def prepare(session, studio, prompt, guidance, *, sculpt=False):
     content = prompt if isinstance(prompt, list) else [text(prompt)]
     session.allocate("layout", "study", "0.085")
@@ -158,26 +189,21 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
             rules=f"Choose an envelope to suit the measured elements. Possible sizes W,D,H: {study.scales}. {constraints} {guidance}",
             modules=[task],
         )
-        session.allocate("layout", "blueprint")
+        (session.directory / "study.json").write_text(study.model_dump_json())
         reference = Reference(content, study.vision)
         specs, studies = sculpture.context(reference, refs, plan)
-        blueprint = design(
+        direct(
             session,
-            Blueprint,
-            ART_DIRECTION + guidance,
+            study,
+            plan,
             [
                 *specs,
                 *studies,
                 text(f"Scale probes only (not approved tools): {candidates[:9]}"),
                 text(f"Scales in order: {study.scales}. Features: {[f.feature for f in study.features]}"),
             ],
-            3700,
-            Decimal(0),
-            effort="medium",
+            guidance,
         )
-        blueprint.apply(study, plan)
-        (session.directory / "blueprint.json").write_text(blueprint.model_dump_json())
-        (session.directory / "study.json").write_text(study.model_dump_json())
         (session.directory / "plan.json").write_text(plan.model_dump_json())
         session.event(planned=1, studies=refs.ranked)
         return Reference(content, study.vision), refs, plan
