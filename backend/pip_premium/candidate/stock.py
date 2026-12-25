@@ -7,6 +7,8 @@ from math import ceil
 import numpy as np
 
 from .. import grid
+from ..assembly import inspect, modules
+from ..geometry import Piece
 from .shapes import SHAPES
 
 
@@ -24,6 +26,27 @@ def suggestions(studio, query, limit):
         if len(available) == limit:
             break
     return available
+
+
+def _seat_probe(studio, name, sockets):
+    """Test a central socket on one real 1x1 plate, without consuming job inventory.
+
+    This qualifies a shortcut, never a build. Actual colors, quantities,
+    occupied sockets, loading and the complete installation are checked later.
+    """
+    if "3024.dat" not in studio.lib.titles:
+        return False
+    point = min(sockets, key=lambda v: np.linalg.norm(v[[0, 2]]))
+    base = Piece("3024.dat", 0, np.zeros(3), np.eye(3))
+    candidate = Piece(name, 0, -point, np.eye(3))
+    parts = [base, candidate]
+    try:
+        return bool(
+            inspect(studio.profiles, parts, dual=True).instructions
+            and modules._mount(studio.profiles, parts, 1) == (0, -1, 0)
+        )
+    except ValueError:
+        return False
 
 
 def footprint(studio, name):
@@ -57,7 +80,7 @@ def footprint(studio, name):
             return None
         offsets.append(offset / 20)
         sizes.append(ceil((float(hi[axis]) + offset - 0.025) / 20))
-    if min(sizes) > 0:
+    if min(sizes) > 0 and _seat_probe(studio, name, sockets):
         return (*sizes, seat / 8, *offsets)
     return None
 
@@ -72,5 +95,5 @@ def requested_shapes(studio, code):
     return {
         name[:-4]: dims
         for name in studio.fittings
-        if name[:-4] in inventory and (dims := footprint(studio, name))
+        if name[:-4] in inventory and name[:-4] in requested and (dims := footprint(studio, name))
     }

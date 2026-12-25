@@ -426,10 +426,16 @@ def test_official_gear_and_bush_installations():
     """Run in the real-parts CI job without needing a model client or running guest code."""
     if not (default_library_dir() / "LDConfig.ldr").is_file():
         pytest.skip("Requires the official library")
+    from pip_premium.candidate import stock
+
     studio = Studio(generation._library(), {}, {})
     studio.dual_resolution = True
     studio.profiles.wheels = WheelFits(studio.lib, gears=True)
     refinement.prepare(studio, {})
+    assert stock.footprint(studio, "16091.dat") == (3, 3, 1, 1.5, 1.5)
+    # A socket aligned with the grid can still be obstructed by plastic.
+    assert stock.footprint(studio, "41669.dat") is None
+    assert stock.footprint(studio, "6002.dat") is None
     m = kit.Model()
     m.add(32062, 4, 0, 0, 0)
     m.add(3648, 71, 0, 0, 0, kit.ry(90))
