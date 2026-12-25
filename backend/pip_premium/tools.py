@@ -75,6 +75,7 @@ class Studio:
         )
         self.ws.write("kit.py", Path(__file__).with_name("kit.py").read_text())
         self.views = {}
+        self.whole_sources = []
         self.view_number = 0
         self.profiles = Profiles(lib)
         self.fittings = {}
@@ -168,8 +169,11 @@ class Studio:
 
     @tool
     def use_blueprint(self, blueprint: str, path: str):
-        """Extract path#section, poses and contacts. A verified realignment, if possible, is a separate copy."""
-        source, name = blueprint.split("#", 1)
+        """Use a find_blueprint key as blueprint. Give a writable output path, e.g. study.ldr, for poses."""
+        source, _, name = blueprint.partition("#")
+        if not name or path.lower().startswith("refs/"):
+            raise ValueError("Use blueprint='refs/library/N.mpd#section.ldr' from find_blueprint and "
+                             "path='study.ldr'. The source file stays read-only.")
         raw = expand(sections(self.load_reference(source)), name.lower())
         parts = list(self.profiles.wheels.resolve(raw))
         lines = [

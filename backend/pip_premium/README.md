@@ -24,6 +24,20 @@ uv run python -m pip_premium \
 
 The web adapter and CLI always run visual review. The legacy environment switch cannot bypass review. The CLI accepts `--refine` for compatibility. Premium jobs use `claude-opus-5-6` with a $4.00 default model budget. Local refinement accepts budgets from $0.35. Add `--trial` to specify a larger finite local budget. Estimates include rejected work and exclude rendering and infrastructure.
 
+### Whole sets before construction
+
+For a text request using the default web shelf or `--omr`, Pip looks up the whole subject before planning. It skips this stage for a preset, personal MPD library, user photos, a selected inventory or an explicit piece cap. The packaged index derives from [Rebrickable's public downloads](https://rebrickable.com/downloads/). The December 25, 2026 snapshot contains 17,900 numeric sets with usable inventories after excluding held-out examples. From `backend/`, use a fresh cache to update the index.
+
+```sh
+uv run python -m scripts.build_premium_set_index /tmp/pip-set-snapshot
+```
+
+The index uses the latest inventory version, omits spares, and stores the six most frequent opaque colors and up to 18 characteristic part IDs per set. These samples are search evidence. The separate LDraw study includes entire subassemblies. Search considers titles, themes, related terms, color counts and explicit set IDs. For Speed Champions it uses an approximate width hint based on the [change in format](https://api.brickfanatics.com/lego-speed-champions-changing-to-eight-wide-cars) and skips that hint on sets under 150 pieces.
+
+For each of the top three matches, Pip checks for an exact main model in the [reviewed library](../pip_agent/examples/archive/README.md). A related model must share a theme and title terms. Set photos come from fixed numeric Rebrickable CDN paths. No prompt is sent to either catalog. An unavailable photo leaves the inventory and any geometry intact. The same OMR verification rules apply to whole sets and subassemblies.
+
+`whole_sets.json` records the catalog evidence, image availability, actual LDraw set IDs, source links and the difference between exact and related files. All selected MPDs remain complete in the read-only workspace. Pip also passes whole documents to the designer if the estimated cost of three input passes fits one quarter of the run budget, conservatively counting one token per byte. Larger files can still be inspected through their paths. The independent visual reviewer sees the user's request and generated views without the catalog material.
+
 ### Research before construction
 
 ```sh
