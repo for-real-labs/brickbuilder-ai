@@ -71,6 +71,8 @@ For a disconnected source, `use_blueprint` can try moving whole groups to align 
 
 [Wheel fits](assembly/wheels.py) expands two-part rim and tyre shortcuts from the installed LDraw library and resolves known aliases in source models. The connector checks recognize indexed tyre seats, pin and cover positions, and coaxial Technic shafts with adequate engagement and matching key orientation. Compliant movement and press-fit handling apply only to the specific matching pair. A shifted mount, different part or third-party obstruction still goes through the ordinary geometry checks. A downloaded MPD or generated script cannot install a validation exception. New fit rules and regression tests live in source control.
 
+When a system study or `measure_joints` finds a part with a known rigid wheel connection, `verified_pairs` gives the two part IDs and the child offset and rotation in the base part's local coordinates. The designer transforms both with the base rotation and adds the base position to the rotated offset. With a stock list, both parts must be available. These hints reuse the checker's fit data. The entire assembly still needs to pass validation.
+
 ### Private reuse
 
 - After approval, the host retests each system script in a fresh guest. It records whether the default part IDs, colors, coordinates and rotations all appear in the final build. Only matching modules can enter private storage. Future jobs can adapt matching scripts and must test them again. This recording step never blocks visual redesign.

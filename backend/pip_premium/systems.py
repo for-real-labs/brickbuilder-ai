@@ -46,6 +46,9 @@ Never copy a complete model. Check actual part IDs and colors using json.load(op
 mapping id without .dat to valid colors. Inspect refs/parts.json for names, find_parts for dimensions.
 Use measure_joints to check nontrivial contact points. The physical checks recognize stud/socket,
 pin/hole and bar/clip or bore connections, plus verified rim/tyre pairs and keyed straight axles.
+For verified_pairs in the study or measure_joints, use the exact local offset and rotation.
+With base at P and orientation R, place the child at P + apply(R, offset) by vector addition
+and orient it with mul(R, rotation). Check the surrounding assembly and stock colors separately.
 Fit guidance where relevant (LDU, in the first part's local frame):
 2458 pin brick supports 66727 at (0,10,-20), tyre 18977 at (0,0,-6) on that rim, all identity.
 18976 needs a cross axle or the axle end of 3749, never a round 2458 pin. On a 18975 carrier
@@ -176,6 +179,9 @@ class Workshop:
             number = reference.get("inventory", {}).get("number", "") if reference else ""
             candidates = self.studio.catalog().search(f["feature"] + " " + f["parts"], 6, stock, rows, study=number)
             tasks[i] = {**f, "reference": study(reference) if reference else None, "stocked": candidates}
+            names = set(candidates) | {row["part"] + ".dat" for row in rows}
+            if pairs := self.studio.profiles.wheels.templates(names, stock):
+                tasks[i]["verified_pairs"] = pairs
         (self.session.directory / "studies.json").write_text(json.dumps(tasks, indent=2))
         return tasks
 

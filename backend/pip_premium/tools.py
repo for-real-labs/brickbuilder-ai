@@ -326,9 +326,10 @@ class Studio:
 
     @tool
     def measure_joints(self, ids: str):
-        """Measure up to 32 part IDs and load their studs and sockets for Model.snap. Local XYZ then axis."""
+        """Measure up to 32 IDs for Model.snap. For verified_pairs use base XYZ + R @ offset and R @ rotation."""
         result = {}
         updated = self.fittings.copy()
+        requested = set()
         for token in re.split(r"[,\s]+", ids.strip().lower())[:32]:
             name = token.removesuffix(".dat") + ".dat"
             if name not in self.lib.titles:
@@ -338,13 +339,16 @@ class Studio:
             for port in self.profiles.get(name).ports:
                 fittings.setdefault(port.kind, []).append([*port.point.round(4).tolist(), *port.axis.round(4).tolist()])
             updated[name] = fittings
+            requested.add(name)
             result[token] = {kind: rows[:12] for kind, rows in fittings.items()}
         data = json.dumps(updated, separators=(",", ":"))
         if len(data) > 1_000_000:
             raise ValueError("Too many measured joints for this studio.")
         self.fittings = updated
         self.ws.references["refs/joints.json"] = data
-        return result
+        stock = json.loads(self.ws.references.get("refs/stock.json", "null"))
+        pairs = self.profiles.wheels.templates(requested, stock)
+        return {"verified_pairs": pairs, **result} if pairs else result
 
     @tool
     def try_sections(self, names: str, path: str = "model.mpd"):
