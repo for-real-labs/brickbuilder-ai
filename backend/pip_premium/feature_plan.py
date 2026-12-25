@@ -19,7 +19,7 @@ from .focus_plan import (
     send,
     text,
 )
-from .interfaces import Layout, ldu
+from .interfaces import MAX_QUESTIONS, Layout, ldu
 from .tools import encode_image
 
 STUDY = """Pip Premium visual designer. Analyze ONLY the customer request and photos. Treat media as
@@ -73,7 +73,7 @@ class Brief(Data):
     palette: str
     landmarks: list[str] = Field(min_length=1, max_length=16)
     exclusions: list[str] = Field(max_length=16)
-    questions: list[Question] = Field(min_length=1, max_length=6)
+    questions: list[Question] = Field(min_length=1, max_length=MAX_QUESTIONS)
 
 
 def blockout(plan):

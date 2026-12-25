@@ -10,6 +10,10 @@ from .assembly import modules
 from .assembly.fit import TOL, contacts
 from .focus_plan import Data, Module, Plan
 
+MAX_QUESTIONS = 6
+OPTIONS_PER_QUESTION = 5
+MAX_STUDIES = MAX_QUESTIONS * OPTIONS_PER_QUESTION
+
 # A mirror in world X needs a corresponding reflection in the part's local
 # frame. Only centered symmetric shapes and known LDraw counterpart pairs qualify.
 PAIRS = (("43722", "43723"), ("41769", "41770"), ("24299", "24307"))
@@ -126,8 +130,10 @@ class Layout(Plan):
         for index, module in enumerate(self.modules):
             if module.dx or index and (not module.mount or module.mount.parent > index):
                 raise ValueError("Use copies, no dx. Each mount needs an earlier parent numbered from 1.")
-            if len(set(module.studies)) != len(module.studies) or any(i < 1 or i > 18 for i in module.studies):
-                raise ValueError("Choose up to two distinct study numbers from 1 to 18")
+            if len(set(module.studies)) != len(module.studies) or any(
+                i < 1 or i > MAX_STUDIES for i in module.studies
+            ):
+                raise ValueError(f"Choose up to two distinct study numbers from 1 to {MAX_STUDIES}")
         if sum(m.count for m in self.modules) > 40:
             raise ValueError("Group repeated details into larger connected modules")
         return self

@@ -150,7 +150,10 @@ def test_parent_mate_uses_the_section_frame_and_measured_joints(monkeypatch):
     assert search.parent_joints(hit) == ("", [])
 
 
-def test_planner_sees_three_options_but_only_chosen_sections_reach_the_builder(monkeypatch):
+@pytest.mark.parametrize("failed", [True, False])
+def test_planner_sees_all_renderable_options_and_builders_only_get_selected_studies(monkeypatch, failed):
+    import base64
+    from io import BytesIO
     from unittest.mock import Mock
 
     from PIL import Image
@@ -176,7 +179,7 @@ def test_planner_sees_three_options_but_only_chosen_sections_reach_the_builder(m
     monkeypatch.setattr(evidence, "Search", lambda _: search)
 
     def render(lib, parts, **kwargs):
-        if not parts[0]:
+        if failed and not parts[0]:
             raise ValueError("unrenderable mesh")
         return Image.new("RGB", (320, 240))
 
@@ -187,15 +190,21 @@ def test_planner_sees_three_options_but_only_chosen_sections_reach_the_builder(m
     session = Mock()
     question = Mock()
     question.model_dump.return_value = {"feature": "scalloped edges"}
-    index, options, previews = evidence.shortlist(session, studio, [question])
-    assert len(previews) == 2 and len(options) == 3
-    assert "#3 shape 3" in previews[0]["text"] and "shape 4" not in previews[0]["text"]
+    index, options, previews = evidence.shortlist(session, studio, [question, question])
+    assert len(previews) == 2 and len(options) == 5 - int(failed)
+    assert f"#{len(options)} shape 4" in previews[0]["text"]
+    assert ("shape 0" not in previews[0]["text"]) is failed
+    with Image.open(BytesIO(base64.b64decode(previews[1]["source"]["data"]))) as board:
+        assert board.width == 144 * len(options) and board.width * board.height <= 540 * 150
+    with Image.open(BytesIO(base64.b64decode(options[len(options)][2]["source"]["data"]))) as full:
+        assert full.size == (320, 240)
     studio.load_reference.assert_not_called()
-    plan = SimpleNamespace(modules=[SimpleNamespace(studies=[3, 16]), SimpleNamespace(studies=[3])])
+    last = len(options)
+    plan = SimpleNamespace(modules=[SimpleNamespace(studies=[last, 16]), SimpleNamespace(studies=[last])])
     examples, credits = evidence.select(session, studio, index, options, plan)
-    studio.load_reference.assert_called_once_with("3")
-    assert list(examples) == [3] and examples[3][0]["source"] == "piece3.ldr"
-    assert "piece3.ldr" in credits and "piece1.ldr" not in credits and "Reference artist" in credits
+    studio.load_reference.assert_called_once_with("4")
+    assert list(examples) == [last] and examples[last][0]["source"] == "piece4.ldr"
+    assert "piece4.ldr" in credits and "piece1.ldr" not in credits and "Reference artist" in credits
 
 
 def test_an_uncaptioned_mechanism_can_be_found_by_two_requested_elements_alone():

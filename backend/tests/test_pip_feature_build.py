@@ -101,6 +101,15 @@ def test_meter_reserves_compute_and_blocks_overpriced_calls(tmp_path, monkeypatc
     session.client.messages.stream.assert_not_called()
 
 
+def test_planner_can_use_the_last_preview_but_still_limits_each_builder_to_two():
+    module = {"name": "frame", "brief": "frame", "box": (0, 0, 5, 1, 0, 1), "checks": ["flat"]}
+    layout = interfaces.Layout(rules="flat", modules=[dict(module, studies=[1, 30])])
+    assert layout.modules[0].studies == [1, 30]
+    for rejected in ([0], [31], [1, 1], [1, 2, 3]):
+        with pytest.raises(ValueError):
+            interfaces.Layout(rules="flat", modules=[dict(module, studies=rejected)])
+
+
 def test_stud_shifts_proper_rotations_handed_pairs_and_unverified_mirror():
     original = Piece("43722.dat", 4, np.array([10, -8, 10]), np.eye(3))
     transform = interfaces.Copy(shift=(2, -1, 3), pivot=(1, 1, 0), yaw=90, mirror=True)

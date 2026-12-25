@@ -2,9 +2,10 @@
 
 import json
 from dataclasses import asdict
+from textwrap import shorten
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from pip_agent.examples.premium_library import SOURCE
 
@@ -12,6 +13,7 @@ from . import recipes
 from .assembly.fit import contacts, key
 from .feature_search import Query, Search, words
 from .focus_plan import text
+from .interfaces import OPTIONS_PER_QUESTION
 from .render import render
 from .tools import encode_image
 
@@ -116,7 +118,7 @@ def shortlist(session, studio, questions):
     used = set()
     for n, question in enumerate(questions, 1):
         query = Query(**question.model_dump())
-        hits = search.find(query)
+        hits = search.find(query, limit=OPTIONS_PER_QUESTION)
         labels, images = [], []
         for hit in hits:
             if (hit.key, hit.section) in used:
@@ -128,12 +130,10 @@ def shortlist(session, studio, questions):
             number = len(choices) + 1
             choices[number] = (hit, query, encode_image(preview))
             used.add((hit.key, hit.section))
-            size = np.subtract(*hit.bounds[::-1]).round().astype(int).tolist()
-            labels.append(f"#{number} {hit.description[:85]} {size} LDU, {sum(hit.gaps.values())} stock gaps")
-            preview.thumbnail((174, 146))
-            images.append(preview)
-            if len(images) == 3:
-                break
+            size = "x".join(str(int(v)) for v in np.subtract(*hit.bounds[::-1]).round())
+            caption = shorten(hit.description, width=48, placeholder="…")
+            labels.append(f"#{number} {caption} {size} LDU, {sum(hit.gaps.values())} gaps")
+            images.append((number, preview))
         session.event(
             feature=n,
             query=asdict(query),
@@ -142,11 +142,19 @@ def shortlist(session, studio, questions):
             shown=labels,
         )
         if images:
-            board = Image.new("RGB", (180 * len(images), 150), "white")
-            for i, image in enumerate(images):
-                board.paste(image, (i * 180 + (180 - image.width) // 2, (150 - image.height) // 2))
+            # Keep five previews within the old 540x150 image area. The selected studies
+            # retain the unscaled render for their individual builders.
+            width, height = (180, 150) if len(images) <= 3 else (144, 112)
+            board = Image.new("RGB", (width * len(images), height), "white")
+            draw = ImageDraw.Draw(board)
+            font = ImageFont.load_default(size=13)
+            for i, (number, image) in enumerate(images):
+                image.thumbnail((width - 6, height - 16))
+                x = width * i
+                board.paste(image, (x + (width - image.width) // 2, 16 + (height - 16 - image.height) // 2))
+                draw.text((x + 4, 0), f"#{number}", font=font, fill="#123145")
             previews.extend(
-                [text(f"{query.feature} options left to right: " + " | ".join(labels)), encode_image(board)]
+                [text(f"{query.feature} options (gaps in stock): " + " | ".join(labels)), encode_image(board)]
             )
     return search, choices, previews
 
