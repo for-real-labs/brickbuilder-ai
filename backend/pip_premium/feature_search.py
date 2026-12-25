@@ -306,7 +306,7 @@ class Index:
             for neg, k, n, desc in sorted(analogues)[:24]:
                 if (k, n) not in seen:
                     rows.append((-(baseline + min(14, -3 * neg)), k, n, desc))
-        if not rows or materials is None:
+        if materials is None:
             return sorted(rows)
         # Add candidates the caption alone misses. Concentrated, complementary
         # shape matches matter more than hundreds of common elements.
@@ -315,11 +315,9 @@ class Index:
             if (focus | patterns) & set(family.split()):
                 cues.update(extra.split())
         candidates = section_parts.related(materials, cues)
-        if not candidates:
-            return sorted(rows)
-        peak = max(candidates.values())
+        peak = max(candidates.values(), default=1)
         scores = {(k, n): -neg for neg, k, n, _ in rows}
-        top = max(scores.values())
+        top = max(scores.values(), default=25)
         descriptions = {(k, n): d for k, n, _, _, d in self.rows}
         for (key, name), relevance in candidates.items():
             strength = relevance / peak
@@ -329,6 +327,28 @@ class Index:
                 scores[key, name] += (12 if methods else 6) * strength
             elif methods and strength > 0.70 and (key, name) in descriptions and context & self.titles[key]:
                 scores[key, name] = top - 25 + 12 * strength
+        # A mechanism can be useful even when neither its parent nor its
+        # caption matches. Reserve a few trials for sections containing
+        # multiple requested kinds of physical elements. Keep common terms
+        # like "round" alone from overpowering a specific subject.
+        construction = set(" ".join(SHAPES.values()).split()) | {
+            "bracket",
+            "clip",
+            "arch",
+            "canopy",
+            "dome",
+            "turntable",
+            "windscreen",
+            "socket",
+            "hinge",
+            "axle",
+        }
+        if methods & construction:
+            evidence = section_parts.related(materials, methods)
+            best = max(evidence.values(), default=1)
+            for ref in sorted(evidence, key=lambda r: (-evidence[r], r))[:6]:
+                if ref in descriptions and evidence[ref] >= best * 0.65:
+                    scores[ref] = max(scores.get(ref, 0), top - 20 + 11 * evidence[ref] / best)
         return sorted((-score, k, n, descriptions[k, n]) for (k, n), score in scores.items())
 
 
@@ -347,6 +367,18 @@ def geometry_score(library, query, parts, bounds):
     rims = labels["tyre"] + labels["wheel"]
     curves = labels["slope"] + labels["wedge"] + labels["wing"]
     score = min(7, sum(min(3, labels[t]) for t in words(query.technique)))
+    if methods:
+        if "bracket" in methods or "bracket" in target:
+            score += 9 if labels["bracket"] or labels["side"] else -7
+        if methods & {"glass", "transparent", "windscreen"} and methods & {"dome", "bubble", "curved", "round"}:
+            shaped = any(
+                library.colors.get(p.color, ("",))[0].startswith("Trans_")
+                and _tokens(library.titles[p.name]) & {"dome", "bubble", "windscreen", "curved", "round", "canopy"}
+                for p in parts
+            )
+            score += 14 if shaped else -8
+        if methods & {"hinge", "clip", "turntable"}:
+            score += 5 if hardware else -7
     width, height, depth = bounds[1] - bounds[0]
     angles = {tuple(p.rotation.round(2).flat) for p in parts}
     if tags & {"bridge", "tower", "portico", "arcade", "archway", "gateway", "gantry", "facade", "colonnade"}:

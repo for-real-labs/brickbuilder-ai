@@ -196,3 +196,31 @@ def test_planner_sees_three_options_but_only_chosen_sections_reach_the_builder(m
     studio.load_reference.assert_called_once_with("3")
     assert list(examples) == [3] and examples[3][0]["source"] == "piece3.ldr"
     assert "piece3.ldr" in credits and "piece1.ldr" not in credits and "Reference artist" in credits
+
+
+def test_an_uncaptioned_mechanism_can_be_found_by_two_requested_elements_alone():
+    shelf = SimpleNamespace(
+        descriptions={"x": "Factory", "y": "Cottage"},
+        assemblies={"x#motor.ldr": "Feed system", "y#door.ldr": "Entrance"},
+    )
+    index = Index(shelf)
+    motor = ("x", "motor.ldr")
+    parts = {"hinge": {motor: (10, 3), ("y", "door.ldr"): (8, 2)}, "turntable": {motor: (10, 1)}}
+    query = Query("adjustable tablet holder", "writing desk", "turntable hinge")
+    assert not index.rank(query)
+    assert [row[1] for row in index.rank(query, parts)] == ["x"]
+
+
+def test_curved_glazing_requires_shape_and_transparency_on_the_same_piece():
+    from pip_premium.feature_search import geometry_score
+
+    query = Query("visor", technique="transparent curved dome")
+    lib = SimpleNamespace(
+        titles={"1.dat": "Round dome", "2.dat": "Flat panel"},
+        colors={47: ("Trans_Clear", ()), 4: ("Red", ())},
+    )
+    bounds = np.array([[0, 0, 0], [80, 20, 60]])
+    dome, panel = [Piece(name, color, np.zeros(3), np.eye(3)) for name, color in (("1.dat", 47), ("2.dat", 4))]
+    shaped = geometry_score(lib, query, [dome, panel], bounds)
+    dome.color, panel.color = panel.color, dome.color
+    assert geometry_score(lib, query, [dome, panel], bounds) < shaped
