@@ -17,7 +17,7 @@ from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
-from . import assembly, interfaces, repeats, review, sculpt, shapes, stock
+from . import assembly, interfaces, repeats, review, sculpt, shapes, stock, strength
 
 SOURCE = (
     subassemblies.GRID
@@ -127,8 +127,8 @@ def context(studio, ref, refs, plan, index, tasks):
     return items, hints
 
 
-def script(session, content, guidance, remaining, code="", error="", *, image=None, finish=False):
-    repair = bool(error) and not finish
+def script(session, content, guidance, remaining, code="", error="", *, image=None, commission=None):
+    repair = bool(error) and not commission
     whole = getattr(session, "sculpt", False)
     content, examples = content
     label = session.stage
@@ -138,13 +138,13 @@ def script(session, content, guidance, remaining, code="", error="", *, image=No
     )
     prompt = (sculpt.PROMPT if whole else BUILDER) + guidance
     if whole and code:
-        prompt += "\n" + sculpt.EDIT
+        prompt = sculpt.EDITOR + guidance + "\n" + sculpt.EDIT
+        if repair:
+            content = sculpt.edit_context(content)
         content = [
             *content,
             *([image] if image else []),
-            text(
-                f"Numbered program\n{sculpt.numbered(code)}\n{finish if isinstance(finish, str) else sculpt.FINISH if finish else error[-1200:]}"
-            ),
+            text(f"Numbered program\n{sculpt.numbered(code)}\n{commission or error[-1200:]}"),
         ]
     elif repair:
         # Drop optional reference crops on repair. Preserve the actual prior draft and prompt.
@@ -155,9 +155,9 @@ def script(session, content, guidance, remaining, code="", error="", *, image=No
     reply = send(
         session,
         query,
-        (2400 if repair else 4500 if finish else 8200) if whole else (2400 if repair else 4600),
+        (3200 if repair else 4800 if commission else 8800) if whole else (2400 if repair else 4600),
         Decimal(0),
-        "medium" if whole and not code and not repair else "low",
+        "high" if whole and not code and not repair else "low",
     )
     answer = response_text(reply)
     if (
@@ -250,6 +250,22 @@ def reserve(studio, tasks, plan, trial, *, locked):
         raise
 
 
+def _reinforce(studio, trial, title):
+    if len(trial.groups) != 1:
+        return trial
+    weak = strength.inspect(studio, trial.parts)
+    if not weak:
+        return trial
+    for groups in interfaces.tie_seams(studio, trial.groups, cuts=[joint.edge for joint in weak]):
+        try:
+            revised = assembly.check_task(studio, [], groups, title, trial.code, trial.option)
+            strength.require_braces(studio, revised.parts)
+            return revised
+        except ValueError:
+            continue
+    raise ValueError(" ".join(joint.describe(trial.parts) for joint in weak[:3]))
+
+
 def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
     module = plan.modules[len(tasks)]
     valid, errors = [], []
@@ -260,13 +276,20 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
         if (
             whole
             and count == 1
-            and (valid or (option == 2 and not any("disconnected" in message for message in errors)))
+            and (
+                valid
+                or (
+                    option == 2
+                    and not any("disconnected" in message or "on one stud" in message for message in errors)
+                )
+            )
         ):
             break
         try:
+            phase = 4 if whole and count == 1 and option == 1 and "on one stud" in errors[0] else option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
             groups = sections(
-                systems.run_guest(studio, library + (sculpt.wrap(code, option) if whole else code))
+                systems.run_guest(studio, library + (sculpt.wrap(code, phase) if whole else code))
             )
             for rows in groups.values():
                 for p in rows:
@@ -290,6 +313,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False):
                         continue
                 else:
                     raise
+            if whole and not tasks:
+                trial = _reinforce(studio, trial, module.name)
             if whole or any(p.name == "2458.dat" for p in trial.parts):
                 sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)
@@ -331,7 +356,13 @@ def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
         target = pool[-1]
         try:
             code = script(
-                session, content, guidance, 0, target.code, image=review.proof(studio, target), finish=brief
+                session,
+                content,
+                guidance,
+                0,
+                target.code,
+                image=review.proof(studio, target),
+                commission=brief,
             )
             extra = proposals(studio, tasks, plan, code, aliases=aliases)
             if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):
@@ -349,6 +380,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     code = old.code if old else ""
     image = review.proof(studio, old) if whole and old else None
     finish = whole and not old
+    incumbent = None
     problems = Counter()
     attempts = (3 if old else 7) if whole else (1 if old else 4)
     for attempt in range(attempts):
@@ -356,8 +388,14 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
         try:
             code = script(session, content, guidance, remaining, code, feedback, image=image)
             choices = proposals(studio, tasks, plan, code, aliases=aliases, locked=old is not None)
-            if not old:
+            if not old and incumbent is None:
                 _retain(session, studio, tasks, plan, choices[0])
+            if incumbent is not None:
+                # Put the strongest checked version in the same comparison.
+                # A weaker revision must never evict it by mere recency.
+                choices = [incumbent, *[c for c in choices if poses(c.parts) != poses(incumbent.parts)][:2]]
+                if len(choices) == 1:
+                    raise ValueError("The edit changed no visible geometry. " + feedback[:700])
             if finish:
                 finish = False
                 choices.extend(_finish(session, studio, content, guidance, tasks, plan, choices[0], aliases))
@@ -369,19 +407,28 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 session.event(seats=selected.adjusted_seats)
             return selected
         except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+            problem = _problem(exc)
             if isinstance(exc, review.Revision):
                 code, image = exc.task.code, exc.view
+                if whole:
+                    incumbent = exc.task
                 if not old:
                     _retain(session, studio, tasks, plan, exc.task)
+            elif whole and code and "Truncated" in problem:
+                # Preserve the prior defect and its matching proof. The unfinished
+                # replacement was never applied.
+                problem = (
+                    "Truncated edit. Fix only the first defect with one edit under 300 tokens. "
+                    + feedback[:850]
+                )
             else:
                 image = None
-            feedback = _problem(exc)
-            problems[feedback] += 1
+            feedback = problem
+            key = "Truncated" if "Truncated" in feedback else feedback
+            problems[key] += 1
             session.event(failed=feedback[:400])
-            if problems[feedback] >= 2:
+            if problems[key] >= 2:
                 break
-            if "Truncated" in feedback and whole and code:
-                feedback = "Edit just one area. Keep output within 400 tokens. " + feedback
             if not whole:
                 feedback += "\nAfter local fitting, change the support or split off a child if needed."
     raise TaskFailure(feedback)

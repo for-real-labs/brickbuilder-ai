@@ -9,6 +9,7 @@ import numpy as np
 from ..assembly import Move, _directions, modules, row
 from ..assembly.fit import DualResolutionBodies, contacts
 from ..geometry import Piece, expand, poses, sections
+from . import strength
 
 
 @dataclass(frozen=True)
@@ -194,6 +195,7 @@ def guide(studio, tasks, source):
 
 
 def final(studio, tasks, lift=False):
+    strength.require_braces(studio, [part for task in tasks for part in task.parts])
     source = model(tasks, lift)
     result = studio._review(source)
     if not result.instructions:

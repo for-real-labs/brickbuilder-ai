@@ -52,13 +52,13 @@ Use the private briefs CSV with unique IDs Q01 through Q12 and the original Q11 
 
 ```sh
 trial="$HOME/pip-trials/paired-1"
-uv run python -m pip_premium.candidate.benchmark "$trial" prepare briefs.csv input.png
+uv run python -m pip_premium.candidate.benchmark "$trial" prepare briefs.csv input.png --strategy sculpt
 uv run python -m pip_premium.candidate.benchmark "$trial" run --limit 1
 uv run python -m pip_premium.candidate.benchmark "$trial" blind private-sources.json
 uv run python -m pip_premium.candidate.benchmark "$trial" report
 ```
 
-Preparation freezes only original prompts and the user photo. The randomized schedule contains three attempts per workflow and prompt. The run command makes paid calls and skips recorded attempts. Its limit counts additional jobs. The batch stops on uncertain usage or four candidate failures, when 33 of 36 becomes impossible. Investigate before paying for another cohort.
+Preparation freezes original prompts, the user photo and the candidate workflow. Use `--strategy candidate` to compare the earlier multi-task design against the same control. Mixing strategies in a cohort invalidates it. The randomized schedule contains three attempts per workflow and prompt. The run command makes paid calls and skips recorded attempts. Its limit counts additional jobs. The batch stops on uncertain usage or four candidate failures, when 33 of 36 becomes impossible. Investigate before paying for another cohort.
 
 Run the blind command once after the paired trial. Only this offline command reads the private JSON mapping from prompt IDs to saved comparison MPD paths. It renders six matched views with consistent lighting. Incomplete geometry goes into `evaluation/incomparable.json`. Keep the key private. Each independent judge receives the anonymous images, original prompts and one shuffled CSV. Use `left`, `right` or `tie` and rate each side independently from 1 to 5.
 

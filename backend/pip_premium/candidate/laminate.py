@@ -70,6 +70,10 @@ class Courses:
             tile = self.smooth and start in exposed
             best, winner = None, None
             for pid, w, d, height, yaw, smooth in self.choices(color, tile):
+                if phase == 4 and height > 1 and h < self.floor + 2:
+                    # Cross-bond the first two courses when a wide plinth
+                    # would otherwise split at a single-stud joint.
+                    continue
                 if self.limits is not None and not self.limits.get((pid, color), 0):
                     continue
                 end = x + flip * (w - 1), z + flip * (d - 1), h + height - 1

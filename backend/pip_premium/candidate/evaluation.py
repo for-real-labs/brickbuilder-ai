@@ -10,7 +10,7 @@ from secrets import SystemRandom, token_hex
 from ..generation import _library
 from ..geometry import expand, poses, sections
 from ..tools import Studio
-from .benchmark import HOLDOUT, TRIALS
+from .benchmark import HOLDOUT, TRIALS, check_workflows
 from .jobs import charges
 from .ledger import COMPUTE_RESERVE, DELIVERY_RESERVE, MODEL_LIMIT, Ledger
 from .review import ANGLES, sheet
@@ -63,6 +63,7 @@ def packets(root, sources):
     from PIL import Image
 
     manifest = json.loads((root / "manifest.json").read_text())
+    check_workflows(root, manifest)
     studio = Studio(_library(), {}, {})
     rng = SystemRandom()
     keys, unresolved = {}, []
@@ -226,5 +227,6 @@ def report(root):
         file = root / name
         return json.loads(file.read_text()) if file.exists() else {}
 
+    check_workflows(root, read("manifest.json"))
     jobs = {(t, a): load_job(root / t / a) for t in TRIALS for a in ("baseline", "candidate")}
     return gate(jobs, votes(root / "evaluation"), read("costs.json"), read("physical.json"))

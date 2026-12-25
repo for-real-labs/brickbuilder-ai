@@ -20,6 +20,7 @@ class Solid:
         self.protected = set()
         self.features = []
         self.bevel = False
+        self.flat = set()
         self.place = None
         self.joints = None
 
@@ -63,6 +64,38 @@ class Solid:
 
     def part(self, pid, x, z, h, color, a=0):
         self.features.append(("part", (pid, x, z, h, color, a)))
+
+    def arch(self, x, z, h, color, width=2):
+        """Raised six-stud opening with a curved crown. Ends need support."""
+        if width not in (1, 2):
+            raise ValueError("Arch width must be 1 or 2.")
+        for i in range(width):
+            self.part(92950, x + i, z, h, color, 90)
+        for dz in (0, 3):
+            self.part(24309 if width == 2 else 50950, x, z + dz, h + 3, color, 180 if dz else 0)
+
+    def canopy(self, x, z, h, width, depth, color, glass=40):
+        """Two inclined glazed ends. Tie both corner studs into a curved roof."""
+        if width not in (4, 6) or not width + 2 <= depth <= width + 14:
+            raise ValueError("Canopy needs width 4 or 6 and depth width+2 to width+14.")
+        run = width // 2
+        gap = depth - width
+        pid = 92583 if width == 6 else 3823
+        self.part(pid, x, z, h, glass)
+        self.part(pid, x, z + depth - run, h, glass, 180)
+        for i in (x, x + width - 1):
+            self.box(i, z + run, h, 1, gap, 6, glass)
+            if gap >= 4:
+                self.box(i, z + run + gap - 1, h, 1, 1, 6, color)
+        self.box(x, z + run - 1, h + 6, width, gap + 2, 1, color)
+        for i in range(x, x + width, 2):
+            self.part(15068, i, z + run - 1, h + 7, color)
+            self.part(15068, i, z + run + gap - 1, h + 7, color, 180)
+        if gap > 2:
+            self.box(x, z + run + 1, h + 7, width, gap - 2, 2, color)
+            self.flat.update(
+                (i, j) for i in range(x, x + width) for j in range(z + run + 1, z + run + gap - 1)
+            )
 
     def axle(self, x, z, width, floor=0, rim=71, large=False):
         if width < 6:
@@ -183,6 +216,14 @@ class Solid:
             ):
                 h -= 1
         self._vacate(x, z, h, w, d, height)
+        if self.phase != 1 and str(pid) in ("15068", "24309", "11477", "50950"):
+            # The sockets under the high edge sit one plate above the
+            # leading row. Support that lip and close the exposed slot.
+            for i in range(x, x + w):
+                for j in range(z, z + d):
+                    if (j == z + d - 1, i == x + w - 1, j == z, i == x)[a % 360 // 90]:
+                        self.box(i, j, h, 1, 1, 1, color)
+                        self.covered.add((i, j, h))
         self.place(pid, x, z, h, color, a)
 
     def _surface(self, x, z, h, a, base):
@@ -287,6 +328,8 @@ def rounded_edges(body):
             tops[x, z] = h
     options = []
     for (x, z), top in sorted(tops.items()):
+        if (x, z) in body.flat:
+            continue
         color = body.cells[x, z, top]
         for yaw, dx, dz in ((0, 0, 1), (180, 0, -1), (90, 1, 0), (270, -1, 0)):
             outside = tops.get((x - dx, z - dz), top - 4)
@@ -312,7 +355,8 @@ def rounded_edges(body):
                 if any(tops.get((i - dx, j - dz), low - 1) >= low for i, j in cols[:width]):
                     continue
                 if any(
-                    (i, j, low - 1) not in body.cells
+                    (i, j) in body.flat
+                    or (i, j, low - 1) not in body.cells
                     or (i, j, tops[i, j]) in body.covered
                     or any(body.cells.get((i, j, h)) != color for h in range(low, tops[i, j] + 1))
                     for i, j in cols

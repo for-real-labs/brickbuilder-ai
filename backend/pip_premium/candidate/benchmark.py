@@ -12,13 +12,39 @@ SUBJECTS = tuple(f"Q{i:02}" for i in range(1, 13))
 HOLDOUT = frozenset({"Q05", "Q06", "Q07", "Q08", "Q10", "Q11", "Q12"})
 TRIALS = tuple(f"{q}-{i}" for q in SUBJECTS for i in range(1, 4))
 ARMS = ("candidate", "baseline")
+STRATEGIES = ("candidate", "sculpt")
 
 
-def prepare(root, briefs, photograph):
+def workflow(manifest, arm):
+    strategy = manifest.get("strategy", "candidate")
+    if arm not in ARMS or strategy not in STRATEGIES:
+        raise ValueError("Unknown trial workflow")
+    return strategy if arm == "candidate" else arm
+
+
+def check_workflows(root, manifest):
+    """Reject mixed cohorts even if the mismatched result is last in the schedule."""
+    for trial in TRIALS:
+        for arm in ARMS:
+            expected = workflow(manifest, arm)
+            job = root / trial / arm
+            if job.exists():
+                path = job / "result.json"
+                if not path.exists() or json.loads(path.read_text()).get("arm") != expected:
+                    raise ValueError(f"{trial} {arm} is incomplete or belongs to another workflow.")
+
+
+def prepare(root, briefs, photograph, *, strategy="candidate"):
+    if strategy not in STRATEGIES:
+        raise ValueError("Unknown trial workflow")
     with briefs.open(encoding="utf-8-sig") as stream:
         rows = list(csv.DictReader(stream))
     prompts = {row["id"]: row["prompt"] for row in rows if row["id"] in SUBJECTS}
-    if set(prompts) != set(SUBJECTS) or not all(p.strip() for p in prompts.values()):
+    if (
+        sum(r["id"] in SUBJECTS for r in rows) != len(SUBJECTS)
+        or set(prompts) != set(SUBJECTS)
+        or not all(p.strip() for p in prompts.values())
+    ):
         raise ValueError("Expected exactly Q01 through Q12 with prompts.")
     if [r["id"] for r in rows if r["id"] in SUBJECTS and r["attachment"]] != ["Q11"]:
         raise ValueError("Check input photograph mapping before freezing the trials.")
@@ -31,7 +57,9 @@ def prepare(root, briefs, photograph):
     rng.shuffle(order)
     jobs = [(trial, arm) for trial in order for arm in rng.sample(ARMS, 2)]
     (root / "manifest.json").write_text(
-        json.dumps({"prompts": prompts, "jobs": jobs, "holdout": sorted(HOLDOUT)}, indent=2)
+        json.dumps(
+            {"prompts": prompts, "jobs": jobs, "holdout": sorted(HOLDOUT), "strategy": strategy}, indent=2
+        )
     )
 
 
@@ -41,6 +69,7 @@ def run(root, limit):
     manifest = json.loads((root / "manifest.json").read_text())
     if sorted(map(tuple, manifest["jobs"])) != sorted((key, arm) for key in TRIALS for arm in ARMS):
         raise ValueError("Invalid paired schedule")
+    check_workflows(root, manifest)
     with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
         losses = 0
         for trial, arm in manifest["jobs"]:
@@ -52,7 +81,7 @@ def run(root, limit):
                     break
                 q = trial.split("-")[0]
                 photos = [(root / "Q11.jpg").read_bytes()] if q == "Q11" else []
-                result = run_job(client, job, arm, manifest["prompts"][q], photos=photos)
+                result = run_job(client, job, workflow(manifest, arm), manifest["prompts"][q], photos=photos)
                 limit -= 1
             if not result["settled"]:
                 raise ValueError("Reconcile uncertain charges before another trial.")
@@ -67,6 +96,7 @@ def main():
     parser.add_argument("root", type=Path)
     commands = parser.add_subparsers(dest="action", required=True)
     setup = commands.add_parser("prepare")
+    setup.add_argument("--strategy", choices=STRATEGIES, default="candidate")
     setup.add_argument("briefs", type=Path)
     setup.add_argument("photograph", type=Path)
     batch = commands.add_parser("run")
@@ -76,7 +106,7 @@ def main():
     commands.add_parser("report")
     args = parser.parse_args()
     if args.action == "prepare":
-        prepare(args.root, args.briefs, args.photograph)
+        prepare(args.root, args.briefs, args.photograph, strategy=args.strategy)
     elif args.action == "run":
         run(args.root, args.limit)
     else:

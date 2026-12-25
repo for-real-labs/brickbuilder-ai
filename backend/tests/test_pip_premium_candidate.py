@@ -656,9 +656,16 @@ def test_finish_is_a_separate_design_pass_and_repairs_see_the_checked_image(tmp_
     monkeypatch.setattr(build, "send", reply)
     program = "def design(f):\n    a=1"
     image = {"type": "image", "source": "checked"}
-    for finish in (True, False):
+    for commission in ("finish the surfaces", None):
         assert build.script(
-            session, ([text("user")], [text("reference")]), "", 0, program, "gap", image=image, finish=finish
+            session,
+            ([text("user")], [text("reference")]),
+            "",
+            0,
+            program,
+            "gap",
+            image=image,
+            commission=commission,
         ).endswith("    a=3")
     assert [bucket for bucket, _ in captured] == ["build", "repair"]
     assert all(image in body and text("reference") not in body for _, body in captured)
@@ -847,3 +854,172 @@ def test_ellipsoid_has_recessed_upper_and_lower_edges():
     assert (0, 4, 4) in f.cells and (0, 4, 0) not in f.cells
     assert (4, 0, 4) in f.cells and (4, 0, 8) not in f.cells
     assert (0, 0, 4) not in f.cells
+
+
+def test_weak_cut_accounts_for_all_parts_and_only_true_bridges():
+    import numpy as np
+    from pip_premium.candidate.strength import weak_joints
+
+    parts = [SimpleNamespace(name="3024.dat", xyz=np.zeros(3)) for _ in range(42)]
+    links = [{j for j in [i - 1, i + 1] if 0 <= j < len(parts)} for i in range(len(parts))]
+    sites = {(20, 21): {(30, -16, 70)}}
+    (joint,) = weak_joints(parts, links, sites)
+    assert joint.size == 21
+    assert "x=1,z=3,h=2" in joint.describe(parts)
+    sites[(20, 21)].add((50, -16, 70))
+    assert not weak_joints(parts, links, sites)
+    sites[(20, 21)].remove((50, -16, 70))
+    links[19].add(22)
+    links[22].add(19)
+    assert not weak_joints(parts, links, sites)
+
+
+def test_weak_cut_detects_long_levers_without_a_recursion_limit():
+    import numpy as np
+    from pip_premium.candidate.strength import weak_joints
+
+    parts = [SimpleNamespace(xyz=np.array([x * 20, 0, 0])) for x in range(1800)]
+    links = [{j for j in [i - 1, i + 1] if 0 <= j < len(parts)} for i in range(len(parts))]
+    sites = {(8, 9): {(170, 0, 0)}, (1791, 1792): {(1791 * 20, 0, 0)}}
+    weak = weak_joints(parts, links, sites)
+    assert {j.size for j in weak} == {8, 9}
+    links[-2].remove(1799)
+    with pytest.raises(ValueError, match="disconnected"):
+        weak_joints(parts, links, sites)
+
+
+def test_blueprint_picks_measured_scale_and_records_targets():
+    study = plan.Study(
+        vision="A tall tower",
+        features=[plan.Feature(set="tower", feature="bell", parts="round")],
+        scales=[(6, 8, 24), (8, 10, 34)],
+    )
+    layout = plan.Plan(
+        rules="draft",
+        modules=[plan.Task(name="Tower", brief=study.vision, box=(0, 0, 6, 8, 0, 24), checks=["bell"])],
+    )
+    choice = plan.Blueprint(
+        envelope=1,
+        proportions="Taper at plate 12",
+        construction="Cross the first two layers",
+        landmarks=["gold bell", "open belfry", "red roof"],
+    )
+    choice.apply(study, layout)
+    assert layout.modules[0].box == (0, 0, 8, 10, 0, 34)
+    assert "open belfry" in layout.rules
+    with pytest.raises(StopBuild, match="invalid_scale"):
+        choice.model_copy(update={"envelope": 2}).apply(study, layout)
+
+
+def test_visual_edit_truncation_preserves_feedback_and_checked_image(tmp_path, monkeypatch):
+    from pip_premium.candidate import review, sculpt
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    image = {"type": "image", "source": "selected"}
+    content = ([text("requested shape"), text("draft\nCore colors by ID: 1 blue")], [])
+    monkeypatch.setattr(sculpt, "context", lambda *_: content)
+    base = SimpleNamespace(code="def design(f):\n    a=1", parts=[])
+    monkeypatch.setattr(build, "_finish", lambda *_: [])
+    monkeypatch.setattr(build, "_retain", lambda *_: None)
+    monkeypatch.setattr(build, "proposals", lambda *args, **kwargs: [base])
+
+    def reject(*args):
+        raise review.Revision("close gap above doors", base, image)
+
+    monkeypatch.setattr(review, "select", reject)
+    seen = []
+
+    def scripted(session, request, *args):
+        seen.append(request["messages"][0]["content"])
+        if len(seen) == 1:
+            return SimpleNamespace(
+                stop_reason="end_turn", content=[SimpleNamespace(type="text", text=base.code)]
+            )
+        return SimpleNamespace(stop_reason="max_tokens", content=[])
+
+    monkeypatch.setattr(build, "send", scripted)
+    with pytest.raises(build.TaskFailure):
+        build.design(session, None, None, None, SimpleNamespace(modules=[None]), [], "", set())
+    assert len(seen) == 3
+    assert image in seen[-1] and "close gap above doors" in seen[-1][-1]["text"]
+    assert text("requested shape") in seen[-1] and text("Core colors by ID: 1 blue") in seen[-1]
+
+
+@pytest.mark.parametrize("width,gap", [(4, 2), (4, 5), (6, 4)])
+def test_glazed_canopies_have_corner_seats_and_supported_curved_roofs(real_studio, width, gap):
+    from pip_premium.assembly.fit import contacts
+
+    code = f"""def design(f):
+    f.box(0,0,0,{width},{width + gap},2,1)
+    f.canopy(0,0,2,{width},{width + gap},1)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[
+            plan.Task(name="canopy", brief="covered", checks=["glass"], box=(0, 0, width, width + gap, 0, 11))
+        ],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    sites = {}
+    links = contacts(parts, real_studio.profiles, sites)
+    glass = "92583.dat" if width == 6 else "3823.dat"
+    assert sum(p.name == glass for p in parts) == 2
+    for i, p in enumerate(parts):
+        if p.name == "15068.dat":
+            heights = {xyz[1] for j in links[i] for xyz in sites.get(tuple(sorted((i, j))), ())}
+            assert heights == {-72, -80}
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    with pytest.raises(ValueError, match="Canopy needs"):
+        build.proposals(
+            real_studio, [], layout, code.replace("f.canopy(0,0,2," + str(width), "f.canopy(0,0,2,5")
+        )
+
+
+@pytest.mark.parametrize("width", [1, 2])
+def test_raised_arch_spans_opening_without_hidden_filler(real_studio, width):
+    code = f"""def design(f):
+    f.box(0,0,0,4,6,2,1)
+    for j in (0,5):
+        f.box(0,j,2,4,1,3,1)
+    f.arch(0,0,5,1,{width})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="arch", brief="opening", checks=["open"], box=(0, 0, 4, 6, 0, 11))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "92950.dat" for p in task.parts) == width
+    assert sum(p.name in ("24309.dat", "50950.dat") and p.xyz[1] == -88 for p in task.parts) == 2
+    with pytest.raises(ValueError):
+        build.proposals(real_studio, [], layout, code.replace("f.box(0,j,2", "f.box(0,j,1"))
+
+
+def test_fallback_floor_never_adds_a_brick_below_the_first_two_courses():
+    from pip_premium.candidate.laminate import Courses
+
+    cells = {(0, 0, h): 1 for h in range(3)}
+    courses = Courses(cells, set(), {"3005": [1], "3024": [1]}, None, False)
+    courses.pack(4, {})
+    assert [item[0] for item in courses.output] == ["3024"] * 3
+
+
+def test_frozen_cohort_refuses_mixed_generation_strategies(tmp_path):
+    from pip_premium.candidate.benchmark import check_workflows, workflow
+
+    manifest = {"strategy": "sculpt"}
+    assert workflow(manifest, "candidate") == "sculpt"
+    assert workflow(manifest, "baseline") == "baseline"
+    assert workflow({}, "candidate") == "candidate"
+    with pytest.raises(ValueError, match="Unknown"):
+        workflow({"strategy": "baseline"}, "candidate")
+    job = tmp_path / "Q12-3" / "candidate"
+    job.mkdir(parents=True)
+    with pytest.raises(ValueError, match="incomplete"):
+        check_workflows(tmp_path, manifest)
+    (job / "result.json").write_text(json.dumps({"arm": "sculpt"}))
+    check_workflows(tmp_path, manifest)
+    with pytest.raises(ValueError, match="another workflow"):
+        check_workflows(tmp_path, {"strategy": "candidate"})

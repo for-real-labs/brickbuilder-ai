@@ -187,7 +187,7 @@ def nearby_seats(studio, tasks, plan):
     return result
 
 
-def tie_seams(studio, groups):
+def tie_seams(studio, groups, *, cuts=()):
     """Bridge adjacent open studs or underside sockets across disconnected seams.
 
     Add only one two-stud plate per join, using a color already on that seam.
@@ -202,12 +202,18 @@ def tie_seams(studio, groups):
     if not colors:
         return
     direct = [p for p in groups["main.ldr"] if p.name not in groups]
-    islands = components(contacts(direct, studio.profiles))
+    links = contacts(direct, studio.profiles)
+    for i, j in cuts:
+        del links[i][j], links[j][i]
+    islands = components(links)
     if not 2 <= len(islands) <= 12:
         return
     ports = list(open_ports(studio, direct))
     for kind, normal in (("stud", (0, -1, 0)), ("socket", (0, 1, 0))):
         sites = {at: i for i, k, _, at, axis in ports if k == kind and axis == normal}
+        if cuts and kind == "socket" and sites:
+            ground = max(at[1] for at in sites)
+            sites = {at: i for at, i in sites.items() if at[1] < ground}
         owner = {index: n for n, part_set in enumerate(islands) for index in part_set}
         plates, used = [], set()
         for at, i in sites.items():
