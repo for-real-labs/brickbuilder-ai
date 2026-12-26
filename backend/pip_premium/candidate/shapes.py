@@ -11,6 +11,17 @@ if __package__:
 # The lower end of each single curved slope is at -Z. Its high end overhangs.
 OPTION = 0
 SHAPES = {
+    # These coordinates denote the actual socket, independent of the
+    # outline. The palm blade instead seats across two consecutive studs.
+    "15070": (1, 1, 1),
+    "49668": (1, 1, 1),
+    "2417": (1, 1, 1),
+    "2423": (1, 1, 1),
+    "6255": (1, 1, 2),
+    "30176": (1, 1, 3),
+    "4728": (1, 1, 3),
+    "4727": (1, 1, 3),
+    "3565": (1, 2, 1, 0.5, 0.5),
     "15068": (2, 2, 0),
     "11477": (1, 2, 0),
     "24309": (2, 3, 3),

@@ -6213,3 +6213,88 @@ def test_optic_pupil_uses_stocked_colors_and_never_replaces_a_print():
         solid.optic(2, 0, 4, 0, 4, 0, 15, glint=15)
     with pytest.raises(ValueError, match="unprinted"):
         solid.optic(2, 0, 4, 0, 4, 0, 15, mark="clock", pupil=0)
+
+
+@pytest.mark.parametrize("angle,edge", [(0, (3, 2)), (90, (2, 3)), (180, (3, 4)), (270, (4, 3))])
+def test_curved_grips_and_plant_studs_hold_every_part_in_each_direction(real_studio, angle, edge):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,16,6,2,70)
+    f.box(2,2,2,3,3,9,70)
+    f.claw({edge[0]},{edge[1]},11,{angle},297,0)
+    f.sprig(11,3,2,{angle},70,2,10,(4,14))
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    neighbors = contacts(task.parts, real_studio.profiles)
+
+    def attached(name):
+        idx = next(i for i, p in enumerate(task.parts) if p.name == name)
+        return {task.parts[j].name for j in neighbors[idx]}
+
+    assert {"3062b.dat", "6255.dat", "4728.dat"} <= attached("2423.dat")
+    assert "98138.dat" in attached("4728.dat")
+    assert "50950.dat" in attached("15070.dat")
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("pid,height", [(49668, 1), (2417, 1), (30176, 3), (4727, 3), (3565, 1)])
+def test_overhanging_details_keep_the_socket_plane(real_studio, pid, height):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,6,6,2,72)
+    f.box(2,2,2,2,2,9,70)
+    f.part({pid},2,2,11,2)
+    f.part(98138,2,2,{11+height},15)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    part = next(p for p in task.parts if p.name == f"{pid}.dat")
+    assert part.xyz.tolist() == pytest.approx([50, -8 * (11 + height), 50])
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+def test_above_socket_and_behind_tip_must_clear_the_molded_plastic(real_studio):
+    from pip_premium.candidate.solid import Solid
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,6,6,2,72)
+    f.box(2,2,2,2,2,9,70)
+    f.part(6255,2,2,11,2)
+    f.part(98138,2,2,13,15)
+"""
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code)
+    with pytest.raises(ValueError, match="quarter turn"):
+        Solid(None).claw(2, 0, 4, 40, 4, 0)
+    with pytest.raises(ValueError, match="quarter turn"):
+        Solid(None).sprig(2, 0, 4, 30, 70, 2)
+    with pytest.raises(ValueError, match="bloom"):
+        Solid(None).sprig(2, 0, 4, 0, 70, 2, bloom=4)
+
+
+def test_sample_showing_foliage_and_a_claw_requires_material_and_relevance(real_studio):
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    layout, _ = _wall_assembly("unused")
+    topics = ["garden leaves", "gripping claw", "large eye"]
+    refs = Studies(real_studio, [{"feature": k, "parts": ""} for k in topics])
+    user = plan.Reference([text("illustrated")], "birds")
+    content, examples = sculpt.context(user, refs, layout)
+    for call in ("f.sprig(", "f.claw(", "f.optic("):
+        assert call in content[-1]["text"] and call in examples[-2]["text"]
+    assert "pupil=0" in examples[-2]["text"]
+    for pid in ("4728", "15070"):
+        refs.stock.pop(pid)
+    tools = sculpt.context(user, refs, layout)[0][-1]["text"]
+    assert "f.sprig(" in tools and "bloom=" not in tools and "f.claw(" not in tools
+    lines = []
+    assert not sculpt._natural_parts("radio", refs.stock, lines)
+    assert not lines

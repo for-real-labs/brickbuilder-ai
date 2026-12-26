@@ -356,7 +356,7 @@ SAMPLES = (
     Sample(COLUMN_TERMS, "f.column(0,0,0,27,1,72,15,6,'stays',3)"),
     Sample(
         "wing feather quill sweep vane fringe",
-        "f.fan(0,0,34,0,[6,8,10],1,1,15,72,2)",
+        "f.fan(0,0,34,0,[6,8,10],1,1,15,72,spread=True)",
         "f.box(0,0,2,4,3,32,72)",
     ),
     Sample(
@@ -405,7 +405,23 @@ SAMPLES = (
         "f.box(0,0,0,6,2,14,72)",
     ),
     Sample(
-        "eye lens dial lamp headlight",
+        "eye eyes iris pupil gaze",
+        "f.optic(2,0,5,0,4,297,46,0,pupil=0)",
+        "f.box(0,0,0,6,2,14,19)",
+    ),
+    Sample(
+        "claws claw gripping talon talons tooth",
+        "f.claw(1,0,6,0,15,0)",
+        "f.box(0,0,0,3,3,6,72)",
+    ),
+    Sample(
+        "sprig leaf foliage branch garden flowering flower bloom bud",
+        "f.sprig(2,2,3,0,70,2,10,(4,14))",
+        "f.box(0,0,0,5,5,3,70)",
+        40,
+    ),
+    Sample(
+        "lens dial lamp headlight",
         "f.optic(2,0,5,0,4,71,43,0)",
         "f.box(0,0,0,6,2,14,72)",
     ),

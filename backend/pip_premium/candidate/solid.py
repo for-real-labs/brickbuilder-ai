@@ -143,6 +143,31 @@ class Solid:
     def pair(self, key, x, z, h, a=0, colors=None):
         self.features.append(("pair", (key, x, z, h, a, colors)))
 
+    def claw(self, x, z, h, a, color, tip):
+        """A downturned tooth under the low end of a curved three-stud grip."""
+        if a not in (0, 90, 180, 270):
+            raise ValueError("Orient the claw with a quarter turn.")
+        dx, _, dz = (round(t) for t in apply(ry(a), (0, 0, 2)))
+        left, front = x + min(0, dx), z + min(0, dz)
+        self.box(left, front, h, abs(dx) + 1, abs(dz) + 1, 1, color)
+        self.part(15070, x, z, h, tip, a)
+        self.part(50950, left, front, h + 1, color, a)
+
+    def sprig(self, x, z, h, a, stem, leaves, shoot=None, bloom=None):
+        """Use the measured origin of the stem and the distal stud on the leaf."""
+        if a not in (0, 90, 180, 270):
+            raise ValueError("Orient the sprig with a quarter turn.")
+        self.part("3062b", x, z, h, stem)
+        self.part(2423, x, z, h + 3, leaves, a)
+        if shoot is not None:
+            self.part(6255, x, z, h + 4, shoot, a)
+        if bloom is not None:
+            if not isinstance(bloom, (tuple, list)) or len(bloom) != 2:
+                raise ValueError("Give the two bloom colors as (petals, center).")
+            dx, _, dz = (round(t) for t in apply(ry(a), (0, 0, -3)))
+            self.part(4728, x + dx, z + dz, h + 4, bloom[0])
+            self.part(98138, x + dx, z + dz, h + 7, bloom[1])
+
     def arch(self, x, z, h, color, width=2):
         """Raised six-stud opening with a curved crown. Ends need support."""
         if width not in (1, 2):

@@ -166,6 +166,52 @@ def _rings(stock):
     )
 
 
+def _natural_parts(terms, available, lines):
+    """Describe the mounting footprint separately from the free space the part needs."""
+    parts = []
+    if re.search(r"\b(?:talons?|claws?|feet|fangs?|teeth|tooth|beaks?|grip\w*|spikes?)\b", terms):
+        parts.extend(
+            [
+                ("15070", 1, 1, 1, "tooth over front edge, needs 2 plates clear below"),
+                ("49668", 1, 1, 1, "point extends 1 stud forward"),
+            ]
+        )
+        if all(available.get(pid) for pid in ("50950", "15070")):
+            lines.append(
+                "f.claw(x,z,h,a,color,tip) builds a hooked grip or curved talon. "
+                "x,z is the leading stud of a 1x3 seat at h extending BACK from there. "
+                "Face outward over a clear edge. Drops 2 plates, rises 4. "
+                "Use 50950 colors over common plates and 15070 tip colors."
+            )
+    if re.search(
+        r"\b(?:garden\w*|flowers?|foliage|blooms?|petals?|buds?|lea(?:f|ves)|plants?|trees?|vegetation|"
+        r"branch(?:es)?|botanic\w*|reeds?|ferns?|vines?|grass|forest\w*)\b",
+        terms,
+    ):
+        parts.extend(
+            [
+                ("2423", 1, 1, 1, "leaves 3 wide reaching 3 studs ahead, seat at root"),
+                ("2417", 1, 1, 1, "leaves 5 wide from 2 behind to 3 ahead, seat at center"),
+                ("6255", 1, 1, 2, "three leaves, clear 3 studs all around to h+6, no cap"),
+                ("30176", 1, 1, 3, "bamboo leaves extending right 2 studs, clear 2 each side"),
+                ("4727", 1, 1, 3, "leaf pair 2 wide"),
+                ("4728", 1, 1, 3, "flower 2 wide"),
+                ("3565", 1, 2, 1, "palm blade, 2 stud seat, extends 4 ahead, drops 2 plates"),
+            ]
+        )
+        if available.get("3062b") and available.get("2423"):
+            line = (
+                "f.sprig(x,z,h,a,stem,leaves) grows on ONE exposed stud. Stem 3062b, "
+                "leaves 2423 at h+3. Leave 4 studs forward."
+            )
+            if available.get("6255"):
+                line += " Optional shoot=6255 color, leave 3 studs all around through h+10."
+            if available.get("4728") and available.get("98138"):
+                line += " Optional bloom=(4728 color,98138 color) at far end up to h+8."
+            lines.append(line)
+    return parts
+
+
 def context(ref, refs, layout, *, scales=None):
     target = layout.modules[0]
     terms = _design_terms(ref, refs, layout)
@@ -730,6 +776,7 @@ def context(ref, refs, layout, *, scales=None):
     lines.append(
         "Use real finishing pieces where they fit. ID, footprint width x depth, height in plates, stocked colors"
     )
+    greenery = _natural_parts(terms, available, lines)
     palettes = {}
     for pid, w, d, n, kind in [
         ("11477", 1, 2, 2, "curved slope"),
@@ -758,6 +805,7 @@ def context(ref, refs, layout, *, scales=None):
         ("43722", 2, 3, 1, "right wedge"),
         ("43723", 2, 3, 1, "left wedge"),
         ("3700", 2, 1, 3, "technic hole"),
+        *greenery,
     ]:
         stock = available.get(pid, ())
         if stock:
@@ -786,6 +834,8 @@ def context(ref, refs, layout, *, scales=None):
                 308,
                 484,
             )
+            if any(row[0] == pid for row in greenery):
+                preferred += (10, 27, 378)
             tones = [str(c) for c in preferred if c in stock] or list(map(str, stock[:10]))
             colors = ",".join(tones)
             legend = palettes.setdefault(colors, pid)
@@ -840,6 +890,8 @@ def grid_feedback(issue):
 # Describe construction problems, not whole subjects. A failed first design
 # may never have used the very technique that would solve the reviewer's issue.
 _REPAIR_METHODS = {
+    "claw talon toe fang grip tooth": ("claw",),
+    "flower foliage tree leaf leaves plant sprig bloom twig branch": ("sprig",),
     "point spike horn tusk claw fang": ("horn",),
     samples.UNIT_TERMS: ("unit", "mount"),
     samples.TIP_TERMS: ("tip",),
@@ -984,6 +1036,10 @@ def repair_context(content, code, issue):
     if "drivers" in names:
         names.add("track")
     ids = set(re.findall(r"\b\d{3,6}[a-z]?\b", code + " " + issue))
+    if "claw" in names:
+        ids.update(("15070", "50950"))
+    if "sprig" in names:
+        ids.update(("3062b", "2423", "6255", "4728", "98138"))
     if visual:
         ids.update(("11477", "15068", "24309", "50950", "61678", "54200"))
     for line in labels:
