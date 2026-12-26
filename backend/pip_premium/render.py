@@ -58,8 +58,8 @@ def framing(lib, parts, yaw, pitch, width):
     return camera, center, factor, w, h
 
 
-def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False, observe=None):
-    camera, center, factor, w, h = framing(lib, parts, yaw, pitch, width)
+def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False, observe=None, frame=None):
+    camera, center, factor, w, h = frame if frame is not None else framing(lib, parts, yaw, pitch, width)
     depth = np.full((h, w), -1e10, dtype=np.float32)
     owner = np.full((h, w), -1, dtype=np.int32)
     rgb = np.full((h, w, 3), [243, 244, 247], dtype=np.uint8)

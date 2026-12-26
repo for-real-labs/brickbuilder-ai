@@ -296,6 +296,65 @@ def test_clear_overlay_distinguishes_open_air_and_front_to_back_order(studio):
     assert materials.append_to(picture) is picture
 
 
+def test_visible_revision_uses_one_ballot_and_retains_the_new_critique(studio, monkeypatch):
+    tasks = [SimpleNamespace(parts=[panel(color, 0)], option=3) for color in (1, 4)]
+    ref = SimpleNamespace(vision="painted panel", content=[text("original")], focus=lambda m: [])
+    events = []
+    session = SimpleNamespace(sculpt=True, allocate=lambda *a: None, event=lambda **e: events.append(e))
+    sent = []
+
+    def ballot(_, query, *args):
+        sent.append(query)
+        blocks = query["messages"][0]["content"]
+        assert sum(b["type"] == "image" for b in blocks) == 2
+        assert any("Same location" in b.get("text", "") for b in blocks)
+        vote = SimpleNamespace(
+            type="tool_use", name="select_row", input={"row": 2, "approved": False, "feedback": "Trim missing"}
+        )
+        return SimpleNamespace(content=[vote], stop_reason="tool_use")
+
+    monkeypatch.setattr(review, "send", ballot)
+    monkeypatch.setattr(review, "repair_proof", lambda *a: None)
+    with pytest.raises(review.Revision, match="Trim missing"):
+        review.select(session, studio, ref, None, [], tasks, 0, correction="Change the color")
+    assert len(sent) == 1
+    assert events[-1]["direction"] == "Trim missing" and not events[-1]["section_pass"]
+
+
+def test_matched_detail_preserves_scale_padding_and_row_order(studio):
+    left = panel(4, 0)
+    right = panel(1, 0)
+    right.xyz[0] += 120
+    alternatives = {}
+    rows = [[("1 - front", [left], 0, 0)], [("2 - front", [left, right], 0, 0)]]
+    sheet = review.sheet(studio, rows, 380, changes=alternatives)
+    assert sheet.size == (380, 804)
+    a, b = alternatives["front"]
+    assert a.size == b.size
+    assert np.array_equal(np.array(a)[:, :200], np.array(b)[:, :200])
+    crop = review.matched_detail(alternatives)
+    assert crop.size == (512, 278)
+    first, second = np.split(np.asarray(crop)[:256], 2, axis=1)
+    assert np.all(first == [243, 244, 247])
+    # Shading changes the RGB triplet. Preserve every visible blue
+    # pixel from the unmarked source, with one-to-one sampling.
+    def blue_pixels(rgb):
+        return np.count_nonzero(rgb[:, :, 2].astype(float) - rgb[:, :, 0] > 60)
+
+    assert blue_pixels(second) == blue_pixels(np.asarray(b)) > 100
+    reversed_crop = review.matched_detail({"front": [b, a]})
+    assert np.array_equal(np.asarray(reversed_crop)[:256, :256], second)
+
+
+def test_hidden_or_unchanged_placements_do_not_generate_extra_detail_images(studio):
+    visible, behind = panel(4, 0), panel(1, 30)
+    rows = [[("1 - front", [visible], 0, 0)], [("2 - front", [visible, behind], 0, 0)]]
+    changes = {}
+    review.sheet(studio, rows, changes=changes)
+    assert review.matched_detail(changes) is None
+    assert review.matched_detail({}) is None
+
+
 def test_material_key_preserves_identical_cameras_and_aligned_rows(studio, feature):
     from pip_premium.candidate.materials import MaterialViews
 
