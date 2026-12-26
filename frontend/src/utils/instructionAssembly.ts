@@ -3,15 +3,18 @@ import type { LDrawPart, LDrawStep } from './ldrawParser';
 
 const MAX_PARTS_PER_STEP = 5;
 const filenameKey = (name: string) => name.trim().replaceAll('\\', '/').toLowerCase();
-type Group = { parts: LDrawPart[]; direction?: string; buildTogether?: boolean; approach?: number[] };
-type Section = { name: string; groups: Group[]; atomic: boolean };
-export interface InstructionScope { name: string; start: number; end: number }
+type Group = { parts: LDrawPart[]; base?: boolean; direction?: string; buildTogether?: boolean; approach?: number[] };
+type BuildDetails = { copy?: { index: number; total: number }; orientation?: string };
+type Section = BuildDetails & { name: string; groups: Group[]; atomic: boolean };
+export interface InstructionScope extends BuildDetails { name: string; start: number; end: number }
 export interface InstructionView {
   scope: InstructionScope;
   firstAdded: number;
   end: number;
   rootStep: number;
   attachments: string[];
+  attachedScope?: InstructionScope;
+  base?: boolean;
   /** World-space vector from the seat toward the incoming part (LDraw axes). */
   approach?: number[];
 }
@@ -48,6 +51,21 @@ function sectionsOf(content: string) {
     } else if (section !== root && /^[2-5]\s/.test(line)) {
       // Mixed geometry and placements form one drawable custom part.
       section.atomic = true;
+    } else if (line === '0 !BRICKBUILDER BASE') {
+      group.base = true;
+    } else if (line.startsWith('0 !BRICKBUILDER COPY ')) {
+      const [index, total] = line.split(/\s+/).slice(3).map(Number);
+      if (Number.isInteger(index) && Number.isInteger(total) && index > 0 && index <= total && total <= 128) {
+        section.copy = { index, total };
+      }
+    } else if (line.startsWith('0 !BRICKBUILDER ORIENTATION ')) {
+      const frame = line.split(/\s+/).slice(3).map(Number);
+      if (frame.length === 9 && frame.every(Number.isFinite)) {
+        const yaw = Math.round(Math.atan2(frame[2], frame[8]) * 180 / Math.PI);
+        section.orientation = Math.abs(frame[4] - 1) < 0.001
+          ? 'Face ' + Math.abs(yaw) + '° ' + (yaw < 0 ? 'right' : 'left')
+          : 'Tilt as shown';
+      }
     } else if (line.startsWith('0 !BRICKBUILDER APPROACH ')) {
       const vector = line.split(/\s+/).slice(3).map(Number);
       if (vector.length === 3 && Math.abs(Math.hypot(...vector) - 1) < 0.001) group.approach = vector;
@@ -93,7 +111,10 @@ export function buildInstructionSteps(content: string) {
     if (ancestors.has(section) || ancestors.size >= 128 || ++visits > 100000) throw new Error('Invalid or excessively nested LDraw assembly.');
     ancestors.add(section);
     const scope: InstructionScope = { name: section === root ? '' : section.name.replace(/\.(ldr|mpd)$/i, ''), start: parts.length, end: 0 };
+    if (section.copy) scope.copy = section.copy;
+    if (section.orientation) scope.orientation = section.orientation;
     for (const [index, group] of section.groups.entries()) {
+      let attachedScope: InstructionScope | undefined;
       const rootStep = outerStep ?? index + 1;
       let firstAdded = parts.length;
       const loose: LDrawPart[] = [], attachments: string[] = [];
@@ -110,7 +131,10 @@ export function buildInstructionSteps(content: string) {
           const before = parts.length;
           const sub = build(child, parent.clone().multiply(placementMatrix(part)), part.colorCode === 16 ? color : part.colorCode,
             Boolean(part.inverted) !== inverted, rootStep);
-          if (parts.length > before) attachments.push(sub.name);
+          if (parts.length > before) {
+            attachments.push(sub.name);
+            attachedScope = sub;
+          }
         } else {
           loose.push(section === root ? part : placed(part, parent, color, inverted));
         }
@@ -122,6 +146,8 @@ export function buildInstructionSteps(content: string) {
         if (parts.length > 100000 || steps.length >= 200000) throw new Error('This instruction model is too large to display.');
         const end = parts.length;
         const view = { scope, firstAdded, end, rootStep, attachments: offset === 0 ? attachments : [],
+          ...(offset === 0 && attachments.length === 1 && attachedScope && { attachedScope }),
+          ...(group.base && firstAdded === scope.start && attachments.length === 1 && !loose.length && { base: true }),
           ...(group.approach && { approach: group.approach }) };
         steps.push({ stepNumber: steps.length + 1, parts: added, view,
           get cumulativeParts() { return parts.slice(scope.start, end); },
@@ -156,10 +182,19 @@ export function instructionSceneContent(packed: string, parts: LDrawPart[], hasA
   return ['0 FILE instruction-view.ldr', ...colors, ...rows, '0 NOFILE', definitions].join('\n');
 }
 
+export function assemblyLabel(scope: InstructionScope) {
+  const { copy, name, start, end } = scope;
+  if (!copy) return name;
+  return name.replace(/-\d+$/, '') + ' · ' + copy.index + ' of ' + copy.total + ' · ' + (end-start) + (end-start === 1 ? ' pc each' : ' pcs each');
+}
+
 export function assemblyInstruction(view: InstructionView) {
   const target = view.scope.name;
   if (view.attachments.length) {
-    return 'Attach ' + view.attachments.join(', ') + ' to ' + (target || 'the main model') + '.';
+    const label = view.attachedScope ? assemblyLabel(view.attachedScope) : view.attachments.join(', ');
+    const cue = view.attachedScope?.orientation;
+    if (view.base) return 'Start with ' + label + '.';
+    return 'Attach ' + label + ' to ' + (target || 'the main model') + '.' + (cue ? ' ' + cue + '.' : '');
   }
-  return target ? 'Build ' + target + ' on the bench · Main step ' + view.rootStep : '';
+  return target ? 'Build ' + assemblyLabel(view.scope) + ' on the bench · Main step ' + view.rootStep : '';
 }

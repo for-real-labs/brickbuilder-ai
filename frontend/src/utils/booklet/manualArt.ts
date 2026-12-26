@@ -29,12 +29,15 @@ function partGeometry(object: Object3D, transform: Matrix4): Part {
     if (!(mesh instanceof Mesh)) return;
     const geometry = mesh.geometry, positions = geometry.getAttribute('position');
     const basis = new Matrix4().multiplyMatrices(transform, mesh.matrixWorld);
+    const count = geometry.index?.count ?? positions.count;
     const groups = Array.isArray(mesh.material) ? geometry.groups
-      : [{ start: 0, count: geometry.index?.count ?? positions.count, materialIndex: 0 }];
+      : [{ start: 0, count, materialIndex: 0 }];
     for (const group of groups) {
       const mat = Array.isArray(mesh.material) ? mesh.material[group.materialIndex ?? 0] : mesh.material;
       const color = mat.color.getHex();
-      for (let i = group.start; i < group.start + group.count; i++) {
+      // LDrawLoader uses Infinity for the last color group of a printed part.
+      const end = Math.min(count, group.start + group.count);
+      for (let i = group.start; i < end; i++) {
         point.fromBufferAttribute(positions, geometry.index ? geometry.index.getX(i) : i).applyMatrix4(basis);
         box.expandByPoint(point);
         xyz.push(point.x, point.y, point.z);

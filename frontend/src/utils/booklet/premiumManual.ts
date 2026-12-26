@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { Vector3 } from 'three';
 import type { BookletInput, bookletParts } from './createBooklet';
-import type { InstructionView } from '../instructionAssembly';
+import { assemblyLabel, type InstructionView } from '../instructionAssembly';
 import { above, chooseAngle, extent, front, manualParts, project, raster, type Angle, type Rect } from './manualArt';
 
 const ink = '#162d42', muted = '#42647e', red = '#d83226', paper = '#e9f5fc';
@@ -133,13 +133,13 @@ export async function premiumManual(input: BookletInput, inventory: Inventory) {
     pdf.addImage(piece.image!, 'JPEG', x, y, w, w*144/224, 'part-'+piece.index);
     text(pdf,quantity+'x',x+w/2,y+w*144/224+4,10,ink,'center');
   };
-  const startStep = new Map<string,number>();
+  const startStep = new Map<number,number>();
   let previous: Angle | undefined;
   for (const [index, step] of model.steps.entries()) {
     signal.throwIfAborted();
     const s = step.view!;
     const start = s.scope.start, first = s.firstAdded, end = s.end;
-    if (first === start) startStep.set(s.scope.name,index+1);
+    if (!startStep.has(start)) startStep.set(start,index+1);
     const attach = s.attachments[0];
     if (index % 2 === 0) {
       page(pdf, 'BUILDING INSTRUCTIONS');
@@ -155,19 +155,23 @@ export async function premiumManual(input: BookletInput, inventory: Inventory) {
     if (previous && camera !== previous) turn(pdf,x+114,47);
     previous = camera;
     if (attach) {
-      const label = 'Attach ' + attach;
+      const copy = s.attachedScope?.copy;
+      const label = (s.base ? 'Start with ' : 'Attach ') + (copy ? attach.replace(/-\d+$/, '') + '  ' + copy.index + '/' + copy.total : attach);
       const assemblyBounds = extent(parts,first,end,camera);
       pdf.setFillColor(paper).roundedRect(x+23,18,110,23,1,1,'F');
       const prefab = raster(parts,first,first,end,camera,assemblyBounds,280,152,1.07,0xe9f5fc);
       pdf.addImage(await encode(prefab,280),'JPEG',x+25,19,38,20.63);
-      text(pdf,label,x+66,27,12);
-      text(pdf,'Steps '+startStep.get(attach)+'-'+index+'    /    '+(end-first)+' pieces',x+66,35,9,muted);
+      pdf.setFont('helvetica','bold').setFontSize(12);
+      text(pdf,label,x+66,27,Math.min(12,12*64/pdf.getTextWidth(label)));
+      const orientation = s.attachedScope?.orientation;
+      text(pdf,'Steps '+startStep.get(first)+'-'+index+'    /    '+(end-first)+' pieces'
+        + (orientation ? '    /    '+orientation : ''),x+66,35,8,muted);
     } else {
       const items = steps[index];
       pdf.setFillColor(paper).roundedRect(x+23,18,items.length*21+3,23,1,1,'F');
       items.forEach((item,j)=>tray(item,x+25+21*j,19,19));
     }
-    const heading = s.scope.name ? 'Build '+s.scope.name+' separately' : 'Main model';
+    const heading = s.scope.name ? 'Build '+assemblyLabel(s.scope)+(s.scope.copy ? '' : ' separately') : 'Main model';
     text(pdf,heading,x,47,10,muted);
     if (step.direction) text(pdf,step.direction,x,53,9,ink);
     const full = extent(parts,start,end,camera), added = extent(parts,first,end,camera);

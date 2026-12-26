@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-
 from pip_premium import omr, research, subject
 
 MPD = """0 FILE wing.ldr
@@ -185,3 +184,189 @@ def test_planning_does_not_truncate_distinct_systems_and_deduplicates_queries():
     cues = subject.read_subject(SimpleNamespace(content=[block]))
     assert cues["architecture"] == "axes" and cues["features"] == features
     assert "maxItems" not in subject.observation("owl", research=True)["tools"][0]["input_schema"]["properties"]["features"]
+
+
+def test_technical_search_ranks_local_construction_and_diversifies_set_families():
+    shelf = SimpleNamespace(
+        paths={
+            "a": {"file": "11-1.mpd", "sections": {"top.ldr": None, "cab.ldr": None}},
+            "b": {"file": "21-1_variant.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+            "c": {"file": "21-1_alternate.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+            "d": {"file": "31-1.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+        },
+        descriptions={"a": "excavator", "b": "race car", "c": "roadster", "d": "truck"},
+        assemblies={
+            "a#cab.ldr": "Excavator with a bucket, seat and steering wheel",
+            "b#top.ldr": "Bucket seat cockpit and steering wheel",
+            "b#seat.ldr": "Car seat built with plates and a curved back",
+            "c#seat.ldr": "Car seat using a bracket and tiles",
+            "d#seat.ldr": "Cab seat mounted on plates",
+        },
+    )
+    feature = {
+        "set": "car interior",
+        "feature": "bucket seat cockpit",
+        "parts": "plates, seat, steering wheel",
+    }
+    ranked = list(research.select(shelf, [feature], per_feature=5, require_technique=True))
+    assert ranked[0][2] == "seat.ldr"
+    assert sum(key in ("b", "c") for _, key, _ in ranked) == 1
+    assert all(section != "top.ldr" for _, _, section in ranked)
+    assert any(key == "d" for _, key, _ in ranked)
+    # The original broad search still has access to the complete designs.
+    assert any(section == "top.ldr" for _, _, section in research.select(shelf, [feature], per_feature=5))
+
+
+def test_technical_search_uses_sibling_hardware_for_unfamiliar_compounds():
+    shelf = SimpleNamespace(
+        descriptions={"road": "road building", "house": "fire station", "castle": "medieval fortress"},
+        assemblies={
+            "road#drum.ldr": "Front roller assembly built with an axle and two bushes",
+            "house#door.ldr": "Roller door assembly with an axle and bushes",
+            "castle#gate.ldr": "Gate with tiles, clips and a hinge",
+        },
+    )
+    feed = {"set": "tape machine", "feature": "magnetic tape roller", "parts": "clip plate"}
+    drive = {"set": "tape drive", "feature": "drive shaft", "parts": "axle bush"}
+    # An adjacent mechanism identifies the hardware. The door has similar
+    # parts but uses the requested noun as a modifier.
+    found = list(research.select(shelf, iter([feed, drive]), per_feature=5, require_technique=True))
+    assert [key for feature, key, _ in found if feature == feed] == ["road"]
+    assert not list(research.select(shelf, [feed], require_technique=True))
+    unknown = {"set": "tape machine", "feature": "magnetic gate", "parts": "hinge tile"}
+    assert not list(research.select(shelf, [unknown], require_technique=True))
+    assert list(research.select(shelf, [unknown])) == [(unknown, "castle", "gate.ldr")]
+
+
+def test_technical_search_rewards_adjacent_terms_and_keeps_related_partial_matches():
+    shelf = SimpleNamespace(
+        descriptions={"a": "fishing boat", "b": "fishing boat", "c": "fishing boat"},
+        assemblies={
+            "a#arm.ldr": "Arm support with a hinge",
+            "b#arm.ldr": "Support arm with a hinge",
+            "c#cabin.ldr": "Cabin built from panels",
+        },
+    )
+    arm = {"set": "fishing boat", "feature": "support arm", "parts": "hinge"}
+    cabin = {"set": "fishing boat", "feature": "tinted cabin", "parts": "glass"}
+    assert list(research.select(shelf, [arm, cabin], require_technique=True)) == [
+        (arm, "b", "arm.ldr"),
+        (cabin, "c", "cabin.ldr"),
+    ]
+
+
+def test_technical_search_prefers_confirmed_hardware_and_related_local_components():
+    shelf = SimpleNamespace(
+        descriptions={"a": "freight train", "b": "rover", "c": "garden"},
+        assemblies={
+            "a#car wheels.ldr": "Train car wheels with a pin and axle",
+            "b#road.ldr": "Front wheels with a tire, axle and pin",
+            "b#cab.ldr": "Windscreen with a hinged frame",
+            "b#fender.ldr": "Mudguard with a curved slope",
+            "c#back.ldr": "Rear trunk covered in decorative tiles",
+        },
+    )
+    wheel = {"set": "car wheels", "feature": "low profile wheel", "parts": "wheel tyre axle pin"}
+    front = {"set": "cab", "feature": "windscreen", "parts": "hinge"}
+    arch = {"set": "car", "feature": "mudguard", "parts": "curved slope"}
+    chain = {"set": "animal trunk", "feature": "segmented trunk", "parts": "joint plate"}
+    found = list(research.select(shelf, iter([wheel, front, arch, chain]), require_technique=True))
+    assert (wheel, "b", "road.ldr") in found
+    assert all(f != chain for f, _, _ in found)
+    assert list(research.select(shelf, [chain])) == [(chain, "c", "back.ldr")]
+
+
+def test_technical_search_counts_neighboring_components_once_per_heading():
+    shelf = SimpleNamespace(
+        descriptions={"a": "kit", "b": "kit"},
+        assemblies={
+            "a#left.ldr": "Roller with a clip",
+            "a#1.ldr": "Wheel with a tyre",
+            "a#2.ldr": "Wheel with a tyre",
+            "a#3.ldr": "Wheel with a tyre",
+            "b#right.ldr": "Roller with a clip",
+            "b#4.ldr": "Wheel with a tyre",
+            "b#5.ldr": "Belt with a hinge",
+        },
+    )
+    roller = {"set": "kit", "feature": "roller", "parts": "clip"}
+    wheel = {"set": "kit", "feature": "wheel", "parts": "tyre"}
+    belt = {"set": "kit", "feature": "belt", "parts": "hinge"}
+    assert next(research.select(shelf, [roller], require_technique=True))[1] == "a"
+    assert next(research.select(shelf, [roller, wheel, belt], require_technique=True))[1] == "b"
+
+
+def test_connection_index_checks_the_packaged_shelf_and_ignores_stale_copies(tmp_path):
+    from pip_agent.examples.premium_library import ARCHIVE, SetShelf
+    from pip_premium.candidate import connections
+
+    rows = connections._library()
+    assert {row[2] for row in rows} == {"rim-tyre", "axle", "pin", "bar-clip"}
+    shelf = SetShelf(None)
+    for path, ordinal, _, a, b, mounted, size in rows:
+        assert 0 < ordinal < len(shelf.paths[path]["sections"])
+        assert a and b and 2 <= size <= 160 and mounted in (0, 1)
+    assert not list(connections._read(ARCHIVE, tmp_path / "missing"))
+    other = tmp_path / "archive.zip"
+    other.write_bytes(b"new edition")
+    assert not list(connections._read(other, ARCHIVE.with_name("connections.csv")))
+
+
+def test_pair_requests_require_the_joint_itself():
+    from pip_premium.candidate import connections
+
+    def need(feature, parts):
+        return connections.request({"feature": feature, "parts": parts})
+
+    assert not need("smooth panel", "hinge plate, clip, bar")
+    assert not need("segmented casing", "round plate")
+    pivot = need("segmented arm", "round plate, ball joint, axle")
+    assert pivot.matches(["bar-clip"], ["Clip", "Bar"])
+    assert not pivot.matches(["stud"], ["Clip", "Round Plate"])
+    assert not pivot.matches(["axle"], ["Axle", "Brick with axlehole"])
+    gear = need("drive gears", "tooth gear, axle")
+    assert not gear.matches(["axle"], ["Bush", "Axle"])
+    assert not gear.matches(["stud"], ["Gear", "Stud"])
+    assert gear.matches(["axle"], ["Gear", "Axle"])
+    assert need("cast wheel", "tire wheel").matches(["rim-tyre"], ["Tyre", "Rim"])
+
+
+def test_local_contact_view_uses_only_direct_neighbors_in_the_source_frame():
+    from pip_premium.candidate.studies import _local_grip
+
+    source = ["not connected", "axle", "further", "gear", "support", "bush"]
+    measured = [
+        {"sourceIndex": 3, "contacts": {1: ["axle"]}},
+        {"sourceIndex": 1, "contacts": {0: ["axle"], 2: ["axle"], 3: ["axle"]}},
+        {"sourceIndex": 4, "contacts": {1: ["axle"], 4: ["stud"]}},
+        {"sourceIndex": 5, "contacts": {1: ["axle"]}},
+        {"sourceIndex": 2, "contacts": {2: ["stud"]}},
+    ]
+    assert _local_grip(source, measured, (0, 1)) == ["gear", "axle", "support", "bush"]
+
+
+def test_synonym_search_uses_a_related_feature_only_with_local_hardware_and_a_literal_cue():
+    shelf = SimpleNamespace(
+        descriptions={"brake": "chassis", "sensor": "machine", "toy": "figure"},
+        assemblies={
+            "brake#rotor.ldr": "Brake disc with a wedge belt on an axle.",
+            "sensor#gauge.ldr": "Temperature panel with a slope and dial.",
+            "toy#block.ldr": "Panel with a slope and a round stud.",
+        },
+    )
+    reading = {"set": "cabinet", "feature": "temperature disc", "parts": "slope wedge"}
+    dial = {"set": "cabinet", "feature": "control dial", "parts": "tile"}
+
+    def best(other):
+        return next(research.select(shelf, [reading, other], require_technique=True))[1]
+
+    # With just one occurrence apiece the sparse-phrase filter takes precedence.
+    assert best(dial) == "brake"
+    shelf.assemblies["toy#stand.ldr"] = "Rack for a disc."
+    shelf.assemblies["toy#tea.ldr"] = "Temperature sticker."
+    assert best(dict(dial, set="machine")) == "brake"
+    assert best(dial) == "sensor"
+    shelf.assemblies["sensor#gauge.ldr"] = "Temperature panel with a dial."
+    assert best(dial) == "brake"
+    shelf.assemblies["sensor#gauge.ldr"] = "Round panel with a slope and a dial."
+    assert best(dial) == "brake"

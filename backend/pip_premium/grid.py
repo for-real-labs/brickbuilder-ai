@@ -99,7 +99,7 @@ def grid(m):
         stock = json.load(stream)
 
     def emit(part, c, x, z, h, angle):
-        m.add(part, c, 20 * x, -8 * h, 20 * z, ry(angle))
+        return m.add(part, c, 20 * x, -8 * h, 20 * z, ry(angle))
 
     def fill(parts, x, z, w, d, h, c):
         if min(w, d) <= 0 or int(w) != w or int(d) != d:
@@ -138,7 +138,7 @@ def grid(m):
         dx, _, dz = apply(ry(a), (ox - w / 2, 0, oz - d / 2))
         if a % 180:
             w, d = d, w
-        emit(pid, c, x + w / 2 + round(dx, 5), z + d / 2 + round(dz, 5), h + r, a)
+        return emit(pid, c, x + w / 2 + round(dx, 5), z + d / 2 + round(dz, 5), h + r, a)
 
     return p, b, t, q
 

@@ -394,6 +394,113 @@ def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, 
     assert recipes._select(studio, example, proposal) is None  # Even a claimed join cannot bypass collisions.
 
 
+def test_reference_pair_is_local_and_only_lists_free_sites_on_the_actual_pair(studio):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    side = kit.rz(90)
+    pieces = model(studio, ("tile", 26, 0, 0, side), ("plate", 18, 0, 0, side), ("side", 0, 0, 0))
+    query = {"feature": "side", "parts": "side"}
+    stock = {"side": [4], "plate": [4]}
+    original, _ = research._measure(studio, pieces, query, stock)
+    assert all("sourceIndex" not in row for row in original)
+    measured, missed = research._measure(studio, pieces, query, stock, indexed=True)
+    assert [row["sourceIndex"] for row in measured] == [2, 1]
+    assert missed[0]["part"] == "tile.dat"
+    card = _coupling(studio, pieces, measured)
+    assert card["ids"] == ["side", "plate"]
+    assert card["Bxyz"] == [18, 0, 0]
+    assert card["Brot"] == pytest.approx(side)
+    assert card["pullB"] == [1, 0, 0]
+    assert card["studXYZ"] == [10, 0, 0]
+    assert card["open"] == [["A", "socket", 0, 0, 8, 0, 0, 1, 0]]
+    rotation = np.array(kit.ry(90)).reshape(3, 3)
+    for part in pieces:
+        part.xyz = rotation @ part.xyz + [300, -240, 280]
+        part.rotation = rotation @ part.rotation
+    assert _coupling(studio, pieces, measured) == card
+    measured, _ = research._measure(studio, pieces[1:], query, stock, indexed=True)
+    exposed = _coupling(studio, pieces[1:], measured)
+    assert ["B", "stud", 0, 18, 0, 0, 1, 0, 0] in exposed["open"]
+
+
+@pytest.mark.parametrize("failure", ["reflection", "missing", "static", "path"])
+def test_reference_pair_requires_rigid_poses_contact_and_clearance(studio, monkeypatch, failure):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    pieces = model(studio, ("plate", 0, 0, 0), ("tile", 0, -8, 0))
+    query = {"feature": "plate", "parts": "plate"}
+    rows, _ = research._measure(studio, pieces, query, {"plate": [4], "tile": [4]}, indexed=True)
+    assert _coupling(studio, pieces, rows)
+    if failure == "reflection":
+        for part in pieces:
+            part.rotation[0, 0] = -1
+    elif failure == "missing":
+        pieces[1].xyz[1] -= 8
+    else:
+        # Simulate a conflict visible only on the fine grid.
+        def hit(self, i, j, pull=None):
+            return self.pitch == 1 and (pull is None) == (failure == "static")
+
+        monkeypatch.setattr(Bodies, "hit", hit)
+    assert _coupling(studio, pieces, rows) is None
+
+
+def test_reference_pair_checks_lot_totals_and_skips_occupied_sockets(studio):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8.01, 0), ("tile", 0, -16, 0))
+    rows, _ = research._measure(studio, parts, {"feature": "plate", "parts": ""},
+                                {"plate": [4], "tile": [4]}, indexed=True)
+
+    def only_one_plate(pair):
+        if sum(p.name == "plate.dat" for p in pair) > 1:
+            raise ValueError("Restricted lot")
+
+    studio.validate_parts = only_one_plate
+    assert _coupling(studio, parts, rows)["ids"] == ["plate", "tile"]
+    assert _coupling(studio, parts, rows)["open"] == []
+
+
+@pytest.mark.parametrize("yaw,cell", [(0, (0, 0)), (90, (0, 1)), (180, (1, 0)), (-90, (0, 0))])
+def test_measured_side_pair_reuses_kit_in_named_children(studio, tmp_path, monkeypatch, yaw, cell):
+    from pip_premium.candidate import studies
+    from pip_premium.candidate.shapes import pair
+
+    monkeypatch.chdir(tmp_path)
+    Path("refs").mkdir()
+    studio.lib.titles["3024.dat"] = "Plate"
+    studio.lib.files["3024.dat"] = studio.lib.files["plate.dat"]
+    rotated = kit.rz(90)
+    # Raise the side stud so the lower edge is flush with the underside of the support.
+    data = studio.lib.files["side.dat"]
+    data.write_text(data.read_text().replace("10 0 0 0 -1 0", "10 -2 0 0 -1 0"))
+    parts = model(studio, ("side", 0, 0, 0), ("plate", 18, -2, 0, rotated))
+    recipe = studies._mount(studio, parts, 11)
+    assert recipe["mount"] == {"key": 11, "WDH": [2, 1, 3], "studXZ": [0, 0]}
+    Path("refs/recipes.json").write_text(json.dumps({"11": recipe}))
+    m = kit.Model()
+    child = m.child("local")
+    seat, = pair(child, 11, 3, 2, 4, yaw, colors=[4, 4])
+    assert seat == (3 + cell[0], 2 + cell[1], 3)
+    m.put(child)
+    assert len(m.groups["main.ldr"]) == 1
+    assert len(child.groups[child.name]) == 2
+    m.save()
+    pieces = expand(sections(Path("model.mpd").read_text()))
+    assert pieces[0].xyz.tolist() == [20 * seat[0] + 10, -40, 20 * seat[1] + 10]
+    assert pieces[1].rotation.ravel() == pytest.approx(kit.mul(kit.ry(yaw), rotated))
+    assert inspect(studio.profiles, pieces, dual=True).instructions
+    with pytest.raises(ValueError, match="missing"):
+        pair(child, 12, 0, 0, 0)
+    with pytest.raises(ValueError, match="quarter-turn"):
+        pair(child, 11, 0, 0, 0, 45)
+    with pytest.raises(ValueError, match="integer color"):
+        pair(child, 11, 0, 0, 0, colors=[16])
+
+
 def test_reference_size_is_unsliced_and_larger_motif_can_be_selected(studio):
     from pip_premium import engineering, recipes, research
 
@@ -733,3 +840,127 @@ def test_one_by_one_repairs_before_advancing_and_keeps_the_verified_steps(studio
     else:
         assert studio.published is studio.instructions is None
         assert not (tmp_path / "model.ldr").exists()
+
+
+def test_candidate_builds_rotated_nested_copies_and_replays_every_pose(studio, tmp_path):
+    from pip_premium.candidate import assembly
+    from pip_premium.geometry import poses
+
+    m = kit.Model()
+    m.add("plate", 4, 0, 0, 0)
+    body = m.child("Body")
+    body.add("plate", 4, 0, 0, 0)
+    tip = body.child("Tip")
+    tip.add("plate", 4, 0, 0, 0)
+    body.put(tip, h=1)
+    m.put(body, h=1)
+    m.put(body, h=3, a=90)
+    path = tmp_path / "nested.mpd"
+    m.save(path)
+    original = sections(path.read_text())
+    result = assembly.check_task(studio, [], original, "Tower")
+    source, guide = assembly.final(studio, [result])
+    assert len(expand(sections(guide))) == 5
+    assert poses(expand(sections(source))) == poses(expand(sections(guide))) == poses(expand(original))
+    assert guide.count("COPY 2 2") == 2
+    assert guide.count("ORIENTATION") == 2
+    assert "0 FILE body-" in guide and "0 FILE tip-" in guide
+    # Checking one definition is insufficient. A later instance can miss or overlap.
+    for h in (2, 4):
+        original["main.ldr"][-1].xyz[1] = -8 * h
+        with pytest.raises(ValueError):
+            assembly.check_task(studio, [], original, "Tower")
+    original["main.ldr"][-1].xyz[1] = -24
+    for key in ("main.ldr", "body.ldr"):
+        original[key][-1].rotation[1, 1] = -1
+    with pytest.raises(ValueError, match="reflection"):
+        assembly.check_task(studio, [], original, "Tower")
+
+
+def test_candidate_rejects_an_unsupported_heavy_module(studio):
+    from pip_premium.candidate import assembly
+
+    fixed = model(studio, ("plate", 0, 0, 0))
+    load = model(studio, *(("plate", 0, -8*i, 0) for i in range(1, 21)))
+    with pytest.raises(ValueError, match="two spaced"):
+        assembly._strength(studio, fixed, load)
+
+
+def test_candidate_validates_all_units_against_one_inventory(studio):
+    from pip_premium.candidate import assembly
+    from pip_premium import refinement
+    from src.utils.parts_inventory import PartsInventory
+
+    inventory = PartsInventory(name="one", parts=[dict(part_id="plate", color_id=4, quantity=1)])
+    refinement.prepare(studio, {}, inventory.catalog())
+    core = {"main.ldr": model(studio, ("plate", 0, 0, 0))}
+    extra = {"main.ldr": model(studio, ("plate", 0, -8, 0))}
+    first = assembly.check_task(studio, [], core, "Core")
+    with pytest.raises(ValueError, match="Combined model"):
+        assembly.check_task(studio, [first], extra, "Second")
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_candidate_visual_repair_preserves_verified_checkpoint(studio, tmp_path, monkeypatch, accepted):
+    from types import SimpleNamespace
+
+    from pip_premium import agent, systems
+    from pip_premium.candidate import pipeline
+    from pip_premium.candidate.ledger import Meter
+    from pip_premium.geometry import poses
+    from src.utils.parts_inventory import PartsInventory
+
+    inventory = PartsInventory(name="fixture", parts=[
+        {"part_id": key, "color_id": 4, "quantity": 2} for key in ("plate", "tile")
+    ])
+    study = {"vision": "two part stack", "scales": [[1, 1, 2], [2, 1, 2]],
+             "features": [{"feature": "stack", "set": "tower", "parts": "plate"}]}
+    plan = {"rules": "red", "modules": [
+        {"name": "body", "brief": "stack", "box": [0, 0, 1, 1, 0, 2], "checks": ["smooth top"]}
+    ]}
+    # These replace only the network and sandbox boundaries. Validate each
+    # physical proposal, render the review images and replay the actual guides.
+    monkeypatch.setattr(Meter, "count", lambda *_: 1000)
+    def guest(_studio, script, *, recipes_json=None):
+        assert recipes_json is None
+        m = kit.Model()
+        m.add("plate", 4, 0, 0, 0)
+        m.add("tile" if "new_top" in script else "plate", 4, 0, -8, 0)
+        return "\n".join(m.groups["main.ldr"])
+    monkeypatch.setattr(systems, "run_guest", guest)
+    def provider(self, *args, **kwargs):
+        answers = {"study": json.dumps(study), "plan": json.dumps(plan), "check_0": "PASS 1",
+                   "task_0_try_0": "def build(m): new_top()" if self.bucket=="repair" else "def build(m): start()"}
+        if self.stage in ("final", "recheck"):
+            approve = accepted and self.stage=="recheck"
+            block = SimpleNamespace(type="tool_use", name="assess", input={
+                "choice": "new" if approve else "neither", "complete": approve,
+                "feedback": "Task 0 needs a smooth top."})
+        else:
+            block = SimpleNamespace(type="text", text=answers[self.stage])
+        usage = SimpleNamespace(model_dump=lambda **kw: {"input_tokens":1000,"output_tokens":60})
+        return SimpleNamespace(content=[block], model=agent.MODEL, usage=usage,
+                               stop_reason="tool_use" if block.type=="tool_use" else "end_turn")
+    monkeypatch.setattr(Meter, "_invoke", provider)
+    pipeline.run(None,studio,"tower",tmp_path,inventory=inventory.catalog())
+    saved = expand(sections((tmp_path / "draft.mpd").read_text()))
+    assert bool(studio.published) == accepted
+    assert saved[-1].name == ("tile.dat" if accepted else "plate.dat")
+    assert (tmp_path/"model.ldr").exists() == accepted
+    if accepted:
+        assert poses(expand(sections(studio.instructions))) == poses(saved)
+
+
+def test_first_copy_is_the_base_when_there_are_no_loose_parts(studio, tmp_path):
+    from pip_premium.candidate import assembly
+    m = kit.Model()
+    child = m.child("stack")
+    child.add("plate", 4, 0, 0, 0)
+    m.put(child)
+    m.put(child, h=1, a=90)
+    path = tmp_path / "stack.mpd"
+    m.save(path)
+    task = assembly.check_task(studio, [], sections(path.read_text()), "stack")
+    _, guide = assembly.final(studio, [task])
+    assert guide.count("!BRICKBUILDER BASE") == 1
+    assert guide.count("COPY 1 2") == guide.count("COPY 2 2") == 1

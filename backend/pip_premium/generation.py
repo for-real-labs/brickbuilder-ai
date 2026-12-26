@@ -112,8 +112,8 @@ def _save_draft(root, studio):
     raise UnpublishedDraft(message)
 
 
-def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *,
-          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False):
+def prepare_studio(prompt, photos, inventory, max_parts, on_event):
+    """Share identical customer constraints and the trusted reference archive across workflows."""
     files = {}
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
@@ -128,6 +128,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     studio = Studio(_library(), files, {}, SetShelf(on_event), validate_parts=validate)
     # Fail before a paid call if this host cannot isolate scripts.
     studio.ws.run("from kit import Model")
+    return studio, brief, catalog
+
+
+def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *,
+          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False):
+    studio, brief, catalog = prepare_studio(prompt, photos, inventory, max_parts, on_event)
     with Anthropic(api_key=key, max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
         if one_by_one:
             from . import subassemblies

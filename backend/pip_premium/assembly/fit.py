@@ -25,20 +25,22 @@ def _matches(plug, socket):
         yield direction
 
 
-def contacts(parts, profiles, stud_sites=None):
+def contacts(parts, profiles, stud_sites=None, *, joint_kinds=None):
     by_kind = defaultdict(list)
     for i, p in enumerate(parts):
         for port in profiles.get(p.name).ports:
             by_kind[port.kind].append((i, p.xyz + p.rotation @ port.point, p.rotation @ port.axis))
     links = [{} for _ in parts]
 
-    def join(i, j, directions):
+    def join(i, j, directions, kind):
         if i == j:
             return
         # Simultaneous contacts must all release with the same translation.
         choices = {key(v) for v in directions}
         if j in links[i]:
             choices = {v for v in choices if any(np.dot(v, w) > 0.9999 for w in links[j][i])}
+        if joint_kinds is not None:
+            joint_kinds.setdefault((min(i, j), max(i, j)), set()).add(kind)
         links[j][i] = choices
         links[i][j] = {tuple(-x for x in v) for v in choices}
 
@@ -55,7 +57,7 @@ def contacts(parts, profiles, stud_sites=None):
                 for direction in _matches((pos, axis), (center, normal if male == "stud" else -normal)):
                     if stud_sites is not None and male == "stud":
                         stud_sites.setdefault((min(i, j), max(i, j)), set()).add(key(pos))
-                    join(i, j, [direction])
+                    join(i, j, [direction], male)
     for kind in ("bore", "clip"):
         seats = by_kind[kind]
         if not seats:
@@ -77,7 +79,7 @@ def contacts(parts, profiles, stud_sites=None):
                     clearance = 4
                 if (abs(normal @ axis) > 0.9999 and clearance - TOL <= depth <= length - clearance + TOL
                         and np.linalg.norm(center - pos - depth * axis) < TOL):
-                    join(i, j, [axis, -axis])
+                    join(i, j, [axis, -axis], "bar-" + kind)
     wheels = getattr(profiles, "wheels", None)
     if wheels:
         indices = [i for i, p in enumerate(parts) if p.name in wheels.names]
@@ -91,28 +93,20 @@ def contacts(parts, profiles, stud_sites=None):
                     match = wheels.match(parts[i], parts[j])
                     if match:
                         d = match.outward
-                        join(i, j, [d, -d] if match.reversible else [d])
+                        join(i, j, [d, -d] if match.reversible else [d], match.kind)
     return links
 
 
-class Bodies:
-    """Sampled volumes with cached relative-pose tests for repeated details."""
+class PairTests:
+    """Pure local-frame tests shared across proposals using the same measured library and pitch."""
 
-    def __init__(self, parts, profiles, *, fine=False):
-        self.parts = parts
+    def __init__(self, profiles, fine):
         self.profiles = profiles
         self.pitch = 1 if fine else PITCH
         self.contact = .58 if fine else CONTACT
         self.samples = profiles.fine_samples if fine else lambda name: profiles.get(name).samples
-        self._test = lru_cache(maxsize=30000)(self._intersects)
+        self.test = lru_cache(maxsize=30000)(self._intersects)
         self._tree = lru_cache(maxsize=96)(self._index)
-        centers, radii = [], []
-        for p in parts:
-            lo, hi = profiles.library.bounds(p.name)
-            centers.append(p.xyz + p.rotation @ ((lo + hi) / 2))
-            radii.append(abs(p.rotation) @ ((hi - lo) / 2))
-        self.center = np.array(centers)
-        self.half = np.array(radii)
 
     def _index(self, name):
         return cKDTree(self.samples(name))
@@ -144,6 +138,30 @@ class Bodies:
                 and np.allclose(a[0, :2] % self.pitch, b[0, :2] % self.pitch, atol=1e-4)):
             return _lattice_hit(a, b, self.pitch)
         return _skew_hit(a, b, self.contact)
+
+
+class Bodies:
+    """Sampled volumes with cached relative-pose tests for repeated details."""
+
+    def __init__(self, parts, profiles, *, fine=False):
+        self.parts = parts
+        self.profiles = profiles
+        shared = getattr(profiles, "pair_tests", None)
+        if shared is None:
+            tests = PairTests(profiles, fine)
+        else:
+            if fine not in shared:
+                shared[fine] = PairTests(profiles, fine)
+            tests = shared[fine]
+        self.pitch = tests.pitch
+        self._test = tests.test
+        centers, radii = [], []
+        for p in parts:
+            lo, hi = profiles.library.bounds(p.name)
+            centers.append(p.xyz + p.rotation @ ((lo + hi) / 2))
+            radii.append(abs(p.rotation) @ ((hi - lo) / 2))
+        self.center = np.array(centers)
+        self.half = np.array(radii)
 
     def hit(self, i, j, pull=None):
         a, b = self.parts[i], self.parts[j]

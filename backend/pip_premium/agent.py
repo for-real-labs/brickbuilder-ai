@@ -141,17 +141,20 @@ class Session:
         if request["model"] != MODEL or not 0 < maximum <= allowance(self.remaining, count):
             raise ValueError("Invalid model or allowance for this session")
         self.event(request_max_tokens=maximum, context=count, effort=effort)
-        with self.client.messages.stream(
-            **request, max_tokens=maximum, output_config={"effort": effort},
-            service_tier="standard_only", **options,
-        ) as stream:
-            reply = stream.get_final_message()
+        reply = self._invoke(request, maximum, effort, **options)
         usage = reply.usage.model_dump(exclude_none=True)
         self.spent += price(usage)
         self.event(usage={k: usage.get(k, 0) for k in RATES}, reason=reply.stop_reason)
         if reply.model != MODEL or self.remaining < 0:
             raise RuntimeError("Unexpected model or cost, stopping")
         return reply
+
+    def _invoke(self, request, maximum, effort, **options):
+        with self.client.messages.stream(
+            **request, max_tokens=maximum, output_config={"effort": effort},
+            service_tier="standard_only", **options,
+        ) as stream:
+            return stream.get_final_message()
 
     def finish(self, studio):
         if studio.published:

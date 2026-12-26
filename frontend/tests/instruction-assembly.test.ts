@@ -69,3 +69,27 @@ it('hides the parent build on the bench and restores it when attaching or steppi
   expect(visible()).toEqual([2]);
   appearance.dispose();
 });
+
+it('keeps copy counts, orientation and independent mounting positions in one instruction sequence', () => {
+  const m = parse(['0 FILE main.ldr',part('base.dat'), '0 STEP',
+    part('wheel-1.ldr', 20), '0 STEP', part('wheel-2.ldr', -20), '0 STEP',
+    '0 FILE wheel-1.ldr','0 !BRICKBUILDER COPY 1 2',part('hub.dat', 0, 4),'0 STEP',
+    '0 FILE wheel-2.ldr','0 !BRICKBUILDER COPY 2 2','0 !BRICKBUILDER ORIENTATION -1 0 0 0 1 0 0 0 -1',
+    '1 4 0 0 0 -1 0 0 0 1 0 0 0 -1 hub.dat','0 STEP']);
+  expect(m.parts.map(p => p.x)).toEqual([0,20,-20]);
+  expect(m.steps.flatMap(s => s.parts)).toEqual(m.parts);
+  expect(assemblyInstruction(m.steps[1].view!)).toContain('1 of 2 · 1 pc each');
+  expect(assemblyInstruction(m.steps[4].view!)).toContain('2 of 2');
+  expect(assemblyInstruction(m.steps[4].view!)).toContain('180°');
+  expect(m.steps[4].view?.attachedScope).toMatchObject({start: 2, end: 3});
+});
+
+it('starts a stack of identical copies without asking for a mount on empty space', () => {
+  const model = parse(['0 FILE base.ldr',part('stack-1.ldr'), '0 !BRICKBUILDER BASE','0 STEP',
+    part('stack-2.ldr'), '0 STEP', '0 FILE stack-1.ldr','0 !BRICKBUILDER COPY 1 2',
+    part('brick.dat'), '0 STEP','0 FILE stack-2.ldr','0 !BRICKBUILDER COPY 2 2',
+    part('brick.dat',20), '0 STEP']);
+  expect(assemblyInstruction(model.steps[1].view!)).toContain('Start with stack · 1 of 2');
+  expect(assemblyInstruction(model.steps[3].view!)).toContain('Attach stack · 2 of 2');
+  expect(model.steps.flatMap(step => step.parts)).toEqual(model.parts);
+});
