@@ -48,6 +48,7 @@ class Solid:
         self.slim_spokes = False
         self.slim_rods = False
         self.lined_arch = False
+        self.graduated_links = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -717,7 +718,7 @@ class Solid:
                 if not 1 <= len(angles) <= 6:
                     raise ValueError("Use one to six links.")
                 wall = wall_seat(self, x, z, h, a, angles[0], colors[0])
-                args = (tuple(angles), *colors, wall)
+                args = (tuple(angles), *colors, wall, self.graduated_links)
                 make = links
                 w, d, height = 3, 1, 0 if wall else 2
             elif kind == "bearing":

@@ -1250,6 +1250,13 @@ def finish_variants(code, issue):
         yield "slim spokes", open_disc
     if (
         "f.links(" in code
+        and ("tapered links" in code or re.search(r"\btaper\s*=", code))
+        and re.search(r"\b(?:trunks?|segments?|hinges?|curl|links?|joints?|shingles?|taper)\b", issue.lower())
+        and (transition := _variant(code, "graduated_links", True))
+    ):
+        yield "graduated links", transition
+    if (
+        "f.links(" in code
         and "links" in _repair_methods(issue)
         and (covered := _variant(code, "profile", "tapered links"))
     ):

@@ -697,3 +697,30 @@ def test_ribbed_profile_treats_only_relevant_repairs_and_preserves_explicit_desi
     assert "f.ribbed = 'banded'" in proposal["ribs"]
     assert "ribs" not in dict(sculpt.finish_variants(code, "Expand the opening"))
     assert "ribs" not in dict(sculpt.finish_variants(proposal["ribs"], "Taper the segmented structure"))
+
+
+def test_measured_variation_can_keep_an_independent_visual_edit(monkeypatch):
+    def chain(color, width):
+        code = (
+            "def design(f):\n"
+            f"    f.box(0,0,0,{width},8,5,72)\n"
+            "    f.links(0,0,5,0,[0,45,90,90,45],72,297,taper=70)"
+        )
+        parts = [placement(f"1 {color} 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat")]
+        return SimpleNamespace(code=code, parts=parts)
+
+    original, larger, smooth = chain(1, 3), chain(2, 4), chain(3, 4)
+    history = build._ReviewHistory()
+    history.remember([original])
+
+    def propose(s, tasks, plan, code, **kwargs):
+        assert kwargs["compare"] is larger and kwargs["locked"]
+        assert "f.graduated_links = True" in code and "0,0,0,4,8" in code
+        return [smooth]
+
+    monkeypatch.setattr(build, "proposals", propose)
+    session = SimpleNamespace(event=lambda **_: None)
+    choices = history.alternatives(
+        session, None, [], None, original, [larger], set(), "Close gaps in the tapered links", locked=True
+    )
+    assert choices == [original, larger, smooth]

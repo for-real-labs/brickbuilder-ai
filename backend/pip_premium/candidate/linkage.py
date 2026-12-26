@@ -164,7 +164,28 @@ def _cover(add, index, color, accent):
         add(15068, color, 0, -2, -30)
 
 
-def links(body, angles, color, accent, pin, taper=None, wall=False):
+def _transition(add, color, accent, index, angles):
+    """Reduce the depth of a tapered arm over two extra links."""
+    if index == 2:
+        add(3022, accent, 0, -10, -30)
+        if angles[2] == angles[3]:
+            # The long bows extend across the third pin. A bend here
+            # needs the shorter two-stud cover inside its own leaf.
+            add("3023b", color, 0, -18, -20)
+            for dx in (-10, 10):
+                add(50950, color, dx, -34, -40)
+        else:
+            add(3022, color, 0, -18, -30)
+            add(15068, color, 0, -18, -30)
+    else:
+        add(3021, accent, 0, -10, -30)
+        for dx in (-20, 20):
+            add(54200, color, dx, -10, -20, 90 if dx < 0 else 270)
+            add(98138, accent, dx, -18, -40)
+        add("2412b", color, 0, -18, -30, 90)
+
+
+def links(body, angles, color, accent, pin, taper=None, wall=False, graduated=False):
     """Alternating 3- and 2-stud leaves on separate 3L cross pins.
 
     The inner pair of clips holds the pin at ±10 LDU and the outer pair
@@ -218,7 +239,10 @@ def links(body, angles, color, accent, pin, taper=None, wall=False):
                 add("2412b", accent, 0, -10, -20)
                 add("3069b", color, 0, -10, -40)
         if taper is not None:
-            _cover(add, i, taper, accent)
+            if graduated and len(angles) >= 5 and i in (2, 3):
+                _transition(add, taper, accent, i, angles)
+            else:
+                _cover(add, i, taper, accent)
         pivot = [p + v for p, v in zip(pivot, apply(frame, (0, 0, -60)))]
 
 

@@ -6082,3 +6082,25 @@ def test_two_step_braces_need_separate_columns():
         brace_edges(cells.copy(), set(), None, [(2, [(a, p), (b, q)])])
     result = brace_edges(cells.copy(), set(), None, [(2, [(a, p), (b, q), (c, r)])])
     assert result == {a: p, p: a, c: r, r: c}
+
+
+@pytest.mark.parametrize("angles,long_bows", [([45, 90, 90, 90, 45, 0], 5), ([45, 90, 90, 45, 0], 3)])
+def test_graduated_link_covers_match_the_turn_and_preserve_every_pin(real_studio, angles, long_bows):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(-3,-2,0,9,7,2,72)
+    f.box(0,0,2,3,3,41,72)
+    f.links(0,0,43,0,{angles},72,297,taper=70)
+"""
+    assert "graduated links" not in dict(sculpt.finish_variants(code, "Smooth the base"))
+    variant = dict(sculpt.finish_variants(code, "Hide the hinge between segments"))["graduated links"]
+    assert "graduated links" not in dict(sculpt.finish_variants(variant, "Hide the hinge"))
+    before, after = (build.proposals(real_studio, [], layout, program)[0] for program in (code, variant))
+    pins = poses([p for p in after.parts if p.name == "87994.dat"])
+    assert len(pins) == len(angles)
+    assert pins == poses([p for p in before.parts if p.name == "87994.dat"])
+    assert sum(p.name == "50950.dat" for p in after.parts) == long_bows
+    source, guide = assembly.final(real_studio, [after])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")

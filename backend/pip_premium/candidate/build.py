@@ -713,7 +713,10 @@ class _ReviewHistory:
             if (key := self.key(choice)) not in offered:
                 novel.append(choice)
                 offered.add(key)
-        for name, variant in sculpt.finish_variants(incumbent.code, issue):
+        # A local variation can retain the artist's other repairs on the
+        # same ballot. Pure repacking still starts from the known incumbent.
+        target = novel[0] if novel and novel[0].code != incumbent.code else incumbent
+        for name, variant in sculpt.finish_variants(target.code, issue):
             if len(novel) >= 2:
                 break
             if name in self.compared:
@@ -727,7 +730,7 @@ class _ReviewHistory:
                     variant,
                     aliases=aliases,
                     organize=False,
-                    compare=incumbent,
+                    compare=target,
                     locked=locked,
                 )
             except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
