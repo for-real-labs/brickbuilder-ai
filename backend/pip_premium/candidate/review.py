@@ -94,7 +94,7 @@ def _vote(reply, count):
     return None
 
 
-def select(session, studio, ref, module, previous, proposals, remaining):
+def select(session, studio, ref, module, previous, proposals, remaining, *, concept=False):
     rows = []
     fixed = [p for task in previous for p in task.parts]
     whole = getattr(session, "sculpt", False)
@@ -108,7 +108,10 @@ def select(session, studio, ref, module, previous, proposals, remaining):
             row.append((f"{i} - detail", unit.parts, 35, 24))
         rows.append(row)
     image = sheet(studio, rows, 380 if whole else 320)
-    session.allocate("section_review", f"check_{len(previous)}", Decimal("0.018") * remaining)
+    if concept:
+        session.allocate("section_review", "concept", "0.075")
+    else:
+        session.allocate("section_review", f"check_{len(previous)}", Decimal("0.018") * remaining)
     directive = (
         """
 All rows show entire finished models. Inspect the actual pictures against the USER'S request.
@@ -121,6 +124,12 @@ distinguish missing pieces from details hidden in these views."""
 Judge only this task's visual targets. Future tasks and their finishes are absent by design.
 Call select_row once. Choose the strongest satisfactory row, or reject and give a concise fix."""
     )
+    if concept:
+        directive = """
+Choose the more promising complete design for further refinement using select_row once.
+Neither is being approved for publication. Weight proportions, subject fidelity, silhouette,
+quality of flowing curves, and intelligent part use over surface detail. Ignore row order.
+Give one concrete high-impact shape correction in feedback, or identify the best feature to preserve."""
     inventory = []
     if whole:
         for i, task in enumerate(proposals, 1):
@@ -150,6 +159,9 @@ Call select_row once. Choose the strongest satisfactory row, or reject and give 
         query["system"] += "\nUse only the select_row tool. Keep feedback under 35 words."
     index, approved, feedback = vote
     selected = proposals[index]
+    if concept:
+        session.event(options=len(rows), concept_row=index + 1, direction=feedback[:400])
+        return selected, feedback[:400]
     session.event(options=len(rows), selected=selected.option, row=index + 1, section_pass=approved)
     if not approved:
         raise Revision(

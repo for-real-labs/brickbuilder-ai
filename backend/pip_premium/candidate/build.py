@@ -397,11 +397,43 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
         raise
 
 
-def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
+def _explore(session, studio, ref, content, guidance, plan, base, aliases):
+    """Compare a second independent silhouette before spending on surface details."""
+    session.allocate("build", "alternative", "0.27")
+    query = request(
+        sculpt.PROMPT + guidance + "\n" + sculpt.ALTERNATIVE,
+        [*sculpt.edit_context(content[0]), review.proof(studio, base)],
+    )
+    try:
+        reply = send(session, query, 6700, Decimal(0), "high")
+        if reply.stop_reason != "end_turn":
+            session.event(alternative_skipped=reply.stop_reason)
+            return base, ""
+        code = response_text(reply)
+        if not code.startswith("def design("):
+            raise ValueError("Expected a complete alternate design.")
+        alternate = proposals(studio, [], plan, code, aliases=aliases, organize=False)[0]
+        if poses(base.parts) == poses(alternate.parts):
+            return base, ""
+        return review.select(session, studio, ref, plan.modules[0], [], [base, alternate], 0, concept=True)
+    except StopBuild as exc:
+        if str(exc) not in ("budget_build", "budget_section_review", "section_review_incomplete"):
+            raise
+        session.event(alternative_skipped=str(exc))
+    except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        session.event(alternative_skipped=_problem(exc)[:300])
+    return base, ""
+
+
+def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases):
     """A separate design pass with its own view of the built structure."""
-    pool = [base]
+    winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases)
+    pool = [base] if winner is base else [base, winner]
+    if winner is not base:
+        # The original blueprint describes the earlier silhouette only.
+        content = (sculpt.edit_context(content[0]), [])
     passes = [
-        ("surfaces", sculpt.SURFACES),
+        ("surfaces", sculpt.SURFACES + ("\nDesign review: " + focus if focus else "")),
         ("contour", sculpt.CONTOUR),
         ("finish", sculpt.FINISH),
         ("pattern", sculpt.PATTERN),
@@ -433,7 +465,7 @@ def _finish(session, studio, content, guidance, tasks, plan, base, aliases):
             session.event(detail_failed=_problem(exc)[:400])
     # Keep the initial, intermediate and most detailed versions for one review.
     if len(pool) > 3:
-        return [pool[len(pool) // 2], pool[-1]]
+        return [winner if winner is not base else pool[len(pool) // 2], pool[-1]]
     return pool[1:]
 
 
@@ -468,7 +500,9 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                     raise ValueError("The edit changed no visible geometry. " + feedback[:700])
             if finish:
                 finish = False
-                choices.extend(_finish(session, studio, content, guidance, tasks, plan, choices[0], aliases))
+                choices.extend(
+                    _finish(session, studio, ref, content, guidance, tasks, plan, choices[0], aliases)
+                )
                 choices = choices[:3]
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
             if whole:

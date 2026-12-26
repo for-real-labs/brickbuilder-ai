@@ -1837,3 +1837,86 @@ def test_diagonal_mount_rejects_incompatible_span_and_trapped_tip(real_studio):
     )
     with pytest.raises(ValueError, match="plastic conflicts"):
         build.proposals(real_studio, [], layout, code)
+
+
+@pytest.mark.parametrize("mode", ["alternate", "truncated", "bad_shape", "short_budget", "unsettled"])
+def test_fresh_silhouette_cannot_displace_checked_work_without_a_valid_selection(tmp_path, monkeypatch, mode):
+    from pip_premium.candidate import review
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    content = (
+        [text("user limit 80"), text("old outline\nCore colors by ID: 1 blue")],
+        [text("old examples")],
+    )
+    live = SimpleNamespace(parts=[placement("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
+    alt = SimpleNamespace(parts=[placement("1 1 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
+    layout = SimpleNamespace(modules=[SimpleNamespace(name="shape")])
+    monkeypatch.setattr(review, "proof", lambda *args: {"type": "image", "source": "draft"})
+    events = []
+
+    def generate(meter, query, *args):
+        assert meter.bucket == "build" and meter.hold == Decimal("0.27")
+        blocks = query["messages"][0]["content"]
+        assert blocks == [
+            text("user limit 80"),
+            text("Core colors by ID: 1 blue"),
+            {"type": "image", "source": "draft"},
+        ]
+        if mode == "short_budget":
+            raise StopBuild("budget_build")
+        if mode == "unsettled":
+            raise StopBuild("unsettled_request")
+        return SimpleNamespace(
+            stop_reason="max_tokens" if mode == "truncated" else "end_turn",
+            content=[SimpleNamespace(type="text", text="def design(f):\n    pass")],
+        )
+
+    def construct(*args, **kwargs):
+        events.append("fit")
+        assert not kwargs["organize"]
+        if mode == "bad_shape":
+            raise ValueError("collision")
+        return [alt]
+
+    def compare(*args, concept=False):
+        assert concept and args[-2] == [live, alt]
+        events.append("compare")
+        return alt, "Raise the bow"
+
+    monkeypatch.setattr(build, "send", generate)
+    monkeypatch.setattr(build, "proposals", construct)
+    monkeypatch.setattr(review, "select", compare)
+    args = (session, None, None, content, "", layout, live, set())
+    if mode == "unsettled":
+        with pytest.raises(StopBuild, match="unsettled_request"):
+            build._explore(*args)
+        return
+    winner, feedback = build._explore(*args)
+    if mode == "alternate":
+        assert winner is alt and feedback == "Raise the bow" and events == ["fit", "compare"]
+    else:
+        assert winner is live and not feedback and "compare" not in events
+
+
+def test_concept_preference_reserves_required_reviews_and_is_not_approval(tmp_path, monkeypatch):
+    from pip_premium.candidate import review
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    history = []
+    session.event = lambda **data: history.append(data)
+    ref = SimpleNamespace(content=[text("subject")], vision="profile", focus=lambda module: [])
+    choices = [SimpleNamespace(parts=[], option=i) for i in range(2)]
+    monkeypatch.setattr(review, "sheet", lambda *a: None)
+    monkeypatch.setattr(review, "encode_image", lambda *_: {"type": "image"})
+    vote = SimpleNamespace(
+        type="tool_use",
+        name="select_row",
+        input={"approved": True, "row": 2, "feedback": "Keep larger windows"},
+    )
+    monkeypatch.setattr(review, "send", lambda *a: SimpleNamespace(stop_reason="tool_use", content=[vote]))
+    selected, hint = review.select(session, None, ref, None, [], choices, 0, concept=True)
+    assert selected is choices[1] and hint == "Keep larger windows"
+    assert session.hold == Decimal("0.075") and session.bucket == "section_review"
+    assert history[0]["concept_row"] == 2 and "section_pass" not in history[0]
