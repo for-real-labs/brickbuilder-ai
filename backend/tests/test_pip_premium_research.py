@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+
 from pip_premium import omr, research, subject
 
 MPD = """0 FILE wing.ldr
@@ -215,3 +216,41 @@ def test_technical_search_ranks_local_construction_and_diversifies_set_families(
     assert any(key == "d" for _, key, _ in ranked)
     # The original broad search still has access to the complete designs.
     assert any(section == "top.ldr" for _, _, section in research.select(shelf, [feature], per_feature=5))
+
+
+def test_technical_search_uses_sibling_hardware_for_unfamiliar_compounds():
+    shelf = SimpleNamespace(
+        descriptions={"road": "road building", "house": "fire station", "castle": "medieval fortress"},
+        assemblies={
+            "road#drum.ldr": "Front roller assembly built with an axle and two bushes",
+            "house#door.ldr": "Roller door assembly with an axle and bushes",
+            "castle#gate.ldr": "Gate with tiles, clips and a hinge",
+        },
+    )
+    feed = {"set": "tape machine", "feature": "magnetic tape roller", "parts": "clip plate"}
+    drive = {"set": "tape drive", "feature": "drive shaft", "parts": "axle bush"}
+    # An adjacent mechanism identifies the hardware. The door has similar
+    # parts but uses the requested noun as a modifier.
+    found = list(research.select(shelf, iter([feed, drive]), per_feature=5, require_technique=True))
+    assert [key for feature, key, _ in found if feature == feed] == ["road"]
+    assert not list(research.select(shelf, [feed], require_technique=True))
+    unknown = {"set": "tape machine", "feature": "magnetic gate", "parts": "hinge tile"}
+    assert not list(research.select(shelf, [unknown], require_technique=True))
+    assert list(research.select(shelf, [unknown])) == [(unknown, "castle", "gate.ldr")]
+
+
+def test_technical_search_rewards_adjacent_terms_and_keeps_related_partial_matches():
+    shelf = SimpleNamespace(
+        descriptions={"a": "fishing boat", "b": "fishing boat", "c": "fishing boat"},
+        assemblies={
+            "a#arm.ldr": "Arm support with a hinge",
+            "b#arm.ldr": "Support arm with a hinge",
+            "c#cabin.ldr": "Cabin built from panels",
+        },
+    )
+    arm = {"set": "fishing boat", "feature": "support arm", "parts": "hinge"}
+    cabin = {"set": "fishing boat", "feature": "tinted cabin", "parts": "glass"}
+    assert list(research.select(shelf, [arm, cabin], require_technique=True)) == [
+        (arm, "b", "arm.ldr"),
+        (cabin, "c", "cabin.ldr"),
+    ]

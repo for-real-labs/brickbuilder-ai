@@ -40,6 +40,25 @@ def _local_pairs(text):
     return set(pairwise(words))
 
 
+def _technique_terms(text):
+    # Keep the ordinary index intact, adding matches for e.g. bushes and arches.
+    normalized = re.sub(r"([cs]h|ss)es\b", r"\1", text.lower())
+    return _words(normalized) | concepts(text)
+
+
+def _component(text):
+    # In "roller assembly with ..." roller names the component.
+    # In "roller door assembly" it only modifies the door.
+    start = re.split(
+        r"[,.:;()]|\b(?:with|including|featuring|using|built|mounted|assembled|"
+        r"containing|assembly|subassembly|made|of|on)\b",
+        text.lower(),
+        maxsplit=1,
+    )[0]
+    words = re.findall(r"[a-z]+", start)
+    return words[-1].removesuffix("s") if words else ""
+
+
 def _heading(description):
     """Focus on the object being described before lists of incidental components."""
     heading = re.split(
@@ -65,12 +84,13 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
         terms = _words(description) | name
         if require_technique:
             name |= concepts(section)
-            terms |= name | concepts(description)
+            terms |= name | _technique_terms(description)
         heading = (
             _heading(description) if require_technique and description != shelf.descriptions[key] else set()
         )
         pairs = _local_pairs(description) | _local_pairs(section) if require_technique else set()
-        rows.append((key, section, terms, name, heading, pairs))
+        component = _component(description) if heading else ""
+        rows.append((key, section, terms, name, heading, pairs, component))
         frequency.update(terms | titles[key])
     weights = {word: log(1 + len(rows) / count) for word, count in frequency.items()}
     cutoff = min(6, 1.4 * log(1 + len(rows)))
@@ -78,6 +98,12 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
     def score(query, terms):
         return sum(weights[word] for word in sorted(query & terms))
 
+    vocabulary = set()
+    if require_technique:
+        features = list(features)
+        for request in features:
+            vocabulary |= _technique_terms(request["parts"])
+        vocabulary -= {"plate", "brick", "stud", "tile", "technic"}
     used = set()
     for feature in features:
         subject = _words(feature["set"]) | concepts(feature["set"])
@@ -87,15 +113,24 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
         if specific:
             target = specific
         shapes = _words(feature["parts"]) | concepts(feature["parts"])
+        head = _component(feature["feature"]) if require_technique else ""
+        rare = set()
+        query_pairs = set()
+        if require_technique and len(target) > 1:
+            rare = {w for w in target if frequency[w] <= 1}
+            query_pairs = {
+                (a, b) for a, b in _local_pairs(feature["feature"]) if a in target and b in target
+            }
         ranked = []
         phrases = (
             {(a, b) for a in subject - target for b in (target & shapes or target)}
             if require_technique
             else set()
         )
-        for key, section, terms, name, heading, pairs in rows:
+        for key, section, terms, name, heading, pairs, component in rows:
             if (key, section) in used:
                 continue
+            analogous = False
             if require_technique:
                 # Incidental vocabulary inherited from the set name is not evidence.
                 evidence = (terms - titles[key]) | name
@@ -103,6 +138,14 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
                     continue
                 if "minifig" in terms and "minifig" not in target:
                     continue
+                local = target & (evidence | heading)
+                if rare - local and len(local) < 2 and not local & shapes:
+                    # Sparse phrases need independent support. A component
+                    # from another subject can still teach a relevant joint.
+                    related = local and (subject - target) & (titles[key] | name | heading)
+                    analogous = head == component and head in local and len(vocabulary & terms) >= 2
+                    if not (related or analogous):
+                        continue
             context = titles[key] | terms
             if not (subject & context or target & terms):
                 continue
@@ -114,8 +157,10 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
             # a boxer engine inside a set titled only with its make and year).
             named = target & name
             technique = (target & terms) and (shapes & terms)
+            if analogous:
+                relevance += cutoff
             if relevance >= cutoff and (
-                subject & context or named or technique or target and target <= terms
+                subject & context or named or analogous or technique or target and target <= terms
             ):
                 if subject & titles[key]:
                     relevance += cutoff
@@ -127,6 +172,8 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
                     focus = heading | name
                     relevance += 2 * score(target, evidence) + 2 * score(shapes, evidence)
                     relevance += 3 * score(target, focus) + 2 * score(target & shapes, focus)
+                    if query_pairs & pairs:
+                        relevance += 3 * cutoff
                     if focus & target:
                         if phrases & pairs:
                             relevance += 6 * cutoff
