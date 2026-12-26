@@ -3586,3 +3586,24 @@ def test_short_redraw_uses_first_attempt_usage_even_after_restart(tmp_path, stat
         layout = SimpleNamespace(modules=[None])
         base = SimpleNamespace(code="def design(f): pass")
         assert build._explore(restored, None, None, [], "", layout, base, set()) == (base, "")
+
+
+def test_upright_curves_keep_four_turns_inside_the_original_envelope(real_studio):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.round_walls = True
+    f.box(0,0,0,6,6,2,15)
+    f.oval(0,0,2,6,6,8,15)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "85080.dat" for p in task.parts) == 8
+    assert sum(p.name == "79491.dat" for p in task.parts) == 4
+    assert sum(p.name == "27925.dat" for p in task.parts) == 4
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    for p in task.parts:
+        vertices = real_studio.lib.mesh(p.name)[0].reshape(-1, 3) @ p.rotation.T + p.xyz
+        assert vertices[:, (0, 2)].min() >= -0.01
+        assert vertices[:, (0, 2)].max() <= 120.01

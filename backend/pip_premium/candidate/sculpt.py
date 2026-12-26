@@ -130,6 +130,11 @@ def context(ref, refs, layout):
         "interior preserved for ribs. Keep the profile gradual."
     )
     available = refs.stock
+    if available.get("85080") and available.get("79491"):
+        lines.append(
+            "f.round_walls=True fits smooth upright quarter curves to stair-stepped outlines at least "
+            "four plates high. Keep sharp corners and explicit cuts. Allow two clear supporting studs."
+        )
     rails, rolling, glass = _specialties(ref, refs, layout)
     wheels = []
     if re.search(
@@ -982,6 +987,11 @@ def finish_variants(code, issue):
         yield "inlay", panel
     if "f.oval(" in code and "ring" in _repair_methods(issue) and (turned := rounded(code)):
         yield "rim", turned
+    if re.search(
+        r"\b(?:blocky|boxy|angular|stepped|stair\w*|round\w*|curv\w*|wall\w*|contours?)\b",
+        issue.lower(),
+    ) and (walls := _variant(code, "round_walls", True)):
+        yield "walls", walls
 
 
 def profiles(code, *, open_glazing=False):

@@ -406,3 +406,74 @@ def test_repair_band_retains_the_measured_plate_palette():
     )
     compact = sculpt.repair_context([text(labels)], "f.band(0,0,0,0,[1]*4)", "Missing plate")
     assert compact[-1]["text"].splitlines() == ["f.plaque() matching base colors 4x1 [15]", "f.band() grille"]
+
+
+@pytest.fixture
+def upright(blank, tmp_path):
+    blank.cells.clear()
+    blank.oval(-3, 2, 0, 6, 6, 6, 15)
+    (tmp_path / "refs/stock.json").write_text(
+        json.dumps({"85080": [15, 4], "79491": [15], "27925": [15]})
+    )
+    return blank
+
+
+def test_upright_curves_follow_only_rasterized_steps_and_keep_color_bands(upright):
+    for cell in list(upright.cells):
+        if 2 <= cell[2] < 5:
+            upright.cells[cell] = 4
+    corners.round_walls(upright)
+    assert len(upright.placed) == 12
+    for x, z, yaw in ((-3, 2, 90), (-3, 6, 180), (1, 2, 0), (1, 6, 270)):
+        assert (79491, x, z, 1, 15, (yaw - 90) % 360) in upright.placed
+        assert (85080, x, z, 2, 4, yaw) in upright.placed
+        assert (27925, x, z, 5, 15, yaw) in upright.placed
+    assert all(upright.cells[x, z, 0] == 15 for x, z in ((-2, 2), (-3, 3)))
+
+
+@pytest.mark.parametrize("obstacle", ["square", "cut", "flat", "seat", "color", "overhang"])
+def test_upright_curves_keep_requested_geometry(upright, obstacle):
+    if obstacle == "square":
+        upright.box(-3, 2, 0, 1, 1, 6, 15)
+    elif obstacle == "cut":
+        upright.box(-3, 2, 0, 1, 1, 6, None)
+    elif obstacle == "flat":
+        upright.flat.add((-2, 3))
+    elif obstacle == "seat":
+        upright.covered.add((-3, 3, 3))
+    elif obstacle == "color":
+        upright.box(-2, 3, 3, 1, 1, 1, 0)
+    else:
+        upright.box(-3, 3, 0, 1, 1, 2, None)
+    before = dict(upright.cells)
+    corners.round_walls(upright)
+    assert not any((x, z) == (-3, 2) for _, x, z, *_ in upright.placed)
+    assert all(upright.cells.get(k) == v for k, v in before.items() if k[0] < -1 and k[1] < 4)
+
+
+def test_upright_curves_require_complete_stock_before_removing_material(upright, tmp_path):
+    (tmp_path / "refs/inventory.csv").write_text(
+        "id,color,count\n79491,15,4\n85080,15,2\n27925,15,4\n"
+    )
+    upright.m.groups["main"].append("1 15 10 8 30 1 0 0 0 1 0 0 0 1 85080.dat")
+    corners.round_walls(upright)
+    assert len(upright.placed) == 3
+    assert sum(pid == 85080 for pid, *_ in upright.placed) == 1
+    assert len(upright.protected) == 20
+
+
+def test_upright_curves_leave_both_ties_for_the_second_bond(upright):
+    upright.phase = 5
+    corners.round_walls(upright)
+    assert len(upright.placed) == 8
+    assert all(h in (1, 2) for _, _, _, h, *_ in upright.placed)
+    assert upright.cells[-2, 2, 0] == upright.cells[-2, 2, 5] == 15
+
+
+def test_vertical_finish_never_changes_the_original_or_forces_a_second_edit():
+    code = "def design(f):\n    f.oval(0,0,0,6,6,8,15)"
+    [(name, variant)] = sculpt.finish_variants(code, "The outline has stair steps")
+    assert name == "walls"
+    assert "f.round_walls = True" in variant and "round_walls" not in code
+    assert not list(sculpt.finish_variants(variant, "Round that wall"))
+    assert not list(sculpt.finish_variants(code, "Fix the color scheme"))

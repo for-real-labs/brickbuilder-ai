@@ -56,6 +56,12 @@ A one-row plaque spans 4, 6 or 8 columns on two spaced side studs. The optional 
 
 Use the guard color with the curved option on a small axle to seat two parallel bowed slopes on each shallow arch. The curved option takes precedence over the flat cap. The contour pass leaves the adjoining chassis deck intact near the crown. If the bearing course fails its first bond, the next packing can span the axle with an existing continuous plate instead of cutting it into separate colors. Each proposal still needs to pass the full support test.
 
+### Upright curves
+
+Set `f.round_walls = True` to follow a stepped vertical outline with rounded corners. The planner offers this option when the starter and curved brick are in stock. A shape repair can also offer it as an alternative to the last verified design. The host recognizes continuous runs of three filled cells around a missing fourth cell. It leaves square corners, explicit cuts, flat areas, mount seats and changes within a color band intact.
+
+The 79491 starter plate turns one quarter turn relative to the 85080 bricks to keep both diagonal sockets engaged. A 27925 cap can close a remaining exposed course. A second packing keeps an ordinary tie layer at each end of the wall. Reserve each whole stack against available quantities, then check the resulting inventory, fit, structural support, installation order and full guide as usual. A failed offer cannot replace the current model.
+
 ### Open cylinders
 
 In a whole-model program, use `f.ring(x, z, h, width, color, courses=1, rim=None)` for an upright open cylinder with a floor and tiled rim. The outside diameter is 4, 6 or 8 studs. A 4×4 support centered beneath the floor seats the four quadrants. One to eight courses give a total height of `3 * courses + 2` plates. Keep an insert in the central `width - 4` square starting at `h + 1`. The model still needs to pass the actual joint, collision, stock and assembly checks.

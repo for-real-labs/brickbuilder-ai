@@ -5,7 +5,7 @@ import json
 if __package__:
     from ..grid import S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
-    from .corners import shape_surfaces
+    from .corners import round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import jointed
@@ -36,6 +36,7 @@ class Solid:
         self.discs = set()
         self.bevel = False
         self.rounded = False
+        self.round_walls = False
         self.recesses = set()
         self.flat = set()
         self.place = None
@@ -1015,6 +1016,8 @@ class Solid:
                 self._face(*params)
             else:
                 self._part(*params)
+        if self.round_walls and self.phase != 1:
+            round_walls(self)
         if self.bevel:
             if self.rounded:
                 shape_surfaces(self)
