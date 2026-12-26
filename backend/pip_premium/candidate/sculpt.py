@@ -448,6 +448,22 @@ def edit_context(content):
     return [*original, text("\n".join(lines[start:]))]
 
 
+def grid_feedback(issue):
+    """Associate a reported part origin with the builder's grid. Keep exact LDU evidence."""
+    coord = r"(-?\d+(?:\.\d+)?)"
+    pattern = r"(\w+\.dat) at \[" + r",\s*".join([coord] * 3) + r"\]"
+    sites = []
+    for part, x, y, z in re.findall(pattern, issue):
+        site = f"{part} ({float(x) / 20:g},{float(z) / 20:g},{-float(y) / 8:g})"
+        if site not in sites:
+            sites.append(site)
+        if len(sites) == 4:
+            break
+    if not sites:
+        return issue
+    return issue[:860] + "\nPart origins in grid (x,z,h), not their lower corners: " + ", ".join(sites)
+
+
 def repair_context(content, code, issue):
     """Keep the request and limits. Select only the relevant recipes and measured colors."""
     compact = edit_context(content)

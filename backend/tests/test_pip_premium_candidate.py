@@ -2355,3 +2355,36 @@ def test_staggered_teeth_fit_each_bearing_and_replay(real_studio, a, sizes):
     wheels[0].rotation[:] = wheels[0].rotation @ np.array(kit.rz(7.5)).reshape(3, 3)
     with pytest.raises(ValueError):
         assembly.check_task(real_studio, [], task.groups, "shaft")
+
+
+def test_sculpt_empty_retry_keeps_the_user_and_limits_and_drops_the_unused_blueprint(tmp_path, monkeypatch):
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    calls = []
+
+    def resume(session, req, tokens, reserve, effort):
+        calls.append((req["messages"][0]["content"], effort))
+        return SimpleNamespace(
+            content=[SimpleNamespace(type="text", text="def design(f): pass")], stop_reason="end_turn"
+        )
+
+    monkeypatch.setattr(build, "send", resume)
+    photo = {"type": "image", "source": {}}
+    content = (
+        [photo, text("customer"), text("plan only\nMeasured construction tools\nRestricted inventory A")],
+        [text("example")],
+    )
+    build.script(session, content, "", 0, error="Truncated. Simplify.")
+    prompt, effort = calls[0]
+    assert prompt[:2] == [photo, text("customer")]
+    assert prompt[2] == text("Restricted inventory A")
+    assert "Simplify" in prompt[-1]["text"] and effort == "low"
+
+
+def test_grid_feedback_distinguishes_builder_height_from_ldraw_y():
+    from pip_premium.candidate.sculpt import grid_feedback
+
+    issue = "15068.dat at [60.0, -86.0, -10.0] intersects 3004.dat at [70.0, -72.0, 0.0]."
+    message = grid_feedback(issue)
+    assert issue in message and "(3,-0.5,10.75)" in message and "(3.5,0,9)" in message
+    assert grid_feedback("Too many parts") == "Too many parts"

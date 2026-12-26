@@ -146,10 +146,22 @@ def script(
         prompt = sculpt.EDITOR + guidance + "\n" + sculpt.EDIT
         if repair:
             content = sculpt.repair_context(content, code, error)
+            error = sculpt.grid_feedback(error)
+        elif commission:
+            content = sculpt.edit_context(content)
         content = [
             *content,
             *([image] if image else []),
             text(f"Numbered program\n{sculpt.numbered(code)}\n{commission or error[-1200:]}"),
+        ]
+    elif whole and repair and not code:
+        # No usable program survived. Keep photos, the original request and stock limits.
+        content = [
+            *sculpt.edit_context(content),
+            text(
+                f"{error[-600:]} Start def design(f): now. Use one helper per major form. "
+                "Keep the silhouette, largest openings and essential features. Defer fine decoration."
+            ),
         ]
     elif repair:
         # Drop optional reference crops on repair. Preserve the actual prior draft and prompt.
@@ -162,7 +174,7 @@ def script(
         query,
         (3200 if repair else 4800 if commission else 8800) if whole else (2400 if repair else 4600),
         Decimal(0),
-        "high" if whole and not code and not repair else "low",
+        "medium" if whole and not code and not repair else "low",
     )
     answer = response_text(reply)
     if (
@@ -405,7 +417,7 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases):
         [*sculpt.edit_context(content[0]), review.proof(studio, base)],
     )
     try:
-        reply = send(session, query, 6700, Decimal(0), "high")
+        reply = send(session, query, 5400, Decimal(0), "low")
         if reply.stop_reason != "end_turn":
             session.event(alternative_skipped=reply.stop_reason)
             return base, ""
