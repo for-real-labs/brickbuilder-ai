@@ -222,6 +222,41 @@ def links(body, angles, color, accent, pin, taper=None, wall=False):
         pivot = [p + v for p, v in zip(pivot, apply(frame, (0, 0, -60)))]
 
 
+def coupling_rods(model, x, y, side, stations, color):
+    """Link collinear crank and crosshead bores in a fixed display pose.
+
+    Stations are Z coordinates in studs. On each span, bring the two
+    facing grips three studs apart. The 4L bar extends 10 LDU beyond
+    each grip. Adjacent bars never rely on each other for retention.
+    """
+    left = [0] * len(stations)
+    right = [0] * len(stations)
+    for i, start in enumerate(stations[:-1]):
+        space = stations[i + 1] - start - 3
+        if space not in (2, 3, 4):
+            raise ValueError("Use grip spacing for crank centers 5 to 7 studs apart.")
+        # Alternate the extra stud on a six-stud span to share long plates.
+        right[i] = (space + (len(stations) - i + 1) % 2) // 2
+        left[i + 1] = space - right[i]
+
+    face = rz(90 * side)
+    for z, before, after in zip(stations, left, right):
+        center = 20 * z
+        model.add(4274, 0, x, y, center, ry(180 if side < 0 else 0))
+        plate = {1: 35480, 2: 3623, 3: 3710, 4: 78329}[before + after]
+        model.add(plate, color, x + 8 * side, y, center + (after - before) * 10, mul(face, ry(90)))
+        # The clip is six LDU proud of the tile at depth 16. Both
+        # bearings and the shaft share this measured centerline.
+        for slot in range(-before, after + 1):
+            if slot == 0:
+                model.add(98138, 0, x + 16 * side, y, center, face)
+            else:
+                pid = 15712 if slot in (-before, after) else "3070b"
+                model.add(pid, color, x + 16 * side, y, center + slot * 20, face)
+        if after:
+            model.add(30374, color, x + 22 * side, y, center + after * 20 - 10, rx(90))
+
+
 def bearing(body, height, color, rod, band, cap):
     """A static shaft with stays and four side-stud bearings between round flanges."""
     # The two-stud discs extend above the stud brick. Add one course between

@@ -1955,6 +1955,48 @@ def test_double_linkage_requires_both_pinned_beams_and_intact_assembly(real_stud
     assert poses(expand(sections(guide))) == poses(expand(sections(source)))
 
 
+@pytest.mark.parametrize("count,pitch,drive", [(2, 6, False), (2, 6, True), (3, 5, True), (3, 6, True), (3, 7, True)])
+def test_slim_rod_bearings_and_each_bar_are_independently_attached(real_studio, count, pitch, drive):
+    from collections import Counter
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    length = 16 + (count - 1) * pitch
+    original = f"""def design(f):
+    f.profile = 'side rails'
+    f.track(0,0,8,{length})
+    f.box(1,1,5,6,{length - 2},3,0)
+    f.box(1,1,11,6,{length - 2},3,0)
+    f.drivers(0,12,4,{count},{pitch},drive={drive})
+"""
+    code = dict(sculpt.finish_variants(original, "Heavy rods and cylinders"))["slim rods"]
+    assert "f.profile = 'side rails'" in code
+    assert "slim rods" not in dict(sculpt.finish_variants(code, "slimmer linkage"))
+    assert "slim rods" not in dict(sculpt.finish_variants(original, "finish the roof"))
+    layout, _ = _wall_assembly("unused")
+    task = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    pins = [i for i, p in enumerate(parts) if p.name == "4274.dat"]
+    assert len(pins) == 2 * (count + drive)
+    for i in pins:
+        assert len(links[i]) == 2
+        assert {parts[j].name for j in links[i]} & {"85489a.dat", "3700.dat"}
+        assert {parts[j].name for j in links[i]} & {"35480.dat", "3623.dat", "3710.dat", "78329.dat"}
+    bars = [i for i, p in enumerate(parts) if p.name == "30374.dat"]
+    assert len(bars) == 2 * (count - 1 + drive)
+    for i in bars:
+        assert Counter(parts[j].name for j in links[i]) == {"15712.dat": 2}
+    bar = parts[bars[0]]
+    shifted = replace(bar, xyz=bar.xyz + bar.rotation[:, 1] * 8)
+    clips = [parts[j] for j in links[bars[0]]]
+    assert len(contacts([shifted, *clips], real_studio.profiles)[0]) == 1
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
 def test_final_replay_checks_printed_order_even_if_the_pose_multiset_matches(real_studio):
     from pip_premium.candidate import replay
 

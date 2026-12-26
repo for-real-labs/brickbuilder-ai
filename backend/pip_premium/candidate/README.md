@@ -33,6 +33,12 @@ and inventory constraints still apply to the entire assembled model.
   be available at the required length and, for `drive=True`, on the piston
   and second linkage as well. The full linkage extends slightly past 12
   studs on the current meshes. Leave clearance for the projecting end caps.
+  On a linkage critique, the optional `slim_rods` variant uses outward-facing
+  4274 half pins in 85489a wheels or 3700 supports. The crosshead moves one
+  stud inboard. Each pair of 15712 clips grips one 30374 bar, with 10 LDU
+  of shaft beyond each clip center. The pin's full-depth shaft can compress
+  on insertion only at a measured seat. Both static collision grids, other
+  obstacles and the assembly sequence still apply.
   This measures an assembled display pose. It does not verify a moving stroke.
 - The flanged cylinder alternative can compare a recessed hub on a side-facing
   four-stud drum or a smooth cap on a two-stud round plate. Only the last

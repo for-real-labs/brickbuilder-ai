@@ -8,7 +8,18 @@ if __package__:
     from .corners import pitched_steps, ribbed_sections, round_tops, round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
-    from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
+    from .linkage import (
+        bearing,
+        clip_bar,
+        column,
+        control,
+        coupling_rods,
+        fairing,
+        jointed,
+        links,
+        seat,
+        wall_seat,
+    )
     from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors, window_seat
     from .rings import ring, tapered_end, tip
     from .shapes import on_axle, pair
@@ -35,6 +46,7 @@ class Solid:
         self.low_arch = False
         self.inset_bands = False
         self.slim_spokes = False
+        self.slim_rods = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -403,6 +415,8 @@ class Solid:
                 if drive:
                     angle = mul(angle, rz(-90 * side))
                 self.m.add("85489a", color, cx + 70 * side, cy, 20 * j, angle)
+                if self.slim_rods:
+                    continue
                 hole = 20 * (front + pitch * i)
                 if drive and i == 0:
                     self.m.add(32556, 0, cx + 90 * side, height, hole, ry(180 if side < 0 else 0))
@@ -410,6 +424,12 @@ class Solid:
                     self.m.add(3673, 0, cx + 80 * side, height, hole)
         for side in (-1, 1):
             self._vacate(x - 1 if side < 0 else x + 7, z - 3, floor, 2, span + 6, 12)
+            if self.slim_rods:
+                stations = [front + i * pitch for i in range(count)]
+                if drive:
+                    stations.insert(0, front - 6)
+                coupling_rods(self.m, cx + 80 * side, height, side, stations, link)
+                continue
             pid = {6: 32524, 10: 32525, 12: 41239, 14: 32278}[span]
             self.m.add(pid, link, cx + 90 * side, height, 20 * front + 10 * span, frame)
         if drive:
@@ -417,19 +437,23 @@ class Solid:
 
     def _crosshead(self, x, j, bottom, cx, cy, frame, link):
         """Static demonstration of a second pinned linkage. No claim of moving stroke."""
-        self.box(x - 1, j - 1, bottom - 3, 10, 2, 3, 0)
-        self.box(x - 2, j - 3, bottom - 3, 12, 2, 3, 0)
-        self.box(x - 1, j - 2, bottom, 10, 1, 3, 0)
-        self.box(x - 1, j - 2, bottom + 3, 10, 3, 1, 0)
+        # A clipped rod shares the wheels' outer mounting plane. The
+        # second beam sits one stud farther out, beyond the first beam.
+        left, width = (x, 8) if self.slim_rods else (x - 1, 10)
+        self.box(left, j - 1, bottom - 3, width, 2, 3, 0)
+        self.box(left - 1, j - 3, bottom - 3, width + 2, 2, 3, 0)
+        self.box(left, j - 2, bottom, width, 1, 3, 0)
+        self.box(left, j - 2, bottom + 3, width, 3, 1, 0)
         for side in (-1, 1):
-            col = x - 1 if side < 0 else x + 8
+            col = left if side < 0 else left + width - 1
             self._vacate(col, j - 1, bottom, 1, 2, 3)
             self.place(3700, col, j - 1, bottom, 0, 90)
-            self.m.add(3673, 0, cx + 100 * side, cy, 20 * j)
-            self.m.add(32524, link, cx + 110 * side, cy, 20 * (j + 3), frame)
+            if not self.slim_rods:
+                self.m.add(3673, 0, cx + 100 * side, cy, 20 * j)
+                self.m.add(32524, link, cx + 110 * side, cy, 20 * (j + 3), frame)
             # A double-sided brick ties the cylinder to a round piston
             # aligned with the beam bore. Leave 2 LDU at the beam nose.
-            outside = x - 2 if side < 0 else x + 9
+            outside = col + side
             self._vacate(outside, j - 3, bottom, 1, 1, 3)
             mount = self.place("47905", outside, j - 3, bottom, 0)
             self._anchor(col, j - 3, bottom, 0, 0)
@@ -438,10 +462,14 @@ class Solid:
                 next(k for k, site in enumerate(studs) if site[-3:] == [0, 0, dz]) for dz in (-1, 1)
             ]
             self.m.snap("3062b", link, mount, stud=back)
-            seats = self.joints["3941.dat"]["socket"]
-            socket = next(k for k, site in enumerate(seats) if site[:3] == [10 * side, 24, -10])
-            housing = self.m.snap("3941", 0, mount, stud=front, socket=socket)
+            casing, depth = ("4032a", 8) if self.slim_rods else ("3941", 24)
+            seats = self.joints[casing + ".dat"]["socket"]
+            socket = next(k for k, site in enumerate(seats) if site[:3] == [10 * side, depth, -10])
+            housing = self.m.snap(casing, 0, mount, stud=front, socket=socket)
             self._layer(housing, "4032a", link, 0, -8, 0)
+            if self.slim_rods:
+                self._layer(housing, "18674", 0, 0, -16, 0)
+                self._layer(housing, "98138", link, 0, -24, 0)
 
     def _rail(self, x, z, length, color):
         # Stagger seams away from the point of contact. A gap at the

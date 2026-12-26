@@ -1187,6 +1187,12 @@ def _close_channels(code):
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
     if (
+        "f.drivers(" in code
+        and re.search(r"\b(?:rods?|linkages?|pistons?|cranks?|crossheads?|cylinders?)\b", issue.lower())
+        and (slim := _variant(code, "slim_rods", True))
+    ):
+        yield "slim rods", slim
+    if (
         ("f.oval(" in code or "f.porthole(" in code)
         and "porthole" in _repair_methods(issue)
         and (pane := _variant(code, "profile", "flat windows"))
