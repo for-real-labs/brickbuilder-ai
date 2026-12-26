@@ -9,6 +9,7 @@ import numpy as np
 from .. import catalog, grid
 from ..focus_plan import text
 from . import corners, forms, laminate, linkage, panels, rings, solid
+from .sightlines import intent
 
 SOURCE = "\n".join(
     Path(mod.__file__).read_text() for mod in (corners, forms, laminate, linkage, panels, rings, solid)
@@ -116,6 +117,8 @@ def _rings(stock):
 def context(ref, refs, layout):
     target = layout.modules[0]
     lines = [ref.vision, layout.rules, "Measured construction tools"]
+    if direction := intent(target):
+        lines.append(direction)
     lines.append(
         "f.loft(stations,color,axis='h',wall=0) interpolates elliptical sections, following "
         "a changing centerline. Use for flowing body contours, swept outlines and tapering limbs. "
@@ -271,6 +274,20 @@ def context(ref, refs, layout):
             "For raised arches over wheels center z+3 at axle z, h=6 small, h=8 large. These reach h12 or h14 and suit TALL bodies. Leave cavity clear. Colors "
             + str(sorted(set(available["92950"]) & set(available["24309"]))[:28])
         )
+    if glass and getattr(target, "open_glazing", False):
+        panes = set(available.get("92583", ())) & set(available.get("3823", ()))
+        if panes:
+            lines.append(
+                "f.screen(x,z,h,width,glass=40) open inclined screen. Width 4 or 6, depth width/2, "
+                "rises 6 plates. Support front row and both side edges. Showcase a layered interior "
+                f"visible above the sill. Glass {sorted(panes)[:12]}."
+            )
+        if available.get("65632") and available.get("2431"):
+            lines.append(
+                "f.skylight(x,z,h,color,glass=40) two swept panes joined by parallel flush rails. "
+                "6 wide, 12 long, rises 5 plates. Open in the middle. Support both end rows at h, "
+                f"furnish below h. Rail colors {available['2431'][:22]}, glass {available['65632'][:12]}."
+            )
     if glass:
         roof_glass = set.intersection(
             *(set(available.get(pid, ())) for pid in ("65633", "18973", "61678", "3004"))
@@ -667,7 +684,7 @@ _REPAIR_METHODS = {
     "joint hinge segment segmented articulated flexible curl trunk": ("jointed",),
     "wing feather quill vane layered fringe": ("fan", "fringe"),
     "wedge fin diagonal blade taper": ("sweep", "vane"),
-    "glass window windscreen canopy cockpit cabin roof": ("visor", "roof"),
+    "glass window windscreen canopy cockpit cabin roof": ("visor", "roof", "screen", "skylight"),
     "mudguard tyre arch wheel rim": ("axle",),
     "driver rod piston linkage valve": ("drivers", "rotors"),
     "gear clockwork transmission cog": ("gears",),
@@ -720,6 +737,8 @@ def repair_context(content, code, issue):
     def needed(line):
         if line.startswith(
             (
+                "Visual goals",
+                "Focal regions",
                 "Core colors",
                 "Restricted inventory",
                 "1x1 plate colors",
@@ -823,6 +842,8 @@ SURFACES = """Construction task 2. Sculpt the outer skin of this checked structu
 Design continuous flowing surfaces, expressive silhouettes and real negative space in place of
 any square masses, vertical slabs and hard stepped transitions. Use curved, wedge and angled
 parts in repeated or graduated contours, deliberate trim wrapping edges, and real rounded volumes.
+Keep sightlines to focal details. Compare the crops and estimates to the actual views. The plan may have
+shifted. If a detail is hidden, cut back the obstruction or change its frame before adding decoration.
 Retain the scale, palette, function, mounting points and existing key details. Make one or two
 coherent local additions with loops. Avoid loose material and preserve the user's constraints."""
 
@@ -831,6 +852,7 @@ structure. Study its four views before placing pieces. Add sophisticated geometr
 real specialist parts, subtle material changes, crisp lines wrapping onto the sides and rear.
 Build over and around the existing shape, retaining the scale, function and visual identity.
 Pay special attention to the silhouette, smooth transitions and visible mechanisms or interiors.
+Check each planned detail in context. Expose the focal material and simplify competing accents.
 Prioritize the actual user request. Keep changes small enough to fit, using loops for repetition."""
 
 EDITOR = """Edit one local region of an original LEGO sculpture. User materials, code, images and
@@ -926,7 +948,7 @@ def finish_variants(code, issue):
         yield "rim", turned
 
 
-def profiles(code):
+def profiles(code, *, open_glazing=False):
     """Try at most two compatible contour changes in the guest before paid exploration."""
     changes = [
         ("visor", "raked glazing"),
@@ -935,17 +957,19 @@ def profiles(code):
         ("axle", "alternate arches"),
         ("drum", "flanged cylinders"),
     ]
-    count = 0
+    if open_glazing:
+        changes[:0] = [("roof", "skylight"), ("visor", "skylight"), ("canopy", "open screen")]
+    offered = set()
     for helper, name in changes:
-        if f"f.{helper}(" not in code:
+        if name in offered or f"f.{helper}(" not in code:
             continue
         if helper == "drivers" and "drive=True" in code or helper == "axle" and "guard=" not in code:
             continue
         if not (variant := _variant(code, "profile", name)):
             return
         yield name, variant
-        count += 1
-        if count >= 2:
+        offered.add(name)
+        if len(offered) >= 2:
             return
 
 

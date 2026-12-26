@@ -173,8 +173,23 @@ class Solid:
             raise ValueError("Choose a 6 or 8 wide disc, facing 0, 90, 180 or 270.")
         self.features.append(("medallion", (x, z, h, a, width, color, accent, base)))
 
+    def screen(self, x, z, h, width, glass=40):
+        """Freestanding screen with the full leading row and two side returns."""
+        if width not in (4, 6):
+            raise ValueError("Use a four or six wide screen.")
+        self.part(92583 if width == 6 else 3823, x, z, h, glass)
+
+    def skylight(self, x, z, h, color, glass=40):
+        """Two flush, opposing panes tied by one tile down each outer edge."""
+        self.part(65632, x, z, h, glass)
+        self.part(65632, x, z + 6, h, glass, 180)
+        for side in (x, x + 5):
+            self.part(2431, side, z + 4, h + 4, color, 90)
+
     def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
+        if self.profile == "skylight" and width == 6:
+            return self.skylight(x, z, h, color, glass)
         if self.profile == "raked glazing" or self.flush_glazing:
             return self.roof(x, z, h, width, color, glass, color if trim is None else trim)
         if width not in (4, 6):
@@ -204,6 +219,8 @@ class Solid:
         """Continuous glazed enclosure with an open front interior and a supported rear taper."""
         if width not in (4, 6):
             raise ValueError("Use width 4 or 6 for the swept roof.")
+        if self.profile == "skylight" and width == 6:
+            return self.skylight(x, z, h, color, glass)
         flush = flush or self.flush_glazing
         if flush:
             # The taller lip is level with the top of a tile. 65632 has
@@ -245,10 +262,12 @@ class Solid:
         """Two inclined glazed ends. Tie both corner studs into a curved roof."""
         if width not in (4, 6) or not width + 2 <= depth <= width + 14:
             raise ValueError("Canopy needs width 4 or 6 and depth width+2 to width+14.")
+        if self.profile == "open screen":
+            return self.screen(x, z, h, width, glass)
         run = width // 2
         gap = depth - width
         pid = 92583 if width == 6 else 3823
-        self.part(pid, x, z, h, glass)
+        self.screen(x, z, h, width, glass)
         self.part(pid, x, z + depth - run, h, glass, 180)
         for i in (x, x + width - 1):
             self.box(i, z + run, h, 1, gap, 6, glass)

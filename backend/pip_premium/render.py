@@ -58,7 +58,7 @@ def framing(lib, parts, yaw, pitch, width):
     return camera, center, factor, w, h
 
 
-def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False):
+def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False, observe=None):
     camera, center, factor, w, h = framing(lib, parts, yaw, pitch, width)
     depth = np.full((h, w), -1e10, dtype=np.float32)
     owner = np.full((h, w), -1, dtype=np.int32)
@@ -70,12 +70,14 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=Fa
     opacity = getattr(lib, "opacity", {}) if glazing else {}
     alpha = np.array([opacity.get(p.color, 1) for p in parts], dtype=np.float32)
     order = sorted(range(len(parts)), key=lambda i: alpha[i] < 1)
-    backing = None
+    backing = opaque = None
     count = 0
     for i in order:
         piece = parts[i]
         if alpha[i] < 1 and backing is None:
             backing = rgb.copy()
+            if observe is not None:
+                opaque = owner.copy(), depth.copy()
         faces, paint = lib.mesh(piece.name)
         count += len(faces)
         if count > 16000000:
@@ -94,6 +96,10 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=Fa
         mask = (owner >= 0) & (alpha[owner] < 1)
         amount = alpha[owner[mask], None]
         rgb[mask] = rgb[mask] * amount + backing[mask] * (1 - amount)
+    if observe is not None:
+        # Retain the actual nearest solid behind glazing. The visible
+        # color is a blend, so RGB alone cannot identify that surface.
+        observe(camera, center, factor, owner, depth, alpha, opaque)
     edge = (owner != np.roll(owner, 1, 0)) | (owner != np.roll(owner, 1, 1))
     rgb[edge & (owner >= 0)] = rgb[edge & (owner >= 0)] * 0.65
     if showcase:

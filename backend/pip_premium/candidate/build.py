@@ -458,7 +458,8 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
 def _explore(session, studio, ref, content, guidance, plan, base, aliases):
     """Compare a second independent silhouette before spending on surface details."""
     options = [base]
-    for name, local in sculpt.profiles(getattr(base, "code", "")):
+    allow_open = getattr(plan.modules[0], "open_glazing", False)
+    for name, local in sculpt.profiles(getattr(base, "code", ""), open_glazing=allow_open):
         try:
             trial = proposals(studio, [], plan, local, aliases=aliases, organize=False)[0]
         except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
@@ -537,16 +538,20 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
         target = pool[-1]
         variants = []
         try:
+            if stage in ("surfaces", "finish"):
+                preview, focus_views = review.inspection(studio, target, plan.modules[0])
+            else:
+                preview, focus_views = review.proof(studio, target), []
             code = script(
                 session,
                 content,
                 guidance,
                 0,
                 target.code,
-                image=review.proof(studio, target),
+                image=preview,
                 commission=brief,
                 variants=variants,
-                studies=refs.details(stage, shown) if refs else (),
+                studies=[*(refs.details(stage, shown) if refs else ()), *focus_views],
             )
             extra = _checked_options(session, studio, tasks, plan, code, variants, aliases)
             if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):

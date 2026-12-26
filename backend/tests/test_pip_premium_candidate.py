@@ -3271,3 +3271,36 @@ def test_one_row_inlay_rejects_unseated_and_overlapping_parts(real_studio):
         build.proposals(real_studio, [], layout, code)
     with pytest.raises(ValueError, match="disconnected"):
         build.proposals(real_studio, [], layout, code.replace("(98138,0,0,4)]", "(98138,2,0,4,0,3)]"))
+
+
+@pytest.mark.parametrize("mode", ["skylight", "open screen"])
+def test_accessible_glazing_replays_and_requires_both_end_seats(real_studio, mode):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    method = "f.roof(0,0,3,6,1)" if mode == "skylight" else "f.canopy(0,0,3,6,12,1)"
+    code = f"""def design(f):
+    f.box(0,0,0,6,12,3,1)
+    f.box(1,1,1,4,10,2,None)
+    {method}
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="roof", brief="glass", checks=["profile"], box=(0, 0, 6, 12, 0, 10))],
+    )
+    key, variant = next(sculpt.profiles(code, open_glazing=True))
+    assert key == mode
+    task = build.proposals(real_studio, [], layout, variant)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    if mode == "skylight":
+        panels = {i for i, p in enumerate(parts) if p.name == "65632.dat"}
+        ties = {i for i, p in enumerate(parts) if p.name == "2431.dat" and p.xyz[1] == -64}
+        assert len(ties) == len(panels) == 2
+        assert all(set(links[i]) == panels for i in ties)
+    else:
+        assert sum(p.name == "92583.dat" for p in parts) == 1
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    with pytest.raises(ValueError):
+        build.proposals(real_studio, [], layout, variant.replace("(0,0,3,6,", "(0,0,5,6,"))

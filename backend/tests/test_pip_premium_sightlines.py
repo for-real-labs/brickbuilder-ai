@@ -1,0 +1,164 @@
+"""Visual evidence in sculpt mode must stay anchored to the actual assembled model."""
+
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from pip_premium.candidate import plan, review, sculpt
+from pip_premium.candidate.sightlines import Detail, Sightlines, intent
+from pip_premium.focus_plan import text
+from pip_premium.geometry import placement
+from pip_premium.render import render
+
+
+def panel(color, z):
+    return placement(f"1 {color} 0 0 {z} 1 0 0 0 1 0 0 0 1 3024.dat")
+
+
+@pytest.fixture
+def studio():
+    # A precise, untextured plane, one stud by one plate. No external parts
+    # library is needed to test depth, color filtering and subpixel area.
+    v = np.array([(0, -8, 0), (20, -8, 0), (0, 0, 0), (20, 0, 0)], dtype=float)
+    faces = v[[[0, 1, 2], [1, 2, 3]]]
+    lib = SimpleNamespace(
+        mesh=lambda name: (faces, np.full(2, 16)),
+        bounds=lambda name: v[[0, 3]],
+        colors={4: ("red", (200, 0, 0)), 1: ("blue", (0, 0, 200)), 40: ("glass", (120, 120, 120))},
+        opacity={40: 0.25},
+    )
+    return SimpleNamespace(lib=lib)
+
+
+@pytest.fixture
+def feature():
+    return Detail(name="red inset", box=(0, 1, 1, 1, 0, 1), colors=[4])
+
+
+def test_blueprint_discards_only_bad_visual_hints_and_keeps_design_across_edits(feature):
+    advice = {
+        "envelope": 0,
+        "proportions": "long and low",
+        "construction": "discard this early recipe",
+        "landmarks": ["two accents", "curved end", "flush walls"],
+    }
+    assert plan.Blueprint(**advice).details == []
+    assert plan.Blueprint(**advice, details="wrong").details == []
+    for bad in [
+        {"box": [0] * 6},
+        [],
+        {"name": "bad", "box": [0, 0, 1, 1, 0, 2050]},
+        {"name": "bad", "box": [0, 0, 1, 1, 1, 1]},
+        {"name": "bad", "box": [0, 0, 1, 1, 0, 1], "colors": [True]},
+    ]:
+        blueprint = plan.Blueprint.model_validate_json(
+            json.dumps({**advice, "details": [bad, feature.model_dump()]})
+        )
+        assert blueprint.details == [feature]
+    task = plan.Task(name="case", brief="vessel", box=(0, 0, 1, 2, 0, 1), checks=["first"])
+    layout = plan.Plan(modules=[task], rules="basis")
+    blueprint.apply(SimpleNamespace(scales=[(5, 8, 7)]), layout)
+    module = plan.Plan.model_validate_json(layout.model_dump_json()).modules[0]
+    assert module.details == [feature] and module.checks == blueprint.landmarks
+    assert intent(None) == ""
+    ref = SimpleNamespace(vision="an outline", content=[text("red only"), {"type": "image"}])
+    refs = SimpleNamespace(stock={}, features=[], studio=SimpleNamespace(ws=SimpleNamespace(references={})))
+    content, _ = sculpt.context(ref, refs, layout)
+    for edited in (sculpt.edit_context(content), sculpt.repair_context(content, "f.oval()", "Visual repair")):
+        assert edited[:-1] == ref.content
+        assert "red inset" in edited[-1]["text"] and "curved end" in edited[-1]["text"]
+        assert advice["construction"] not in edited[-1]["text"]
+
+
+@pytest.mark.parametrize(
+    ("obstacle", "total", "glass"), [(None, 0.4, 0), (1, 0, 0), (4, 0, 0), (40, 0.3, 0.3)]
+)
+def test_measurement_respects_depth_glass_and_3d_bounds_without_changing_pixels(
+    studio, feature, obstacle, total, glass
+):
+    parts = [panel(4, 30)]
+    if obstacle:
+        parts.append(panel(obstacle, 10))
+    other = Detail(name="blue", box=feature.box, colors=[1])
+    sight = Sightlines([feature, other], parts)
+    for name, yaw in [("front", 0), ("rear", 180)]:
+        expected = render(studio.lib, parts, yaw, 0, 360, showcase=True, glazing=True)
+        actual = render(
+            studio.lib, parts, yaw, 0, 360, showcase=True, glazing=True, observe=sight.camera(name)
+        )
+        assert actual.tobytes() == expected.tobytes()
+        sight.views[-1].image = actual
+    assert sight.views[0].area == pytest.approx([total, 0], abs=0.005)
+    assert sight.views[0].behind == pytest.approx([glass, 0], abs=0.005)
+    assert sight.views[1].area == pytest.approx([0.4, 0], abs=0.005)
+    assert sight.best(0).area[0] == pytest.approx(0.4, abs=0.005)
+    if obstacle:
+        assert "rear" in sight.report()
+    assert sight.closeups().size == (512, 224)
+
+
+def test_reviews_show_focal_crops_and_bound_out_of_frame_requests(studio, feature):
+    parts = [panel(4, 30), panel(40, 10)]
+    task = SimpleNamespace(parts=parts)
+    outside = Detail(name="outside", box=(2000, 2000, 2048, 2048, 1, 2048))
+    goals = SimpleNamespace(details=[feature, outside])
+    _, blocks = review.inspection(studio, task, goals)
+    assert "red inset" in blocks[0]["text"] and "outside: 0.00" in blocks[0]["text"]
+    assert blocks[1]["type"] == "image"
+    final = review._views(studio, parts, [feature])
+    assert [item["type"] for item in final] == ["image"] * 8 + ["text", "image"]
+    assert "red inset" in final[-2]["text"]
+    assert review.inspection(studio, task, None) == (review.proof(studio, task), [])
+
+
+def test_whole_design_review_receives_compact_intent_and_customer_photo(studio, feature, monkeypatch):
+    task = SimpleNamespace(parts=[panel(4, 30)], option=1)
+    module = SimpleNamespace(checks=["two accents"], details=[feature], brief="omit old code")
+    ref = SimpleNamespace(vision="subject", content=[text("user"), {"type": "image"}], focus=lambda m: [])
+    session = SimpleNamespace(sculpt=True, allocate=lambda *args: None, event=lambda **kw: None)
+
+    def send(meter, query, *args):
+        blocks = query["messages"][0]["content"]
+        assert "red inset" in blocks[1]["text"] and "sq studs" in blocks[1]["text"]
+        assert blocks[2:4] == ref.content
+        assert "red inset" in blocks[-2]["text"] and "two accents" in blocks[-2]["text"]
+        assert module.brief not in str(blocks)
+        vote = SimpleNamespace(
+            type="tool_use", name="select_row", input={"row": 1, "approved": True, "feedback": "keep inset"}
+        )
+        return SimpleNamespace(content=[vote], stop_reason="tool_use")
+
+    monkeypatch.setattr(review, "send", send)
+    assert review.select(session, studio, ref, module, [], [task], 0, concept=True) == (task, "keep inset")
+
+
+def test_open_glazing_compares_only_when_requested_and_leaves_designer_choices_alone():
+    from pip_premium.candidate.solid import Solid
+
+    program = "def design(f):\n    f.roof(0,0,3,6,1)\n    f.visor(0,13,3,6,1)"
+    assert [k for k, _ in sculpt.profiles(program)] == ["raked glazing"]
+    options = list(sculpt.profiles(program, open_glazing=True))
+    assert [k for k, _ in options] == ["skylight", "raked glazing"]
+    assert not list(sculpt.profiles(options[0][1], open_glazing=True))
+    canopy = "def design(f):\n    f.canopy(0,0,3,4,10,1)"
+    assert not list(sculpt.profiles(canopy))
+    assert next(sculpt.profiles(canopy, open_glazing=True))[0] == "open screen"
+    with pytest.raises(ValueError):
+        Solid(None).screen(0, 0, 0, 5)
+    refs = SimpleNamespace(
+        stock={"92583": [40], "3823": [40], "65632": [47], "2431": [4]},
+        features=[],
+        studio=SimpleNamespace(ws=SimpleNamespace(references={})),
+    )
+    module = SimpleNamespace(studies=[], open_glazing=False)
+    ref = SimpleNamespace(content=[text("glass case")], vision="glazing")
+
+    def palette():
+        return sculpt.context(ref, refs, SimpleNamespace(modules=[module], rules="glass"))[0][-1]["text"]
+
+    assert "f.skylight(" not in palette() and "f.screen(" not in palette()
+    module.open_glazing = True
+    assert "f.skylight(" in palette() and "f.screen(" in palette()
+    refs.stock.clear()
+    assert "f.skylight(" not in palette() and "f.screen(" not in palette()
