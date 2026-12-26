@@ -1039,7 +1039,7 @@ def test_visual_edit_truncation_preserves_feedback_and_checked_image(tmp_path, m
     content = ([text("requested shape"), text("draft\nCore colors by ID: 1 blue")], [])
     monkeypatch.setattr(sculpt, "context", lambda *_: content)
     base = SimpleNamespace(code="def design(f):\n    a=1", parts=[])
-    monkeypatch.setattr(build, "_finish", lambda *_: [])
+    monkeypatch.setattr(build, "_finish", lambda *_, compact: [])
     monkeypatch.setattr(build, "_retain", lambda *_: None)
     monkeypatch.setattr(build, "proposals", lambda *args, **kwargs: [base])
 
@@ -1876,7 +1876,7 @@ def test_sculpt_organizes_only_the_selected_fully_checked_row(tmp_path, monkeypa
     monkeypatch.setattr(sculpt, "context", lambda *_: ([], []))
     monkeypatch.setattr(build, "script", lambda *a, **kw: original.code)
     monkeypatch.setattr(build, "_retain", lambda *_: None)
-    monkeypatch.setattr(build, "_finish", lambda *_: [selected])
+    monkeypatch.setattr(build, "_finish", lambda *_, compact: [selected])
     monkeypatch.setattr(review, "select", lambda *a: a[-2][1])
 
     def propose(*args, **kwargs):
@@ -2868,7 +2868,7 @@ def test_repeated_repacked_collision_restores_selected_program_and_view(tmp_path
     image = {"type": "image", "source": "chosen"}
     base = SimpleNamespace(code="checked", parts=[])
     monkeypatch.setattr(sculpt, "context", lambda *_: ([text("subject")], []))
-    monkeypatch.setattr(build, "_finish", lambda *_: [])
+    monkeypatch.setattr(build, "_finish", lambda *_, compact: [])
     monkeypatch.setattr(build, "_retain", lambda *_: None)
     seen = []
 
@@ -3472,3 +3472,32 @@ def test_closed_glazing_uses_all_eight_rear_studs_and_exact_guide(real_studio, c
         assert len(set(links[index]) & tiles) == 2
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_truncated_foundation_tells_specialists_to_keep_the_recovered_shape(monkeypatch, tmp_path):
+    from pip_premium.candidate import sculpt
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    module = SimpleNamespace(modules=[None])
+    content = ([text("request"), text("Measured construction tools")], [])
+    monkeypatch.setattr(sculpt, "context", lambda *_: content)
+    calls = iter(
+        [
+            SimpleNamespace(content=[], stop_reason="max_tokens"),
+            SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="def design(f): pass")], stop_reason="end_turn"
+            ),
+        ]
+    )
+    monkeypatch.setattr(build, "send", lambda *args: next(calls))
+    monkeypatch.setattr(build, "proposals", lambda *args, **kwargs: [SimpleNamespace(parts=[])])
+    monkeypatch.setattr(build, "_retain", lambda *args: None)
+
+    def finish(*args, compact):
+        assert compact
+        raise StopBuild("recovered")
+
+    monkeypatch.setattr(build, "_finish", finish)
+    with pytest.raises(StopBuild, match="recovered"):
+        build.design(session, None, None, None, module, [], "", set())
