@@ -6167,3 +6167,49 @@ def test_splayed_tips_are_eligible_once_without_overwriting_explicit_choices():
         assert not list(sculpt.finish_variants(fixed, "Improve the feathers"))
     with pytest.raises(ValueError, match="at least three"):
         Solid(None).fan(0, 0, 12, 0, [8, 6], 1, 15, 19, spread=True)
+
+
+@pytest.mark.parametrize("a,glint", [(0, None), (90, 15), (180, 14), (270, None)])
+def test_colored_pupils_and_nested_highlights_replay_at_correct_depth(real_studio, a, glint):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    x, z = {0: (3, 0), 90: (0, 3), 180: (3, 7), 270: (7, 3)}[a]
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,14,19)
+    f.optic({x},{z},5,{a},4,297,46,0)
+"""
+    assert "recessed eyes" not in dict(sculpt.finish_variants(code, "Rework the wing"))
+    measured = dict(sculpt.finish_variants(code, "Give the eyes depth"))["recessed eyes"]
+    assert not list(sculpt.finish_variants(measured, "Eyes"))
+    explicit = code.rstrip()[:-1] + f",pupil=0,glint={glint})"
+    assert not list(sculpt.finish_variants(explicit, "Pupil"))
+    task = build.proposals(real_studio, [], layout, explicit)[0]
+    if glint is None:
+        assert poses(build.proposals(real_studio, [], layout, measured)[0].parts) == poses(task.parts)
+    lots = {(p.name, p.color) for p in task.parts}
+    assert {("18674.dat", 297), ("43898.dat", 46), ("98138.dat", glint or 0)} <= lots
+    assert (("4740.dat", 0) in lots) == (glint is not None)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_optic_pupil_uses_stocked_colors_and_never_replaces_a_print():
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.solid import Solid
+
+    stock = {
+        "87087": [0], "4032a": [0, 297], "68325": [297], "67095": [46],
+        "43898": [46], "18674": [297], "98138": [0, 15], "4740": [0],
+    }
+    assert "glint=COLOR" in sculpt._optics(stock)
+    assert "glint=COLOR" not in sculpt._optics(dict(stock, **{"4740": [4]}))
+    for part in ("43898", "18674", "98138"):
+        assert "pupil=COLOR" not in sculpt._optics(dict(stock, **{part: []}))
+    solid = Solid(None)
+    with pytest.raises(ValueError, match="diameter 4"):
+        solid.optic(2, 0, 4, 0, 2, 0, 15, pupil=0)
+    with pytest.raises(ValueError, match="requires a pupil"):
+        solid.optic(2, 0, 4, 0, 4, 0, 15, glint=15)
+    with pytest.raises(ValueError, match="unprinted"):
+        solid.optic(2, 0, 4, 0, 4, 0, 15, mark="clock", pupil=0)

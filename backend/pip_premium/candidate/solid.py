@@ -50,6 +50,7 @@ class Solid:
         self.lined_arch = False
         self.graduated_links = False
         self.splayed = False
+        self.irises = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -241,7 +242,7 @@ class Solid:
             raise ValueError("Use a quarter turn for a spoked disc.")
         self.features.append(("spokes", (x, z, h, a, rim, center, base)))
 
-    def optic(self, x, z, h, a, diameter, rim, glass, base=0, mark=None):
+    def optic(self, x, z, h, a, diameter, rim, glass, base=0, mark=None, pupil=None, glint=None):
         """Smooth concentric lens on a two-stud wall seat."""
         if diameter not in (2, 3, 4) or a not in (0, 90, 180, 270):
             raise ValueError("Use a 2, 3 or 4 stud optic with a quarter turn.")
@@ -249,7 +250,13 @@ class Solid:
             raise ValueError(
                 "Printed optics require diameter 2 or 4, white (15) face and an available pattern."
             )
-        self.features.append(("optic", (x, z, h, a, diameter, rim, glass, base, mark)))
+        if pupil is not None and (diameter != 4 or mark is not None or type(pupil) is not int):
+            raise ValueError("Use a pupil color with an unprinted diameter 4 optic.")
+        if glint is not None and (pupil is None or type(glint) is not int):
+            raise ValueError("A highlight color requires a pupil.")
+        if self.irises and diameter == 4 and mark is None and pupil is None and base != glass:
+            pupil = base
+        self.features.append(("optic", (x, z, h, a, diameter, rim, glass, base, mark, pupil, glint)))
 
     def medallion(self, x, z, h, a, width, color, accent, base=0):
         """A two-anchor dish with concentric molding on a centered jumper."""
@@ -1118,12 +1125,23 @@ class Solid:
         if a is not None:
             return support
 
-    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark=None):
+    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark, pupil, glint):
         support = self._drum(x, z, h, [(2, 1, rim)], a, base)
         if diameter == 4:
             # Only the inner four sockets are needed. The clutch surface
             # inside the rim is two plates below its smooth leading edge.
             self._layer(support, 68325, rim, 0, -16, 0)
+            if pupil is not None:
+                # Center a dish on the jumper inside the rim. The nested
+                # dish adds one plate behind a raised highlight.
+                self._layer(support, 18674, rim, 0, -24, 0)
+                self._layer(support, 43898, glass, 0, -32, 0)
+                if glint is None:
+                    self._layer(support, 98138, pupil, 0, -40, 0)
+                else:
+                    self._layer(support, 4740, pupil, 0, -40, 0)
+                    self._layer(support, 98138, glint, 0, -48, 0)
+                return
             self._layer(support, "4032a", base, 0, -24, 0)
             self._layer(support, PRINTS.get(mark, 67095), glass, 0, -32, 0)
         elif diameter == 3:

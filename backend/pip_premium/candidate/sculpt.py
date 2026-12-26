@@ -127,6 +127,18 @@ def _optics(stock):
             f" Optional mark={prints[0]!r} or another available name {prints} for real printed faces. "
             "Use only on diameter 2 or 4 with glass=15. Clock shows a timepiece, never a pressure meter."
         )
+    if 4 in choices:
+        rim = colors(set(choices[4][0]) & set(stock.get("18674", ())))
+        dish = colors(set(choices[4][1]) & set(stock.get("43898", ())))
+        pupils = colors(stock.get("98138", ()))
+        if rim and dish and pupils:
+            note += (
+                " For expressive unprinted eyes use diameter 4 with pupil=COLOR. "
+                f"Recessed dish rim/glass/pupil colors {rim}/{dish}/{pupils}. Leave 3 studs clear."
+            )
+            raised = colors(set(pupils) & set(stock.get("4740", ())))
+            if raised:
+                note += f" Optional glint=COLOR from pupil list over a larger pupil in {raised}."
     return (
         "f.optic(x,z,h,a,diameter,rim,glass,base=0,mark=None) finished round eyes, headlights, dials or lenses. "
         "Diameter 4 has a recessed housing and smooth 3-wide round tile. 3 is a dish with smooth pupil, "
@@ -1202,6 +1214,13 @@ def _close_channels(code):
 
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
+    if (
+        "f.optic(" in code
+        and not re.search(r"\b(?:pupil|glint)\s*=", code)
+        and re.search(r"\b(?:eyes?|pupils?|gaze|iris|irises)\b", issue.lower())
+        and (dish := _variant(code, "irises", True))
+    ):
+        yield "recessed eyes", dish
     if (
         "f.fan(" in code
         and "splayed tips" not in code
