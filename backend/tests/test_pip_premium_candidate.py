@@ -1920,3 +1920,71 @@ def test_concept_preference_reserves_required_reviews_and_is_not_approval(tmp_pa
     assert selected is choices[1] and hint == "Keep larger windows"
     assert session.hold == Decimal("0.075") and session.bucket == "section_review"
     assert history[0]["concept_row"] == 2 and "section_pass" not in history[0]
+
+
+def test_trial_snapshot_rejects_replaced_brief_photo_catalog_or_element(tmp_path, monkeypatch):
+    from pip_premium.candidate import benchmark
+
+    library = tmp_path / "library"
+    parts = library / "parts"
+    parts.mkdir(parents=True)
+    file = parts / "3024.dat"
+    sku = tmp_path / "supplier.csv"
+    file.write_bytes(b"geometry")
+    sku.write_bytes(b"stock")
+    monkeypatch.setattr(benchmark, "catalog_path", lambda: sku)
+    monkeypatch.setattr(benchmark, "default_library_dir", lambda: library)
+    data = {"prompts": {"Q01": "a new idea"}, "strategy": "sculpt"}
+    photo = tmp_path / "Q11.jpg"
+    photo.write_bytes(b"photo")
+    manifest = tmp_path / "manifest.json"
+    data["snapshot"] = benchmark._snapshot(data, photo.read_bytes())
+    manifest.write_text(json.dumps(data))
+    assert benchmark.frozen_manifest(tmp_path) == data
+    for path, field in ((photo, "photo"), (sku, "supplier"), (file, "geometry")):
+        before = path.read_bytes()
+        path.write_bytes(b"replacement")
+        with pytest.raises(ValueError, match=field):
+            benchmark.frozen_manifest(tmp_path)
+        path.write_bytes(before)
+    data["prompts"]["Q01"] = "different"
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="schedule"):
+        benchmark.frozen_manifest(tmp_path)
+
+
+def test_trial_evidence_detects_order_only_edits_and_changed_inventory(tmp_path):
+    from pip_premium.candidate import evaluation, jobs
+
+    ledger = Ledger(tmp_path / "charges.sqlite3")
+    call = ledger.reserve("build", "build", 500, 0, 500, Decimal(0))
+    ledger.settle(call, "end_turn", {"input_tokens": 500, "output_tokens": 50})
+    pieces = [f"1 4 10 {-8 * i} 10 1 0 0 0 1 0 0 0 1 3024.dat" for i in (1, 2)]
+    (tmp_path / "model.mpd").write_text("\n".join(pieces))
+    guide = tmp_path / "model.ldr"
+    guide.write_text("\n0 STEP\n".join(pieces) + "\n0 STEP\n")
+    inventory = tmp_path / "parts.csv"
+    inventory.write_text("3024,4,2")
+    result = {
+        **jobs.charges(ledger),
+        "approved": True,
+        "steps": 2,
+        "verification": {"steps": 2},
+        "artifacts": jobs.artifact_digests(tmp_path),
+    }
+    record = tmp_path / "result.json"
+    record.write_text(json.dumps(result))
+    assert evaluation.load_job(tmp_path) == result
+    for path, changed in (
+        (guide, "\n0 STEP\n".join(reversed(pieces)) + "\n0 STEP\n"),
+        (inventory, "3024,4,1"),
+    ):
+        before = path.read_text()
+        path.write_text(changed)
+        with pytest.raises(ValueError, match="changed"):
+            evaluation.load_job(tmp_path)
+        path.write_text(before)
+    result["steps"] = 1
+    record.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="step count"):
+        evaluation.load_job(tmp_path)

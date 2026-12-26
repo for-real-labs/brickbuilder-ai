@@ -1,6 +1,7 @@
 """Private, isolated evaluation jobs. Nothing is uploaded or made available to customers."""
 
 import csv
+import hashlib
 import json
 import resource
 from collections import Counter
@@ -65,6 +66,13 @@ def charges(ledger):
     }
 
 
+def artifact_digests(root):
+    return {
+        name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+        for name in ("model.mpd", "model.ldr", "parts.csv")
+    }
+
+
 def _save_result(root, studio):
     source = studio.published[0]
     parts = expand(sections(source))
@@ -88,6 +96,7 @@ def _save_result(root, studio):
         "replay": True,
         "steps": steps,
         "verification": checks,
+        "artifacts": artifact_digests(root),
     }
 
 

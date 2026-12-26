@@ -49,7 +49,7 @@ The model's task countdown is advisory. Authorization, maximum output and the no
 
 ## Paired evaluation
 
-Use the private briefs CSV with unique IDs Q01 through Q12 and the original Q11 photo. Q01 is an original creation. The holdouts are Q05–08 and Q10–12. Keep stress subjects such as the narrow coupe and an unseen subject outside the release denominator. Freeze the checkout, model, catalog and LDraw installation across all jobs. Use separate directories for development runs and the release trial.
+Use the private briefs CSV with unique IDs Q01 through Q12 and the original Q11 photo. Q01 is an original creation. The holdouts are Q05–08 and Q10–12. Keep stress subjects such as the narrow coupe and an unseen subject outside the release denominator. Preparation records content digests of the Python engine, example archive, supplier catalog, LDraw geometry, input photo and schedule, plus the model ID. The runner and evaluator check these again. Keep the prepared directory and code revision together. Approved results also record digests of the exact model, guide and inventory to detect later edits. Use separate directories for development runs and the release trial.
 
 ```sh
 trial="$HOME/pip-trials/paired-1"

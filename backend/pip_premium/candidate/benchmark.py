@@ -2,10 +2,16 @@
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 from secrets import SystemRandom
 
+from pip_agent.examples.premium_library import ARCHIVE
+from pip_agent.ldraw import default_library_dir
+from src.utils.supplier_catalog import catalog_path
+
+from .. import agent
 from .jobs import photo, run_job
 
 SUBJECTS = tuple(f"Q{i:02}" for i in range(1, 13))
@@ -13,6 +19,43 @@ HOLDOUT = frozenset({"Q05", "Q06", "Q07", "Q08", "Q10", "Q11", "Q12"})
 TRIALS = tuple(f"{q}-{i}" for q in SUBJECTS for i in range(1, 4))
 ARMS = ("candidate", "baseline")
 STRATEGIES = ("candidate", "sculpt")
+
+
+def _tree(root, paths):
+    """Portable content identity, independent of location and modification time."""
+    digest = hashlib.sha256()
+    for path in sorted(paths):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _snapshot(manifest, image):
+    package = Path(__file__).resolve().parents[1]
+    library = default_library_dir()
+    geometry = [p for group in ("parts", "p") for p in (library / group).rglob("*.dat")]
+    if (library / "LDConfig.ldr").is_file():
+        geometry.append(library / "LDConfig.ldr")
+    schedule = {k: v for k, v in manifest.items() if k != "snapshot"}
+    return {
+        "model": agent.MODEL,
+        "engine": _tree(package, package.rglob("*.py")),
+        "supplier": hashlib.sha256(catalog_path().read_bytes()).hexdigest(),
+        "studies": hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(),
+        "geometry": _tree(library, geometry),
+        "schedule": hashlib.sha256(json.dumps(schedule, sort_keys=True).encode()).hexdigest(),
+        "photo": hashlib.sha256(image).hexdigest(),
+    }
+
+
+def frozen_manifest(root):
+    manifest = json.loads((root / "manifest.json").read_text())
+    current = _snapshot(manifest, (root / "Q11.jpg").read_bytes())
+    changed = [k for k, v in current.items() if manifest.get("snapshot", {}).get(k) != v]
+    if changed:
+        raise ValueError("Frozen trial inputs changed: " + ", ".join(changed))
+    check_workflows(root, manifest)
+    return manifest
 
 
 def workflow(manifest, arm):
@@ -56,20 +99,17 @@ def prepare(root, briefs, photograph, *, strategy="candidate"):
     rng = SystemRandom()
     rng.shuffle(order)
     jobs = [(trial, arm) for trial in order for arm in rng.sample(ARMS, 2)]
-    (root / "manifest.json").write_text(
-        json.dumps(
-            {"prompts": prompts, "jobs": jobs, "holdout": sorted(HOLDOUT), "strategy": strategy}, indent=2
-        )
-    )
+    manifest = {"prompts": prompts, "jobs": jobs, "holdout": sorted(HOLDOUT), "strategy": strategy}
+    manifest["snapshot"] = _snapshot(manifest, image)
+    (root / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
 
 def run(root, limit):
     from anthropic import Anthropic
 
-    manifest = json.loads((root / "manifest.json").read_text())
+    manifest = frozen_manifest(root)
     if sorted(map(tuple, manifest["jobs"])) != sorted((key, arm) for key in TRIALS for arm in ARMS):
         raise ValueError("Invalid paired schedule")
-    check_workflows(root, manifest)
     with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
         losses = 0
         for trial, arm in manifest["jobs"]:

@@ -10,8 +10,8 @@ from secrets import SystemRandom, token_hex
 from ..generation import _library
 from ..geometry import expand, poses, sections
 from ..tools import Studio
-from .benchmark import HOLDOUT, TRIALS, check_workflows
-from .jobs import charges
+from .benchmark import HOLDOUT, TRIALS, frozen_manifest
+from .jobs import artifact_digests, charges
 from .ledger import COMPUTE_RESERVE, DELIVERY_RESERVE, MODEL_LIMIT, Ledger
 from .review import ANGLES, sheet
 
@@ -30,8 +30,13 @@ def load_job(directory):
     if not metering["calls"] or any(result.get(k) != v for k, v in metering.items()):
         return None
     if result.get("approved"):
+        if result.get("artifacts") != artifact_digests(directory):
+            raise ValueError("Stored model, guide or inventory changed since verification.")
         source = (directory / "model.mpd").read_text()
         guide = (directory / "model.ldr").read_text()
+        steps = sum(line.strip() == "0 STEP" for line in guide.splitlines())
+        if steps != result.get("steps") or steps != result.get("verification", {}).get("steps"):
+            raise ValueError("Incorrect guide step count.")
         if poses(expand(sections(source))) != poses(expand(sections(guide))):
             raise ValueError("Stored guide differs from the evaluated model.")
     return result
@@ -62,8 +67,7 @@ def packets(root, sources):
     """Only run after the paired trial. Keep the key outside all reviewer folders."""
     from PIL import Image
 
-    manifest = json.loads((root / "manifest.json").read_text())
-    check_workflows(root, manifest)
+    manifest = frozen_manifest(root)
     studio = Studio(_library(), {}, {})
     rng = SystemRandom()
     keys, unresolved = {}, []
@@ -227,6 +231,6 @@ def report(root):
         file = root / name
         return json.loads(file.read_text()) if file.exists() else {}
 
-    check_workflows(root, read("manifest.json"))
+    frozen_manifest(root)
     jobs = {(t, a): load_job(root / t / a) for t in TRIALS for a in ("baseline", "candidate")}
     return gate(jobs, votes(root / "evaluation"), read("costs.json"), read("physical.json"))
