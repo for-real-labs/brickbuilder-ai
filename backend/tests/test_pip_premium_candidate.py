@@ -2194,3 +2194,77 @@ def test_lofted_body_uses_stock_and_replays_from_the_opening_layer(real_studio, 
     assert {p.name for p in task.parts} & {"50950.dat", "24309.dat", "15068.dat", "11477.dat"}
     src, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+def test_thirty_automatic_copies_keep_all_prefix_checks_and_one_definition(real_studio, monkeypatch):
+    from pip_premium.candidate import repeats, replay
+
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,8,6,0,0)
+    for i in range(30):
+        x,z=i%6,i//6
+        b(x,z,1,1,1,0)
+        p(x,z,1,1,4,71)
+        t(x,z,1,1,5,4)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    original = assembly.check_task(real_studio, [], groups, "rack")
+    counts = []
+    original_check = real_studio.validate_parts
+
+    def validate(parts):
+        counts.append(len(parts))
+        if original_check:
+            original_check(parts)
+
+    monkeypatch.setattr(real_studio, "validate_parts", validate)
+    task = repeats.factor(real_studio, [], original, "rack")
+    assert poses(original.parts) == poses(task.parts)
+    assert len(task.units) == 31 and len(task.groups) == 2
+    assert set(range(1, 92, 3)) <= set(counts)
+    assert counts.count(3) >= 30
+    source, guide = assembly.final(real_studio, [task])
+    assert guide.count("!BRICKBUILDER COPY ") == 30 and "COPY 30 30" in guide
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("where, problem", [(0, "plastic conflicts"), (200, "real connector")])
+def test_cached_copy_checks_cannot_use_a_future_mount_or_an_occupied_site(real_studio, where, problem):
+    groups = sections(f"""0 FILE main.ldr
+1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 part.ldr
+1 16 {where} 0 0 1 0 0 0 1 0 0 0 1 part.ldr
+0 FILE part.ldr
+1 4 10 -16 10 1 0 0 0 1 0 0 0 1 3024.dat""")
+    with pytest.raises(ValueError, match=problem):
+        assembly.check_task(real_studio, [], groups, "blocked", repeats=True)
+
+
+def test_only_preceding_instances_can_support_repeated_parts(real_studio):
+    groups = sections("""0 FILE main.ldr
+1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+1 16 0 -8 0 1 0 0 0 1 0 0 0 1 part.ldr
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 part.ldr
+0 FILE part.ldr
+1 4 10 -16 10 1 0 0 0 1 0 0 0 1 3024.dat""")
+    with pytest.raises(ValueError, match="real connector"):
+        assembly.check_task(real_studio, [], groups, "order", repeats=True)
+    root = groups["main.ldr"]
+    root[1], root[2] = root[2], root[1]
+    assert len(assembly.check_task(real_studio, [], groups, "order", repeats=True).units) == 3
+
+
+def test_trapped_member_does_not_discard_two_clear_copies(monkeypatch):
+    from pip_premium.candidate import repeats
+
+    links = [{1: {(0, 1, 0)}, 2: {(0, 1, 0)}, 3: {(0, 1, 0)}, 4: {(0, 1, 0)}}]
+    links += [{0: {(0, -1, 0)}} for _ in range(4)]
+    links[4][5] = {(0, 1, 0)}
+    links.append({4: {(0, -1, 0)}})
+    monkeypatch.setattr(repeats, "contacts", lambda *_: links)
+    bodies = SimpleNamespace(blocker=lambda i, axis, fixed: 0 if i == 2 else None)
+    monkeypatch.setattr(repeats, "DualResolutionBodies", lambda *_: bodies)
+    family = [(frozenset([i]), None, None) for i in (1, 2, 3, 4)]
+    chosen = repeats._removable(SimpleNamespace(profiles=None), [None] * 6, [family])
+    assert chosen == [[family[2], family[0]]]

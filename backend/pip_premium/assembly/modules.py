@@ -17,14 +17,17 @@ class Section:
     outward: tuple | None
 
 
-def _mount(profiles, parts, split):
-    links = contacts(parts, profiles)
+def _mount(profiles, parts, split, *, links=None, bodies=None):
+    """Test a prefix. Cached full-model data may also contain later, absent pieces."""
+    if links is None:
+        links = contacts(parts, profiles)
     fixed = set(range(split))
     moving = range(split, len(parts))
     joints = [axes for i in moving for j, axes in links[i].items() if j in fixed]
     if not joints:
         raise ValueError("Add a real connector across the section boundary.")
-    bodies = DualResolutionBodies(parts, profiles)
+    if bodies is None:
+        bodies = DualResolutionBodies(parts, profiles)
     for axis in sorted(set.intersection(*joints)):
         if all(bodies.blocker(i, axis, fixed) is None for i in moving):
             return axis

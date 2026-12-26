@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from dataclasses import replace
 
-from ..assembly.fit import contacts
+from ..assembly.fit import DualResolutionBodies, contacts
 from ..geometry import Piece, poses
 from . import assembly
 
@@ -141,6 +141,56 @@ def _label(studio, local):
     return re.sub("[^a-z0-9]+", "-", label).strip("-")[:16] or "detail"
 
 
+def _removable(studio, parts, motifs):
+    """Filter trapped instances before one bad copy can spoil an entire family.
+
+    Remove only units that can leave through the complete model, in reverse
+    installation order. Keep a connected core after every cut. This proposes
+    an order only. The checked hierarchy still needs the forward installation.
+    """
+    links = contacts(parts, studio.profiles)
+    bodies = DualResolutionBodies(parts, studio.profiles)
+    core = set(range(len(parts)))
+    selected = []
+    total = 0
+    for family in motifs:
+        pending = core.copy()
+        accepted = []
+        for copy in family:
+            ids = copy[0]
+            if not ids < pending:
+                continue
+            fixed = pending - ids
+            joints = [choices for i in ids for j, choices in links[i].items() if j in fixed]
+            if not joints or not any(
+                all(bodies.blocker(i, axis, fixed) is None for i in ids)
+                for axis in sorted(set.intersection(*joints))
+            ):
+                continue
+            # All neighbours of a removed connected unit must still reach
+            # each other in the remaining graph.
+            adjacent = {j for i in ids for j in links[i] if j in fixed}
+            queue = [adjacent.pop()]
+            reached = set(queue)
+            for i in queue:
+                if not adjacent:
+                    break
+                for j in links[i]:
+                    if j in fixed and j not in reached:
+                        reached.add(j)
+                        adjacent.discard(j)
+                        queue.append(j)
+            if adjacent:
+                continue
+            accepted.append(copy)
+            pending = fixed
+        if len(accepted) > 1 and total + len(accepted) < 128:
+            selected.append(accepted[::-1])
+            core = pending
+            total += len(accepted)
+    return selected[::-1]
+
+
 def factor(studio, previous, task, title):
     """Prefer authored hierarchy. A flat task is already checked before this optional pass."""
     if len(task.groups) != 1 or len(task.parts) < 7:
@@ -151,7 +201,8 @@ def factor(studio, previous, task, title):
         return task
     # Prefer the largest number of covered placements. Isolate incompatible
     # motifs before giving up on all the other independently removable details.
-    for selection in (motifs, *([group] for group in motifs[:2] if len(motifs) > 1)):
+    best = _removable(studio, parts, motifs) if not previous else motifs
+    for selection in (best, *([group] for group in motifs[:2] if len(motifs) > 1 or not best)):
         result = _try(studio, previous, task, title, parts, selection)
         if result is not task:
             return result
@@ -167,7 +218,7 @@ def _try(studio, previous, task, title, parts, motifs):
             if not pending.intersection(indices) and len(pending) + len(indices) < len(parts):
                 pending.update(indices)
                 chosen.append((base, local))
-        if len(chosen) < 2 or len(mounts) + len(chosen) > 24:
+        if len(chosen) < 2 or len(mounts) + len(chosen) > (24 if previous else 127):
             continue
         used = pending
         _, local = chosen[0]
@@ -179,7 +230,7 @@ def _try(studio, previous, task, title, parts, motifs):
     core = [p for i, p in enumerate(parts) if i not in used]
     groups = {"main.ldr": [*core, *mounts], **names}
     try:
-        checked = assembly.check_task(studio, previous, groups, title, task.code, task.option)
+        checked = assembly.check_task(studio, previous, groups, title, task.code, task.option, repeats=True)
     except ValueError:
         # Some identical groups must be threaded together piece by piece.
         return task

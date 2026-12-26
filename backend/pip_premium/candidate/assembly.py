@@ -9,7 +9,7 @@ import numpy as np
 from ..assembly import Move, _directions, modules, row
 from ..assembly.fit import DualResolutionBodies, contacts
 from ..geometry import Piece, expand, poses, sections
-from . import strength
+from . import replay, strength
 
 
 @dataclass(frozen=True)
@@ -26,13 +26,16 @@ class Task:
         return [p for u in self.units for p in u.parts]
 
 
-def _strength(studio, fixed, parts):
+def _strength(studio, fixed, parts, *, measured=None):
     if not fixed or len(parts) < 8:
         return
-    sites = {}
-    links = contacts(fixed + parts, studio.profiles, sites)
+    if measured is None:
+        sites = {}
+        links = contacts(fixed + parts, studio.profiles, sites)
+    else:
+        links, sites = measured
     anchors = set()
-    for i in range(len(fixed), len(links)):
+    for i in range(len(fixed), len(fixed) + len(parts)):
         for j in links[i]:
             if j < len(fixed):
                 anchors.update(sites.get((j, i), ()))
@@ -68,7 +71,7 @@ def _label(name):
     return re.sub("[^A-Za-z0-9]+", "-", name.removesuffix(".ldr")).strip("-")[:22] or "Unit"
 
 
-def check_task(studio, previous, groups, title, code="", option=0):
+def check_task(studio, previous, groups, title, code="", option=0, *, repeats=False):
     """Build each definition in its actual pose. Install siblings in authored order.
 
     Loose pieces form a connected core built before the referenced children.
@@ -90,6 +93,8 @@ def check_task(studio, previous, groups, title, code="", option=0):
     expected = expand(groups)  # Enforce recursion and expansion limits before expensive checks.
     if len(expected) > 3000:
         raise ValueError("Reduce the size of this design task.")
+    if repeats and not previous:
+        return _repeated(studio, groups, expected, code, option)
     prefix = [unit for t in previous for unit in t.units]
     names = {}
     seen = set()
@@ -132,6 +137,48 @@ def check_task(studio, previous, groups, title, code="", option=0):
     if set(groups) != seen or poses(_parts(units)) != poses(expected):
         raise ValueError("Unused definition or inconsistent expansion. Place each named assembly.")
     return Task(groups, tuple(units), names, code, option)
+
+
+def _repeated(studio, groups, parts, code, option):
+    """Install a flat core and named copies using the same measured collision graph.
+
+    A full dual-resolution clearance check covers every pair in every prefix.
+    Prove each prefix buildable by installing its independently checked next unit,
+    then replay the actual steps. No alternative dismantling order is assumed.
+    """
+    root = groups["main.ldr"]
+    mounts = [p for p in root if p.name in groups]
+    split = len(root) - len(mounts)
+    if (
+        not split
+        or not 1 <= len(mounts) < 128
+        or any(p.name not in groups for p in root[split:])
+        or {p.name for p in mounts} != set(groups) - {"main.ldr"}
+        or any(p.name in groups for k, rows in groups.items() if k != "main.ldr" for p in rows)
+    ):
+        raise ValueError("Expected one core followed by flat repeat instances.")
+    units = [_attach(studio, [], parts[:split], "main.ldr")]
+    sites = {}
+    links = contacts(parts, studio.profiles, sites)
+    bodies = DualResolutionBodies(parts, studio.profiles)
+    if next(bodies.collisions(), None) is not None:
+        raise ValueError("Repeated installation has plastic conflicts.")
+    names = {}
+    for mount in mounts:
+        end = split + len(groups[mount.name])
+        moving = parts[split:end]
+        solo = _attach(studio, [], moving, mount.name)
+        if studio.validate_parts:
+            studio.validate_parts(parts[:end])
+        direction = modules._mount(studio.profiles, parts[:end], split, links=links, bodies=bodies)
+        _strength(studio, parts[:split], moving, measured=(links, sites))
+        names[tuple(range(split, end))] = (mount.name, _label(mount.name), mount.rotation)
+        units.append(replace(solo, outward=direction, moves=modules._offset(solo.moves, split)))
+        split = end
+    result = Task(groups, tuple(units), names, code, option)
+    source, steps = final(studio, [result])
+    replay.verify(studio.profiles, source, steps)
+    return result
 
 
 def _sequence(units):
