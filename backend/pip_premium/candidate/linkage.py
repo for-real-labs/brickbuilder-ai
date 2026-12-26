@@ -44,3 +44,194 @@ def jointed(body, x, z, h, a, angles, color, accent, pin):
         add(2431, accent, 0, -10, -20)
         add(2431, color, 0, -10, -40)
         origin = [p + v for p, v in zip(origin, apply(frame, (0, 0, -60)))]
+
+
+def wall_seat(body, x, z, h, a, pitch, color):
+    """Choose an outward installation when a high backing blocks the vertical drop."""
+    if pitch != 45:
+        return False
+    along = (0, 1) if a % 180 else (1, 0)
+    row = [(x + i * along[0], z + i * along[1]) for i in range(3)]
+    if not any((i, j, h + 2) in body.cells for i, j in row):
+        return False
+    if not all((i, j, h - 1) in body.cells for i, j in row):
+        return False
+    if not all((i, j, h - 2) in body.cells for i, j in row):
+        return False
+    for i, j in row:
+        body._anchor(i, j, h - 1, a, color)
+    return True
+
+
+def _cover(add, index, color, accent):
+    """Flare the root to four studs, closing the first two gaps with overhanging bows."""
+    if index == 0:
+        add(3020, accent, 0, -10, -30)
+        add(3710, color, 0, -18, -20)
+        for dx in (-20, 20):
+            add(24309, color, dx, -34, -40)
+    elif index == 1:
+        add(3021, accent, 0, -10, -30)
+        add(3623, color, 0, -18, -20)
+        for dx in (-20, 0, 20):
+            add(50950, color, dx, -34, -40)
+    elif index % 2:
+        for dx in (-20, 20):
+            add(54200, color, dx, -2, -20, 90 if dx < 0 else 270)
+            add(98138, accent, dx, -10, -40)
+        add("2412b", color, 0, -10, -30, 90)
+    else:
+        add("3023b", accent, 0, -10, -20)
+        add(15068, color, 0, -2, -30)
+
+
+def links(body, angles, color, accent, pin, taper=None, wall=False):
+    """Alternating 3- and 2-stud leaves on separate 3L cross pins.
+
+    The inner pair of clips holds the pin at ±10 LDU and the outer pair
+    at ±20. The 8 LDU clips clear each other and both ends of the pin.
+    Every leaf bridges its two rows of clips with one plate underneath.
+    """
+    if not 1 <= len(angles) <= 6:
+        raise ValueError("Use one to six links.")
+    previous = 0
+    for angle in angles:
+        if type(angle) is not int or angle % 45 or abs(angle) > 180 or abs(angle - previous) > 45:
+            raise ValueError(
+                "Use absolute 45 degree pitches up to 180, changing at most 45 from the previous link or level."
+            )
+        previous = angle
+    frame = rx(90) if wall else ry(0)
+    pivot = (30, -6, -16) if wall else (30, -8, 10)
+
+    def add(pid, tone, dx, dy, dz, turn=0):
+        pos = [p + v for p, v in zip(pivot, apply(frame, (dx, dy, dz)))]
+        body.m.add(pid, tone, *pos, mul(frame, ry(turn)))
+
+    if wall:
+        # Three side studs at h+0.75 plates carry a 1x3 transverse plate.
+        # The clips sit one more plate out. The first 3L pin is 14 LDU from the wall.
+        add(3623, color, 0, 8, 0)
+    for dx in (-20, 20):
+        add(61252, color, dx, 0, 0)
+    add(3024, color, 0, 0, 0)
+    add(63864, accent, 0, -8, 0)
+    pivot = [p + v for p, v in zip(pivot, apply(frame, (0, 2, -20)))]
+    for i, angle in enumerate(angles):
+        start = [p + v for p, v in zip(pivot, (-30, 0, 0))]
+        body.m.add(87994, pin, *start, rz(-90))
+        frame = rx(angle)
+        last = i + 1 == len(angles)
+        if i % 2:
+            add(3021, color, 0, 6, -30)
+            for dx in (-20, 20):
+                add(61252, color, dx, -2, -20, 180)
+                add(3024 if last else 61252, color, dx, -2, -40)
+            add("3023b", color, 0, -2, -30, 90)
+            if taper is None:
+                add(63864, color, 0, -10, -20)
+                add(63864, accent, 0, -10, -40)
+        else:
+            add(3022, color, 0, 6, -30)
+            add("60470a", color, 0, -2, -20, 180)
+            add("3023b" if last else "60470a", color, 0, -2, -40)
+            if taper is None:
+                add("2412b", accent, 0, -10, -20)
+                add("3069b", color, 0, -10, -40)
+        if taper is not None:
+            _cover(add, i, taper, accent)
+        pivot = [p + v for p, v in zip(pivot, apply(frame, (0, 0, -60)))]
+
+
+def column(body, height, color, metal, accent, foot, style, cap):
+    """Flanged column with a studded top and a ring of four two-stud lateral ports."""
+    if type(height) is not int or not 24 <= height <= 42 or height % 3:
+        raise ValueError("Use a column height of 24 to 42 plates in steps of three.")
+    if (
+        type(foot) is not int
+        or type(cap) is not int
+        or foot not in (4, 6)
+        or style not in ("cone", "stays", "plain")
+        or cap not in (2, 3)
+    ):
+        raise ValueError("Use foot 4 or 6, style cone, stays or plain, cap 2 or 3.")
+    over = foot == 6
+    cx, cz = 40, 40
+    body.m.add(18897 if over else 87081, metal, cx, -24, cz)
+    if over:
+        for a in (0, 90, 180, 270):
+            u, _, v = apply(ry(a), (0, 0, -50))
+            body.m.add("3069b", accent, cx + u, -32, cz + v, ry(a))
+    if style == "cone":
+        body.m.add("3943b", color, cx, -72, cz)
+    else:
+        body._drum(0, 0, 3, [(4, 6, color)], None, 0)
+    # A 3-wide dish extends 6 LDU past the first 4x4 top drum.
+    # Keep another full course above it so a bridging plate can span the top.
+    stem = min(height - (21 if cap == 3 else 18), 12)
+    body._drum(
+        1,
+        1,
+        9,
+        [(2, 1, accent), (2, stem - 2, metal), (2, 1, accent)],
+        None,
+        0,
+    )
+    if style == "stays":
+        for i, j in ((0, 1), (3, 2)):
+            for level in range(0, stem, 3):
+                body._part("3062b", i, j, 9 + level, accent, 0)
+    level = 12 + stem
+    body._drum(0, 0, level - 3, [(4, 3, metal)], None, 0)
+    body.m.add(3003, metal, cx, -8 * (level + 3), cz)
+    for i, j, a in ((1, 0, 0), (0, 1, 90), (1, 3, 180), (3, 1, 270)):
+        body._optic(i, j, level, a, cap, accent, metal, metal)
+    body._drum(0, 0, level + 3, [(4, height - stem - 15, color)], None, 0)
+
+
+def seat(body, depth, high, color, base):
+    """A curved back on two forward studs with a separate transverse headrest."""
+    add = body.m.add
+    rear = 20 * (depth - 1)
+    add(3021 if depth == 3 else 3020, base, 20, -8, depth * 10, ry(90))
+    if depth == 3:
+        add(85984, color, 20, -8, 10)
+    else:
+        add(15068, color, 20, -8, 20)
+    add("3069b", base, 20, -16, rear - 10)
+    add(3004, base, 20, -32, rear + 10)
+    for x in (10, 30):
+        add(87087, color, x, -56, rear + 10)
+    # Both low sockets on 15068 align with the side studs at y=-46.
+    # The curved lower lip meets the smooth tile at y=-16.
+    add(15068, color, 20, -36, rear, mul(rx(90), ry(180)))
+    if high:
+        add(32028, base, 20, -64, rear + 10)
+        add(85984, color, 20, -64, rear + 10, ry(180))
+    else:
+        add("3069b", color, 20, -64, rear + 10)
+
+
+def control(body, rim, base):
+    """Fixed steering wheel on a round jumper, operator at positive Z."""
+    add = body.m.add
+    add("3023b", base, 20, -8, 10)
+    for x in (10, 30):
+        add(87087, rim, x, -32, 10, ry(180))
+    add("3069b", base, 20, -40, 10)
+    add(18674, base, 20, -32, 28, rx(-90))
+    add(16091, rim, 20, -32, 36, rx(-90))
+
+
+def fairing(body, color, flush):
+    """Pair opposite 62361 lips and bridge the end studs in a local 2×6 frame."""
+    for x, yaw in ((10, 180), (30, 0)):
+        body.m.add(62361, color, x, -24, 60, ry(yaw))
+        if flush:
+            body.m.add(93273, color, x, -16, 60)
+    for z, yaw in ((10, 0), (110, 180)):
+        if flush:
+            body.m.add(85984, color, 20, -8, z, ry(yaw))
+        else:
+            body.m.add("3023b", color, 20, -16, z)
+            body.m.add(24309, color, 20, -40, 30 if z == 10 else 90, ry(yaw))

@@ -15,6 +15,41 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Construction examples and mounting order
+
+The sculpt planner receives up to three relevant, locally rendered examples with
+their footprints and part counts. They use the same isolated Python workspace,
+stock checks and connection tests as the design. A job caches these studies. The
+builder keeps the selected tools, their dependencies and original customer input.
+An empty response can retry with the requested scale and a narrower palette.
+
+- `f.seat` builds a two-stud-wide chair with a sideways curved back on two studs.
+  `f.control` builds a static steering wheel on a round jumper. Reserve their full
+  heights of eight or ten plates for a seat and seven plates for the control.
+- `f.column` makes flanged posts with paired stays or a plain or conical shaft.
+  `f.links` builds a narrow segmented strip with optional tapered armor. These
+  are checked display poses. Neither helper certifies movement or working loads.
+- `f.optic` can use an in-stock printed eye or clock face. A missing print
+  cannot silently become a different part or color.
+- `f.axle(...,large=True,fairing=color)` spans the 92402 tire with a
+  six-piece arch on four mounting studs. Reserve the outer three columns
+  on each side over six rows, from z−3 through z+2. Tie the end supports
+  to the chassis from two to six plates above the floor. The lips add
+  about one stud to the outside width. The standard crown is 13 plates
+  high. Use `flush=True` for an 11-plate crown. Both share one footprint.
+- `f.band(...,colors=[c,c],base=b,slim=True)` seats a one-plate light or
+  marking between two matching rows. The polished packing leaves mounting
+  studs at measured glazing sockets and can tile the remaining ledge.
+  On a raked roof, the outer pillars match the body. Pass an explicit
+  `edge` color, including black, for contrasting supports.
+
+If a loose outer piece blocks an interior assembly, the first task can try
+installing the outer pieces last. The host follows the measured insertion ray
+and checks both sample grids. It keeps connected covers intact and installs
+loose finishing pieces individually. Every resulting installation is checked
+again, including after repeat detection. An earlier named assembly stays fixed.
+The procedure changes only the installation order and grouping.
+
 ### Visual targets
 
 The sculpt planner may specify up to three focal regions. Give each a name, a box in

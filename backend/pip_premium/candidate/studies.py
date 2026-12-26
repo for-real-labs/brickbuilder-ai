@@ -242,6 +242,7 @@ class Studies:
                 self.ranked[feature["feature"]].append((path, section))
         self.credits = {}
         self.mounts = {}
+        self.previews = {}
         self.example = lru_cache(maxsize=40)(self._example)
 
     def _example(self, index, path, section):

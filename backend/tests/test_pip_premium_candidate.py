@@ -3763,3 +3763,530 @@ def test_checked_local_repair_after_failed_edit_preserves_every_gate(
     prior = (tmp_path / "checked.mpd").read_text()
     assert poses(expand(sections(prior))) == poses(votes[0][0].parts)
     replay.verify(real_studio.profiles, prior, (tmp_path / "checked.ldr").read_text())
+
+
+@pytest.mark.parametrize("a,x,z", [(0, 0, 0), (90, 0, 0), (180, 0, 2), (270, 2, 0)])
+def test_alternating_links_mount_with_a_clear_pin_at_every_joint(real_studio, a, x, z):
+    from collections import Counter
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,3,3,43,70)
+    f.links({x},{z},43,{a},[45,90,90,90,45,0],70,297)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert "links-1.ldr" in task.groups
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    pins = [i for i, p in enumerate(parts) if p.name == "87994.dat"]
+    assert len(pins) == 6
+    for i in pins:
+        assert Counter(parts[j].name for j in links[i]) == {"61252.dat": 2, "60470a.dat": 1}
+        assert all(len(v) == 2 for v in links[i].values())
+    # Shift along the pin until it no longer spans the outer pair.
+    pin = parts[pins[0]]
+    moved = replace(pin, xyz=pin.xyz + pin.rotation[:, 1] * 10)
+    assert len(contacts([moved, *(parts[j] for j in links[pins[0]])], real_studio.profiles)[0]) == 2
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_slim_links_reject_unmeasured_bends_and_trapped_assemblies(real_studio):
+    from pip_premium.candidate.linkage import links
+
+    for steps in ([], [30], [90], [45, 135], [0] * 7, [45, 90, 135, 180, 225]):
+        with pytest.raises(ValueError):
+            links(None, steps, 70, 297, 71)
+    layout, _ = _wall_assembly("unused")
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(
+            real_studio,
+            [],
+            layout,
+            """def design(f):
+    f.box(0,0,0,6,6,20,70)
+    f.links(1,4,9,0,[45,90],70,297)
+""",
+        )
+
+
+@pytest.mark.parametrize(
+    "foot,style,height,cap", [(6, "stays", 27, 3), (4, "cone", 24, 2), (4, "plain", 42, 3)]
+)
+def test_capped_columns_clear_a_shared_deck_and_replay_individual_installations(
+    real_studio, foot, style, height, cap
+):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,{height},12,4,4,1)
+    for x in (0,8):
+        f.column(x,0,0,{height},70,72,297,{foot},'{style}',{cap})
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "column-1.ldr" for p in task.groups["main.ldr"]) == 2
+    assert sum(p.name == "87087.dat" for p in task.groups["column-1.ldr"]) == 8
+    assert len(task.units) == 3 and all(u.outward for u in task.units[1:])
+    doc, guide = assembly.final(real_studio, [task])
+    assert "0 !BRICKBUILDER COPY 2 2" in guide
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+def test_capped_columns_reject_overlap_and_unknown_sizes(real_studio):
+    from pip_premium.candidate.linkage import column
+
+    for height, foot, style, cap in [(22, 4, "stays", 2), (24, 5, "cone", 2), (30, 4, "stays", 4)]:
+        with pytest.raises(ValueError):
+            column(None, height, 1, 72, 15, foot, style, cap)
+    layout, _ = _wall_assembly("unused")
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(
+            real_studio,
+            [],
+            layout,
+            """def design(f):
+    f.box(0,0,27,11,4,4,1)
+    for x in (0,7):
+        f.column(x,0,0,27,70,72,297,6,'stays',3)
+""",
+        )
+
+
+def test_component_palette_requires_stock_for_each_role():
+    from pip_premium.candidate.samples import linkage_tools
+
+    parts = dict.fromkeys(
+        ("61252", "3024", "3021", "3022", "3023b", "60470a", "63864", "3069b", "2412b"), (4,)
+    )
+    assert not list(linkage_tools("segmented hinge", parts))
+    parts["87994"] = [71]
+    assert "f.links(" in next(linkage_tools("curled appendage", parts))
+    assert not list(linkage_tools("cabin", parts))
+    parts["2412b"] = [72]
+    assert not list(linkage_tools("segmented hinge", parts))
+    parts = dict.fromkeys(
+        (
+            "3943b",
+            "87081",
+            "18897",
+            "3941",
+            "4032a",
+            "3003",
+            "87087",
+            "18674",
+            "98138",
+            "14769",
+            "3069b",
+            "3062b",
+            "43898",
+        ),
+        (72,),
+    )
+    assert "f.column(" in next(linkage_tools("hydraulic piston", parts))
+    parts["18674"] = [1]
+    assert not list(linkage_tools("hydraulic piston", parts))
+
+
+def test_illustrated_techniques_use_bounded_job_local_cache_and_only_trusted_code(real_studio, monkeypatch):
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    layout, _ = _wall_assembly("unused")
+    features = [{"feature": name, "parts": ""} for name in ("gears", "flanged columns", "segmented strip")]
+    ref = plan.Reference([text("untrusted_string()")], "illustrated mechanical assembly with optics")
+    refs = Studies(real_studio, features)
+    original = systems.run_guest
+    programs = []
+
+    def capture(studio, program):
+        programs.append(program)
+        return original(studio, program)
+
+    monkeypatch.setattr(systems, "run_guest", capture)
+    _, examples = sculpt.context(ref, refs, layout)
+    assert len(programs) == 3 and all("untrusted_string" not in p for p in programs)
+    assert all(tool in examples[-2]["text"] for tool in ("f.links(", "f.column(", "f.gears("))
+    assert "minX,minZ,maxX,maxZ,minH,maxH" in examples[-2]["text"]
+    with Image.open(BytesIO(base64.b64decode(examples[-1]["source"]["data"]))) as image:
+        assert image.size == (720, 240)
+    assert sculpt.context(ref, refs, layout)[1] == examples
+    assert len(programs) == 3
+
+    def reject(_):
+        raise ValueError("Fixture exceeds inventory")
+
+    monkeypatch.setattr(real_studio, "validate_parts", reject)
+    assert not sculpt.context(ref, Studies(real_studio, features), layout)[1]
+
+
+@pytest.mark.parametrize(
+    "mark,cap,part", [("clock", 4, "14769p0f"), ("eye", 2, "14769p01"), ("lid", 4, "14769p0d")]
+)
+def test_stock_prints_keep_their_identity_orientation_and_color_in_the_guide(real_studio, mark, cap, part):
+    import numpy as np
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,6,6,14,72)
+    for x,z,a in ((2,0,0),(0,2,90),(2,5,180),(5,2,270)):
+        f.optic(x,z,5,a,{cap},297,15,0,mark='{mark}')
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    faces = [p for p in expand(sections(guide)) if p.name == part + ".dat"]
+    assert len(faces) == 4
+    for face in faces:
+        assert face.color == 15
+        assert np.allclose(face.rotation[:, 2], (0, -1, 0))
+
+
+def test_prints_require_specific_stock_white_and_a_compatible_bezel():
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.solid import Solid
+
+    stock = {"4032a": [0, 71], "87087": [0], "68325": [71], "67095": [43], "14769p0f": [0]}
+    assert "'clock'" not in sculpt._optics(stock)
+    stock["14769p0f"] = [15]
+    assert "'clock'" in sculpt._optics(stock) and "'eye'" not in sculpt._optics(stock)
+    for diameter, glass, mark in [(3, 15, "eye"), (2, 19, "clock"), (4, 15, "control")]:
+        with pytest.raises(ValueError, match="Printed optics"):
+            Solid(None).optic(0, 0, 0, 0, diameter, 0, glass, mark=mark)
+
+
+def test_tapered_link_variant_keeps_the_pins_and_adds_real_curved_armor(real_studio):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(-3,-2,0,9,7,2,72)
+    f.box(0,0,2,3,3,41,72)
+    f.links(0,0,43,0,[45,90,90,45,0],70,297)
+"""
+    name, variant = next(sculpt.finish_variants(code, "curl the segmented arm"))
+    assert name == "taper"
+    assert not list(sculpt.finish_variants(code, "revise the cabin"))
+    assert ("tapered links", variant) in sculpt.profiles(code)
+    before, after = (build.proposals(real_studio, [], layout, design)[0] for design in (code, variant))
+    assert poses([p for p in before.parts if p.name == "87994.dat"]) == poses(
+        [p for p in after.parts if p.name == "87994.dat"]
+    )
+    assert sum(p.name == "24309.dat" for p in after.parts) == 2
+    assert sum(p.name == "50950.dat" for p in after.parts) == 3
+    source, guide = assembly.final(real_studio, [after])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    "a,x,z,direction",
+    [(0, 2, 0, (0, 0, -1)), (90, 0, 2, (-1, 0, 0)), (180, 2, 6, (0, 0, 1)), (270, 6, 2, (1, 0, 0))],
+)
+def test_strips_install_on_three_side_studs_when_the_wall_blocks_a_vertical_drop(
+    real_studio, a, x, z, direction
+):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,7,7,47,72)
+    f.links({x},{z},36,{a},[45,90,90,45,0],72,297,taper=70)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert task.units[-1].outward == direction
+    wall, strip = task.units
+    links = contacts(wall.parts + strip.parts, real_studio.profiles)
+    mounts = [i for i in range(len(wall.parts)) if any(j >= len(wall.parts) for j in links[i])]
+    assert [wall.parts[i].name for i in mounts] == ["87087.dat"] * 3
+    doc, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("a,depth,high", [(0, 3, True), (90, 4, True), (180, 3, False), (270, 4, False)])
+def test_curved_seats_repeat_and_steering_jumper_keeps_its_socket(real_studio, a, depth, high):
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    w, d = (depth + 3, 5) if a % 180 else (5, depth + 3)
+    x, z = {0: (0, 3), 90: (3, 0), 180: (0, 0), 270: (0, 0)}[a]
+    cx, cz = (depth, 0) if a == 270 else (0, depth) if a == 180 else (0, 0)
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},2,72)
+    for i in (0,3):
+        f.seat({x}+i*{int(a % 180 == 0)},{z}+i*{int(a % 180 != 0)},2,19,0,{a},{depth},{high})
+    f.control({cx},{cz},2,0,71,{a})
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert len(task.units) == 4
+    assert len(task.groups["seat-1.ldr"]) == 8 + int(high)
+    assert sum(p.name == "seat-1.ldr" for p in task.groups["main.ldr"]) == 2
+    parts = task.parts
+    rim = next(p for p in parts if p.name == "16091.dat")
+    boss = next(p for p in parts if p.name == "18674.dat")
+    assert contacts([rim, boss], real_studio.profiles)[0]
+    shifted = replace(rim, xyz=rim.xyz + rim.rotation[:, 0] * 5)
+    assert not contacts([shifted, boss], real_studio.profiles)[0]
+    doc, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+def test_seating_obeys_stock_and_rejects_unmeasured_footprints_and_overlaps(real_studio):
+    from pip_premium.candidate import samples
+    from pip_premium.candidate.solid import Solid
+
+    stock = dict.fromkeys(["3023b", "3069b", "18674", "87087", "16091"], (0,))
+    assert "f.control" in next(samples.linkage_tools("dashboard", stock))
+    stock["16091"] = [4]
+    assert not list(samples.linkage_tools("dashboard seat", stock))
+    with pytest.raises(ValueError, match="seat"):
+        Solid(None).seat(0, 0, 0, 1, depth=2)
+    layout, _ = _wall_assembly("unused")
+    with pytest.raises(ValueError, match="Duplicate"):
+        build.proposals(
+            real_studio,
+            [],
+            layout,
+            """def design(f):
+    f.box(0,0,0,4,5,2,71)
+    f.seat(0,0,2,19)
+    f.seat(1,0,2,4)
+""",
+        )
+
+
+def test_rolling_scale_probes_use_measured_diameters_and_clearance(real_studio):
+    from pip_premium.candidate import samples
+
+    stock = dict.fromkeys(["66727", "55981", "2458", "18977", "92402"], (0,))
+    scales = [(9, 21, 15), (11, 24, 9), (4, 3, 2)]
+    report = samples.axle_scales(real_studio, stock, scales)
+    assert "D=3 [(0, 3.0, 7.0, 7), (1, 3.7, 8.0, 1)]" in report
+    assert "D=3.8 [(0, 2.4, 5.5, 5)]" in report
+    assert "scale 0, large=False, axle width 9" in report
+    stock.update(dict.fromkeys(["62361", "93273", "85984"], (1,)))
+    flared = samples.axle_scales(real_studio, stock, [(12, 24, 12)])
+    assert "large=True, axle width 11, fairing lip to width 12, h11 flush" in flared
+    assert "h13" not in flared
+    assert "fairing" not in samples.axle_scales(real_studio, stock, [(12, 24, 10)])
+    stock["92402"] = [1]
+    assert "large=True" not in samples.axle_scales(real_studio, stock, scales)
+    del stock["2458"]
+    assert not samples.axle_scales(real_studio, stock, scales)
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_builder_keeps_measured_choices_and_customer_constraints_without_unrelated_tools(retry):
+    from pip_premium.candidate import sculpt
+
+    photo = {"type": "image", "source": {}}
+    original = [text("Customer notes"), photo]
+    content = [
+        *original,
+        text("""Target X width 9, Z depth 22, H 18 plates.
+Use f.visor and a striking profile.
+Measured construction tools
+Visual goals keep supporting detail in view
+f.visor a selected pane
+f.roof supporting table
+f.control wheel
+f.propeller unrelated
+f.fan unrelated
+f.plaque plate
+Restricted inventory A
+15068 curve same colors as 3069b
+3069b color 4
+92950 arch 15"""),
+    ]
+    cards = [text("f.control(0,0,0)"), photo]
+    packet = sculpt.drawing_context(content, cards, retry=retry)
+    assert packet[:-1] == original
+    tools = packet[-1]["text"]
+    assert all(
+        key in tools
+        for key in (
+            "Target X width 9",
+            "f.visor a selected",
+            "f.roof supporting",
+            "f.control wheel",
+            "Restricted inventory A",
+            "Visual goals",
+            "15068 curve",
+            "3069b color 4",
+        )
+    )
+    assert "f.propeller" not in tools and "f.fan" not in tools
+    assert ("92950" in tools) != retry
+    assert ("striking profile" in tools) != retry
+    assert "f.propeller" in content[-1]["text"]
+
+
+_ENCLOSURE = """def design(f):
+    f.box(0,0,0,6,12,2,72)
+    for x in (0,5):
+        f.box(x,0,2,1,12,8,1)
+    f.box(0,0,2,6,1,8,1)
+    f.box(0,11,2,6,1,8,1)
+    for x in (1,3):
+        f.seat(x,3,2,19,0,high=False)
+"""
+
+
+@pytest.mark.parametrize(
+    "roof,loose",
+    [
+        ("    f.box(0,6,2,6,6,8,1)\n    f.visor(0,0,10,6,1,40)", 4),
+        ("    f.visor(0,0,10,6,1,40,panorama=True)", 0),
+        ("    for z in (3,5):\n        f.part(3666,0,z,10,15)", 2),
+    ],
+)
+def test_enclosures_close_after_both_chairs_without_changing_any_part(real_studio, roof, loose):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = _ENCLOSURE + roof
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="slide into place"):
+        assembly.check_task(real_studio, [], groups, "order")
+    task = build.proposals(real_studio, [], layout, code)[0]
+    source, guide = assembly.final(real_studio, [task])
+    assert task.finishing == loose
+    assert poses(expand(groups)) == poses(task.parts) == poses(expand(sections(source)))
+    assert "0 !BRICKBUILDER COPY 2 2" in guide
+    assert all(len(rows) > 1 for name, rows in sections(guide).items() if name.startswith("cover-"))
+    if loose:
+        assert all(len(unit.parts) == 1 and not unit.moves and unit.outward for unit in task.units[-loose:])
+    if "visor" in roof:
+        assert "cover-1.ldr" in task.groups
+        assert guide.index("seat-1-") < guide.index("cover-1-")
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_finishing_order_never_repairs_a_solid_intersection(real_studio):
+    layout, _ = _wall_assembly("unused")
+    code = (
+        _ENCLOSURE
+        + """    for z in (3,5):
+        f.part(3666,0,z,9,15)
+"""
+    )
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code)
+
+
+@pytest.mark.parametrize("width,flush", [(6, True), (8, False), (10, True), (12, False)])
+def test_four_wide_arch_installations_clear_large_tyres_and_replay(real_studio, width, flush):
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import DualResolutionBodies, contacts
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(1,-1,3,{width - 4},18,4,1)
+    for j in (3,13): f.axle(-1,j,{width},floor=1,large=True,fairing=1,flush={flush})
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert len(task.groups["arch-1.ldr"]) == 6
+    assert sum(p.name == "arch-1.ldr" for p in task.groups["main.ldr"]) == 4
+    parts = task.parts
+    arches = [i for i, p in enumerate(parts) if p.name == "62361.dat"]
+    tires = [p for p in parts if p.name == "92402.dat"]
+    assert len(arches) == 8 and len(tires) == 4
+    mounting = {}
+    graph = contacts(parts, real_studio.profiles, mounting)
+    for i in arches:
+        anchors = {site for j in graph[i] for site in mounting[tuple(sorted((i, j)))] if site[1] == -72}
+        assert len(anchors) == 2
+    lowered = [replace(parts[i], xyz=parts[i].xyz + [0, 8, 0]) for i in arches]
+    assert len(list(DualResolutionBodies(lowered + tires, real_studio.profiles).collisions())) == 8
+    source, guide = assembly.final(real_studio, [task])
+    assert "0 !BRICKBUILDER COPY 4 4" in guide
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    preference = dict(sculpt.finish_variants(code, "Improve the arches"))
+    assert "alternate arches" in preference["arch"]
+
+
+def test_arch_profiles_require_common_stock_and_the_correct_axle():
+    from pip_premium.candidate import samples
+    from pip_premium.candidate.solid import Solid
+
+    stock = dict.fromkeys(("62361", "3023b", "24309", "93273", "85984"), (1, 2))
+    stock["85984"] = [2]
+    stock["24309"] = [1, 15]
+    assert list(samples.arch_options(stock)) == [(False, [1]), (True, [2])]
+    del stock["62361"]
+    assert not list(samples.arch_options(stock))
+    with pytest.raises(ValueError, match="large=True"):
+        Solid(None).axle(0, 3, 8, fairing=1)
+    with pytest.raises(ValueError, match="small tyres only"):
+        Solid(None).axle(0, 3, 8, guard=1, large=True, fairing=1)
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_glass_sills_preserve_measured_sockets_and_thin_lenses(real_studio, angle):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,3,1)
+    f.part(65632,1,1,3,40,{angle})
+    f.band(0,0,3,{angle},[47,47],base=0,slim=True)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "test")
+    parts = task.parts
+    lens = [p for p in parts if p.color == 47]
+    assert len(lens) == 1 and lens[0].name == "3023b.dat" and lens[0].xyz[1] == -40
+    i = next(j for j, p in enumerate(parts) if p.name == "65632.dat")
+    pane = parts[i]
+    sites = {}
+    links = contacts(parts, real_studio.profiles, sites)[i]
+    actual = set().union(*(sites[tuple(sorted((i, j)))] for j in links))
+    expected = {
+        tuple(pane.xyz + pane.rotation @ port.point)
+        for port in real_studio.profiles.get(pane.name).ports
+        if port.kind == "socket"
+    }
+    assert len(expected) == 2 and expected == actual
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_only_paired_single_color_lamps_can_use_a_thin_strip():
+    from pip_premium.candidate.solid import Solid
+
+    f = Solid(None)
+    for colors in ([1], [1, 4], [47, 47, 47]):
+        with pytest.raises(ValueError, match="Slim strips"):
+            f.band(0, 0, 0, 0, colors, slim=True)
+    f.inset_bands = True
+    f.band(0, 0, 0, 0, [1, 4])
+    f.band(0, 0, 0, 0, [1, 1])
+    f.band(0, 0, 0, 0, [47, 47])
+    assert [name for name, _ in f.features] == ["band", "band", "part", "part", "part"]
+
+
+@pytest.mark.parametrize("edge,shoulder", [(None, 1), (0, 0), (4, 4)])
+def test_curved_glass_supports_join_the_pillar_color_unless_trim_is_specified(edge, shoulder):
+    from pip_premium.candidate.solid import Solid
+
+    body = Solid(None)
+    body.roof(3, 4, 5, 6, 1, edge=edge, flush=True)
+    for i in range(3, 9):
+        expected = shoulder if i in (3, 8) else (edge or 0)
+        assert {body.cells[i, z, h] for z in range(12, 16) for h in (5, 6)} == {expected}
+        supports = [params[-1] for name, params in body.features if name == "rake" and params[0] == i]
+        assert supports == [expected]

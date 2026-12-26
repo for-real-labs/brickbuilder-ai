@@ -8,6 +8,7 @@ import numpy as np
 
 from ..assembly import Move, _directions, modules, row
 from ..assembly.fit import DualResolutionBodies, contacts
+from ..assembly.order import components
 from ..geometry import Piece, expand, poses, sections
 from . import motion, replay, strength
 
@@ -20,6 +21,12 @@ class Task:
     code: str
     option: int
     adjusted_seats: tuple = ()
+    finishing: int = 0
+
+    @property
+    def core_rows(self):
+        root = self.groups["main.ldr"]
+        return root[: -self.finishing] if self.finishing else root
 
     @property
     def parts(self):
@@ -137,6 +144,81 @@ def check_task(studio, previous, groups, title, code="", option=0, *, repeats=Fa
     if set(groups) != seen or poses(_parts(units)) != poses(expected):
         raise ValueError("Unused definition or inconsistent expansion. Place each named assembly.")
     return Task(groups, tuple(units), names, code, option)
+
+
+def defer_covers(studio, groups):
+    """Find loose outer pieces to install after a trapped interior, without moving any part.
+
+    Work only on the builder's flat, first task. A suggestion is never an accepted
+    order. The caller checks the new core, each intact unit and the full assembly again.
+    """
+    root = groups["main.ldr"]
+    core = [p for p in root if p.name not in groups]
+    mounts = [p for p in root if p.name in groups]
+    if (
+        not core
+        or not 1 <= len(mounts) < 128
+        or any(p.name in groups for key, rows in groups.items() if key != "main.ldr" for p in rows)
+    ):
+        return None
+    parts = expand({**groups, "main.ldr": core + mounts})
+    links = contacts(parts, studio.profiles)
+    bodies = DualResolutionBodies(parts, studio.profiles)
+    waiting = set(range(len(core)))
+    split = len(core)
+    later = set()
+    for mount in mounts:
+        end = split + len(groups[mount.name])
+        moving = range(split, end)
+        joints = [(j, allowed) for i in moving for j, allowed in links[i].items() if j in waiting]
+        if not joints:
+            return None
+        anchors = {j for j, _ in joints}
+        axes = set.intersection(*(allowed for _, allowed in joints))
+        if len(axes) != 1:
+            return None
+        axis = axes.pop()
+        queue = list(moving)
+        for i in queue:
+            while (j := bodies.blocker(i, axis, waiting)) is not None:
+                # Earlier named units and the new unit's own mounts stay fixed.
+                if j >= len(core) or j in anchors or len(later) >= 48:
+                    return None
+                waiting.remove(j)
+                later.add(j)
+                queue.append(j)
+        waiting.update(moving)
+        split = end
+    if not later or len(later) == len(core):
+        return None
+    pending = components(links, later)
+    if len(pending) > 8:
+        return None
+    new_root = [p for i, p in enumerate(core) if i not in later] + mounts
+    result = {**groups, "main.ldr": new_root}
+    loose = []
+    for i, ids in enumerate(pending, 1):
+        if len(ids) == 1:
+            loose.append(core[ids[0]])
+            continue
+        name = f"cover-{i}.ldr"
+        if name in groups:
+            return None
+        result[name] = [core[j] for j in sorted(ids)]
+        new_root.append(Piece(name, 16, np.zeros(3), np.eye(3)))
+    return result, loose
+
+
+def close(studio, task, loose):
+    """Install loose finishing parts after the interior without inventing one-piece builds."""
+    if not loose:
+        return task
+    units = list(task.units)
+    for piece in loose:
+        unit = _attach(studio, units, [piece], "Finish")
+        units.append(replace(unit, moves=()))
+    groups = {**task.groups, "main.ldr": [*task.groups["main.ldr"], *loose]}
+    return replace(task, groups=groups, units=tuple(units), finishing=len(loose))
 
 
 def _repeated(studio, groups, parts, code, option):

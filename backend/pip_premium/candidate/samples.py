@@ -1,0 +1,291 @@
+"""Small construction examples for the planner, measured in this job's workspace."""
+
+from dataclasses import dataclass
+from subprocess import TimeoutExpired
+
+from PIL import Image
+
+from .. import catalog, systems
+from ..focus_plan import text
+from ..geometry import sections
+from ..render import render
+from ..tools import encode_image
+from . import assembly
+from .strength import require_braces
+
+SEAT_TERMS = "chair seat seating bucket cockpit passenger furnish furniture benches cabin"
+CONTROL_TERMS = "steering controls pilot cockpit helm dashboard driver"
+LINK_TERMS = "segment segmented curl curled jointed articulated appendage flexible"
+COLUMN_TERMS = "pillar leg piston column fluted pedestal flanged hydraulic strut"
+
+
+def _terms(words):
+    return catalog.tokens(words) | catalog.concepts(words)
+
+
+def _colors(stock, ids):
+    return sorted(set.intersection(*(set(stock.get(pid, ())) for pid in ids.split())))
+
+
+def axle_options(studio, stock):
+    if 0 not in stock.get("2458", ()):
+        return
+    for rim, tyre, large, clearance in (("66727", "18977", False, 8), ("55981", "92402", True, 10)):
+        if 0 in stock.get(tyre, ()) and stock.get(rim):
+            lo, hi = studio.lib.bounds(tyre + ".dat")
+            yield large, round(float(hi[0] - lo[0]) / 20, 2), clearance, stock[rim]
+
+
+def arch_options(stock):
+    for flush, ids in ((False, "62361 3023b 24309"), (True, "62361 93273 85984")):
+        if colors := _colors(stock, ids):
+            yield flush, colors
+
+
+def axle_scales(studio, stock, scales):
+    """Compare the same envelopes against each available wheel and its clear opening."""
+    lines = []
+    road = []
+    for large, diameter, clearance, _ in axle_options(studio, stock):
+        ratios = [
+            (i, round(width / diameter, 1), round(depth / diameter, 1), height - clearance)
+            for i, (width, depth, height) in enumerate(scales)
+            if width >= 6 and depth >= 4 and height >= clearance
+        ]
+        lines.append(f"large={large} D={diameter:g} {ratios}")
+        for i, _, _, _ in ratios:
+            width, depth, height = scales[i]
+            # Score proportions at actual body width for each envelope. For a
+            # flared lip allow half a stud each side outside the nominal axle.
+            crowns = [
+                "h11 flush" if flush else "h13 raised"
+                for flush, _ in arch_options(stock)
+                if height >= (11 if flush else 13)
+            ]
+            if large and depth >= 12 and width >= 7 and crowns:
+                fit = f"axle width {width - 1}, fairing lip to width {width}, {' or '.join(crowns)}"
+            else:
+                fit = f"axle width {width}"
+            road.append((abs(width / diameter - 3), i, large, fit))
+    if not lines:
+        return ""
+    if road:
+        _, i, large, fit = min(road)
+        lines.append(f"Closest to three diameters for a low road body: scale {i}, large={large}, {fit}")
+    return (
+        "For f.axle, (scale index, widths in tire diameters, lengths in tire diameters, "
+        "plates above the tire clearance). Excludes impossible openings. "
+        + " / ".join(lines)
+        + ". For compact road vehicles consider width around three tire diameters. "
+        "Adapt to the real subject and prioritize explicit sizes. Plan wheel openings and cabin together."
+    )
+
+
+def linkage_tools(words, stock):
+    terms = _terms(words)
+    if terms.intersection(SEAT_TERMS.split()):
+        upholstery = _colors(stock, "85984 15068 87087 3069b")
+        frame = _colors(stock, "3021 3020 3069b 3004 32028")
+        if upholstery and frame:
+            yield (
+                "f.seat(x,z,h,color,base=0,a=0,depth=3,high=True) individual sculpted chair, curved "
+                "sideways-built cushion, headrest. Footprint 2 wide by depth 3 or 4, faces -Z, yaw as f.part. "
+                "Height 10 plates or 8 if high=False. Install on open floor before glazing. "
+                f"Colors {upholstery[:22]}, base {frame[:22]}."
+            )
+    if terms.intersection(CONTROL_TERMS.split()):
+        rims = _colors(stock, "16091 87087")
+        base = _colors(stock, "3023b 3069b 18674")
+        if rims and base:
+            yield (
+                "f.control(x,z,h,rim=0,base=71,a=0) real steering wheel on a small instrument panel. "
+                "Fixed display. Reserve 2x3, 7 plates tall. First row is the support, wheel faces the "
+                "operator seated just behind it at z+3 (when a=0). "
+                f"Rim {rims[:20]}, base {base[:20]}."
+            )
+    if terms.intersection(LINK_TERMS.split()):
+        body = _colors(stock, "61252 3024 3021 3022 3023b 60470a 63864 3069b")
+        bands = _colors(stock, "63864 2412b")
+        if body and bands and 71 in stock.get("87994", ()):
+            cover = _colors(stock, "3710 24309 3623 50950 54200 2412b 15068")
+            stripe = _colors(stock, "3020 3021 98138 3023b 63864")
+            wall = set(body).intersection(_colors(stock, "3623 87087"))
+            mount = (
+                " At a tall wall with a 45 degree start, use a reinforced side mount "
+                f"from h-1 to h+2. Wall body colors {sorted(wall)[:18]}."
+                if wall
+                else " Mount on top only. Side mount unavailable."
+            )
+            option = ""
+            if cover and stripe:
+                option = (
+                    " Optional taper=coverColor for smooth rounded armor, four studs across the root tapering "
+                    "to two. Leave 2 studs over outer bends. Best with first two angles [45,90]. "
+                    f"Cover {cover[:20]}, use accent {stripe[:20]}."
+                )
+            yield (
+                "f.links(x,z,h,a,angles,color,accent,pin=71,taper=None) slim articulated strip with alternating "
+                "2- and 3-wide leaves, exposed crossbars and grille bands. Mount at a 3x1 edge at h "
+                "(1x3 on sides), anchor height 2. First pivot 1 stud out, then 3 studs per link. "
+                "1-6 ABSOLUTE angles in 45 degree steps from level, change <=45 each including first. "
+                "0 extends outward, 90 down, -90 up. Keep shaft ends clear. Static detail, no loads. "
+                f"Colors {body[:24]}, accent {bands[:24]}." + mount + option
+            )
+    if terms.intersection(COLUMN_TERMS.split()):
+        body = _colors(stock, "3943b 87081")
+        metal = _colors(stock, "18897 87081 3941 4032a 3003 87087 18674 98138 14769")
+        accent = _colors(stock, "3069b 4032a 3062b 43898")
+        if body and metal and accent:
+            yield (
+                "f.column(x,z,h,height,color,metal,accent,foot=4,style='stays',cap=2) segmented column "
+                "with flanged foot, banded shaft and four projecting concentric side bosses. "
+                "x,z = front left of the 4x4 shaft. Foot diameter 4 or 6, top 4x4 round at h+height. "
+                "Support central four studs. Reserve 8x8 centered on shaft (space centers >=8). "
+                "Height 24..42 plates step 3. Style 'stays' for paired rods, 'cone' for flared base, "
+                f"'plain' for narrow stem. Cap diameter 2 or 3. Colors {body[:20]}, metal {metal[:20]}, "
+                f"accent {accent[:20]}."
+            )
+
+
+@dataclass(frozen=True)
+class Sample:
+    terms: str
+    call: str
+    support: str = ""
+    yaw: int = 32
+
+    @property
+    def snippet(self):
+        return (self.support + "\n    " if self.support else "") + self.call
+
+    @property
+    def program(self):
+        return "def design(f):\n    " + self.snippet
+
+
+# All snippets are fixed here. No prompt, file content, or generated instruction
+# can become part of a sample program. The fixture color scheme is illustrative.
+SAMPLES = (
+    Sample(SEAT_TERMS, "f.seat(0,0,0,19,0,depth=4)"),
+    Sample(CONTROL_TERMS, "f.control(0,0,0)", yaw=145),
+    Sample(LINK_TERMS, "f.links(0,0,0,0,[45,90,90,45,0],72,15,taper=1)", yaw=53),
+    Sample(COLUMN_TERMS, "f.column(0,0,0,27,1,72,15,6,'stays',3)"),
+    Sample(
+        "wing feather quill sweep vane fringe",
+        "f.fan(0,0,34,0,[6,8,10],1,1,15,72,2)",
+        "f.box(0,0,2,4,3,32,72)",
+    ),
+    Sample(
+        "gear clockwork transmission cog",
+        "f.gears(2,0,9,0,[(24,71),(40,71)])",
+        "f.box(0,0,0,11,3,18,72)",
+    ),
+    Sample(
+        "driver driving crank connecting",
+        "f.drivers(0,4,4,3,6)",
+        "f.track(0,0,8,20)\n    f.box(1,1,5,6,18,3,0)\n    f.box(1,1,11,6,18,3,0)",
+        65,
+    ),
+    Sample(
+        "mudguard tyre chassis fender",
+        "f.axle(0,3,8,guard=1,curved=True)",
+        "f.box(2,0,1,4,6,4,1)",
+        60,
+    ),
+    Sample(
+        "arch fairing wide wheel fender",
+        "f.axle(0,4,10,large=True,fairing=1)",
+        "f.box(2,0,2,6,8,4,1)",
+        60,
+    ),
+    Sample(
+        "windscreen glazing canopy cockpit",
+        "f.visor(0,0,4,6,1,40,0)",
+        "f.box(0,0,0,6,9,4,72)",
+    ),
+    Sample(
+        "boiler fuselage barrel duct cylindrical",
+        "f.barrel(0,0,2,6,10,1,bands=[(4,15)])",
+        "f.box(2,0,0,2,10,2,72)",
+        57,
+    ),
+    Sample(
+        "timepiece clock watch",
+        "f.optic(2,0,5,0,4,71,15,0,mark='clock')",
+        "f.box(0,0,0,6,2,14,72)",
+    ),
+    Sample(
+        "eye lens dial lamp headlight",
+        "f.optic(2,0,5,0,4,71,43,0)",
+        "f.box(0,0,0,6,2,14,72)",
+    ),
+    Sample(
+        "cheek housing shoulder cladding fairing",
+        "f.shell(0,0,2,0,6,4,1,15,0)",
+        "f.box(0,0,0,6,2,13,72)",
+    ),
+    Sample(
+        "medallion ear roundel shield disk disc",
+        "f.medallion(1,0,6,0,6,1,15,72)",
+        "f.box(0,0,0,4,2,15,72)",
+    ),
+)
+
+
+def _preview(studio, sample, compile_program):
+    try:
+        groups = sections(systems.run_guest(studio, compile_program(sample.program)))
+        task = assembly.check_task(studio, [], groups, "sample")
+        parts = task.parts
+        require_braces(studio, parts)
+        bounds = [(min if j in (0, 1, 4) else max)(u.bounds[j] for u in task.units) for j in range(6)]
+        picture = render(
+            studio.lib,
+            parts,
+            yaw=sample.yaw,
+            pitch=18,
+            width=240,
+            showcase=True,
+            glazing=True,
+        )
+    except (KeyError, ValueError, TimeoutExpired):
+        return None
+    return f"{sample.snippet} {bounds} ({len(parts)} parts)", picture
+
+
+def cards(refs, words, tools, compile_program):
+    """Combine three relevant, available examples into one image. Reuse across calls."""
+    terms = _terms(words)
+    features = _terms(" ".join(f["feature"] for f in refs.features))
+
+    def relevance(sample):
+        targets = sample.terms.split()
+        return 3 * len(features.intersection(targets)) + len(terms.intersection(targets))
+
+    ranked = sorted(SAMPLES, key=relevance, reverse=True)
+    shown = []
+    for sample in ranked:
+        if not relevance(sample):
+            break
+        if sample.call.partition("(")[0] + "(" not in tools:
+            continue
+        if sample not in refs.previews:
+            refs.previews[sample] = _preview(refs.studio, sample, compile_program)
+        if preview := refs.previews[sample]:
+            shown.append(preview)
+        if len(shown) == 3:
+            break
+    if not shown:
+        return []
+    sheet = Image.new("RGB", (len(shown) * 240, 240), (243, 244, 247))
+    lines = [
+        (
+            "Measured technique examples left to right, each at its own scale. "
+            "Coordinates include supports, studs and overhangs [minX,minZ,maxX,maxZ,minH,maxH]. "
+            "Adapt colors and positions to the request. Check new combinations in context."
+        )
+    ]
+    for i, (snippet, picture) in enumerate(shown):
+        lines.append(snippet)
+        sheet.paste(picture, (240 * i + (240 - picture.width) // 2, (240 - picture.height) // 2))
+    return [text("\n".join(lines)), encode_image(sheet)]

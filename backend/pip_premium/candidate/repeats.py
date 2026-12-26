@@ -256,7 +256,7 @@ def factor(studio, previous, task, title):
         or any(p.name in task.groups for key, rows in task.groups.items() if key != "main.ldr" for p in rows)
     ):
         return task
-    parts = [p for p in task.groups["main.ldr"] if p.name not in task.groups]
+    parts = [p for p in task.core_rows if p.name not in task.groups]
     if len(parts) < 7:
         return task
     motifs = _motifs(studio, parts)
@@ -309,6 +309,8 @@ def _try(studio, previous, task, title, parts, motifs):
     groups = {"main.ldr": [*core, *mounts, *authored], **names}
     try:
         checked = assembly.check_task(studio, previous, groups, title, task.code, task.option, repeats=True)
+        if task.finishing:
+            checked = assembly.close(studio, checked, task.groups["main.ldr"][-task.finishing :])
     except ValueError:
         # Some identical groups must be threaded together piece by piece.
         return task

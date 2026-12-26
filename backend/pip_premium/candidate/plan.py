@@ -16,6 +16,7 @@ from ..focus_plan import (
     send,
     text,
 )
+from . import samples
 from . import sculpt as sculpture
 from .sightlines import ArtPlan, Detail
 from .stock import suggestions
@@ -79,12 +80,15 @@ Choose one coherent visual theme. Keep markings traceable from one surface to th
 forms subordinate in height, mass and contrast, even when an important feature repeats.
 Choose the scale around the defining stocked parts. Unless the customer requests otherwise,
 choose compact proportions with enough room for the distinctive details and a precise silhouette.
-Aim for 4,000-12,000 filled stud-plate cells. An ellipsoid fills half its bounding box. Build thin
+For large subjects aim for 4,000-12,000 filled stud-plate cells. Scale-defining parts and proportions take priority over volume. Build thin
 shells on ribs for large masses. Avoid filling a broad solid shape with bricks. Preserve the user's constraints, style and features.
 Reject scales with impossible headroom, undersized wheels or insufficient depth for relief.
 Specify a side elevation by stations and a second outline with varying widths, including cutaways,
 recesses, interlocking curves, taper and overlap. X across, Z front to back in studs, H in plates.
 State exact transitions and mounting positions for the key specialist pieces with clearance and support.
+For complex shapes, start with the most relevant illustrated construction methods. Reserve their
+actual clearance before sizing the core. Give repeat centers and coordinates for two or three distinctive
+features. Keep the armature small enough for the relief to determine the outer silhouette.
 Use only the construction tools and IDs listed as usable. Study examples for technique, never copy geometry.
 Design opening shapes, focused interior detail and a continuous finish wrapping around the back.
 Round forms need real circular elements, flowing slopes or sideways shells instead of squared pixels.
@@ -184,14 +188,18 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
         w, h, d = (hi - lo) / [20, 8, 20]
         measured.append((name[:-4], title[:48], round(float(w), 2), round(float(d), 2), round(float(h), 2)))
     constraints = f"Available scale cues ID,title,width,depth,plate height including studs: {measured}."
-    if all(pid in stock for pid in ("2458", "66727", "18977")) and 0 in stock["18977"]:
+    if not sculpt and all(pid in stock for pid in ("2458", "66727", "18977")) and 0 in stock["18977"]:
         diameter = (studio.lib.bounds("18977.dat")[1, 0] - studio.lib.bounds("18977.dat")[0, 0]) / 20
         constraints += (
             f" If relevant, verified 2458+66727+18977 wheel helper diameter {diameter:g} studs. "
             "Scale the whole vehicle to those tires if using them. Respect explicit dimensions."
         )
-    if sculpt and all(pid in stock for pid in ("2458", "55981", "92402")):
-        constraints += " Second wheel option with measured helper 55981+92402 has diameter 3.8 studs."
+    if sculpt and (sizes := [size for _, size, _, _ in samples.axle_options(studio, stock)]):
+        constraints += (
+            f" Available rolling wheel diameters {sizes} studs. "
+            "If applicable, include a compact envelope sized from the actual tires. "
+            "A low road vehicle can be around three tire diameters wide, subject to customer dimensions."
+        )
     study = design(session, Study, STUDY, [*content, text(constraints)], 2200, Decimal(0), effort="low")
     features = [f.model_dump() for f in study.features]
     refs = Studies(studio, features)
@@ -211,7 +219,7 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
         )
         (session.directory / "study.json").write_text(study.model_dump_json())
         reference = Reference(content, study.vision)
-        specs, studies = sculpture.context(reference, refs, plan)
+        specs, studies = sculpture.context(reference, refs, plan, scales=study.scales)
         direct(
             session,
             study,

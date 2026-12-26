@@ -8,13 +8,16 @@ if __package__:
     from .corners import round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
-    from .linkage import jointed
+    from .linkage import column, control, fairing, jointed, links, seat, wall_seat
     from .panels import inlaid_band, plaque, shell
     from .rings import ring
     from .shapes import on_axle, pair
     from .spokes import spokes, try_disc
 else:
     from kit import rz
+
+
+PRINTS = {"clock": "14769p0f", "eye": "14769p01", "lid": "14769p0d"}
 
 
 class Solid:
@@ -33,6 +36,7 @@ class Solid:
         self.protected = set()
         self.features = []
         self.plaques = {}
+        self.components = {}
         self.discs = set()
         self.bevel = False
         self.rounded = False
@@ -178,11 +182,15 @@ class Solid:
             raise ValueError("Use a quarter turn for a spoked disc.")
         self.features.append(("spokes", (x, z, h, a, rim, center, base)))
 
-    def optic(self, x, z, h, a, diameter, rim, glass, base=0):
+    def optic(self, x, z, h, a, diameter, rim, glass, base=0, mark=None):
         """Smooth concentric lens on a two-stud wall seat."""
         if diameter not in (2, 3, 4) or a not in (0, 90, 180, 270):
             raise ValueError("Use a 2, 3 or 4 stud optic with a quarter turn.")
-        self.features.append(("optic", (x, z, h, a, diameter, rim, glass, base)))
+        if mark is not None and (diameter == 3 or glass != 15 or mark not in PRINTS):
+            raise ValueError(
+                "Printed optics require diameter 2 or 4, white (15) face and an available pattern."
+            )
+        self.features.append(("optic", (x, z, h, a, diameter, rim, glass, base, mark)))
 
     def medallion(self, x, z, h, a, width, color, accent, base=0):
         """A two-anchor dish with concentric molding on a centered jumper."""
@@ -238,7 +246,7 @@ class Solid:
         self.covered.update(((x, z + 1, h), (x, z + 2, h)))
         self.place(93273, x, z, h, edge)
 
-    def roof(self, x, z, h, width, color, glass=40, edge=0, flush=False):
+    def roof(self, x, z, h, width, color, glass=40, edge=None, flush=False):
         """Continuous glazed enclosure with an open front interior and a supported rear taper."""
         if width not in (4, 6):
             raise ValueError("Use width 4 or 6 for the swept roof.")
@@ -269,11 +277,13 @@ class Solid:
             self.box(i, z + pier, h, 1, 8 - pier, 3, glass)
         self.box(x, z + pier, h + 3, width, 8 - pier, 1, color)
         rise = 2 if flush else 1
-        self.box(x, z + 8, h, width, 4, rise, edge)
+        # Merge the stair-stepped supports into the outer columns. A dark
+        # backing stays behind the glazing. Honor explicit trim, including 0.
         for i in range(width):
-            self.features.append(
-                ("rake", (x + i, z + 8, h + rise, color if i in (0, width - 1) else glass, edge))
-            )
+            outer = i in (0, width - 1)
+            backing = edge if edge is not None else (color if outer else 0)
+            self.box(x + i, z + 8, h, 1, 4, rise, backing)
+            self.features.append(("rake", (x + i, z + 8, h + rise, color if outer else glass, backing)))
 
     def _rake(self, x, z, h, color, edge):
         # The underside drops by one plate on each of the first two rows.
@@ -413,15 +423,19 @@ class Solid:
         for pid, j, n in runs[z]:
             self.m.add(pid, color, 20 * (x + 1), -32, 20 * j + 10 * n, ry(90 if n == 4 else 0))
 
-    def axle(self, x, z, width, floor=0, rim=71, large=False, guard=None, flush=False, curved=False):
+    def axle(
+        self, x, z, width, floor=0, rim=71, large=False, guard=None, flush=False, curved=False, fairing=None
+    ):
         if width < 6:
             raise ValueError("A measured wheel pair needs at least six studs of total width.")
         if guard is not None and large:
             raise ValueError("The molded mudguard fits the small tyres only.")
-        if guard is not None and self.profile == "alternate arches":
+        if fairing is not None and (not large or curved):
+            raise ValueError("Use fairing with large=True and flush for the choice of crown.")
+        if (guard is not None or fairing is not None) and self.profile == "alternate arches":
             flush = not flush
         self.features.append(
-            ("axle", (x, z, width, floor, rim, large, guard, flush, curved or self.low_arch))
+            ("axle", (x, z, width, floor, rim, large, guard, flush, curved or self.low_arch, fairing))
         )
 
     def face(self, x, z, h, a, color, base=0, pid=98138):
@@ -449,6 +463,11 @@ class Solid:
 
     def jointed(self, x, z, h, a, angles, color, accent, pin=71):
         self.features.append(("jointed", (x, z, h, a, angles, color, accent, pin)))
+
+    def links(self, x, z, h, a, angles, color, accent, pin=71, taper=None):
+        if self.profile == "tapered links" and taper is None and len(angles) >= 4:
+            taper = color
+        self.features.append(("links", (x, z, h, a, angles, color, accent, pin, taper)))
 
     def fan(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=1):
         """Build an ascending stepped spar with a row of rigid, swept panels.
@@ -503,10 +522,22 @@ class Solid:
             self.vane(u + 2 * (a == 270), v + 2 * (a == 180), bottom + 1, a, size, hand, color, accent, base)
             self.part(24309, u, v, bottom + 6, accent, a)
 
-    def band(self, x, z, h, a, colors, base=0, grille=None):
+    def band(self, x, z, h, a, colors, base=0, grille=None, slim=False):
         """Flush sideways mosaic arranged along the exposed side of a wall."""
         if not 1 <= len(colors) <= 64:
             raise ValueError("Use a short row of tile colors.")
+        if slim or (
+            self.inset_bands
+            and len(colors) == 2
+            and colors[0] in (33, 36, 40, 43, 46, 47)
+            and colors[0] == colors[1]
+            and grille is None
+        ):
+            if len(colors) != 2 or colors[0] != colors[1] or grille is not None or a not in (0, 90, 180, 270):
+                raise ValueError("Slim strips require two equal colors, a quarter turn and no grille.")
+            for row, color in enumerate((base, colors[0], base)):
+                self.part("3023b", x, z, h + row, color, a)
+            return
         if self.inset_bands and len(colors) in (6, 8) and len(set(colors)) == 1 and grille is None:
             grille = base
         if grille is not None:
@@ -570,6 +601,61 @@ class Solid:
 
     def trim(self, x, z, h, a, style, color, accent, base=0):
         self.features.append(("trim", (x, z, h, a, style, color, accent, base)))
+
+    def column(self, x, z, h, height, color, metal, accent, foot=4, style="stays", cap=2):
+        self.features.append(("column", (x, z, h, height, color, metal, accent, foot, style, cap)))
+
+    def seat(self, x, z, h, color, base=0, a=0, depth=3, high=True):
+        if depth not in (3, 4) or type(depth) is not int or type(high) is not bool:
+            raise ValueError("Use a 3 or 4 stud deep seat and a boolean high option.")
+        self.features.append(("seat", (x, z, h, a, depth, high, color, base)))
+
+    def control(self, x, z, h, rim=0, base=71, a=0):
+        self.features.append(("control", (x, z, h, a, rim, base)))
+
+    def _component(self, kind, params):
+        """Build in a local frame and install one intact copy per placement."""
+        x, z, h, *args = params
+        if kind == "column":
+            a = 0
+            height, _, _, _, foot, *_ = args
+            self._vacate(x, z, h, 4, 4, height)
+            if foot == 6:
+                self._vacate(x - 1, z - 1, h, 6, 6, 4)
+            make = column
+        else:
+            a, *args = args
+            if a not in (0, 90, 180, 270):
+                raise ValueError("Use a quarter turn for a component.")
+            if kind == "links":
+                angles, *colors = args
+                if not 1 <= len(angles) <= 6:
+                    raise ValueError("Use one to six links.")
+                wall = wall_seat(self, x, z, h, a, angles[0], colors[0])
+                args = (tuple(angles), *colors, wall)
+                make = links
+                w, d, height = 3, 1, 0 if wall else 2
+            elif kind == "seat":
+                make = seat
+                w, d, height = 2, args[0], 10 if args[1] else 8
+            else:
+                make = control
+                w, d, height = 2, 3, 7
+            dx, _, dz = (round(v) for v in apply(ry(a), (w, 0, d)))
+            if height:
+                self._vacate(x, z, h, abs(dx), abs(dz), height)
+            x, z = x - min(dx, 0), z - min(dz, 0)
+        self._install(kind, make, args, x, z, h, a)
+
+    def _install(self, kind, make, args, x, z, h, a):
+        key = (kind, *args)
+        if key not in self.components:
+            child = self.m.child(f"{kind}-{len(self.components) + 1}")
+            unit = Solid(child, self.phase)
+            unit.place = grid(child)[3]
+            make(unit, *args)
+            self.components[key] = child
+        self.m.put(self.components[key], x, z, h, a)
 
     def piston(self, x, z, h, height, color, rod=71, band=297, a=0):
         """Flanged four-wide cylinder with paired stays and a stepped inner shaft."""
@@ -636,7 +722,18 @@ class Solid:
         self.place(93273, outside, z - 2, seat + 3, color)
         self.place(93273, col, z - 2, seat + 2, color)
 
-    def _axle(self, x, z, width, floor, rim, large, guard, flush, curved):
+    def _wide_arch(self, col, z, floor, side, color, flush):
+        # Projecting the inner arch mesh onto the wheel plane gives a minimum
+        # radius of 40.97 LDU at h8 vs 38 for 92402. At h7 it drops to 32.98.
+        x = col - 2 if side < 0 else col + 1
+        for j in (z - 3, z + 2):
+            self.box(min(x, col), j, floor + 2, 3, 1, 6, color)
+        self._vacate(x, z - 3, floor + 8, 2, 6, 3 if flush else 5)
+        # The inside lip projects another half stud into the body.
+        self._vacate(col, z - 3, floor + 8, 1, 6, 3)
+        self._install("arch", fairing, (color, flush), x, z - 3, floor + 8, 0)
+
+    def _axle(self, x, z, width, floor, rim, large, guard, flush, curved, arch=None):
         # Clear the entire tyre envelope. Connect both pin bricks to one bearing course.
         bottom = floor + (3 if large else 2)
         # On a failed bond, let an existing complete bearing deck span
@@ -673,6 +770,9 @@ class Solid:
             self.m.add(2458, 0, center, top, 20 * z, rotation)
             for pid, c in ((55981, rim), (92402, 0)):
                 self.m.add(pid, c, center + 30 * side, top + 10, 20 * z, mul(rotation, ry(180)))
+
+            if arch is not None:
+                self._wide_arch(col, z, floor, side, arch, flush)
 
     def _bearing(self, x, z, h, a, base):
         w, d = (1, 2) if a % 180 else (2, 1)
@@ -779,21 +879,21 @@ class Solid:
         if a is not None:
             return support
 
-    def _optic(self, x, z, h, a, diameter, rim, glass, base):
+    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark=None):
         support = self._drum(x, z, h, [(2, 1, rim)], a, base)
         if diameter == 4:
             # Only the inner four sockets are needed. The clutch surface
             # inside the rim is two plates below its smooth leading edge.
             self._layer(support, 68325, rim, 0, -16, 0)
             self._layer(support, "4032a", base, 0, -24, 0)
-            self._layer(support, 67095, glass, 0, -32, 0)
+            self._layer(support, PRINTS.get(mark, 67095), glass, 0, -32, 0)
         elif diameter == 3:
             self._layer(support, 18674, base, 0, -16, 0)
             self._layer(support, 43898, rim, 0, -24, 0)
             self._layer(support, 98138, glass, 0, -32, 0)
         else:
             self._layer(support, "4032a", base, 0, -16, 0)
-            self._layer(support, 14769, glass, 0, -24, 0)
+            self._layer(support, PRINTS.get(mark, 14769), glass, 0, -24, 0)
 
     def _medallion(self, x, z, h, a, width, color, accent, base):
         support = self._drum(x, z, h, [(2, 1, base)], a, base)
@@ -872,6 +972,9 @@ class Solid:
                 backing = self.cells[inside]
                 self._vacate(i, j, h - 1, 1, 1, 1)
                 self.place("3070b", i, j, h - 1, backing)
+        if self.phase in (3, 5) and str(pid) in ("65632", "65633", "18972", "18973", "92583", "3823"):
+            self._pane(pid, x, z, h, w, d, height, color, a)
+            return
         self._vacate(x, z, h, w, d, height)
         if self.phase != 1 and str(pid) == "61678":
             # The two sockets at the high end of the four-stud bow
@@ -891,6 +994,26 @@ class Solid:
                         self.box(i, j, h, 1, 1, 1, color)
                         self.covered.add((i, j, h))
         self.place(pid, x, z, h, color, a)
+
+    def _ports(self, name):
+        if self.joints is None:
+            with open("refs/joints.json") as stream:
+                self.joints = json.load(stream)
+        return self.joints.get(name, {})
+
+    def _pane(self, pid, x, z, h, w, d, height, color, a):
+        """Leave only the pane's actual mounting studs exposed under the glass."""
+        name, origin, frame, _ = self.place(pid, x, z, h, color, a)
+        sockets = self._ports(name).get("socket", ())
+        if not sockets:
+            self._vacate(x, z, h, w, d, height)
+            return
+        self.box(x, z, h, w, d, height, None)
+        self.flat.update((i, j) for i in range(x, x + w) for j in range(z, z + d))
+        for socket in sockets:
+            u, y, v = (p + q for p, q in zip(origin, apply(frame, socket[:3])))
+            if abs(y + 8 * h) < 0.01:
+                self.covered.add((round(u / 20 - 0.5), round(v / 20 - 0.5), h - 1))
 
     def _surface(self, x, z, h, a, base):
         # A curved wall may recede by one stud. Only move the ornament
@@ -920,10 +1043,7 @@ class Solid:
     def _anchor(self, x, z, h, a, base):
         self._vacate(x, z, h, 1, 1, 3)
         anchor = self.place(87087, x, z, h, base, a)
-        if self.joints is None:
-            with open("refs/joints.json") as stream:
-                self.joints = json.load(stream)
-        studs = self.joints[anchor[0]]["stud"]
+        studs = self._ports(anchor[0])["stud"]
         index = next(i for i, site in enumerate(studs) if site[-3:] == [0, 0, -1])
         return anchor, index
 
@@ -1010,6 +1130,8 @@ class Solid:
                 inlaid_band(self, *params)
             elif kind == "band":
                 self._band(*params)
+            elif kind in ("links", "column", "seat", "control"):
+                self._component(kind, params)
             elif kind == "jointed":
                 jointed(self, *params)
             elif kind == "shell":
