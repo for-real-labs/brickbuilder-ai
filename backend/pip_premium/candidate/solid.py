@@ -12,6 +12,7 @@ if __package__:
     from .panels import inlaid_band, plaque, shell
     from .rings import ring
     from .shapes import on_axle
+    from .spokes import spokes, try_disc
 else:
     from kit import rz
 
@@ -23,6 +24,7 @@ class Solid:
         self.m = model
         self.phase = phase
         self.profile = None
+        self.body_heights = {}
         self.flush_glazing = False
         self.low_arch = False
         self.inset_bands = False
@@ -31,6 +33,7 @@ class Solid:
         self.protected = set()
         self.features = []
         self.plaques = {}
+        self.discs = set()
         self.bevel = False
         self.rounded = False
         self.recesses = set()
@@ -60,6 +63,10 @@ class Solid:
         """A cylinder within a bounding box. The longest axis need not be vertical."""
         if axis not in ("x", "z", "h", "ball") or min(w, d, n) < 1 or w * d * n > 120000:
             raise ValueError("Use x, z, h or ball with positive dimensions.")
+        if self.profile == "spoked discs" and axis in ("x", "z") and color is not None:
+            span, depth = (w, d) if axis == "z" else (d, w)
+            if depth == 2 and span in (8, 9) and 20 <= n <= 24:
+                self.discs.add((x, z, h, span, n, color, axis))
         if color is None and axis == "h" and w == d and w in (2, 4, 6) and 4 <= n <= 25 and n % 3 == 1:
             self.recesses.add((x - 1, z - 1, h - 1, w + 2, n // 3))
         for i in range(w):
@@ -161,6 +168,12 @@ class Solid:
             u, v = (x + mid - 1, z) if axis == "z" else (x, z + mid - 1)
             self.medallion(u, v, h + width - 2, 0 if axis == "z" else 90, width, color, accent, face)
 
+    def spokes(self, x, z, h, a, rim, center, base=0):
+        """Static open disc on a side wall. Two anchors support one child assembly."""
+        if a not in (0, 90, 180, 270):
+            raise ValueError("Use a quarter turn for a spoked disc.")
+        self.features.append(("spokes", (x, z, h, a, rim, center, base)))
+
     def optic(self, x, z, h, a, diameter, rim, glass, base=0):
         """Smooth concentric lens on a two-stud wall seat."""
         if diameter not in (2, 3, 4) or a not in (0, 90, 180, 270):
@@ -179,17 +192,23 @@ class Solid:
             raise ValueError("Use a four or six wide screen.")
         self.part(92583 if width == 6 else 3823, x, z, h, glass)
 
-    def skylight(self, x, z, h, color, glass=40):
-        """Two flush, opposing panes tied by one tile down each outer edge."""
+    def skylight(self, x, z, h, color, glass=40, closed=False):
+        """Two opposing panes. The four outer stud pairs can carry rails or a flush cover."""
         self.part(65632, x, z, h, glass)
         self.part(65632, x, z + 6, h, glass, 180)
-        for side in (x, x + 5):
-            self.part(2431, side, z + 4, h + 4, color, 90)
+        if closed:
+            for row in range(4, 8):
+                self.part(6636, x, z + row, h + 4, color)
+        else:
+            for side in (x, x + 5):
+                self.part(2431, side, z + 4, h + 4, color, 90)
 
     def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
         if self.profile == "skylight" and width == 6:
             return self.skylight(x, z, h, color, glass)
+        if width == 6 and panorama and (self.profile == "raked glazing" or self.flush_glazing):
+            return self.skylight(x, z, h, color if trim is None else trim, glass, closed=True)
         if self.profile == "raked glazing" or self.flush_glazing:
             return self.roof(x, z, h, width, color, glass, color if trim is None else trim)
         if width not in (4, 6):
@@ -221,6 +240,8 @@ class Solid:
             raise ValueError("Use width 4 or 6 for the swept roof.")
         if self.profile == "skylight" and width == 6:
             return self.skylight(x, z, h, color, glass)
+        if width == 6 and self.flush_glazing:
+            return self.skylight(x, z, h, color, glass, closed=True)
         flush = flush or self.flush_glazing
         if flush:
             # The taller lip is level with the top of a tile. 65632 has
@@ -826,7 +847,7 @@ class Solid:
         if a % 180:
             w, d = d, w
         rise = {"5852": 2, "11477": 2, "15068": 2, "93273": 2, "54200": 2, "85984": 2, "98138": 1}
-        height = rise.get(str(pid), max(1, round(r)))
+        height = self.body_heights.get(str(pid), rise.get(str(pid), max(1, round(r))))
         # Raised rear sockets on molded slopes leave a one-plate step.
         # Match an exposed painted course immediately underneath when the
         # entire footprint would otherwise float in open space.
@@ -934,6 +955,8 @@ class Solid:
 
     def finish(self, smooth=True, seams=None):
         self.place = grid(self.m)[3]
+        for candidate in sorted(self.discs):
+            try_disc(self, *candidate)
         for kind, params in self.features:
             if kind == "axle":
                 self._axle(*params)
@@ -949,6 +972,8 @@ class Solid:
                 ring(self, *params)
             elif kind == "drum":
                 self._drum(*params)
+            elif kind == "spokes":
+                spokes(self, *params)
             elif kind == "optic":
                 self._optic(*params)
             elif kind == "medallion":

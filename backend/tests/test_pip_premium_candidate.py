@@ -3304,3 +3304,171 @@ def test_accessible_glazing_replays_and_requires_both_end_seats(real_studio, mod
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
     with pytest.raises(ValueError):
         build.proposals(real_studio, [], layout, variant.replace("(0,0,3,6,", "(0,0,5,6,"))
+
+
+def test_molded_body_height_uses_top_plane_and_keeps_origin_and_stud_tips():
+    import numpy as np
+    from pip_premium.candidate import stock
+
+    tops = {"a.dat": -29.52, "b.dat": -4.0, "c.dat": -4.6}
+    lib = SimpleNamespace(bounds=lambda name: np.array([[0, tops[name], 0], [20, 8, 20]]))
+    stud = SimpleNamespace(kind="stud", point=[10, 0, 10], axis=[0, -1, 0])
+    profiles = SimpleNamespace(get=lambda name: SimpleNamespace(ports=[stud]))
+    dims = {pid: (2, 1, 1, 1, 0.5) for pid in "abc"}
+    assert stock.body_heights(SimpleNamespace(lib=lib, profiles=profiles), dims) == {"a": 5, "b": 1, "c": 2}
+    assert dims["a"][2] == 1
+
+
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+def test_body_of_offset_molded_part_clears_painted_upper_courses(real_studio, turn):
+    from pip_premium.candidate import replay
+
+    code = f"""def design(f):
+    f.box(0,0,0,4,4,1,0)
+    f.box(0,0,1,4,4,5,1)
+    f.part("3829a",1,1,1,0,{turn})
+"""
+    layout = plan.Plan(
+        rules="test", modules=[plan.Task(name="case", brief="fit", checks=["slot"], box=(0, 0, 4, 4, 0, 6))]
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    part = next(p for p in task.parts if p.name == "3829a.dat")
+    assert part.xyz[1] == -16
+    doc, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+def test_recovered_truncation_preserves_local_contours_but_avoids_second_full_request(tmp_path, monkeypatch):
+    from pip_premium.candidate import review
+
+    meter = Meter(None, tmp_path)
+    meter.sculpt = True
+    events = []
+    meter.event = lambda **kw: events.append(kw)
+    monkeypatch.setattr(build, "send", lambda *args: pytest.fail("unnecessary independent designer"))
+    module = SimpleNamespace(modules=[None])
+    base = SimpleNamespace(code="def design(f):\n    f.box(0,0,0,2,2,2,1)", parts=[])
+    assert build._explore(meter, None, None, [], "", module, base, set(), compact=True) == (base, "")
+    assert events[-1]["alternative_skipped"] == "previous_truncation"
+    alternate = SimpleNamespace(parts=[placement("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
+    monkeypatch.setattr(build, "proposals", lambda *args, **kw: [alternate])
+    monkeypatch.setattr(review, "select", lambda *args, **kw: (alternate, "better profile"))
+    base.code = "def design(f):\n    f.visor(0,0,4,4,1)"
+    assert build._explore(meter, None, None, [], "", module, base, set(), compact=True) == (
+        alternate,
+        "better profile",
+    )
+
+
+def test_spoked_disc_repeated_mounts_in_four_orientations_replay(real_studio):
+    from pip_premium.candidate import replay
+
+    code = """def design(f):
+    f.box(0,0,0,12,12,1,0)
+    f.box(0,0,1,12,12,13,72)
+    f.box(1,1,1,10,10,13,None)
+    for x,z,a in [(5,0,0),(0,5,90),(5,11,180),(11,5,270)]:
+        f.spokes(x,z,11,a,0,179,72)
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="base", brief="fit", checks=["motif"], box=(0, 0, 12, 12, 0, 24))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    doc, guide = assembly.final(real_studio, [task])
+    assert len([k for k in sections(doc) if "spoked-disc" in k]) == 1
+    assert sum(p.name == "27507.dat" for p in task.parts) == 16
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code.replace("(5,0,0)", "(5,1,0)"))
+
+
+def test_disc_selector_requires_four_apertures_both_layers_and_a_real_backing():
+    from pip_premium.candidate.solid import Solid
+    from pip_premium.candidate.spokes import try_disc
+
+    def outline():
+        body = Solid(None)
+        body.box(0, 0, 0, 8, 2, 20, 0)
+        for x in (1, 5):
+            for h in (2, 12):
+                body.box(x, 0, h, 2, 2, 6, None)
+        return body
+
+    for invalid in ("filled", "lost_spoke", "third_color", "mismatch", "missing_wall", "protected", None):
+        body = outline()
+        if invalid != "missing_wall":
+            body.box(3, 2, 0, 2, 1, 14, 72)
+        if invalid == "filled":
+            body.box(1, 0, 2, 2, 2, 6, 0)
+        elif invalid == "lost_spoke":
+            body.box(4, 0, 2, 1, 2, 5, None)
+        elif invalid == "third_color":
+            body.box(1, 0, 0, 1, 2, 1, 4)
+        elif invalid == "mismatch":
+            body.box(4, 0, 0, 1, 1, 1, 1)
+        elif invalid == "protected":
+            body.covered.add((0, 0, 0))
+        before = body.cells.copy()
+        try_disc(body, 0, 0, 0, 8, 20, 0, "z")
+        if invalid:
+            assert not body.features and body.cells == before
+        else:
+            assert body.features == [("spokes", (3, 2, 7, 0, 0, 0, 72))]
+
+
+def test_spoked_discs_require_stock_and_a_specific_design_feature():
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.solid import Solid
+
+    with pytest.raises(ValueError):
+        Solid(None).spokes(0, 0, 0, 30, 1, 0)
+    refs = SimpleNamespace(
+        features=[],
+        stock={
+            pid: [0, 4]
+            for pid in ["3034", "3021", "3020", "48092", "27507", "3069b", "98138", "4032a", "18674", "87087"]
+        },
+        studio=SimpleNamespace(ws=SimpleNamespace(references={})),
+    )
+    ref = SimpleNamespace(vision="decorative flanges", content=[text("brass")])
+    layout = SimpleNamespace(modules=[SimpleNamespace(studies=[])], rules="a stand")
+
+    def prompt():
+        return sculpt.context(ref, refs, layout)[0][-1]["text"]
+
+    assert "f.spokes(" not in prompt()
+    ref.vision = "spoked flywheel"
+    assert "f.spokes(" in prompt()
+    refs.stock["3034"] = [15]
+    assert "f.spokes(" not in prompt()
+    code = "def design(f):\n    f.oval(0,0,0,8,2,20,0,axis='z')\n    f.oval(1,0,2,6,2,16,None,axis='z')"
+    assert next(sculpt.profiles(code))[0] == "spoked discs"
+
+
+@pytest.mark.parametrize("call", ["f.visor(0,0,2,6,1,panorama=True)", "f.roof(0,0,2,6,1)"])
+def test_closed_glazing_uses_all_eight_rear_studs_and_exact_guide(real_studio, call):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = f"""def design(f):
+    f.box(0,0,0,6,12,2,0)
+    {call}
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="case", brief="glass", checks=["slot"], box=(0, 0, 6, 12, 0, 7))],
+    )
+    variant = sculpt.flush_glazing(code, "Blend roof into glazing")
+    assert "f.flush_glazing = True" in variant
+    if "panorama" in code:
+        assert sculpt.surface_finish(code) == variant
+    task = build.proposals(real_studio, [], layout, variant)[0]
+    links = contacts(task.parts, real_studio.profiles)
+    panels = {i for i, p in enumerate(task.parts) if p.name == "65632.dat"}
+    tiles = {i for i, p in enumerate(task.parts) if p.name == "6636.dat" and p.xyz[1] == -56}
+    assert len(panels) == 2 and len(tiles) == 4
+    for index in panels:
+        assert len(set(links[index]) & tiles) == 2
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")

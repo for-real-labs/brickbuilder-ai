@@ -15,6 +15,36 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Visual targets
+
+The sculpt planner may specify up to three focal regions. Give each a name, a box in
+global stud and plate coordinates and up to four accent colors. The editor and reviewer
+receive the visual goals and the finished views. The camera estimates projected area
+of the selected material inside each region, including the contribution from behind
+the nearest glazed surface. Its close-ups help distinguish a hidden interior from an
+empty one. The estimates cannot identify an object or establish quality. If the
+design shifts away from its initial coordinates, rely on the full views.
+
+For a six-stud wide enclosure, `f.skylight(x,z,h,color,glass=40,closed=True)` uses
+two opposing curved panes and a tiled roof in a 6 by 12 footprint. Support both ends.
+An open version has two narrow rails. Compare an open variant only when consistent
+with the request. Both versions require the same fit and instruction checks.
+
+### Spoked discs
+
+`f.spokes(x,z,h,a,rim,center,base=0)` mounts a fixed eight-stud open disc on two
+adjacent side studs. Its spokes connect the four round corners to a raised hub.
+Allow two studs of projection. The installation uses a separate named assembly and
+reuses the same definition for equal colors across the four wall orientations.
+This is a stationary detail. It cannot stand in for a rotating wheel.
+
+The alternate profile can recognize a two-stud thick vertical disc with four
+apertures, a complete cross, matching front and back, a uniform rim and a backing
+for both anchors. Other designs keep their painted geometry. Each candidate must
+pass independent assembly checks, mounting, whole-model validation and review.
+If an initial response was truncated, try the local variations and shorter edits
+before spending on any more detailed geometry. Skip the optional full redraw.
+
 ### Single-row panels
 
 A one-row plaque spans 4, 6 or 8 columns on two spaced side studs. The optional grille color on a band adds paired round end details to this plate. The base must be available for both the plate and the anchors. Colored ends follow the original row order at every quarter turn. In response to a light or grille critique the host can compare a center grille on long single-color bands. It leaves existing multicolor markings alone.

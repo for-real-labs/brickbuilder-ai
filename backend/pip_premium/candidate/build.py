@@ -335,6 +335,7 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
     measured = stock.requested_shapes(studio, code)
     whole = code.lstrip().startswith("def design(")
+    heights = stock.body_heights(studio, measured) if whole else {}
     automatic = whole and count == 1
     # Try both bonds on the polished shell before dropping the tiled finish.
     # A plain shell without automatic bevels is the last resort.
@@ -359,7 +360,7 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
 
             def pack(bonds=None, source=library, phase=phase):
-                script = sculpt.wrap(code, phase, bonds) if whole else code
+                script = sculpt.wrap(code, phase, bonds, heights=heights) if whole else code
                 packed = sections(systems.run_guest(studio, source + script))
                 for rows in packed.values():
                     for p in rows:
@@ -455,7 +456,7 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
         raise
 
 
-def _explore(session, studio, ref, content, guidance, plan, base, aliases):
+def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, compact=False):
     """Compare a second independent silhouette before spending on surface details."""
     options = [base]
     allow_open = getattr(plan.modules[0], "open_glazing", False)
@@ -476,6 +477,11 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases):
                 raise
             session.event(alternative_skipped=str(exc))
             return base, ""
+    if compact:
+        # After recovering a truncated first draft, keep the shorter
+        # specialist edits. A fresh full design risks the same truncation.
+        session.event(alternative_skipped="previous_truncation")
+        return base, ""
     session.allocate("build", "alternative", "0.27")
     query = request(
         sculpt.PROMPT + guidance + "\n" + sculpt.ALTERNATIVE,
@@ -505,7 +511,7 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases):
 def _surface_option(session, studio, tasks, plan, pool, aliases):
     """Try two bonds at most. A failed or identical finish consumes no review slot."""
     target = pool[-1]
-    code = sculpt.rounded(target.code)
+    code = sculpt.surface_finish(target.code)
     if not code or re.search(r"\bOPTION\b|\bpanel\s*\(", code):
         return None
     try:
@@ -519,9 +525,9 @@ def _surface_option(session, studio, tasks, plan, pool, aliases):
     return None
 
 
-def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs):
+def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs, *, compact=False):
     """A separate design pass with its own view of the built structure."""
-    winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases)
+    winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases, compact=compact)
     pool = [base] if winner is base else [base, winner]
     if winner is not base:
         # The original blueprint describes the earlier silhouette only.
@@ -668,7 +674,19 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             if finish:
                 finish = False
                 choices.extend(
-                    _finish(session, studio, ref, content, guidance, tasks, plan, choices[0], aliases, refs)
+                    _finish(
+                        session,
+                        studio,
+                        ref,
+                        content,
+                        guidance,
+                        tasks,
+                        plan,
+                        choices[0],
+                        aliases,
+                        refs,
+                        compact=bool(problems["Truncated"]),
+                    )
                 )
                 choices = choices[:3]
             if whole:

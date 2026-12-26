@@ -8,11 +8,12 @@ import numpy as np
 
 from .. import catalog, grid
 from ..focus_plan import text
-from . import corners, forms, laminate, linkage, panels, rings, solid
+from . import corners, forms, laminate, linkage, panels, rings, solid, spokes
 from .sightlines import intent
 
 SOURCE = "\n".join(
-    Path(mod.__file__).read_text() for mod in (corners, forms, laminate, linkage, panels, rings, solid)
+    Path(mod.__file__).read_text()
+    for mod in (corners, forms, laminate, linkage, panels, rings, solid, spokes)
 )
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
@@ -136,6 +137,25 @@ def context(ref, refs, layout):
         _design_terms(ref, refs, layout),
     ) and (ring_tool := _rings(available)):
         lines.append(ring_tool)
+    if re.search(
+        r"\b(spokes?|spoked|reels?|flywheels?|wheelwork|pulley\w*|cartwheels?)\b",
+        _design_terms(ref, refs, layout),
+    ):
+        rim = set.intersection(
+            *(
+                set(available.get(pid, ()))
+                for pid in ("3034", "3021", "3020", "48092", "27507", "3069b", "98138")
+            )
+        )
+        hub = set(available.get("4032a", ())) & set(available.get("18674", ()))
+        if rim and hub and available.get("87087"):
+            lines.append(
+                "f.spokes(x,z,h,a,rim,center,base=0) builds a STATIC open four-spoke disc with a smooth circular "
+                "rim and raised hub. Diameter 8 studs (20 plates), projects 2 studs from an exposed wall. "
+                "Give the lower coordinate of two adjacent 87087 side anchors at the bottom of a 3 plate high "
+                "band, spanning +X for 0/180 or +Z for 90/270. Center height h+3, reserve h-7 to h+13. "
+                f"Rim colors {sorted(rim)[:18]}, hub colors {sorted(hub)[:18]}."
+            )
     if all(available.get(p) for p in ("87081", "3941", "4032a")):
         lines.append(
             "f.drum(x,z,h,[(diameter,plates,color),...],a=None,base=0) stacks real circular "
@@ -288,6 +308,13 @@ def context(ref, refs, layout):
                 "6 wide, 12 long, rises 5 plates. Open in the middle. Support both end rows at h, "
                 f"furnish below h. Rail colors {available['2431'][:22]}, glass {available['65632'][:12]}."
             )
+    if glass and available.get("65632") and available.get("6636"):
+        lines.append(
+            "For a closed enclosure with a clear view through both slopes, use "
+            "f.skylight(x,z,h,color,glass=40,closed=True). Opposed glazing with a flush tiled center. "
+            "6 wide, 12 deep, rises 5 plates. Support first and last rows at h. Keep the middle below h. "
+            f"Tile colors {available['6636'][:24]}, glass {available['65632'][:12]}."
+        )
     if glass:
         roof_glass = set.intersection(
             *(set(available.get(pid, ())) for pid in ("65633", "18973", "61678", "3004"))
@@ -694,6 +721,7 @@ _REPAIR_METHODS = {
     "contour silhouette curve transition rounded flowing": ("loft", "shell"),
     "lamp light headlight taillight brake indicator": ("band",),
     "grille vent louver marking stripe trim": ("plaque", "band"),
+    "spoke spoked reel flywheel pulley": ("spokes",),
     "rotor propeller turbine": ("propeller",),
 }
 
@@ -756,7 +784,7 @@ def repair_context(content, code, issue):
     return [*compact[:-1], text("\n".join(line for line in labels if needed(line)))]
 
 
-def wrap(code, phase, seams=None):
+def wrap(code, phase, seams=None, *, heights=None):
     return (
         SOURCE
         + "\n"
@@ -764,6 +792,7 @@ def wrap(code, phase, seams=None):
         + f"""
 def build(m):
     f=Solid(m,{phase})
+    f.body_heights={heights or {}!r}
     f.bevel={phase != 1}
     design(f)
     f.finish(seams={seams!r})
@@ -925,6 +954,13 @@ def flush_glazing(code, issue):
     return None
 
 
+def surface_finish(code):
+    """Consider a flush roof when a cap rests above opposing panes."""
+    if "f.visor(" in code and re.search(r"\bpanorama\s*=\s*True\b", code):
+        return _variant(code, "flush_glazing", True) or rounded(code)
+    return rounded(code)
+
+
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
     if glass := flush_glazing(code, issue):
@@ -957,6 +993,8 @@ def profiles(code, *, open_glazing=False):
         ("axle", "alternate arches"),
         ("drum", "flanged cylinders"),
     ]
+    if "f.oval(" in code and "None" in code and re.search(r"""axis\s*=\s*['"][xz]['"]""", code):
+        changes.insert(0, ("oval", "spoked discs"))
     if open_glazing:
         changes[:0] = [("roof", "skylight"), ("visor", "skylight"), ("canopy", "open screen")]
     offered = set()

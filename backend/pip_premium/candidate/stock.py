@@ -100,6 +100,29 @@ def requested_shapes(studio, code):
     }
 
 
+def body_heights(studio, measured):
+    """Reserve plastic above the seating plane independently of LDraw's origin.
+
+    A molded element may use an origin partway up its body. Stud tips on an
+    actual top connection can extend four LDU into the next plate. Any other
+    protrusion needs its own course, including on offset and rotated parts.
+    """
+    heights = {}
+    for pid, (_, _, seat, *_) in measured.items():
+        name = pid + ".dat"
+        top = float(studio.lib.bounds(name)[0, 1])
+        for port in studio.profiles.get(name).ports:
+            if (
+                port.kind == "stud"
+                and np.allclose(port.axis, [0, -1, 0])
+                and abs(port.point[1] - top - 4) <= 0.025
+            ):
+                top = float(port.point[1])
+                break
+        heights[pid] = max(1, ceil(seat - (top + 0.025) / 8))
+    return heights
+
+
 def capacity(studio, parts, maximum):
     """Preserve the size gate and reveal material errors hidden by that first failure."""
     colors = json.loads(studio.ws.read("refs/stock.json"))

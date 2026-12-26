@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-
 from pip_premium import omr, research, subject
 
 MPD = """0 FILE wing.ldr
@@ -185,3 +184,34 @@ def test_planning_does_not_truncate_distinct_systems_and_deduplicates_queries():
     cues = subject.read_subject(SimpleNamespace(content=[block]))
     assert cues["architecture"] == "axes" and cues["features"] == features
     assert "maxItems" not in subject.observation("owl", research=True)["tools"][0]["input_schema"]["properties"]["features"]
+
+
+def test_technical_search_ranks_local_construction_and_diversifies_set_families():
+    shelf = SimpleNamespace(
+        paths={
+            "a": {"file": "11-1.mpd", "sections": {"top.ldr": None, "cab.ldr": None}},
+            "b": {"file": "21-1_variant.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+            "c": {"file": "21-1_alternate.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+            "d": {"file": "31-1.mpd", "sections": {"top.ldr": None, "seat.ldr": None}},
+        },
+        descriptions={"a": "excavator", "b": "race car", "c": "roadster", "d": "truck"},
+        assemblies={
+            "a#cab.ldr": "Excavator with a bucket, seat and steering wheel",
+            "b#top.ldr": "Bucket seat cockpit and steering wheel",
+            "b#seat.ldr": "Car seat built with plates and a curved back",
+            "c#seat.ldr": "Car seat using a bracket and tiles",
+            "d#seat.ldr": "Cab seat mounted on plates",
+        },
+    )
+    feature = {
+        "set": "car interior",
+        "feature": "bucket seat cockpit",
+        "parts": "plates, seat, steering wheel",
+    }
+    ranked = list(research.select(shelf, [feature], per_feature=5, require_technique=True))
+    assert ranked[0][2] == "seat.ldr"
+    assert sum(key in ("b", "c") for _, key, _ in ranked) == 1
+    assert all(section != "top.ldr" for _, _, section in ranked)
+    assert any(key == "d" for _, key, _ in ranked)
+    # The original broad search still has access to the complete designs.
+    assert any(section == "top.ldr" for _, _, section in research.select(shelf, [feature], per_feature=5))
