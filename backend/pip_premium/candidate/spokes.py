@@ -5,6 +5,22 @@ if __package__:
     from ..kit import apply, ry
 
 
+def _slim_cross(q, rim, center):
+    """Offset each arm half a stud. Every arc bridges two separate end plates."""
+    foot = q(3022, 3, 3, 0, rim)
+    for i, j, yaw in ((3, 0, 90), (0, 4, 0), (4, 5, 90), (5, 3, 0)):
+        q(77850, i, j, 0, rim, yaw)
+    for i, j, yaw in ((3, 0, 0), (0, 3, 90), (3, 7, 0), (7, 3, 90)):
+        q(35480, i, j, 1, rim, yaw)
+    for i, j, yaw in ((3, 2, 90), (2, 4, 0), (4, 4, 90), (4, 3, 0)):
+        q("3023b", i, j, 1, rim, yaw)
+    for i, j in ((3, 1), (1, 4), (4, 6), (6, 3)):
+        q(98138, i, j, 1, center)
+    for i, j in ((3, 2), (2, 4), (4, 5), (5, 3)):
+        q(98138, i, j, 2, center)
+    return foot
+
+
 def spokes(body, x, z, h, a, rim, center, base):
     """Brace a static four-spoke disc on two adjacent side-facing studs."""
     ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
@@ -12,12 +28,15 @@ def spokes(body, x, z, h, a, rim, center, base):
     z -= min(uz, 0)
     first, left = body._anchor(x, z, h, a, base)
     second, right = body._anchor(x + ux, z + uz, h, a, base)
-    rounded = body.profile == "rounded spokes"
-    signature = ("disc", rim, center, rounded)
+    slim = body.slim_spokes
+    rounded = not slim and body.profile == "rounded spokes"
+    signature = ("disc", rim, center, rounded, slim)
     if signature not in body.plaques:
         child = body.m.child(f"spoked-disc-{len(body.plaques) + 1}")
         q = grid(child)[3]
-        if rounded:
+        if slim:
+            foot = _slim_cross(q, rim, center)
+        elif rounded:
             # End each radial member with a round stud. The two layers
             # crossing at the hub tie all eight rails to the central foot.
             foot = q(3022, 3, 3, 0, rim)
@@ -34,13 +53,15 @@ def spokes(body, x, z, h, a, rim, center, base):
             for row in (0, 5):
                 q(3021, 3, row, 0, rim, 90)
             q(3020, 3, 2, 1, rim, 90)
+        seat_h = 2 if slim else 1
         for i, j, yaw in ((4, 0, 0), (0, 0, 90), (0, 4, 180), (4, 4, 270)):
-            q(48092, i, j, 1, rim, yaw)
-            q(27507, i, j, 4, rim, yaw)
-        for i in (2, 5):
-            q("3069b", i, 3, 2 if rounded else 1, rim, 90)
-        for j in (2, 5):
-            q("3069b", 3, j, 3 if rounded else 2, rim)
+            q(48092, i, j, seat_h, rim, yaw)
+            q(27507, i, j, seat_h + 3, rim, yaw)
+        if not slim:
+            for i in (2, 5):
+                q("3069b", i, 3, 2 if rounded else 1, rim, 90)
+            for j in (2, 5):
+                q("3069b", 3, j, 3 if rounded else 2, rim)
         if not rounded:
             q("4032a", 3, 3, 2, center)
         q(18674, 3, 3, 3, center)

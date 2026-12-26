@@ -3452,8 +3452,10 @@ def test_recovered_truncation_preserves_local_contours_but_avoids_second_full_re
     )
 
 
-def test_spoked_disc_repeated_mounts_in_four_orientations_replay(real_studio):
-    from pip_premium.candidate import replay
+@pytest.mark.parametrize("slim", [False, True])
+def test_spoked_disc_repeated_mounts_in_four_orientations_replay(real_studio, slim):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
 
     code = """def design(f):
     f.box(0,0,0,12,12,1,0)
@@ -3466,10 +3468,26 @@ def test_spoked_disc_repeated_mounts_in_four_orientations_replay(real_studio):
         rules="test",
         modules=[plan.Task(name="base", brief="fit", checks=["motif"], box=(0, 0, 12, 12, 0, 24))],
     )
+    if slim:
+        alt = dict(sculpt.profiles(code))["slim spokes"]
+        assert list(sculpt.finish_variants(code, "Open the thick spokes")) == [("slim spokes", alt)]
+        assert not list(sculpt.profiles(alt))
+        assert not list(sculpt.finish_variants(alt, "thick spokes"))
+        code = alt
     task = build.proposals(real_studio, [], layout, code)[0]
     doc, guide = assembly.final(real_studio, [task])
     assert len([k for k in sections(doc) if "spoked-disc" in k]) == 1
     assert sum(p.name == "27507.dat" for p in task.parts) == 16
+    if slim:
+        links = contacts(task.parts, real_studio.profiles)
+        ends = {i for i, p in enumerate(task.parts) if p.name == "35480.dat"}
+        rims = {i for i, p in enumerate(task.parts) if p.name == "48092.dat"}
+        arms = {i for i, p in enumerate(task.parts) if p.name == "77850.dat"}
+        assert len(arms) == len(rims) == len(ends) == 16
+        assert all(len(set(links[i]) & ends) == 2 for i in rims)
+        assert all(len(set(links[i]) & rims) == 2 for i in ends)
+        assert all(len(set(links[i]) & arms) == 1 for i in ends)
+        assert sum(p.name == "98138.dat" and p.color == 179 for p in task.parts) == 32
     assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
     with pytest.raises(ValueError, match="plastic conflicts"):
         build.proposals(real_studio, [], layout, code.replace("(5,0,0)", "(5,1,0)"))
@@ -3532,6 +3550,11 @@ def test_spoked_discs_require_stock_and_a_specific_design_feature():
     assert "f.spokes(" not in prompt()
     ref.vision = "spoked flywheel"
     assert "f.spokes(" in prompt()
+    assert "slim_spokes" not in prompt()
+    refs.stock.update({pid: [4] for pid in ["3022", "3023b", "35480", "77850"]})
+    assert "slim_spokes" in prompt() and "2.4 studs outward. Rim [4]" in prompt()
+    refs.stock["35480"] = [0]
+    assert "slim_spokes" not in prompt()
     refs.stock["3034"] = [15]
     assert "f.spokes(" not in prompt()
     code = "def design(f):\n    f.oval(0,0,0,8,2,20,0,axis='z')\n    f.oval(1,0,2,6,2,16,None,axis='z')"
@@ -3643,8 +3666,7 @@ def test_rounded_spokes_hold_every_quadrant_by_two_rails_and_mount_twice(real_st
         rules="test",
         modules=[plan.Task(name="case", brief="fit", checks=["discs"], box=(0, 0, 12, 12, 0, 24))],
     )
-    key, alt = next(sculpt.profiles(code))
-    assert key == "rounded spokes"
+    alt = dict(sculpt.profiles(code))["rounded spokes"]
     task = build.proposals(real_studio, [], layout, alt)[0]
     links = contacts(task.parts, real_studio.profiles)
     rails = {i for i, p in enumerate(task.parts) if p.name == "77850.dat"}
@@ -4688,3 +4710,71 @@ def test_expensive_errors_are_sanitized_before_feedback_is_shortened(real_studio
         build.proposals(real_studio, [], layout, "def design(f):\n    f.box(0,0,0,1,1,1,0)")
     assert "xxxx" not in str(caught.value)
     assert "prototype.py" in str(caught.value)
+
+
+@pytest.mark.parametrize("a,x,z", [(0, 1, 0), (90, 0, 1), (180, 1, 5), (270, 5, 1)])
+@pytest.mark.parametrize("kind,n", [("rod", 3), ("rod", 4), ("rail", 3), ("rail", 4)])
+def test_clipped_bars_use_measured_grips_and_slide_to_their_seats(real_studio, kind, n, a, x, z):
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    drop = ",drop=4" if kind == "rod" else ""
+    code = f"""def design(f):
+    f.box(0,0,0,6,6,11,1)
+    f.{kind}({x},{z},9,{a},{n},179,0{drop})
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "grip")
+    parts = task.parts
+    index = next(i for i, p in enumerate(parts) if p.name in ("87994.dat", "30374.dat"))
+    rod = parts[index]
+    links = contacts(parts, real_studio.profiles)[index]
+    seats = [parts[j] for j in links]
+    assert sorted(p.name for p in seats) == (["60897.dat"] if kind == "rod" else ["61252.dat"] * 2)
+    assert all(len(directions) == 2 for directions in links.values())
+    if kind == "rod":
+        assert rod.xyz[1] + 20 * n == -8 * (9 - 4)
+    # Retain the same length and orientation but miss each clip laterally.
+    moved = replace(rod, xyz=rod.xyz + rod.rotation[:, 2])
+    assert not contacts([moved, *seats], real_studio.profiles)[0]
+    # One end now stops partway through the clip or beyond it.
+    offset = 20 * n - 8 * 4.5 if kind == "rod" else 10
+    shifted = replace(rod, xyz=rod.xyz + rod.rotation[:, 1] * offset)
+    assert len(contacts([shifted, *seats], real_studio.profiles)[0]) == len(links) - 1
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_clipped_bar_guide_rejects_unsupported_grips_and_respects_inventory():
+    from pip_premium.candidate import linkage, samples, sculpt
+
+    for angle, n, drop in [(45, 4, 2), (90, 5, 2), (0, 3, 6.5), (0, 3, 0), (0, 4, 1.2), (0, 4, 9)]:
+        with pytest.raises(ValueError):
+            linkage.clip_bar(None, 0, 0, 2, angle, n, 71, 0, drop)
+    stock = {"30374": [179], "60897": [15]}
+    assert not list(samples.linkage_tools("ladder railing", stock))
+    (vertical,) = samples.linkage_tools("thin needle", stock)
+    assert "f.rod(" in vertical and "{4: [179]}" in vertical and "base [15]" in vertical
+    stock.pop("60897")
+    assert not list(samples.linkage_tools("needle", stock))
+    stock["61252"] = [72]
+    (horizontal,) = samples.linkage_tools("handrail", stock)
+    assert "f.rail(" in horizontal
+    stock.pop("30374")
+    assert not list(samples.linkage_tools("handrail", stock))
+    assert "rod" in sculpt._repair_methods("A slim antenna")
+    assert "rail" in sculpt._repair_methods("ladder rungs")
+
+
+def test_clipped_bar_cannot_overlap_a_wall(real_studio):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,6,6,11,1)
+    f.rod(2,1,8,0,3,179,0,drop=5)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        assembly.check_task(real_studio, [], groups, "rod")

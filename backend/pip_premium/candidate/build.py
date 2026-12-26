@@ -466,6 +466,14 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
         raise
 
 
+def _shape_advice(studio, module, task):
+    """Keep the designer's proportions advisory and out of the approval rubric."""
+    outline = getattr(module, "outline", None)
+    if outline and (note := outline.advice(studio.lib, task.parts)):
+        return [text(note)]
+    return []
+
+
 def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, compact=False):
     """Compare a different silhouette before spending on surface details."""
     options = [base]
@@ -509,6 +517,7 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, co
             base.code,
             image=review.proof(studio, base),
             commission=sculpt.ALTERNATIVE,
+            studies=_shape_advice(studio, plan.modules[0], base),
             variants=variants,
         )
         alternate = _checked_options(session, studio, [], plan, code, variants, aliases)[0]
@@ -545,9 +554,8 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
     """A separate design pass with its own view of the built structure."""
     winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases, compact=compact)
     pool = [base] if winner is base else [base, winner]
-    if winner is not base:
-        # The original blueprint describes the earlier silhouette only.
-        content = (sculpt.edit_context(content[0]), [])
+    # commission_context removes the previous blueprint while filtering
+    # the specialist tools. Stripping it here would lose the tool boundary.
     passes = [
         ("surfaces", sculpt.SURFACES + ("\nDesign review: " + focus if focus else "")),
         ("contour", sculpt.CONTOUR),
@@ -575,6 +583,11 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
                 variants=variants,
                 studies=[
                     *used_mounts(studio, target.code),
+                    *(
+                        _shape_advice(studio, plan.modules[0], target)
+                        if stage in ("surfaces", "contour")
+                        else ()
+                    ),
                     *(refs.details(stage, shown) if refs else ()),
                     *focus_views,
                 ],
@@ -713,7 +726,13 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 feedback,
                 image=image,
                 variants=variants,
-                studies=[*used_mounts(studio, code), *studies] if whole else studies,
+                studies=[
+                    *used_mounts(studio, code),
+                    *studies,
+                    *(_shape_advice(studio, plan.modules[index], incumbent) if incumbent and image else ()),
+                ]
+                if whole
+                else studies,
             )
             choices = _checked_options(
                 session, studio, tasks, plan, code, variants, aliases, locked=old is not None

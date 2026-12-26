@@ -4,6 +4,41 @@ if __package__:
     from ..kit import apply, mul, rx, ry, rz
 
 
+def clip_bar(body, x, z, h, a, length, color, base, drop):
+    """Center a bar in the measured grip. Leave its axial path for the host to check."""
+    if any(type(v) is not int for v in (x, z, h, a, length, color, base)):
+        raise ValueError("Give a grid seat, a quarter turn, whole bar length and two colors.")
+    if a not in (0, 90, 180, 270) or length not in (3, 4):
+        raise ValueError("Use a quarter turn and a straight 3L or 4L bar.")
+    frame = ry(a)
+    pid = 87994 if length == 3 else 30374
+    horizontal = drop is None
+    w, d = (1, 1)
+    if horizontal:
+        w, d = (1, length) if a % 180 else (length, 1)
+    origin = (20 * x + 10 * w, -8 * (h + 1), 20 * z + 10 * d)
+
+    def offset(dx, dy, dz):
+        return [u + v for u, v in zip(origin, apply(frame, (dx, dy, dz)))]
+
+    if horizontal:
+        # 61252 centers at Y +2, with 10 LDU of rod beyond each clip.
+        for end in (-1, 1):
+            pos = offset(end * 10 * (length - 1), 0, 0)
+            i, j = (round((pos[k] - 10) / 20) for k in (0, 2))
+            body._vacate(i, j, h, 1, 1, 1)
+            body.m.add(61252, base, *pos, frame)
+        body.m.add(pid, color, *offset(-10 * length, 2, -20), mul(frame, rz(-90)))
+    else:
+        # 60897 centers at Y +4. Leave at least 8 LDU from that
+        # center to either end. A half plate is four LDU.
+        if type(drop) not in (int, float) or not 0.5 <= drop <= 2.5 * length - 1.5 or drop % 0.5:
+            raise ValueError("Use half-plate drops from 0.5 to 6 for a 3L rod or 8.5 for 4L.")
+        body._vacate(x, z, h, 1, 1, 1)
+        body.m.add(60897, base, *origin, frame)
+        body.m.add(pid, color, *offset(0, 8 * (drop + 1) - 20 * length, -20), frame)
+
+
 def jointed(body, x, z, h, a, angles, color, accent, pin):
     """Seat a two-clip leaf between two outer clips on a straight 4L bar.
 

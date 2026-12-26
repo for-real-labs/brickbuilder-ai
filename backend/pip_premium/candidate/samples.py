@@ -16,6 +16,8 @@ from .strength import require_braces
 SEAT_TERMS = "chair seat seating bucket cockpit passenger furnish furniture benches cabin"
 CONTROL_TERMS = "steering controls pilot cockpit helm dashboard driver"
 LINK_TERMS = "segment segmented curl curled jointed articulated appendage flexible"
+ROD_TERMS = "rod mast needle aerial antenna post wire lever spindle piston shaft vertical railings"
+RAIL_TERMS = "rail handrail railing ladder rung handle grab pipe piping tube bar"
 COLUMN_TERMS = "pillar leg piston column fluted pedestal flanged hydraulic strut"
 
 
@@ -81,8 +83,31 @@ def axle_scales(studio, stock, scales):
     )
 
 
+def _bar_tools(terms, stock):
+    rods = {size: _colors(stock, pid)[:22] for size, pid in [(3, "87994"), (4, "30374")] if stock.get(pid)}
+    if not rods:
+        return
+    if terms.intersection(ROD_TERMS.split()) and stock.get("60897"):
+        yield (
+            "f.rod(x,z,h,a,length,color,base=0,drop=1) vertical 0.4-stud thin bar, one 60897 clip "
+            "at integer x,z,h replaces a 1x1 plate, can grip from above or below. Bar is ONE stud "
+            "outward (0 front,90 left,180 back,270 right), clear along full height for insertion. "
+            "Bottom h-drop, top h-drop+2.5*length. Set drop in half plates 0.5..6 for 3L, "
+            "0.5..8.5 for 4L. For fine tips use this instead of round bricks. Static decoration only. "
+            f"Length to colors {rods}, clip base {_colors(stock, '60897')[:20]}."
+        )
+    if terms.intersection(RAIL_TERMS.split()) and stock.get("61252"):
+        yield (
+            "f.rail(x,z,h,a,length,color,base=0) horizontal 0.4-stud thin bar, one stud outward at "
+            "h+0.75, connects two 1x1 plate clips at h on first and last stud. From x,z along +X "
+            "(+Z for yaw 90 or 270). Keep an end clear for sliding the shaft. Static decoration only. "
+            f"Length to colors {rods}, clip base {_colors(stock, '61252')[:20]}."
+        )
+
+
 def linkage_tools(words, stock):
     terms = _terms(words)
+    yield from _bar_tools(terms, stock)
     if terms.intersection(SEAT_TERMS.split()):
         upholstery = _colors(stock, "85984 15068 87087 3069b")
         frame = _colors(stock, "3021 3020 3069b 3004 32028")
@@ -178,6 +203,8 @@ SAMPLES = (
         "f.box(0,0,0,6,2,7,1)",
         42,
     ),
+    Sample(ROD_TERMS, "f.rod(1,0,6,0,3,179,0,drop=5.5)", "f.box(0,0,0,3,2,7,1)"),
+    Sample(RAIL_TERMS, "f.rail(0,0,2,0,4,179,0)", "f.box(0,0,0,4,2,3,1)"),
     Sample(SEAT_TERMS, "f.seat(0,0,0,19,0,depth=4)"),
     Sample(CONTROL_TERMS, "f.control(0,0,0)", yaw=145),
     Sample(LINK_TERMS, "f.links(0,0,0,0,[45,90,90,45,0],72,15,taper=1)", yaw=53),

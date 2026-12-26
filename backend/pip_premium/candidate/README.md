@@ -23,6 +23,13 @@ stock checks and connection tests as the design. A job caches these studies. The
 builder keeps the selected tools, their dependencies and original customer input.
 An empty response can retry with the requested scale and a narrower palette.
 
+- `f.rod(x,z,h,a,length,color,base=0,drop=1)` clips a vertical bar one stud
+  out from the wall. The 60897 plate can attach to a stud below or an exposed
+  socket above. The bottom of the bar is at h minus the drop in plates. Use
+  half-plate increments from 0.5 through 6 for 3L or through 8.5 for 4L.
+  `f.rail(x,z,h,a,length,color,base=0)` uses two 61252 plates to hold a
+  horizontal bar one stud out from the surface. Both need a clear axial
+  path for insertion. Use them as static details only.
 - `f.seat` builds a two-stud-wide chair with a sideways curved back on two studs.
   `f.control` builds a static steering wheel on a round jumper. Reserve their full
   heights of eight or ten plates for a seat and seven plates for the control.
@@ -107,8 +114,11 @@ adjacent side studs. Its spokes connect the four round corners to a raised hub.
 Allow two studs of projection. The installation uses a separate named assembly and
 reuses the same definition for equal colors across the four wall orientations.
 The alternative uses paired rounded plates on both ends of each spoke. Two crossing
-plates tie the rails to a central foot. Both constructions are stationary details.
-They cannot stand in for a rotating wheel.
+plates tie the rails to a central foot. For a more open outline, set
+`f.slim_spokes = True`. Allow 2.4 studs of projection. Each one-stud arm joins
+the central foot to a rounded end plate. Each quarter of the raised rim bridges
+two end plates. The small round accents follow the hub color. All three
+constructions are stationary details. They cannot stand in for a rotating wheel.
 
 The alternate profile can recognize a two-stud thick vertical disc with four
 apertures, a complete cross, matching front and back, a uniform rim and a backing
@@ -170,6 +180,10 @@ In a local study of 90 feature searches, 87 returned examples. All 163 selected 
 * Supported keyed fits include the central bores of 3648 and 3649 and the 32123 family of half bushes, and the 85489a/b wheel centers. The 3673 crank pin supports an exact static seat in 85489a and full-depth holes in four straight beams. A 32556 pin can seat two full-depth beams beside the driver, with its stop registered at the beam interface. The 85489b crank remains excluded. The shaft must traverse the new seat, and both collision grids remain active. Pins, clips and bars retain the existing measured rules. An exposed connector is a candidate until the complete insertion path is checked. The support tests are conservative heuristics. Rotation under load, hinge motion, clutch force, handling and stability still require further evidence.
 
 ### Sculpting and refinement
+
+The designer can propose a silhouette using four to eight cross sections through the complete display. Use X or Z in studs or H in plates. A station gives the coordinate on that axis, the minimum coordinates on the other two axes, then the two spans. For example, at Z=8.5 the row `[8.5,2,1,6,12]` extends from X=2 to 8 and H=1 to 13. A planner may turn the suggested footprint before assigning coordinates. Explicit customer dimensions keep their original axes.
+
+The editor compares these targets with slices through the transformed LDraw triangles, including overhangs, studs, glazing and separate attachments. It receives up to four of the largest differences, including empty planes. This measures the outside edges and cannot distinguish an opening from solid material between them. The measurements inform edits. The reviewer still decides visual merit from the request and rendered result, and the physical checker still validates the complete assembly.
 
 The sculpting arm uses one set of shared coordinates. A first builder draws solid regions, erases negative space, and anchors shaped parts, exposed mechanisms and side-mounted details. Subsequent builders receive the rendered result and edit the source. The host packs stock into staggered courses and tries alternative contours and seam reinforcement locally. It tests repeated branches and cuts before naming real installation units. A physical failure discards the option. A visual failure preserves the latest checked draft for diagnosis.
 

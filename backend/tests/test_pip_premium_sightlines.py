@@ -162,3 +162,111 @@ def test_open_glazing_compares_only_when_requested_and_leaves_designer_choices_a
     assert "f.skylight(" in palette() and "f.screen(" in palette()
     refs.stock.clear()
     assert "f.skylight(" not in palette() and "f.screen(" not in palette()
+
+
+@pytest.mark.parametrize(
+    ("axis", "coordinate", "bounds"),
+    [
+        ("x", 0.5, (1, 0, 2, 1)),
+        ("z", 1.5, (0, 0.25, 1, 0)),
+        ("h", 0.5, (0, 2, 1, 0)),
+    ],
+)
+def test_measure_outline_intersects_faces_and_preserves_builder_axes(axis, coordinate, bounds):
+    from pip_premium.candidate.outline import Outline
+
+    # Two sloping triangles from (0, 1, 0) to a ridge at (1, 3, 1).
+    # A cut need not contain any mesh vertex. All coordinates below are LDU.
+    vertices = np.array([(0, 0, 0), (20, 0, 0), (0, -8, 40), (20, -8, 40)], dtype=float)
+    mesh = vertices[[[0, 1, 2], [1, 3, 2]]]
+    lib = SimpleNamespace(mesh=lambda _: (mesh,))
+    parts = [panel(4, 20)]
+    stations = [(coordinate, 0, 0, 1, 1), (10, 0, 0, 1, 1)]
+    outline = Outline(axis=axis, stations=stations)
+    actual, empty = outline.measured(lib, parts)
+    assert actual == pytest.approx(bounds)
+    assert empty is None
+    assert f"{axis.upper()}10 empty" in outline.advice(lib, parts)
+
+
+def test_measure_outline_includes_turns_coplanar_faces_and_repeated_placements(studio):
+    from pip_premium.candidate import build
+    from pip_premium.candidate.outline import Outline
+
+    parts = [panel(4, 0), panel(1, 40), placement("1 1 60 -16 40 0 0 1 0 1 0 -1 0 0 3024.dat")]
+    target = Outline(axis="z", stations=[(0, 0, 0, 1, 1), (2, 0, 0, 1, 1)])
+    assert target.measured(studio.lib, parts) == [(0, 0, 1, 1), (0, 0, 3, 3)]
+    task = SimpleNamespace(parts=parts)
+    hints = build._shape_advice(studio, SimpleNamespace(outline=target), task)
+    assert "maxH 3.0 vs 1" in hints[0]["text"] and "maxX 3.0 vs 1" in hints[0]["text"]
+    assert not build._shape_advice(studio, SimpleNamespace(outline=target), SimpleNamespace(parts=parts[:2]))
+    assert not build._shape_advice(studio, None, task)
+
+
+def test_blueprint_can_reorient_scale_without_rotating_user_limits_or_requiring_artistic_hints():
+    advice = {
+        "envelope": 0,
+        "swap_xz": True,
+        "proportions": "slim with a high crown",
+        "construction": "form the raised center",
+        "landmarks": ["peak", "waist", "base"],
+    }
+    good = {"axis": "z", "stations": [[0.5, 2, 0, 2, 3], [11.5, 0, 0, 6, 8]]}
+    for bad in (
+        "wrong",
+        {**good, "axis": "y"},
+        {**good, "stations": good["stations"][::-1]},
+        {**good, "stations": [[1, 2, 0, 2, 1]] * 9},
+        {**good, "stations": [[1, 2, 0, 0, 1], [9, 2, 0, 2, 1]]},
+    ):
+        assert plan.Blueprint(**advice, outline=bad).outline is None
+    blueprint = plan.Blueprint(**advice, outline=good)
+    task = plan.Task(name="case", brief="tower", box=(0, 0, 2, 3, 0, 1), checks=["first"])
+    layout = plan.Plan(modules=[task], rules="prior", max_span_ldu={"width": 120})
+    blueprint.apply(SimpleNamespace(scales=[(12, 6, 8)]), layout)
+    saved = plan.Plan.model_validate_json(layout.model_dump_json())
+    assert saved.modules[0].box == (0, 0, 6, 12, 0, 8)
+    assert saved.max_span_ldu == {"width": 120}
+    assert saved.modules[0].outline == blueprint.outline
+    ref = SimpleNamespace(vision="tower", content=[text("height"), {"type": "image"}])
+    refs = SimpleNamespace(stock={}, features=[], studio=SimpleNamespace(ws=SimpleNamespace(references={})))
+    content, examples = sculpt.context(ref, refs, saved)
+    brief = sculpt.drawing_context(content, examples)
+    assert brief[:-1] == ref.content
+    assert "Shape targets [Z,minX,minH,spanX,spanH]" in brief[-1]["text"]
+    assert "11.5,0,0,6,8" in brief[-1]["text"]
+
+
+def test_new_outline_keeps_specialist_filtering_and_measures_the_selected_design(monkeypatch, studio):
+    from pip_premium.candidate import build
+    from pip_premium.candidate.outline import Outline
+    from pip_premium.focus_plan import StopBuild
+
+    base = SimpleNamespace(parts=[panel(4, 0)])
+    winner = SimpleNamespace(code="def design(f):\n    f.skin(...)", parts=[panel(1, 40)])
+    outline = Outline(axis="z", stations=[(0, 0, 0, 1, 1), (2, 0, 0, 1, 1)])
+    layout = SimpleNamespace(modules=[SimpleNamespace(outline=outline)])
+    session = SimpleNamespace(sculpt=True, event=lambda **_: None, allocate=lambda *_: None)
+    content = [
+        text("keep finish"),
+        {"type": "image", "source": "customer"},
+        text("earlier concept\nMeasured construction tools\nf.skin available\nf.fan unrelated"),
+    ]
+    captured = []
+    monkeypatch.setattr(build, "_explore", lambda *a, **kw: (winner, "narrow the top"))
+    monkeypatch.setattr(review, "inspection", lambda *a: ({"type": "image", "source": "selected"}, []))
+    monkeypatch.setattr(build, "used_mounts", lambda *a: [])
+    monkeypatch.setattr(build, "_surface_option", lambda *a: None)
+
+    def capture(session, query, *args):
+        captured.extend(query["messages"][0]["content"])
+        raise StopBuild("budget_build")
+
+    monkeypatch.setattr(build, "send", capture)
+    result = build._finish(session, studio, None, (content, []), "", [], layout, base, set(), None)
+    assert result == [winner] and captured[:2] == content[:2]
+    tools = captured[2]["text"]
+    assert "f.skin available" in tools and "unrelated" not in tools
+    assert "earlier concept" not in tools
+    assert "Z0 empty" in captured[3]["text"] and "Z2 empty" not in captured[3]["text"]
+    assert "narrow the top" in captured[-1]["text"]

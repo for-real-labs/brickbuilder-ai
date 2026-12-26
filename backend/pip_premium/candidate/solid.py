@@ -8,7 +8,7 @@ if __package__:
     from .corners import round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
-    from .linkage import column, control, fairing, jointed, links, seat, wall_seat
+    from .linkage import clip_bar, column, control, fairing, jointed, links, seat, wall_seat
     from .panels import inlaid_band, plaque, shell
     from .rings import ring
     from .shapes import on_axle, pair
@@ -32,6 +32,7 @@ class Solid:
         self.flush_glazing = False
         self.low_arch = False
         self.inset_bands = False
+        self.slim_spokes = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -471,6 +472,14 @@ class Solid:
         if abs(run) not in (3, 8) or length not in (6, 8, 10, 12) or (abs(run) == 8 and length != 12):
             raise ValueError("Use a signed run of 3 with length 6/8/10/12, or 8 with length 12.")
         self.features.append(("sweep", (x, z, h, a, run, length, color, accent, base, hand)))
+
+    def rod(self, x, z, h, a, length, color, base=0, drop=1):
+        if drop is None:
+            raise ValueError("Give the drop in plates for a vertical bar.")
+        self.features.append(("clip_bar", (x, z, h, a, length, color, base, drop)))
+
+    def rail(self, x, z, h, a, length, color, base=0):
+        self.features.append(("clip_bar", (x, z, h, a, length, color, base, None)))
 
     def jointed(self, x, z, h, a, angles, color, accent, pin=71):
         self.features.append(("jointed", (x, z, h, a, angles, color, accent, pin)))
@@ -1170,6 +1179,8 @@ class Solid:
                 self._band(*params)
             elif kind in ("links", "column", "seat", "control"):
                 self._component(kind, params)
+            elif kind == "clip_bar":
+                clip_bar(self, *params)
             elif kind == "jointed":
                 jointed(self, *params)
             elif kind == "shell":

@@ -158,6 +158,8 @@ def context(ref, refs, layout, *, scales=None):
     lines = [ref.vision, layout.rules, "Measured construction tools"]
     if direction := intent(target):
         lines.append(direction)
+    if outline := getattr(target, "outline", None):
+        lines.append(outline.describe() + ". Suggested outline only. Preserve the user constraints.")
     lines.append(
         "f.loft(stations,color,axis='h',wall=0) interpolates elliptical sections, following "
         "a changing centerline. Use for flowing body contours, swept outlines and tapering limbs. "
@@ -213,6 +215,13 @@ def context(ref, refs, layout, *, scales=None):
                 "band, spanning +X for 0/180 or +Z for 90/270. Center height h+3, reserve h-7 to h+13. "
                 f"Rim colors {sorted(rim)[:18]}, hub colors {sorted(hub)[:18]}."
             )
+            slim = rim.intersection(*(available.get(p, ()) for p in ("3022", "3023b", "35480", "77850")))
+            accents = hub.intersection(available.get("98138", ()))
+            if slim and accents:
+                lines.append(
+                    "Set f.slim_spokes=True to use narrow offset arms with hub-colored round accents "
+                    f"on all discs. Reserve 2.4 studs outward. Rim {sorted(slim)[:16]}, hub {sorted(accents)[:16]}."
+                )
     if all(available.get(p) for p in ("87081", "3941", "4032a")):
         lines.append(
             "f.drum(x,z,h,[(diameter,plates,color),...],a=None,base=0) stacks real circular "
@@ -791,6 +800,8 @@ def grid_feedback(issue):
 # may never have used the very technique that would solve the reviewer's issue.
 _REPAIR_METHODS = {
     "point spike horn tusk claw fang": ("horn",),
+    samples.ROD_TERMS: ("rod",),
+    samples.RAIL_TERMS: ("rail",),
     "joint hinge segment segmented articulated flexible curl trunk": ("jointed", "links"),
     "shaft pillar column leg piston collar support": ("column", "piston"),
     "wing feather quill vane layered fringe": ("fan", "fringe"),
@@ -1106,6 +1117,12 @@ def _close_channels(code):
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
     if (
+        "f.spokes(" in code
+        and re.search(r"\b(?:spokes?|wheelwork|flywheels?|handwheels?|pulleys?|reels?)\b", issue.lower())
+        and (open_disc := _variant(code, "slim_spokes", True))
+    ):
+        yield "slim spokes", open_disc
+    if (
         "f.links(" in code
         and "links" in _repair_methods(issue)
         and (covered := _variant(code, "profile", "tapered links"))
@@ -1151,6 +1168,7 @@ def profiles(code, *, open_glazing=False):
         ("skin", "closer contour"),
         ("relief", "closer contour"),
         ("links", "tapered links"),
+        ("spokes", "slim spokes"),
         ("spokes", "rounded spokes"),
         ("visor", "raked glazing"),
         ("fan", "fan elevation"),
@@ -1173,8 +1191,14 @@ def profiles(code, *, open_glazing=False):
             and not re.search(r"\b(?:guard|fairing)\s*=", code)
         ):
             continue
-        if not (variant := _variant(code, "profile", name)):
-            return
+        if helper == "spokes" and "f.slim_spokes" in code:
+            continue
+        if name == "slim spokes":
+            variant = _variant(code, "slim_spokes", True)
+        else:
+            variant = _variant(code, "profile", name)
+        if not variant:
+            continue
         yield name, variant
         offered.add(name)
         if len(offered) >= 2:
