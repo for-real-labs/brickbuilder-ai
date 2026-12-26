@@ -166,6 +166,20 @@ loose finishing pieces individually. Every resulting installation is checked
 again, including after repeat detection. An earlier named assembly stays fixed.
 The procedure changes only the installation order and grouping.
 
+### Planning around available parts
+
+The first search separates equipment families before measuring dimensions.
+The scale comparison rotates through distinct feature queries before
+returning more choices for each one. Each candidate must fit a proposed
+envelope. Width and depth may be exchanged. The user’s dimensional limits
+still apply to all projections on the final axes.
+
+The art plan keeps the original customer blocks, scale guidance, inventory
+restrictions, individual part colors and illustrated studies. It includes
+mounting recipes for the features and examples in the study. The subsequent
+construction and repair calls select tools separately. All choices still go
+through actual assembly and stock checks.
+
 ### Selecting a construction example
 
 The candidate uses related section headings in the same reference set as

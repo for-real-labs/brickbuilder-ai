@@ -468,6 +468,12 @@ SAMPLES = (
         40,
     ),
     Sample(
+        "propeller rotor turbine propulsion",
+        "f.propeller(2,0,8,0,3,71,0)",
+        "f.box(0,0,0,6,4,14,15)",
+        25,
+    ),
+    Sample(
         "lens dial lamp headlight",
         "f.optic(2,0,5,0,4,71,43,0)",
         "f.box(0,0,0,6,2,14,72)",

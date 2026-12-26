@@ -265,7 +265,7 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
             study,
             plan,
             [
-                *specs,
+                *sculpture.blueprint_context(specs, studies, features),
                 *studies,
                 text(f"Scale probes only (not approved tools): {candidates[:9]}"),
                 text(f"Scales in order: {study.scales}. Features: {[f.feature for f in study.features]}"),

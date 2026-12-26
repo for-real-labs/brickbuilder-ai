@@ -6512,3 +6512,46 @@ def test_scale_probes_interleave_features_and_preserve_size_and_color_limits(mon
     probes = studies.Studies.scale_options(mock, [(1, 1, 3), (2, 1, 3), (3, 2, 2)])
     assert [row[0] for row in probes] == ["3823", "15070", "92583", "49668", "2417", "62360"]
     assert all(row[3:] == ([1], [15]) for row in probes)
+
+
+def test_blueprint_keeps_measurements_for_features_examples_and_restricted_lots():
+    from pip_premium.candidate import sculpt
+
+    source = [text("At most 120 parts."), {"type": "image", "source": "original"}]
+    header = "Clear cabin on pylons\nWhole model maximum span 220 LDU.\nMeasured construction tools\n"
+    instructions = """f.canopy(...) clear enclosure
+f.propeller(...) reserve 5 studs
+f.drivers(...) coupled wheels
+f.fan(...) layered fins
+f.sweep(...) two grips
+f.sprig(...) measured leaves
+f.gears(...) clearance
+Restricted inventory. First lots [('11477', 1, 3)]
+11477 curved slope 1x2x2 1,4
+15068 curved slope 2x2x2 same colors as 11477"""
+    context = [*source, text(header + instructions)]
+    examples = [text("example f.fan(0,0)"), {"type": "image", "source": "illustration"}]
+    features = [{"feature": term} for term in ("propeller", "bubble canopy", "seaweed")]
+    result = sculpt.blueprint_context(context, examples, features)
+    assert result[:-1] == source
+    assert result[-1]["text"].startswith(header)
+    for line in instructions.splitlines():
+        assert (line in result[-1]["text"]) == (not line.startswith(("f.gears", "f.drivers")))
+    assert context[-1]["text"] == header + instructions
+
+
+def test_propeller_example_reaches_first_builder_only_with_available_hardware(real_studio):
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    layout, _ = _wall_assembly("unused")
+    refs = Studies(real_studio, [{"feature": "keyed propeller", "parts": "6041 axle"}])
+    ref = plan.Reference([text("An experiment with a fan")], "propulsion")
+    content, examples = sculpt.context(ref, refs, layout)
+    assert "f.propeller(" in examples[-2]["text"]
+    packet = sculpt.drawing_context(content, examples)
+    assert "f.propeller(" in packet[-1]["text"]
+    refs.stock.pop("4519")
+    reduced, examples = sculpt.context(ref, refs, layout)
+    assert "f.propeller(" not in reduced[-1]["text"]
+    assert all("f.propeller(" not in e.get("text", "") for e in examples)

@@ -189,7 +189,7 @@ def _natural_parts(terms, available, lines):
             )
     if re.search(
         r"\b(?:garden\w*|flowers?|foliage|blooms?|petals?|buds?|lea(?:f|ves)|plants?|trees?|vegetation|"
-        r"branch(?:es)?|botanic\w*|reeds?|ferns?|vines?|grass|forest\w*)\b",
+        r"branch(?:es)?|botanic\w*|reeds?|ferns?|vines?|kelp|seaweed|grass|forest\w*)\b",
         terms,
     ):
         parts.extend(
@@ -905,7 +905,7 @@ def grid_feedback(issue):
 # may never have used the very technique that would solve the reviewer's issue.
 _REPAIR_METHODS = {
     "claw talon toe fang grip tooth": ("claw",),
-    "flower foliage tree leaf leaves plant sprig bloom twig branch": ("sprig",),
+    "flower foliage tree leaf leaves plant sprig bloom twig branch kelp seaweed": ("sprig",),
     "point spike horn tusk claw fang": ("horn",),
     samples.UNIT_TERMS: ("unit", "mount"),
     samples.TIP_TERMS: ("tip",),
@@ -916,13 +916,14 @@ _REPAIR_METHODS = {
     "wing feather quill vane layered fringe": ("fan", "fringe"),
     "wedge fin diagonal blade taper": ("sweep", "vane"),
     "glass window windscreen canopy cockpit cabin roof": ("visor", "roof", "screen", "skylight"),
+    "canopy windshield glazing cockpit": ("canopy",),
     "mudguard tyre arch wheel rim": ("axle",),
     "driver rod piston linkage valve": ("drivers", "rotors"),
     "seat seating chair cockpit driver steering control": ("seat", "control"),
     "gear clockwork transmission cog": ("gears",),
     "bowl basin hollow vessel ring tank pot tub well silo chimney funnel": ("ring",),
-    "cylinder cylindrical barrel boiler tube": ("barrel", "drum"),
-    "clock gauge disc dial face eye lamp headlight lens": ("optic", "medallion"),
+    "cylinder cylindrical barrel boiler tube duct thruster": ("barrel", "drum"),
+    "clock gauge disc dial face eye lamp headlight light lens": ("optic", "medallion"),
     "contour silhouette curve transition rounded flowing": ("loft", "shell"),
     "sideways flank door slab panel armor shoulder": ("relief",),
     "stripe marking transition gap stepped seam hood slope contour ridge surface": ("skin",),
@@ -972,6 +973,22 @@ def continuation_context(content, prefix, partial):
         last = prefix[-3800:].partition("\n")[2]
         prefix = first + "\n# Earlier lines omitted from view. Resume only at the end.\n" + last
     return [*packet, text(f"Complete lines\n{prefix}\nPartial line\n{partial}")]
+
+
+def blueprint_context(content, examples, features):
+    """Prioritize measured clearances for named construction problems before scale selection."""
+    header, marker, tools = content[-1]["text"].partition("\nMeasured construction tools\n")
+    if not marker:
+        return content
+    notes = " ".join(row["text"] for row in examples if row["type"] == "text")
+    names = {"loft", "round_walls", "skin", "trim", "plaque", "band", "unit", "mount", "shell"}
+    for feature in features:
+        names.update(_repair_methods(feature["feature"]))
+    names.update(_repair_methods(header))
+    ids = re.findall(r"^(\d{3,6}[a-z]?) ", tools, re.MULTILINE)
+    hints = " ".join([header, notes, *ids, *("f." + n for n in sorted(names))])
+    selected = repair_context(content, hints, "")
+    return [*content[:-1], text(header + marker + selected[-1]["text"])]
 
 
 def drawing_context(content, examples, *, retry=False):
