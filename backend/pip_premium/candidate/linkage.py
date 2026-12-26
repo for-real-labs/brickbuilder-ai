@@ -348,7 +348,7 @@ def column(body, height, color, metal, accent, foot, style, cap):
     body._drum(0, 0, level - 3, [(4, 3, metal)], None, 0)
     body.m.add(3003, metal, cx, -8 * (level + 3), cz)
     for i, j, a in ((1, 0, 0), (0, 1, 90), (1, 3, 180), (3, 1, 270)):
-        body._optic(i, j, level, a, cap, accent, metal, metal)
+        body._optic(i, j, level, a, cap, accent, metal, metal, projecting=True)
     body._drum(0, 0, level + 3, [(4, height - stem - 15, color)], None, 0)
 
 

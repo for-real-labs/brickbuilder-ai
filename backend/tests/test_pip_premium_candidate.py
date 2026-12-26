@@ -3642,6 +3642,7 @@ def test_variants_must_share_more_than_dimensions():
 @pytest.mark.parametrize("size,cover", [(2, "14769.dat"), (3, "98138.dat"), (4, "67095.dat")])
 @pytest.mark.parametrize("yaw", [0, 90, 180, 270])
 def test_smooth_optical_inlays_and_their_wall_seats_replay(real_studio, size, cover, yaw):
+    import numpy as np
     from pip_premium.candidate import replay
 
     layout, _ = _wall_assembly("unused")
@@ -3653,6 +3654,14 @@ def test_smooth_optical_inlays_and_their_wall_seats_replay(real_studio, size, co
     task = build.proposals(real_studio, [], layout, code)[0]
     assert [p.color for p in task.parts if p.name == cover] == [43]
     assert sum(p.name == "87087.dat" for p in task.parts) == 2
+    if size == 3:
+        assert not any(p.name == "4032a.dat" for p in task.parts)
+        jumper, dish, pupil = (
+            next(p for p in task.parts if p.name == pid + ".dat") for pid in ("18674", "43898", "98138")
+        )
+        assert [jumper.color, dish.color, pupil.color] == [0, 71, 43]
+        assert np.allclose(dish.xyz - jumper.xyz, -8 * jumper.rotation[:, 1])
+        assert np.allclose(pupil.xyz - jumper.xyz, -16 * jumper.rotation[:, 1])
     if size == 4:
         assert [p.color for p in task.parts if p.name == "68325.dat"] == [71]
     source, guide = assembly.final(real_studio, [task])
@@ -3681,6 +3690,16 @@ def test_optical_inlays_need_actual_anchor_stock_for_each_size():
     assert not sculpt._optics(dict(stock, **{"87087": [1]}))
     assert not sculpt._optics(dict(stock, **{"68325": [297]}))
     assert not sculpt._optics(dict(stock, **{"67095": []}))
+
+
+def test_shallow_dish_needs_two_side_studs_and_a_matching_jumper_without_spacers():
+    from pip_premium.candidate import sculpt
+
+    stock = {"87087": [15, 1], "18674": [15], "43898": [1], "98138": [0]}
+    assert "{3: [[1], [0], [15]]}" in sculpt._optics(stock)
+    for part in stock:
+        assert not sculpt._optics(dict(stock, **{part: []}))
+    assert not sculpt._optics(dict(stock, **{"18674": [71]}))
 
 
 def test_offer_optics_for_visual_details_only(real_studio):

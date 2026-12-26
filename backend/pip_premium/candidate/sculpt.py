@@ -114,8 +114,12 @@ def _optics(stock):
         return sorted(available, key=lambda c: palette.index(c) if c in palette else 1000 + c)[:15]
 
     for diameter, cap, rim in ((2, "14769", "4032a"), (3, "98138", "43898"), (4, "67095", "68325")):
-        bases = sockets & set(stock.get("18674", ())) if diameter == 3 else sockets
-        rims = set(stock.get("4032a", ())) & set(stock.get(rim, ()))
+        if diameter == 3:
+            bases = set(stock.get("87087", ())) & set(stock.get("18674", ()))
+            rims = set(stock.get(rim, ()))
+        else:
+            bases = sockets
+            rims = set(stock.get("4032a", ())) & set(stock.get(rim, ()))
         if bases and rims and stock.get(cap):
             choices[diameter] = [colors(rims), colors(stock[cap]), colors(bases)]
     if not choices:
@@ -141,7 +145,7 @@ def _optics(stock):
                 note += f" Optional glint=COLOR from pupil list over a larger pupil in {raised}."
     return (
         "f.optic(x,z,h,a,diameter,rim,glass,base=0,mark=None) finished round eyes, headlights, dials or lenses. "
-        "Diameter 4 has a recessed housing and smooth 3-wide round tile. 3 is a dish with smooth pupil, "
+        "Diameter 4 has a recessed housing and smooth 3-wide round tile. 3 seats a dish and smooth pupil close to the wall, "
         "2 is a flat tile. Choose dark or colored glass for depth. Two side studs from x,z,h along "
         "+X (or +Z for a=90/270), center h+3. Leave the disc clear and 2 studs out. "
         "Diameter:[rim,glass,base] colors " + str(choices) + note

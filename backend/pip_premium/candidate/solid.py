@@ -1111,12 +1111,12 @@ class Solid:
             if i == count - 1:
                 self._layer(seat, "98138", link, 10, -32, -10)
 
-    def _disc_mount(self, x, z, h, a, base):
+    def _disc_mount(self, x, z, h, a, base, plate="4032a"):
         ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
         px, pz = x - min(ux, 0), z - min(uz, 0)
         first, stud = self._anchor(px, pz, h, a, base)
         self._anchor(px + ux, pz + uz, h, a, base)
-        return self.m.snap("4032a", base, first, stud=stud)
+        return self.m.snap(plate, base, first, stud=stud)
 
     def _drum(self, x, z, h, layers, a, base, *, finish=False):
         if not layers or len(layers) > 96:
@@ -1150,7 +1150,16 @@ class Solid:
         if a is not None:
             return support
 
-    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark=None, pupil=None, glint=None):
+    def _optic(
+        self, x, z, h, a, diameter, rim, glass, base, mark=None, pupil=None, glint=None, *, projecting=False
+    ):
+        if diameter == 3 and not projecting:
+            # The jumper itself seats on both side studs. A flat wall needs
+            # no spacer behind the dish. Column flanges need the extra room.
+            support = self._disc_mount(x, z, h, a, base, 18674)
+            self._layer(support, 43898, rim, 0, -8, 0)
+            self._layer(support, 98138, glass, 0, -16, 0)
+            return
         support = self._drum(x, z, h, [(2, 1, rim)], a, base)
         if diameter == 4:
             # Only the inner four sockets are needed. The clutch surface

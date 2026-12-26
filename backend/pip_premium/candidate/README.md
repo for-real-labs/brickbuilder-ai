@@ -107,7 +107,9 @@ and inventory constraints still apply to the entire assembled model.
   head. At 21 plates, `cap=2` can fit wider discs with an extra course to
   keep the deck clear. Leave two studs around the head. These are static.
 - `f.optic` can use an in-stock printed eye or clock face. A missing print
-  cannot silently become a different part or color.
+  cannot silently become a different part or color. A three-stud dish seats
+  on a round jumper directly on the two side studs. Column caps keep two
+  extra layers to clear the molding.
 - `f.axle(...,large=True,fairing=color)` spans the 92402 tire with a
   six-piece arch on four mounting studs. Reserve the outer three columns
   on each side over six rows, from z−3 through z+2. Tie the end supports
