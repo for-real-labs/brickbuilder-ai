@@ -112,6 +112,13 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
         neighbors = {}
         for key, _, _, name, heading, _, _ in rows:
             neighbors.setdefault(key, set()).update(heads & (name | heading))
+        # Co-occurring features in the same section can disambiguate a
+        # weak title. Keep actual co-occurrence distinct from the full set.
+        companion = {}
+        for item in features:
+            terms = _words(item["set"]) | concepts(item["set"])
+            for term in terms:
+                companion.setdefault(term, set()).add(_component(item["feature"]))
     used = set()
     for feature in features:
         subject = _words(feature["set"]) | concepts(feature["set"])
@@ -129,6 +136,12 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
             query_pairs = {
                 (a, b) for a, b in _local_pairs(feature["feature"]) if a in target and b in target
             }
+        if require_technique:
+            related_heads = set().union(*(companion[w] for w in subject)) - target - {""}
+            literal = _words(feature["feature"]) & target
+            # A synonym like "round" for "disc" can overpower a less
+            # common qualifier. Look for independent cues on that part.
+            cues = literal - shapes - subject - {head} if target - literal else set()
         ranked = []
         phrases = (
             {(a, b) for a in subject - target for b in (target & shapes or target)}
@@ -201,6 +214,10 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
                             relevance += 3 * cutoff
                         if hardware:
                             relevance += min(4, len(neighbors[key] - target)) * 2 * cutoff
+                    if hardware and local & cues:
+                        support = (related_heads & evidence) - BASIC_PART_TERMS
+                        if support:
+                            relevance += 6 * cutoff + score(support, terms) + 3 * score(cues, focus)
                 ranked.append((-relevance, len(terms), key, section))
         parents = set()
         for _, _, key, section in sorted(ranked):

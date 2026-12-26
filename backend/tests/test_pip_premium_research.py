@@ -343,3 +343,30 @@ def test_local_contact_view_uses_only_direct_neighbors_in_the_source_frame():
         {"sourceIndex": 2, "contacts": {2: ["stud"]}},
     ]
     assert _local_grip(source, measured, (0, 1)) == ["gear", "axle", "support", "bush"]
+
+
+def test_synonym_search_uses_a_related_feature_only_with_local_hardware_and_a_literal_cue():
+    shelf = SimpleNamespace(
+        descriptions={"brake": "chassis", "sensor": "machine", "toy": "figure"},
+        assemblies={
+            "brake#rotor.ldr": "Brake disc with a wedge belt on an axle.",
+            "sensor#gauge.ldr": "Temperature panel with a slope and dial.",
+            "toy#block.ldr": "Panel with a slope and a round stud.",
+        },
+    )
+    reading = {"set": "cabinet", "feature": "temperature disc", "parts": "slope wedge"}
+    dial = {"set": "cabinet", "feature": "control dial", "parts": "tile"}
+
+    def best(other):
+        return next(research.select(shelf, [reading, other], require_technique=True))[1]
+
+    # With just one occurrence apiece the sparse-phrase filter takes precedence.
+    assert best(dial) == "brake"
+    shelf.assemblies["toy#stand.ldr"] = "Rack for a disc."
+    shelf.assemblies["toy#tea.ldr"] = "Temperature sticker."
+    assert best(dict(dial, set="machine")) == "brake"
+    assert best(dial) == "sensor"
+    shelf.assemblies["sensor#gauge.ldr"] = "Temperature panel with a dial."
+    assert best(dial) == "brake"
+    shelf.assemblies["sensor#gauge.ldr"] = "Round panel with a slope and a dial."
+    assert best(dial) == "brake"
