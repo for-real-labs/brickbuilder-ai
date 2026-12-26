@@ -478,7 +478,9 @@ def test_local_seam_repair_adds_only_stocked_plates_and_preserves_every_existing
 """
     groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
     original = poses(expand(groups))
-    assert len(list(interfaces.tie_seams(real_studio, groups))) == 2
+    (level,) = interfaces.tie_seams(real_studio, groups)
+    # The other level strap would drop below the two feet.
+    assert level["main.ldr"][-1].xyz.tolist() == [20, -32, 10]
     trial = build.proposals(real_studio, [], layout, code)[0]
     assert len(trial.parts) == 3 and original <= poses(trial.parts)
     assert trial.parts[-1].name == "3023b.dat"
@@ -1123,6 +1125,35 @@ def test_fallback_floor_never_adds_a_brick_below_the_first_two_courses():
     courses = Courses(cells, set(), {"3005": [1], "3024": [1]}, None, False)
     courses.pack(4, {})
     assert [item[0] for item in courses.output] == ["3024"] * 3
+
+
+def test_weak_floor_packing_can_bridge_a_notched_edge_and_retain_a_tiled_top():
+    from pip_premium import grid
+    from pip_premium.candidate.laminate import Courses
+
+    stock = {str(pid): [0, 1] for table in (grid.P, grid.T) for pid in table.values()}
+    cells = {(x, z, 0): 0 for x in range(5) for z in range(6)}
+    cells.update({(x, z, 1): 1 for x in range(5) for z in range(4)})
+    cells[4, 4, 1] = 1
+
+    def pack(phase):
+        deck = Courses(cells, set(), stock, None, True)
+        deck.pack(phase, {})
+        return deck, {deck.root(i) for i in range(len(deck.output))}
+
+    _, original = pack(0)
+    revised, repaired = pack(4)
+    assert len(original) == 2 and len(repaired) == 1
+    assert revised.owners.keys() == cells.keys()
+    tiles = {str(pid) for pid in grid.T.values()}
+    assert all(revised.output[owner][0] in tiles for pos, owner in revised.owners.items() if pos[2] == 1)
+
+
+def test_underside_cross_tie_cannot_become_a_new_lower_foot(real_studio):
+    # Two fully tiled tops leave only bottom sockets. An underside plate
+    # would lift the rest of the slab off the intended support plane.
+    groups = _loose_core(("3068b", 4, 20, -8, 20), ("3068b", 4, 60, -8, 20))
+    assert not list(interfaces.tie_seams(real_studio, groups))
 
 
 def test_frozen_cohort_refuses_mixed_generation_strategies(tmp_path):

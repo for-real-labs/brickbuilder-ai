@@ -59,7 +59,9 @@ class Courses:
             x, z, h = p
             # Reverse alternate courses to stagger end joints.
             flip = -1 if (h + (phase in (1, 5))) % 2 else 1
-            if phase == 6:
+            # Cross a weak seam from the other axis. Keep the tiled finish
+            # in the load repair, even when compact packing would prefer studs.
+            if phase in (4, 6):
                 return h, flip * x, flip * z
             return h, flip * z, flip * x
 

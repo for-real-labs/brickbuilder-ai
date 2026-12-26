@@ -300,8 +300,11 @@ def tie_seams(studio, groups, *, cuts=()):
         sockets = {at: i for at, i in sockets.items() if at[1] < ground}
     levels = [(studs, True), (sockets, False)]
     offered = []
+    # A level underside strap can become the only point of contact with
+    # the table. Apply the same clearance and floor test as for stepped ties.
+    clear = _clearance(studio, direct)
     for sites, above in levels:
-        if plates := _span(owner, _straps(direct, stock, sites, owner, above)):
+        if plates := _span(owner, _straps(direct, stock, sites, owner, above), clear=clear):
             offered.append(plates)
             yield {**groups, "main.ldr": [*groups["main.ldr"], *plates]}
     if cuts:
@@ -314,6 +317,6 @@ def tie_seams(studio, groups, *, cuts=()):
             for sites, above in levels
         ),
     )
-    pieces = _span(owner, islice(joins, 128), clear=_clearance(studio, direct))
+    pieces = _span(owner, islice(joins, 128), clear=clear)
     if pieces and not any(poses(pieces) == poses(old) for old in offered):
         yield {**groups, "main.ldr": [*groups["main.ldr"], *pieces]}
