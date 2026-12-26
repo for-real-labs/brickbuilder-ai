@@ -20,6 +20,7 @@ class Solid:
     def __init__(self, model, phase=0):
         self.m = model
         self.phase = phase
+        self.profile = None
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -159,6 +160,8 @@ class Solid:
 
     def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
+        if self.profile == "raked glazing":
+            return self.roof(x, z, h, width, color, glass, color if trim is None else trim)
         if width not in (4, 6):
             raise ValueError("Curved glazing must be four or six studs wide.")
         self.part(65633 if width == 6 else 18973, x, z, h, glass)
@@ -241,6 +244,8 @@ class Solid:
         """Cross axles, flanged wheels and a pinned beam on each side."""
         if (count, pitch) not in ((2, 6), (3, 5), (3, 6), (3, 7)):
             raise ValueError("Use two drivers at pitch 6, or three at pitch 5, 6 or 7.")
+        if self.profile == "second linkage":
+            drive = True
         self.features.append(("drivers", (x, z, floor, count, pitch, color, link, drive)))
 
     def _drivers(self, x, z, floor, count, pitch, color, link, drive):
@@ -332,6 +337,8 @@ class Solid:
             raise ValueError("A measured wheel pair needs at least six studs of total width.")
         if guard is not None and large:
             raise ValueError("The molded mudguard fits the small tyres only.")
+        if guard is not None and self.profile == "alternate arches":
+            flush = not flush
         self.features.append(("axle", (x, z, width, floor, rim, large, guard, flush)))
 
     def face(self, x, z, h, a, color, base=0, pid=98138):
@@ -371,6 +378,8 @@ class Solid:
         if not 2 <= len(lengths) <= 10 or any(size not in (6, 8, 10, 12) for size in lengths):
             raise ValueError("Use 2-10 panels, each of length 6, 8, 10 or 12.")
         sideways = a % 180 != 0
+        if self.profile == "fan elevation":
+            rise = 2 if rise < 2 else 1
         span = 3 * len(lengths)
         for i in range(span + 1):
             bay = min(i // 3, len(lengths) - 1)
@@ -445,8 +454,30 @@ class Solid:
     def trim(self, x, z, h, a, style, color, accent, base=0):
         self.features.append(("trim", (x, z, h, a, style, color, accent, base)))
 
+    def piston(self, x, z, h, height, color, rod=71, band=297, a=0):
+        """Flanged four-wide cylinder with paired stays and a stepped inner shaft."""
+        if type(height) is not int or height % 3 or not 12 <= height <= 36 or a not in (0, 90, 180, 270):
+            raise ValueError("Use height 12..36 in steps of 3 and a quarter turn.")
+        n = height - 6
+        for level in (h, h + height - 3):
+            self.part(87081, x, z, level, color)
+        for i, j in ((1, 0), (2, 3)) if a % 180 == 0 else ((0, 2), (3, 1)):
+            for k in range(0, n, 3):
+                self.part("3062b", x + i, z + j, h + 3 + k, band if k in (0, n - 3) else rod)
+        self.drum(x + 1, z + 1, h + 3, [(2, 1, band), (2, n - 2, rod), (2, 1, band)])
+
     def drum(self, x, z, h, layers, a=None, base=0):
         """Coaxial round plates and bricks. Horizontal stacks seat on two real side studs."""
+        if (
+            self.profile == "flanged cylinders"
+            and a is None
+            and 3 <= len(layers) <= 12
+            and all(diameter == 4 and n > 0 and n % 3 == 0 for diameter, n, _ in layers)
+        ):
+            height = sum(n for _, n, _ in layers)
+            colors = list(dict.fromkeys(color for _, _, color in layers))
+            if 12 <= height <= 36 and len(colors) == 3 and layers[0][2] == layers[-1][2]:
+                return self.piston(x, z, h, height, colors[0], colors[2], colors[1])
         self.features.append(("drum", (x, z, h, layers, a, base)))
 
     def horn(self, x, z, h, a, color=15, base=72):

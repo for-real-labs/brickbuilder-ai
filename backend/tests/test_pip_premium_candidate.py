@@ -2469,3 +2469,59 @@ def test_repair_of_overwritten_loop_body_is_still_checked(monkeypatch):
     with pytest.raises(ValueError, match="IndentationError"):
         build._checked_options(SimpleNamespace(sculpt=True), None, [], None, code, [], set())
     assert calls == [code, expected]
+
+
+@pytest.mark.parametrize("angle,height", [(0, 12), (90, 24)])
+def test_piston_has_two_continuous_stays_and_replays(real_studio, angle, height):
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="column", brief="detail", checks=["stays"], box=(0, 0, 6, 6, 0, height + 3))],
+    )
+    code = f"""def design(f):
+    f.box(0,0,0,6,6,3,0)
+    f.piston(1,1,3,{height},70,71,297,{angle})
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "3062b.dat" for p in task.parts) == 2 * (height // 3 - 2)
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_local_contour_choices_match_the_build_tools_and_do_not_change_the_source():
+    from pip_premium.candidate import sculpt
+
+    program = "def design(f):\n    f.visor(0,0,4,4,1)\n    f.axle(0,8,10,guard=1)\n    f.fan()"
+    choices = list(sculpt.profiles(program))
+    assert [key for key, _ in choices] == ["raked glazing", "fan elevation"]
+    for _, code in choices:
+        assert code.splitlines()[2:] == program.splitlines()[1:]
+        assert not list(sculpt.profiles(code))
+    assert not list(sculpt.profiles("def design(f):\n    f.drivers(0,12,4,drive=True)"))
+
+
+def test_local_contours_compare_only_checked_different_results(tmp_path, monkeypatch):
+    from pip_premium.candidate import review
+
+    meter = Meter(None, tmp_path)
+    base = SimpleNamespace(
+        code="def design(f):\n    f.visor(0,0,4,4,1)\n    f.axle(0,8,10,guard=1)",
+        parts=[placement("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")],
+    )
+    variant = SimpleNamespace(parts=[placement("1 1 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
+    layout = SimpleNamespace(modules=[None])
+    checked = []
+
+    def validate(studio, tasks, layout, code, **options):
+        checked.append(code)
+        if "arches" in code:
+            raise ValueError("conflict")
+        return [variant]
+
+    def compare(*args, concept):
+        assert len(checked) == 2 and args[-2] == [base, variant] and concept
+        return variant, "close gap"
+
+    monkeypatch.setattr(build, "proposals", validate)
+    monkeypatch.setattr(review, "select", compare)
+    monkeypatch.setattr(build, "send", lambda *args: pytest.fail("Paid for an unnecessary second designer"))
+    assert build._explore(meter, None, None, [], "", layout, base, set()) == (variant, "close gap")

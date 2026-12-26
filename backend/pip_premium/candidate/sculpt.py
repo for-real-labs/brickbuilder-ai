@@ -106,6 +106,14 @@ def context(ref, refs, layout):
             "as seen face-on. Layer 0 against plate, 1 for a detail on a plate. "
             "Leave projecting details clear. Sizes and matching base colors " + str(layouts)
         )
+    cylinder = set.intersection(*(set(available.get(pid, ())) for pid in ("87081", "3062b", "3941", "4032a")))
+    if cylinder:
+        lines.append(
+            "f.piston(x,z,h,height,color,rod=71,band=297,a=0) flared 4x4 round ends, paired "
+            "tie rods and narrow shaft with two contrasting bands. For machine legs, columns or "
+            "towers. Height 12..36 in steps of 3. a=0 rods front/back, 90 sides. Keep shaft "
+            f"clear on every side. Seat on four central studs. Static. Colors {sorted(cylinder)[:20]}."
+        )
     shell_ids = ("3747b", "3665a", "54200", "24309", "15068")
     shells = set.intersection(*(set(available.get(pid, ())) for pid in shell_ids))
     if shells:
@@ -673,6 +681,33 @@ def alternatives(code, edits):
             yield patch(code, subset)
         except ValueError:
             continue
+
+
+def profiles(code):
+    """Try at most two compatible contour changes in the guest before paid exploration."""
+    first, _, rest = code.partition("\n")
+    if first.strip() != "def design(f):" or "f.profile" in rest:
+        return
+    if not (block := next((row for row in rest.splitlines() if row.strip()), None)):
+        return
+    indent = block[: len(block) - len(block.lstrip())]
+    changes = [
+        ("visor", "raked glazing"),
+        ("fan", "fan elevation"),
+        ("drivers", "second linkage"),
+        ("axle", "alternate arches"),
+        ("drum", "flanged cylinders"),
+    ]
+    count = 0
+    for helper, name in changes:
+        if f"f.{helper}(" not in code:
+            continue
+        if helper == "drivers" and "drive=True" in code or helper == "axle" and "guard=" not in code:
+            continue
+        yield name, f"{first}\n{indent}f.profile = {name!r}\n{rest}"
+        count += 1
+        if count >= 2:
+            return
 
 
 def drop_empty_loops(code):

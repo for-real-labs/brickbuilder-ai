@@ -415,6 +415,24 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
 
 def _explore(session, studio, ref, content, guidance, plan, base, aliases):
     """Compare a second independent silhouette before spending on surface details."""
+    options = [base]
+    for name, local in sculpt.profiles(getattr(base, "code", "")):
+        try:
+            trial = proposals(studio, [], plan, local, aliases=aliases, organize=False)[0]
+        except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+            session.event(profile_failed=name, detail=_problem(exc)[:180])
+            continue
+        if all(poses(trial.parts) != poses(p.parts) for p in options):
+            options.append(trial)
+            session.event(profile=name)
+    if len(options) > 1:
+        try:
+            return review.select(session, studio, ref, plan.modules[0], [], options, 0, concept=True)
+        except StopBuild as exc:
+            if str(exc) not in ("budget_section_review", "section_review_incomplete"):
+                raise
+            session.event(alternative_skipped=str(exc))
+            return base, ""
     session.allocate("build", "alternative", "0.27")
     query = request(
         sculpt.PROMPT + guidance + "\n" + sculpt.ALTERNATIVE,
