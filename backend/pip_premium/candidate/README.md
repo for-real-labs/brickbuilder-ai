@@ -50,6 +50,41 @@ loose finishing pieces individually. Every resulting installation is checked
 again, including after repeat detection. An earlier named assembly stays fixed.
 The procedure changes only the installation order and grouping.
 
+### Fitting a continuous surface
+
+The isolated builder can specify the desired profile without choosing each slope.
+For example, this eight-stud panel has two stripes and a flat seat two plates high.
+
+```python
+def design(f):
+    f.box(0, 0, 0, 8, 10, 2, 1)
+    f.skin(0, 0, 2, [1, 1, 15, 1, 1, 15, 1, 1], [(0, 0.5), (3, 3), (7, 3), (10, 0.5)])
+```
+
+Specify one color per stud across the run. The profile points give distances
+in studs from the starting edge and heights in plates above the deck. Use
+`axis="x"` to run along X. Place structural mounts first. The fitter can step
+over them or narrow an outer edge while retaining a full-width row and a
+continuous path. Check the finished silhouette in the rendered views.
+
+`f.relief` fits the same profiles to a braced vertical plate. Its distance
+axis runs from the viewer's left or upward with `axis="up"`. Reserve two
+studs in front. The inlays and their support plates travel together during
+mounting. Round `f.barrel` covers now use the dish's actual rim depth.
+The deeper standalone medallion remains available separately.
+
+The fitter samples the upper contour every half stud. It penalizes tall steps,
+reversed slopes and lost peaks. Stock and quantity checks constrain each strip.
+It may miss a feasible combination when several partial layouts have the same
+end height and tangent. Independent assembly validation, the full parts ledger
+and the ordered replay remain authoritative.
+
+Explicit whole-build limits such as `Maximum width 8 studs` or
+`The model must fit within 10 studs of depth` use the extrema of the rotated
+part meshes, including projections. X measures width, Z depth and Y height.
+The parser recognizes a narrow set of English limits in studs, plates, bricks
+or LDU. Other phrasing still relies on the design and review stages.
+
 ### Visual targets
 
 The sculpt planner may specify up to three focal regions. Give each a name, a box in
@@ -80,8 +115,11 @@ apertures, a complete cross, matching front and back, a uniform rim and a backin
 for both anchors. Other designs keep their painted geometry. Each candidate must
 pass independent assembly checks, mounting, whole-model validation and review.
 If an initial response was truncated, try the local variations and shorter edits
-before spending on any more detailed geometry. Skip the optional full redraw when the first response was truncated or used
-as many output tokens as the optional redraw would allow.
+before spending on any more detailed geometry. After an initial response with a
+cutoff or at least 5,400 output tokens, skip the paid silhouette alternative.
+Otherwise it can request up to 2,400 tokens of numbered edits to the verified
+design. Only complete edit groups get tested. A final correction carries the
+original concern and measured spans into its comparison.
 
 ### Single-row panels
 
@@ -127,7 +165,7 @@ In a local study of 90 feature searches, 87 returned examples. All 163 selected 
 * For sculpted foundations, `contour(m,x,z,h,[(depth,xOffset,width),...],color,top=None)` crosses two courses of plate strips over a varying profile. Preserve the bends and openings in that profile. Repeated straight cuts can still require a brace.
 * The host can align loose components, bridge open seams with stocked plates or add same-color spacers below reserved studs. An explicitly flexible internal seat can move one stud horizontally before acceptance. Later tasks must engage the selected studs. Exact seats stay fixed. Alternative fits, including optional panel finishes, compete only after passing geometry checks.
 * For a flat task the host can identify identical rigid branches from the contact graph. Each candidate copy has to pass independent build and installation checks. The expanded pose multiset must be unchanged. The verified guide records actual copies, installation directions and orientation. Before approval the host replays the actual exported STEP order. It verifies each loose part and intact installation against preceding parts, checks arrows and placement text, and matches all poses to the source. The interactive viewer and booklet use the same sequence.
-* Once a complete sculpture fits, an optional fresh designer sees its proof and proposes an independent silhouette. Both candidates need full checks before a formative comparison. The preference does not approve either model. Four short design passes can change surfaces, contours, finish and small markings. The host tests independent edit groups if their combination fails. It retains only complete replacement ranges on truncated responses. Alternative packing can stagger joints, tile the visible layer and brace open seams. After a whole-model row is selected, it looks for vertical and horizontal cuts around repeated details, then verifies each recovered installation. Stocked shortcuts include paired wedge vanes, tiled side markings, linked decorative discs, low rolled mudguards, swept glazing, rounded horizontal shells, two-stud concentric end caps, rigid angled wedge panels and pinned spoked wheels. A pair of measured side studs can locate a tapered extension along 3–4–5 and 8–6–10 triangles. The optional alternative reserves $0.27 for finishing and $0.075 for mandatory section reviews. The raised track requires measured tire contact with a level finished bed.
+* Once a complete sculpture fits, an optional fresh designer sees its proof and proposes a compact change in silhouette. Both candidates need full checks before a formative comparison. The preference does not approve either model. Four short design passes can change surfaces, contours, finish and small markings. The host tests independent edit groups if their combination fails. It retains only complete replacement ranges on truncated responses. Alternative packing can stagger joints, tile the visible layer and brace open seams. After a whole-model row is selected, it looks for vertical and horizontal cuts around repeated details, then verifies each recovered installation. Stocked shortcuts include paired wedge vanes, tiled side markings, linked decorative discs, low rolled mudguards, swept glazing, rounded horizontal shells, two-stud concentric end caps, rigid angled wedge panels and pinned spoked wheels. A pair of measured side studs can locate a tapered extension along 3–4–5 and 8–6–10 triangles. The optional alternative reserves $0.27 for finishing and $0.075 for mandatory section reviews. The raised track requires measured tire contact with a level finished bed.
 * A failed interface can trigger a parent repair and revalidation of the dependent suffix. The section reviewer explicitly picks a row of physically valid alternatives. The final review receives six full views plus detail crops and can request a localized correction. A failed revision retains the previous checkpoint. A rejected build cannot be rescued by skipping review.
 * Supported keyed fits include the central bores of 3648 and 3649 and the 32123 family of half bushes, and the 85489a/b wheel centers. The 3673 crank pin supports an exact static seat in 85489a and full-depth holes in four straight beams. A 32556 pin can seat two full-depth beams beside the driver, with its stop registered at the beam interface. The 85489b crank remains excluded. The shaft must traverse the new seat, and both collision grids remain active. Pins, clips and bars retain the existing measured rules. An exposed connector is a candidate until the complete insertion path is checked. The support tests are conservative heuristics. Rotation under load, hinge motion, clutch force, handling and stability still require further evidence.
 

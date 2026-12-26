@@ -16,7 +16,7 @@ from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
-from . import assembly, interfaces, repeats, review, sculpt, shapes, stock, strength
+from . import assembly, dimensions, interfaces, repeats, review, sculpt, shapes, stock, strength
 from .studies import MOUNTS, PAIR_KEY, PAIR_TOOL, used_mounts
 
 SOURCE = sculpt.GRID_SOURCE
@@ -137,10 +137,10 @@ def script(
     whole = getattr(session, "sculpt", False)
     content, examples = content
     label = session.stage
+    concept = whole and commission == sculpt.ALTERNATIVE
     brief = next((b for b in reversed(content) if b["type"] == "text"), None)
-    session.allocate(
-        "repair" if repair else "build", label, Decimal(0) if repair else Decimal("0.084") * remaining
-    )
+    hold = Decimal(0) if repair else Decimal("0.084") * remaining
+    session.allocate("repair" if repair else "build", label, Decimal("0.27") if concept else hold)
     prompt = (sculpt.PROMPT if whole else BUILDER) + guidance
     if whole and code:
         prompt = sculpt.EDITOR + guidance + "\n" + sculpt.EDIT
@@ -148,7 +148,7 @@ def script(
             content = sculpt.repair_context(content, code, error)
             error = sculpt.grid_feedback(error)
         elif commission:
-            content = sculpt.edit_context(content)
+            content = sculpt.commission_context(content, code, label, commission)
         content = [
             *content,
             *studies,
@@ -174,6 +174,8 @@ def script(
     query = request(prompt, content)
     if not whole:
         maximum = 2400 if repair else 4600
+    elif concept:
+        maximum = 2400
     elif repair:
         maximum = 3200 if code else 4200
     else:
@@ -186,6 +188,8 @@ def script(
         "medium" if whole and not code and not repair else "low",
     )
     answer = response_text(reply)
+    if concept and not answer.startswith("["):
+        raise ValueError("Expected compact silhouette edits.")
     if (
         reply.stop_reason == "max_tokens"
         and answer.startswith(("def build(", "def design("))
@@ -218,7 +222,7 @@ def script(
         raise ValueError("Truncated. Simplify to one compact function under 25 lines. Use helper calls.")
     if answer.startswith("["):
         edits = json.loads(answer)
-        if whole and edits and isinstance(edits[0], list):
+        if concept or (whole and edits and isinstance(edits[0], list)):
             updated = sculpt.patch(code, edits)
             if variants is not None:
                 variants.extend(sculpt.alternatives(code, edits))
@@ -381,6 +385,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             if whole or any(p.name == "2458.dat" for p in trial.parts):
                 sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)
+            if limits := getattr(plan, "max_span_ldu", None):
+                dimensions.require(studio.lib, (p for t in [*tasks, trial] for p in t.parts), limits)
             if organize:
                 trial = repeats.factor(studio, tasks, trial, module.name)
             if len(tasks) + 1 == len(plan.modules):
@@ -388,7 +394,7 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             if not any(poses(t.parts) == poses(trial.parts) for t in valid):
                 valid.append(trial)
         except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
-            errors.append(str(exc)[-1100:])
+            errors.append(_problem(exc)[-1100:])
             if automatic and groups:
                 limit = re.search(r"Reduce the model to (\d+) pieces or fewer", str(exc))
                 if limit:
@@ -461,7 +467,7 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
 
 
 def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, compact=False):
-    """Compare a second independent silhouette before spending on surface details."""
+    """Compare a different silhouette before spending on surface details."""
     options = [base]
     allow_open = getattr(plan.modules[0], "open_glazing", False)
     for name, local in sculpt.profiles(getattr(base, "code", ""), open_glazing=allow_open):
@@ -483,27 +489,29 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, co
             return base, ""
     if compact:
         # After recovering a truncated first draft, keep the shorter
-        # specialist edits. A fresh full design risks the same truncation.
+        # specialist edits for the remaining budget.
         session.event(alternative_skipped="previous_truncation")
         return base, ""
-    maximum = 5400
-    if not session.ledger.redraw_fits(maximum):
+    if not session.ledger.redraw_fits(5400):
         session.event(alternative_skipped="redraw_too_short")
         return base, ""
-    session.allocate("build", "alternative", "0.27")
-    query = request(
-        sculpt.PROMPT + guidance + "\n" + sculpt.ALTERNATIVE,
-        [*sculpt.edit_context(content[0]), review.proof(studio, base)],
-    )
+    # Change proportions or negative space without reauthoring every
+    # already checked fitting. Preserve one complete comparison and reserve
+    # the later finish passes. Partial edits still go through the full host.
+    session.stage = "alternative"
+    variants = []
     try:
-        reply = send(session, query, maximum, Decimal(0), "low")
-        if reply.stop_reason != "end_turn":
-            session.event(alternative_skipped=reply.stop_reason)
-            return base, ""
-        code = response_text(reply)
-        if not code.startswith("def design("):
-            raise ValueError("Expected a complete alternate design.")
-        alternate = proposals(studio, [], plan, code, aliases=aliases, organize=False)[0]
+        code = script(
+            session,
+            content,
+            guidance,
+            0,
+            base.code,
+            image=review.proof(studio, base),
+            commission=sculpt.ALTERNATIVE,
+            variants=variants,
+        )
+        alternate = _checked_options(session, studio, [], plan, code, variants, aliases)[0]
         if poses(base.parts) == poses(alternate.parts):
             return base, ""
         return review.select(session, studio, ref, plan.modules[0], [], [base, alternate], 0, concept=True)
@@ -663,7 +671,7 @@ def _last_comparison(session, studio, ref, plan, history, rejected, aliases, iss
         return None
     session.event(local_repair_review=True)
     try:
-        selected = review.select(session, studio, ref, plan.modules[0], [], choices, 0)
+        selected = review.select(session, studio, ref, plan.modules[0], [], choices, 0, correction=issue)
     except review.Revision as exc:
         session.event(local_repair_rejected=str(exc)[:300])
         return None
@@ -683,6 +691,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     finish = whole and not old
     incumbent = old if whole else None
     checkpoint = (code, image, feedback) if whole and old else None
+    original_concern = feedback if checkpoint else ""
     problems = Counter()
     studied = set()
     history = _ReviewHistory()
@@ -754,7 +763,10 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 choices = choices[:3]
             if whole:
                 history.remember(choices)
-            selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
+            compare = {"correction": original_concern} if original_concern else {}
+            selected = review.select(
+                session, studio, ref, plan.modules[index], tasks, choices, remaining, **compare
+            )
             if selected is incumbent:
                 # A second ballot cannot clear a previous rejection without a change.
                 session.event(unchanged_rejection=True)
@@ -775,6 +787,11 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             failure = None if isinstance(exc, review.Revision) else TaskFailure(problem)
             if isinstance(exc, review.Revision):
                 code, image = exc.task.code, exc.view
+                if original_concern:
+                    problem = (
+                        "Visual repair: Keep the original review in focus. " + original_concern[:500]
+                        + "\nLatest comparison: " + str(exc)[:500]
+                    )
                 if whole:
                     incumbent = exc.task
                     checkpoint = (code, image, problem)

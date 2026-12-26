@@ -2,6 +2,7 @@
 
 import json
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field, ValidationError, model_validator
 
@@ -16,7 +17,7 @@ from ..focus_plan import (
     send,
     text,
 )
-from . import samples
+from . import dimensions, samples
 from . import sculpt as sculpture
 from .sightlines import ArtPlan, Detail
 from .stock import suggestions
@@ -107,6 +108,7 @@ class Task(Module):
 
 class Plan(Data):
     rules: str
+    max_span_ldu: dict[Literal["width", "height", "depth"], float] = Field(default_factory=dict)
     lift: bool = False
     modules: list[Task] = Field(min_length=1, max_length=6)
 
@@ -182,12 +184,19 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
     session.allocate("layout", "study", "0.085")
     stock = json.loads(studio.ws.read("refs/stock.json"))
     query = " ".join(b["text"] for b in content if b["type"] == "text")[:600]
+    limits = dimensions.requested(content)
     measured = []
     for name, title in suggestions(studio, query, limit=8).items():
         lo, hi = studio.lib.bounds(name)
         w, h, d = (hi - lo) / [20, 8, 20]
         measured.append((name[:-4], title[:48], round(float(w), 2), round(float(d), 2), round(float(h), 2)))
     constraints = f"Available scale cues ID,title,width,depth,plate height including studs: {measured}."
+    if limits:
+        constraints += (
+            " Whole model maxima in studs including projections: "
+            + str({k: v / 20 for k, v in limits.items()})
+            + "."
+        )
     if not sculpt and all(pid in stock for pid in ("2458", "66727", "18977")) and 0 in stock["18977"]:
         diameter = (studio.lib.bounds("18977.dat")[1, 0] - studio.lib.bounds("18977.dat")[0, 0]) / 20
         constraints += (
@@ -216,6 +225,7 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
         plan = Plan(
             rules=f"Choose an envelope to suit the measured elements. Possible sizes W,D,H: {study.scales}. {constraints} {guidance}",
             modules=[task],
+            max_span_ldu=limits,
         )
         (session.directory / "study.json").write_text(study.model_dump_json())
         reference = Reference(content, study.vision)
@@ -253,6 +263,7 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
         Decimal(0),
         effort="low",
     )
+    plan.max_span_ldu = limits
     for name, value in (("study", study), ("plan", plan)):
         (session.directory / (name + ".json")).write_text(value.model_dump_json())
     session.event(planned=len(plan.modules), studies=refs.ranked)

@@ -10,8 +10,8 @@ from src.utils.supplier_catalog import catalog_path
 from .. import large_parts, refinement
 from ..assembly.wheels import WheelFits
 from ..focus_plan import StopBuild
-from ..geometry import placement
-from . import assembly, build, interfaces, plan, replay, review
+from ..geometry import expand, placement, sections
+from . import assembly, build, dimensions, interfaces, plan, replay, review
 from .ledger import CAPS, Meter
 from .studies import MOUNTS
 
@@ -142,6 +142,9 @@ def run(
             raise StopBuild("visual_approval_required")
         # Verify the writer's actual order and arrows, independently of the
         # alternate sequence that the general model inspector can find.
+        # Recheck the serialized winner after any parent edits and remounts.
+        if limits := getattr(layout, "max_span_ldu", None):
+            dimensions.require(studio.lib, expand(sections(source)), limits)
         session.event(verified_steps=replay.verify(studio.profiles, source, guide))
         studio.ws.write("model.mpd", source)
         studio.publish_model(notes="Independently checked and assembled in the illustrated order.")

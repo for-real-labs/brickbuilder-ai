@@ -514,7 +514,8 @@ def test_revision_can_only_accept_a_distinct_valid_edit(monkeypatch, outcome):
             raise ValueError("insufficient support")
         return [original if outcome == "no_change" else changed]
 
-    def vote(*args):
+    def vote(*args, correction):
+        assert correction == "Improve finish"
         votes.append(args[-2])
         assert args[-2] == [original, changed]
         return changed if outcome == "approved_edit" else original

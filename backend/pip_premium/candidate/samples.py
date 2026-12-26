@@ -166,6 +166,18 @@ class Sample:
 # All snippets are fixed here. No prompt, file content, or generated instruction
 # can become part of a sample program. The fixture color scheme is illustrative.
 SAMPLES = (
+    Sample(
+        "stripe stripes striped fairing curved hood bonnet contour hull taper fairings",
+        "f.skin(0,0,2,[1,1,15,1,1,15,1,1],[(0,0.5),(3,3),(7,3),(10,0.5)])",
+        "f.box(0,0,0,8,10,2,1)",
+        50,
+    ),
+    Sample(
+        "panel relief armor door flank cladding side fairing",
+        "f.relief(0,0,1,0,[1,15],[(0,0.5),(3,3),(6,0.5)],1)",
+        "f.box(0,0,0,6,2,7,1)",
+        42,
+    ),
     Sample(SEAT_TERMS, "f.seat(0,0,0,19,0,depth=4)"),
     Sample(CONTROL_TERMS, "f.control(0,0,0)", yaw=145),
     Sample(LINK_TERMS, "f.links(0,0,0,0,[45,90,90,45,0],72,15,taper=1)", yaw=53),

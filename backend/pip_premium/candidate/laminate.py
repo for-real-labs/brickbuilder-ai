@@ -49,7 +49,7 @@ class Courses:
             self.available[key] = options
         return self.available[key]
 
-    def pack(self, phase, bonds):
+    def pack(self, phase, bonds, *, grid_out=None):
         filled = set()
         exposed = {
             p for p in self.cells if (p[0], p[1], p[2] + 1) not in self.cells and p not in self.covered
@@ -142,6 +142,8 @@ class Courses:
                 self.parent[root] = node
             for a, b in feet:
                 self.tops[a, b, h + height] = node
+            if grid_out is not None:
+                grid_out.append((pid, left, front, color, yaw, h))
             self.output.append(
                 (pid, color, 20 * left + 10 * w, -8 * (h + height), 20 * front + 10 * d, ry(yaw))
             )

@@ -1918,6 +1918,15 @@ def test_round_endcap_engages_both_anchors_and_replays(real_studio, width, axis)
     index = next(i for i, p in enumerate(parts) if p.name == name)
     assert {parts[i].name for i in links[index]} == {"4032a.dat", "18674.dat"}
     assert any(sum(parts[j].name == "87087.dat" for j in group) == 2 for group in links)
+    # Compare actual mesh vertices against the face of the shell. Width 8
+    # needs one additional round plate to keep its deeper rim clear.
+    dish = parts[index]
+    outer = 2 if axis == "z" else 0
+    vertices = real_studio.lib.mesh(name)[0].reshape(-1, 3) @ dish.rotation.T + dish.xyz
+    assert vertices[:, outer].max() == pytest.approx(0, abs=0.001)
+    handle = next(p for p in parts if p.name == "98138.dat")
+    face = real_studio.lib.mesh(handle.name)[0].reshape(-1, 3) @ handle.rotation.T + handle.xyz
+    assert face[:, outer].min() == pytest.approx(-32 if width == 6 else -40, abs=0.001)
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
 
@@ -1991,7 +2000,9 @@ def test_diagonal_mount_rejects_incompatible_span_and_trapped_tip(real_studio):
         build.proposals(real_studio, [], layout, code)
 
 
-@pytest.mark.parametrize("mode", ["alternate", "truncated", "bad_shape", "short_budget", "unsettled"])
+@pytest.mark.parametrize(
+    "mode", ["alternate", "truncated", "partial", "bad_shape", "short_budget", "unsettled"]
+)
 def test_fresh_silhouette_cannot_displace_checked_work_without_a_valid_selection(tmp_path, monkeypatch, mode):
     from pip_premium.candidate import review
 
@@ -2001,7 +2012,10 @@ def test_fresh_silhouette_cannot_displace_checked_work_without_a_valid_selection
         [text("user limit 80"), text("old outline\nCore colors by ID: 1 blue")],
         [text("old examples")],
     )
-    live = SimpleNamespace(parts=[placement("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
+    live = SimpleNamespace(
+        code="def design(f):\n    f.box(0,0,0,1,1,1,0)",
+        parts=[placement("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")],
+    )
     alt = SimpleNamespace(parts=[placement("1 1 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat")])
     layout = SimpleNamespace(modules=[SimpleNamespace(name="shape")])
     monkeypatch.setattr(review, "proof", lambda *args: {"type": "image", "source": "draft"})
@@ -2010,21 +2024,29 @@ def test_fresh_silhouette_cannot_displace_checked_work_without_a_valid_selection
     def generate(meter, query, *args):
         assert meter.bucket == "build" and meter.hold == Decimal("0.27")
         blocks = query["messages"][0]["content"]
-        assert blocks == [
+        assert args[0] == 2400
+        assert blocks[:-1] == [
             text("user limit 80"),
             text("Core colors by ID: 1 blue"),
             {"type": "image", "source": "draft"},
         ]
+        assert "2|    f.box(0,0,0,1,1,1,0)" in blocks[-1]["text"]
         if mode == "short_budget":
             raise StopBuild("budget_build")
         if mode == "unsettled":
             raise StopBuild("unsettled_request")
+        output = '[[2,2,"    f.box(0,0,0,1,1,1,1)"]]'
+        if mode == "partial":
+            output = output[:-1] + ',[3,3,"broken'
+        if mode == "truncated":
+            output = output[:10]
         return SimpleNamespace(
-            stop_reason="max_tokens" if mode == "truncated" else "end_turn",
-            content=[SimpleNamespace(type="text", text="def design(f):\n    pass")],
+            stop_reason="max_tokens" if mode in ("truncated", "partial") else "end_turn",
+            content=[SimpleNamespace(type="text", text=output)],
         )
 
     def construct(*args, **kwargs):
+        assert args[3] == "def design(f):\n    f.box(0,0,0,1,1,1,1)"
         events.append("fit")
         assert not kwargs["organize"]
         if mode == "bad_shape":
@@ -2045,7 +2067,7 @@ def test_fresh_silhouette_cannot_displace_checked_work_without_a_valid_selection
             build._explore(*args)
         return
     winner, feedback = build._explore(*args)
-    if mode == "alternate":
+    if mode in ("alternate", "partial"):
         assert winner is alt and feedback == "Raise the bow" and events == ["fit", "compare"]
     else:
         assert winner is live and not feedback and "compare" not in events
@@ -3735,7 +3757,8 @@ def test_checked_local_repair_after_failed_edit_preserves_every_gate(
             raise ValueError("Truncated edit")
         raise StopBuild(failure)
 
-    def choose(session, studio, ref, module, tasks, choices, remaining):
+    def choose(session, studio, ref, module, tasks, choices, remaining, *, correction=""):
+        assert ("Smooth the blocky wall" in correction) == bool(votes)
         votes.append(choices)
         if len(votes) == 1:
             call = session.ledger.reserve("check_0", "section_review", 3000, 1, 850, 0)
@@ -4290,3 +4313,378 @@ def test_curved_glass_supports_join_the_pillar_color_unless_trim_is_specified(ed
         assert {body.cells[i, z, h] for z in range(12, 16) for h in (5, 6)} == {expected}
         supports = [params[-1] for name, params in body.features if name == "rake" and params[0] == i]
         assert supports == [expected]
+
+
+def test_skin_keeps_stripe_boundaries_directions_and_stock():
+    from pip_premium.candidate import skin
+
+    colors = [1, 1, 15, 1]
+    points = [(0, 0.5), (3, 3), (6, 0.5)]
+    stock = {"24309": [1], "50950": [1, 15]}
+    limits = {("24309", 1): 2, ("50950", 1): 2, ("50950", 15): 2}
+    path = skin.fit_skin(colors, points, stock, limits)
+    assert [(j, h, a) for j, h, a, _ in path] == [(0, 0, False), (3, 0, True)]
+    for *_, row in path:
+        assert [(pid, offset, w, c) for pid, offset, w, c, _ in row] == [
+            ("24309", 0, 2, 1),
+            ("50950", 2, 1, 15),
+            ("50950", 3, 1, 1),
+        ]
+    assert limits["50950", 15] == 2
+    limits["50950", 15] = 1
+    with pytest.raises(ValueError, match="No stocked skin"):
+        skin.fit_skin(colors, points, stock, limits)
+    with pytest.raises(ValueError, match="No stocked skin"):
+        skin.fit_skin(colors, points, {"24309": [1, 15]})
+    # The rear two rows of studded bows need an additional finish tile.
+    shelf = {"44126": [1], "3068b": [1]}
+    assert skin.fit_skin([1, 1], [(0, 0.5), (4, 4), (6, 4)], shelf)[0][-1][0][0] == "44126"
+    with pytest.raises(ValueError, match="No stocked skin"):
+        skin.fit_skin([1, 1], [(0, 0.5), (4, 4), (6, 4)], shelf, {("44126", 1): 1})
+
+
+@pytest.mark.parametrize(
+    "colors,stations",
+    [
+        ([1], [(1, 1), (2, 1)]),
+        ([1], [(0, 0.5), (2, 2), (2, 2)]),
+        ([1], [(0, 0.5), (49, 2)]),
+        ([1] * 25, [(0, 1), (5, 2)]),
+        ([True], [(0, 1), (3, 1)]),
+        ([1], [(0, 1), (1, 32)]),
+        ([1], [(0, 0), (3, 1)]),
+        ([1], [(0, 1), (3, float("nan"))]),
+    ],
+)
+def test_skin_rejects_bad_or_unreachable_profiles(colors, stations):
+    from pip_premium.candidate.skin import fit_skin
+
+    with pytest.raises(ValueError):
+        fit_skin(colors, stations, {"3070b": [1], "54200": [1]})
+
+
+def test_optional_contour_repairs_only_between_matching_seated_parts():
+    from pip_premium.candidate import sculpt, skin
+    from pip_premium.candidate.solid import Solid
+
+    body = Solid(None)
+    body.box(0, 0, 0, 6, 4, 2, 1)
+    body.part(61678, 1, 0, 2, 15)
+    body.part(61678, 4, 0, 2, 1)
+    body.part(61678, 3, 0, 2, 1, 180)
+    body.part(50950, 3, 0, 2, 1)
+    (gap,) = skin._pairs(body.features)
+    assert gap == (0, 2, 0, 4, 2, 4)
+    assert skin._channel(body, *gap) == [1, 1]
+    body.box(2, 2, 1, 1, 1, 1, 4)
+    assert skin._channel(body, *gap) is None
+    body.box(2, 2, 1, 1, 1, 1, 1)
+    body.box(2, 2, 2, 1, 1, 1, None)
+    assert skin._channel(body, *gap) is None
+    body.box(2, 2, 2, 1, 1, 1, 1)
+    body.covered.add((2, 2, 1))
+    assert skin._channel(body, *gap) is None
+    code = "def design(f):\n    f.part(61678,1,0,2,1)"
+    option = dict(sculpt.finish_variants(code, "Remove a sunken channel"))["contour"]
+    assert "f.continuous_curves = True" in option
+    assert "continuous_curves" in sculpt.surface_finish(code)
+    assert not sculpt._close_channels(option)
+    assert not sculpt._close_channels("def design(f):\n    f.part(54200,0,0,2,1)")
+    assert "contour" not in dict(sculpt.finish_variants(code, "Replace the headlights"))
+
+
+@pytest.mark.parametrize("axis", ["x", "z"])
+def test_striped_skin_has_two_mirrored_banks_with_every_socket_supported(real_studio, axis):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    w, d = (8, 10) if axis == "z" else (10, 8)
+    code = f"""def design(f):
+    f.box(-2,1,0,{w},{d},3,1)
+    f.skin(-2,1,3,[1,1,15,1,1,15,1,1],[(0,0.5),(3,3),(7,3),(10,0.5)],axis='{axis}')
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "skin")
+    pieces = task.parts
+    stations = {}
+    graph = contacts(pieces, real_studio.profiles, stations)
+    bows = [i for i, p in enumerate(pieces) if p.name == "61678.dat"]
+    assert len(bows) == 16
+    cross, along = (0, 2) if axis == "z" else (2, 0)
+    assert sorted(pieces[i].xyz[cross] for i in bows if pieces[i].color == 15) == (
+        [10, 10, 70, 70] if axis == "z" else [70, 70, 130, 130]
+    )
+    assert {pieces[i].rotation[along, 2] for i in bows} == {-1, 1}
+    for i in bows:
+        p = pieces[i]
+        expected = {
+            tuple(p.xyz + p.rotation @ port.point)
+            for port in real_studio.profiles.get(p.name).ports
+            if port.kind == "socket"
+        }
+        actual = set().union(*(stations[tuple(sorted((i, j)))] for j in graph[i]))
+        assert len(expected) == 4 and expected == actual
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    "pid,w,d,a", [(88930, 4, 2, 0), (42022, 6, 1, 90), (44126, 2, 6, 180), (28192, 2, 1, 270)]
+)
+def test_long_bows_and_slopes_use_measured_origins(real_studio, pid, w, d, a):
+    from pip_premium.candidate import replay, sculpt
+
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},3,4)
+    f.part({pid},0,0,3,4,{a})
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "slope")
+    (piece,) = [p for p in task.parts if p.name == f"{pid}.dat"]
+    vertices = real_studio.lib.mesh(piece.name)[0].reshape(-1, 3) @ piece.rotation.T + piece.xyz
+    assert vertices.min(axis=0)[[0, 2]] == pytest.approx([0, 0])
+    assert vertices.max(axis=0) == pytest.approx([w * 20, -24, d * 20])
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_skin_does_not_lose_a_shallow_crest_to_a_single_flat_tile():
+    from pip_premium.candidate import skin
+
+    stock = {pid: [1] for pid in ("15068", "85984", "3069b", "3068b", "87079", "4162")}
+    choice = skin.fit_skin([1, 1], [(0, 0.5), (4, 2), (8, 0.5)], stock)
+    assert [row[0][0] for *_, row in choice] == ["15068", "87079", "15068"]
+    assert choice[-1][2]
+
+
+@pytest.mark.parametrize("axis", ["x", "up"])
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+def test_fitted_relief_attaches_as_a_complete_panel_in_the_local_frame(real_studio, axis, yaw):
+    from pip_premium.candidate import replay, sculpt
+
+    w, d = (6, 10) if yaw % 180 else (10, 6)
+    x, z = {0: (1, 0), 90: (0, 1), 180: (1, 5), 270: (5, 1)}[yaw]
+    colors, points = (
+        ([1, 15], [(0, 0.5), (3, 3), (6, 0.5)])
+        if axis == "x"
+        else ([1, 1, 15, 1, 1, 15], [(0, 0.5), (2, 3), (4, 0.5)])
+    )
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},14,1)
+    f.relief({x},{z},2,{yaw},{colors},{points},1,axis='{axis}')
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "relief")
+    assert len(task.units) == 2
+    assert sum(p.name == "87087.dat" for p in task.parts) == (2 if axis == "x" else 4)
+    assert any(p.color == 15 and abs(p.rotation[1, 1]) < 0.01 for p in task.parts)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_relief_rejects_obstructed_panels_and_preserves_its_helper_dependencies(real_studio):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,6,3,9,1)
+    f.relief(0,1,2,0,[1,15],[(0,0.5),(3,3),(6,0.5)],1)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="collision|conflict|intersect"):
+        assembly.check_task(real_studio, [], groups, "blocked")
+    tools = text("Measured construction tools\nf.plaque mounts\nf.relief side\nf.skin colors\nf.unrelated()")
+    packet = sculpt.repair_context([tools], "", "Visual repair: side panel")
+    assert set(packet[0]["text"].splitlines()) == {"f.plaque mounts", "f.relief side", "f.skin colors"}
+    assert [name for name, _ in sculpt.profiles(code + "    f.skin(0,0,0,[],[])")] == ["closer contour"]
+
+
+def test_explicit_model_limits_do_not_leak_from_component_goals_or_images():
+    from pip_premium.candidate import dimensions
+
+    limits = dimensions.requested(
+        [
+            {"type": "image", "source": "Maximum width 1 stud"},
+            text(
+                "The rim must be at most two studs wide. A target height of 20 plates. "
+                "The complete model including glass and wheels must fit within eight studs of width. "
+                "Maximum depth 12.5 studs. Max height: 17 plates. Max height 6 bricks. "
+                "Maximum width 4 studs for each tower. Fit within 2 studs wide excluding handles."
+            ),
+        ]
+    )
+    assert limits == {"width": 160, "depth": 250, "height": 136}
+    assert (
+        dimensions.requested(
+            [
+                text(
+                    "At most 20 physical pieces. The roof must fit within six studs of width. "
+                    "At most 2 studs wide windows. Maximum width 3 studs, excluding tires."
+                )
+            ]
+        )
+        == {}
+    )
+    assert dimensions.requested([text("The build must be no more than 24 studs long.")]) == {"depth": 480}
+
+
+def test_mesh_span_includes_arbitrary_rotation_and_both_extremes():
+    import numpy as np
+    from pip_premium.candidate import dimensions
+
+    parts = [
+        placement("1 1 0 0 0 0.8 0 0.6 0 1 0 -0.6 0 0.8 a.dat"),
+        placement("1 1 100 0 0 1 0 0 0 1 0 0 0 1 b.dat"),
+    ]
+    # The absent back corner of a triangular piece cannot enlarge its footprint.
+    lib = SimpleNamespace(mesh=lambda _: (np.array([[-20.0, 0, 0], [0, 8, -20], [0, 0, 0]]),))
+    spans = dimensions.spans(lib, parts)
+    assert spans["width"] == (116.0, "a.dat", "b.dat")
+    dimensions.require(lib, parts, {"width": 116, "height": 8, "depth": 32})
+    with pytest.raises(ValueError, match=r"width .*exceeds.*a.dat and b.dat"):
+        dimensions.require(lib, parts, {"width": 115.99})
+    with pytest.raises(ValueError, match="finite"):
+        dimensions.require(lib, [], {"width": 100})
+
+
+def test_checked_proposals_enforce_overall_span_including_vertical_cladding(real_studio):
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,6,3,9,1)
+    f.relief(0,0,2,0,[1,15],[(0,0.5),(3,3),(6,0.5)],1)
+"""
+    layout.max_span_ldu = {"width": 120.0, "depth": 60.0}
+    with pytest.raises(ValueError, match="Overall depth"):
+        build.proposals(real_studio, [], layout, code)
+    layout.max_span_ldu["depth"] = 100.0
+    assert build.proposals(real_studio, [], layout, code)[0].parts
+
+
+def test_molded_bow_may_clear_a_seat_only_on_its_raised_side():
+    from pip_premium.candidate.skin import fit_skin
+
+    goals = [(0, 0.5), (4, 3)]
+    stock = {"61678": [1]}
+    assert fit_skin([1], goals, stock, clearance={(0, 2): 1, (0, 3): 2})[0][1] == 0
+    with pytest.raises(ValueError, match="No stocked skin"):
+        fit_skin([1], goals, stock, clearance={(0, 1): 1})
+    descending = [(0, 3), (4, 0.5)]
+    assert fit_skin([1], descending, stock, clearance={(0, 0): 2})[0][2]
+
+
+@pytest.mark.parametrize("axis", ["x", "z"])
+def test_skin_spacers_do_not_overwrite_an_existing_seat(real_studio, axis):
+    from pip_premium.candidate import replay, sculpt
+
+    w, d = (2, 6) if axis == "z" else (6, 2)
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},3,1)
+    f.part(3022,0,0,3,4)
+    f.skin(0,0,3,[1,1],[(0,1),(3,4),(6,1)],axis='{axis}')
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "seat")
+    (part,) = [p for p in task.parts if p.name == "3022.dat" and p.color == 4]
+    assert list(part.xyz) == [20, -32, 20]
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_skin_can_taper_around_a_reserved_edge_but_not_lose_any_stripe():
+    from pip_premium.candidate.skin import fit_skin
+
+    stock = {"3068b": [1, 15], "3069b": [1, 15], "3070b": [1, 15], "87079": [1, 15], "2431": [1, 15]}
+    edge = {(i, j): 2 for i in (0, 3) for j in range(2, 6)}
+    path = fit_skin([1, 15, 15, 1], [(0, 1), (6, 1)], stock, clearance=edge)
+    observed = {
+        (i, start + j): color
+        for start, _, _, row in path
+        for _, offset, w, color, shims in row
+        for i in range(offset, offset + w)
+        for j in range(len(shims))
+    }
+    assert observed == {
+        (i, j): tone for i, tone in enumerate([1, 15, 15, 1]) for j in range(6) if (i, j) not in edge
+    }
+    for blocked in ({(1, 1): 1}, {(0, j): 1 for j in range(6)}, {(i, 4): 1 for i in range(4)}):
+        with pytest.raises(ValueError, match="skin"):
+            fit_skin([1, 15, 15, 1], [(0, 1), (6, 1)], stock, clearance=blocked)
+
+
+def test_specialist_pass_reuses_original_brief_and_reduces_unused_palette():
+    from pip_premium.candidate import sculpt
+
+    photo = {"type": "image", "source": "project"}
+    content = [
+        text("Display case"),
+        photo,
+        text("""prior vision
+Measured construction tools
+Restricted inventory exact colors only
+f.driver assembly
+f.skin finish
+f.relief bulge
+f.plaque support
+f.control steering
+f.fan unused
+99999 other part
+1126 explicit piece"""),
+    ]
+    code = "f.control(0,0,1);f.part(1126,0,1,2,4)"
+    for stage in ("alternative", "contour", "pattern"):
+        blocks = sculpt.commission_context(content, code, stage, "change local shape")
+        assert blocks[:-1] == content[:-1]
+        message = blocks[-1]["text"]
+        assert "f.control" in message and "f.relief" in message and "f.plaque" in message
+        assert "Restricted inventory" in message and "1126" in message
+        assert "prior vision" not in message and "f.fan" not in message
+        assert ("99999" in message) == (stage == "pattern")
+
+
+def test_comparison_checks_original_final_review_issue_and_measured_projection(tmp_path, monkeypatch):
+    import numpy as np
+    from pip_premium.candidate import review
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    ref = SimpleNamespace(content=[text("original")], vision="shape", focus=lambda module: [])
+    choices = [
+        SimpleNamespace(
+            parts=[placement(f"1 1 10 {y} 10 1 0 0 0 1 0 0 0 1 3024.dat") for y in (-8, top)], option=3
+        )
+        for top in (-136, -112)
+    ]
+    studio = SimpleNamespace(lib=SimpleNamespace(mesh=lambda _: (np.array([[-10, 0, -10], [10, 8, 10]]),)))
+    monkeypatch.setattr(review, "sheet", lambda *a: None)
+    monkeypatch.setattr(review, "encode_image", lambda *_: {"type": "image"})
+
+    def ballot(meter, query, *args):
+        labels = [b["text"] for b in query["messages"][0]["content"] if b["type"] == "text"]
+        assert any("Lower the crown" in label for label in labels)
+        assert any("Row 1 measured" in label and "17.00 plates" in label for label in labels)
+        assert any("Row 2 measured" in label and "14.00 plates" in label for label in labels)
+        assert "Lower the crown" not in query["system"]
+        vote = SimpleNamespace(
+            type="tool_use", name="select_row", input={"approved": True, "row": 2, "feedback": "lower"}
+        )
+        return SimpleNamespace(stop_reason="tool_use", content=[vote])
+
+    monkeypatch.setattr(review, "send", ballot)
+    assert (
+        review.select(session, studio, ref, None, [], choices, 0, correction="Lower the crown") is choices[1]
+    )
+
+
+def test_expensive_errors_are_sanitized_before_feedback_is_shortened(real_studio, monkeypatch):
+    def fail(*args, **kwargs):
+        raise ValueError(
+            'Traceback (most recent call last):\n  File "/private/workspace/'
+            + "x" * 1100
+            + '/prototype.py", line 42\nValueError: bad slope'
+        )
+
+    monkeypatch.setattr(systems, "run_guest", fail)
+    layout, _ = _wall_assembly("unused")
+    with pytest.raises(ValueError, match="bad slope") as caught:
+        build.proposals(real_studio, [], layout, "def design(f):\n    f.box(0,0,0,1,1,1,0)")
+    assert "xxxx" not in str(caught.value)
+    assert "prototype.py" in str(caught.value)

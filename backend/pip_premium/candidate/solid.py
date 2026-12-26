@@ -12,6 +12,7 @@ if __package__:
     from .panels import inlaid_band, plaque, shell
     from .rings import ring
     from .shapes import on_axle, pair
+    from .skin import complete_curves, relief, skin
     from .spokes import spokes, try_disc
 else:
     from kit import rz
@@ -34,6 +35,7 @@ class Solid:
         self.cells = {}
         self.covered = set()
         self.protected = set()
+        self.seats = {}
         self.features = []
         self.plaques = {}
         self.components = {}
@@ -41,6 +43,7 @@ class Solid:
         self.bevel = False
         self.rounded = False
         self.round_walls = False
+        self.continuous_curves = False
         self.recesses = set()
         self.flat = set()
         self.place = None
@@ -92,6 +95,12 @@ class Solid:
         for depth, dx, width, dy, thickness in runs:
             self.box(x + dx, z, h + dy, width, depth, thickness, color)
             z += depth
+
+    def skin(self, x, z, h, colors, points, axis="z", base=None):
+        self.features.append(("skin", (x, z, h, colors, points, axis, base)))
+
+    def relief(self, x, z, h, a, colors, points, base, axis="x"):
+        self.features.append(("relief", (x, z, h, a, colors, points, base, axis)))
 
     def part(self, pid, x, z, h, color, a=0):
         self.features.append(("part", (pid, x, z, h, color, a)))
@@ -174,7 +183,9 @@ class Solid:
         if cap is not None:
             face, accent = cap
             u, v = (x + mid - 1, z) if axis == "z" else (x, z + mid - 1)
-            self.medallion(u, v, h + width - 2, 0 if axis == "z" else 90, width, color, accent, face)
+            self.features.append(
+                ("cap", (u, v, h + width - 2, 0 if axis == "z" else 90, width, color, accent, face))
+            )
 
     def spokes(self, x, z, h, a, rim, center, base=0):
         """Static open disc on a side wall. Two anchors support one child assembly."""
@@ -694,6 +705,7 @@ class Solid:
         self.box(x, z, h, w, d, n, None)
         for i in range(x, x + w):
             for j in range(z, z + d):
+                self.seats.setdefault((i, j), []).append((h, h + n))
                 self.covered.add((i, j, h - 1))
 
     def _fairing(self, col, z, seat, side, color, flush, curved):
@@ -852,16 +864,19 @@ class Solid:
             if i == count - 1:
                 self._layer(seat, "98138", link, 10, -32, -10)
 
+    def _disc_mount(self, x, z, h, a, base):
+        ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
+        px, pz = x - min(ux, 0), z - min(uz, 0)
+        first, stud = self._anchor(px, pz, h, a, base)
+        self._anchor(px + ux, pz + uz, h, a, base)
+        return self.m.snap("4032a", base, first, stud=stud)
+
     def _drum(self, x, z, h, layers, a, base):
         if not layers or len(layers) > 96:
             raise ValueError("Give a short sequence of cylindrical layers")
         width = max(w for w, _, _ in layers)
         if a is not None:
-            ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
-            px, pz = x - min(ux, 0), z - min(uz, 0)
-            first, stud = self._anchor(px, pz, h, a, base)
-            self._anchor(px + ux, pz + uz, h, a, base)
-            support = self.m.snap("4032a", base, first, stud=stud)
+            support = self._disc_mount(x, z, h, a, base)
         advance = 0
         for w, n, color in layers:
             if w not in (2, 4) or type(n) is not int or not 1 <= n <= 120 or (w == 4 and n % 3):
@@ -894,6 +909,19 @@ class Solid:
         else:
             self._layer(support, "4032a", base, 0, -16, 0)
             self._layer(support, PRINTS.get(mark, 14769), glass, 0, -24, 0)
+
+    def _cap(self, x, z, h, a, width, color, accent, base):
+        """Shallow circular cover, with the dish rim against the shell."""
+        anchor = self._disc_mount(x, z, h, a, base)
+        # Both center sockets are 8 LDU behind the face. The small rim
+        # reaches back 16 LDU and the large rim 24. The first support
+        # already stands 8 LDU off the wall.
+        if width == 8:
+            self._layer(anchor, "4032a", base, 0, -8, 0)
+        depth = 8 if width == 6 else 16
+        self._layer(anchor, "44375b" if width == 6 else "3961", color, 0, -depth, 0)
+        self._layer(anchor, 18674, accent, 0, -depth - 8, 0)
+        self._layer(anchor, 98138, base, 0, -depth - 16, 0)
 
     def _medallion(self, x, z, h, a, width, color, accent, base):
         support = self._drum(x, z, h, [(2, 1, base)], a, base)
@@ -950,7 +978,7 @@ class Solid:
         w, d, r, *_ = S[str(pid)]
         if a % 180:
             w, d = d, w
-        rise = {"5852": 2, "11477": 2, "15068": 2, "93273": 2, "54200": 2, "85984": 2, "98138": 1}
+        rise = {"5852": 2, "11477": 2, "15068": 2, "93273": 2, "54200": 2, "85984": 2, "88930": 2, "98138": 1}
         height = self.body_heights.get(str(pid), rise.get(str(pid), max(1, round(r))))
         # Raised rear sockets on molded slopes leave a one-plate step.
         # Match an exposed painted course immediately underneath when the
@@ -976,6 +1004,10 @@ class Solid:
             self._pane(pid, x, z, h, w, d, height, color, a)
             return
         self._vacate(x, z, h, w, d, height)
+        if str(pid) == "28192":
+            u, v = ((0, 1), (1, 0), (0, 0), (0, 0))[a % 360 // 90]
+            self.box(x + u, z + v, h, 1, 1, 2, color)
+            self.covered.add((x + u, z + v, h + 1))
         if self.phase != 1 and str(pid) == "61678":
             # The two sockets at the high end of the four-stud bow
             # step up by one and two plates. Only raise an existing seat.
@@ -1096,6 +1128,10 @@ class Solid:
                 seats = pair(self.m, *params)
                 pair_seats.add(seats[0])
                 self.covered.update(seats)
+            elif kind == "relief":
+                relief(self, *params)
+            elif kind == "skin":
+                skin(self, *params)
             elif kind == "axle":
                 self._axle(*params)
             elif kind == "crown":
@@ -1114,6 +1150,8 @@ class Solid:
                 spokes(self, *params)
             elif kind == "optic":
                 self._optic(*params)
+            elif kind == "cap":
+                self._cap(*params)
             elif kind == "medallion":
                 self._medallion(*params)
             elif kind == "horn":
@@ -1146,6 +1184,8 @@ class Solid:
                 self._face(*params)
             else:
                 self._part(*params)
+        if self.continuous_curves and self.phase != 1:
+            complete_curves(self)
         if self.round_walls and self.phase != 1:
             round_walls(self)
         if self.bevel:
