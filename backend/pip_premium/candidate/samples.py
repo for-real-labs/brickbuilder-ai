@@ -1,5 +1,6 @@
 """Small construction examples for the planner, measured in this job's workspace."""
 
+import re
 from dataclasses import dataclass
 from subprocess import TimeoutExpired
 
@@ -10,7 +11,7 @@ from ..focus_plan import text
 from ..geometry import sections
 from ..render import render
 from ..tools import encode_image
-from . import assembly
+from . import assembly, dimensions
 from .strength import require_braces
 
 SEAT_TERMS = "chair seat seating bucket cockpit passenger furnish furniture benches cabin"
@@ -28,6 +29,60 @@ def _terms(words):
 
 def _colors(stock, ids):
     return sorted(set.intersection(*(set(stock.get(pid, ())) for pid in ids.split())))
+
+
+def running_gear(words):
+    """Separate coupled driving wheels from road tyres and incidental rails."""
+    return bool(
+        re.search(
+            r"\b(?:locomotives?|steam (?:engines?|trains?)|driving wheels?|spoked drivers?|coupling rods?)\b",
+            words.lower(),
+        )
+    )
+
+
+def driver_options(stock, *, drive=False):
+    """Only suggest beam pitches and finishes shared by the parts on the same crank."""
+    if not stock.get("85489a") or not all(0 in stock.get(p, ()) for p in ("3700", "3707", "3673")):
+        return {}
+    if drive and not all(0 in stock.get(p, ()) for p in ("32556", "47905", "3941", "87087")):
+        return {}
+    extra = " 32524 3062b 4032a" if drive else ""
+    return {
+        layout: colors
+        for layout, pid in (((2, 6), "32524"), ((3, 5), "32525"), ((3, 6), "41239"), ((3, 7), "32278"))
+        if (colors := _colors(stock, pid + extra))
+    }
+
+
+def driver_scales(studio, stock):
+    def footprints(options, end_clearance):
+        return [(count, pitch, (count - 1) * pitch + end_clearance) for count, pitch in options]
+
+    if not (coupled := driver_options(stock)):
+        return ""
+    lo, hi = studio.lib.bounds("85489a.dat")
+    diameter = float(hi[0] - lo[0]) / 20
+    note = (
+        f"Coupled spoked wheels use 85489a, diameter {diameter:g} studs, colors {stock['85489a']}. "
+        "The 85489b and road tyres cannot take this mounting. Plan along Z. "
+        "Static assemblies on track H15.5 plates. (axle count, pitch, depth) in studs. "
+        f"Coupling beam W10 {footprints(coupled, 8)}."
+    )
+    if linked := driver_options(stock, drive=True):
+        note += (
+            f" For visible pistons and main rods prefer the complete linkage W12 plus clearance "
+            f"{footprints(linked, 16)}. Reserve this before sizing the body."
+        )
+    return note
+
+
+def driver_palette(options):
+    preferred = [71, 179, 72, 0, 297, 4, 15]
+    return " ".join(
+        f"{n}x{pitch}={sorted(colors, key=lambda c: preferred.index(c) if c in preferred else 10 + c)[:8]}"
+        for (n, pitch), colors in options.items()
+    )
 
 
 def axle_options(studio, stock):
@@ -276,6 +331,12 @@ SAMPLES = (
         "f.box(0,0,0,11,3,18,72)",
     ),
     Sample(
+        "driver driving crank connecting coupling piston crosshead",
+        "f.drivers(2,12,4,3,5,drive=True)",
+        "f.track(2,0,8,26)\n    f.box(3,1,5,6,24,3,0)\n    f.box(3,1,11,6,24,3,0)",
+        73,
+    ),
+    Sample(
         "driver driving crank connecting",
         "f.drivers(0,4,4,3,6)",
         "f.track(0,0,8,20)\n    f.box(1,1,5,6,18,3,0)\n    f.box(1,1,11,6,18,3,0)",
@@ -333,6 +394,7 @@ def _preview(studio, sample, compile_program):
         task = assembly.check_task(studio, [], groups, "sample")
         parts = task.parts
         require_braces(studio, parts)
+        spans = dimensions.spans(studio.lib, parts)
         bounds = [(min if j in (0, 1, 4) else max)(u.bounds[j] for u in task.units) for j in range(6)]
         picture = render(
             studio.lib,
@@ -345,10 +407,27 @@ def _preview(studio, sample, compile_program):
         )
     except (KeyError, ValueError, TimeoutExpired):
         return None
-    return f"{sample.snippet} {bounds} ({len(parts)} parts)", picture
+    return f"{sample.snippet} {bounds} ({len(parts)} parts)", picture, spans
 
 
-def cards(refs, words, tools, compile_program):
+def _space(spans, scales):
+    """Compare component plus supports to each proposed size, including a possible X/Z exchange."""
+    if not scales:
+        return ""
+    width, depth, height = (spans[axis][0] for axis in ("width", "depth", "height"))
+    matches = []
+    for i, (x, z, h) in enumerate(scales):
+        for u, v, turn in ((x, z, ""), (z, x, " swap_xz")):
+            if u * 20 >= width and v * 20 >= depth and h * 8 >= height:
+                spare = (int(u - width / 20), int(v - depth / 20), int(h - height / 8))
+                matches.append(f"{i}{turn} {spare}")
+                break
+    if not matches:
+        return " No proposed size contains the full example as drawn."
+    return " Spare W,D,H in each fitting scale: " + " / ".join(matches)
+
+
+def cards(refs, words, tools, compile_program, *, scales=None):
     """Combine three relevant, available examples into one image. Reuse across calls."""
     terms = _terms(words)
     features = _terms(" ".join(f["feature"] for f in refs.features))
@@ -359,15 +438,18 @@ def cards(refs, words, tools, compile_program):
 
     ranked = sorted(SAMPLES, key=relevance, reverse=True)
     shown = []
+    seen = set()
     for sample in ranked:
         if not relevance(sample):
             break
-        if sample.call.partition("(")[0] + "(" not in tools:
+        helper = sample.call.partition("(")[0]
+        if helper in seen or helper + "(" not in tools:
             continue
         if sample not in refs.previews:
             refs.previews[sample] = _preview(refs.studio, sample, compile_program)
         if preview := refs.previews[sample]:
             shown.append(preview)
+            seen.add(helper)
         if len(shown) == 3:
             break
     if not shown:
@@ -380,7 +462,7 @@ def cards(refs, words, tools, compile_program):
             "Adapt colors and positions to the request. Check new combinations in context."
         )
     ]
-    for i, (snippet, picture) in enumerate(shown):
-        lines.append(snippet)
+    for i, (snippet, picture, spans) in enumerate(shown):
+        lines.append(snippet + _space(spans, scales))
         sheet.paste(picture, (240 * i + (240 - picture.width) // 2, (240 - picture.height) // 2))
     return [text("\n".join(lines)), encode_image(sheet)]

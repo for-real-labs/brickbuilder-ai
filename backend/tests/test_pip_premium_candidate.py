@@ -4315,6 +4315,45 @@ def test_seating_obeys_stock_and_rejects_unmeasured_footprints_and_overlaps(real
         )
 
 
+def test_real_sample_envelopes_include_the_outermost_mold_and_track(real_studio):
+    from pip_premium.candidate import samples, sculpt
+
+    refs = SimpleNamespace(studio=real_studio, features=[{"feature": "connecting rod"}], previews={})
+    tools = "f.drivers(x,z,floor)"
+    scales = [(10, 40, 20), (12, 40, 20), (13, 30, 16)]
+    notes, image = samples.cards(
+        refs, "piston", tools, lambda code: sculpt.GRID_SOURCE + sculpt.wrap(code, 3), scales=scales
+    )
+    assert image["type"] == "image"
+    assert notes["text"].count("f.drivers(") == 1 and "drive=True" in notes["text"]
+    assert notes["text"].endswith("2 (0, 4, 0)")
+    assert len(refs.previews) == 1
+    # Same cached fixture, different scales, no rerender.
+    rotated, _ = samples.cards(refs, "piston", tools, None, scales=[(30, 13, 16)])
+    assert rotated["text"].endswith("0 swap_xz (0, 4, 0)")
+    small, _ = samples.cards(refs, "piston", tools, None, scales=[(13, 26, 15)])
+    assert "No proposed size" in small["text"]
+
+
+def test_planning_coupled_wheels_uses_actual_stock_and_matching_rod_colors(real_studio):
+    from pip_premium.candidate import samples
+
+    assert samples.running_gear("Three driving wheels")
+    assert not samples.running_gear("driver seat and roof rails")
+    available = dict.fromkeys(["3700", "3707", "3673", "32556", "47905", "3941", "87087"], (0,))
+    available.update({"85489a": [4], "32525": [71, 4], "32524": [71], "4032a": [71], "3062b": [71]})
+    assert samples.driver_options(available) == {(2, 6): [71], (3, 5): [4, 71]}
+    assert samples.driver_options(available, drive=True) == {(2, 6): [71], (3, 5): [71]}
+    advice = samples.driver_scales(real_studio, available)
+    assert "4.6 studs" in advice and "W12" in advice
+    assert "(3, 5, 26)" in advice and "(3, 6" not in advice
+    available["4032a"] = [4]
+    assert not samples.driver_options(available, drive=True)
+    assert "W12" not in samples.driver_scales(real_studio, available)
+    available["3707"] = [4]
+    assert not samples.driver_scales(real_studio, available)
+
+
 def test_rolling_scale_probes_use_measured_diameters_and_clearance(real_studio):
     from pip_premium.candidate import samples
 

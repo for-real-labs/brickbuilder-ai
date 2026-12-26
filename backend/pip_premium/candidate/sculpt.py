@@ -542,7 +542,7 @@ def context(ref, refs, layout, *, scales=None):
             "Next centers every pitch studs (4,6,8). Needs wall under and behind, projects 2 studs "
             "outward. Clear circular envelope h-2 to h+8. Colors " + str(available["87081"][:20])
         )
-    if rails and all(available.get(pid) for pid in ("85489a", "3673", "3700", "3707", "41239")):
+    if rails and (cranks := samples.driver_options(available)):
         lines.append(
             "For real spoked driving wheels and connecting rods use f.drivers(x,z,floor,count=3,pitch=6,"
             "color=4,link=71) along +Z. Required orientation: long axis along Z. Width 8 across wheels, "
@@ -551,16 +551,19 @@ def context(ref, refs, layout, *, scales=None):
             "Give it a continuous six-wide structural strip from x+1 spanning the whole length at floor+1 "
             "through floor+3 inclusive, and another from floor+7 through floor+9. Preserve both. "
             "Keep overhangs narrow and high (floor+14) to reveal the spokes through open daylight. Do not mix with other wheels at the same stations. Static. "
-            "Wheel colors " + str(available["85489a"]) + " beam colors " + str(available["41239"][:16])
+            "85489a wheel colors " + str(available["85489a"])
+            + " link colors by count x pitch " + samples.driver_palette(cranks)
         )
-        if all(available.get(pid) for pid in ("32556", "32524", "3941", "4032a", "87087", "47905", "3062b")):
+        if pistons := samples.driver_options(available, drive=True):
             lines.append(
                 "Add drive=True to f.drivers for a complete STATIC double linkage when the silhouette "
                 "shows cylinders and a main rod. Includes cylinders, static pistons, crosshead supports, 3L pins and "
                 "a second beam on each flank reaching forward. The long pin engages both rods. "
                 "Reserve width 12 incl linkage, from x-2 to x+9. First wheel line z must be >=12 "
                 "studs back from track start. Keep both sides clear, especially the outer 3 columns "
-                "per side between z-12 and z+1 below floor+12. Do not duplicate these components."
+                "per side between z-12 and z+1 below floor+12. Do not duplicate these components. "
+                "Allow slight overhang beyond W12. Link colors by count x pitch "
+                + samples.driver_palette(pistons)
             )
     if rails and all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
         lines.append(
@@ -570,7 +573,7 @@ def context(ref, refs, layout, *, scales=None):
             "left x+2 yaw 90, right x+width-3 yaw 270. Keep the space over all wheels clear."
         )
     if wheels:
-        if scales:
+        if scales and not samples.running_gear(terms):
             lines.append(samples.axle_scales(refs.studio, available, scales))
         lines.append(
             "f.axle(x,z,width,floor=0,rim=71,large=False) fits two real black tyres and independent "
@@ -776,7 +779,9 @@ def context(ref, refs, layout, *, scales=None):
         examples.insert(0, text(SCULPT_KEY))
     tools = "\n".join(lines)
     if refs.features:
-        examples.extend(samples.cards(refs, terms, tools, lambda code: GRID_SOURCE + wrap(code, 3)))
+        examples.extend(
+            samples.cards(refs, terms, tools, lambda code: GRID_SOURCE + wrap(code, 3), scales=scales)
+        )
     return [*ref.content, text(tools)], examples
 
 

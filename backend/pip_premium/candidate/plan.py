@@ -229,7 +229,9 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
             f" If relevant, verified 2458+66727+18977 wheel helper diameter {diameter:g} studs. "
             "Scale the whole vehicle to those tires if using them. Respect explicit dimensions."
         )
-    if sculpt and (sizes := [size for _, size, _, _ in samples.axle_options(studio, stock)]):
+    if sculpt and samples.running_gear(query) and (gear := samples.driver_scales(studio, stock)):
+        constraints += " " + gear
+    elif sculpt and (sizes := [size for _, size, _, _ in samples.axle_options(studio, stock)]):
         constraints += (
             f" Available rolling wheel diameters {sizes} studs. "
             "If applicable, include a compact envelope sized from the actual tires. "
