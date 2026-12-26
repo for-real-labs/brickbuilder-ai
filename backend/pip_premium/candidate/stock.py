@@ -59,6 +59,25 @@ def suggestions(studio, query, limit):
     return available
 
 
+def scale_suggestions(studio, query, topics, limit=8):
+    """Prefer a gridded example of each fitting. Keep explicit part requests first."""
+    if limit < 1:
+        return {}
+    names = {}
+    requested = re.findall(r"\b\d{3,7}[a-z]?\.dat\b", query.lower())
+    if requested:
+        explicit = suggestions(studio, " ".join(requested), limit)
+        names.update((name, explicit[name]) for name in requested if name in explicit)
+    for topic in list(dict.fromkeys(topics))[:limit]:
+        if len(names) == limit:
+            break
+        matches = suggestions(studio, topic, limit=5)
+        if matches:
+            name = min(matches, key=lambda k: k[:-4] not in SHAPES and k[:-4] not in grid.S)
+            names[name] = matches[name]
+    return names or suggestions(studio, query, limit)
+
+
 def _seat_probe(studio, name, sockets):
     """Test a central socket on one real 1x1 plate, without consuming job inventory.
 

@@ -43,6 +43,46 @@ def running_gear(words):
     )
 
 
+_SCALE_CUES = (
+    ("mudguard", "mudguard"),
+    ("windscreen canopy cockpit glazing", "windscreen"),
+    ("window", "window"),
+    ("propeller rotor turbine", "propeller 6041 41530"),
+    ("gear cog clockwork", "technic gear 3648 3649"),
+    ("hinge joint articulated hinged", "hinge"),
+    ("axle shaft", "technic axle"),
+    ("arch arcade doorway", "arch"),
+    ("lamp headlight light lens eye dish dial", "dish"),
+    ("seat cockpit chair", "seat"),
+    ("claw talon grip tooth", "claw"),
+    ("wing feather wedge fin tapered", "wedge plate"),
+    ("leaf plant flower foliage kelp seaweed", "plant leaves"),
+    ("bracket sideways", "bracket"),
+    ("slope curved rounded streamlined shell aerodynamic", "slope curved"),
+)
+
+
+def road_wheels(words):
+    return not running_gear(words) and bool(
+        _terms(words) & {"car", "vehicle", "truck", "lorry", "van", "racer", "tyre", "mudguard"}
+        or re.search(r"\b(?:bus(?:es)?|(?:road|rolling|driven|front|rear) wheels?)\b", words.lower())
+    )
+
+
+def scale_queries(words):
+    """Look up part families separately. One paint color cannot filter an entire brief."""
+    terms = _terms(words)
+    if running_gear(words):
+        yield "train wheel 85489a"
+    elif road_wheels(words):
+        yield "tyre wheel 18977 92402"
+        if "car" in terms:
+            yield "windscreen"
+    for triggers, query in _SCALE_CUES:
+        if terms.intersection(triggers.split()):
+            yield query
+
+
 def driver_options(stock, *, drive=False):
     """Only suggest beam pitches and finishes shared by the parts on the same crank."""
     if not stock.get("85489a") or not all(0 in stock.get(p, ()) for p in ("3700", "3707", "3673")):

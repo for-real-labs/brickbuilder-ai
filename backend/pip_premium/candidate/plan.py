@@ -21,7 +21,7 @@ from . import dimensions, samples
 from . import sculpt as sculpture
 from .outline import Outline
 from .sightlines import ArtPlan, Detail
-from .stock import suggestions
+from .stock import scale_suggestions
 from .studies import Studies
 
 
@@ -212,7 +212,7 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
     query = " ".join(b["text"] for b in content if b["type"] == "text")[:600]
     limits = dimensions.requested(content)
     measured = []
-    for name, title in suggestions(studio, query, limit=8).items():
+    for name, title in scale_suggestions(studio, query, samples.scale_queries(query)).items():
         lo, hi = studio.lib.bounds(name)
         w, h, d = (hi - lo) / [20, 8, 20]
         measured.append((name[:-4], title[:48], round(float(w), 2), round(float(d), 2), round(float(h), 2)))
@@ -231,7 +231,9 @@ def prepare(session, studio, prompt, guidance, *, sculpt=False):
         )
     if sculpt and samples.running_gear(query) and (gear := samples.driver_scales(studio, stock)):
         constraints += " " + gear
-    elif sculpt and (sizes := [size for _, size, _, _ in samples.axle_options(studio, stock)]):
+    elif sculpt and samples.road_wheels(query) and (
+        sizes := [size for _, size, _, _ in samples.axle_options(studio, stock)]
+    ):
         constraints += (
             f" Available rolling wheel diameters {sizes} studs. "
             "If applicable, include a compact envelope sized from the actual tires. "

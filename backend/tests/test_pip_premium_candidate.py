@@ -6454,3 +6454,61 @@ def test_grid_redirect_replays_current_ids_and_charges_one_combined_lot(real_stu
         build.proposals(real_studio, [], layout, code)
     with pytest.raises(ValueError, match="unavailable"):
         build.proposals(real_studio, [], layout, code.replace("3023,0,0,2,71", "3023,0,0,2,80"))
+
+
+def test_measured_scale_cues_use_distinct_functions_and_verified_hardware(real_studio):
+    from pip_premium.candidate import samples, stock
+
+    brief = "Yellow curved panels with clear cockpit, side lights, a propeller and a chair"
+    names = stock.scale_suggestions(real_studio, brief, samples.scale_queries(brief))
+    assert {"6041.dat", "41530.dat"} & names.keys()
+    assert sum(title.startswith("Windscreen") for title in names.values()) == 1
+    assert any("Seat" in title for title in names.values())
+    assert any("Curved" in title for title in names.values())
+    assert not any("Tyre" in title for title in names.values())
+    for name in names:
+        if name in {"6041.dat", "41530.dat"}:
+            assert name in real_studio.profiles.wheels.names
+        else:
+            assert real_studio.profiles.get(name).ports, name
+    assert list(stock.scale_suggestions(real_studio, "Use (2417.dat).", ["windscreen"], 1)) == ["2417.dat"]
+
+
+def test_scale_cues_avoid_irrelevant_tires_and_repeated_part_queries(monkeypatch):
+    from pip_premium.candidate import samples, stock
+
+    assert not samples.road_wheels("a mechanical clock with a brass gear and a winding wheel")
+    assert not samples.road_wheels("a rolling steam locomotive with driving wheels")
+    assert not samples.road_wheels("a propeller shaft through a landing skid")
+    assert samples.road_wheels("a two-door coupe")
+    assert samples.road_wheels("a small van with a roof rack")
+    seen = []
+
+    def choices(studio, terms, limit):
+        seen.append(terms)
+        return {"3823.dat": "Windscreen"} if terms == "windscreen" else {}
+
+    monkeypatch.setattr(stock, "suggestions", choices)
+    assert stock.scale_suggestions(None, "brief", ["windscreen", "windscreen", "lamp"])
+    assert seen == ["windscreen", "lamp"]
+    assert not stock.scale_suggestions(None, "unusual", [])
+    assert seen[-1] == "unusual"
+
+
+def test_scale_probes_interleave_features_and_preserve_size_and_color_limits(monkeypatch):
+    import numpy as np
+    from pip_premium.candidate import studies
+
+    parts = {"screen": ["3823", "92583", "62360"], "teeth": ["15070", "49668"], "other": ["3823", "2417"]}
+    names = {pid + ".dat": pid for ids in parts.values() for pid in ids}
+    mock = SimpleNamespace(
+        features=[{"parts": name} for name in parts],
+        stock={pid: [15] for pid in names.values()},
+        studio=SimpleNamespace(
+            lib=SimpleNamespace(titles=names, bounds=lambda name: (np.zeros(3), np.array([40, 24, 20])))
+        ),
+    )
+    monkeypatch.setattr(studies, "suggestions", lambda studio, q, limit: [pid + ".dat" for pid in parts[q]])
+    probes = studies.Studies.scale_options(mock, [(1, 1, 3), (2, 1, 3), (3, 2, 2)])
+    assert [row[0] for row in probes] == ["3823", "15070", "92583", "49668", "2417", "62360"]
+    assert all(row[3:] == ([1], [15]) for row in probes)

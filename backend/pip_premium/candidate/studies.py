@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from functools import lru_cache
+from itertools import zip_longest
 from math import ceil, dist
 
 import numpy as np
@@ -464,8 +465,9 @@ class Studies:
 
     def scale_options(self, envelopes):
         """Test plausible X/Z/H envelopes against actual stocked part bounds."""
-        candidates = []
+        families = []
         for feature in self.features:
+            candidates = []
             names = suggestions(self.studio, feature["parts"], limit=5)
             for name in names:
                 pid = name[:-4]
@@ -490,4 +492,12 @@ class Studies:
                             self.stock[pid][:6],
                         )
                     )
-        return [entry[1:] for entry in sorted(candidates, key=lambda r: r[0])[:24]]
+            families.append(sorted(candidates, key=lambda row: row[0]))
+        # The planner sees only the leading nine. Let each feature contribute
+        # one fitting example before offering more widths of the same part.
+        options = {}
+        for batch in zip_longest(*families):
+            for entry in batch:
+                if entry:
+                    options.setdefault(entry[1], entry[1:])
+        return list(options.values())[:24]
