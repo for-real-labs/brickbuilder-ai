@@ -270,3 +270,52 @@ def test_new_outline_keeps_specialist_filtering_and_measures_the_selected_design
     assert "earlier concept" not in tools
     assert "Z0 empty" in captured[3]["text"] and "Z2 empty" not in captured[3]["text"]
     assert "narrow the top" in captured[-1]["text"]
+
+
+def test_clear_overlay_distinguishes_open_air_and_front_to_back_order(studio):
+    from pip_premium.candidate.materials import MaterialViews
+
+    materials = MaterialViews()
+    # Match the same camera across all four rows. The middle pixel
+    # meets clear only, clear over solid, solid over clear, and solid.
+    cases = [
+        [panel(40, 0)],
+        [panel(40, 0), panel(4, 30)],
+        [panel(4, 0), panel(40, 30)],
+        [panel(4, 0)],
+    ]
+    for row, parts in enumerate(cases, 1):
+        picture = render(studio.lib, parts, 0, 0, 600, glazing=True, observe=materials.camera(row, "Front"))
+        assert picture.tobytes() == render(studio.lib, parts, 0, 0, 600, glazing=True).tobytes()
+        view = materials.tiles[row, "Front"]
+        h, w = view.shape
+        assert view[h // 2, w // 2] == (2, 3, 1, 1)[row - 1]
+        assert view[0, 0] == 0 and max(h, w) <= 512
+    # Less than one square stud of unbacked clear area.
+    assert not materials.scores and materials.preview() is None
+    assert materials.append_to(picture) is picture
+
+
+def test_material_key_preserves_identical_cameras_and_aligned_rows(studio, feature):
+    from pip_premium.candidate.materials import MaterialViews
+
+    clear = [panel(40, 0) for _ in range(4)]
+    for i, p in enumerate(clear):
+        p.xyz[0] += i * 20
+    solid = [panel(4, 0)]
+    materials = MaterialViews()
+    sights = [Sightlines([feature], parts) for parts in [clear, solid]]
+    rows = [
+        [(f"{i} - Front", parts, 0, 0), (f"{i} - Side", parts, 90, 0)]
+        for i, parts in enumerate([clear, solid], 1)
+    ]
+    raw = review.sheet(studio, rows, 340, sights=sights, materials=materials)
+    assert raw.tobytes() == review.sheet(studio, rows, 340).tobytes()
+    assert list(materials.scores) == ["Front"]
+    assert materials.scores["Front"] == pytest.approx(1.6, abs=0.04)
+    assert materials.preview().height > 2 * 150
+    assert all(len(s.views) == 2 for s in sights)
+    assert len(review._materials(materials)) == 2
+    assert materials.append_to(raw).height == raw.height + materials.preview().height
+    assert review._views(studio, clear)[-2]["text"].startswith("Diagnostic only")
+    assert len(review._views(studio, solid)) == 8

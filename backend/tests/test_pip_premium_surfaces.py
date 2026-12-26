@@ -534,3 +534,66 @@ def test_revision_can_only_accept_a_distinct_valid_edit(monkeypatch, outcome):
         assert not checks
     assert len(votes) == int(outcome.startswith("approved"))
     assert any(e.get("unchanged_rejection") for e in events) == (outcome == "approved_original")
+
+
+def test_unit_inventory_counts_each_reachable_instance(tmp_path, monkeypatch):
+    from pip_premium import kit
+    from pip_premium.candidate.laminate import inventory
+
+    monkeypatch.chdir(tmp_path)
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    (refs / "inventory.csv").write_text("id,color,count\n3022,1,4\n")
+    model = kit.Model()
+    pod = model.child("lamp housing")
+    lens = pod.child("front lens")
+    lens.add(3022, 1, 0, 0, 0)
+    pod.put(lens)
+    pod.put(lens, 2)
+    assert inventory(model) == {("3022", 1): 4}
+    model.put(pod)
+    model.put(pod, 4)
+    assert inventory(model) == {("3022", 1): 0}
+    model.put(pod, 8)
+    with pytest.raises(ValueError, match="Inventory exceeded"):
+        inventory(model)
+    cycle = kit.Model()
+    cycle.put(cycle)
+    with pytest.raises(ValueError, match="cyclic"):
+        inventory(cycle)
+
+
+def test_unit_uses_the_actual_local_plate_and_owns_its_mounts():
+    from pip_premium import kit
+
+    body = Solid(kit.Model())
+    for name in ["../a", "X.ldr", "Ü", "", "a\nb"]:
+        with pytest.raises(ValueError, match="name"):
+            body.unit(name, 2, 4)
+    with pytest.raises(ValueError, match="single stocked"):
+        body.unit("pod", 3, 3)
+    cap = body.unit("cap", 2, 4, 72)
+    assert cap.foot[0] == "3020.dat" and cap.foot[1] == (20, -8, 40)
+    assert body.unit("Cap", 2, 2, 72).m.name != cap.m.name
+    with pytest.raises(ValueError, match="parent"):
+        cap.mount(cap, 0, 0, 0)
+    with pytest.raises(ValueError, match="quarter turn"):
+        body.mount(cap, 0, 0, 0, 60)
+    with pytest.raises(ValueError, match="anchors"):
+        body.mount(body.unit("narrow", 1, 2), 0, 0, 0, wall=0)
+
+
+def test_unit_palette_and_repair_keep_local_tool_names():
+    from pip_premium.candidate import samples
+    from pip_premium.focus_plan import text
+
+    stock = {"3022": [1], "3021": [2]}
+    info = samples.unit_tool(stock)
+    assert "f.mount" in info and "(2, 2)" in info
+    assert "(3, 2)" not in info and "wall=c" not in info
+    assert samples.unit_tool({}) == ""
+    assert "wall=c" in samples.unit_tool({**stock, "87087": [0]})
+    tools = "plan\nMeasured construction tools\nf.unit() f.mount()\nf.rod()\nf.seat()"
+    compact = sculpt.repair_context([text("request"), text(tools)], "u=f.unit('x',2,1)\nu.rod()", "")
+    assert "f.rod" in compact[-1]["text"] and "f.unit" in compact[-1]["text"]
+    assert "f.seat" not in compact[-1]["text"]

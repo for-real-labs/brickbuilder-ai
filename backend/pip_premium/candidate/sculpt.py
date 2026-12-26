@@ -170,6 +170,8 @@ def context(ref, refs, layout, *, scales=None):
         "interior preserved for ribs. Keep the profile gradual."
     )
     available = refs.stock
+    if unit := samples.unit_tool(available):
+        lines.append(unit)
     surface_colors = set.intersection(
         *(set(available.get(pid, ())) for pid in ("3070b", "3069b", "50950", "61678", "54200"))
     )
@@ -800,6 +802,7 @@ def grid_feedback(issue):
 # may never have used the very technique that would solve the reviewer's issue.
 _REPAIR_METHODS = {
     "point spike horn tusk claw fang": ("horn",),
+    samples.UNIT_TERMS: ("unit", "mount"),
     samples.ROD_TERMS: ("rod",),
     samples.RAIL_TERMS: ("rail",),
     "joint hinge segment segmented articulated flexible curl trunk": ("jointed", "links"),
@@ -844,7 +847,7 @@ def drawing_context(content, examples, *, retry=False):
     names = {"loft", "round_walls", "trim", "skin"}
     if not retry:
         names.update(_repair_methods(header))
-        names.update(("plaque", "band"))
+        names.update(("plaque", "band", "mount"))
     chosen = header + " " + cards + " " + " ".join("f." + name for name in sorted(names))
     # A short set of raw curves, lamps and finishing pieces remains available
     # when the plan did not explicitly call them out.
@@ -887,7 +890,9 @@ def repair_context(content, code, issue):
     compact = edit_context(content)
     labels = compact[-1]["text"].splitlines()
     # Keep all underlying ingredient rules for options that build on another tool.
-    names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    # An isolated module can use every helper from its parent. Preserve
+    # ingredient rules for calls through local names as well as f.
+    names = set(re.findall(r"\b\w+\.(\w+)\b", code + " " + issue))
     visual = "Visual repair" in issue or "Task " in issue
     if visual:
         names.update(_repair_methods(issue) or ("drum", "shell", "porthole", "optic"))

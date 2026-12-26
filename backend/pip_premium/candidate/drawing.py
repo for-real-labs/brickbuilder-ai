@@ -5,6 +5,7 @@ from math import ceil, floor
 from PIL import Image, ImageDraw, ImageFont
 
 from ..render import framing, render
+from .materials import MaterialViews
 
 # X and Z in studs. The vertical axis is positive upwards in plates.
 _AXES = (("X", 20), ("H", -8), ("Z", 20))
@@ -46,9 +47,12 @@ def drawing(lib, parts):
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(size=14)
     ink = (21, 50, 84)
+    materials = MaterialViews()
     for i, (title, yaw, pitch) in enumerate(_VIEWS):
         x, y = i % 3 * width, i // 3 * height
-        tile = render(lib, parts, yaw, pitch, size, showcase=True, glazing=True)
+        tile = render(
+            lib, parts, yaw, pitch, size, showcase=True, glazing=True, observe=materials.camera(1, title)
+        )
         left = x + 37 + (size - tile.width) // 2
         top = y + 24 + (size - tile.height) // 2
         image.paste(tile, (left, top))
@@ -67,4 +71,4 @@ def drawing(lib, parts):
                 draw.line((left - 4, top + offset, left, top + offset), fill=ink)
                 draw.text((left - 7, top + offset), str(number), fill=ink, anchor="rm", font=font)
         draw.text((x + 37, y + 3), label, fill=ink, font=font)
-    return image
+    return materials.append_to(image)

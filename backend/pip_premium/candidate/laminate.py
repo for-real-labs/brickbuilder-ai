@@ -220,13 +220,25 @@ def inventory(model=None):
         pid, color, n = line.split(",")
         lots[pid, int(color)] = int(n)
     if model is not None:
-        for line in model.groups[model.name]:
-            fields = line.split()
-            key = fields[-1].removesuffix(".dat"), int(fields[1])
-            if key in lots:
-                lots[key] -= 1
-                if lots[key] < 0:
-                    raise ValueError(f"Inventory exceeded for {key}")
+        # A referenced unit uses one set of physical pieces per instance.
+        # Count only reachable definitions, including children of children.
+        pending = [model.name]
+        instances = 0
+        while pending:
+            group = pending.pop()
+            instances += 1
+            if instances > 128:
+                raise ValueError("Too many mounted units or cyclic child definitions.")
+            for line in model.groups[group]:
+                fields = line.split(maxsplit=14)
+                if fields[-1] in model.groups:
+                    pending.append(fields[-1])
+                    continue
+                key = fields[-1].removesuffix(".dat"), int(fields[1])
+                if key in lots:
+                    lots[key] -= 1
+                    if lots[key] < 0:
+                        raise ValueError(f"Inventory exceeded for {key}")
     return lots
 
 

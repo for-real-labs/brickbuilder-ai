@@ -3,13 +3,13 @@
 import json
 
 if __package__:
-    from ..grid import S, grid, wheel
+    from ..grid import P, S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
     from .corners import round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import clip_bar, column, control, fairing, jointed, links, seat, wall_seat
-    from .panels import inlaid_band, plaque, shell
+    from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors
     from .rings import ring
     from .shapes import on_axle, pair
     from .skin import complete_curves, relief, skin
@@ -28,6 +28,8 @@ class Solid:
         self.m = model
         self.phase = phase
         self.profile = None
+        self.owner = None
+        self.packed = False
         self.body_heights = {}
         self.flush_glazing = False
         self.low_arch = False
@@ -667,10 +669,78 @@ class Solid:
             x, z = x - min(dx, 0), z - min(dz, 0)
         self._install(kind, make, args, x, z, h, a)
 
+    def _child(self, name):
+        # Nested builders share one MPD namespace. Independent parents can
+        # each have a first seat, first plaque, etc.
+        if len(self.m.groups) >= 64:
+            raise ValueError("Reuse a unit. A model supports up to 63 children.")
+        name = name.lower()
+        if name + ".ldr" in self.m.groups:
+            for index in range(2, 65):
+                if f"{name}-{index}.ldr" not in self.m.groups:
+                    name = f"{name}-{index}"
+                    break
+        return self.m.child(name)
+
+    def unit(self, name, width, depth, base=0):
+        """Start a named local design on a single plate, ready to build at H=1."""
+        if (
+            not isinstance(name, str)
+            or not 1 <= len(name) <= 32
+            or not name.isascii()
+            or not name[0].isalnum()
+            or any(not c.isalnum() and c not in " _-" for c in name)
+        ):
+            raise ValueError("Give the unit a short alphanumeric name.")
+        if any(type(n) is not int for n in (width, depth, base)):
+            raise ValueError("Give an integer width, depth and plate color.")
+        pid = P.get((max(width, depth), min(width, depth)))
+        if pid is None:
+            raise ValueError("Use a single stocked plate for the unit's foot.")
+        unit = Solid(self._child(name), self.phase)
+        unit.owner = self
+        unit.body_heights = self.body_heights
+        unit.bevel = self.bevel
+        unit.profile = self.profile
+        unit.foot = unit.m.add(pid, base, 10 * width, -8, 10 * depth, ry(90 if depth > width else 0))
+        unit.footprint = width, depth
+        return unit
+
+    def mount(self, unit, x, z, h, a=0, wall=None):
+        """Install a whole unit from above, or snap it upright against a wall."""
+        if not isinstance(unit, Solid) or unit.owner is not self:
+            raise ValueError("Mount the unit on the parent that defined it.")
+        if any(type(v) is not int for v in (x, z, h, a)) or a not in (0, 90, 180, 270):
+            raise ValueError("Give integer grid coordinates and a quarter turn.")
+        if wall is not None and (type(wall) is not int or unit.footprint[0] < 2):
+            raise ValueError("A wall mount needs two spaced anchors and a base color.")
+        self.features.append(("mount", (unit, x, z, h, a, wall)))
+
+    def _mount(self, unit, x, z, h, a, wall):
+        if not unit.packed:
+            unit.finish()
+            if len(unit.m.groups[unit.m.name]) < 2:
+                raise ValueError("Build the unit above its foot at h=1 before mounting it.")
+            unit.packed = True
+        w, d = unit.footprint
+        if wall is not None:
+            anchors = wall_anchors(self, x, z, h, a, w, d, wall)
+            sockets = corner_sockets(self, unit.foot, w, d)
+            mount_panel(self, anchors, unit.m.name, unit.foot, *sockets)
+            return
+        dx, _, dz = (round(t) for t in apply(ry(a), (w, 0, d)))
+        # A child must fit the volume the designer left. Never carve a
+        # conflicting parent or use a tile under the designated footprint.
+        for i in range(x, x + abs(dx)):
+            for j in range(z, z + abs(dz)):
+                self.covered.add((i, j, h - 1))
+                self.flat.add((i, j))
+        self.m.put(unit.m, x - min(dx, 0), z - min(dz, 0), h, a)
+
     def _install(self, kind, make, args, x, z, h, a):
         key = (kind, *args)
         if key not in self.components:
-            child = self.m.child(f"{kind}-{len(self.components) + 1}")
+            child = self._child(f"{kind}-{len(self.components) + 1}")
             unit = Solid(child, self.phase)
             unit.place = grid(child)[3]
             make(unit, *args)
@@ -717,6 +787,30 @@ class Solid:
                 self.seats.setdefault((i, j), []).append((h, h + n))
                 self.covered.add((i, j, h - 1))
 
+    def _tile_cover(self, x, z, h, color):
+        """Fit the automatic 2x2 cap around fully seated one-plate markings."""
+        remaining = {(i, j) for i in (x, x + 1) for j in (z, z + 1)}
+        for kind, args in self.features:
+            if kind != "part":
+                continue
+            pid, i, j, level, _, a = args
+            if level != h or str(pid) not in ("98138", "3070b", "3069b", "2412b", "3068b"):
+                continue
+            width, depth, *_ = S[str(pid)]
+            if a % 180:
+                width, depth = depth, width
+            mark = {(i + u, j + v) for u in range(width) for v in range(depth)}
+            if mark <= remaining:
+                remaining -= mark
+        if len(remaining) == 4:
+            self.place("3068b", x, z, h, color)
+            return
+        # Keep every explicit part for stock, contact and overlap checks.
+        # Only the exposed portion of the automatic cap goes to the tiler.
+        for i, j in sorted(remaining):
+            self.box(i, j, h, 1, 1, 1, color)
+            self.flat.add((i, j))
+
     def _fairing(self, col, z, seat, side, color, flush, curved):
         """Two underside sockets carry the shallow arch. The rolled version uses four.
 
@@ -736,7 +830,7 @@ class Solid:
         self._vacate(x, z - 2, seat, 2, 4, 4 if flush else 5)
         self.place(98282 if flush else 35789, x, z - 2, seat, color, -90 * side)
         if flush:
-            self.place("3068b", x, z - 1, seat + 3, color)
+            self._tile_cover(x, z - 1, seat + 3, color)
             return
         for j in (z - 2, z + 1):
             self.place(3024, col, j, seat + 1, color)
@@ -1179,6 +1273,8 @@ class Solid:
                 self._band(*params)
             elif kind in ("links", "column", "seat", "control"):
                 self._component(kind, params)
+            elif kind == "mount":
+                self._mount(*params)
             elif kind == "clip_bar":
                 clip_bar(self, *params)
             elif kind == "jointed":

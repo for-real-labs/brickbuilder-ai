@@ -5,6 +5,45 @@ if __package__:
     from ..kit import apply, ry
 
 
+def wall_anchors(body, x, z, h, a, width, rows, base):
+    # Looking straight at the plate, local X goes right and local Z up.
+    dx, _, dz = (round(v) for v in apply(ry(a), (width - 1, 0, 0)))
+    left, stud = body._anchor(x - min(dx, 0), z - min(dz, 0), h, a, base)
+    right, other = body._anchor(x + max(dx, 0), z + max(dz, 0), h, a, base)
+    if rows >= 4:
+        # Two rows of sockets are exactly five vertical plate heights apart.
+        upper = h + ((rows - 1) // 2) * 5
+        body._anchor(x - min(dx, 0), z - min(dz, 0), upper, a, base)
+        body._anchor(x + max(dx, 0), z + max(dz, 0), upper, a, base)
+    return left, stud, right, other
+
+
+def corner_sockets(body, foot, width, rows):
+    sockets = body.joints[foot[0]]["socket"]
+
+    def edge(sign):
+        target = [sign * (width - 1) * 10, 8, (1 - rows) * 10]
+        for k, site in enumerate(sockets):
+            if [round(v, 5) for v in apply(foot[2], site[:3])] == target:
+                return k
+        raise ValueError(f"No measured corner socket on {foot[0]}.")
+
+    return edge(-1), edge(1)
+
+
+def mount_panel(body, anchors, name, foot, first, last):
+    left, stud, right, other = anchors
+    body.m.snap(
+        name,
+        16,
+        left,
+        stud=stud,
+        socket=first,
+        foot=foot,
+        brace=(right, foot, other, last),
+    )
+
+
 def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
     if (
         a not in (0, 90, 180, 270)
@@ -15,18 +54,10 @@ def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
         raise ValueError("Use a quarter turn. Width 4 supports 1,2,4,6,8 rows. Widths 6 and 8 support 1,2,4.")
     if glazing is None and not 1 <= len(details) <= 64:
         raise ValueError("Add one to 64 details to the side plate.")
-    # Looking straight at the plate, local X goes right and local Z up.
-    dx, _, dz = (round(v) for v in apply(ry(a), (width - 1, 0, 0)))
-    left, stud = body._anchor(x - min(dx, 0), z - min(dz, 0), h, a, base)
-    right, other = body._anchor(x + max(dx, 0), z + max(dz, 0), h, a, base)
-    if rows >= 4:
-        # Two rows of sockets are exactly five vertical plate heights apart.
-        upper = h + (rows // 2 - 1) * 5
-        body._anchor(x - min(dx, 0), z - min(dz, 0), upper, a, base)
-        body._anchor(x + max(dx, 0), z + max(dz, 0), upper, a, base)
+    anchors = wall_anchors(body, x, z, h, a, width, rows, base)
     signature = (width, rows, base, glazing, tuple(tuple(d) for d in details))
     if signature not in body.plaques:
-        child = body.m.child(f"panel-{len(body.plaques) + 1}")
+        child = body._child(f"panel-{len(body.plaques) + 1}")
         q = grid(child)[3]
         yaw_base = 90 if rows > width else 0
         if glazing is None:
@@ -45,26 +76,8 @@ def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
             ):
                 raise ValueError("Use panel indices from the lower left with a nonnegative layer.")
             q(pid, i, j, 1 + level, color, yaw)
-        sockets = body.joints[foot[0]]["socket"]
-
-        def edge(sign):
-            target = [sign * (width - 1) * 10, 8, (1 - rows) * 10]
-            for k, site in enumerate(sockets):
-                if [round(v, 5) for v in apply(foot[2], site[:3])] == target:
-                    return k
-            raise ValueError(f"No measured corner socket on {foot[0]}.")
-
-        body.plaques[signature] = child.name, foot, edge(-1), edge(1)
-    name, foot, first, last = body.plaques[signature]
-    body.m.snap(
-        name,
-        16,
-        left,
-        stud=stud,
-        socket=first,
-        foot=foot,
-        brace=(right, foot, other, last),
-    )
+        body.plaques[signature] = child.name, foot, *corner_sockets(body, foot, width, rows)
+    mount_panel(body, anchors, *body.plaques[signature])
 
 
 def inlaid_band(body, x, z, h, a, colors, base, grille):

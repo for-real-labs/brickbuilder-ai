@@ -32,7 +32,7 @@ def spokes(body, x, z, h, a, rim, center, base):
     rounded = not slim and body.profile == "rounded spokes"
     signature = ("disc", rim, center, rounded, slim)
     if signature not in body.plaques:
-        child = body.m.child(f"spoked-disc-{len(body.plaques) + 1}")
+        child = body._child(f"spoked-disc-{len(body.plaques) + 1}")
         q = grid(child)[3]
         if slim:
             foot = _slim_cross(q, rim, center)

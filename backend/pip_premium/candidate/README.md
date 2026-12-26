@@ -57,6 +57,33 @@ loose finishing pieces individually. Every resulting installation is checked
 again, including after repeat detection. An earlier named assembly stays fixed.
 The procedure changes only the installation order and grouping.
 
+### Reusable units
+
+A designer can work above a single stocked plate in the unit's own coordinates.
+The first layer on that plate starts at h=1. Child units can contain more units.
+Define one instance for each different design, including left and right designs
+that need different wedge parts. Every installation uses a proper rotation.
+
+```python
+def design(f):
+    f.box(0, 0, 0, 10, 2, 2, 72)
+    body = f.unit("housing", 4, 2, 0)
+    body.box(0, 0, 1, 4, 2, 3, 1)
+    lens = body.unit("lens", 2, 2, 72)
+    lens.part(15068, 0, 0, 1, 4)
+    for x in (0, 2):
+        body.mount(lens, x, 0, 4)
+    f.mount(body, 0, 0, 2)
+    f.mount(body, 6, 0, 2, 180)
+```
+
+For a horizontal mount, use the minimum X and Z of the rotated foot and
+the support height. For an upright panel, pass `wall` with the anchor color
+and use the same wall coordinates as `f.plaque`. The wall needs room for
+spaced stud bricks. A child belongs to the parent that defined it. Each
+installation consumes its own copy of the entire subtree. Check available
+quantities after expansion, and validate the intact assembly order and guide.
+
 ### Fitting a continuous surface
 
 The isolated builder can specify the desired profile without choosing each slope.
@@ -102,6 +129,13 @@ the nearest glazed surface. Its close-ups help distinguish a hidden interior fro
 empty one. The estimates cannot identify an object or establish quality. If the
 design shifts away from its initial coordinates, rely on the full views.
 
+When at least one square stud of a view shows transparent plastic over the
+background, the editor and reviewer also get a separate material key for
+up to two views. It distinguishes a clear panel, a panel backed by opaque
+parts, an opaque surface and background. The original views stay unchanged.
+A background pixel can be an intentional opening, and the key alone cannot
+show that the edges of a window meet its frame.
+
 For a six-stud wide enclosure, `f.skylight(x,z,h,color,glass=40,closed=True)` uses
 two opposing curved panes and a tiled roof in a 6 by 12 footprint. Support both ends.
 An open version has two narrow rails. Compare an open variant only when consistent
@@ -138,6 +172,11 @@ A one-row plaque spans 4, 6 or 8 columns on two spaced side studs. The optional 
 ### Small wheel arches
 
 Use the guard color with the curved option on a small axle to seat two parallel bowed slopes on each shallow arch. The curved option takes precedence over the flat cap. The contour pass leaves the adjoining chassis deck intact near the crown. If the bearing course fails its first bond, the next packing can span the axle with an existing continuous plate instead of cutting it into separate colors. Each proposal still needs to pass the full support test.
+
+For a flat cap on 98282, the four center studs can carry explicit one-plate
+markings. The remaining spaces go to the stock-aware tiler. The builder keeps
+the original 2×2 cover if no marking fits entirely on it. Duplicate markings
+and overhanging conflicts still fail validation.
 
 ### Upright curves
 

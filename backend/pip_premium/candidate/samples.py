@@ -16,6 +16,7 @@ from .strength import require_braces
 SEAT_TERMS = "chair seat seating bucket cockpit passenger furnish furniture benches cabin"
 CONTROL_TERMS = "steering controls pilot cockpit helm dashboard driver"
 LINK_TERMS = "segment segmented curl curled jointed articulated appendage flexible"
+UNIT_TERMS = "repeat repeated pair matching identical variation motif ornament pod housing module twin paired"
 ROD_TERMS = "rod mast needle aerial antenna post wire lever spindle piston shaft vertical railings"
 RAIL_TERMS = "rail handrail railing ladder rung handle grab pipe piping tube bar"
 COLUMN_TERMS = "pillar leg piston column fluted pedestal flanged hydraulic strut"
@@ -81,6 +82,35 @@ def axle_scales(studio, stock, scales):
         + ". For compact road vehicles consider width around three tire diameters. "
         "Adapt to the real subject and prioritize explicit sizes. Plan wheel openings and cabin together."
     )
+
+
+def unit_tool(stock):
+    """Offer only single-plate foundations. The final ledger checks all copies."""
+    sizes = {(2, 1): "3023b", (2, 2): "3022", (3, 2): "3021", (4, 2): "3020", (6, 2): "3795", (4, 4): "3031"}
+    available = [size for size, pid in sizes.items() if stock.get(pid)]
+    if not available:
+        return ""
+    colors = _colors(stock, " ".join(sizes[size] for size in available))
+    if not colors:
+        # Restricted lots can have no shared color. Prefer a single
+        # reliable example to implying every size has the same palette.
+        available = available[:1]
+        colors = _colors(stock, sizes[available[0]])
+    tip = (
+        "For repeated details define u=f.unit('name',w,d,base) once on its own w×d plate at h0. "
+        "Use the same tools on u, building upward from h1. f.mount(u,x,z,h,a=0) places an intact copy "
+        "on a studded deck at h, x,z minimum corner after yaw. Leave its volume clear. "
+        "Nest with v=u.unit(...), u.mount(v,...). Reuse the same object. "
+        f"Plate sizes (may swap) {available} colors {colors[:20]}."
+    )
+    if stock.get("87087"):
+        tip += (
+            " f.mount(u,x,z,h,a,wall=c) stands it on an outside wall. Local +Z goes UP, +H outward. "
+            "x,z,h starts a wall strip w wide along +X (a=0/180) or +Z (90/270), "
+            "height max(3,2.5*d) plates. Both ends get 87087 anchors, w>=2."
+            f" Anchor c {sorted(stock['87087'])[:16]}."
+        )
+    return tip
 
 
 def _bar_tools(terms, stock):
@@ -202,6 +232,11 @@ SAMPLES = (
         "f.relief(0,0,1,0,[1,15],[(0,0.5),(3,3),(6,0.5)],1)",
         "f.box(0,0,0,6,2,7,1)",
         42,
+    ),
+    Sample(
+        UNIT_TERMS,
+        "f.mount(u,0,0,1)\n    f.mount(u,3,0,1,180)",
+        "f.box(0,0,0,5,2,1,72)\n    u=f.unit('pod',2,2,0)\n    u.part(15068,0,0,1,1)",
     ),
     Sample(ROD_TERMS, "f.rod(1,0,6,0,3,179,0,drop=5.5)", "f.box(0,0,0,3,2,7,1)"),
     Sample(RAIL_TERMS, "f.rail(0,0,2,0,4,179,0)", "f.box(0,0,0,4,2,3,1)"),

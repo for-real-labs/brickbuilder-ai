@@ -1518,6 +1518,32 @@ def test_two_pairs_of_low_mudguards_clear_all_tyres_and_replay(real_studio, widt
     assert poses(expand(sections(guide))) == poses(expand(sections(source)))
 
 
+@pytest.mark.parametrize("early", [True, False])
+def test_explicit_inlays_replace_only_the_automatic_cover(real_studio, early):
+    marks = """    f.part(98138,5,2,8,71)
+    f.part('2412b',1,10,8,0,90)
+"""
+    code = f"""def design(f):
+    f.box(2,0,1,4,14,4,1)
+{marks if early else ''}
+    for z in (3,11): f.axle(0,z,8,guard=1,flush=True)
+    for j in (0,5,8,13): f.box(0,j,2,8,1,5,1)
+{'' if early else marks}"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="guards", brief="inlay", checks=["arches"], box=(0, 0, 8, 14, 0, 10))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "98282.dat" for p in task.parts) == 4
+    assert sum(p.name == "3068b.dat" and p.color == 1 for p in task.parts) == 2
+    for name, color in (("98138.dat", 71), ("2412b.dat", 0)):
+        assert sum(p.name == name and p.color == color for p in task.parts) == 1
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(sections(source)))
+    with pytest.raises(ValueError, match="Duplicate .*98138"):
+        build.proposals(real_studio, [], layout, code + "    f.part(98138,5,2,8,4)\n")
+
+
 def test_large_tyres_cannot_claim_small_guard_fit():
     from pip_premium.candidate.solid import Solid
 
@@ -2082,7 +2108,7 @@ def test_concept_preference_reserves_required_reviews_and_is_not_approval(tmp_pa
     session.event = lambda **data: history.append(data)
     ref = SimpleNamespace(content=[text("subject")], vision="profile", focus=lambda module: [])
     choices = [SimpleNamespace(parts=[], option=i) for i in range(2)]
-    monkeypatch.setattr(review, "sheet", lambda *a: None)
+    monkeypatch.setattr(review, "sheet", lambda *a, **kw: None)
     monkeypatch.setattr(review, "encode_image", lambda *_: {"type": "image"})
     vote = SimpleNamespace(
         type="tool_use",
@@ -4676,7 +4702,7 @@ def test_comparison_checks_original_final_review_issue_and_measured_projection(t
         for top in (-136, -112)
     ]
     studio = SimpleNamespace(lib=SimpleNamespace(mesh=lambda _: (np.array([[-10, 0, -10], [10, 8, 10]]),)))
-    monkeypatch.setattr(review, "sheet", lambda *a: None)
+    monkeypatch.setattr(review, "sheet", lambda *a, **kw: None)
     monkeypatch.setattr(review, "encode_image", lambda *_: {"type": "image"})
 
     def ballot(meter, query, *args):
@@ -4778,3 +4804,89 @@ def test_clipped_bar_cannot_overlap_a_wall(real_studio):
     groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
     with pytest.raises(ValueError, match="plastic conflicts"):
         assembly.check_task(real_studio, [], groups, "rod")
+
+
+def test_named_sculpture_repeats_nested_children_upright_and_flat(real_studio):
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,12,1,0)
+    f.box(0,0,1,12,12,12,72)
+    f.box(1,1,1,10,10,12,None)
+    f.box(0,0,13,12,12,2,72)
+    body=f.unit("housing",4,2,0)
+    body.box(0,0,1,4,2,3,1)
+    lens=body.unit("lens",2,2,72)
+    lens.part(15068,0,0,1,4)
+    for x in (0,2):
+        body.mount(lens,x,0,4)
+    for x,z,a in ((4,0,0),(0,4,90),(4,11,180),(11,4,270)):
+        f.mount(body,x,z,5,a,wall=72)
+    for x,z,a in ((4,0,0),(0,4,90),(4,10,180),(10,4,270)):
+        f.mount(body,x,z,15,a)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    assert set(groups) == {"main.ldr", "housing.ldr", "lens.ldr"}
+    assert sum(p.name == "housing.ldr" for p in groups["main.ldr"]) == 8
+    assert sum(p.name == "lens.ldr" for p in groups["housing.ldr"]) == 2
+    task = assembly.check_task(real_studio, [], groups, "stack")
+    src, guide = assembly.final(real_studio, [task])
+    assert sum(p.name == "15068.dat" for p in task.parts) == 16
+    assert guide.count("0 !BRICKBUILDER COPY ") == 24
+    assert "0 !BRICKBUILDER COPY 8 8" in guide and "0 !BRICKBUILDER COPY 16 16" in guide
+    assert "0 !BRICKBUILDER ORIENTATION" in guide
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    ("x", "error"), [(0, "Duplicate"), (7, "disconnected|attach|joint|connect")]
+)
+def test_unit_rechecks_every_placement(real_studio, x, error):
+    from pip_premium.candidate import sculpt
+
+    code = f"""def design(f):
+    f.box(0,0,0,5,2,2,72)
+    cap=f.unit("cap",2,2,0)
+    cap.box(0,0,1,2,2,1,4)
+    f.mount(cap,0,0,2)
+    f.mount(cap,{x},0,2)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match=error):
+        assembly.check_task(real_studio, [], groups, "caps")
+
+
+def test_parameterized_units_swap_handed_parts_and_keep_two_wall_anchor_rows(real_studio):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,12,2,0)
+    f.box(0,0,2,12,12,14,72)
+    f.box(1,1,2,10,10,14,None)
+    def panel(hand, color):
+        p=f.unit('panel',2,4,0)
+        p.part(43722 if hand==1 else 43723,0,0,1,color)
+        p.part('3069b',0,3,1,15)
+        return p
+    left=panel(-1,1)
+    right=panel(1,4)
+    for x,z,a in [(4,0,0),(0,4,90),(4,11,180),(11,4,270)]:
+        f.mount(left,x,z,3,a,wall=72)
+        f.mount(right,x+2*(a%180==0),z+2*(a%180!=0),3,a,wall=72)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    assert set(groups) == {"main.ldr", "panel.ldr", "panel-2.ldr"}
+    task = assembly.check_task(real_studio, [], groups, "blades")
+    src, guide = assembly.final(real_studio, [task])
+    links = contacts(task.parts, real_studio.profiles)
+    anchors = {i for i, p in enumerate(task.parts) if p.name == "87087.dat"}
+    feet = {
+        j for k in anchors for j in links[k] if task.parts[j].name == "3020.dat" and task.parts[j].color == 0
+    }
+    assert len(anchors) == 32 and len(feet) == 8
+    assert all(len(set(links[i]) & anchors) == 4 for i in feet)
+    for pid, color in (("43722.dat", 4), ("43723.dat", 1)):
+        assert sum(p.name == pid and p.color == color for p in task.parts) == 4
+    assert guide.count("0 !BRICKBUILDER COPY 4 4") == 2
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")

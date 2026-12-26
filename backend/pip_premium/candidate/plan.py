@@ -112,7 +112,8 @@ Reject scales with impossible headroom, undersized wheels or insufficient depth 
 Vary both visible outlines with cutaways, recesses, interlocking curves, taper and overlap.
 State exact transitions and mounting positions for the key specialist pieces with clearance and support.
 For complex shapes, start with the most relevant illustrated construction methods. Reserve their
-actual clearance before sizing the core. Give repeat centers and coordinates for two or three distinctive
+actual clearance before sizing the core. For a repeated engineered detail, consider f.unit with
+f.mount when available. Name the foundation size and contact heights. Give repeat centers and coordinates for two or three distinctive
 features. Keep the armature small enough for the relief to determine the outer silhouette.
 Use only the construction tools and IDs listed as usable. Study examples for technique, never copy geometry.
 Design opening shapes, focused interior detail and a continuous finish wrapping around the back.
