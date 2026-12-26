@@ -9,10 +9,10 @@ def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
     if (
         a not in (0, 90, 180, 270)
         or width not in (4, 6, 8)
-        or rows not in (2, 4, 6, 8)
+        or rows not in (1, 2, 4, 6, 8)
         or (rows > 4 and width != 4)
     ):
-        raise ValueError("Use a quarter turn. Width 4 supports 2,4,6,8 rows. Widths 6 and 8 support 2 or 4.")
+        raise ValueError("Use a quarter turn. Width 4 supports 1,2,4,6,8 rows. Widths 6 and 8 support 1,2,4.")
     if glazing is None and not 1 <= len(details) <= 64:
         raise ValueError("Add one to 64 details to the side plate.")
     # Looking straight at the plate, local X goes right and local Z up.
@@ -65,6 +65,22 @@ def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
         foot=foot,
         brace=(right, foot, other, last),
     )
+
+
+def inlaid_band(body, x, z, h, a, colors, base, grille):
+    """Keep paired circular ends on a plate spanning two side studs."""
+    width = len(colors)
+    if width not in (4, 6, 8) or type(grille) is not int:
+        raise ValueError("Use a 4, 6 or 8 stud band with a grille color.")
+    # Bands advance in model coordinates. Plates read from the viewer's
+    # left, so turn the artwork as well for the two opposing faces.
+    dx, _, dz = apply(ry(a), (1, 0, 0))
+    if dx + dz < 0:
+        colors = colors[::-1]
+    end = 1 if width == 4 else 2
+    details = [(98138, i, 0, color) for i, color in enumerate(colors) if i < end or i >= width - end]
+    details.extend(("2412b", i, 0, grille) for i in range(end, width - end, 2))
+    plaque(body, x, z, h, a, width, 1, base, details)
 
 
 def shell(body, x, z, h, a, width, rows, color, center, base, finish):

@@ -150,7 +150,7 @@ def context(ref, refs, layout):
         lines.append(optics)
     layouts = {}
     for width in (4, 6, 8):
-        for rows in (2, 4):
+        for rows in (1, 2, 4):
             plate = str(grid.P[width, rows])
             bases = set(available.get("87087", ())) & set(available.get(plate, ()))
             if bases:
@@ -159,8 +159,8 @@ def context(ref, refs, layout):
         lines.append(
             "f.plaque(x,z,h,a,width,rows,base,details) is an intact side-mounted panel. "
             "Use for layered side armor, wraparound trim, inlaid logos or lights. On a FLAT wall "
-            "give it width columns along +X (or +Z for a=90/270) and 5 or 10 plates height "
-            "for 2 or 4 rows. Reserves side studs at both ends. Identical panels repeat. "
+            "give it width columns along +X (or +Z for a=90/270) and 3, 5 or 10 plates height "
+            "for 1, 2 or 4 rows. Reserves side studs at both ends. Identical panels repeat. "
             "details=[(pid,i,j,color[,yaw[,layer]]),...] local STUD indices from lower left "
             "as seen face-on. Layer 0 against plate, 1 for a detail on a plate. "
             "Leave projecting details clear. Sizes and matching base colors " + str(layouts)
@@ -392,6 +392,13 @@ def context(ref, refs, layout):
             "f.band(x,z,h,a,colors,base=0) inlays a row of smooth 1x1 tiles snapped sideways "
             "on 1x1x3 side studs at the outer wall. One color per tile, extending along +X "
             "for front/back, +Z for sides. Use for scales, markings, brightwork, stripes, lights."
+        )
+    if any(key.endswith("x1") for key in layouts) and available.get("2412b") and available.get("98138"):
+        lines.append(
+            "f.band(x,z,h,a,colors,base=0,grille=COLOR) inlaid detail panel on two studs. "
+            "Use for paired lamps, vents or ornaments. 4/6/8 columns, use the matching 1-row "
+            "panel base colors above. One round tile at each end (two on 6/8). "
+            "Grille replaces center colors. Allow 1 stud in front."
         )
     if rails and all(
         available.get(pid) for pid in ("87087", "87081", "4032a", "3069b", "98138", "2431", "6636", "4162")
@@ -668,6 +675,7 @@ _REPAIR_METHODS = {
     "cylinder cylindrical barrel boiler tube": ("barrel", "drum"),
     "disc dial face eye lamp headlight lens": ("optic", "medallion"),
     "contour silhouette curve transition rounded flowing": ("loft", "shell"),
+    "lamp light headlight taillight brake indicator": ("band",),
     "grille vent louver marking stripe trim": ("plaque", "band"),
     "rotor propeller turbine": ("propeller",),
 }
@@ -690,7 +698,7 @@ def repair_context(content, code, issue):
     if visual:
         names.update(_repair_methods(issue) or ("drum", "shell", "porthole", "optic"))
         names.update(("trim", "band"))
-    if "shell" in names:
+    if names.intersection(("shell", "band")):
         names.add("plaque")
     if "visor" in names or "canopy" in names:
         names.add("roof")
@@ -906,6 +914,14 @@ def finish_variants(code, issue):
         and (low := _variant(code, "low_arch", True))
     ):
         yield "arch", low
+    if (
+        "f.band(" in code
+        and re.search(
+            r"\b(?:tail[- ]?|head[- ]?|brake[- ]?)?(?:lights?|lamps?)\b|\bgrilles?\b", issue.lower()
+        )
+        and (panel := _variant(code, "inset_bands", True))
+    ):
+        yield "inlay", panel
     if "f.oval(" in code and "ring" in _repair_methods(issue) and (turned := rounded(code)):
         yield "rim", turned
 

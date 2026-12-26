@@ -15,6 +15,10 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Single-row panels
+
+A one-row plaque spans 4, 6 or 8 columns on two spaced side studs. The optional grille color on a band adds paired round end details to this plate. The base must be available for both the plate and the anchors. Colored ends follow the original row order at every quarter turn. In response to a light or grille critique the host can compare a center grille on long single-color bands. It leaves existing multicolor markings alone.
+
 ### Small wheel arches
 
 Use the guard color with the curved option on a small axle to seat two parallel bowed slopes on each shallow arch. The curved option takes precedence over the flat cap. The contour pass leaves the adjoining chassis deck intact near the crown. If the bearing course fails its first bond, the next packing can span the axle with an existing continuous plate instead of cutting it into separate colors. Each proposal still needs to pass the full support test.

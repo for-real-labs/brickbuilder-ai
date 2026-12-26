@@ -9,7 +9,7 @@ if __package__:
     from .forms import loft
     from .laminate import laminate
     from .linkage import jointed
-    from .panels import plaque, shell
+    from .panels import inlaid_band, plaque, shell
     from .rings import ring
     from .shapes import on_axle
 else:
@@ -25,6 +25,7 @@ class Solid:
         self.profile = None
         self.flush_glazing = False
         self.low_arch = False
+        self.inset_bands = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -458,11 +459,16 @@ class Solid:
             self.vane(u + 2 * (a == 270), v + 2 * (a == 180), bottom + 1, a, size, hand, color, accent, base)
             self.part(24309, u, v, bottom + 6, accent, a)
 
-    def band(self, x, z, h, a, colors, base=0):
+    def band(self, x, z, h, a, colors, base=0, grille=None):
         """Flush sideways mosaic arranged along the exposed side of a wall."""
         if not 1 <= len(colors) <= 64:
             raise ValueError("Use a short row of tile colors.")
-        self.features.append(("band", (x, z, h, a, colors, base)))
+        if self.inset_bands and len(colors) in (6, 8) and len(set(colors)) == 1 and grille is None:
+            grille = base
+        if grille is not None:
+            self.features.append(("inlay", (x, z, h, a, colors, base, grille)))
+        else:
+            self.features.append(("band", (x, z, h, a, colors, base)))
 
     def porthole(self, x, z, h, a, diameter=6, glass=47, base=0):
         self.features.append(
@@ -938,6 +944,8 @@ class Solid:
                 self._sweep(*params)
             elif kind == "vane":
                 self._vane(*params)
+            elif kind == "inlay":
+                inlaid_band(self, *params)
             elif kind == "band":
                 self._band(*params)
             elif kind == "jointed":

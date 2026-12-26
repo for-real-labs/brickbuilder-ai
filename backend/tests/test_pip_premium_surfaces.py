@@ -359,3 +359,50 @@ def test_retry_keeps_a_full_bearing_deck_and_rebuilds_a_missing_one(monkeypatch,
         body.box(-1, 2, 1, 1, 1, 1, None)
     body._axle(-3, 3, 6, 0, 71, False, None, False, False)
     assert {body.cells[i, j, 1] for i in [-1, 0] for j in [2, 3]} == {expected}
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+@pytest.mark.parametrize("width,ends", [(4, 1), (6, 2), (8, 2)])
+def test_inlaid_band_preserves_end_colors_and_alignment(monkeypatch, yaw, width, ends):
+    from pip_premium.candidate import panels
+
+    captured = []
+    monkeypatch.setattr(panels, "plaque", lambda *args: captured.append(args))
+    colors = list(range(width))
+    panels.inlaid_band(None, -3, 7, 4, yaw, colors, 0, 71)
+    ((*args, details),) = captured
+    assert args == [None, -3, 7, 4, yaw, width, 1, 0]
+    assert colors == list(range(width))
+    faces = colors[::-1] if yaw in (90, 180) else colors
+    assert [color for pid, _, _, color in details if pid == 98138] == faces[:ends] + faces[-ends:]
+    assert [d for d in details if d[0] == "2412b"] == [
+        ("2412b", i, 0, 71) for i in range(ends, width - ends, 2)
+    ]
+
+
+def test_inlay_alternative_targets_uniform_strips_and_preserves_hand_drawn_marks(blank):
+    from pip_premium.candidate import panels
+
+    code = "def design(f):\n    f.band(0,0,0,0,[4]*8)"
+    assert not list(sculpt.finish_variants(code, "smooth the roof"))
+    [(kind, program)] = sculpt.finish_variants(code, "Separate the rear lights")
+    assert kind == "inlay" and "f.inset_bands = True" in program
+    assert not list(sculpt.finish_variants(program, "refine the grille"))
+    blank.inset_bands = True
+    for colors in ([4, 15] * 3, [4, 4], [4] * 6):
+        blank.band(0, 0, 0, 0, colors, base=1)
+    blank.band(0, 0, 0, 0, [4] * 6, base=1, grille=71)
+    assert [m for m, _ in blank.features] == ["band", "band", "inlay", "inlay"]
+    assert [params[-1] for _, params in blank.features[-2:]] == [1, 71]
+    with pytest.raises(ValueError, match="grille color"):
+        panels.inlaid_band(blank, 0, 0, 0, 0, [4] * 5, 0, 71)
+
+
+def test_repair_band_retains_the_measured_plate_palette():
+    from pip_premium.focus_plan import text
+
+    labels = (
+        "Measured construction tools\nf.plaque() matching base colors 4x1 [15]\nf.band() grille\nf.unused()"
+    )
+    compact = sculpt.repair_context([text(labels)], "f.band(0,0,0,0,[1]*4)", "Missing plate")
+    assert compact[-1]["text"].splitlines() == ["f.plaque() matching base colors 4x1 [15]", "f.band() grille"]

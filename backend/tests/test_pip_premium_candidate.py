@@ -3239,3 +3239,35 @@ def test_curved_rings_use_technique_and_available_floor_wall_and_rim(real_studio
     assert "f.ring(" in sculpt.context(ref, refs, layout)[0][-1]["text"]
     ref.vision = "Layered rectangular case"
     assert "f.ring(" not in sculpt.context(ref, refs, layout)[0][-1]["text"]
+
+
+@pytest.mark.parametrize("width", [4, 6, 8])
+def test_one_row_inlays_have_two_seats_each_and_one_reusable_guide(real_studio, width):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,{width + 2},{width + 2},9,1)
+    for x,z,a in ((1,0,0),(1,{width + 1},180),(0,1,90),({width + 1},1,270)):
+        f.band(x,z,3,a,[4]*{width},base=1,grille=0)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert set(task.groups) == {"main.ldr", "panel-1.ldr"}
+    assert sum(p.name == "87087.dat" for p in task.parts) == 8
+    assert sum(p.name == "2412b.dat" for p in task.parts) == (8 if width == 8 else 4)
+    assert sum(p.name == "98138.dat" and p.color == 4 for p in task.parts) == (8 if width == 4 else 16)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    assert guide.count("COPY 4 4") >= 1
+
+
+def test_one_row_inlay_rejects_unseated_and_overlapping_parts(real_studio):
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,6,6,9,1)
+    f.plaque(0,0,3,0,6,1,1,[(98138,0,0,4),(98138,0,0,4)])
+"""
+    with pytest.raises(ValueError, match="duplicate|conflicts|Duplicate"):
+        build.proposals(real_studio, [], layout, code)
+    with pytest.raises(ValueError, match="disconnected"):
+        build.proposals(real_studio, [], layout, code.replace("(98138,0,0,4)]", "(98138,2,0,4,0,3)]"))
