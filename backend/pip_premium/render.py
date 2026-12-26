@@ -39,7 +39,7 @@ def rasterize(faces, paint, rgb, depth, owner, number):
                         rgb[y, x, j] = min(255, paint[i, j] * shade + gloss)
 
 
-def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
+def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False):
     if not parts:
         raise ValueError("No known parts to render")
     a, b = map(math.radians, (yaw, pitch))
@@ -60,7 +60,15 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
     palette = {code: value[1] for code, value in lib.colors.items()}
     palette[16] = (172, 175, 184)
     count = 0
-    for i, piece in enumerate(parts):
+    # For feature reviews show contours and interiors behind the nearest
+    # transparent shell, without blending every triangle of a hollow part.
+    clear = {code for code, value in lib.colors.items() if glazing and value[0].startswith("Trans_")}
+    order = sorted(enumerate(parts), key=lambda pair: pair[1].color in clear) if clear else enumerate(parts)
+    behind = None
+    for i, piece in order:
+        if piece.color in clear and behind is None:
+            behind = rgb.copy()
+
         faces, paint = lib.mesh(piece.name)
         count += len(faces)
         if count > 16000000:
@@ -75,6 +83,10 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False):
             labels, index = np.unique(np.where(paint == 16, piece.color, paint), return_inverse=True)
             colors = np.array([palette.get(code, palette[16]) for code in labels], np.uint8)[index]
         rasterize(screen, colors, rgb, depth, owner, i)
+    if behind is not None:
+        # Keep the visibility buffer. Opaque objects in front remain opaque.
+        mask = np.array([p.color in clear for p in parts] + [False])[owner]
+        rgb[mask] = 0.5 * rgb[mask] + 0.5 * behind[mask]
     edge = (owner != np.roll(owner, 1, 0)) | (owner != np.roll(owner, 1, 1))
     rgb[edge & (owner >= 0)] = rgb[edge & (owner >= 0)] * 0.65
     if showcase:

@@ -17,7 +17,28 @@ class Section:
     outward: tuple | None
 
 
-def _mount(profiles, parts, split):
+@dataclass(frozen=True)
+class MountedSections:
+    """One design instance realized as independently verified, separately installed units."""
+
+    sections: tuple[Section, ...]
+
+    @property
+    def parts(self):
+        return [piece for section in self.sections for piece in section.parts]
+
+    @property
+    def bounds(self):
+        bounds = np.array([section.bounds for section in self.sections])
+        return [float((min if i in (0, 1, 4) else max)(values)) for i, values in enumerate(bounds.T)]
+
+
+def physical(instances):
+    """Only connected sections may appear as individual builds in a model or guide."""
+    return [unit for item in instances for unit in (item.sections if isinstance(item, MountedSections) else [item])]
+
+
+def _mount(profiles, parts, split, outward=None):
     links = contacts(parts, profiles)
     fixed = set(range(split))
     moving = range(split, len(parts))
@@ -26,6 +47,8 @@ def _mount(profiles, parts, split):
         raise ValueError("Add a real connector across the section boundary.")
     bodies = DualResolutionBodies(parts, profiles)
     for axis in sorted(set.intersection(*joints)):
+        if outward is not None and np.dot(axis, outward) < 0.9999:
+            continue
         if all(bodies.blocker(i, axis, fixed) is None for i in moving):
             return axis
     raise ValueError(
@@ -47,9 +70,19 @@ def _verify(result, parts, label):
         raise ValueError(f"{label}: instruction geometry mismatch.")
 
 
-def check(studio, previous, parts):
+class LooseSection(ValueError):
+    """An isolated design has detached groups with measured connector offsets."""
+
+    def __init__(self, result):
+        super().__init__(f"Section alone: {result.report['error']}")
+        self.repairs = result.repairs
+
+
+def check(studio, previous, parts, *, outward=None, explain=False):
     """Only the caller can commit this proposal. A failed repeat leaves the prefix unchanged."""
     solo = inspect(studio.profiles, parts, studio.validate_parts, dual=True)
+    if explain and solo.repairs and len(solo.repairs["groups"]) > 1:
+        raise LooseSection(solo)
     _verify(solo, parts, "Section alone")
     fixed = [piece for unit in previous for piece in unit.parts]
     direction = None
@@ -57,7 +90,7 @@ def check(studio, previous, parts):
         combined = fixed + parts
         whole = inspect(studio.profiles, combined, studio.validate_parts, dual=True)
         _verify(whole, combined, "Combined model")
-        direction = _mount(studio.profiles, combined, len(fixed))
+        direction = _mount(studio.profiles, combined, len(fixed), outward)
     lo, hi = boxes(studio.lib, parts).transpose(1, 0, 2)
     x, y, z = lo.min(axis=0)
     right, bottom, back = hi.max(axis=0)
@@ -94,6 +127,7 @@ def model(units, lift=False):
     def ref(name):
         return f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}.ldr"
 
+    units = physical(units)
     names = [f"unit{i}" for i in range(len(units))]
     lines = ["0 FILE premium.ldr"]
     if lift:
@@ -111,7 +145,7 @@ def guide(studio, units):
     """Each child uses its verified solo steps. Mount it on its verified outward axis."""
     parts = []
     moves = []
-    for unit in units:
+    for unit in physical(units):
         first = len(parts)
         parts.extend(unit.parts)
         if first:

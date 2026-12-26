@@ -33,10 +33,16 @@ class SetShelf:
         self.on_event = on_event
         self.presented = {}
 
+    def read(self, key):
+        """Inspect a candidate privately. Only selected examples belong in the UI."""
+        if key not in self.paths:
+            raise KeyError(key)
+        with ZipFile(ARCHIVE) as archive:
+            return archive.read(key).decode()
+
     def load(self, key):
         entry = self.paths[key]
-        with ZipFile(ARCHIVE) as archive:
-            text = archive.read(key).decode()
+        text = self.read(key)
         file = entry["file"]
         number = re.match(r"\d+-\d+", file)
         links = self.links.get(number[0], {}) if number else {}

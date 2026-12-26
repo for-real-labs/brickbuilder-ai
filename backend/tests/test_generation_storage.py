@@ -292,7 +292,8 @@ def test_pip_storage_distinguishes_the_former_default_from_a_requested_limit(con
 
 
 @pytest.mark.parametrize("part,color,sku", [("4073", 46, "GDS-615-130"), ("3001", 999, None)])
-def test_pip_saves_every_piece_with_or_without_a_supplier_sku(monkeypatch, part, color, sku):
+@pytest.mark.parametrize("verify", [False, True])
+def test_pip_saves_every_piece_with_or_without_a_supplier_sku(monkeypatch, part, color, sku, verify):
     from unittest.mock import AsyncMock, Mock
     from src.utils.parts_catalog import parts_csv_inventory
 
@@ -302,7 +303,8 @@ def test_pip_saves_every_piece_with_or_without_a_supplier_sku(monkeypatch, part,
     monkeypatch.setattr("src.utils.generation_storage.execute_query", AsyncMock())
     placement = f"1 {color} 0 0 0 1 0 0 0 1 0 0 0 1 {part}.dat\n"
     model = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n" + placement * 2
-    url = asyncio.run(storage.store_parts_list_csv("build", model, raise_on_error=True, supplier_parts=True))
+    url = asyncio.run(storage.store_parts_list_csv("build", model, raise_on_error=True, supplier_parts=True,
+                                                   verify_inventory=verify))
     assert url == "saved.csv"
     csv = storage._upload_file_to_storage.await_args.kwargs["file_content"]
     assert parts_csv_inventory(csv) == {("3001", 4): 1, (part, color): 2}
@@ -310,3 +312,20 @@ def test_pip_saves_every_piece_with_or_without_a_supplier_sku(monkeypatch, part,
         assert sku in csv
     else:
         assert "ProductId" not in csv
+
+
+@pytest.mark.parametrize("sku", [True, False])
+def test_verified_export_blocks_same_count_color_swap_before_upload(monkeypatch, sku):
+    from unittest.mock import AsyncMock
+
+    storage = GenerationStorage.__new__(GenerationStorage)
+    storage._upload_file_to_storage = AsyncMock()
+    color = 4 if sku else 999
+    model = f"1 {color} 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
+    formatter = "brickwith_csv" if sku else "generate_parts_list_csv"
+    monkeypatch.setattr("src.utils.generation_storage." + formatter,
+                        lambda _: "LdrawId,LDrawColorId,Qty\n3001.dat,15,1\n")
+    with pytest.raises(ValueError, match="CSV differs"):
+        asyncio.run(storage.store_parts_list_csv("build", model, raise_on_error=True,
+                                                  supplier_parts=True, verify_inventory=True))
+    storage._upload_file_to_storage.assert_not_awaited()

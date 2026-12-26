@@ -92,11 +92,12 @@ S = {
 }
 
 
-def grid(m):
+def grid(m, *, panels=None):
     from kit import apply, ry
 
     with open("refs/stock.json") as stream:
         stock = json.load(stream)
+    planner = panels(m) if panels else None
 
     def emit(part, c, x, z, h, angle):
         m.add(part, c, 20 * x, -8 * h, 20 * z, ry(angle))
@@ -114,6 +115,12 @@ def grid(m):
             raise ValueError(
                 f"No stock to fill {w} x {d} at ({x},{z},{h}) in color {c}. Change shape or color."
             )
+        if planner is not None:
+            layout = planner.arrange(choices, int(w), int(d), c)
+            if layout:
+                for dx, dz, u, v, a, pid in layout:
+                    emit(pid, c, x + dx + u / 2, z + dz + v / 2, h + (3 if parts is B else 1), a)
+                return
         _, u, v, a, pid = max(choices)
         emit(pid, c, x + u / 2, z + v / 2, h + (3 if parts is B else 1), a)
         if w > u:
@@ -140,11 +147,26 @@ def grid(m):
             w, d = d, w
         emit(pid, c, x + w / 2 + round(dx, 5), z + d / 2 + round(dz, 5), h + r, a)
 
+    if planner is not None:
+
+        def planned_base(x, z, w, d, h, c, top):
+            layout = planner.base(P, stock, w, d, c, top)
+            if not layout:
+                return False
+            for index, color, dx, dz, u, v, angle, part in layout:
+                emit(part, color, x + dx + u / 2, z + dz + v / 2, h + index + 1, angle)
+            return True
+
+        p.planned_base = planned_base
+
     return p, b, t, q
 
 
 def bond(p, x, z, w, d, h, c=0, top=72):
     """Two layers of offset rectangular plates for a connected base of any size."""
+
+    if hasattr(p, "planned_base") and p.planned_base(x, z, w, d, h, c, top):
+        return
 
     def spans(n, step, first):
         start = 0

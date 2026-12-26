@@ -1682,3 +1682,28 @@ def test_premium_versions_rejected_for_edits_standard_and_unknown_version_names(
             dispatch.PipModelCallRequest(prompt="Boat", premium_version="pip-one-by-one-subassemblies", **fields)
     with pytest.raises(ValidationError, match="premium_version"):
         dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version="other")
+
+
+@pytest.mark.parametrize("flag,version,selected", [
+    ("0", "pip-one-by-one-subassemblies", False),
+    ("1", "pip-one-by-one-subassemblies", True),
+    ("1", None, False),
+])
+def test_feature_rollout_is_only_for_one_by_one_jobs(monkeypatch, flag, version, selected):
+    from pip_premium import generation, job_cost
+
+    storage, _ = web_storage(monkeypatch)
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version)
+    monkeypatch.setenv("PIP_ONE_BY_ONE_FEATURES", flag)
+    configured = Mock()
+    monkeypatch.setattr(job_cost.JobCost, "configured", configured)
+    build = Mock(return_value=("0 Pip Premium\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n", "script", b"image"))
+    monkeypatch.setattr(generation, "build", build)
+    error = asyncio.run(fable._build("build", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
+                                     None, None, "test", on_progress=AsyncMock()))
+    assert error is None and configured.called is selected
+    assert ("feature_cost" in build.call_args.kwargs) is selected
+    assert storage.store_parts_list_csv.await_args.kwargs.get("verify_inventory", False) is selected
+    if selected:
+        assert build.call_args.kwargs["feature_cost"] is configured.return_value
+        configured.return_value.finish.assert_called_once_with(True, uploading=True, interrupted=False)
