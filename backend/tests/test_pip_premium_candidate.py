@@ -946,6 +946,75 @@ def test_stepped_round_sections_replay(real_studio, angle):
     assert poses(expand(sections(source))) == poses(expand(sections(guide)))
 
 
+@pytest.mark.parametrize("angle,x,z", [(0, 3, 0), (90, 0, 3), (180, 3, 7), (270, 7, 3)])
+def test_drum_faces_replay_on_the_same_seats_and_preserve_visible_colors(real_studio, angle, x, z):
+    from pip_premium.candidate import replay, sculpt
+
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,16,0)
+    f.drum({x},{z},4,[(4,3,72)],a={angle},base=0)
+    f.drum({x},{z},12,[(2,1,4),(2,1,71)],a={angle},base=0)
+"""
+    alternative = dict(sculpt.profiles(code))["flanged cylinders"]
+    assert dict(sculpt.finish_variants(code, "Finish the studded hubs"))["drum faces"] == alternative
+    assert "drum faces" not in dict(sculpt.finish_variants(code, "Lower the roof"))
+
+    def checked(program):
+        return sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(program, 3)))
+
+    original = expand(checked(code))
+    task = assembly.check_task(real_studio, [], checked(alternative), "Round relief")
+    anchors = poses(p for p in original if p.name == "87087.dat")
+    assert sum(anchors.values()) == 4 and anchors == poses(p for p in task.parts if p.name == "87087.dat")
+    assert any(p.name == "87081.dat" for p in original)
+    assert not any(p.name == "87081.dat" for p in task.parts)
+    assert all(any(p.name == pid and p.color == 72 for p in task.parts) for pid in ("68325.dat", "98138.dat"))
+    assert any(p.name == "4032a.dat" and p.color == 4 for p in task.parts)
+    assert any(p.name == "14769.dat" and p.color == 71 for p in task.parts)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_drum_face_rejected_when_second_rim_exceeds_quantity(real_studio, monkeypatch):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,3,10,72)
+    for x in (2,7):
+        f.drum(x,0,3,[(4,3,0)],a=0)
+"""
+    original = real_studio.validate_parts
+
+    def restricted(parts):
+        original(parts)
+        if sum(p.name == "68325.dat" and p.color == 0 for p in parts) > 1:
+            raise ValueError("Only one rim left.")
+
+    def check(program):
+        groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(program, 3)))
+        return assembly.check_task(real_studio, [], groups, "Two discs")
+
+    monkeypatch.setattr(real_studio, "validate_parts", restricted)
+    with pytest.raises(ValueError, match="Only one rim"):
+        check(dict(sculpt.profiles(code))["flanged cylinders"])
+    assert sum(p.name == "87081.dat" for p in check(code).parts) == 2
+
+
+def test_drum_face_candidate_cannot_cover_a_needed_stud(real_studio):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.profile = 'flanged cylinders'
+    f.box(0,0,0,6,6,3,0)
+    f.drum(1,1,3,[(4,3,0)])
+    f.drum(2,2,6,[(2,1,4)])
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "Vertical mount")
+    assert any(p.name == "87081.dat" for p in task.parts)
+    assert not any(p.name in {"68325.dat", "14769.dat"} for p in task.parts)
+
+
 def test_overhang_braces_preserve_explicit_voids_and_connect_two_plates():
     from pip_premium.candidate.laminate import Courses
 

@@ -23,6 +23,22 @@ stock checks and connection tests as the design. A job caches these studies. The
 builder keeps the selected tools, their dependencies and original customer input.
 An empty response can retry with the requested scale and a narrower palette.
 
+At planning time each illustrated construction is measured with all of its
+supports. For each proposed size that contains the example, the study gives
+spare width and depth in whole studs and height in whole plates. A suggested
+X/Z exchange applies only to the proposed envelope. The original dimensional
+and inventory constraints still apply to the entire assembled model.
+
+- Coupled static wheel layouts use the 4.6-stud 85489a. The beam color must
+  be available at the required length and, for `drive=True`, on the piston
+  and second linkage as well. The full linkage extends slightly past 12
+  studs on the current meshes. Leave clearance for the projecting end caps.
+  This measures an assembled display pose. It does not verify a moving stroke.
+- The flanged cylinder alternative can compare a recessed hub on a side-facing
+  four-stud drum or a smooth cap on a two-stud round plate. Only the last
+  layer changes. Keep the original configuration when an extra projection
+  or closed stud would interfere. Upright drums retain their top connections.
+
 - `f.rod(x,z,h,a,length,color,base=0,drop=1)` clips a vertical bar one stud
   out from the wall. The 60897 plate can attach to a stud below or an exposed
   socket above. The bottom of the bar is at h minus the drop in plates. Use

@@ -1007,19 +1007,28 @@ class Solid:
         self._anchor(px + ux, pz + uz, h, a, base)
         return self.m.snap("4032a", base, first, stud=stud)
 
-    def _drum(self, x, z, h, layers, a, base):
+    def _drum(self, x, z, h, layers, a, base, *, finish=False):
         if not layers or len(layers) > 96:
             raise ValueError("Give a short sequence of cylindrical layers")
         width = max(w for w, _, _ in layers)
         if a is not None:
             support = self._disc_mount(x, z, h, a, base)
         advance = 0
-        for w, n, color in layers:
+        for index, (w, n, color) in enumerate(layers):
             if w not in (2, 4) or type(n) is not int or not 1 <= n <= 120 or (w == 4 and n % 3):
                 raise ValueError("Use diameter 2 or 4. 4-wide sections must be a multiple of 3 plates.")
             while n:
                 step = 3 if n >= 3 else 1
                 pid = 87081 if w == 4 else 3941 if step == 3 else "4032a"
+                if finish and a is not None and index == len(layers) - 1 and step == n:
+                    if w == 4:
+                        # The concave rim leaves a recessed central stud.
+                        # Use only the end course and retain its requested color.
+                        for offset, part in enumerate(("4032a", "68325", "18674", "98138"), 1):
+                            self._layer(support, part, color, 0, -8 * (advance + offset), 0)
+                        return support
+                    if step == 1:
+                        pid = "14769"
                 if a is None:
                     shift = (width - w) // 2
                     self._part(pid, x + shift, z + shift, h + advance, color, 0)
@@ -1289,7 +1298,7 @@ class Solid:
             elif kind == "ring":
                 ring(self, *params)
             elif kind == "drum":
-                self._drum(*params)
+                self._drum(*params, finish=self.profile == "flanged cylinders")
             elif kind == "spokes":
                 spokes(self, *params)
             elif kind == "optic":

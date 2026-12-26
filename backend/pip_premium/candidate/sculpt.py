@@ -1136,6 +1136,14 @@ def _close_channels(code):
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
     if (
+        "f.drum(" in code
+        and re.search(
+            r"\b(?:studs?|studded|wheels?|hubs?|discs?|rims?|lenses|lens|cylinders?)\b", issue.lower()
+        )
+        and (faces := _variant(code, "profile", "flanged cylinders"))
+    ):
+        yield "drum faces", faces
+    if (
         "f.oval(" in code
         and re.search(r"\b4\s*,\s*4\s*,\s*3\s*,", code)
         and re.search(r"\b(?:stepp\w*|blocky|segment\w*|taper\w*|ribbed|stack\w*|cylind\w*)\b", issue.lower())
