@@ -8,10 +8,10 @@ import numpy as np
 
 from .. import catalog, grid
 from ..focus_plan import text
-from . import corners, forms, laminate, linkage, panels, solid
+from . import corners, forms, laminate, linkage, panels, rings, solid
 
 SOURCE = "\n".join(
-    Path(mod.__file__).read_text() for mod in (corners, forms, laminate, linkage, panels, solid)
+    Path(mod.__file__).read_text() for mod in (corners, forms, laminate, linkage, panels, rings, solid)
 )
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
@@ -95,6 +95,24 @@ def _optics(stock):
     )
 
 
+def _rings(stock):
+    colors = {}
+    for size, (plate, wall, cap, _) in rings.RING_PARTS.items():
+        matching = set(stock.get(str(plate), ())).intersection(
+            stock.get(str(wall), ()), stock.get(str(cap), ())
+        )
+        if matching:
+            colors[size] = sorted(matching)
+    if not colors:
+        return ""
+    return (
+        "f.ring(x,z,h,width,color,courses=1) open upright cylinder, circular floor, curved walls "
+        "and smooth tiled rim. Total height 2+3*courses plates. Place centered on a 4x4 studded support. "
+        "Keep inserts on the floor at h+1 within the central width-4 square. Outer diameter to colors "
+        + str(colors)
+    )
+
+
 def context(ref, refs, layout):
     target = layout.modules[0]
     lines = [ref.vision, layout.rules, "Measured construction tools"]
@@ -110,6 +128,11 @@ def context(ref, refs, layout):
     available = refs.stock
     rails, rolling, glass = _specialties(ref, refs, layout)
     wheels = []
+    if re.search(
+        r"\b(bowls?|rims?|rings?|basins?|vessels?|hollow|tanks?|pots?|tubs?|wells?|silos?|towers?|cylinder\w*|chimney\w*|funnels?)\b",
+        _design_terms(ref, refs, layout),
+    ) and (ring_tool := _rings(available)):
+        lines.append(ring_tool)
     if all(available.get(p) for p in ("87081", "3941", "4032a")):
         lines.append(
             "f.drum(x,z,h,[(diameter,plates,color),...],a=None,base=0) stacks real circular "
@@ -416,6 +439,13 @@ def context(ref, refs, layout):
             "two columns each side over z-2..z+1. Start arches above this void. " + " | ".join(wheels)
         )
         if any("large=False" in option for option in wheels):
+            curved = sorted(set(available.get("98282", ())) & set(available.get("93273", ())))
+            if curved:
+                lines.append(
+                    "f.axle(...,guard=bodyColor,curved=True) low rounded mudguards over small tyres. "
+                    "Two parallel curves. Top h9. Takes columns x+1,x+2 and x+width-3,x+width-2 "
+                    "from z-2 to z+1. Meet them with h7-9 decks. Colors " + str(curved[:32])
+                )
             for ids, flush, shape in (
                 (("35789", "93273", "3024"), False, "rolled concentric curves, h10 peak, inner edge h9"),
                 (("98282", "3068b"), True, "shallow tiled crown, h9 peak"),
@@ -634,6 +664,7 @@ _REPAIR_METHODS = {
     "mudguard tyre arch wheel rim": ("axle",),
     "driver rod piston linkage valve": ("drivers", "rotors"),
     "gear clockwork transmission cog": ("gears",),
+    "bowl basin hollow vessel ring tank pot tub well silo chimney funnel": ("ring",),
     "cylinder cylindrical barrel boiler tube": ("barrel", "drum"),
     "disc dial face eye lamp headlight lens": ("optic", "medallion"),
     "contour silhouette curve transition rounded flowing": ("loft", "shell"),
@@ -862,6 +893,21 @@ def flush_glazing(code, issue):
     if ("f.visor(" in code or "f.roof(" in code) and "roof" in _repair_methods(issue):
         return _variant(code, "flush_glazing", True)
     return None
+
+
+def finish_variants(code, issue):
+    """Only propose measured finishes for the specific area under review."""
+    if glass := flush_glazing(code, issue):
+        yield "glazing", glass
+    if (
+        "f.axle(" in code
+        and re.search(r"\bguard\s*=", code)
+        and re.search(r"\b(arches|arch|fenders?|mudguards?|hood|bonnet)\b", issue.lower())
+        and (low := _variant(code, "low_arch", True))
+    ):
+        yield "arch", low
+    if "f.oval(" in code and "ring" in _repair_methods(issue) and (turned := rounded(code)):
+        yield "rim", turned
 
 
 def profiles(code):

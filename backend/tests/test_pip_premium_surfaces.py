@@ -238,3 +238,124 @@ def test_older_visual_variant_is_skipped_and_glazing_can_enter_only_once(monkeyp
     assert len(chosen) == 2 and chosen[0] is top and chosen[1] is flush
     history.remember(chosen)
     assert choose() == [top] and calls == [1]
+
+
+@pytest.mark.parametrize(
+    "constraint", ["none", "quantity", "cut", "paint", "covered", "flat", "occupied", "missing"]
+)
+def test_automatic_rings_respect_stock_clearance_and_design_intent(blank, constraint):
+    from pip_premium.candidate.rings import polish_rings
+
+    blank.cells.clear()
+    blank.oval(1, 2, 3, 8, 8, 5, 15)
+    blank.oval(2, 3, 4, 6, 6, 4, None)
+    blank.box(4, 5, 4, 2, 2, 7, 0)
+    stock = {str(pid): [15] for pid in [30565, 48092, 27507]}
+    limits = {(pid, 15): 4 for pid in stock}
+    if constraint == "quantity":
+        limits["48092", 15] = 3
+    elif constraint == "cut":
+        blank.box(4, 2, 6, 1, 1, 1, None)
+    elif constraint == "paint":
+        blank.box(4, 2, 6, 1, 1, 1, 71)
+    elif constraint == "covered":
+        blank.covered.add((4, 2, 7))
+    elif constraint == "flat":
+        blank.flat.add((4, 2))
+    elif constraint == "occupied":
+        blank.box(4, 2, 8, 1, 1, 1, 15)
+    elif constraint == "missing":
+        stock.pop("27507")
+    initial = (blank.cells.copy(), limits.copy())
+    polish_rings(blank, stock, limits)
+    if constraint != "none":
+        assert not blank.placed
+        assert (blank.cells, limits) == initial
+        return
+    assert len(blank.placed) == 12 and not any(limits.values())
+    assert len(blank.cells) == 28 and set(blank.cells.values()) == {0}
+    assert {p[3] for p in blank.placed} == {3, 4, 7}
+
+
+def test_repair_ring_requires_matched_stock_and_takes_only_bounded_dimensions(blank):
+    from pip_premium.candidate.rings import ring
+
+    stock = {"30565": [0, 15], "48092": [0, 72], "27507": [72]}
+    assert not sculpt._rings(stock)
+    stock["27507"].append(0)
+    assert "{8: [0]}" in sculpt._rings(stock)
+    assert "ring" in sculpt._repair_methods("Finish the lip of the hollow bowl")
+    for w, courses in ((5, 1), (6, 0), (8, 9), (4, 1.5), (6, True)):
+        with pytest.raises(ValueError, match="diameter"):
+            ring(blank, 0, 0, 0, w, 15, courses, None)
+    assert not blank.placed
+
+
+def test_rim_repair_is_specific_and_fits_within_existing_review(monkeypatch):
+    def task(color):
+        return SimpleNamespace(
+            code="def design(f):\n    f.oval(0,0,1,6,6,4,None)",
+            parts=[placement(f"1 {color} 0 0 0 1 0 0 0 1 0 0 0 1 3024.dat")],
+        )
+
+    top, new, other, rim = map(task, range(4))
+    history = build._ReviewHistory()
+    history.remember([top])
+    attempts = []
+
+    def propose(s, tasks, plan, code, **kwargs):
+        attempts.append(code)
+        assert "f.rounded = True" in code and kwargs["compare"] is top
+        return [rim]
+
+    monkeypatch.setattr(build, "proposals", propose)
+    session = SimpleNamespace(event=lambda **_: None)
+
+    def choose(rows, issue="Smooth the bowl"):
+        return history.alternatives(session, None, [], None, top, rows, set(), issue)
+
+    assert choose([new], "Remove the wheels") == [top, new]
+    assert choose([new, other]) == [top, new, other]
+    assert choose([new, new]) == [top, new, rim]
+    assert choose([new]) == [top, new]
+    assert len(attempts) == 1
+
+
+def test_arch_repair_requires_a_relevant_interface_and_no_duplicate_switch():
+    code = "def design(f):\n    f.axle(-4,6,8, guard = 1)"
+    assert not list(sculpt.finish_variants(code, "Refit the interior"))
+    assert not list(sculpt.finish_variants(code.replace(", guard = 1", ""), "slope the hood"))
+    [(name, alt)] = sculpt.finish_variants(code, "Close front fender gaps")
+    assert name == "arch" and "f.low_arch = True" in alt
+    assert not list(sculpt.finish_variants(alt, "Soften the wheel arches"))
+
+
+def test_low_arch_keeps_adjacent_deck_without_filling_cutouts(monkeypatch):
+    from pip_premium.candidate import solid
+
+    monkeypatch.setattr(solid, "wheel", lambda *args: None)
+    body = Solid(None)
+    body.place = lambda *args: None
+    body.box(3, 0, 0, 4, 4, 7, 1)
+    body.box(3, 1, 4, 1, 1, 3, None)
+    body.box(4, 2, 7, 1, 1, 4, 1)
+    cells = body.cells.copy()
+    body._axle(0, 2, 10, 0, 71, False, 1, False, True)
+    assert (3, 0) in body.flat and (6, 3) in body.flat
+    assert (3, 1) not in body.flat and (4, 2) not in body.flat
+    assert {k: v for k, v in cells.items() if k[2] >= 4} == {k: v for k, v in body.cells.items() if k[2] >= 4}
+
+
+@pytest.mark.parametrize(
+    "phase,partial,expected", [(3, False, 0), (5, False, 1), (4, False, 1), (5, True, 0)]
+)
+def test_retry_keeps_a_full_bearing_deck_and_rebuilds_a_missing_one(monkeypatch, phase, partial, expected):
+    from pip_premium.candidate import solid
+
+    monkeypatch.setattr(solid, "wheel", lambda *args: None)
+    body = Solid(None, phase)
+    body.box(-1, 0, 1, 2, 8, 1, 1)
+    if partial:
+        body.box(-1, 2, 1, 1, 1, 1, None)
+    body._axle(-3, 3, 6, 0, 71, False, None, False, False)
+    assert {body.cells[i, j, 1] for i in [-1, 0] for j in [2, 3]} == {expected}

@@ -15,6 +15,16 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Small wheel arches
+
+Use the guard color with the curved option on a small axle to seat two parallel bowed slopes on each shallow arch. The curved option takes precedence over the flat cap. The contour pass leaves the adjoining chassis deck intact near the crown. If the bearing course fails its first bond, the next packing can span the axle with an existing continuous plate instead of cutting it into separate colors. Each proposal still needs to pass the full support test.
+
+### Open cylinders
+
+In a whole-model program, use `f.ring(x, z, h, width, color, courses=1, rim=None)` for an upright open cylinder with a floor and tiled rim. The outside diameter is 4, 6 or 8 studs. A 4×4 support centered beneath the floor seats the four quadrants. One to eight courses give a total height of `3 * courses + 2` plates. Keep an insert in the central `width - 4` square starting at `h + 1`. The model still needs to pass the actual joint, collision, stock and assembly checks.
+
+The alternate contour can recognize a circular recess with a full floor, a one-stud wall and a level lip. Its rim needs the exact same color and height as the painted material. A marked surface, an occupied seat or a missing lot prevents this replacement. The reviewer can compare an eligible curved option in an existing review slot.
+
 ### What changes
 
 * The planner measures stock and considers several scales. It selects techniques independently from the local archive. The builder sees up to four small examples, up to two per feature, with measured geometry, joined parts, connectors, stock alternatives and credit. The studio caches study results within a job.

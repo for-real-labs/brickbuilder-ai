@@ -573,7 +573,7 @@ class _ReviewHistory:
 
     def __init__(self):
         self.seen = set()
-        self.compared_glass = False
+        self.compared = set()
 
     @staticmethod
     def key(task):
@@ -583,23 +583,30 @@ class _ReviewHistory:
         self.seen.update(map(self.key, choices))
 
     def alternatives(self, session, studio, tasks, plan, incumbent, choices, aliases, issue):
-        novel = [c for c in choices if self.key(c) not in self.seen]
-        if not self.compared_glass and (variant := sculpt.flush_glazing(incumbent.code, issue)):
-            self.compared_glass = True
+        offered = set(self.seen)
+        novel = []
+        for choice in choices:
+            if (key := self.key(choice)) not in offered:
+                novel.append(choice)
+                offered.add(key)
+        for name, variant in sculpt.finish_variants(incumbent.code, issue):
+            if len(novel) >= 2:
+                break
+            if name in self.compared:
+                continue
+            self.compared.add(name)
             try:
-                glass = proposals(
+                fit = proposals(
                     studio, tasks, plan, variant, aliases=aliases, organize=False, compare=incumbent
                 )
             except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
-                session.event(glazing_skipped=_problem(exc)[:180])
+                session.event(**{name + "_skipped": _problem(exc)[:180]})
             else:
-                if (
-                    glass
-                    and self.key(glass[0]) not in self.seen
-                    and all(self.key(g) != self.key(glass[0]) for g in novel)
-                ):
-                    novel.append(glass[0])
-                    session.event(glazing_comparison=True)
+                if fit and (key := self.key(fit[0])) not in offered:
+                    novel.append(fit[0])
+                    offered.add(key)
+                    session.event(**{name + "_comparison": True})
+            break
         return [incumbent, *novel[:2]]
 
 

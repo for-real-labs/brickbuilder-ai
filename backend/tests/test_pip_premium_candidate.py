@@ -1485,12 +1485,23 @@ def test_unstructured_visual_commentary_requests_a_new_decision():
     assert _vote(reply, 2) == (1, False, block.text)
 
 
-@pytest.mark.parametrize(("width", "flush"), [(6, True), (8, False), (8, True), (10, False)])
-def test_two_pairs_of_low_mudguards_clear_all_tyres_and_replay(real_studio, width, flush):
+@pytest.mark.parametrize(
+    ("width", "flush", "curved"),
+    [
+        (6, True, False),
+        (8, False, False),
+        (8, True, False),
+        (10, False, False),
+        (6, False, True),
+        (8, True, True),
+        (10, False, True),
+    ],
+)
+def test_two_pairs_of_low_mudguards_clear_all_tyres_and_replay(real_studio, width, flush, curved):
     code = f"""def design(f):
     f.box(2,0,1,{width - 4},14,4,1)
     for z in (3,11):
-        f.axle(0,z,{width},guard=1,flush={flush})
+        f.axle(0,z,{width},guard=1,flush={flush},curved={curved})
     for j in (0,5,8,13): f.box(0,j,2,{width},1,5,1)
 """
     layout = plan.Plan(
@@ -1501,8 +1512,8 @@ def test_two_pairs_of_low_mudguards_clear_all_tyres_and_replay(real_studio, widt
     )
     task = build.proposals(real_studio, [], layout, code)[0]
     names = [p.name for p in task.parts]
-    assert names.count("18977.dat") == names.count("98282.dat" if flush else "35789.dat") == 4
-    assert names.count("93273.dat") == (0 if flush else 8)
+    assert names.count("18977.dat") == names.count("98282.dat" if flush or curved else "35789.dat") == 4
+    assert names.count("93273.dat") == (0 if flush and not curved else 8)
     source, guide = assembly.final(real_studio, [task])
     assert poses(expand(sections(guide))) == poses(expand(sections(source)))
 
@@ -3182,3 +3193,49 @@ def test_alternate_glazing_lip_tiles_and_rear_slope_have_equal_height(real_studi
         assert np.isclose(min(levels), -72)
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    "width,floor,wall,cap", [(4, 79491, 85080, 27925), (6, 30357, 5152, 79393), (8, 30565, 48092, 27507)]
+)
+def test_curved_rings_replay_on_a_common_centered_mount(real_studio, width, floor, wall, cap):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    d = width // 2 - 2
+    code = f"""def design(f):
+    f.drum({d},{d},0,[(4,3,0)])
+    f.ring(0,0,3,{width},15,courses=2,rim=0)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    for part, n, color in ((floor, 4, 15), (wall, 8, 15), (cap, 4, 0)):
+        assert [p.color for p in task.parts if p.name == f"{part}.dat"] == [color] * n
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_round_walls_are_solid_at_the_rim_and_open_at_the_center(real_studio):
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.drum(2,2,0,[(4,3,0)])
+    f.ring(0,0,3,8,15)
+    f.drum(3,3,4,[(2,3,0)])
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert any(p.name == "3941.dat" for p in task.parts)
+    with pytest.raises(ValueError, match="conflict|collision"):
+        build.proposals(real_studio, [], layout, code.replace("3,3,4", "3,0,4"))
+    with pytest.raises(ValueError, match="disconnected"):
+        build.proposals(real_studio, [], layout, code.replace("0,0,3,8", "0,0,6,8"))
+
+
+def test_curved_rings_use_technique_and_available_floor_wall_and_rim(real_studio):
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    refs = Studies(real_studio, [])
+    layout = SimpleNamespace(modules=[SimpleNamespace(studies=[])], rules="Use an accent")
+    ref = SimpleNamespace(vision="A hollow circular vessel", content=[text("Wind up clock")])
+    assert "f.ring(" in sculpt.context(ref, refs, layout)[0][-1]["text"]
+    ref.vision = "Layered rectangular case"
+    assert "f.ring(" not in sculpt.context(ref, refs, layout)[0][-1]["text"]

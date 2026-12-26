@@ -4,6 +4,7 @@ import json
 
 if __package__:
     from .laminate import inventory
+    from .rings import polish_rings
 
 
 def _courses(bands, radius, palette):
@@ -88,6 +89,7 @@ def shape_surfaces(body):
     with open("refs/stock.json") as stream:
         palette = json.load(stream)
     limits = inventory(body.m)
+    polish_rings(body, palette, limits)
     tops = {}
     for i, j, h in body.cells:
         tops[i, j] = max(h, tops.get((i, j), h))
