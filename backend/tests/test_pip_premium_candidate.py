@@ -1857,6 +1857,40 @@ def test_review_selects_detail_and_keeps_background_out_of_the_score():
     assert closeup(Image.new("RGB", (100, 200)), 128).size == (100, 128)
 
 
+@pytest.mark.parametrize(("name", "y"), [("3700.dat", 10), ("85489a.dat", -20)])
+@pytest.mark.parametrize("side", [-1, 1])
+def test_half_pin_withdraws_only_stud_out_and_through_a_clear_mouth(real_studio, name, y, side):
+    from dataclasses import replace
+
+    import numpy as np
+    from pip_premium.assembly import inspect
+    from pip_premium.assembly.fit import DualResolutionBodies, contacts
+    from pip_premium.assembly.wheels import crank_pin_fit
+    from pip_premium.geometry import Piece
+
+    part = Piece(name, 0, np.zeros(3), np.eye(3))
+    seat = np.array([0.0, y, side * 10])
+    outward = np.array([0.0, 0, side])
+    pin = Piece("4274.dat", 0, seat, np.reshape(kit.ry(-90 * side), (3, 3)))
+    fit = crank_pin_fit(part, pin, 1)
+    assert np.allclose(fit.outward, outward) and not fit.reversible and not fit.interference_fit
+    assert not WheelFits(real_studio.lib).match(part, pin)
+    assert real_studio.profiles.wheels.match(pin, part).outward.tolist() == (-outward).tolist()
+    assert not crank_pin_fit(replace(part, name="85489b.dat"), pin, 1)
+    for change in (outward, -outward, np.array([0.3, 0, 0])):
+        assert not crank_pin_fit(part, replace(pin, xyz=seat + change), 1)
+    for angle in (90 * side, 0, -89 * side):
+        assert not crank_pin_fit(part, replace(pin, rotation=np.reshape(kit.ry(angle), (3, 3))), 1)
+    cap = Piece("98138.dat", 71, seat + 8 * outward, np.reshape(kit.rx(-90 * side), (3, 3)))
+    parts = [part, pin, cap]
+    assert set(contacts(parts, real_studio.profiles)[1]) == {0, 2}
+    bodies = DualResolutionBodies(parts, real_studio.profiles)
+    assert not list(bodies.collisions())
+    assert bodies.blocker(1, outward, {0}) is None
+    assert bodies.blocker(1, outward, {0, 2}) == 2
+    assert inspect(real_studio.profiles, parts, dual=True).instructions
+
+
 def test_asymmetric_long_pin_seats_respect_the_stop_and_bore_axis():
     import numpy as np
     from pip_premium.assembly.wheels import crank_pin_fit

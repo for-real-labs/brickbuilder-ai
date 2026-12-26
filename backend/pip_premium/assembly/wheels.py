@@ -132,7 +132,7 @@ def pin_fit(receiver, pin, sign):
 BEAM_SPANS = {"32524.dat": 60, "32525.dat": 100, "41239.dat": 120, "32278.dat": 140}
 
 
-CRANK_PINS = {"3673.dat", "32556.dat"}
+CRANK_PINS = {"3673.dat", "32556.dat", "4274.dat"}
 
 
 def crank_pin_fit(receiver, pin, sign):
@@ -145,7 +145,7 @@ def crank_pin_fit(receiver, pin, sign):
     elif receiver.name == "3700.dat":
         axis = 2
         center = np.array([0., 10., 0.])
-    elif receiver.name in BEAM_SPANS:
+    elif receiver.name in BEAM_SPANS and pin.name != "4274.dat":
         axis = 1
         z = 20 * round(offset[2] / 20)
         if abs(z) > BEAM_SPANS[receiver.name]:
@@ -168,7 +168,12 @@ def crank_pin_fit(receiver, pin, sign):
     direction = np.sign(offset[axis])
     outward = receiver.rotation[:, axis] * direction
     center[axis] = direction * 10
-    if abs(outward @ pin.rotation[:, 0]) < .999999 or np.linalg.norm(center - offset) > .01:
+    # 4274 has the same compressible connect.dat shaft as one end of
+    # 3673, but only at local -X. Its +X stud must face out of the bore.
+    alignment = outward @ pin.rotation[:, 0]
+    if pin.name == "4274.dat" and alignment < .999999:
+        return None
+    if abs(alignment) < .999999 or np.linalg.norm(center - offset) > .01:
         return None
     return Fit(sign * outward, False, False, "pin")
 
