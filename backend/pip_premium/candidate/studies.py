@@ -6,13 +6,25 @@ from functools import lru_cache
 
 import numpy as np
 
-from .. import recipes, research
+from .. import catalog, recipes, research
 from ..assembly.fit import contacts, key
+from ..focus_plan import text
 from ..geometry import boxes, expand, sections
 from ..render import render
 from ..tools import encode_image
 from .shapes import SHAPES
 from .stock import suggestions
+
+DETAILS = {
+    "surfaces": "curved slopes glass windscreen body panel arch shell cladding smooth roof",
+    "contour": "tapered wedge raised lower edge joints hinge wing outline taper fin",
+    "finish": "inside mechanical detail gear wheel coupling engine lever controls interior mount",
+    "pattern": "round tile grille badge headlight eye face markings decoration accents trim",
+}
+
+
+def _terms(phrase):
+    return research._words(phrase) | catalog.concepts(phrase)
 
 
 def open_ports(studio, parts):
@@ -97,6 +109,7 @@ class Studies:
         second = measured[first["joins"][0]]
         connection = [r["part"] for r in (first, second)]
         note = {
+            "feature": feature["feature"],
             "technique": description,
             "connectedParts": connection,
             "deltaXYZ": (np.array(second["xyz"]) - first["xyz"]).round(2).tolist(),
@@ -126,6 +139,33 @@ class Studies:
             yield note, image
             if len(seen) >= 2:
                 break
+
+    def details(self, stage, used):
+        """Choose one previously unstudied feature for this specialist's two reference crops."""
+        target = _terms(DETAILS[stage])
+
+        def rank(index):
+            feature = self.features[index]
+            return (
+                2 * len(target & _terms(feature["feature"])) + len(target & _terms(feature["parts"])),
+                -index,
+            )
+
+        options = [i for i in range(len(self.features)) if i not in used and rank(i)[0]]
+        for index in sorted(options, key=rank, reverse=True)[:2]:
+            used.add(index)
+            cards = []
+            for note, image in self.examples(index):
+                cards.extend((text(json.dumps(note, separators=(",", ":"))), image))
+            if cards:
+                title = self.features[index]["feature"]
+                return [
+                    text(
+                        f"Technique study for {title}. Reference examples only. Adapt the construction idea, never copy the design."
+                    ),
+                    *cards,
+                ]
+        return []
 
     def scale_options(self, envelopes):
         """Test plausible X/Z/H envelopes against actual stocked part bounds."""

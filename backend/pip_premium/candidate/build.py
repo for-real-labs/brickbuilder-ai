@@ -131,7 +131,17 @@ def context(studio, ref, refs, plan, index, tasks):
 
 
 def script(
-    session, content, guidance, remaining, code="", error="", *, image=None, commission=None, variants=None
+    session,
+    content,
+    guidance,
+    remaining,
+    code="",
+    error="",
+    *,
+    image=None,
+    commission=None,
+    variants=None,
+    studies=(),
 ):
     repair = bool(error) and not commission
     whole = getattr(session, "sculpt", False)
@@ -151,6 +161,7 @@ def script(
             content = sculpt.edit_context(content)
         content = [
             *content,
+            *studies,
             *([image] if image else []),
             text(f"Numbered program\n{sculpt.numbered(code)}\n{commission or error[-1200:]}"),
         ]
@@ -459,7 +470,7 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases):
     return base, ""
 
 
-def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases):
+def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs):
     """A separate design pass with its own view of the built structure."""
     winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases)
     pool = [base] if winner is base else [base, winner]
@@ -472,6 +483,7 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases)
         ("finish", sculpt.FINISH),
         ("pattern", sculpt.PATTERN),
     ]
+    shown = set()
     for stage, brief in passes:
         session.stage = stage
         target = pool[-1]
@@ -486,6 +498,7 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases)
                 image=review.proof(studio, target),
                 commission=brief,
                 variants=variants,
+                studies=refs.details(stage, shown) if refs else (),
             )
             extra = _checked_options(session, studio, tasks, plan, code, variants, aliases)
             if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):
@@ -535,7 +548,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             if finish:
                 finish = False
                 choices.extend(
-                    _finish(session, studio, ref, content, guidance, tasks, plan, choices[0], aliases)
+                    _finish(session, studio, ref, content, guidance, tasks, plan, choices[0], aliases, refs)
                 )
                 choices = choices[:3]
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)

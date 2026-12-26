@@ -2525,3 +2525,31 @@ def test_local_contours_compare_only_checked_different_results(tmp_path, monkeyp
     monkeypatch.setattr(review, "select", compare)
     monkeypatch.setattr(build, "send", lambda *args: pytest.fail("Paid for an unnecessary second designer"))
     assert build._explore(meter, None, None, [], "", layout, base, set()) == (variant, "close gap")
+
+
+def test_specialists_compare_two_new_examples_of_their_own_technique(monkeypatch):
+    from pip_premium.candidate.studies import Studies
+
+    subject = SimpleNamespace(shelf=None, ws=SimpleNamespace(read=lambda _: "{}"))
+    features = [
+        {"feature": "side windows", "parts": "windscreen pane"},
+        {"feature": "front lamp", "parts": "round headlight and grille"},
+        {"feature": "shoulder linkage", "parts": "gear axle coupling lever"},
+    ]
+    refs = Studies(subject, features)
+
+    def pairs(index):
+        for i in range(2):
+            yield {"source": f"archive-{index}-{i}"}, {"type": "image", "source": str(i)}
+
+    monkeypatch.setattr(refs, "examples", pairs)
+    shown = set()
+    for stage, index in [("surfaces", 0), ("pattern", 1), ("finish", 2)]:
+        blocks = refs.details(stage, shown)
+        assert features[index]["feature"] in blocks[0]["text"]
+        assert [json.loads(blocks[i]["text"])["source"] for i in (1, 3)] == [
+            f"archive-{index}-0",
+            f"archive-{index}-1",
+        ]
+        assert all(blocks[i]["type"] == "image" for i in (2, 4))
+    assert refs.details("finish", shown) == []
