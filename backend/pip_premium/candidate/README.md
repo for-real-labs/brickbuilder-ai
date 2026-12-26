@@ -40,6 +40,11 @@ and inventory constraints still apply to the entire assembled model.
   on insertion only at a measured seat. Both static collision grids, other
   obstacles and the assembly sequence still apply.
   This measures an assembled display pose. It does not verify a moving stroke.
+- Paired 62361 arches can be compared with a recessed six-stud tile. A 3023b
+  spacer seats on the 2458 bearing. The smooth tile spans the spacer and
+  both end supports at height eight above the floor. Raising the tile one
+  plate conflicts with the arch lip. Explicit cuts and contrasting colors
+  in the lining footprint prevent the substitution.
 - The flanged cylinder alternative can compare a recessed hub on a side-facing
   four-stud drum or a smooth cap on a two-stud round plate. Only the last
   layer changes. Keep the original configuration when an extra projection

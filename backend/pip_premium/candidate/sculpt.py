@@ -1175,7 +1175,14 @@ def surface_finish(code):
     if "f.visor(" in code and re.search(r"\bpanorama\s*=\s*True\b", code):
         return _variant(code, "flush_glazing", True) or rounded(code)
     rounded_code = rounded(code)
-    return _close_channels(rounded_code or code) or rounded_code
+    option = _close_channels(rounded_code or code) or rounded_code
+    return _line_arch(option or code) or option
+
+
+def _line_arch(code):
+    if "f.axle(" in code and re.search(r"\bfairing\s*=", code):
+        return _variant(code, "lined_arch", True)
+    return None
 
 
 def _close_channels(code):
@@ -1186,6 +1193,10 @@ def _close_channels(code):
 
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
+    if re.search(r"\b(?:gaps?|holes?|openings?|slots?|channels?)\b", issue.lower()) and (
+        lining := _line_arch(code)
+    ):
+        yield "lining", lining
     if (
         "f.drivers(" in code
         and re.search(r"\b(?:rods?|linkages?|pistons?|cranks?|crossheads?|cylinders?)\b", issue.lower())

@@ -47,6 +47,7 @@ class Solid:
         self.inset_bands = False
         self.slim_spokes = False
         self.slim_rods = False
+        self.lined_arch = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -912,12 +913,28 @@ class Solid:
         self.place(93273, outside, z - 2, seat + 3, color)
         self.place(93273, col, z - 2, seat + 2, color)
 
+    def _line_arch(self, col, z, floor, color):
+        """Cover the bearing with a recessed tile below the half-stud lip."""
+        # The 2458 top is six plates above the floor. One spacer brings
+        # its two studs level with both end supports. A studded cap in
+        # this location would project into the inside edge of the 62361.
+        course = [(col, j, floor + 7) for j in range(z - 3, z + 3)]
+        center = [(col, j, floor + 6) for j in (z - 1, z)]
+        if any(p in self.protected or self.cells.get(p, color) != color for p in course + center):
+            return
+        self._vacate(col, z - 3, floor + 7, 1, 6, 1)
+        self._vacate(col, z - 1, floor + 6, 1, 2, 1)
+        self.place("3023b", col, z - 1, floor + 6, color, 90)
+        self.place(6636, col, z - 3, floor + 7, color, 90)
+
     def _wide_arch(self, col, z, floor, side, color, flush):
         # Projecting the inner arch mesh onto the wheel plane gives a minimum
         # radius of 40.97 LDU at h8 vs 38 for 92402. At h7 it drops to 32.98.
         x = col - 2 if side < 0 else col + 1
         for j in (z - 3, z + 2):
             self.box(min(x, col), j, floor + 2, 3, 1, 6, color)
+        if self.lined_arch:
+            self._line_arch(col, z, floor, color)
         self._vacate(x, z - 3, floor + 8, 2, 6, 3 if flush else 5)
         # The inside lip projects another half stud into the body.
         self._vacate(col, z - 3, floor + 8, 1, 6, 3)

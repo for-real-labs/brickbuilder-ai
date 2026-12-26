@@ -4926,6 +4926,51 @@ def test_four_wide_arch_installations_clear_large_tyres_and_replay(real_studio, 
     assert "alternate arches" in preference["arch"]
 
 
+@pytest.mark.parametrize(("width", "flush"), [(6, False), (8, True), (10, False), (12, True)])
+def test_arch_lining_clears_both_lips_and_ties_end_supports_to_the_bearing(real_studio, width, flush):
+    from dataclasses import replace
+
+    from pip_premium.assembly.fit import DualResolutionBodies, contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = f"""def design(f):
+    f.box(1,-1,3,{width - 4},8,4,1)
+    f.axle(-1,3,{width},floor=1,large=True,fairing=1,flush={flush})
+"""
+    assert "lined_arch" in sculpt.surface_finish(code)
+    option = dict(sculpt.finish_variants(code, "Gaps around both arches"))["lining"]
+    assert "lining" not in dict(sculpt.finish_variants(option, "Close the gaps"))
+    assert "lining" not in dict(sculpt.finish_variants(code, "Smoother curves"))
+    layout, _ = _wall_assembly("unused")
+    task = build.proposals(real_studio, [], layout, option)[0]
+    sites = {}
+    parts = task.parts
+    graph = contacts(parts, real_studio.profiles, sites)
+    tiles = [i for i, part in enumerate(parts) if part.name == "6636.dat" and part.xyz[1] == -72]
+    assert len(tiles) == 2
+    for i in tiles:
+        supports = {p for j in graph[i] for p in sites[tuple(sorted((i, j)))]}
+        assert {p[2] for p in supports} >= {10, 50, 70, 110}
+        bridge = next(j for j in graph[i] if parts[j].name == "3023b.dat" and parts[j].xyz[2] == 60)
+        assert "2458.dat" in {parts[k].name for k in graph[bridge]}
+    raised = [replace(parts[i], xyz=parts[i].xyz - [0, 8, 0]) for i in tiles]
+    arches = [p for p in parts if p.name == "62361.dat"]
+    assert len(list(DualResolutionBodies(raised + arches, real_studio.profiles).collisions())) == 2
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_arch_lining_skips_cuts_and_different_color_seats():
+    from pip_premium.candidate.solid import Solid
+
+    for color in (None, 4):
+        body = Solid(None)
+        body.box(2, 3, 7, 1, 1, 1, color)
+        prior = body.cells.copy(), body.protected.copy()
+        body._line_arch(2, 3, 0, 1)
+        assert (body.cells, body.protected) == prior
+
+
 def test_arch_profiles_require_common_stock_and_the_correct_axle():
     from pip_premium.candidate import samples
     from pip_premium.candidate.solid import Solid
