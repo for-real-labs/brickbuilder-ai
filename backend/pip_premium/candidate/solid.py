@@ -125,7 +125,7 @@ class Solid:
         for dz in (0, 3):
             self.part(24309 if width == 2 else 50950, x, z + dz, h + 3, color, 180 if dz else 0)
 
-    def barrel(self, x, z, h, width, length, color, bands=(), pads=(), axis="z", cap=None):
+    def barrel(self, x, z, h, width, length, color, bands=(), pads=(), axis="z", cap=None, rail=None):
         """Round horizontal shell on a two-stud keel. Rings sit across the grain.
 
         Each pair of longitudinal stations has two opposed inverted slopes.
@@ -188,6 +188,20 @@ class Solid:
                     for k in (j, j + 1):
                         slope(54200, i, k, crown, c, a)
 
+        if rail is None and self.profile == "side rails" and length >= 8:
+            rail = next((shade for shade in wraps.values() if shade != color), None)
+        if rail is not None:
+            if length < 8:
+                raise ValueError("Side rails need an even shell length of at least eight studs.")
+            rise = h + waist + 4
+            # Sit just below the curved shoulder. Keep two studs free
+            # at each end for the cap and adjacent fittings.
+            for side in (0, 1):
+                edge = side * (width - 1)
+                if axis == "z":
+                    self.rail(x + edge, z + 2, rise, 90 + 180 * side, length - 4, rail, color)
+                else:
+                    self.rail(x + 2, z + edge, rise, 180 * side, length - 4, rail, color)
         if cap is not None:
             face, accent = cap
             u, v = (x + mid - 1, z) if axis == "z" else (x, z + mid - 1)

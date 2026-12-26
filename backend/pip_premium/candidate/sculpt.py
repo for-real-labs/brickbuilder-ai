@@ -349,6 +349,12 @@ def context(ref, refs, layout, *, scales=None):
             "2x2 seats at full top h+14 or h+18 for stacks or attachments. Offsets EVEN and "
             "zero-based from front (left for x). End face accepts trim at h+5 for width 6 or "
             "h+8 for width 8. Use slim contrasting bands. Colors " + str(sorted(shells)[:26])
+            + (
+                " Optional rail=barColor for length >=8. Reserve a stud on both "
+                "sides below shoulder. Keep one end clear for insertion."
+                if available.get("61252") and (available.get("87994") or available.get("30374"))
+                else ""
+            )
         )
     discs = ("87087", "4032a", "44375b", "3961", "18674", "3960", "4740", "98138")
     common = set.intersection(*(set(available.get(pid, ())) for pid in discs))
@@ -1130,6 +1136,12 @@ def finish_variants(code, issue):
     ):
         yield "ribs", ribs
     if (
+        "f.barrel(" in code
+        and "rail" in _repair_methods(issue)
+        and (pipes := _variant(code, "profile", "side rails"))
+    ):
+        yield "side rails", pipes
+    if (
         "f.piston(" in code
         and "piston" in _repair_methods(issue)
         and (bearing := _variant(code, "piston_cap", 2))
@@ -1187,6 +1199,7 @@ def profiles(code, *, open_glazing=False):
         ("skin", "closer contour"),
         ("relief", "closer contour"),
         ("piston", "side caps"),
+        ("barrel", "side rails"),
         ("links", "tapered links"),
         ("spokes", "slim spokes"),
         ("spokes", "rounded spokes"),
@@ -1210,6 +1223,8 @@ def profiles(code, *, open_glazing=False):
             or helper == "axle"
             and not re.search(r"\b(?:guard|fairing)\s*=", code)
         ):
+            continue
+        if helper == "barrel" and ("bands" not in code or "f.rail(" in code):
             continue
         if helper == "spokes" and "f.slim_spokes" in code:
             continue

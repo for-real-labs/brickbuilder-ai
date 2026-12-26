@@ -1,15 +1,59 @@
 """Static joint poses in the confined designer. The host proves axial access."""
 
+import json
+
 if __package__:
     from ..kit import apply, mul, rx, ry, rz
+    from .laminate import inventory
+
+
+def rail_lengths(length, color, base, stock, limits):
+    """Find the fewest stocked bars that exactly fill a straight run."""
+    if type(length) is not int or not 3 <= length <= 96:
+        raise ValueError("Use a whole rail span of 3 to 96 studs, except 5.")
+
+    def available(pid, tone):
+        if tone not in stock.get(pid, ()):
+            return 0
+        return length if limits is None else limits.get((pid, tone), 0)
+
+    clips = available("61252", base)
+    for fours in range(min(length // 4, available("30374", color)), -1, -1):
+        threes, remainder = divmod(length - 4 * fours, 3)
+        if remainder or threes > available("87994", color) or 2 * (threes + fours) > clips:
+            continue
+        ends = threes // 2
+        return [3] * ends + [4] * fours + [3] * (threes - ends)
+    raise ValueError(f"No stocked 3L and 4L bars with two clips per bar span {length} studs.")
+
+
+def _rail_run(body, x, z, h, a, length, color, base):
+    with open("refs/stock.json") as stream:
+        stock = json.load(stream)
+    # Split in grid order even on the opposite face. Each grip belongs
+    # to a single physical shaft. Never count abutting bar ends as a join.
+    for size in rail_lengths(length, color, base, stock, inventory(body.m)):
+        for offset in (0, size - 1):
+            site = (x, z + offset, h) if a % 180 else (x + offset, z, h)
+            if site in body.protected:
+                raise ValueError(f"Rail clip would occupy an explicit cut at {site}.")
+        clip_bar(body, x, z, h, a, size, color, base, None)
+        if a % 180:
+            z += size
+        else:
+            x += size
 
 
 def clip_bar(body, x, z, h, a, length, color, base, drop):
     """Center a bar in the measured grip. Leave its axial path for the host to check."""
     if any(type(v) is not int for v in (x, z, h, a, length, color, base)):
         raise ValueError("Give a grid seat, a quarter turn, whole bar length and two colors.")
-    if a not in (0, 90, 180, 270) or length not in (3, 4):
-        raise ValueError("Use a quarter turn and a straight 3L or 4L bar.")
+    if a not in (0, 90, 180, 270):
+        raise ValueError("Use a quarter turn for the clips.")
+    if drop is None and length > 4:
+        return _rail_run(body, x, z, h, a, length, color, base)
+    if length not in (3, 4):
+        raise ValueError("Use a straight 3L or 4L bar.")
     frame = ry(a)
     pid = 87994 if length == 3 else 30374
     horizontal = drop is None

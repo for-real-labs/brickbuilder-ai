@@ -129,8 +129,9 @@ def _bar_tools(terms, stock):
     if terms.intersection(RAIL_TERMS.split()) and stock.get("61252"):
         yield (
             "f.rail(x,z,h,a,length,color,base=0) horizontal 0.4-stud thin bar, one stud outward at "
-            "h+0.75, connects two 1x1 plate clips at h on first and last stud. From x,z along +X "
-            "(+Z for yaw 90 or 270). Keep an end clear for sliding the shaft. Static decoration only. "
+            "h+0.75. Exact lengths 3,4 or 6..96 made from stocked bars. Two clips per bar replace "
+            "its first and last plate at h. Runs along +X (+Z for 90/270). Keep one end clear for "
+            "axial insertion. Static. "
             f"Length to colors {rods}, clip base {_colors(stock, '61252')[:20]}."
         )
 

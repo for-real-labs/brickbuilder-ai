@@ -27,9 +27,16 @@ An empty response can retry with the requested scale and a narrower palette.
   out from the wall. The 60897 plate can attach to a stud below or an exposed
   socket above. The bottom of the bar is at h minus the drop in plates. Use
   half-plate increments from 0.5 through 6 for 3L or through 8.5 for 4L.
-  `f.rail(x,z,h,a,length,color,base=0)` uses two 61252 plates to hold a
-  horizontal bar one stud out from the surface. Both need a clear axial
-  path for insertion. Use them as static details only.
+  `f.rail(x,z,h,a,length,color,base=0)` uses two 61252 clips per horizontal
+  bar. For straight runs of 3, 4 or 6 through 96 studs it selects the fewest
+  stocked 3L and 4L bars spanning that length. Adjacent ends provide no
+  structural support. Each shaft needs its own clear axial insertion path.
+  Use both helpers for static details only.
+- `f.barrel(...,rail=accent)` fits rails one stud outside both shoulders
+  on a horizontal cylinder at least eight studs long. Reserve two studs at
+  either end of each run for the end fittings. With contrasting bands, the
+  visual comparison can also try side rails in the first accent color.
+  A blocked installation or missing lot still rejects that option.
 - `f.seat` builds a two-stud-wide chair with a sideways curved back on two studs.
   `f.control` builds a static steering wheel on a round jumper. Reserve their full
   heights of eight or ten plates for a seat and seven plates for the control.

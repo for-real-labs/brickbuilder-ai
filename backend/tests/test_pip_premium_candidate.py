@@ -4888,6 +4888,98 @@ def test_clipped_bar_guide_rejects_unsupported_grips_and_respects_inventory():
     assert "rail" in sculpt._repair_methods("ladder rungs")
 
 
+def test_rail_lengths_require_two_clips_each_and_choose_an_exact_available_partition():
+    from pip_premium.candidate.linkage import rail_lengths
+
+    stock = {"30374": [179], "87994": [179], "61252": [0]}
+    limits = {("30374", 179): 2, ("87994", 179): 4, ("61252", 0): 8}
+    assert rail_lengths(12, 179, 0, stock, None) == [4, 4, 4]
+    assert rail_lengths(12, 179, 0, stock, limits) == [3, 3, 3, 3]
+    assert rail_lengths(10, 179, 0, stock, limits) == [3, 4, 3]
+    assert ("30374", 179) in limits and limits["87994", 179] == 4
+    for bad in (2, 5, 8.0, 97):
+        with pytest.raises(ValueError):
+            rail_lengths(bad, 179, 0, stock, None)
+    with pytest.raises(ValueError, match="two clips"):
+        rail_lengths(10, 179, 4, stock, None)
+    with pytest.raises(ValueError, match="two clips"):
+        rail_lengths(10, 71, 0, stock, None)
+    limits["61252", 0] -= 1
+    with pytest.raises(ValueError, match="two clips"):
+        rail_lengths(12, 179, 0, stock, limits)
+
+
+@pytest.mark.parametrize("axis,width,length", [("x", 8, 14), ("z", 6, 12)])
+def test_long_rails_replay_each_physical_bar_between_its_own_clips(real_studio, axis, width, length):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    w, d = (length, width) if axis == "x" else (width, length)
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},3,71)
+    f.barrel(0,0,3,{width},{length},0,bands=[(4,297)],axis='{axis}')
+"""
+    alternative = dict(sculpt.profiles(code))["side rails"]
+    assert dict(sculpt.finish_variants(code, "Add fine piping"))["side rails"] == alternative
+    assert "side rails" not in dict(sculpt.profiles(code.replace("bands=[(4,297)],", "")))
+
+    def assemble(program):
+        return sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(program, 3)))
+
+    assert not any(p.name == "61252.dat" for p in expand(assemble(code)))
+    groups = assemble(alternative)
+    explicit = assemble(code.replace("bands=", "rail=297,bands="))
+    assert poses(expand(groups)) == poses(expand(explicit))
+    task = assembly.check_task(real_studio, [], groups, "Tank")
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    rods = [i for i, p in enumerate(parts) if p.name in {"30374.dat", "87994.dat"}]
+    assert len(rods) == (6 if length == 14 else 4)
+    clips = {i for i, p in enumerate(parts) if p.name == "61252.dat"}
+    for i in rods:
+        assert parts[i].color == 297 and len(links[i]) == 2
+        assert set(links[i]) <= clips
+        clips.difference_update(links[i])
+    assert not clips
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) > 0
+
+
+def test_long_rail_rejects_an_obstructed_route_or_a_missing_clip_seat(real_studio):
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,2,4,1)
+    f.rail(0,0,2,0,12,179,0)
+"""
+    blocked = code + "    f.box(6,-1,0,1,1,4,1)\n"
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(blocked, 3)))
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        assembly.check_task(real_studio, [], groups, "Obstructed")
+    missing = code + "    f.box(4,0,2,1,1,1,None)\n"
+    with pytest.raises(ValueError, match="explicit cut"):
+        systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(missing, 3))
+
+
+def test_interior_bar_cannot_be_slid_in_after_both_neighbors(real_studio):
+    from pip_premium.assembly import modules
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,2,4,1)
+    f.rail(0,0,2,0,12,179,0)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "Continuous rail")
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) > 0
+    bars = sorted((p for p in task.parts if p.name == "30374.dat"), key=lambda p: p.xyz[0])
+    assert len(bars) == 3
+    prefix = [p for p in task.parts if p is not bars[1]]
+    with pytest.raises(ValueError, match="cannot slide"):
+        modules._mount(real_studio.profiles, [*prefix, bars[1]], len(prefix))
+
+
 def test_clipped_bar_cannot_overlap_a_wall(real_studio):
     from pip_premium.candidate import sculpt
 
