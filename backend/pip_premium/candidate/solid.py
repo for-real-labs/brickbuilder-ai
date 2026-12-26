@@ -324,6 +324,39 @@ class Solid:
             raise ValueError("Use a signed run of 3 with length 6/8/10/12, or 8 with length 12.")
         self.features.append(("sweep", (x, z, h, a, run, length, color, accent, base, hand)))
 
+    def fan(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=1):
+        """Build an ascending stepped spar with a row of rigid, swept panels.
+
+        The columns carrying the lower studs also carry the next panel's
+        upper studs. Count from the root so left and right use the same list.
+        """
+        if a not in (0, 90, 180, 270) or hand not in (-1, 1) or rise not in (0, 1, 2):
+            raise ValueError("Fan needs a quarter turn, hand -1 or 1 and rise 0, 1 or 2.")
+        if not 2 <= len(lengths) <= 10 or any(size not in (6, 8, 10, 12) for size in lengths):
+            raise ValueError("Use 2-10 panels, each of length 6, 8, 10 or 12.")
+        sideways = a % 180 != 0
+        span = 3 * len(lengths)
+        for i in range(span + 1):
+            bay = min(i // 3, len(lengths) - 1)
+            level = h + rise * bay
+            offset = i if hand == 1 else span - i
+            u, v = (x, z + offset) if sideways else (x + offset, z)
+            self.box(u, v, level, 3 if sideways else 1, 1 if sideways else 3, 17, base)
+            self.part("50950", u, v, level + 17, accent if i % 3 == 0 else color, a)
+            if i % 3 == 0 and i < span:
+                self.sweep(
+                    u + 2 * (a == 270),
+                    v + 2 * (a == 180),
+                    level + 13,
+                    a,
+                    hand * 3,
+                    lengths[bay],
+                    color,
+                    accent,
+                    base,
+                    hand,
+                )
+
     def fringe(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=0):
         """Bond a contoured spar under individual curved caps and tapered side panels."""
         if a not in (0, 90, 180, 270) or rise not in (-2, -1, 0, 1, 2):

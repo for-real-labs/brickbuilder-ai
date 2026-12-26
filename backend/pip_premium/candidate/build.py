@@ -145,7 +145,7 @@ def script(
     if whole and code:
         prompt = sculpt.EDITOR + guidance + "\n" + sculpt.EDIT
         if repair:
-            content = sculpt.edit_context(content)
+            content = sculpt.repair_context(content, code, error)
         content = [
             *content,
             *([image] if image else []),

@@ -2061,3 +2061,84 @@ def test_curved_underside_installs_without_a_support_in_the_gap(real_studio):
     assert {"3747b.dat", "3665a.dat"} <= ids
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("a, hand, rise", [(0, 1, 2), (90, -1, 0), (180, -1, 2), (270, 1, 0)])
+def test_swept_fan_has_two_seats_per_panel_and_authentic_wedges(real_studio, a, hand, rise):
+    import numpy as np
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    w, d = (3, 4) if a % 180 else (4, 3)
+    x, z = ((0, 6) if a % 180 else (6, 0)) if hand < 0 else (0, 0)
+    code = f"""def design(f):
+    f.box(-1,-1,0,{5 if a % 180 else 12},{12 if a % 180 else 5},2,72)
+    f.box({x},{z},2,{w},{d},32,70)
+    f.fan(0,0,34,{a},[6,8,10],{hand},70,297,70,{rise})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="Fan", brief="swept", checks=["tips"], box=(0, 0, 26, 26, 0, 60))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    joints = contacts(parts, real_studio.profiles)
+    anchors = {i for i, p in enumerate(parts) if p.name == "87087.dat"}
+    assert len(anchors) == 6
+    plates = [
+        i
+        for i, j in enumerate(joints)
+        if len(anchors.intersection(j)) == 2 and abs(parts[i].rotation[1, 1]) < 0.001
+    ]
+    assert len(plates) == 3
+    for i in plates:
+        assert np.linalg.det(parts[i].rotation) == pytest.approx(1)
+        assert abs(parts[i].rotation[1, 0]) == pytest.approx(0.8)
+    wedge = "78444.dat" if hand == 1 else "78443.dat"
+    assert sum(p.name == wedge for p in parts) == 3
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+def test_swept_fan_rejects_invalid_rotations_offsets_and_lengths():
+    from pip_premium.candidate.solid import Solid
+
+    for a, widths, hand, rise in [
+        (13, [6, 8], 1, 1),
+        (90, [5, 8], 1, 1),
+        (0, [6], 1, 1),
+        (0, [6, 6], 0, 1),
+        (180, [8, 8], 1, 4),
+    ]:
+        with pytest.raises(ValueError):
+            Solid(None).fan(0, 0, 30, a, widths, hand, 0, 1, 0, rise)
+
+
+def test_bounded_repair_keeps_photo_limits_and_ingredient_colors():
+    from pip_premium.candidate import sculpt
+
+    spec = """Old plan
+Measured construction tools
+f.drum(x,z,h) circular
+f.visor(x,z,h) raked roof
+f.sweep(x,z,h) palette
+f.fan(x,z,h) uses sweep
+f.band(x,z,h) colors
+Core colors by ID
+Restricted inventory. First lots [('15068', 1, 3)]
+11477 curved slope 1x2x2 1,4
+15068 curved slope 2x2x2 same colors as 11477
+4073 round plate 1x1x1 1
+3700 technic hole 2x1x3 71"""
+    original = [text("No red. At most 60 parts."), {"type": "image", "source": "photo"}]
+    data = [*original, text(spec)]
+    result = sculpt.repair_context(data, "P=f.part; P(15068,0,0,0,1); f.fan(1,2,3)", "3700.dat disconnected")
+    assert result[:-1] == original
+    instructions = result[-1]["text"]
+    for term in ("Restricted inventory", "f.fan", "f.sweep", "11477 curved", "15068 curved", "3700 technic"):
+        assert term in instructions
+    for term in ("Old plan", "f.visor", "4073", "f.band"):
+        assert term not in instructions
+    art = sculpt.repair_context(data, "", "Visual repair: soften")
+    assert "f.band" in art[-1]["text"]
+    assert "f.band" in data[-1]["text"]

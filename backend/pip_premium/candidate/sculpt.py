@@ -66,7 +66,7 @@ def _specialties(ref, refs, layout):
 
 def context(ref, refs, layout):
     target = layout.modules[0]
-    lines = [ref.vision, layout.rules]
+    lines = [ref.vision, layout.rules, "Measured construction tools"]
     available = refs.stock
     rails, rolling, glass = _specialties(ref, refs, layout)
     wheels = []
@@ -197,6 +197,17 @@ def context(ref, refs, layout):
                 "and length 12 only, second stud 15 plates lower. Hand -1/1. Keep 2 studs free outward "
                 "and 2*(length+4) plates below. Common colors " + str(sorted(sweep)[:26])
             )
+            lines.append(
+                "f.fan(x,z,h,a,lengths,hand,color,accent,base=0,rise=1) is a complete "
+                "swept array with a rising spar, sloped leading edge, tapered DIAGONAL "
+                "panels and open slits. Prefer for long feathered wings, swept fins and ribbed "
+                "armor. Each panel locks on two studs. Use 2-10 lengths from root outward "
+                "e.g. [6,8,10,12,10,8]. Hand 1 projects right, -1 left. Spar width "
+                "3*len(lengths)+1, depth 3 (swap for a=90/270 along Z), x,z always MIN corner. "
+                "Root bottom h, top h+20, rising 0/1/2 plates per bay outward. Seat the inner "
+                "FOUR columns of the root underneath. Leave 3 studs free in front of the spar, "
+                "2*max(lengths)+2 plates free below h and 12 studs past tip. Colors as sweep."
+            )
     if all(available.get(pid) for pid in ("3070b", "87087")):
         lines.append(
             "f.band(x,z,h,a,colors,base=0) inlays a row of smooth 1x1 tiles snapped sideways "
@@ -272,7 +283,7 @@ def context(ref, refs, layout):
             "f.gear(x,z,h,a,color=297,base=72) installs a real 24-tooth gear, shaft & collar on a "
             "Technic support brick 2 wide x 1 deep x 3 plates facing a (rotate footprint for sides). "
             "Place support ON outer surface with material under it. Wheel faces outward. Auto-cuts "
-            "4-wide x 9-plate cavity in front and small recess behind. Static. Gear colors "
+            "4-wide x 9-plate cavity in front and 2x1x3 behind for collar. Space centers at least 4 studs apart. No meshing or motion claim. Gear colors "
             + str(available["3648"][:16])
             + " support colors "
             + str(available["3700"][:16])
@@ -399,28 +410,43 @@ def edit_context(content):
     """Keep original user text/photos and exact tool palette. Omit the spent design study."""
     original, spec = content[:-1], content[-1]["text"]
     lines = spec.splitlines()
-    start = next(
-        (
-            i
-            for i, line in enumerate(lines)
-            if line.startswith(
-                (
-                    "f.drum(",
-                    "f.barrel(",
-                    "f.arch(",
-                    "f.canopy(",
-                    "f.visor(",
-                    "f.axle(",
-                    "f.gear(",
-                    "f.horn(",
-                    "For relief detailing",
-                    "Core colors by ID:",
-                )
-            )
-        ),
-        0,
-    )
+    if "Measured construction tools" in lines:
+        start = lines.index("Measured construction tools") + 1
+    else:
+        start = next((i for i, line in enumerate(lines) if line.startswith(("f.", "Core colors by ID:"))), 0)
     return [*original, text("\n".join(lines[start:]))]
+
+
+def repair_context(content, code, issue):
+    """Keep the request and limits. Select only the relevant recipes and measured colors."""
+    compact = edit_context(content)
+    labels = compact[-1]["text"].splitlines()
+    # Keep all underlying ingredient rules for options that build on another tool.
+    names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    if "fan" in names:
+        names.add("sweep")
+    if "fringe" in names:
+        names.add("vane")
+    if "drivers" in names:
+        names.add("track")
+    ids = set(re.findall(r"\b\d{3,6}[a-z]?\b", code + " " + issue))
+    if "Visual repair" in issue or "Task " in issue:
+        # Preserve some new choices for an artistic revision.
+        names.update(("trim", "band", "drum"))
+        ids.update(("11477", "15068", "24309", "50950", "61678", "54200"))
+    for line in labels:
+        if line.split(" ", 1)[0] in ids and "same colors as " in line:
+            ids.add(line.rsplit(" ", 1)[-1])
+
+    def needed(line):
+        if line.startswith(("Core colors", "Restricted inventory", "1x1 plate colors", "Use real finishing")):
+            return True
+        if re.match(r"^\d{3,6}[a-z]? ", line):
+            return line.split(" ", 1)[0] in ids
+        helpers = set(re.findall(r"\bf\.(\w+)\b", line))
+        return not helpers or bool(names & helpers)
+
+    return [*compact[:-1], text("\n".join(line for line in labels if needed(line)))]
 
 
 def wrap(code, phase, seams=None):
