@@ -248,10 +248,17 @@ def _removable(studio, parts, motifs):
 
 
 def factor(studio, previous, task, title):
-    """Prefer authored hierarchy. A flat task is already checked before this optional pass."""
-    if len(task.groups) != 1 or len(task.parts) < 7:
+    """Factor a checked loose core without changing the builder's own installations."""
+    # The shared clearance graph covers a single level of installations.
+    # A nested or externally mounted design keeps its authored sequence.
+    if len(task.groups) > 1 and (
+        previous
+        or any(p.name in task.groups for key, rows in task.groups.items() if key != "main.ldr" for p in rows)
+    ):
         return task
-    parts = task.groups["main.ldr"]
+    parts = [p for p in task.groups["main.ldr"] if p.name not in task.groups]
+    if len(parts) < 7:
+        return task
     motifs = _motifs(studio, parts)
     if not motifs:
         return task
@@ -266,7 +273,10 @@ def factor(studio, previous, task, title):
 
 
 def _try(studio, previous, task, title, parts, motifs):
-    used, names, mounts = set(), {}, []
+    names = {key: rows for key, rows in task.groups.items() if key != "main.ldr"}
+    authored = [p for p in task.groups["main.ldr"] if p.name in names]
+    remaining = (24 if previous else 127) - len(authored)
+    used, mounts = set(), []
     for copies in motifs:
         chosen = []
         pending = used.copy()
@@ -274,7 +284,7 @@ def _try(studio, previous, task, title, parts, motifs):
             if not pending.intersection(indices) and len(pending) + len(indices) < len(parts):
                 pending.update(indices)
                 chosen.append((base, local))
-        if len(chosen) < 2 or len(mounts) + len(chosen) > (24 if previous else 127):
+        if len(chosen) < 2 or len(mounts) + len(chosen) > remaining:
             continue
         signatures = [frozenset(poses(local).items()) for _, local in chosen]
         if len(names) + len(set(signatures)) > 63:
@@ -283,14 +293,20 @@ def _try(studio, previous, task, title, parts, motifs):
         keys = {}
         for (base, local), signature in zip(chosen, signatures):
             if signature not in keys:
-                key = f"{_label(studio, local)}-{len(names) + 1}.ldr"
+                label = _label(studio, local)
+                number = len(names) + 1
+                while f"{label}-{number}.ldr" in names:
+                    number += 1
+                key = f"{label}-{number}.ldr"
                 names[key] = local
                 keys[signature] = key
             mounts.append(Piece(keys[signature], 16, base.xyz, base.rotation))
     if not mounts:
         return task
     core = [p for i, p in enumerate(parts) if i not in used]
-    groups = {"main.ldr": [*core, *mounts], **names}
+    # Build the whole original core before any named child, just as in
+    # check_task. All authored children keep their original relative order.
+    groups = {"main.ldr": [*core, *mounts, *authored], **names}
     try:
         checked = assembly.check_task(studio, previous, groups, title, task.code, task.option, repeats=True)
     except ValueError:

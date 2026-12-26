@@ -2938,3 +2938,44 @@ def test_offer_optics_for_visual_details_only(real_studio):
     assert "f.optic(" in sculpt.context(ref, refs, layout)[0][-1]["text"]
     ref.vision = "Wooden footbridge"
     assert "f.optic(" not in sculpt.context(ref, refs, layout)[0][-1]["text"]
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_core_copies_preserve_the_authored_installations(real_studio, monkeypatch, nested):
+    from pip_premium.candidate import repeats, replay
+
+    code = """def build(m):
+    p,b,t,q=grid(m)
+    p(0,0,8,2,0,0)
+    for x in (0,3):
+        b(x,0,1,1,1,0)
+        p(x,0,1,1,4,71)
+        t(x,0,1,1,5,4)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + "\n" + code))
+    # Two stacked authored caps must stay ordered after the newly discovered copies.
+    extra = sections("""0 FILE main.ldr
+1 16 120 0 0 1 0 0 0 1 0 0 0 1 detail-2.ldr
+1 16 120 -8 0 1 0 0 0 1 0 0 0 1 detail-2.ldr
+0 FILE detail-2.ldr
+1 4 10 -16 10 1 0 0 0 1 0 0 0 1 3024.dat""")
+    if nested:
+        extra["small.ldr"] = extra["detail-2.ldr"]
+        extra["detail-2.ldr"] = sections("""0 FILE main.ldr
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 small.ldr""")["main.ldr"]
+    authored = extra.pop("main.ldr")
+    groups["main.ldr"][1:1] = authored
+    groups.update(extra)
+    original = assembly.check_task(real_studio, [], groups, "base")
+    monkeypatch.setattr(repeats, "_label", lambda *_: "detail")
+    task = repeats.factor(real_studio, [], original, "base")
+    if nested:
+        assert task is original
+        return
+    assert set(task.groups) == {"main.ldr", "detail-2.ldr", "detail-3.ldr"}
+    assert task.groups["main.ldr"][-2:] == authored
+    assert task.groups["detail-2.ldr"] is groups["detail-2.ldr"]
+    assert poses(task.parts) == poses(original.parts)
+    source, guide = assembly.final(real_studio, [task])
+    assert guide.count("COPY 2 2") == 2
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")

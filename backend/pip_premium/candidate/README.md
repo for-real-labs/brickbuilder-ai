@@ -115,3 +115,9 @@ For a separate diagnostic, a fresh automated critic received six aligned anonymo
 | Pip #642 | 21/21 | 0 | 3.81 vs 1.05 | 3.81 vs 1.19 | 3.76 vs 1.62 | 4.57 vs 1.05 |
 
 Scores are candidate vs comparator means out of five. No physical score was inferred from the images.
+
+### Grouping check on preserved geometry
+
+An offline paired test flattened the 29 retained candidate designs, including rejected drafts, to isolate grouping from model design. Both versions replayed all 37,845 physical placements. The follow-up put 5,141 pieces into distinct installations, up from 4,032. Twelve cases increased and 17 were unchanged. Nine of those gains came from the 16 retained held-out models. Larger variations reduced placements from exact repeat references from 2,516 to 2,058. The digital guides used 22,126 steps instead of 22,068. The study awards no quality credit for these counts.
+
+For normal generation, keep existing definitions intact. When a root has loose parts and flat authored children, the host can recover assemblies from the loose core before installing the original children in order. Preserve deeper hierarchies. Test every proposed order again and fall back to the original verified task on a failed fit. This recovered four complete legs while keeping the six original panel installations on one test model. The alternate geometry is identical, with no additional model spend.
