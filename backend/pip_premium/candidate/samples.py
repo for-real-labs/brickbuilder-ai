@@ -12,6 +12,7 @@ from ..geometry import sections
 from ..render import render
 from ..tools import encode_image
 from . import assembly, dimensions
+from .rings import TIPS
 from .strength import require_braces
 
 SEAT_TERMS = "chair seat seating bucket cockpit passenger furnish furniture benches cabin"
@@ -20,6 +21,7 @@ LINK_TERMS = "segment segmented curl curled jointed articulated appendage flexib
 UNIT_TERMS = "repeat repeated pair matching identical variation motif ornament pod housing module twin paired"
 ROD_TERMS = "rod mast needle aerial antenna post wire lever spindle piston shaft vertical railings"
 RAIL_TERMS = "rail handrail railing ladder rung handle grab pipe piping tube bar"
+TIP_TERMS = "flare flared finial lip tapered cap dome spire point funnel stack chimney nozzle exhaust trumpet"
 COLUMN_TERMS = "pillar leg piston column fluted pedestal flanged hydraulic strut"
 
 
@@ -211,9 +213,40 @@ def piston_caps(words, stock):
     return f" Optional side caps make a complete unit. Body {body[:15]}. " + ". ".join(choices)
 
 
+def tip_tool(stock):
+    """Expose only styles with a common color for every piece of each layer group."""
+    choices = []
+    for style, rows in TIPS.items():
+        tones = []
+        for group in range(max(i for _, _, i in rows) + 1):
+            allowed = _colors(stock, " ".join(pid for pid, _, i in rows if i == group))
+            if not allowed:
+                break
+            tones.append(allowed[:16])
+        else:
+            choices.append(f"{style} {sum(n for _, n, _ in rows)} plates {tones}")
+    if not choices:
+        return ""
+    mounts = _colors(stock, "87087 4032a")
+    sideways = (
+        f" Optional a=0/90/180/270 on two adjacent side studs at h+3 with base color {mounts[:12]}. "
+        "Projects one extra plate."
+        if mounts
+        else ""
+    )
+    return (
+        "f.tip(x,z,h,style,color,trim,end=None,a=None,base=0) terminal on 2x2 deck, no top studs. "
+        "Flare widens from narrow neck, cup has rounded lip, point narrows, dome is convex. "
+        "Height and available colors in order [color, trim, optional end]. Set end for flare and cup. "
+        + ", ".join(choices) + "." + sideways
+    )
+
+
 def linkage_tools(words, stock):
     terms = _terms(words)
     yield from _bar_tools(terms, stock)
+    if terms.intersection(TIP_TERMS.split()) and (tools := tip_tool(stock)):
+        yield tools
     if terms.intersection(SEAT_TERMS.split()):
         upholstery = _colors(stock, "85984 15068 87087 3069b")
         frame = _colors(stock, "3021 3020 3069b 3004 32028")
@@ -314,6 +347,7 @@ SAMPLES = (
         "f.mount(u,0,0,1)\n    f.mount(u,3,0,1,180)",
         "f.box(0,0,0,5,2,1,72)\n    u=f.unit('pod',2,2,0)\n    u.part(15068,0,0,1,1)",
     ),
+    Sample(TIP_TERMS, "f.tip(1,1,1,'flare',0,297,0)", "f.box(0,0,0,4,4,1,0)"),
     Sample(ROD_TERMS, "f.rod(1,0,6,0,3,179,0,drop=5.5)", "f.box(0,0,0,3,2,7,1)"),
     Sample(RAIL_TERMS, "f.rail(0,0,2,0,4,179,0)", "f.box(0,0,0,4,2,3,1)"),
     Sample(SEAT_TERMS, "f.seat(0,0,0,19,0,depth=4)"),

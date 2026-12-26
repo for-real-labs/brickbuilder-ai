@@ -11,6 +11,7 @@ from ..assembly import modules
 from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.wheels import AXLES, SHORT_AXLES
 from ..geometry import Piece, boxes, poses
+from .rings import TIPS
 from .shapes import SHAPES
 from .studies import open_ports
 
@@ -22,6 +23,7 @@ def setup(studio):
         dict.fromkeys(
             [
                 *SHAPES,
+                *(pid for stack in TIPS.values() for pid, _, _ in stack),
                 "3960",
                 "4740",
                 *map(str, grid.P.values()),

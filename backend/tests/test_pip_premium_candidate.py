@@ -5734,3 +5734,100 @@ def test_round_open_studs_engage_only_at_the_measured_plane(real_studio, pid, co
         tile.xyz[1] += 8
         collision = inspect(profiles, [root, tile], dual=True)
         assert not collision.instructions and collision.report["collisions"]
+
+
+@pytest.mark.parametrize(
+    "style,pid,height",
+    [("cup", "24947", 6), ("flare", "49309", 9), ("point", "3942c", 7), ("dome", "30367c", 4)],
+)
+def test_tipped_shapes_build_upright_and_on_two_studs_in_all_directions(real_studio, style, pid, height):
+    from pip_premium.candidate import replay, sculpt
+
+    program = f"""def design(f):
+    f.box(0,0,0,6,6,10,72)
+    f.tip(2,2,10,'{style}',0,297,0)
+    for x,z,a in [(2,0,0),(0,2,90),(2,5,180),(5,2,270)]:
+        f.tip(x,z,4,'{style}',0,297,0,a)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(program, 3)))
+    task = assembly.check_task(real_studio, [], groups, "Tips")
+    assert sum(p.name == pid + ".dat" for p in task.parts) == 5
+    assert sum(p.name == "87087.dat" for p in task.parts) == 8
+    assert min(p.xyz[1] for p in task.parts) == -8 * (10 + height)
+    assert pid + ".dat" in real_studio.fittings
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_tapered_end_is_only_a_physical_proposal_for_a_compatible_upright_stack(real_studio, monkeypatch):
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,4,3,72)
+    f.drum(0,0,3,[(2,3,0),(4,3,4)])
+    f.drum(4,0,3,[(2,5,0),(2,1,71),(4,3,4)])
+    f.drum(8,0,3,[(4,3,0),(2,3,4)])
+"""
+    option = dict(sculpt.finish_variants(code, "smooth the flared chimney cap"))["tapered tips"]
+    assert "tapered tips" not in dict(sculpt.finish_variants(code, "seat the landing gear"))
+
+    def build_stack(program):
+        groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(program, 3)))
+        return assembly.check_task(real_studio, [], groups, "Flared caps")
+
+    result = build_stack(option)
+    assert {p.name for p in result.parts} >= {"49309.dat", "24947.dat", "87081.dat"}
+    assert {tuple(p.xyz) for p in result.parts if p.name == "14769.dat" and p.color == 4} == {
+        (40, -72, 40),
+        (120, -96, 40),
+    }
+    src, guide = assembly.final(real_studio, [result])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+    validate = real_studio.validate_parts
+
+    def limited(parts):
+        validate(parts)
+        if sum(p.name == "14769.dat" and p.color == 4 for p in parts) > 1:
+            raise ValueError("Only one red tile available")
+
+    monkeypatch.setattr(real_studio, "validate_parts", limited)
+    with pytest.raises(ValueError, match="Only one red tile"):
+        build_stack(option)
+    assert sum(p.name == "87081.dat" for p in build_stack(code).parts) == 3
+
+
+def test_tip_choices_intersect_body_stock_and_keep_trim_independent():
+    from pip_premium.candidate import samples, sculpt
+
+    stock = {"18674": [1], "49309": [0], "4032a": [71], "14769": [0]}
+    assert not samples.tip_tool(stock)
+    stock["18674"].append(0)
+    note = samples.tip_tool(stock)
+    assert "flare 9 plates [[0], [71], [0]]" in note
+    assert "cup 6 plates" not in note
+    assert "270" not in note
+    stock["87087"] = [71]
+    assert "270" in samples.tip_tool(stock)
+    assert "tip" in sculpt._repair_methods("taper the chimney")
+
+
+@pytest.mark.parametrize(
+    "support",
+    ["f.ring(0,0,9,4,0)", "f.part('3024',2,2,9,4)", "f.box(1,1,9,2,2,1,4)", "f.drum(1,1,9,[(2,1,0)])"],
+)
+def test_tapered_tip_keeps_the_full_cap_under_a_load(real_studio, support):
+    from pip_premium.candidate import sculpt
+
+    program = f"""def design(f):
+    f.box(0,0,0,4,4,3,0)
+    f.drum(0,0,3,[(2,1,297),(2,2,0),(4,3,0)])
+    {support}
+"""
+    modified = dict(sculpt.finish_variants(program, "stepped funnel cap"))["tapered tips"]
+
+    def render_parts(code):
+        return expand(sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3))))
+
+    original = render_parts(program)
+    assert any(p.name == "87081.dat" for p in original)
+    assert poses(original) == poses(render_parts(modified))

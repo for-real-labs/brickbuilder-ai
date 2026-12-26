@@ -10,7 +10,7 @@ if __package__:
     from .laminate import laminate
     from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
     from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors, window_seat
-    from .rings import ring
+    from .rings import ring, tapered_end, tip
     from .shapes import on_axle, pair
     from .skin import complete_curves, relief, skin
     from .spokes import spokes, try_disc
@@ -807,6 +807,9 @@ class Solid:
         """A studded floor with a clear center above it and a smooth circular rim."""
         self.features.append(("ring", (x, z, h, width, color, courses, rim)))
 
+    def tip(self, x, z, h, style, color, trim, end=None, a=None, base=0):
+        self.features.append(("tip", (x, z, h, style, color, trim, end, a, base)))
+
     def drum(self, x, z, h, layers, a=None, base=0):
         """Coaxial round plates and bricks. Horizontal stacks seat on two real side studs."""
         if (
@@ -1313,7 +1316,11 @@ class Solid:
                 self._rail(*params)
             elif kind == "ring":
                 ring(self, *params)
+            elif kind == "tip":
+                tip(self, *params)
             elif kind == "drum":
+                if self.profile == "tapered tips" and tapered_end(self, *params):
+                    continue
                 self._drum(*params, finish=self.profile == "flanged cylinders")
             elif kind == "spokes":
                 spokes(self, *params)

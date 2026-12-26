@@ -368,6 +368,10 @@ In a separate development run under a 420-piece cap, the baseline retained 158 p
 
 ### Measured alternatives and repairs
 
+The opt-in checker also reads the open stud primitives `stud6` and `stud6a` on round elements. It requires an unscaled orthogonal frame and ignores inverted primitives. It does not infer a bar fitting through that stud. The original checker retains its previous feature set.
+
+`f.tip(x,z,h,style,color,trim,end=None,a=None,base=0)` seats a closed tapered finish on a 2×2 deck. Choose `flare` for a nine-plate flared neck, `cup` for a six-plate round lip, `point` for a seven-plate cone or `dome` for a four-plate crown. A flare or cup takes a smooth end tile in the body color unless specified. Point and dome use the trim color on the center tile. Optional quarter turns in degrees mount the form on two wall studs with a backing plate. A relevant critique of an upright stack can trigger an equal-height alternative for a narrow stem with a wide end. A painted course or declared ring using the top keeps the original support. The ordinary stock, contact, installation and visual checks apply to each alternative.
+
 When the surface comparison encounters two successive 85984 or 54200 slopes,
 it checks for a rise of three or four plates over a single stud. A stocked
 3039 or 3040b can replace the lower wedge and three plates of same-color

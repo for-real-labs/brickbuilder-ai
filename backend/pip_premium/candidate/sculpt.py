@@ -828,6 +828,7 @@ def grid_feedback(issue):
 _REPAIR_METHODS = {
     "point spike horn tusk claw fang": ("horn",),
     samples.UNIT_TERMS: ("unit", "mount"),
+    samples.TIP_TERMS: ("tip",),
     samples.ROD_TERMS: ("rod",),
     samples.RAIL_TERMS: ("rail",),
     "joint hinge segment segmented articulated flexible curl trunk": ("jointed", "links"),
@@ -1191,6 +1192,12 @@ def finish_variants(code, issue):
         and (pane := _variant(code, "profile", "flat windows"))
     ):
         yield "flat windows", pane
+    if (
+        "f.drum(" in code
+        and "tip" in _repair_methods(issue)
+        and (tips := _variant(code, "profile", "tapered tips"))
+    ):
+        yield "tapered tips", tips
     if (
         "f.drum(" in code
         and re.search(
