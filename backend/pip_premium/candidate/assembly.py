@@ -146,12 +146,8 @@ def check_task(studio, previous, groups, title, code="", option=0, *, repeats=Fa
     return Task(groups, tuple(units), names, code, option)
 
 
-def defer_covers(studio, groups):
-    """Find loose outer pieces to install after a trapped interior, without moving any part.
-
-    Work only on the builder's flat, first task. A suggestion is never an accepted
-    order. The caller checks the new core, each intact unit and the full assembly again.
-    """
+def flat_root(groups):
+    """Return the core and children for a single level of instance mounts."""
     root = groups["main.ldr"]
     core = [p for p in root if p.name not in groups]
     mounts = [p for p in root if p.name in groups]
@@ -161,6 +157,18 @@ def defer_covers(studio, groups):
         or any(p.name in groups for key, rows in groups.items() if key != "main.ldr" for p in rows)
     ):
         return None
+    return core, mounts
+
+
+def defer_covers(studio, groups):
+    """Find loose outer pieces to install after a trapped interior, without moving any part.
+
+    Work only on the builder's flat, first task. A suggestion is never an accepted
+    order. The caller checks the new core, each intact unit and the full assembly again.
+    """
+    if not (flat := flat_root(groups)):
+        return None
+    core, mounts = flat
     parts = expand({**groups, "main.ldr": core + mounts})
     links = contacts(parts, studio.profiles)
     bodies = DualResolutionBodies(parts, studio.profiles)

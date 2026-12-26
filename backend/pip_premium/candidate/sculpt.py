@@ -334,6 +334,7 @@ def context(ref, refs, layout, *, scales=None):
             "tie rods and narrow shaft with two contrasting bands. For machine legs, columns or "
             "towers. Height 12..36 in steps of 3. a=0 rods front/back, 90 sides. Keep shaft "
             f"clear on every side. Seat on four central studs. Static. Colors {sorted(cylinder)[:20]}."
+            + samples.piston_caps(terms, available)
         )
     shell_ids = ("3747b", "3665a", "54200", "24309", "15068")
     shells = set.intersection(*(set(available.get(pid, ())) for pid in shell_ids))
@@ -1129,6 +1130,12 @@ def finish_variants(code, issue):
     ):
         yield "ribs", ribs
     if (
+        "f.piston(" in code
+        and "piston" in _repair_methods(issue)
+        and (bearing := _variant(code, "piston_cap", 2))
+    ):
+        yield "bearing", bearing
+    if (
         "f.spokes(" in code
         and re.search(r"\b(?:spokes?|wheelwork|flywheels?|handwheels?|pulleys?|reels?)\b", issue.lower())
         and (open_disc := _variant(code, "slim_spokes", True))
@@ -1179,6 +1186,7 @@ def profiles(code, *, open_glazing=False):
     changes = [
         ("skin", "closer contour"),
         ("relief", "closer contour"),
+        ("piston", "side caps"),
         ("links", "tapered links"),
         ("spokes", "slim spokes"),
         ("spokes", "rounded spokes"),
@@ -1205,7 +1213,9 @@ def profiles(code, *, open_glazing=False):
             continue
         if helper == "spokes" and "f.slim_spokes" in code:
             continue
-        if name == "slim spokes":
+        if helper == "piston":
+            variant = _variant(code, "piston_cap", 1)
+        elif name == "slim spokes":
             variant = _variant(code, "slim_spokes", True)
         else:
             variant = _variant(code, "profile", name)

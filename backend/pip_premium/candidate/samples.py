@@ -135,6 +135,26 @@ def _bar_tools(terms, stock):
         )
 
 
+def piston_caps(words, stock):
+    if not _terms(words).intersection(COLUMN_TERMS.split()):
+        return ""
+    body = _colors(stock, "87087 87081 3941 4032a")
+    if not body:
+        return ""
+    choices = []
+    for cap, cap_brick, cap_tile in ((1, "", "98138"), (2, "14769", "")):
+        rods = _colors(stock, "3062b 3003 " + cap_brick)
+        trim = _colors(stock, "87081 4032a " + cap_tile)
+        if rods and trim:
+            choices.append(
+                f"cap={cap} height>={15 + 3 * cap} leave {cap} stud(s) clear around head, "
+                f"rod {rods[:15]} band {trim[:15]}"
+            )
+    if not choices:
+        return ""
+    return f" Optional side caps make a complete unit. Body {body[:15]}. " + ". ".join(choices)
+
+
 def linkage_tools(words, stock):
     terms = _terms(words)
     yield from _bar_tools(terms, stock)

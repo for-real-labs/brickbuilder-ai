@@ -4913,3 +4913,89 @@ def test_ribbed_cylinders_hold_across_offset_steps_and_replay(real_studio, style
     assert sum(p.name == "35480.dat" and p.color == 297 for p in task.parts) == (12 if style == "banded" else 0)
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("cap,height,a,tile", [(1, 18, 90, "98138"), (2, 21, 270, "14769")])
+def test_side_caps_fit_a_rotated_flange_and_replay(real_studio, cap, height, a, tile):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,8,8,2,0)
+    f.piston(2,2,2,{height},70,71,297,{a},cap={cap})
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    support = task.groups["bearing-1.ldr"]
+    assert sum(p.name == "87087.dat" for p in support) == cap * 4
+    assert sum(p.name == tile + ".dat" for p in support) == 4
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    with pytest.raises(ValueError, match="cap=1"):
+        build.proposals(real_studio, [], layout, code.replace(f",{height},70", f",{height - 3},70"))
+
+
+def test_piston_choices_require_stock_and_a_matching_critique():
+    from pip_premium.candidate import samples, sculpt
+
+    ids = ("87087", "87081", "3941", "4032a", "3062b", "3003", "14769", "98138")
+    stock = dict.fromkeys(ids, (72,))
+    assert "cap=2" in samples.piston_caps("piston", stock)
+    assert not samples.piston_caps("glass", stock)
+    stock["14769"] = [1]
+    assert "cap=1" in samples.piston_caps("piston", stock)
+    assert "cap=2" not in samples.piston_caps("piston", stock)
+    del stock["87087"]
+    assert not samples.piston_caps("piston", stock)
+    code = "def design(f):\n    f.piston(0,0,0,21,70)"
+    assert "f.piston_cap = 1" in dict(sculpt.profiles(code))["side caps"]
+    assert "f.piston_cap = 2" in dict(sculpt.finish_variants(code, "shaft detail"))["bearing"]
+    assert not list(sculpt.finish_variants(code, "roof detail"))
+
+
+_POSTS = """def design(f):
+    u=f.unit("post",2,2,0)
+    u.part(3003,0,0,1,1)
+    f.box(0,0,0,10,4,3,72)
+    for x,a in [(1,0),(7,90)]:
+        f.mount(u,x,1,3,a)
+"""
+
+
+def test_collect_matching_trim_on_rotated_children_before_installing(real_studio):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = _POSTS + "        f.part(18674,x,1,7,71,a)"
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="3 disconnected"):
+        assembly.check_task(real_studio, [], groups, "posts")
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert len(task.groups["post.ldr"]) == 3
+    assert poses(expand(groups)) == poses(task.parts)
+    source, guide = assembly.final(real_studio, [task])
+    assert "0 !BRICKBUILDER COPY 2 2" in guide
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "        f.part(18674,x,1,7,71 if x==1 else 72,a)",  # Different colors
+        "    f.part(18674,1,1,7,71)",  # One copy only
+        "    f.part(3460,1,1,7,71)",  # Shared across both posts
+        "    f.part(18674,1,1,8,71)",  # Floating
+    ],
+)
+def test_trim_requires_one_owner_and_identical_local_placements(real_studio, extra):
+    from pip_premium.candidate import repeats, sculpt
+
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(_POSTS + extra, 3)))
+    assert repeats.collect_trim(real_studio, groups) is None
+
+
+def test_trim_cannot_rest_on_tiled_posts(real_studio):
+    from pip_premium.candidate import repeats, sculpt
+
+    code = _POSTS.replace("u.part(3003,0,0,1,1)", "u.box(0,0,1,2,2,3,1)") + "        f.part(18674,x,1,7,71,a)"
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    assert repeats.collect_trim(real_studio, groups) is None

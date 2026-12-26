@@ -5,7 +5,8 @@ from collections import Counter, defaultdict
 from dataclasses import replace
 
 from ..assembly.fit import DualResolutionBodies, contacts
-from ..geometry import Piece, poses
+from ..assembly.order import components
+from ..geometry import Piece, expand, poses
 from . import assembly
 
 
@@ -81,6 +82,38 @@ def _local(parts, indices, base):
         )
         for i in sorted(indices)
     ]
+
+
+def collect_trim(studio, groups):
+    """Move detached clusters into their sole owner's frame without changing any pose.
+
+    Two copies of the same assembly must acquire identical trim. Leave shared
+    braces and asymmetric mounts alone. A proposal still needs a full build.
+    """
+    if not (flat := assembly.flat_root(groups)):
+        return None
+    core, mounts = flat
+    parts = expand({**groups, "main.ldr": core + mounts})
+    links = contacts(parts, studio.profiles)
+    primary, *clusters = components(links, range(len(core)))
+    if not clusters:
+        return None
+    owner = [n for n, mount in enumerate(mounts) for _ in groups[mount.name]]
+    additions = [[] for _ in mounts]
+    for cluster in clusters:
+        neighbors = {owner[j - len(core)] for i in cluster for j in links[i] if j >= len(core)}
+        if len(neighbors) != 1:
+            return None
+        n = neighbors.pop()
+        additions[n].extend(_local(core, cluster, mounts[n]))
+    result = {**groups, "main.ldr": [core[i] for i in sorted(primary)] + mounts}
+    claims = {}
+    for mount, trim in zip(mounts, additions):
+        signature = poses(trim)
+        if claims.setdefault(mount.name, signature) != signature:
+            return None
+        result[mount.name] = groups[mount.name] + trim
+    return result if poses(expand(result)) == poses(parts) else None
 
 
 def _related(parts, columns):

@@ -293,13 +293,25 @@ def _fit(studio, tasks, groups, title, code, option):
     try:
         return assembly.check_task(studio, tasks, groups, title, code, option)
     except ValueError as exc:
-        if not tasks and code.lstrip().startswith("def design(") and "cannot slide into place" in str(exc):
+        whole = not tasks and code.lstrip().startswith("def design(")
+        if whole and "cannot slide into place" in str(exc):
             adjusted = assembly.defer_covers(studio, groups)
             if adjusted:
                 core, loose = adjusted
                 return assembly.close(studio, assembly.check_task(studio, [], core, title, code, option), loose)
         if "disconnected" not in str(exc):
             raise
+        if whole and str(exc).startswith("main.ldr: Section alone:"):
+            regrouped = repeats.collect_trim(studio, groups)
+            if regrouped:
+                core, loose = assembly.defer_covers(studio, regrouped) or (regrouped, [])
+                try:
+                    checked = assembly.check_task(studio, [], core, title, code, option, repeats=True)
+                    return assembly.close(studio, checked, loose)
+                except ValueError:
+                    # A different installation order can still fail clearance or strength.
+                    # Try the existing repairs against the original layout.
+                    pass
         moves = (
             realign(studio, tasks, groups)
             if "Combined model" in str(exc)

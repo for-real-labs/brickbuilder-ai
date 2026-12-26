@@ -178,6 +178,31 @@ def links(body, angles, color, accent, pin, taper=None, wall=False):
         pivot = [p + v for p, v in zip(pivot, apply(frame, (0, 0, -60)))]
 
 
+def bearing(body, height, color, rod, band, cap):
+    """A static shaft with stays and four side-stud bearings between round flanges."""
+    # The two-stud discs extend above the stud brick. Add one course between
+    # them and the mounting surface so a deck can sit flush on the flange.
+    head = height - (9 if cap == 2 else 6)
+    if cap == 2:
+        body.part(87081, 0, 0, head + 6, color)
+    body.part(87081, 0, 0, head - 3, color)
+    body.part(87081, 0, 0, head + 3, band if cap == 2 else color)
+    body.part(3003, 1, 1, head, rod)
+    for i, j, angle in ((1, 0, 0), (0, 1, 90), (1, 3, 180), (3, 1, 270)):
+        if cap == 2:
+            body.optic(i, j, head, angle, 2, band, rod, color)
+        else:
+            body.face(i, j, head, angle, band, base=color)
+    body.part(87081, 0, 0, 0, color)
+    body.part(87081, 0, 0, 3, band)
+    span = head - 9
+    for i, j in ((1, 0), (2, 3)):
+        for k in range(0, span, 3):
+            body.part("3062b", i, j, 6 + k, rod)
+    body.drum(1, 1, 6, [(2, 1, band), (2, span - 2, color), (2, 1, band)])
+    body.finish()
+
+
 def column(body, height, color, metal, accent, foot, style, cap):
     """Flanged column with a studded top and a ring of four two-stud lateral ports."""
     if type(height) is not int or not 24 <= height <= 42 or height % 3:

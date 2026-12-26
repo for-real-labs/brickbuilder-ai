@@ -36,6 +36,11 @@ An empty response can retry with the requested scale and a narrower palette.
 - `f.column` makes flanged posts with paired stays or a plain or conical shaft.
   `f.links` builds a narrow segmented strip with optional tapered armor. These
   are checked display poses. Neither helper certifies movement or working loads.
+- `f.piston(x,z,h,height,color,rod,band,a,cap)` has a 4×4 footprint and takes
+  a quarter turn. The default uses plain flanges. On shafts at least 18 plates
+  high, `cap=1` mounts one small tile on each side. Reserve a stud around the
+  head. At 21 plates, `cap=2` can fit wider discs with an extra course to
+  keep the deck clear. Leave two studs around the head. These are static.
 - `f.optic` can use an in-stock printed eye or clock face. A missing print
   cannot silently become a different part or color.
 - `f.axle(...,large=True,fairing=color)` spans the 92402 tire with a
@@ -49,6 +54,13 @@ An empty response can retry with the requested scale and a narrower palette.
   studs at measured glazing sockets and can tile the remaining ledge.
   On a raked roof, the outer pillars match the body. Pass an explicit
   `edge` color, including black, for contrasting supports.
+
+A disconnected cluster of loose trim may belong on an existing child. On the
+first sculpting task, the host can move each such cluster into the local frame
+of its sole connected instance. All copies must then have identical local parts,
+colors and poses. The core stays intact. A shared brace or a loose cap without
+a connection rules out this repair. Every proposed installation must pass the
+same independent, cumulative, insertion and replay checks.
 
 If a loose outer piece blocks an interior assembly, the first task can try
 installing the outer pieces last. The host follows the measured insertion ray

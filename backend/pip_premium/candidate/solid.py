@@ -8,7 +8,7 @@ if __package__:
     from .corners import ribbed_sections, round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
-    from .linkage import clip_bar, column, control, fairing, jointed, links, seat, wall_seat
+    from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
     from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors
     from .rings import ring
     from .shapes import on_axle, pair
@@ -44,6 +44,7 @@ class Solid:
         self.components = {}
         self.discs = set()
         self.ribbed = None
+        self.piston_cap = 0
         self.courses = set()
         self.bevel = False
         self.rounded = False
@@ -661,6 +662,9 @@ class Solid:
                 args = (tuple(angles), *colors, wall)
                 make = links
                 w, d, height = 3, 1, 0 if wall else 2
+            elif kind == "bearing":
+                make = bearing
+                w, d, height = 4, 4, args[0]
             elif kind == "seat":
                 make = seat
                 w, d, height = 2, args[0], 10 if args[1] else 8
@@ -751,10 +755,17 @@ class Solid:
             self.components[key] = child
         self.m.put(self.components[key], x, z, h, a)
 
-    def piston(self, x, z, h, height, color, rod=71, band=297, a=0):
+    def piston(self, x, z, h, height, color, rod=71, band=297, a=0, cap=None):
         """Flanged four-wide cylinder with paired stays and a stepped inner shaft."""
         if type(height) is not int or height % 3 or not 12 <= height <= 36 or a not in (0, 90, 180, 270):
             raise ValueError("Use height 12..36 in steps of 3 and a quarter turn.")
+        if cap is None:
+            cap = self.piston_cap if height >= 15 + 3 * self.piston_cap else 0
+        if type(cap) is not int or cap not in (0, 1, 2) or (cap and height < 15 + 3 * cap):
+            raise ValueError("Choose cap=0, cap=1 at height 18+ or cap=2 at height 21+.")
+        if cap:
+            self.features.append(("bearing", (x, z, h, a, height, color, rod, band, cap)))
+            return
         n = height - 6
         for level in (h, h + height - 3):
             self.part(87081, x, z, level, color)
@@ -1275,7 +1286,7 @@ class Solid:
                 inlaid_band(self, *params)
             elif kind == "band":
                 self._band(*params)
-            elif kind in ("links", "column", "seat", "control"):
+            elif kind in ("links", "column", "bearing", "seat", "control"):
                 self._component(kind, params)
             elif kind == "mount":
                 self._mount(*params)
