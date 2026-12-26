@@ -80,6 +80,9 @@ class Fit:
 KEYED_SEATS = {
     "3648.dat": 10, "3649.dat": 10, "32123.dat": 5, "32123a.dat": 5,
     "85489a.dat": 10, "85489b.dat": 10,
+    # 41530 uses axl2hole along Z. 6041 models its cross and rim
+    # explicitly. Cover the full hub including its recessed collars.
+    "6041.dat": 12, "41530.dat": 10,
 }
 SHORT_AXLES = {"3704.dat": 20, "32062.dat": 20}
 

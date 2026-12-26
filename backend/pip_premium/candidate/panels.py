@@ -5,29 +5,42 @@ if __package__:
     from ..kit import apply, ry
 
 
-def plaque(body, x, z, h, a, width, rows, base, details):
-    if a not in (0, 90, 180, 270) or width not in (4, 6, 8) or rows not in (2, 4):
-        raise ValueError("Use a quarter turn, width 4,6,8 and 2 or 4 rows.")
-    if not 1 <= len(details) <= 64:
+def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
+    if (
+        a not in (0, 90, 180, 270)
+        or width not in (4, 6, 8)
+        or rows not in (2, 4, 6, 8)
+        or (rows > 4 and width != 4)
+    ):
+        raise ValueError("Use a quarter turn. Width 4 supports 2,4,6,8 rows. Widths 6 and 8 support 2 or 4.")
+    if glazing is None and not 1 <= len(details) <= 64:
         raise ValueError("Add one to 64 details to the side plate.")
     # Looking straight at the plate, local X goes right and local Z up.
     dx, _, dz = (round(v) for v in apply(ry(a), (width - 1, 0, 0)))
     left, stud = body._anchor(x - min(dx, 0), z - min(dz, 0), h, a, base)
     right, other = body._anchor(x + max(dx, 0), z + max(dz, 0), h, a, base)
-    if rows == 4:
+    if rows >= 4:
         # Two rows of sockets are exactly five vertical plate heights apart.
-        body._anchor(x - min(dx, 0), z - min(dz, 0), h + 5, a, base)
-        body._anchor(x + max(dx, 0), z + max(dz, 0), h + 5, a, base)
-    signature = (width, rows, base, tuple(tuple(d) for d in details))
+        upper = h + (rows // 2 - 1) * 5
+        body._anchor(x - min(dx, 0), z - min(dz, 0), upper, a, base)
+        body._anchor(x + max(dx, 0), z + max(dz, 0), upper, a, base)
+    signature = (width, rows, base, glazing, tuple(tuple(d) for d in details))
     if signature not in body.plaques:
         child = body.m.child(f"panel-{len(body.plaques) + 1}")
         q = grid(child)[3]
-        foot = q(P[width, rows], 0, 0, 0, base)
+        yaw_base = 90 if rows > width else 0
+        if glazing is None:
+            foot = q(P[max(width, rows), min(width, rows)], 0, 0, 0, base, yaw_base)
+        else:
+            diameter, glass = glazing
+            foot = porthole(q, diameter, glass)
+
         for pid, i, j, color, *optional in details:
             yaw, level = (optional + [0, 0])[:2]
             if (
                 len(optional) > 2
-                or any(type(v) is not int for v in (i, j, level, yaw))
+                or any(type(v) is not int for v in (level, yaw))
+                or any(type(v) not in (int, float) or v % 0.5 for v in (i, j))
                 or not (0 <= i < width and 0 <= j < rows and 0 <= level < 12)
             ):
                 raise ValueError("Use panel indices from the lower left with a nonnegative layer.")
@@ -37,10 +50,73 @@ def plaque(body, x, z, h, a, width, rows, base, details):
         def edge(sign):
             target = [sign * (width - 1) * 10, 8, (1 - rows) * 10]
             for k, site in enumerate(sockets):
-                if site[:3] == target:
+                if [round(v, 5) for v in apply(foot[2], site[:3])] == target:
                     return k
             raise ValueError(f"No measured corner socket on {foot[0]}.")
 
         body.plaques[signature] = child.name, foot, edge(-1), edge(1)
     name, foot, first, last = body.plaques[signature]
-    body.m.snap(name, 16, left, stud=stud, socket=first, foot=foot, brace=(right, foot, other, last))
+    body.m.snap(
+        name,
+        16,
+        left,
+        stud=stud,
+        socket=first,
+        foot=foot,
+        brace=(right, foot, other, last),
+    )
+
+
+def shell(body, x, z, h, a, width, rows, color, center, base, finish):
+    """A continuous curved rim on a side plate, with replaceable 2x2 inserts."""
+    if min(width, rows) != 4 or max(width, rows) not in (4, 6, 8):
+        raise ValueError("Choose 4x4, 4x6 or 4x8, including rotated sizes.")
+    if finish not in ("smooth", "vent", "lens"):
+        raise ValueError("Use smooth, lens or vent.")
+    # Each rounded quarter has an inside stud three plates from its seat.
+    # Straight pieces share that elevation. Bridge across the joins.
+    details = [
+        (67810, 0, 0, color, 0),
+        (67810, 0, rows - 2, color, 90),
+        (67810, width - 2, rows - 2, color, 180),
+        (67810, width - 2, 0, color, 270),
+    ]
+    for i in range(2, width - 2):
+        details.extend([(6091, i, 0, color, 0), (6091, i, 2, color, 180)])
+    for j in range(2, rows - 2):
+        details.extend([(6091, 0, j, color, 90), (6091, 2, j, color, 270)])
+    for i in range(1, width - 1, 2):
+        for j in range(1, rows - 1, 2):
+            if finish == "vent":
+                details.extend([("2412b", i, j + k, center, 0, 3) for k in (0, 1)])
+            elif finish == "lens":
+                details.extend(
+                    [
+                        ("18674", i, j, center, 0, 3),
+                        ("98138", i + 0.5, j + 0.5, base, 0, 4),
+                    ]
+                )
+            else:
+                details.append(("3068b", i, j, center, 0, 3))
+    plaque(body, x, z, h, a, width, rows, base, details)
+
+
+def porthole(q, diameter, glass):
+    """A clear dish carried from its centre. Rim and support struts clear the wall."""
+    if diameter not in (4, 6, 8):
+        raise ValueError("Porthole diameter must be 4, 6 or 8.")
+    if diameter == 8:
+        foot = q(6177, 0, 0, 0, glass)
+        q(3022, 3, 3, 1, glass)
+        q(3022, 3, 3, 2, glass)
+        q(3961, 0, 0, 3, glass)
+        return foot
+    foot = q(3031, 0, 0, 0, glass)
+    q(3022, 1, 1, 1, glass)
+    if diameter == 4:
+        q(18674, 1, 1, 2, glass)
+        q(3960, 0, 0, 3, glass)
+    else:
+        q(3022, 1, 1, 2, glass)
+        q("44375b", -1, -1, 3, glass)
+    return foot

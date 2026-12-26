@@ -8,7 +8,7 @@ if __package__:
     from .forms import loft
     from .laminate import laminate
     from .linkage import jointed
-    from .panels import plaque
+    from .panels import plaque, shell
     from .shapes import on_axle
 else:
     from kit import rz
@@ -151,6 +151,12 @@ class Solid:
             face, accent = cap
             u, v = (x + mid - 1, z) if axis == "z" else (x, z + mid - 1)
             self.medallion(u, v, h + width - 2, 0 if axis == "z" else 90, width, color, accent, face)
+
+    def optic(self, x, z, h, a, diameter, rim, glass, base=0):
+        """Smooth concentric lens on a two-stud wall seat."""
+        if diameter not in (2, 3, 4) or a not in (0, 90, 180, 270):
+            raise ValueError("Use a 2, 3 or 4 stud optic with a quarter turn.")
+        self.features.append(("optic", (x, z, h, a, diameter, rim, glass, base)))
 
     def medallion(self, x, z, h, a, width, color, accent, base=0):
         """A two-anchor dish with concentric molding on a centered jumper."""
@@ -426,8 +432,37 @@ class Solid:
             raise ValueError("Use a short row of tile colors.")
         self.features.append(("band", (x, z, h, a, colors, base)))
 
+    def porthole(self, x, z, h, a, diameter=6, glass=47, base=0):
+        self.features.append(
+            ("plaque", (x, z, h, a, 6 if diameter == 8 else 4, 4, base, [], (diameter, glass)))
+        )
+
+    def shell(self, x, z, h, a, width, rows, color, center=None, base=0, finish="smooth"):
+        self.features.append(
+            (
+                "shell",
+                (
+                    x,
+                    z,
+                    h,
+                    a,
+                    width,
+                    rows,
+                    color,
+                    color if center is None else center,
+                    base,
+                    finish,
+                ),
+            )
+        )
+
     def plaque(self, x, z, h, a, width, rows, base, details):
         self.features.append(("plaque", (x, z, h, a, width, rows, base, details)))
+
+    def propeller(self, x, z, h, a, blades=3, color=71, base=0):
+        if blades not in (3, 8) or a not in (0, 90, 180, 270):
+            raise ValueError("Use 3 or 8 blades and a quarter turn.")
+        self.features.append(("propeller", (x, z, h, a, blades, color, base)))
 
     def gear(self, x, z, h, a, color=297, base=72, teeth=24):
         self.gears(x, z, h, a, [(teeth, color)], base)
@@ -633,6 +668,22 @@ class Solid:
         if a is not None:
             return support
 
+    def _optic(self, x, z, h, a, diameter, rim, glass, base):
+        support = self._drum(x, z, h, [(2, 1, rim)], a, base)
+        if diameter == 4:
+            # Only the inner four sockets are needed. The clutch surface
+            # inside the rim is two plates below its smooth leading edge.
+            self._layer(support, 68325, rim, 0, -16, 0)
+            self._layer(support, "4032a", base, 0, -24, 0)
+            self._layer(support, 67095, glass, 0, -32, 0)
+        elif diameter == 3:
+            self._layer(support, 18674, base, 0, -16, 0)
+            self._layer(support, 43898, rim, 0, -24, 0)
+            self._layer(support, 98138, glass, 0, -32, 0)
+        else:
+            self._layer(support, "4032a", base, 0, -16, 0)
+            self._layer(support, 14769, glass, 0, -24, 0)
+
     def _medallion(self, x, z, h, a, width, color, accent, base):
         support = self._drum(x, z, h, [(2, 1, base)], a, base)
         # The 8-wide rim projects back 24 LDU. Two round plates behind
@@ -650,6 +701,17 @@ class Solid:
         self.m.add(40378, color, *start, frame)
         end = [v + t for v, t in zip(start, apply(frame, (0, -36, 120)))]
         self.m.add(40379, color, *end, mul(frame, rx(45)))
+
+    def _propeller(self, x, z, h, a, blades, color, base):
+        cx, cy, cz, dx, dz = self._bearing(x, z, h, a, base)
+        w, d = (1, 2) if a % 180 else (2, 1)
+        self._vacate(x - dx, z - dz, h, w, d, 3)
+        # +6 along the outward normal gives [-24,36] on a 3L shaft.
+        # The half bush occupies [-21,-11]. The 3700 spans [-10,10].
+        axes = ry(a)
+        self.m.add(4519, 71, cx + 6 * dx, cy, cz + 6 * dz, mul(axes, ry(-90)))
+        self.m.add(32123, 72, cx - 16 * dx, cy, cz - 16 * dz, axes)
+        self.m.add(6041 if blades == 3 else 41530, color, cx + 24 * dx, cy, cz + 24 * dz, axes)
 
     def _gear(self, x, z, h, a, color, base, teeth, offset):
         """Turn the whole keyed assembly, retaining the round hole at the bearing."""
@@ -688,6 +750,17 @@ class Solid:
                 (i, j, h - 2) in self.cells and (i, j, h - 2) not in self.covered for i, j in cells
             ):
                 h -= 1
+        if str(pid) in ("27925", "85080"):
+            # Only opposite corners have sockets. The inner arc cuts
+            # across a regular stud. Retile just that painted cell and
+            # leave the two real mating sites in the underlying course.
+            dx, _, dz = apply(ry(a), (-0.5, 0, 0.5))
+            i, j = x + round(0.5 + dx), z + round(0.5 + dz)
+            inside = (i, j, h - 1)
+            if inside in self.cells and (i, j, h - 2) in self.cells and inside not in self.covered:
+                backing = self.cells[inside]
+                self._vacate(i, j, h - 1, 1, 1, 1)
+                self.place("3070b", i, j, h - 1, backing)
         self._vacate(x, z, h, w, d, height)
         if self.phase != 1 and str(pid) in ("15068", "24309", "11477", "50950"):
             # The sockets under the high edge sit one plate above the
@@ -786,6 +859,8 @@ class Solid:
                 self._rail(*params)
             elif kind == "drum":
                 self._drum(*params)
+            elif kind == "optic":
+                self._optic(*params)
             elif kind == "medallion":
                 self._medallion(*params)
             elif kind == "horn":
@@ -802,8 +877,12 @@ class Solid:
                 self._band(*params)
             elif kind == "jointed":
                 jointed(self, *params)
+            elif kind == "shell":
+                shell(self, *params)
             elif kind == "plaque":
                 plaque(self, *params)
+            elif kind == "propeller":
+                self._propeller(*params)
             elif kind == "gear":
                 self._gear(*params)
             elif kind == "face":

@@ -33,6 +33,18 @@ The sculpting arm uses one set of shared coordinates. A first builder draws soli
 
 The two workflows trade off explicit control of assembly boundaries against automatic packing and discovery. Dense sculpture can take significant CPU time, and automatic cuts may still leave a single large core. Good silhouettes, glass, smooth transitions and the structural quality of thin protrusions need evaluation. A passing geometry check alone never earns a successful result.
 
+### Changes after the frozen trial
+
+The frozen comparison used c50869860. Keep that revision when auditing or resuming its private study directory. The later changes below are separate experiments. They need a fresh trial, new holdouts and independent physical tests before qualification.
+
+* `f.shell` uses four side anchors and a molded edge with smooth, louvered or round inlays. It supports 4×4, 4×6, 4×8 and rotated panels. `f.porthole` supports a clear aperture between two jambs. `f.optic` supports 2, 3 and 4 stud faces on two wall studs. The largest seats a smooth 3×3 tile within 68325. Tool descriptions depend on available materials. Always check the full inventory including quantities after expansion.
+* For a painted support under 85080 or 27925, an interior stud can obstruct the rounded corner. Only that cell can become a same-color tile. The real diagonal sockets must still engage. An explicit plate remains in place and a conflict still fails.
+* `f.propeller` has two keyed hub options, 6041 and 41530. Both require complete engagement on a 4519 shaft held through a 3700 bearing and retained by a 32123 half bush. The clearance test uses the hub axis and blade vertex radius. It rejects intersection with the floor, other parts’ conservative bounds or another rotor’s swept envelope. It cannot certify a running mechanism, friction or loads.
+* Related vertical branches can have the same span and different bonds or colors. The search considers significant cuts at matching elevations with at least two thirds of part IDs in common by count. Small captive pieces travel with the branch. Check the remaining core, clearance and attachment before accepting each instance. Different variants receive separate definitions. Only identical local poses, colors and parts can share a copy label.
+* If a revision collides with the same pair twice despite repacking, restore the verified geometry, its matching render and the original defect for a different edit. This keeps the original approval and replay requirements.
+
+In a separate development run under a 420-piece cap, the baseline retained 158 pieces without a final guide. An early candidate stopped with 244 pieces and 117 replayed steps. After the optical change an independent attempt used the new recessed faces. It passed internal visual review and all 160 steps with 296 pieces. Those three attempts cost $2.728656 combined in reported model usage. A successful attempt alone does not establish reliability or delivery cost.
+
 ### Accounting
 
 `charges.sqlite3` authorizes each model stream before it starts. Reservations and settled costs are in billionths of a dollar. The stored provider usage includes cache writes and reads, image input and billed reasoning in output. Truncations and failed calls stay in the ledger. An interrupted or uncertain call retains its reservation and blocks more calls. Job creation refuses to overwrite prior work. This is a single-host ledger requiring persistent storage. It does not restore an interrupted model conversation.
@@ -76,3 +88,30 @@ Use 1 for major deficiencies, 3 for a competent build and 5 for an exceptional r
 Supply measured candidate charges for **every** attempt in `costs.json`, keyed by trial ID such as `Q01-1`, with decimal `compute_usd` and `delivery_usd`. Include rendering, validation, guide generation, queue, storage and delivery exactly once. Record independent physical build outcomes in `physical.json` as booleans for `car`, `leg`, `wing` and `axle`. Require builders to work solely from the generated instructions. Leave missing evidence unset.
 
 The report rejects incomplete pricing, unsafe deliveries, missing ratings or physical evidence, and attempts at or above $2. It requires 33 verified results, 24 wins and a holdout majority against each comparator, improved mean aesthetics, complexity and parts scores, mean attempt cost at most $1.60 and total candidate spend per successful delivery below $2. These local checks do not replace a production spending guard.
+
+## Frozen study
+
+A private trial at c50869860 ran 12 original briefs, three attempts each on both workflows. Seven prompts were held out. One uses the original input photograph. The saved comparison files were used only during offline evaluation.
+
+| Metric | Pip #642 | Sculpt candidate |
+| --- | ---: | ---: |
+| Approved and replayed | 0/36 | 4/36 |
+| Held-out approvals | 0/21 | 0/21 |
+| Model requests | 381 | 577 |
+| Truncated | 110 | 24 |
+| Truncation spend | $11.598808 | $4.108604 |
+| Model usage | $26.348012 | $29.078448 |
+| Mean per attempt | $0.731889 | $0.807735 |
+
+Every provider request settled. Both workflows stayed under the $1.50 model cap. With failures included, candidate usage was $7.269612 per approval before infrastructure. This misses the $2 objective. The most frequent last signal was a failed section visual review (16 cases). A replayed draft is still a failed attempt.
+
+The baseline failed on all four trials that the candidate passed. Those four unopposed results carry no blind comparison credit. The offline comparison packet contains four eligible archived pairs. No human votes have been submitted. No release wins have been recorded.
+
+For a separate diagnostic, a fresh automated critic received six aligned anonymous views, the brief and any input photo for each retained pair. The sides were randomized. The comparison includes unapproved drafts. The same model family was used for design and critique. These are exploratory preferences only.
+
+| Comparator | Candidate preferred | Ties | Aesthetics | Complexity | Parts | Fidelity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Saved references | 0/29 | 0 | 2.41 vs 4.59 | 2.66 vs 4.31 | 2.31 vs 4.34 | 3.24 vs 4.83 |
+| Pip #642 | 21/21 | 0 | 3.81 vs 1.05 | 3.81 vs 1.19 | 3.76 vs 1.62 | 4.57 vs 1.05 |
+
+Scores are candidate vs comparator means out of five. No physical score was inferred from the images.

@@ -43,16 +43,20 @@ stock wheel or round element outward. Never oversize a body relative to these el
 When provided numbered code, follow the EDIT instruction instead. Do not output other text."""
 
 
+def _design_terms(ref, refs, layout):
+    terms = [ref.vision, *(b["text"] for b in ref.content if b["type"] == "text")]
+    terms.extend(" ".join(f.values()) for f in refs.features)
+    terms.extend(re.findall(r"f\.(\w+)\(", layout.rules))
+    return " ".join(terms).lower()
+
+
 def _specialties(ref, refs, layout):
     """Offer long, specialized mechanical recipes only for relevant design problems.
 
     Use the design study (including photo-derived features) rather than the raw
     supplier suggestions, which often include irrelevant example hardware.
     """
-    terms = [ref.vision, *(b["text"] for b in ref.content if b["type"] == "text")]
-    terms.extend(" ".join(f.values()) for f in refs.features)
-    terms.extend(re.findall(r"f\.(\w+)\(", layout.rules))
-    words = " ".join(terms).lower()
+    words = _design_terms(ref, refs, layout)
     rails = re.search(
         r"\b(rail\w*|spoked drivers|driving wheels|drivers|locomotive\w*|train|tram|track|connecting rods?)\b",
         words,
@@ -62,6 +66,31 @@ def _specialties(ref, refs, layout):
     )
     glass = re.search(r"\b(glass\w*|winds\w*|windows?|glazing|cockpit|canopy|visor|cab(in)?|roof)\b", words)
     return bool(rails), bool(wheels), bool(glass)
+
+
+def _optics(stock):
+    """List only combinations that can supply the wall, ring and unbroken face."""
+    choices = {}
+    sockets = set(stock.get("87087", ())) & set(stock.get("4032a", ()))
+    palette = (0, 71, 72, 15, 179, 297, 14, 1, 4, 70, 47, 43, 40, 46, 36)
+
+    def colors(available):
+        return sorted(available, key=lambda c: palette.index(c) if c in palette else 1000 + c)[:15]
+
+    for diameter, cap, rim in ((2, "14769", "4032a"), (3, "98138", "43898"), (4, "67095", "68325")):
+        bases = sockets & set(stock.get("18674", ())) if diameter == 3 else sockets
+        rims = set(stock.get("4032a", ())) & set(stock.get(rim, ()))
+        if bases and rims and stock.get(cap):
+            choices[diameter] = [colors(rims), colors(stock[cap]), colors(bases)]
+    if not choices:
+        return ""
+    return (
+        "f.optic(x,z,h,a,diameter,rim,glass,base=0) finished round eyes, headlights, dials or lenses. "
+        "Diameter 4 has a recessed housing and smooth 3-wide round tile. 3 is a dish with smooth pupil, "
+        "2 is a flat tile. Choose dark or colored glass for depth. Two side studs from x,z,h along "
+        "+X (or +Z for a=90/270), center h+3. Leave the disc clear and 2 studs out. "
+        "Diameter:[rim,glass,base] colors " + str(choices)
+    )
 
 
 def context(ref, refs, layout):
@@ -89,6 +118,11 @@ def context(ref, refs, layout):
             "Round colors "
             + str(sorted(set(available["87081"]) & set(available["3941"]) & set(available["4032a"])))
         )
+    if re.search(
+        r"\b(optic\w*|eyes?|pupils?|lens(?:es)?|headlights?|lamps?|gauges?|dials?|portholes?|viewfinder)\b",
+        _design_terms(ref, refs, layout),
+    ) and (optics := _optics(available)):
+        lines.append(optics)
     layouts = {}
     for width in (4, 6, 8):
         for rows in (2, 4):
@@ -105,6 +139,68 @@ def context(ref, refs, layout):
             "details=[(pid,i,j,color[,yaw[,layer]]),...] local STUD indices from lower left "
             "as seen face-on. Layer 0 against plate, 1 for a detail on a plate. "
             "Leave projecting details clear. Sizes and matching base colors " + str(layouts)
+        )
+    rim = set(available.get("67810", ())) & set(available.get("6091", ()))
+    if rim and any(size.endswith("x4") for size in layouts):
+        cap = {
+            name: sorted(available[pid])[:20]
+            for name, pid in (("smooth", "3068b"), ("vent", "2412b"), ("lens", "18674"))
+            if available.get(pid) and (name != "lens" or available.get("98138"))
+        }
+        if cap:
+            lines.append(
+                "f.shell(x,z,h,a,width,rows,color,center=None,base=0,finish='smooth') "
+                "forms a continuous convex side skin with a molded rim and inset tiles. "
+                "Use instead of flat masses for shaped shoulders, flanks, cheeks or housings. "
+                "Plan a flat mounting strip on a vertical wall from x,z,h, running +X for a=0/180 "
+                "or +Z for a=90/270. Projects 2 studs out. Sizes 4x4, 4x6, 4x8 or reversed "
+                "in STUDS. Each two rows need 5 plate heights. Same backing colors as f.plaque. "
+                "Rim colors "
+                + str(sorted(rim))
+                + ". Inset colors by finish "
+                + str(cap)
+                + ". Lens pupils use base color on a round jumper. "
+                "Omit center to match the rim. Identical shells repeat."
+            )
+    glass_parts = {
+        4: ("3031", "3022", "18674", "3960"),
+        6: ("3031", "3022", "44375b"),
+        8: ("6177", "3022", "3961"),
+    }
+    windows = {}
+    for size, ids in glass_parts.items():
+        colors = {33, 40, 43, 47}
+        for pid in ids:
+            colors.intersection_update(available.get(pid, ()))
+        if colors:
+            windows[size] = sorted(colors)
+    if windows and available.get("87087"):
+        lines.append(
+            "f.porthole(x,z,h,a,diameter=6,glass=47,base=0) installs a true round transparent "
+            "window, lens or dome on four side studs. Prefer over stacks of clear plates. "
+            "Set x,z,h at the lowest anchor brick (minimum corner of footprint), a as f.face. "
+            "Build two jambs 8 plates high at offset 0 and 3 along +X (+Z for 90/270), or offset 0 and 5 for diameter 8. "
+            "Leave the middle open for interior details. Center height h+5 plates. Reserve the entire "
+            "circle on the outside and 2 studs projecting clearance. Glass colors by diameter "
+            + str(windows)
+            + ". Anchor colors "
+            + str(sorted(available["87087"])[:18])
+        )
+    blades = {n: available[pid] for n, pid in ((3, "6041"), (8, "41530")) if available.get(pid)}
+    if (
+        blades
+        and available.get("3700")
+        and 71 in available.get("4519", ())
+        and 72 in available.get("32123", ())
+    ):
+        lines.append(
+            "f.propeller(x,z,h,a,blades=3,color=71,base=0) mounts a real keyed rotor, axle and stop bush "
+            "in a 2x1 bearing brick from x,z,h along +X (along +Z for a=90/270). Leave a turning circle clear outside "
+            "(diameter 4 studs for 3 blades, 5 for 8). Needs two studs depth in front and one behind. "
+            "For fans, ventilation and propulsion. Blade colors "
+            + str(blades)
+            + ", base "
+            + str(available["3700"])
         )
     cylinder = set.intersection(*(set(available.get(pid, ())) for pid in ("87081", "3062b", "3941", "4032a")))
     if cylinder:
@@ -512,6 +608,8 @@ def repair_context(content, code, issue):
     labels = compact[-1]["text"].splitlines()
     # Keep all underlying ingredient rules for options that build on another tool.
     names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    if "shell" in names:
+        names.add("plaque")
     if "visor" in names or "canopy" in names:
         names.add("roof")
     if "gears" in names:
@@ -525,7 +623,7 @@ def repair_context(content, code, issue):
     ids = set(re.findall(r"\b\d{3,6}[a-z]?\b", code + " " + issue))
     if "Visual repair" in issue or "Task " in issue:
         # Preserve some new choices for an artistic revision.
-        names.update(("trim", "band", "drum"))
+        names.update(("trim", "band", "drum", "shell", "plaque", "porthole", "optic"))
         ids.update(("11477", "15068", "24309", "50950", "61678", "54200"))
     for line in labels:
         if line.split(" ", 1)[0] in ids and "same colors as " in line:

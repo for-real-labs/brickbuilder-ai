@@ -1,7 +1,7 @@
 """Recover unlabelled, repeated details without changing a single physical pose."""
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import replace
 
 from ..assembly.fit import DualResolutionBodies, contacts
@@ -72,28 +72,64 @@ def _sections(links, parts, axis=1):
                 yield members, base
 
 
+def _local(parts, indices, base):
+    return [
+        replace(
+            parts[i],
+            xyz=base.rotation.T @ (parts[i].xyz - base.xyz),
+            rotation=base.rotation.T @ parts[i].rotation,
+        )
+        for i in sorted(indices)
+    ]
+
+
+def _related(parts, columns):
+    """Propose separately built variations on the same footprint and mounting level.
+
+    An internal bond, accent colour or handed part can differ. Never reuse
+    geometry or copy counts across variants. The footprint is a search key,
+    not a certificate of fit.
+    """
+    for group in columns.values():
+        if len(group) < 2:
+            continue
+        families = []
+        for copy in group:
+            counts = Counter(parts[i].name for i in copy[0])
+            for template, family in families:
+                if 3 * sum((template & counts).values()) >= 2 * max(len(copy[0]), len(family[0][0])):
+                    family.append(copy)
+                    break
+            else:
+                families.append((counts, [copy]))
+        for _, family in families:
+            if len(family) > 1 and len({frozenset(poses(local).items()) for _, _, local in family}) > 1:
+                yield family
+
+
 def _motifs(studio, parts):
     links = contacts(parts, studio.profiles)
     candidates = defaultdict(list)
+    columns = defaultdict(list)
     seen = set()
 
-    def record(indices, foot):
+    def record(indices, foot, vertical=False):
         if indices in seen:
             return
         seen.add(indices)
         base = parts[foot]
         if len({parts[i].name for i in indices}) < 2:
             return
-        local = [
-            replace(
-                parts[i],
-                xyz=base.rotation.T @ (parts[i].xyz - base.xyz),
-                rotation=base.rotation.T @ parts[i].rotation,
-            )
-            for i in sorted(indices)
-        ]
+        local = _local(parts, indices, base)
         signature = frozenset(poses(local).items())
-        candidates[signature].append((indices, base, local))
+        copy = indices, base, local
+        candidates[signature].append(copy)
+        if vertical and len(indices) >= 16:
+            xs, ys, zs = zip(*(parts[i].xyz for i in indices))
+            if max(ys) - min(ys) >= 48:
+                span = sorted((max(xs) - min(xs), max(zs) - min(zs)))
+                key = tuple(round(float(v), 3) for v in (min(ys), max(ys), *span))
+                columns[key].append(copy)
 
     for parent, neighbors in enumerate(links):
         for foot in neighbors:
@@ -111,8 +147,10 @@ def _motifs(studio, parts):
         if axis != 1 and not any(abs(p.rotation[axis, 1]) > 0.9999 for p in parts):
             continue
         for indices, foot in _sections(links, parts, axis):
-            record(indices, foot)
-    return sorted((v for v in candidates.values() if len(v) > 1), key=lambda v: -len(v) * len(v[0][0]))
+            record(indices, foot, vertical=axis == 1)
+    matches = [v for v in candidates.values() if len(v) > 1]
+    matches.extend(_related(parts, columns))
+    return sorted(matches, key=lambda v: -sum(len(row[0]) for row in v))
 
 
 def _label(studio, local):
@@ -141,6 +179,34 @@ def _label(studio, local):
     return re.sub("[^a-z0-9]+", "-", label).strip("-")[:16] or "detail"
 
 
+def _remaining_core(links, pending, ids):
+    """Carry small captive trim with a large branch, never leave it floating."""
+    fixed = pending - ids
+    adjacent = {j for i in ids for j in links[i] if j in fixed}
+    if not adjacent:
+        return None
+    # Most cuts leave a single core. Stop as soon as the neighbours meet.
+    components = []
+    while adjacent:
+        queue = [adjacent.pop()]
+        reached = set(queue)
+        for i in queue:
+            if not adjacent and not components:
+                return fixed
+            for j in links[i]:
+                if j in fixed and j not in reached:
+                    reached.add(j)
+                    adjacent.discard(j)
+                    queue.append(j)
+        if len(ids) < 16:
+            return None
+        components.append(reached)
+    largest = max(components, key=len)
+    if len(largest) * 2 <= len(fixed) or len(fixed) - len(largest) > min(32, len(ids) // 2):
+        return None
+    return largest
+
+
 def _removable(studio, parts, motifs):
     """Filter trapped instances before one bad copy can spoil an entire family.
 
@@ -160,27 +226,17 @@ def _removable(studio, parts, motifs):
             ids = copy[0]
             if not ids < pending:
                 continue
-            fixed = pending - ids
+            fixed = _remaining_core(links, pending, ids)
+            if not fixed:
+                continue
+            if len(fixed) + len(ids) != len(pending):
+                ids = frozenset(pending - fixed)
+                copy = ids, copy[1], _local(parts, ids, copy[1])
             joints = [choices for i in ids for j, choices in links[i].items() if j in fixed]
             if not joints or not any(
                 all(bodies.blocker(i, axis, fixed) is None for i in ids)
                 for axis in sorted(set.intersection(*joints))
             ):
-                continue
-            # All neighbours of a removed connected unit must still reach
-            # each other in the remaining graph.
-            adjacent = {j for i in ids for j in links[i] if j in fixed}
-            queue = [adjacent.pop()]
-            reached = set(queue)
-            for i in queue:
-                if not adjacent:
-                    break
-                for j in links[i]:
-                    if j in fixed and j not in reached:
-                        reached.add(j)
-                        adjacent.discard(j)
-                        queue.append(j)
-            if adjacent:
                 continue
             accepted.append(copy)
             pending = fixed
@@ -220,11 +276,17 @@ def _try(studio, previous, task, title, parts, motifs):
                 chosen.append((base, local))
         if len(chosen) < 2 or len(mounts) + len(chosen) > (24 if previous else 127):
             continue
+        signatures = [frozenset(poses(local).items()) for _, local in chosen]
+        if len(names) + len(set(signatures)) > 63:
+            continue
         used = pending
-        _, local = chosen[0]
-        key = f"{_label(studio, local)}-{len(names) + 1}.ldr"
-        names[key] = local
-        mounts.extend(Piece(key, 16, base.xyz, base.rotation) for base, _ in chosen)
+        keys = {}
+        for (base, local), signature in zip(chosen, signatures):
+            if signature not in keys:
+                key = f"{_label(studio, local)}-{len(names) + 1}.ldr"
+                names[key] = local
+                keys[signature] = key
+            mounts.append(Piece(keys[signature], 16, base.xyz, base.rotation))
     if not mounts:
         return task
     core = [p for i, p in enumerate(parts) if i not in used]

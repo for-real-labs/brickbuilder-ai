@@ -390,6 +390,16 @@ def _problem(error):
     return message[-1200:]
 
 
+def _failure_key(problem):
+    """The same overlapping part pair can move and change indices after repacking."""
+    if "Truncated" in problem:
+        return "Truncated"
+    pair = re.search(r"plastic conflicts.*?\(\('([\w.]+)', '([\w.]+)'\)", problem)
+    if pair:
+        return tuple(sorted(pair.groups()))
+    return problem
+
+
 def _retain(session, studio, tasks, layout, choice):
     """Keep the checked geometry and its own step sequence together, even on a visual rejection."""
     all_tasks = [*tasks, choice]
@@ -525,6 +535,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     image = review.proof(studio, old) if whole and old else None
     finish = whole and not old
     incumbent = None
+    checkpoint = (code, image, feedback) if whole and old else None
     problems = Counter()
     attempts = (3 if old else 7) if whole else (1 if old else 4)
     for attempt in range(attempts):
@@ -562,10 +573,16 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             return selected
         except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
             problem = _problem(exc)
+            key = _failure_key(problem)
+            if isinstance(key, tuple) and not checkpoint:
+                # Without a checkpoint, decreasing collision counts are progress.
+                key = problem
+            problems[key] += 1
             if isinstance(exc, review.Revision):
                 code, image = exc.task.code, exc.view
                 if whole:
                     incumbent = exc.task
+                    checkpoint = (code, image, problem)
                 if not old:
                     _retain(session, studio, tasks, plan, exc.task)
             elif whole and code and "Truncated" in problem:
@@ -575,11 +592,22 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                     "Truncated edit. Fix only the first defect with one edit under 300 tokens. "
                     + feedback[:850]
                 )
+            elif checkpoint and isinstance(key, tuple) and problems[key] == 2:
+                # Local re-packing and a targeted repair both failed. Roll
+                # back the broken edit, never the accepted assembly or guide.
+                code, image, goal = checkpoint
+                session.event(restored_after_overlap=list(key))
+                feedback = (
+                    f"The attempted edit twice collided ({key[0]} with {key[1]}). "
+                    "You have the checked source again. Use another construction technique. "
+                    "Change just the first visual defect in one small edit. " + goal[:750]
+                )
+                continue
             else:
                 image = None
+                if checkpoint:
+                    problem = "Keep the visual goal: " + checkpoint[2][:260] + "\nRepair: " + problem[:880]
             feedback = problem
-            key = "Truncated" if "Truncated" in feedback else feedback
-            problems[key] += 1
             session.event(failed=feedback[:400])
             if problems[key] >= 2:
                 break
