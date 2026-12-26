@@ -2580,3 +2580,29 @@ def test_blind_views_rotate_to_the_model_front_without_revealing_the_bearing(tmp
     for value in ("90", True, 361, float("nan")):
         with pytest.raises(ValueError):
             evaluation._render(studio, model, front=value)
+
+
+def test_frozen_study_restarts_preflight_entire_schedule_before_spending(tmp_path):
+    from pip_premium.candidate import benchmark
+
+    schedule = [(key, arm) for key in benchmark.TRIALS for arm in benchmark.ARMS]
+    manifest = {
+        "jobs": schedule,
+        "prompts": dict.fromkeys(benchmark.SUBJECTS, "one brief"),
+        "strategy": "sculpt",
+    }
+    for key in benchmark.TRIALS[-4:]:
+        job = tmp_path / key / "candidate"
+        job.mkdir(parents=True)
+        (job / "result.json").write_text(json.dumps({"approved": False, "settled": True}))
+    with pytest.raises(ValueError, match="Four failed"):
+        benchmark._pending(tmp_path, manifest, 1, False)
+    jobs, losses = benchmark._pending(tmp_path, manifest, 72, True)
+    assert len(jobs) == 68 and losses == 4
+    assert jobs[0] == (tmp_path, benchmark.TRIALS[0], "candidate", "sculpt", "one brief")
+    assert jobs[1][2:4] == ("baseline", "baseline")
+    (job / "result.json").write_text(json.dumps({"approved": False, "settled": False}))
+    with pytest.raises(ValueError, match="uncertain"):
+        benchmark._pending(tmp_path, manifest, 1, True)
+    with pytest.raises(ValueError, match="four workers"):
+        benchmark.run(tmp_path, 72, workers=5)

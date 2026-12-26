@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 from secrets import SystemRandom
 
@@ -104,30 +105,65 @@ def prepare(root, briefs, photograph, *, strategy="candidate"):
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
 
-def run(root, limit):
+def _attempt(root, trial, arm, strategy, prompt):
+    """One isolated job. No evaluator paths or unrelated briefs enter the worker."""
     from anthropic import Anthropic
 
-    manifest = frozen_manifest(root)
+    photos = [(root / "Q11.jpg").read_bytes()] if trial.split("-")[0] == "Q11" else []
+    with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
+        return run_job(client, root / trial / arm, strategy, prompt, photos=photos)
+
+
+def _pending(root, manifest, limit, complete):
     if sorted(map(tuple, manifest["jobs"])) != sorted((key, arm) for key in TRIALS for arm in ARMS):
         raise ValueError("Invalid paired schedule")
-    with Anthropic(max_retries=0, timeout=1200, base_url="https://api.anthropic.com") as client:
-        losses = 0
-        for trial, arm in manifest["jobs"]:
-            job = root / trial / arm
-            if job.exists():
-                result = json.loads((job / "result.json").read_text())
-            else:
-                if limit <= 0:
-                    break
-                q = trial.split("-")[0]
-                photos = [(root / "Q11.jpg").read_bytes()] if q == "Q11" else []
-                result = run_job(client, job, workflow(manifest, arm), manifest["prompts"][q], photos=photos)
-                limit -= 1
-            if not result["settled"]:
-                raise ValueError("Reconcile uncertain charges before another trial.")
-            if arm == "candidate" and not result["approved"]:
-                losses += 1
-            if losses > 3:
+    pending = []
+    losses = 0
+    for trial, arm in manifest["jobs"]:
+        job = root / trial / arm
+        if not job.exists():
+            if len(pending) < limit:
+                pending.append(
+                    (root, trial, arm, workflow(manifest, arm), manifest["prompts"][trial.split("-")[0]])
+                )
+            continue
+        result = json.loads((job / "result.json").read_text())
+        if not result["settled"]:
+            raise ValueError("Reconcile uncertain charges before another trial.")
+        if arm == "candidate" and not result["approved"]:
+            losses += 1
+    if not complete and losses > 3:
+        raise ValueError("Four failed trials rule out 33/36. Stop paid work and investigate.")
+    return pending, losses
+
+
+def run(root, limit, *, complete=False, workers=1):
+    if workers not in range(1, 5) or limit < 0:
+        raise ValueError("Use one to four workers and a nonnegative job limit.")
+    jobs, losses = _pending(root, frozen_manifest(root), limit, complete)
+    if not jobs:
+        return
+    queue = iter(jobs)
+    active = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        while True:
+            # Do not authorize more work on a failed or unsettled cohort. Drain
+            # active workers on exit so every already-started stream settles.
+            slots = workers if complete else min(workers, 4 - losses)
+            while len(active) < slots and (job := next(queue, None)):
+                active[pool.submit(_attempt, *job)] = job[1:3]
+            if not active:
+                return
+            done, _ = wait(active, return_when=FIRST_COMPLETED)
+            for future in done:
+                trial, arm = active.pop(future)
+                result = future.result()
+                print(trial, arm, result["approved"], result["model_usd"], flush=True)
+                if not result["settled"]:
+                    raise ValueError("Reconcile uncertain charges before another trial.")
+                if arm == "candidate" and not result["approved"]:
+                    losses += 1
+            if losses > 3 and not complete:
                 raise ValueError("Four failed trials rule out 33/36. Stop paid work and investigate.")
 
 
@@ -141,6 +177,14 @@ def main():
     setup.add_argument("photograph", type=Path)
     batch = commands.add_parser("run")
     batch.add_argument("--limit", type=int, default=1, help="Maximum additional paid jobs")
+    batch.add_argument(
+        "--complete-study",
+        action="store_true",
+        help="Measure the whole cohort even after qualification fails",
+    )
+    batch.add_argument(
+        "--workers", type=int, choices=range(1, 5), default=1, help="Maximum simultaneous isolated jobs"
+    )
     blind = commands.add_parser("blind")
     blind.add_argument("sources", type=Path, help="Private JSON mapping of prompt IDs to local MPD paths")
     commands.add_parser("report")
@@ -148,7 +192,7 @@ def main():
     if args.action == "prepare":
         prepare(args.root, args.briefs, args.photograph, strategy=args.strategy)
     elif args.action == "run":
-        run(args.root, args.limit)
+        run(args.root, args.limit, complete=args.complete_study, workers=args.workers)
     else:
         from .evaluation import packets, report
 
