@@ -2142,3 +2142,55 @@ Restricted inventory. First lots [('15068', 1, 3)]
     art = sculpt.repair_context(data, "", "Visual repair: soften")
     assert "f.band" in art[-1]["text"]
     assert "f.band" in data[-1]["text"]
+
+
+@pytest.mark.parametrize("axis", ["h", "x", "z"])
+def test_loft_interpolation_retains_voids_and_internal_ribs(axis):
+    from pip_premium.candidate.solid import Solid
+
+    body = Solid(None)
+    body.box(4, 4, 4, 1, 1, 1, 72)
+    body.loft([(0, 0, 0, 10, 10), (10, 0, 0, 10, 10)], 1, axis, 1)
+    assert body.cells[4, 4, 4] == 72
+    assert (5, 5, 5) not in body.cells
+    assert (0, 0, 0) not in body.cells
+    assert body.cells[0, 5, 5] == 1
+    assert body.cells[5, 0, 5] == 1
+    assert body.cells[5, 5, 0] == 1
+    assert all(0 <= min(key) and max(key) < 10 for key in body.cells)
+    body.loft([(0, 0, 0, 10, 10), (10, 0, 0, 10, 10)], None, axis)
+    assert not body.cells
+    assert (4, 4, 4) in body.protected
+
+
+def test_loft_rejects_ambiguous_or_excessive_stations():
+    from pip_premium.candidate.solid import Solid
+
+    origin = (3, 0, 0, 3, 3)
+    for last in [(2, 1, 1, 9, 9), (6, 0, 0, -1, 3), (6, 0, 0, 1.1, 3), (6, 0, 0, 4), (400, 0, 0, 60, 60)]:
+        with pytest.raises(ValueError):
+            Solid(None).loft([origin, last], 1)
+
+
+@pytest.mark.parametrize("axis,wall", [("x", 1), ("z", 2), ("h", 0)])
+def test_lofted_body_uses_stock_and_replays_from_the_opening_layer(real_studio, axis, wall):
+    from pip_premium.candidate import replay
+
+    stations = (
+        [(2, 5, 5, 7, 7), (10, 2, 2, 14, 12), (22, 4, 4, 10, 11), (31, 5, 8, 6, 5)]
+        if axis == "h"
+        else [(1, 6, 2, 6, 9), (6, 3, 2, 12, 17), (12, 3, 2, 12, 17), (17, 6, 2, 6, 7)]
+    )
+    code = f"""def design(f):
+    f.box(0,0,0,18,18,2,72)
+    f.loft({stations},1,'{axis}',{wall})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="Loft", brief="shell", checks=["contour"], box=(0, 0, 18, 18, 0, 32))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert {p.color for p in task.parts} == {1, 72}
+    assert {p.name for p in task.parts} & {"50950.dat", "24309.dat", "15068.dat", "11477.dat"}
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")

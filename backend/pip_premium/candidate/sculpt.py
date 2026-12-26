@@ -8,9 +8,9 @@ import numpy as np
 
 from .. import grid
 from ..focus_plan import text
-from . import laminate, solid
+from . import forms, laminate, solid
 
-SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (laminate, solid))
+SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, solid))
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
 distinctive exhibition model of the entire requested subject in a single Python function
@@ -67,6 +67,15 @@ def _specialties(ref, refs, layout):
 def context(ref, refs, layout):
     target = layout.modules[0]
     lines = [ref.vision, layout.rules, "Measured construction tools"]
+    lines.append(
+        "f.loft(stations,color,axis='h',wall=0) interpolates elliptical sections, following "
+        "a changing centerline. Use for flowing body contours, swept outlines and tapering limbs. "
+        "Increasing stations: (h,x,z,width,depth), axis='z' (z,x,h,width,plates), axis='x' "
+        "(x,z,h,depth,plates). Positions are MIN corners. Final station exclusive. "
+        "Example f.loft([(0,2,2,4,4),(7,0,0,8,7),(13,1,0,6,6)],70). "
+        "Prefer over stacked boxes. Wall 0 solid. Use 2 for flaring profiles, 1 for gentle tapers. Shell has closed ends, "
+        "interior preserved for ribs. Keep the profile gradual."
+    )
     available = refs.stock
     rails, rolling, glass = _specialties(ref, refs, layout)
     wheels = []

@@ -5,6 +5,7 @@ import json
 if __package__:
     from ..grid import S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
+    from .forms import loft
     from .laminate import laminate
     from .shapes import on_axle
 else:
@@ -57,6 +58,9 @@ class Solid:
                 inset = 0 if axis == "h" else int((n * (1 - max(0, 1 - a - b) ** 0.5) + 1) / 2)
                 if n > 2 * inset:
                     self.box(x + i, z + j, h + inset, 1, 1, n - 2 * inset, color)
+
+    def loft(self, stations, color, axis="h", wall=0):
+        loft(self, stations, color, axis, wall)
 
     def runs(self, x, z, h, runs, color):
         """Each run can change width, side offset, elevation and thickness."""
