@@ -589,12 +589,19 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
         ("pattern", sculpt.PATTERN),
     ]
     shown = set()
+    targets = []
     for stage, brief in passes:
-        session.stage = stage
         target = pool[-1]
+        if stage == "finish":
+            targets = review.critique(session, studio, ref, plan.modules[0], target)
+        issue = targets.pop(0) if targets else ""
+        session.stage = stage
         variants = []
         try:
-            if stage in ("surfaces", "finish"):
+            if issue:
+                preview, focus_views = review.repair_proof(studio, target), []
+                brief = sculpt.ADDRESS + "\nVisual evidence: " + issue
+            elif stage in ("surfaces", "finish"):
                 preview, focus_views = review.inspection(studio, target, plan.modules[0])
             else:
                 preview, focus_views = review.proof(studio, target), []
@@ -611,10 +618,10 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
                     *used_mounts(studio, target.code),
                     *(
                         _shape_advice(studio, plan.modules[0], target)
-                        if stage in ("surfaces", "contour")
+                        if issue or stage in ("surfaces", "contour")
                         else ()
                     ),
-                    *(refs.details(stage, shown) if refs else ()),
+                    *(refs.details(stage, shown, issue) if refs else ()),
                     *focus_views,
                 ],
             )

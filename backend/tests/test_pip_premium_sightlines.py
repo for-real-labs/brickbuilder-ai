@@ -402,3 +402,109 @@ def test_material_key_preserves_identical_cameras_and_aligned_rows(studio, featu
     assert materials.append_to(raw).height == raw.height + materials.preview().height
     assert review._views(studio, clear)[-2]["text"].startswith("Diagnostic only")
     assert len(review._views(studio, solid)) == 8
+
+
+def test_art_direction_reads_full_review_evidence_without_authorizing_anything(studio, feature, monkeypatch):
+    job = SimpleNamespace(parts=[panel(4, 30)], option=1, code="secret program")
+    module = SimpleNamespace(checks=["keep cutout"], details=[feature])
+    ref = SimpleNamespace(content=[text("requested inset"), {"type": "image", "source": "customer"}])
+    log = []
+    session = SimpleNamespace(allocate=lambda *args: log.append(args), event=lambda **kw: log.append(kw))
+    notes = ["Raise the inset above the rim", "Separate the two accents"]
+
+    def inspect(meter, query, maximum, reserve, effort):
+        assert log == [("section_review", "critique", "0.080")]
+        assert maximum == 850 and reserve == 0 and effort == "medium"
+        blocks = query["messages"][0]["content"]
+        assert blocks[:2] == ref.content and "keep cutout" in blocks[2]["text"]
+        assert job.code not in str(blocks)
+        assert sum(b["type"] == "image" for b in blocks[2:]) >= 9
+        assert any("red inset" in b.get("text", "") and "sq studs" in b["text"] for b in blocks)
+        return SimpleNamespace(
+            stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(notes))]
+        )
+
+    monkeypatch.setattr(review, "send", inspect)
+    assert review.critique(session, studio, ref, module, job) == notes
+    assert log[-1] == {"critique": notes}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "not an array",
+        '{"approved":true}',
+        '[""]',
+        '["good", 0]',
+        '["a","b","c"]',
+        json.dumps(["x" * 501]),
+        "max_tokens",
+        "budget_section_review",
+        "unsettled_request",
+    ],
+)
+def test_optional_critique_never_retries_or_swallows_uncertain_usage(monkeypatch, reply):
+    from pip_premium.focus_plan import StopBuild
+
+    session = SimpleNamespace(allocate=lambda *_: None, event=lambda **kw: None)
+    seen = []
+    monkeypatch.setattr(review, "_views", lambda *_: [])
+
+    def send(_, query, *args):
+        seen.append(query)
+        assert all(b["text"] for b in query["messages"][0]["content"])
+        if reply in ("budget_section_review", "unsettled_request"):
+            raise StopBuild(reply)
+        stop, body = ("max_tokens", '["valid-looking cut"]') if reply == "max_tokens" else ("end_turn", reply)
+        return SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="text", text=body)])
+
+    monkeypatch.setattr(review, "send", send)
+    args = (session, None, SimpleNamespace(content=[text("user")]), None, SimpleNamespace(parts=[]))
+    if reply == "unsettled_request":
+        with pytest.raises(StopBuild, match=reply):
+            review.critique(*args)
+    else:
+        assert review.critique(*args) == []
+    assert len(seen) == 1
+
+
+@pytest.mark.parametrize("fail_first", [False, True])
+def test_two_focused_edits_use_last_checked_design_even_if_one_fails(monkeypatch, fail_first):
+    from pip_premium.candidate import build
+
+    pool = [SimpleNamespace(code=str(i), parts=[panel(4, 20 * i)]) for i in range(5)]
+    session = SimpleNamespace(sculpt=True, event=lambda **_: None)
+    layout = SimpleNamespace(modules=[SimpleNamespace()])
+    monkeypatch.setattr(build, "_explore", lambda *a, **kw: (pool[0], ""))
+    monkeypatch.setattr(build, "_surface_option", lambda *a: None)
+    monkeypatch.setattr(build, "used_mounts", lambda *a: [])
+    monkeypatch.setattr(review, "inspection", lambda *a: ("four", []))
+    monkeypatch.setattr(review, "proof", lambda *a: "four")
+    monkeypatch.setattr(review, "repair_proof", lambda studio, task: "scale " + task.code)
+
+    def critique(*args):
+        assert args[-1] is pool[2]
+        return ["nose", "tail"]
+
+    calls = []
+
+    def script(meter, content, guidance, remaining, code, *, image, commission, **kwargs):
+        calls.append((meter.stage, code, image, commission))
+        return str(len(calls))
+
+    def check(session, studio, tasks, plan, program, variants, aliases):
+        if fail_first and program == "3":
+            raise ValueError("overlap")
+        return [pool[int(program)]]
+
+    monkeypatch.setattr(review, "critique", critique)
+    monkeypatch.setattr(build, "script", script)
+    monkeypatch.setattr(build, "_checked_options", check)
+    proposals = build._finish(session, None, None, [], "", [], layout, pool[0], set(), None)
+    assert len(calls) == 4
+    assert calls[2] == ("finish", "2", "scale 2", sculpt.ADDRESS + "\nVisual evidence: nose")
+    previous = "2" if fail_first else "3"
+    assert calls[3] == ("pattern", previous, "scale " + previous, sculpt.ADDRESS + "\nVisual evidence: tail")
+    assert proposals[-1] is pool[4]
+    if fail_first:
+        assert pool[3] not in proposals

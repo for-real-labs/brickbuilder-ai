@@ -404,9 +404,9 @@ class Studies:
             self.credits[path, section] = credit
             yield note, image
 
-    def details(self, stage, used):
+    def details(self, stage, used, issue=""):
         """Choose one previously unstudied feature for this specialist's two reference crops."""
-        return self._cards(_terms(DETAILS[stage]), used, limit=2)
+        return self._cards(_terms(issue or DETAILS[stage]), used, limit=2)
 
     def repair(self, defect, used):
         """A single fresh local example for a specific visual defect, at most twice."""

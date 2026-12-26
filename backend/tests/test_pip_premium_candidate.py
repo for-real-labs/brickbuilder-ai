@@ -3056,6 +3056,8 @@ def test_specialists_compare_two_new_examples_of_their_own_technique(monkeypatch
         ]
         assert all(blocks[i]["type"] == "image" for i in (2, 4))
     assert refs.details("finish", shown) == []
+    directed = refs.details("finish", set(), "recess the front lamp grille")
+    assert "front lamp" in directed[0]["text"]
 
 
 def test_studied_pair_builds_on_painted_support_and_keeps_exact_guide(real_studio, monkeypatch):
