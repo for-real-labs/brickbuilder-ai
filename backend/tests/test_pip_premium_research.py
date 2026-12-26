@@ -294,3 +294,52 @@ def test_technical_search_counts_neighboring_components_once_per_heading():
     belt = {"set": "kit", "feature": "belt", "parts": "hinge"}
     assert next(research.select(shelf, [roller], require_technique=True))[1] == "a"
     assert next(research.select(shelf, [roller, wheel, belt], require_technique=True))[1] == "b"
+
+
+def test_connection_index_checks_the_packaged_shelf_and_ignores_stale_copies(tmp_path):
+    from pip_agent.examples.premium_library import ARCHIVE, SetShelf
+    from pip_premium.candidate import connections
+
+    rows = connections._library()
+    assert {row[2] for row in rows} == {"rim-tyre", "axle", "pin", "bar-clip"}
+    shelf = SetShelf(None)
+    for path, ordinal, _, a, b, mounted, size in rows:
+        assert 0 < ordinal < len(shelf.paths[path]["sections"])
+        assert a and b and 2 <= size <= 160 and mounted in (0, 1)
+    assert not list(connections._read(ARCHIVE, tmp_path / "missing"))
+    other = tmp_path / "archive.zip"
+    other.write_bytes(b"new edition")
+    assert not list(connections._read(other, ARCHIVE.with_name("connections.csv")))
+
+
+def test_pair_requests_require_the_joint_itself():
+    from pip_premium.candidate import connections
+
+    def need(feature, parts):
+        return connections.request({"feature": feature, "parts": parts})
+
+    assert not need("smooth panel", "hinge plate, clip, bar")
+    assert not need("segmented casing", "round plate")
+    pivot = need("segmented arm", "round plate, ball joint, axle")
+    assert pivot.matches(["bar-clip"], ["Clip", "Bar"])
+    assert not pivot.matches(["stud"], ["Clip", "Round Plate"])
+    assert not pivot.matches(["axle"], ["Axle", "Brick with axlehole"])
+    gear = need("drive gears", "tooth gear, axle")
+    assert not gear.matches(["axle"], ["Bush", "Axle"])
+    assert not gear.matches(["stud"], ["Gear", "Stud"])
+    assert gear.matches(["axle"], ["Gear", "Axle"])
+    assert need("cast wheel", "tire wheel").matches(["rim-tyre"], ["Tyre", "Rim"])
+
+
+def test_local_contact_view_uses_only_direct_neighbors_in_the_source_frame():
+    from pip_premium.candidate.studies import _local_grip
+
+    source = ["not connected", "axle", "further", "gear", "support", "bush"]
+    measured = [
+        {"sourceIndex": 3, "contacts": {1: ["axle"]}},
+        {"sourceIndex": 1, "contacts": {0: ["axle"], 2: ["axle"], 3: ["axle"]}},
+        {"sourceIndex": 4, "contacts": {1: ["axle"], 4: ["stud"]}},
+        {"sourceIndex": 5, "contacts": {1: ["axle"]}},
+        {"sourceIndex": 2, "contacts": {2: ["stud"]}},
+    ]
+    assert _local_grip(source, measured, (0, 1)) == ["gear", "axle", "support", "bush"]

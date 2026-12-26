@@ -87,9 +87,31 @@ workspace. A file already present there stays in place.
 In a private development replay of 105 feature queries, the first illustrated
 joint shared a non-generic part term with the requested parts in 83 cases, up
 from 47. The first card included a measured mounting recipe in 84 cases, up
-from 82. Coverage fell from 101 to 98. Some matches are superficial. A tree
-made from round bricks can still appear when the designer asks for a segmented
-trunk. Evaluate the actual render before deciding whether to use a technique.
+from 82. Coverage fell from 101 to 98. A stack of round bricks illustrated
+why a word match alone is insufficient for a request for segmented joints.
+
+### Measured connection search
+
+For a mechanism, check the exact connector in the pictured pair. A gear
+request needs a gear on the shaft, a tire needs its rim and a hinge study
+needs a clip on a bar or a pin in a hole. These are static examples. They
+cannot establish range of motion, locking positions or load capacity.
+
+The [reference shelf](../../pip_agent/examples/archive/README.md) includes
+a compact lookup table for 833 sections. If a source description leads to
+a stud attachment on an unrelated part, the candidate can search up to
+four other sets by joint and stock. The alternative view isolates the pair
+and up to six direct neighbors. Measurements refer to that crop. The two
+parts alone are tested together. The whole model still needs independent
+checks after reuse. Stale archive data disables the index.
+
+On the same development sample, 11 of the 105 requests used these rules.
+The number of first pairs matching the requested connector family and
+required part rose from 1 to 11. Two examples each passed the family check
+on the new search. Five first pairs could also mount on a studded plate.
+Overall coverage rose from 98 to 99 and first mounts from 84 to 85.
+First part-term matches fell from 83 to 82. These are search diagnostics,
+not independent comparisons of the generated designs.
 
 ### Reusable units
 

@@ -16,12 +16,14 @@ from ..focus_plan import text
 from ..geometry import Piece, boxes, expand, sections
 from ..render import render
 from ..tools import encode_image
+from . import connections
 from .shapes import SHAPES
 from .stock import suggestions
 
 PAIR_KEY = (
     "Left: reference. Right: isolated pairLDU, A at origin, identity. B offset and row-major rotation, "
-    "pullB to remove B alone. Open candidates [A/B,kind,index,XYZ,axis or span] in A frame. "
+    "fit is a verified static connection only. pullB to remove B alone. "
+    "Open candidates [A/B,kind,index,XYZ,axis or span] in A frame. "
     "Check stock and clearance again."
 )
 PAIR_TOOL = (
@@ -134,9 +136,14 @@ def _isolated(joint):
     ]
 
 
-def _preferred_pairs(measured, parts):
+def _preferred_pairs(measured, parts, *, goal=None):
     """Prioritize actual joint hardware without spending every probe on one fit."""
     indices = [(i, j) for i, row in enumerate(measured) for j in row["joins"] if i < j]
+    if goal:
+        indices = [
+            (i, j) for i, j in indices
+            if goal.matches(measured[i]["contacts"].get(j, ()), (measured[i]["name"], measured[j]["name"]))
+        ]
     query = research._technique_terms(parts) - research.BASIC_PART_TERMS
     if not query:
         return indices[:6]
@@ -150,8 +157,8 @@ def _preferred_pairs(measured, parts):
     return list(dict.fromkeys([*best, *indices[:6]]))[:6]
 
 
-def _coupling(studio, parts, measured, request=""):
-    for i, j in _preferred_pairs(measured, request):
+def _coupling(studio, parts, measured, request="", *, goal=None):
+    for i, j in _preferred_pairs(measured, request, goal=goal):
         left, right = measured[i], measured[j]
         first, second = left["sourceIndex"], right["sourceIndex"]
         a, b = parts[first], parts[second]
@@ -173,7 +180,11 @@ def _coupling(studio, parts, measured, request=""):
             except ValueError:
                 continue
         studs = {}
-        directions = contacts(pair, studio.profiles, studs)[1].get(0)
+        kinds = {}
+        directions = contacts(pair, studio.profiles, studs, joint_kinds=kinds)[1].get(0)
+        joint["fit"] = sorted(kinds.get((0, 1), ()))
+        if goal and not goal.matches(joint["fit"], (left["name"], right["name"])):
+            continue
         if (0, 1) in studs:
             joint["studXYZ"] = _numbers(min(studs[0, 1]))
         if not directions:
@@ -185,10 +196,19 @@ def _coupling(studio, parts, measured, request=""):
             if not bodies.hit(1, 0, pull):
                 return {
                     **joint,
+                    "rows": (i, j),
                     "pullB": _numbers(pull),
                     "open": _sites(studio, parts, (first, second)),
                 }
     return None
+
+
+def _local_grip(parts, measured, pair):
+    """Show the two owners and up to six pieces with measured direct contact."""
+    i, j = pair
+    neighbors = set(measured[i]["contacts"]) | set(measured[j]["contacts"])
+    nearby = sorted(neighbors - {i, j})[:6]
+    return [parts[measured[k]["sourceIndex"]] for k in (i, j, *nearby)]
 
 
 def _fits(studio, pair, *seats):
@@ -254,6 +274,8 @@ class Studies:
                 studio.shelf, features, per_feature=5, require_technique=True
             ):
                 self.ranked[feature["feature"]].append((path, section))
+        self.links = connections.alternatives(studio, self.stock, features)
+        self.presented = {}
         self.credits = {}
         self.mounts = {}
         self.previews = {}
@@ -279,9 +301,21 @@ class Studies:
             return None
         feature = self.features[index]
         measured, missed = research._measure(s, parts, feature, self.stock, indexed=True)
-        pair = _coupling(s, parts, measured, feature["parts"])
+        pair = _coupling(s, parts, measured, feature["parts"], goal=connections.request(feature))
         if not pair:
             return None
+        direct = self.ranked[feature["feature"]]
+        rows = pair.pop("rows")
+        if (path, section) in direct:
+            rank = direct.index((path, section))
+            description = s.shelf.assemblies[f"{path}#{section}"][:150]
+        else:
+            rank = 5 + self.links[index].index((path, section))
+            parts = _local_grip(parts, measured, rows)
+            # The crop contains only measured rows. Only the pair has been fit-tested.
+            missed = parts[2:]
+            labels = " + ".join(measured[k]["name"][:46] for k in rows)
+            description = "Alternative static fit. Local contacts only. " + labels
         lo, hi = boxes(s.lib, parts).transpose(1, 0, 2)
         dims = (hi.max(0) - lo.min(0)).round(1).tolist()
         lots = Counter((p.name[:-4], p.color) for p in parts)
@@ -305,7 +339,6 @@ class Studies:
             "set": s.shelf.descriptions[path].split()[0],
             "source": source,
         }
-        description = s.shelf.assemblies[f"{path}#{section}"][:150]
         note = {
             "feature": feature["feature"],
             "technique": description,
@@ -318,7 +351,6 @@ class Studies:
         }
         isolated = _isolated(pair)
         image = _card_image(s.lib, parts, isolated)
-        rank = self.ranked[feature["feature"]].index((path, section))
         recipe = _mount(s, isolated, (rank + 1) * 10 + index)
         if recipe:
             note["mount"] = recipe["mount"]
@@ -328,9 +360,14 @@ class Studies:
         """Select two distinct examples. Prefer usable mounts with matching hardware."""
         feature = self.features[index]
         request = research._technique_terms(feature["parts"]) - research.BASIC_PART_TERMS
+        goal = connections.request(feature)
         seen, choices = set(), []
         remaining = 2
-        for path, section in self.ranked[feature["feature"]]:
+        direct = self.ranked[feature["feature"]]
+        fallback = self.links.get(index, ())
+        for path, section in dict.fromkeys([*direct, *fallback]):
+            if (path, section) not in direct and self.presented.get((path, section), index) != index:
+                continue
             try:
                 result = self.example(index, path, section)
             except (KeyError, OSError, ValueError):
@@ -340,7 +377,10 @@ class Studies:
             signature, note, image, credit, recipe = result
             seen.add(signature)
             names = (self.studio.lib.titles[pid + ".dat"] for pid in note["pairLDU"]["ids"])
-            match = any(request & research._technique_terms(name) for name in names)
+            if goal:
+                match = goal.fits[0] in note["pairLDU"]["fit"]
+            else:
+                match = any(request & research._technique_terms(name) for name in names)
             score = int(match) + int(recipe is not None)
             # A perfect first choice needs no second render for a single-card prompt.
             card = path, section, note, image, credit, recipe
@@ -360,6 +400,7 @@ class Studies:
             if recipe:
                 self.mounts[str(recipe["mount"]["key"])] = recipe
                 self.studio.ws.references[MOUNTS] = json.dumps(self.mounts, separators=(",", ":"))
+            self.presented[path, section] = index
             self.credits[path, section] = credit
             yield note, image
 

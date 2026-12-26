@@ -4999,3 +4999,46 @@ def test_trim_cannot_rest_on_tiled_posts(real_studio):
     code = _POSTS.replace("u.part(3003,0,0,1,1)", "u.box(0,0,1,2,2,3,1)") + "        f.part(18674,x,1,7,71,a)"
     groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
     assert repeats.collect_trim(real_studio, groups) is None
+
+
+def test_indexed_joint_suggestions_are_measured_again_and_respect_inventory(real_studio, monkeypatch):
+    from pip_agent.examples.premium_library import SetShelf
+    from pip_premium.candidate import connections, studies
+
+    from scripts.build_premium_connections import measure
+
+    s = real_studio
+    monkeypatch.setattr(s, "shelf", SetShelf(None))
+    monkeypatch.setattr(s.ws, "references", dict(s.ws.references))
+    # Exercise the archive index independently of direct subject matches.
+    monkeypatch.setattr(research, "select", lambda *args, **kwargs: ())
+    features = [
+        {"set": "rig", "feature": "folding joint", "parts": "hinge clip bar"},
+        {"set": "rig", "feature": "driven gear", "parts": "gear axle"},
+        {"set": "rig", "feature": "wheel", "parts": "tyre rim"},
+        {"set": "rig", "feature": "connecting rod", "parts": "pin beam"},
+    ]
+    refs = studies.Studies(s, features)
+    for i, expected in enumerate(("bar-clip", "axle", "rim-tyre", "pin")):
+        card, image = next(refs.examples(i))
+        assert image["type"] == "image"
+        joint = card["pairLDU"]
+        assert expected in joint["fit"] and "rows" not in joint
+        assert next(refs.examples(i))[0] == card
+        assert card["technique"].startswith("Alternative static fit.")
+        pair = studies._isolated(joint)
+        kinds = {}
+        links = studies.contacts(pair, s.profiles, joint_kinds=kinds)
+        assert expected in kinds[0, 1]
+        assert links == studies.contacts(pair, s.profiles)
+        indexed = measure(s, refs.stock, pair, {})
+        assert (expected, *sorted(joint["ids"])) in indexed
+        pair[0].xyz[0] += 500
+        assert not measure(s, refs.stock, pair, {})
+    assert not any(connections.alternatives(s, {}, features).values())
+
+    def exhausted(parts):
+        raise ValueError("Inventory exhausted")
+
+    monkeypatch.setattr(s, "validate_parts", exhausted)
+    assert not list(studies.Studies(s, features).examples(0))

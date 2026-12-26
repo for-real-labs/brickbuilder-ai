@@ -71,6 +71,7 @@ class Fit:
     outward: np.ndarray
     reversible: bool
     interference_fit: bool
+    kind: str = "mate"
 
 
 # Central, keyed Z bores only. The four eccentric holes on 3649 are distinct.
@@ -107,7 +108,7 @@ def axle_fit(shaft, receiver, *, gears=False):
     # Existing fits require the centreline. Cover the whole new gear or half bush.
     if abs(delta[2]) + depth > length + .01:
         return None
-    return Fit(shaft.rotation[:, 0], True, receiver.name == "56145.dat")
+    return Fit(shaft.rotation[:, 0], True, receiver.name == "56145.dat", "axle")
 
 
 def pin_fit(receiver, pin, sign):
@@ -122,7 +123,7 @@ def pin_fit(receiver, pin, sign):
     delta[axis] = abs(delta[axis]) - distance
     if np.linalg.norm(delta) > .01:
         return None
-    return Fit(sign * outward, False, False)
+    return Fit(sign * outward, False, False, "pin")
 
 
 # The 3673 has a central stop and two compressible connect.dat ends.
@@ -162,14 +163,14 @@ def crank_pin_fit(receiver, pin, sign):
         delta = receiver.rotation @ (center - offset)
         for seat in (-20, 0, 20):
             if np.linalg.norm(delta - seat * along) <= .01:
-                return Fit(sign * (1 if seat < 0 else -1) * along, False, False)
+                return Fit(sign * (1 if seat < 0 else -1) * along, False, False, "pin")
         return None
     direction = np.sign(offset[axis])
     outward = receiver.rotation[:, axis] * direction
     center[axis] = direction * 10
     if abs(outward @ pin.rotation[:, 0]) < .999999 or np.linalg.norm(center - offset) > .01:
         return None
-    return Fit(sign * outward, False, False)
+    return Fit(sign * outward, False, False, "pin")
 
 
 class WheelFits:
@@ -262,4 +263,5 @@ class WheelFits:
             return None
         if not np.allclose(a.rotation.T @ b.rotation, np.reshape(spec.rotation, (3, 3)), atol=1e-5, rtol=0):
             return None
-        return Fit(sign * (a.rotation @ spec.outward), spec.flexible, spec.flexible)
+        kind = "rim-tyre" if spec.flexible else "mate"
+        return Fit(sign * (a.rotation @ spec.outward), spec.flexible, spec.flexible, kind)

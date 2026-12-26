@@ -239,7 +239,8 @@ def _measure(studio, parts, feature, stock, *, indexed=False):
         scores.append(3 * len(target & _words(title)) + len(target & _words(part.section)))
     if not parts:
         return [], []
-    links = contacts(usable, studio.profiles)
+    kinds = {} if indexed else None
+    links = contacts(usable, studio.profiles, joint_kinds=kinds)
     anchor = max(range(len(usable)), key=lambda i: (scores[i], len(links[i])), default=None)
     origin = usable[anchor].xyz if usable else parts[0].xyz
     shapes = [
@@ -266,6 +267,9 @@ def _measure(studio, parts, feature, stock, *, indexed=False):
         })
         if indexed:
             result[-1]["sourceIndex"] = original[i]
+            result[-1]["contacts"] = {
+                index[j]: sorted(kinds[min(i, j), max(i, j)]) for j in links[i] if links[i][j]
+            }
     return result, shapes
 
 

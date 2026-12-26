@@ -25,20 +25,22 @@ def _matches(plug, socket):
         yield direction
 
 
-def contacts(parts, profiles, stud_sites=None):
+def contacts(parts, profiles, stud_sites=None, *, joint_kinds=None):
     by_kind = defaultdict(list)
     for i, p in enumerate(parts):
         for port in profiles.get(p.name).ports:
             by_kind[port.kind].append((i, p.xyz + p.rotation @ port.point, p.rotation @ port.axis))
     links = [{} for _ in parts]
 
-    def join(i, j, directions):
+    def join(i, j, directions, kind):
         if i == j:
             return
         # Simultaneous contacts must all release with the same translation.
         choices = {key(v) for v in directions}
         if j in links[i]:
             choices = {v for v in choices if any(np.dot(v, w) > 0.9999 for w in links[j][i])}
+        if joint_kinds is not None:
+            joint_kinds.setdefault((min(i, j), max(i, j)), set()).add(kind)
         links[j][i] = choices
         links[i][j] = {tuple(-x for x in v) for v in choices}
 
@@ -55,7 +57,7 @@ def contacts(parts, profiles, stud_sites=None):
                 for direction in _matches((pos, axis), (center, normal if male == "stud" else -normal)):
                     if stud_sites is not None and male == "stud":
                         stud_sites.setdefault((min(i, j), max(i, j)), set()).add(key(pos))
-                    join(i, j, [direction])
+                    join(i, j, [direction], male)
     for kind in ("bore", "clip"):
         seats = by_kind[kind]
         if not seats:
@@ -77,7 +79,7 @@ def contacts(parts, profiles, stud_sites=None):
                     clearance = 4
                 if (abs(normal @ axis) > 0.9999 and clearance - TOL <= depth <= length - clearance + TOL
                         and np.linalg.norm(center - pos - depth * axis) < TOL):
-                    join(i, j, [axis, -axis])
+                    join(i, j, [axis, -axis], "bar-" + kind)
     wheels = getattr(profiles, "wheels", None)
     if wheels:
         indices = [i for i, p in enumerate(parts) if p.name in wheels.names]
@@ -91,7 +93,7 @@ def contacts(parts, profiles, stud_sites=None):
                     match = wheels.match(parts[i], parts[j])
                     if match:
                         d = match.outward
-                        join(i, j, [d, -d] if match.reversible else [d])
+                        join(i, j, [d, -d] if match.reversible else [d], match.kind)
     return links
 
 
