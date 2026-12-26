@@ -69,8 +69,9 @@ Run the blind command once after the paired trial. Only this offline command rea
 | Complexity | Distinct features, layered construction, interiors, mechanisms and purposeful modules |
 | Parts | Useful specialized shapes, sideways work, economical reuse and availability |
 | Buildability | Connection and clearance evidence, structural support, sequence and legible instructions |
+| Fidelity | The original request, constraints and distinguishing details in any input image |
 
-Use 1 for major deficiencies, 3 for a competent build and 5 for an exceptional result. Inspect anonymized instructions and physical evidence separately before completing buildability ratings. The render packet alone cannot certify buildability. A majority of three reviewers must prefer the candidate for a visual win. Ties and failed candidate jobs earn no win. A failed baseline loses to an approved candidate. Repeated views of an archived model represent one historical design.
+Use 1 for major deficiencies, 3 for a competent build and 5 for an exceptional result. Inspect anonymized instructions and physical evidence separately before completing buildability ratings. The render packet alone cannot certify buildability. A majority of three reviewers must prefer the candidate for a visual win. Ties and failed candidate jobs earn no win. A failed baseline loses its attempt. The report lists those unopposed completions separately and counts only blind votes toward the 24 wins. Repeated views of an archived model represent one historical design.
 
 Supply measured candidate charges for **every** attempt in `costs.json`, keyed by trial ID such as `Q01-1`, with decimal `compute_usd` and `delivery_usd`. Include rendering, validation, guide generation, queue, storage and delivery exactly once. Record independent physical build outcomes in `physical.json` as booleans for `car`, `leg`, `wing` and `axle`. Require builders to work solely from the generated instructions. Leave missing evidence unset.
 

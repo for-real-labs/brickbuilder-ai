@@ -246,6 +246,14 @@ def test_release_gate_counts_attempts_ties_and_unpriced_work():
     }
     ratings = {(key, arm): (True, dict.fromkeys(AXES, 1)) for key in TRIALS for arm in COMPETITORS}
     assert gate(jobs, ratings, costs, proof)["qualified"]
+    for key in TRIALS[:13]:
+        jobs[key, "baseline"]["approved"] = False
+    unopposed = gate(jobs, ratings, costs, proof)
+    assert unopposed["unopposed_completions"] == 13
+    assert unopposed["comparisons"]["baseline"]["wins"] == 23
+    assert not unopposed["qualified"]
+    for key in TRIALS[:13]:
+        jobs[key, "baseline"]["approved"] = True
     for key in TRIALS[:3]:
         jobs[key, "candidate"]["approved"] = False
     result = gate(jobs, ratings, costs, proof)
@@ -267,12 +275,12 @@ def test_blind_vote_requires_three_scores_and_majority(tmp_path):
 
     (tmp_path / "key.json").write_text(json.dumps({"x": ["Q01-1", "baseline", "right"]}))
     for i, winner in enumerate(("right", "tie", "right"), 1):
-        (tmp_path / f"judge-{i}.csv").write_text(",".join(COLUMNS) + f"\nx,{winner},2,2,2,2,4,4,4,4\n")
+        (tmp_path / f"judge-{i}.csv").write_text(",".join(COLUMNS) + f"\nx,{winner},2,2,2,2,2,4,4,4,4,4\n")
     choice, delta = votes(tmp_path)["Q01-1", "baseline"]
     assert choice and delta["aesthetics"] == 2
-    (tmp_path / "judge-1.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,4,4,4,4\n")
+    (tmp_path / "judge-1.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,2,4,4,4,4,4\n")
     assert not votes(tmp_path)["Q01-1", "baseline"][0]
-    (tmp_path / "judge-2.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,4,4,4,6\n")
+    (tmp_path / "judge-2.csv").write_text(",".join(COLUMNS) + "\nx,tie,2,2,2,2,2,4,4,4,4,6\n")
     assert not votes(tmp_path)
 
 

@@ -16,7 +16,7 @@ from .ledger import COMPUTE_RESERVE, DELIVERY_RESERVE, MODEL_LIMIT, Ledger
 from .review import ANGLES, sheet
 
 COMPETITORS = ("baseline", "archive")
-AXES = ("aesthetics", "complexity", "parts", "buildability")
+AXES = ("aesthetics", "complexity", "parts", "buildability", "fidelity")
 COLUMNS = ["pair", "better"] + [side + "_" + axis for side in ("left", "right") for axis in AXES]
 JUDGES = range(1, 4)
 
@@ -153,6 +153,7 @@ def votes(directory):
 def gate(jobs, judgments, costs, physical):
     """Count ties and absent judgments as non-wins. Missing cost evidence blocks qualification."""
     successes = 0
+    baseline_losses = 0
     paid = Decimal(0)
     missing, issues = [], []
     wins, held, totals, pairs = Counter(), Counter(), Counter(), Counter()
@@ -187,17 +188,19 @@ def gate(jobs, judgments, costs, physical):
             continue
         successes += 1
         for arm in COMPETITORS:
-            if arm == "baseline" and baseline and not baseline["approved"]:
-                win = True
-            else:
-                decision = judgments.get((trial, arm))
-                if decision is None:
-                    issues.append(f"{trial} missing {arm} comparison")
-                    continue
-                win, delta = decision
-                pairs[arm] += 1
-                for k in AXES:
-                    totals[arm, k] += delta[k]
+            if arm == "baseline" and not verified(baseline):
+                # The control lost an attempt. There was no anonymous pair to judge.
+                if baseline and baseline["settled"] and not baseline["approved"]:
+                    baseline_losses += 1
+                continue
+            decision = judgments.get((trial, arm))
+            if decision is None:
+                issues.append(f"{trial} missing {arm} comparison")
+                continue
+            win, delta = decision
+            pairs[arm] += 1
+            for k in AXES:
+                totals[arm, k] += delta[k]
             wins[arm] += win
             if trial.split("-")[0] in HOLDOUT:
                 held[arm] += win
@@ -224,6 +227,7 @@ def gate(jobs, judgments, costs, physical):
         "missing": missing,
         "issues": issues,
         "verified": successes,
+        "unopposed_completions": baseline_losses,
         "planned": count,
         "completion": successes / count if not missing else None,
         "average_attempt_usd": str(paid / count) if priced else None,
