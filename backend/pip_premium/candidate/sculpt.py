@@ -845,7 +845,41 @@ def _repair_methods(issue):
     terms = catalog.tokens(issue) | catalog.concepts(issue)
     hits = [(len(terms.intersection(keys.split())), tools) for keys, tools in _REPAIR_METHODS.items()]
     matches = [tools for score, tools in sorted(hits, key=lambda row: -row[0]) if score]
-    return {name for group in matches[:3] for name in group}
+    names = {name for group in matches[:3] for name in group}
+    if "porthole" in terms or (
+        terms.intersection(("window", "lens", "glazing", "glass", "skylight"))
+        and terms.intersection(("round", "circular", "disc", "disk", "oval", "circle"))
+    ):
+        names.add("porthole")
+    return names
+
+
+def _commitments(header):
+    """Keep the scale and measured placements even when the full plan was too ambitious."""
+    size = re.search(r"Target X width [0-9]+, Z depth [0-9]+, H [0-9]+ plates\.", header)
+    lines = [size[0]] if size else []
+    for line in header.splitlines():
+        if re.search(r"\bf\.\w+", line) and re.search(r"\d", line):
+            instruction = line.removeprefix(size[0]).strip() if size else line
+            if sum(map(len, lines)) + len(instruction) <= 1600:
+                lines.append(instruction)
+    return "\n".join(lines)
+
+
+def continuation_context(content, prefix, partial):
+    """Keep all original request blocks. Only shorten our own plan and code excerpt."""
+    packet = content
+    if content and content[-1]["type"] == "text":
+        header, marker, tools = content[-1]["text"].partition("\nMeasured construction tools\n")
+        if marker:
+            limits = [line for line in tools.splitlines() if line.startswith("Restricted inventory")]
+            notes = "\n".join([_commitments(header), *limits]).strip()
+            packet = [*content[:-1], *([text(notes)] if notes else [])]
+    if len(prefix) > 4800:
+        first = prefix[:1000].rpartition("\n")[0]
+        last = prefix[-3800:].partition("\n")[2]
+        prefix = first + "\n# Earlier lines omitted from view. Resume only at the end.\n" + last
+    return [*packet, text(f"Complete lines\n{prefix}\nPartial line\n{partial}")]
 
 
 def drawing_context(content, examples, *, retry=False):
@@ -870,9 +904,7 @@ def drawing_context(content, examples, *, retry=False):
         chosen += " " + " ".join(re.findall(r"^(\d{3,6}[a-z]?) ", tools, re.MULTILINE))
     compact = repair_context(content, chosen, "")
     if retry:
-        # Preserve scale and visual targets but let the simpler draft pick its own layout.
-        size = re.search(r"Target X width [0-9]+, Z depth [0-9]+, H [0-9]+ plates\.", header)
-        header = size[0] if size else ""
+        header = _commitments(header)
     if header:
         compact[-1] = text(header + "\n" + compact[-1]["text"])
     return compact

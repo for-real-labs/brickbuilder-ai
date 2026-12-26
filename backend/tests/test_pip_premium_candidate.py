@@ -638,6 +638,78 @@ def test_dynamic_grid_uses_only_measured_socket_planes(real_studio, yaw):
         build.proposals(real_studio, [], layout, code.replace("16091", "3828"))
 
 
+def test_sculpt_continuation_shortens_only_host_context_and_rejoins_the_full_prefix(tmp_path, monkeypatch):
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    history = []
+    prefix = "def design(f):\n    B=f.box\n" + "".join(f"    B({i},2,0,1,1,1,4)\n" for i in range(450))
+    tail = "    B(450,2,0,1,1,1,4)"
+
+    def send(session, req, tokens, reserve, effort):
+        history.append((session.bucket, req["messages"][0]["content"]))
+        status, body = ("max_tokens", prefix + "    B(45") if len(history) == 1 else ("end_turn", tail)
+        return SimpleNamespace(stop_reason=status, content=[SimpleNamespace(type="text", text=body)])
+
+    monkeypatch.setattr(build, "send", send)
+    photo = {"type": "image", "source": {}}
+    user = [photo, text("Use my 500 parts only")]
+    position = "Mount f.porthole on the two jambs at h16."
+    tools = text(
+        f"Target X width 12, Z depth 9, H 22 plates.\n{position}\nMeasured construction tools\n"
+        "f.porthole measured dish\nRestricted inventory A\n" + "unused palette\n" * 900
+    )
+    original = [*user, tools]
+    context = (original, [text("illustrated reference")])
+    assert build.script(session, context, "", 0) == prefix + tail
+    assert [b for b, _ in history] == ["build", "repair"]
+    packet = history[1][1]
+    assert packet[:2] == user
+    snippet = packet[-1]["text"]
+    assert "B=f.box" in snippet and "B(180," not in snippet
+    assert "B(449," in snippet and snippet.endswith("Partial line\n    B(45")
+    assert len(snippet) < 5000
+    assert "Restricted inventory A" in packet[2]["text"] and position in packet[2]["text"]
+    assert "Target X width 12" in packet[2]["text"] and "unused palette" not in str(packet)
+    assert "illustrated reference" not in str(packet)
+    assert original == [*user, tools]
+
+
+@pytest.mark.parametrize(
+    "reason,tail", [("max_tokens", "    f.box(1,1,0,1,1,1,4)"), ("end_turn", "def design(f): pass")]
+)
+def test_incomplete_or_restarted_continuation_is_a_truncation(tmp_path, monkeypatch, reason, tail):
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    answers = iter([("max_tokens", "def design(f):\n" + "    B=f.box\n" * 50 + "    B(4"), (reason, tail)])
+
+    def send(*args):
+        status, body = next(answers)
+        return SimpleNamespace(stop_reason=status, content=[SimpleNamespace(type="text", text=body)])
+
+    monkeypatch.setattr(build, "send", send)
+    with pytest.raises(ValueError, match="Truncated continuation") as exc:
+        build.script(session, ([text("user"), text("plan\nMeasured construction tools\nf.box")], []), "", 0)
+    assert build._failure_key(str(exc.value)) == "Truncated"
+
+
+def test_measured_window_positions_survive_redraw_and_review_even_with_competing_terms():
+    from pip_premium.candidate import sculpt
+
+    position = "Mount f.porthole at x2 h16."
+    user = text("round windows")
+    tools = text(
+        f"{position}\nMeasured construction tools\nf.porthole side studs\nf.rotors other\n"
+        "Restricted inventory A"
+    )
+    retry = sculpt.drawing_context([user, tools], [], retry=True)
+    assert position in retry[-1]["text"] and "f.porthole side studs" in retry[-1]["text"]
+    for issue in ("round windows", "circular glazing", "portholes"):
+        note = f"Visual repair: {issue}, improve surface ridge seam, clock dial lamp, wing feather fringe."
+        packet = sculpt.repair_context([user, tools], "", note)
+        assert "f.porthole side studs" in packet[-1]["text"] and "f.rotors" not in packet[-1]["text"]
+    assert "porthole" not in sculpt._repair_methods("smooth the cockpit windscreen")
+
+
 def test_truncated_script_can_resume_in_the_middle_of_a_part_id(tmp_path, monkeypatch):
     session = Meter(None, tmp_path)
     prefix = "def build(m):\n    p,b,t,q=grid(m)\n" + "    # placement\n" * 35
