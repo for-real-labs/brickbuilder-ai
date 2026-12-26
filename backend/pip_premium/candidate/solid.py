@@ -1125,7 +1125,7 @@ class Solid:
         if a is not None:
             return support
 
-    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark, pupil, glint):
+    def _optic(self, x, z, h, a, diameter, rim, glass, base, mark=None, pupil=None, glint=None):
         support = self._drum(x, z, h, [(2, 1, rim)], a, base)
         if diameter == 4:
             # Only the inner four sockets are needed. The clutch surface
