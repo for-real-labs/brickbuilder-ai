@@ -482,13 +482,17 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases, *, co
         # specialist edits. A fresh full design risks the same truncation.
         session.event(alternative_skipped="previous_truncation")
         return base, ""
+    maximum = 5400
+    if not session.ledger.redraw_fits(maximum):
+        session.event(alternative_skipped="redraw_too_short")
+        return base, ""
     session.allocate("build", "alternative", "0.27")
     query = request(
         sculpt.PROMPT + guidance + "\n" + sculpt.ALTERNATIVE,
         [*sculpt.edit_context(content[0]), review.proof(studio, base)],
     )
     try:
-        reply = send(session, query, 5400, Decimal(0), "low")
+        reply = send(session, query, maximum, Decimal(0), "low")
         if reply.stop_reason != "end_turn":
             session.event(alternative_skipped=reply.stop_reason)
             return base, ""

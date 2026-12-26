@@ -36,14 +36,17 @@ with the request. Both versions require the same fit and instruction checks.
 adjacent side studs. Its spokes connect the four round corners to a raised hub.
 Allow two studs of projection. The installation uses a separate named assembly and
 reuses the same definition for equal colors across the four wall orientations.
-This is a stationary detail. It cannot stand in for a rotating wheel.
+The alternative uses paired rounded plates on both ends of each spoke. Two crossing
+plates tie the rails to a central foot. Both constructions are stationary details.
+They cannot stand in for a rotating wheel.
 
 The alternate profile can recognize a two-stud thick vertical disc with four
 apertures, a complete cross, matching front and back, a uniform rim and a backing
 for both anchors. Other designs keep their painted geometry. Each candidate must
 pass independent assembly checks, mounting, whole-model validation and review.
 If an initial response was truncated, try the local variations and shorter edits
-before spending on any more detailed geometry. Skip the optional full redraw.
+before spending on any more detailed geometry. Skip the optional full redraw when the first response was truncated or used
+as many output tokens as the optional redraw would allow.
 
 ### Single-row panels
 

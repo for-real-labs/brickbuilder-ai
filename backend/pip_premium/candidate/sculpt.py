@@ -987,6 +987,7 @@ def finish_variants(code, issue):
 def profiles(code, *, open_glazing=False):
     """Try at most two compatible contour changes in the guest before paid exploration."""
     changes = [
+        ("spokes", "rounded spokes"),
         ("visor", "raked glazing"),
         ("fan", "fan elevation"),
         ("drivers", "second linkage"),

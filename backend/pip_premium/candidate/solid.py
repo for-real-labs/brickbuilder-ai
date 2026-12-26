@@ -869,6 +869,15 @@ class Solid:
                 self._vacate(i, j, h - 1, 1, 1, 1)
                 self.place("3070b", i, j, h - 1, backing)
         self._vacate(x, z, h, w, d, height)
+        if self.phase != 1 and str(pid) == "61678":
+            # The two sockets at the high end of the four-stud bow
+            # step up by one and two plates. Only raise an existing seat.
+            for step, rise in enumerate((2, 1)):
+                u, v = ((0, 3 - step), (3 - step, 0), (0, step), (step, 0))[a % 360 // 90]
+                seat = x + u, z + v, h - 1
+                if seat in self.cells:
+                    self.box(x + u, z + v, h, 1, 1, rise, self.cells[seat])
+                    self.covered.add((x + u, z + v, h + rise - 1))
         if self.phase != 1 and str(pid) in ("15068", "24309", "11477", "50950"):
             # The sockets under the high edge sit one plate above the
             # leading row. Support that lip and close the exposed slot.

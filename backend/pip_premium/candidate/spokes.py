@@ -12,22 +12,37 @@ def spokes(body, x, z, h, a, rim, center, base):
     z -= min(uz, 0)
     first, left = body._anchor(x, z, h, a, base)
     second, right = body._anchor(x + ux, z + uz, h, a, base)
-    signature = ("disc", rim, center)
+    rounded = body.profile == "rounded spokes"
+    signature = ("disc", rim, center, rounded)
     if signature not in body.plaques:
         child = body.m.child(f"spoked-disc-{len(body.plaques) + 1}")
         q = grid(child)[3]
-        foot = q(3034, 0, 3, 0, rim)
-        for row in (0, 5):
-            q(3021, 3, row, 0, rim, 90)
-        q(3020, 3, 2, 1, rim, 90)
+        if rounded:
+            # End each radial member with a round stud. The two layers
+            # crossing at the hub tie all eight rails to the central foot.
+            foot = q(3022, 3, 3, 0, rim)
+            for offset in (0, 5):
+                for u in (3, 4):
+                    q(77850, offset, u, 0, rim)
+                    q(77850, u, offset, 0, rim, 90)
+            q(3020, 2, 3, 1, rim)
+            for row in (2, 5):
+                q("3023b", 3, row, 1, rim)
+            q(3020, 3, 2, 2, rim, 90)
+        else:
+            foot = q(3034, 0, 3, 0, rim)
+            for row in (0, 5):
+                q(3021, 3, row, 0, rim, 90)
+            q(3020, 3, 2, 1, rim, 90)
         for i, j, yaw in ((4, 0, 0), (0, 0, 90), (0, 4, 180), (4, 4, 270)):
             q(48092, i, j, 1, rim, yaw)
             q(27507, i, j, 4, rim, yaw)
         for i in (2, 5):
-            q("3069b", i, 3, 1, rim, 90)
+            q("3069b", i, 3, 2 if rounded else 1, rim, 90)
         for j in (2, 5):
-            q("3069b", 3, j, 2, rim)
-        q("4032a", 3, 3, 2, center)
+            q("3069b", 3, j, 3 if rounded else 2, rim)
+        if not rounded:
+            q("4032a", 3, 3, 2, center)
         q(18674, 3, 3, 3, center)
         q(98138, 3.5, 3.5, 4, rim)
         sites = body.joints[foot[0]]["socket"]
@@ -36,7 +51,7 @@ def spokes(body, x, z, h, a, rim, center, base):
             for i, site in enumerate(sites):
                 if site[:3] == [offset, 8, -10]:
                     return i
-            raise ValueError("Missing measured sockets on the 2 x 8 plate.")
+            raise ValueError("Missing measured sockets on the spoked disc mounting plate.")
 
         body.plaques[signature] = child.name, foot, index(-10), index(10)
     name, foot, seat, brace = body.plaques[signature]

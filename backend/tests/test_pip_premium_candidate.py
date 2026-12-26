@@ -3501,3 +3501,88 @@ def test_truncated_foundation_tells_specialists_to_keep_the_recovered_shape(monk
     monkeypatch.setattr(build, "_finish", finish)
     with pytest.raises(StopBuild, match="recovered"):
         build.design(session, None, None, None, module, [], "", set())
+
+
+@pytest.mark.parametrize(("turn", "direction"), [(0, (0, 3)), (90, (3, 0)), (180, (0, 0)), (270, (0, 0))])
+def test_bowed_slope_high_end_fills_only_supported_steps(turn, direction, real_studio, monkeypatch):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+    from pip_premium.candidate.shapes import SHAPES
+    from pip_premium.candidate.solid import Solid
+    from pip_premium.grid import S
+
+    monkeypatch.setitem(S, "61678", SHAPES["61678"])
+    w, d = (1, 4) if turn % 180 == 0 else (4, 1)
+    body = Solid(None)
+    body.place = lambda *args: None
+    body._part(61678, 0, 0, 1, 1, turn)
+    assert not body.cells
+    body.box(0, 0, 0, w, d, 1, 1)
+    body._part(61678, 0, 0, 1, 1, turn)
+    assert body.cells[(*direction, 2)] == 1
+    assert sum(h > 0 for x, z, h in body.cells) == 3
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},1,1)
+    f.part(61678,0,0,1,1,{turn})
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="crown", brief="slope", checks=["support"], box=(0, 0, w, d, 0, 4))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    part = next(i for i, p in enumerate(task.parts) if p.name == "61678.dat")
+    assert len(contacts(task.parts, real_studio.profiles)[part]) >= 2
+    doc, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+def test_rounded_spokes_hold_every_quadrant_by_two_rails_and_mount_twice(real_studio):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,12,12,1,0)
+    f.box(0,0,1,12,12,13,72)
+    f.box(1,1,1,10,10,13,None)
+    f.spokes(5,0,11,0,0,71,72)
+    f.spokes(11,5,11,270,0,71,72)
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="case", brief="fit", checks=["discs"], box=(0, 0, 12, 12, 0, 24))],
+    )
+    key, alt = next(sculpt.profiles(code))
+    assert key == "rounded spokes"
+    task = build.proposals(real_studio, [], layout, alt)[0]
+    links = contacts(task.parts, real_studio.profiles)
+    rails = {i for i, p in enumerate(task.parts) if p.name == "77850.dat"}
+    rims = {i for i, p in enumerate(task.parts) if p.name == "48092.dat"}
+    assert len(rails) == 16 and len(rims) == 8
+    assert all(len(set(links[i]) & rails) == 2 for i in rims)
+    doc, guide = assembly.final(real_studio, [task])
+    assert len([k for k in sections(doc) if "spoked-disc" in k]) == 1
+    assert replay.verify(real_studio.profiles, doc, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    ("status", "tokens", "fits"),
+    [
+        ("end_turn", 5399, True),
+        ("end_turn", 5400, False),
+        ("end_turn", 6100, False),
+        ("max_tokens", 5210, False),
+    ],
+)
+def test_short_redraw_uses_first_attempt_usage_even_after_restart(tmp_path, status, tokens, fits):
+    meter = Meter(None, tmp_path)
+    assert meter.ledger.redraw_fits(5400)
+    call = meter.ledger.reserve("task_0_try_0", "build", 500, 0, 7000, Decimal(0))
+    meter.ledger.settle(call, status, {"input_tokens": 480, "output_tokens": tokens})
+    retry = meter.ledger.reserve("task_0_try_1", "repair", 500, 0, 700, Decimal(0))
+    meter.ledger.settle(retry, "end_turn", {"input_tokens": 480, "output_tokens": 300})
+    restored = Meter(None, tmp_path)
+    assert restored.ledger.redraw_fits(5400) is fits
+    if not fits:
+        layout = SimpleNamespace(modules=[None])
+        base = SimpleNamespace(code="def design(f): pass")
+        assert build._explore(restored, None, None, [], "", layout, base, set()) == (base, "")

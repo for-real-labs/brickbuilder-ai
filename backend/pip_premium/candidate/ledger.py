@@ -78,6 +78,17 @@ class Ledger:
         if exceeded:
             raise StopBuild("authorization_exceeded")
 
+    def redraw_fits(self, maximum):
+        """Compare the first design's full billed output to the shorter optional redraw."""
+        with closing(sqlite3.connect(self.path)) as db:
+            first = db.execute(
+                "SELECT status, usage FROM calls WHERE bucket='build' AND stage='task_0_try_0' ORDER BY id LIMIT 1"
+            ).fetchone()
+        if first is None:
+            return True
+        status, data = first
+        return status == "end_turn" and (json.loads(data) or {}).get("output_tokens", maximum) < maximum
+
     def summary(self):
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
