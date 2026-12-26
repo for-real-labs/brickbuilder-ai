@@ -130,13 +130,22 @@ def test_stud_shifts_proper_rotations_handed_pairs_and_unverified_mirror():
 
 def test_failed_fourth_instance_never_commits_partial_copies(monkeypatch):
     first = interfaces.Design(name="base", brief="flat", box=(0, 0, 5, 1, 0, 1), checks=["flat"])
-    module = first.model_copy(update={"copies": [interfaces.Copy(shift=(x, 0, 0)) for x in range(1, 4)]})
+    module = interfaces.Design(
+        name="tile",
+        brief="flat",
+        box=(0, 0, 1, 1, 1, 2),
+        checks=["flat"],
+        mount=interfaces.Mount(parent=1, stud=(0, 0, 1), clearance="top"),
+        copies=[interfaces.Copy(shift=(x, 0, 0)) for x in range(1, 4)],
+    )
+    plan = interfaces.Layout(rules="flat", modules=[first, module])
+    monkeypatch.setattr(interfaces, "_check_parent", Mock())
     original = Piece("3005.dat", 4, np.zeros(3), np.eye(3))
     previous = ["previous"]
     check = Mock(side_effect=[1, 2, 3, ValueError("fourth collides")])
     monkeypatch.setattr(interfaces.modules, "check", check)
     with pytest.raises(ValueError, match="fourth"):
-        interfaces.check_instances(None, SimpleNamespace(modules=[module]), 0, previous, [original])
+        interfaces.check_instances(Mock(), plan, 1, previous, [original])
     assert previous == ["previous"] and check.call_count == 4
 
 
@@ -197,8 +206,8 @@ def test_builder_filters_colors_for_later_study_without_changing_original():
     assert record["rows"][0][-1] == [4]
 
 
-def test_silhouette_replans_only_once_and_then_stops(tmp_path):
-    session = scripted(tmp_path)
+@pytest.fixture
+def stand_inputs():
     brief = {
         "vision": "small stand",
         "scale": "two",
@@ -211,6 +220,38 @@ def test_silhouette_replans_only_once_and_then_stops(tmp_path):
         "rules": "compact",
         "modules": [{"name": "post", "box": [0, 0, 2, 2, 0, 3], "brief": "upright", "checks": ["cap"]}],
     }
+    return brief, layout
+
+
+@pytest.mark.parametrize("truncated", [True, False])
+def test_layout_retry_keeps_customer_and_numbered_evidence(tmp_path, monkeypatch, stand_inputs, truncated):
+    session = scripted(tmp_path)
+    brief, layout = stand_inputs
+    customer, board = [{"type": "image", "source": name} for name in ("photo", "donor")]
+    caption = focus_plan.text("Study 1, roof")
+    monkeypatch.setattr(feature_plan.evidence, "shortlist", lambda *a, **kw: (None, {}, [caption, board]))
+    monkeypatch.setattr(feature_plan.evidence, "select", lambda *a: ({}, ""))
+    first = answer({"rules": "wrong draft"})
+    if truncated:
+        first.stop_reason = "max_tokens"
+    session.send.side_effect = [answer(brief), first, answer(layout), answer("PASS")]
+    studio = Mock(shelf=None)
+    studio.search_parts_semantic.return_value = []
+    ref, _, _ = feature_plan.prepare(session, studio, [focus_plan.text("A stand"), customer], "")
+    _, initial, retry, check = session.send.call_args_list
+    assert initial.args[2] == 6000 and initial.kwargs["effort"] == "low"
+    assert board in initial.args[0]["messages"][0]["content"]
+    content = retry.args[0]["messages"][0]["content"]
+    assert customer in content and caption in content
+    assert (board in content) is not truncated
+    assert ("wrong draft" in str(content)) is not truncated
+    assert customer in ref.content and board not in ref.content
+    assert board not in check.args[0]["messages"][0]["content"]
+
+
+def test_silhouette_replans_only_once_and_then_stops(tmp_path, stand_inputs):
+    session = scripted(tmp_path)
+    brief, layout = stand_inputs
     session.send.side_effect = list(map(answer, [brief, layout, "Wrong proportions", layout, "Foot missing"]))
     studio = Mock(shelf=None)
     studio.search_parts_semantic.return_value = []
@@ -228,6 +269,8 @@ requires_guest = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def guest_library():
+    if not (default_library_dir() / "parts/3020.dat").is_file():
+        pytest.skip("needs installed LDraw geometry")
     return Library(default_library_dir())
 
 
@@ -303,9 +346,9 @@ def test_local_revision_rechecks_the_unchanged_lid_and_only_rewrites_repeated_de
     assert [(r["parts"], r["steps"], r["mounts"]) for r in replays] == [(13, 16, 5), (17, 20, 5)]
     assert "spacer=14" in (tmp_path / "section_2.py").read_text()
     assert [c.kwargs["effort"] for c in session.send.call_args_list] == (
-        ["medium"] * 3 + ["low", "medium"] * 3 + ["high", "low", "medium", "high"]
+        ["medium", "low", "medium"] + ["low", "medium"] * 3 + ["high", "low", "medium", "high"]
     )
-    assert session.send.call_args_list[1].args[2] == 4800
+    assert session.send.call_args_list[1].args[2] == 6000
     assert session.send.call_args_list[4].args[2] == 1500
 
 
@@ -487,3 +530,112 @@ def test_loose_tile_is_reseated_before_copies_approval_and_instruction_replay(tm
         assert json.loads(record.read_text()) == {"2": [0.0, 8.0, 0.0]}
     session.event.assert_any_call(registration_trial={2: (0, 8, 0)})
     assert any(c.kwargs.get("replay", {}).get("parts") == 7 for c in session.event.call_args_list)
+
+
+def test_section_reviewer_sees_shared_motifs_and_future_sections_without_donor_material(tmp_path, monkeypatch):
+    monkeypatch.setattr(subassemblies, "view", lambda *a, **kw: {"type": "image"})
+    session = scripted(tmp_path)
+    original = [{"type": "text", "text": "customer target"}]
+    ref = Reference(original, "archive imagery", "credits")
+    base = interfaces.Design(
+        name="floor", box=(0, 0, 6, 3, 0, 2), brief="diagonal band", checks=["seams"], studies=[2]
+    )
+    roof = base.model_copy(update={"name": "roof", "brief": "separate work"})
+    plan = SimpleNamespace(rules="Accent follows the left edge across all sections", modules=[base, roof])
+    units = [SimpleNamespace(parts=[])]
+    session.send.return_value = answer("PASS")
+    feature_build._approve(session, Mock(), ref, plan, 0, units, Decimal(0))
+    data = json.dumps(session.send.call_args.args[0]["messages"])
+    assert all(t in data for t in ("customer target", "diagonal band", "roof", plan.rules))
+    assert all(t not in data for t in ("archive imagery", "credits", "studies", "separate work"))
+    assert len(original) == 1
+    session.send.return_value = answer("Repair the seam")
+    with pytest.raises(ValueError, match="Repair the seam"):
+        feature_build._approve(session, Mock(), ref, plan, 0, units, Decimal(0))
+
+
+def test_mount_alias_and_pivot_only_turn_keep_the_same_physical_contract():
+    mount = interfaces.Mount.model_validate_json('{"parent":1,"withdraw":[1,0,0],"clearance":"outward"}')
+    assert mount.outward == (1, 0, 0) and "withdraw" not in mount.model_dump()
+    with pytest.raises(ValueError, match="Extra"):
+        interfaces.Mount.model_validate({**mount.model_dump(), "withdraw": (0, -1, 0)})
+    with pytest.raises(ValueError, match="unit"):
+        interfaces.Mount.model_validate({"parent": 1, "withdraw": (1, 1, 0), "clearance": "out"})
+    turn = interfaces.Copy(pivot=(4, 0, 0), yaw=180)
+    assert turn.point(np.array([10, -8, 10])) == pytest.approx([150, -8, -10])
+    data = {"name": "wing", "box": (0, 0, 2, 4, 1, 2), "brief": "layer", "checks": ["angle"]}
+    assert interfaces.Design(**data, copies=[turn]).count == 2
+    for copies in [[{}], [{"roll": 360}], [turn, {"yaw": -180, "shift": (8, 0, 0)}]]:
+        with pytest.raises(ValueError, match="distinct placement"):
+            interfaces.Design(**data, copies=copies)
+
+
+@pytest.fixture
+def mounted_trim(guest_library):
+    from pip_premium.assembly import modules
+
+    studio = Studio(guest_library, {}, {})
+    refinement.prepare(studio, {})
+    studio.dual_resolution = True
+    foundation = interfaces.Design(name="deck", brief="bonded", checks=["flat"], box=(0, 0, 4, 2, 0, 1))
+    trim = interfaces.Design(
+        name="caps",
+        brief="two separate caps",
+        checks=["equal"],
+        box=(0, 0, 2, 1, 1, 3),
+        mount=interfaces.Mount(parent=1, stud=(0, 0, 1), clearance="top"),
+        copies=[interfaces.Copy(shift=(2, 0, 0))],
+    )
+    plan = interfaces.Layout(rules="upright", modules=[foundation, trim])
+    accepted = [modules.check(studio, [], [Piece("3020.dat", 0, np.array([40, -8, 20]), np.eye(3))])]
+    details = [
+        Piece(name, 0, np.array([x, y, 10]), np.eye(3))
+        for x in (10, 30)
+        for name, y in [("3024.dat", -16), ("3070b.dat", -24)]
+    ]
+    return studio, plan, accepted, details
+
+
+def test_separate_details_and_repeated_copies_replay_as_independent_mounts(mounted_trim):
+    from pip_premium.assembly import modules, replay
+
+    studio, plan, accepted, details = mounted_trim
+    units = interfaces.check_instances(studio, plan, 1, accepted, details)
+    assert len(units) == 3 and len(accepted) == 1
+    assert [len(section.parts) for section in modules.physical(units)] == [1, 2, 2, 2, 2]
+    assert units[1].bounds[0] == pytest.approx(0, abs=0.02)
+    model = modules.model(units)
+    studio.ws.write("model.mpd", model)
+    assert len(sections(model)) == 6
+    stats = replay.verify(studio, expand(sections(model)), modules.guide(studio, units))
+    assert stats["parts"] == 9 and stats["mounts"] == 4 and not stats["tight_access"]
+    plan.modules[1].mount.stud = (0, 1, 1)
+    with pytest.raises(ValueError):
+        interfaces.check_instances(studio, plan, 1, accepted, details)
+
+
+def test_separation_never_waives_floating_copy_axis_or_detachability_checks(mounted_trim, monkeypatch):
+    from pip_premium.assembly import modules
+
+    studio, plan, accepted, details = mounted_trim
+    plan.lift = True
+    with pytest.raises(modules.LooseSection):
+        interfaces.check_instances(studio, plan, 1, accepted, details)
+    plan.lift = False
+    plan.modules[1].mount.outward = (1, 0, 0)
+    with pytest.raises(ValueError, match="slide"):
+        interfaces.check_instances(studio, plan, 1, accepted, details)
+    plan.modules[1].mount.outward = None
+    with monkeypatch.context() as m:
+        m.setattr(interfaces, "MAX_UNITS", 4)
+        with pytest.raises(modules.LooseSection):
+            interfaces.check_instances(studio, plan, 1, accepted, details)
+    plan.modules[1].copies = [interfaces.Copy(shift=(3, 0, 0))]
+    with pytest.raises(ValueError, match="parent"):
+        interfaces.check_instances(studio, plan, 1, accepted, details)
+    plan.modules[1].copies = []
+    for piece in details[-2:]:
+        piece.xyz[0] += 80
+    with pytest.raises(modules.LooseSection):
+        interfaces.check_instances(studio, plan, 1, accepted, details)
+    assert len(accepted) == 1

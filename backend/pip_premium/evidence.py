@@ -11,7 +11,7 @@ from pip_agent.examples.premium_library import SOURCE
 
 from . import recipes
 from .assembly.fit import contacts, key
-from .feature_search import Query, Search, words
+from .feature_search import Query, Search, contextualize, detail_terms, words
 from .focus_plan import text
 from .interfaces import OPTIONS_PER_QUESTION
 from .render import render
@@ -21,16 +21,19 @@ from .tools import encode_image
 def excerpt(studio, hit, query, stock, interface=("", ())):
     """Anchor on a useful part and show a connected neighborhood in one frame."""
     terms = words(query.feature + " " + query.technique)
+    hardware = detail_terms(query)
     parts = hit.parts
     parent, boundary = interface
     attached = {i for i, *_ in boundary}
 
     def priority(i):
         piece = parts[i]
+        labels = words(studio.lib.titles[piece.name])
         return (
             bool(hit.joins[i]),
+            bool(hardware & labels and stock.get(piece.name[:-4])),
             piece.color in stock.get(piece.name[:-4], ()),
-            len(terms & words(studio.lib.titles[piece.name])),
+            len(terms & labels),
             i in attached,
             len(hit.joins[i]),
             -i,
@@ -109,7 +112,7 @@ def excerpt(studio, hit, query, stock, interface=("", ())):
     }
 
 
-def shortlist(session, studio, questions):
+def shortlist(session, studio, questions, *, prompt=""):
     """Let the already-budgeted planner pick techniques visually, without another model turn."""
     if not studio.shelf:
         return None, {}, []
@@ -117,7 +120,7 @@ def shortlist(session, studio, questions):
     choices, previews = {}, []
     used = set()
     for n, question in enumerate(questions, 1):
-        query = Query(**question.model_dump())
+        query = contextualize(Query(**question.model_dump()), prompt)
         hits = search.find(query, limit=OPTIONS_PER_QUESTION)
         labels, images = [], []
         for hit in hits:

@@ -233,3 +233,45 @@ def test_curved_glazing_requires_shape_and_transparency_on_the_same_piece():
     shaped = geometry_score(lib, query, [dome, panel], bounds)
     dome.color, panel.color = panel.color, dome.color
     assert geometry_score(lib, query, [dome, panel], bounds) < shaped
+
+
+def test_inventory_and_donor_analogies_do_not_leak_into_local_mechanism_search():
+    from pip_premium.feature_search import contextualize, detail_terms
+
+    query = Query("inspection window", "visible meshed gears", "gears on shafts like a watch")
+    restored = contextualize(query, "An aircraft.\nUse only items for a sports car")
+    assert restored.subject == "visible meshed gears aircraft"
+    assert "gear" in detail_terms(restored)
+    assert not detail_terms(Query("recess", "gear housing", "slope like a gear"))
+    shelf = SimpleNamespace(
+        descriptions={"a": "Furniture", "b": "Cottage"},
+        assemblies={"a#desk.ldr": "Lift assembly", "b#pane.ldr": "Window"},
+    )
+    index = Index(shelf)
+    ref = ("a", "desk.ldr")
+    assert ref not in [r[1:3] for r in index.rank(query)]
+    assert ref in [r[1:3] for r in index.rank(query, {"gear": {ref: (12, 3)}})]
+
+
+def test_shape_scoring_recognizes_compounds_and_ignores_directional_side():
+    from pip_premium.feature_search import geometry_score
+
+    lib = SimpleNamespace(titles={"1.dat": "Mudguard", "2.dat": "Panel"}, colors={})
+    cover, panel = [Piece(name, 4, np.zeros(3), np.eye(3)) for name in lib.titles]
+    bounds = np.array([[0, 0, 0], [80, 20, 60]])
+
+    def score(label, part):
+        return geometry_score(lib, Query(label), [part] * 4, bounds)
+
+    assert score("Wheel Arches", cover) == score("wheel-arch", cover) > score("wheel arch", panel)
+    assert score("side intake", panel) == score("intake", panel) < score("side wall", panel)
+
+
+def test_two_coordinated_parts_keep_the_unfamiliar_one_in_search():
+    shelf = SimpleNamespace(
+        descriptions={"a": "Skylight", "b": "Cathedral"},
+        assemblies={"a#skylight.ldr": "Skylight", "b#window.ldr": "Window"},
+    )
+    index = Index(shelf)
+    query = Query("skylight and window", "vaulted ceiling", "sloped panels")
+    assert {row[1] for row in index.rank(query)} == {"a", "b"}

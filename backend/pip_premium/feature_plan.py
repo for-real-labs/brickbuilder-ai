@@ -28,7 +28,7 @@ recognizable silhouette, dimensions and relative proportions, color blocking, ne
 counts, hidden structure, reverse finish and a build strategy. Distinguish inference from observation.
 Prioritize the subject over incidental scenery. Keep the description compact, under 200 words.
 Propose 1-6 independent construction studies for the hardest features. Name the actual local component,
-its subject and the desired geometry/mechanism, with longest span in studs. Seek transferable techniques
+its visual requirements and the desired geometry or mechanism, with longest span in studs. Seek transferable techniques
 outside the category. Return ONLY JSON with concise values:
 {"vision":"...","scale":"...","palette":"...","landmarks":["..."],"exclusions":[],
 "questions":[{"feature":"...","subject":"...","technique":"...","span":6}]}"""
@@ -43,8 +43,8 @@ Aim for 3-5 unique modules, 1-8 allowed. Give separate builders to the hardest s
 Use loops inside modules for trim and repeated motifs. Delegate individual placements to the builders.
 Each module must build as a connected object alone and slide intact onto the assembled prefix.
 The first is one bonded core. Later modules must join a specific earlier parent
-(1-based). List a required upward stud on the parent as [cellX,cellZ,seatHeight] OR supply the outward
-withdrawal unit vector in world XYZ LDU (+Y down) for other joints. Plan sites for ALL repeats on the
+(1-based). A mount needs parent and clearance plus either "stud":[cellX,cellZ,seatHeight] for
+an upward stud OR "outward":[x,y,z] for the withdrawal unit vector in world XYZ LDU (+Y down). Plan sites for ALL repeats on the
 parent. Use lift only for a detachable object: the entire stand first, object on 2-4 upward clutch
 studs, straight withdrawal. Boxes use left,front,width,depth in studs and bottom,top in plates UP.
 Use a single design for identical instances. copies are ADDITIONAL instances. Each mirrors about
@@ -54,7 +54,9 @@ then shifts [x,z,h] in studs,studs,plates. All transforms are from the original,
 and paired wedge plates. Otherwise design the other hand separately. Max 15 copies per design, 40 units
 total. No dx. Choose 0-2 numbered studies per builder by geometry and fit. Ignore poor options. Supply a precise brief and visible
 checks. Optional crop [left,top,right,bottom] is 0-1000 on first user photo. Keep each brief under 70
-words. Return compact JSON:
+words. Aim for 1500 output tokens. Answer promptly, spend under 900 thinking tokens. Delegate individual
+part engineering, calculations and detailed geometry checks to the builders.
+Return compact JSON:
 {"rules":"dimensions, color IDs, scale and common interfaces","lift":false,
 "modules":[{"name":"...","box":[0,0,6,8,0,2],"brief":"...","checks":["..."],"studies":[1]},
 {"name":"...","box":[1,1,2,2,2,7],"mount":{"parent":1,"stud":[1,1,2],"clearance":"slide down"},
@@ -114,12 +116,24 @@ def prepare(session, studio, prompt, guidance):
     brief = design(session, Brief, STUDY, original, 2600, Decimal("1.39"), effort="medium")
     ref = Reference(original, brief.model_dump_json(exclude={"questions"}))
     session.stage = "feature_search"
-    search, choices, previews = evidence.shortlist(session, studio, brief.questions)
+    description = next((block["text"] for block in original if block["type"] == "text"), "")
+    search, choices, previews = evidence.shortlist(session, studio, brief.questions, prompt=description)
     suggestions = studio.search_parts_semantic(" ".join(q.technique for q in brief.questions), limit=15)
-    inputs = [*original, text(ref.vision), *previews, text("Stocked shapes " + json.dumps(suggestions))]
+    target = [*original, text(ref.vision)]
+    guidance_blocks = [text("Stocked shapes " + json.dumps(suggestions))]
+    captions = [block for block in previews if block["type"] == "text"]
     for attempt in range(2):
         session.stage = "layout"
-        plan = design(session, Layout, LAYOUT + guidance, inputs, 4800, Decimal("1.20"), effort="medium")
+        plan = design(
+            session,
+            Layout,
+            LAYOUT + guidance,
+            [*target, *previews, *guidance_blocks],
+            6000,
+            Decimal("1.20"),
+            effort="low",
+            retry_content=[*target, *captions, *guidance_blocks],
+        )
         session.stage = "silhouette"
         sketch = blockout(plan)
         sketch.save(session.directory / f"layout-{attempt + 1}.png")
@@ -134,5 +148,5 @@ def prepare(session, studio, prompt, guidance):
             examples, ref.credits = evidence.select(session, studio, search, choices, plan)
             return ref, plan, examples
         session.event(rejected="silhouette")
-        inputs.extend([text(plan.model_dump_json()), text("Revise the layout: " + verdict[:500])])
+        guidance_blocks.extend([text(plan.model_dump_json()), text("Revise the layout: " + verdict[:500])])
     raise StopBuild("silhouette_not_approved")

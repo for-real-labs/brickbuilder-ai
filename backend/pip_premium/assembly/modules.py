@@ -17,6 +17,27 @@ class Section:
     outward: tuple | None
 
 
+@dataclass(frozen=True)
+class MountedSections:
+    """One design instance realized as independently verified, separately installed units."""
+
+    sections: tuple[Section, ...]
+
+    @property
+    def parts(self):
+        return [piece for section in self.sections for piece in section.parts]
+
+    @property
+    def bounds(self):
+        bounds = np.array([section.bounds for section in self.sections])
+        return [float((min if i in (0, 1, 4) else max)(values)) for i, values in enumerate(bounds.T)]
+
+
+def physical(instances):
+    """Only connected sections may appear as individual builds in a model or guide."""
+    return [unit for item in instances for unit in (item.sections if isinstance(item, MountedSections) else [item])]
+
+
 def _mount(profiles, parts, split, outward=None):
     links = contacts(parts, profiles)
     fixed = set(range(split))
@@ -106,6 +127,7 @@ def model(units, lift=False):
     def ref(name):
         return f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}.ldr"
 
+    units = physical(units)
     names = [f"unit{i}" for i in range(len(units))]
     lines = ["0 FILE premium.ldr"]
     if lift:
@@ -123,7 +145,7 @@ def guide(studio, units):
     """Each child uses its verified solo steps. Mount it on its verified outward axis."""
     parts = []
     moves = []
-    for unit in units:
+    for unit in physical(units):
         first = len(parts)
         parts.extend(unit.parts)
         if first:

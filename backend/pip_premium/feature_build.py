@@ -175,20 +175,28 @@ def check_targets(studio, plan, index, units):
             raise ValueError(f"Leave an open stud for {child} at XYZ LDU {point.round(3).tolist()}")
 
 
-def _approve(session, studio, ref, design, units, reserve):
+def _approve(session, studio, ref, plan, index, units, reserve):
+    design = plan.modules[index]
     # Neither archive images nor construction examples are part of the target.
     solo = units[-design.count]
     combined = [p for unit in units for p in unit.parts]
     content = [
         *ref.content,
         *ref.focus(design),
+        text("Shared design intent " + json.dumps(plan.rules)),
+        text("Later sections " + json.dumps([m.name for m in plan.modules[index + 1 :]])),
         text(design.model_dump_json(exclude={"studies"})),
         text("Proposed section"),
         subassemblies.view(studio, solo.parts, glazing=True),
         text("Proposed fit including copies"),
         subassemblies.view(studio, combined, yaw=-32, glazing=True),
     ]
-    reply = send(session, request(subassemblies.CHECK, content), 1500, reserve, "medium")
+    review = subassemblies.CHECK + (
+        " The customer request takes priority over the design plan. Check shared details across "
+        "seams, including intentional offsets, color bands and openings for later sections. "
+        "Give corrections only for the section under review."
+    )
+    reply = send(session, request(review, content), 1500, reserve, "medium")
     answer = response_text(reply)
     if reply.stop_reason != "end_turn" or answer.upper().rstrip(".") != "PASS":
         raise ValueError("Visual review: " + (answer[:500] or "No section approval"))
@@ -263,7 +271,7 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
                     candidate = check_instances(studio, plan, index, original, parts)
                 check_targets(studio, plan, index, candidate)
                 session.stage = f"approval_{index + 1}"
-                _approve(session, studio, ref, design, candidate, reserve)
+                _approve(session, studio, ref, plan, index, candidate, reserve)
                 if revision:
                     for later in range(index + 1, len(plan.modules)):
                         unchanged = accepted[plan.start(later)].parts
@@ -287,7 +295,11 @@ def _section(session, studio, plan, index, ref, examples, inventory, accepted, g
                 registration.write_text(json.dumps(shifts))
             elif revision:
                 registration.unlink(missing_ok=True)
-            session.event(accepted=len(candidate), pieces=sum(len(u.parts) for u in candidate))
+            session.event(
+                accepted=len(candidate),
+                physical_units=len(modules.physical(candidate)),
+                pieces=sum(len(u.parts) for u in candidate),
+            )
             return candidate
     raise StopBuild("section_not_verified")
 

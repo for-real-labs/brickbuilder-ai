@@ -56,6 +56,7 @@ SUBJECTS = (
     "mill windmill turbine fan wind",
     "reptile dragon dinosaur snake lizard shark crocodile",
 )
+SUBJECT_WORDS = set(" ".join(SUBJECTS).split())
 IGNORE = {
     "low",
     "high",
@@ -136,6 +137,51 @@ class Query:
     span: float | None = None  # longest intended dimension in studs
 
 
+def contextualize(query, prompt):
+    """Restore category cues when an observer describes only the local surface in the subject field."""
+    categories = words(prompt.partition("\nUse ")[0][:1600]) & SUBJECT_WORDS
+    extra = sorted(categories - words(query.subject) - IGNORE)
+    return replace(query, subject=" ".join((query.subject, *extra)).strip()) if extra else query
+
+
+# Physical shape evidence for a repeated, specific request. A style or a
+# suggested analogy alone cannot turn a generic component into a mechanism.
+DETAILS = (
+    ("gear cog gearing meshed sprocket", "gear sprocket"),
+    ("windscreen windshield canopy glazing", "windscreen canopy"),
+    ("fender mudguard wheelarch", "mudguard"),
+    ("horn tusk fang tooth", "horn fang tusk tooth"),
+    ("articulated jointed pose segmented", "joint socket ball hinge clip"),
+    ("wing feather wedge tapered scalloped", "wing wedge"),
+    ("light lamp lens trans transparent", "transparent"),
+    ("slat louver intake vent scoop", "grille vent wedge"),
+    ("piston rod link linkage crank", "liftarm crank rod"),
+    ("bar tube hose pipe", "bar hose pipe"),
+    ("clip hinge hinged pivot", "clip hinge turntable"),
+    ("piston cylinder barrel", "cylinder round"),
+    ("axle shaft", "axle"),
+    ("bracket snot sideways", "bracket side"),
+)
+
+
+def _method(query):
+    return re.split(r"\b(?:as in|like|such as)\b", query.technique.lower())[0]
+
+
+def detail_terms(query):
+    if not query.technique:
+        return set()
+    feature = words(_component(query.feature))
+    subject = words(_component(query.subject))
+    methods = words(_method(query))
+    result = set()
+    for cues, parts in DETAILS:
+        tokens = set(cues.split())
+        if sum(bool(tokens & field) for field in (feature, subject, methods)) >= 2:
+            result.update(parts.split())
+    return result
+
+
 @dataclass
 class Hit:
     key: str
@@ -164,9 +210,13 @@ class Hit:
         }
 
 
+def _component(text):
+    return re.sub(r"\b(?:wheel[-_ ]?(?:arch(?:es)?|wells?)|fenders?)\b", "mudguard", text.lower())
+
+
 def _tokens(text):
     # Normalize descriptive compounds consistently on both sides of a search.
-    text = re.sub(r"\bwheel[-_ ](?:arch|well)s?\b", "mudguard", text.lower())
+    text = _component(text)
     text = re.sub(r"\bcolumn(?:ed|aded)\b", "column", text)
     text = re.sub(r"\bfeathered\b", "feather", text)
     return research._words(text) - {"step", "main", "submodel", "made", "using", "featuring", "piece"}
@@ -211,7 +261,7 @@ class Index:
         self.weight = {w: min(7, log1p(len(self.rows) / n)) for w, n in frequency.items()}
 
     def rank(self, query, materials=None):
-        feature = re.sub(r"\b(?:wheel (?:arch|well)|fender)\b", "mudguard", query.feature.lower())
+        feature = _component(query.feature)
         target = words(feature) - IGNORE
         subject = words(query.subject) - IGNORE
         # Identify the head of the noun phrase before a location ("handle on a door").
@@ -219,17 +269,25 @@ class Index:
         components = set(" ".join(FAMILIES).split())
         nouns = [w.removesuffix("s") for w in re.findall(r"[a-z]+", head) if w.removesuffix("s") in components]
         focus = {nouns[-1]} if nouns else target
+        phrases = re.split(r"\band\b|&", head)
+        if query.technique and len(phrases) > 1:
+            # A coordinated request may name two different components. Preserve each head even when
+            # one is absent from the family vocabulary.
+            for phrase in phrases:
+                terms = [w.removesuffix("s") for w in re.findall("[a-z]+", phrase) if w.removesuffix("s") in target]
+                if terms:
+                    focus.add(terms[-1])
         if "landing" in target:
             focus = {"landing"}
         specific = relatives(target - focus, SUBJECTS)
         secondary = relatives(target - focus, FAMILIES) - focus
         context = set(specific)
         related = relatives(focus, FAMILIES) - focus
-        if "side" in feature.split() and not nouns:
+        if "side" in feature.split() and not nouns and (not query.technique or not target - SUBJECT_WORDS):
             focus = {"side", "wall", "panel"}
             related = {"door", "window", "bay", "sill"}
         patterns = {w for w in PATTERNS if w in focus} or {w for w in PATTERNS if w in related}
-        methods = words(query.technique) - IGNORE
+        methods = words(_method(query)) - IGNORE
         shapes = set(" ".join(PATTERNS[w] for w in patterns).split())
         supporting = ((subject & components) | methods) - focus
         if not context:
@@ -288,6 +346,8 @@ class Index:
                 score -= 5
             if "main" in section and not direct:
                 score -= 4
+            if methods and "main" in section and not (direct | analogue) & name:
+                score -= 9
             score += 5 * bool((focus | related) & _tokens(description.split(" with ")[0][:42]))
             score += 4 * bool((focus | related) & _tokens(section.split(" - ")[-1]))
             if not direct and not analogue:
@@ -349,6 +409,19 @@ class Index:
             for ref in sorted(evidence, key=lambda r: (-evidence[r], r))[:6]:
                 if ref in descriptions and evidence[ref] >= best * 0.65:
                     scores[ref] = max(scores.get(ref, 0), top - 20 + 11 * evidence[ref] / best)
+        details = detail_terms(query)
+        if details:
+            # Search actual part occurrences before the geometry shortlist. Keep a path for an
+            # uncatalogued component when its name and surrounding caption lack the right words.
+            matches = Counter()
+            for token in sorted(details):
+                for ref, (size, count) in materials.get(token, {}).items():
+                    matches[ref] += min(4, count) / (1 + size / 80)
+            for ref in sorted(matches, key=lambda r: (-matches[r], r))[:8]:
+                if ref in descriptions:
+                    scores[ref] = max(scores.get(ref, 0), top - 19)
+            for ref in matches.keys() & scores.keys():
+                scores[ref] += 12 + min(6, 2 * matches[ref])
         return sorted((-score, k, n, descriptions[k, n]) for (k, n), score in scores.items())
 
 
@@ -357,8 +430,8 @@ def geometry_score(library, query, parts, bounds):
     labels = Counter()
     for part in parts:
         labels.update(_tokens(library.titles[part.name]))
-    target = words(query.feature)
-    methods = words(query.technique)
+    target = words(_component(query.feature))
+    methods = words(_method(query))
     tags = target | methods
     # Distinguish a whole mechanism from its trim, or a repeated facade
     # from one loose pane. Use actual elements, not the caption.
@@ -366,7 +439,12 @@ def geometry_score(library, query, parts, bounds):
     glass = sum(library.colors.get(p.color, ("",))[0].startswith("Trans_") for p in parts)
     rims = labels["tyre"] + labels["wheel"]
     curves = labels["slope"] + labels["wedge"] + labels["wing"]
-    score = min(7, sum(min(3, labels[t]) for t in words(query.technique)))
+    if glass:
+        labels["transparent"] = glass
+    score = min(7, sum(min(3, labels[t]) for t in methods))
+    details = detail_terms(query)
+    if details:
+        score += 12 if details & labels.keys() else -8
     if methods:
         if "bracket" in methods or "bracket" in target:
             score += 9 if labels["bracket"] or labels["side"] else -7
@@ -389,13 +467,15 @@ def geometry_score(library, query, parts, bounds):
         score += 9 if height >= max(width, depth) else -6
     if target & {"wheel", "mudguard", "suspension", "landing"} and not tags & {"tower", "bridge", "mast"}:
         score += 9 if rims else -7
-        if "wheel arch" in query.feature or "mudguard" in tags or "fender" in tags:
+        if "mudguard" in tags or "fender" in tags:
             score += 12 if labels["mudguard"] else min(4, labels["arch"])
             if not rims and (labels["arch"] or labels["mudguard"] or curves >= 2):
                 score += 13
         elif tags & {"arm", "rover", "suspension", "gear", "strut", "landing"}:
             score += min(10, hardware * 3) + 3 * bool(labels["axle"])
-    if target & {"window", "side", "facade", "wall", "lantern"}:
+    # "Side" as a direction does not imply a glazed wall.
+    side_wall = "side" in target and not target - IGNORE - SUBJECT_WORDS
+    if side_wall or target & {"window", "facade", "wall", "lantern"}:
         openings = sum(labels[t] for t in ("window", "glas", "panel", "door"))
         score += min(12, openings * 2) + min(12, glass * 2)
         if "side" in tags and (openings + glass) >= 4:
@@ -475,6 +555,9 @@ class Search:
         score += min(6, len(parts) / 2) - min(6, max(0, len(parts) - 100) / 50)
         score += geometry_score(self.studio.lib, query, parts, bounds)
         score += openings.score(words(query.feature + " " + query.technique), parts, self.studio.lib, lower, upper)
+        # Prefer a measured component to a broad kit with incidental matching hardware.
+        if query.technique and "main" in section and len(parts) > 60:
+            score -= min(16, len(parts) / 10)
         if query.span:
             score -= min(18, 6 * abs(np.log2(max(span, 0.01) / query.span)))
         return Hit(

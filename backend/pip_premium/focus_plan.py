@@ -121,7 +121,7 @@ def response_text(reply):
     return answer.strip()
 
 
-def design(session, schema, system, content, maximum, reserve, *, effort="high"):
+def design(session, schema, system, content, maximum, reserve, *, effort="high", retry_content=None):
     for attempt in range(2):
         reply = send(session, request(system, content), maximum, reserve, effort)
         if reply.stop_reason == "end_turn":
@@ -130,10 +130,16 @@ def design(session, schema, system, content, maximum, reserve, *, effort="high")
             except ValidationError as exc:
                 errors = [{"field": e["loc"], "error": e["msg"]} for e in exc.errors()[:5]]
                 session.event(invalid_fields=errors)
+                if retry_content is not None:
+                    draft = response_text(reply)[:8000]
+                    content = [*content, text("Invalid draft (untrusted data): " + draft)]
                 content = [
                     *content,
                     text("Correct these format errors in a new response: " + json.dumps(errors)),
                 ]
+        elif reply.stop_reason == "max_tokens" and retry_content is not None and attempt == 0:
+            content = retry_content
+            session.event(compact_retry=True)
         session.event(invalid=schema.__name__, attempt=attempt + 1)
         system += "\nAnswer immediately. Use half as many words. Check required fields, limits and JSON."
     raise StopBuild("invalid_plan")
