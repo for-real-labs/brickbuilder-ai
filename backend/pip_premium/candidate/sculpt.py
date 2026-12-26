@@ -307,21 +307,21 @@ def context(ref, refs, layout, *, scales=None):
             "window, lens or dome on four side studs. Prefer over stacks of clear plates. "
             "Set x,z,h at the lowest anchor brick (minimum corner of footprint), a as f.face. "
             "Build two jambs 8 plates high at offset 0 and 3 along +X (+Z for 90/270), or offset 0 and 5 for diameter 8. "
-            "Leave the middle open for interior details. Center height h+5 plates. Reserve the entire "
+            "Leave the middle open for interior details. Center height h+5.5 plates. Reserve the entire "
             "circle on the outside and 2 studs projecting clearance. Glass colors by diameter "
             + str(windows)
             + ". Anchor colors "
             + str(sorted(available["87087"])[:18])
         )
     clear = {33, 40, 43, 47}.intersection(
-        *(available.get(pid, ()) for pid in ("3031", "30357", "25269", "3068b"))
+        *(available.get(pid, ()) for pid in ("3031", "3795", "3022", "25269", "3068b"))
     )
     if clear and available.get("87087") and available.get("79393"):
         lines.append(
             "f.porthole(x,z,h,a,diameter=6,glass=47,base=0,rim=15) with a rim makes a flat "
             "round window with smooth glazing and a one-stud border. Use for windows instead of a dome. "
             "Width 6 only. Set anchors 3 studs apart along +X (+Z for 90/270), height 8 plates, "
-            "center h+5. Leave 2 studs clearance. Glass " + str(sorted(clear))
+            "center h+5.5. Keep h-2 through h+13 clear for 2 studs out. Glass " + str(sorted(clear))
             + ", rim " + str(sorted(available["79393"])[:24])
         )
     blades = {n: available[pid] for n, pid in ((3, "6041"), (8, "41530")) if available.get(pid)}

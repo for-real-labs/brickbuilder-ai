@@ -249,11 +249,12 @@ original concern and measured spans into its comparison.
 Use `f.porthole(x,z,h,a,diameter=6,glass=47,base=0,rim=15)` for a smooth
 circular pane. The two lower side studs sit on bricks starting at h, three
 studs apart. Their upper partners start five plates higher. Leave a clear
-six-stud disc centered at h+5 and two studs free in front. The four corners
-of a 3031 plate carry four quarter plates, each with a 79393 outer rim.
-Eight 25269 tiles follow the inner arc around a single 3068b. Check the
-glass color against all four clear part IDs and the rim against 79393.
-A second copy still consumes all 18 pieces and four wall anchors.
+six-stud disc centered at h+5.5 and two studs free in front. The measured
+rim runs from h−2 to h+13. A 3031 foot carries a 3795 and two 3022 plates.
+The cross supports both ends of each 79393 rim tile. Eight 25269 tiles
+follow the inner arc around a single 3068b. Check the glass color against
+all five clear part IDs and the rim against 79393. Each copy consumes
+17 pieces and four wall anchors.
 
 Omit the rim for the original dish. A reviewer can compare the two on the
 same mounts. Another option recognizes a four-wide transparent cylinder inside

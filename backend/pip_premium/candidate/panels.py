@@ -154,10 +154,13 @@ def porthole(q, diameter, glass):
 def flat_window(q, glass, rim):
     """A 6-wide flush face on the same four side studs as the clear dish."""
     foot = q(3031, 1, 1, 0, glass)
+    # The 3x3 corner plates extend beyond a radius-three arc. Two
+    # perpendicular supports grip the ends of each rim tile instead.
+    q(3795, 0, 2, 1, glass)
+    for j in (0, 4):
+        q(3022, 2, j, 1, glass)
     for u, v, yaw in ((1, 0, 0), (0, 0, 90), (0, 1, 180), (1, 1, 270)):
-        i, j = 3 * u, 3 * v
-        q(30357, i, j, 1, glass, (yaw + 90) % 360)
-        q(79393, i, j, 2, rim, yaw)
+        q(79393, 3 * u, 3 * v, 2, rim, yaw)
         # A square tile or a full round stud here clips the inner arc.
         # Two tiles with one rounded corner follow its tangent instead.
         q(25269, 2 + u, 1 + 3 * v, 2, glass, yaw)

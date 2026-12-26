@@ -3302,11 +3302,15 @@ def test_flat_round_windows_repeat_on_four_walls_with_real_mounts_and_clear_tile
     task = build.proposals(real_studio, [], layout, alt)[0]
     assert poses(build.proposals(real_studio, [], layout, explicit)[0].parts) == poses(task.parts)
     child = task.groups["panel-1.ldr"]
-    assert len(child) == 18
+    assert len(child) == 17
+    assert all(p.name != "30357.dat" for p in child)
     assert sum(p.name == "79393.dat" and p.color == 15 for p in child) == 4
     assert sum(p.name == "25269.dat" and p.color == 47 for p in child) == 8
     assert sum(p.name == "panel-1.ldr" for p in task.groups["main.ldr"]) == 4
     links = contacts(task.parts, real_studio.profiles)
+    for i, p in enumerate(task.parts):
+        if p.name == "79393.dat":
+            assert sorted(task.parts[j].name for j in links[i]) == ["3022.dat", "3795.dat"]
     feet = [i for i, p in enumerate(task.parts) if p.name == "3031.dat" and p.color == 47]
     assert len(feet) == 4
     for i in feet:
