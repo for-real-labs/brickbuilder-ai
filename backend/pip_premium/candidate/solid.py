@@ -175,6 +175,32 @@ class Solid:
             self.part(93273, x + i, z + 5, h + 4, edge)
             self.part(50950, x + i, z + 9, h + 1, color, 180)
 
+    def roof(self, x, z, h, width, color, glass=40, edge=0):
+        """Continuous glazed enclosure with an open front interior and a supported rear taper."""
+        if width not in (4, 6):
+            raise ValueError("Use width 4 or 6 for the swept roof.")
+        self.part(65633 if width == 6 else 18973, x, z, h, glass)
+        for i in (x, x + width - 1):
+            self.box(i, z + 6, h, 1, 2, 3, glass)
+            if width == 6:
+                self.part("3070b", i, z + 6, h + 4, color)
+        self.box(x, z + 6, h + 3, width, 2, 1, color)
+        self.part(87079, x + width // 2 - 2, z + 5, h + 4, color)
+        self.part(2431 if width == 4 else 6636, x, z + 7, h + 4, color)
+        self.box(x, z + 8, h, width, 4, 1, edge)
+        for i in range(width):
+            self.features.append(
+                ("rake", (x + i, z + 8, h + 1, color if i in (0, width - 1) else glass, edge))
+            )
+
+    def _rake(self, x, z, h, color, edge):
+        # The underside drops by one plate on each of the first two rows.
+        self._vacate(x, z, h, 1, 4, 3)
+        for j, height in enumerate((2, 1)):
+            self.box(x, z + j, h, 1, 1, height, edge)
+            self.covered.add((x, z + j, h + height - 1))
+        self.place(61678, x, z, h, color, 180)
+
     def canopy(self, x, z, h, width, depth, color, glass=40):
         """Two inclined glazed ends. Tie both corner studs into a curved roof."""
         if width not in (4, 6) or not width + 2 <= depth <= width + 14:
@@ -721,6 +747,8 @@ class Solid:
         for kind, params in self.features:
             if kind == "axle":
                 self._axle(*params)
+            elif kind == "rake":
+                self._rake(*params)
             elif kind == "drivers":
                 self._drivers(*params)
             elif kind == "rail":

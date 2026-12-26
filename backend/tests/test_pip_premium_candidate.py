@@ -2428,3 +2428,20 @@ def test_inlaid_panels_reject_overlap_and_loose_trim(real_studio, details, defec
     layout, design = _wall_assembly(details)
     with pytest.raises(ValueError, match=defect):
         build.proposals(real_studio, [], layout, design)
+
+
+@pytest.mark.parametrize("w,color,g", [(4, 4, 47), (6, 1, 40)])
+def test_roof_matches_side_windows_and_raked_glazing(real_studio, w, color, g):
+    layout = plan.Plan(
+        rules="enclosure",
+        modules=[plan.Task(name="glass", brief="cockpit", checks=["sills"], box=(0, 0, w, 12, 0, 9))],
+    )
+    program = f"""def design(f):
+    f.box(0,0,0,{w},12,4,{color})
+    f.roof(0,0,4,{w},{color},{g})
+"""
+    result = build.proposals(real_studio, [], layout, program)[0]
+    assert sum(p.name == "61678.dat" and p.color == g for p in result.parts) == w - 2
+    assert sum(p.name == "3004.dat" and p.color == g for p in result.parts) == 2
+    source, guide = assembly.final(real_studio, [result])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))

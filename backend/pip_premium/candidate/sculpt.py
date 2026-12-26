@@ -142,6 +142,23 @@ def context(ref, refs, layout):
             "For raised arches over wheels center z+3 at axle z, h=6 small, h=8 large. These reach h12 or h14 and suit TALL bodies. Leave cavity clear. Colors "
             + str(sorted(set(available["92950"]) & set(available["24309"]))[:28])
         )
+    if glass:
+        roof_glass = set.intersection(
+            *(set(available.get(pid, ())) for pid in ("65633", "18973", "61678", "3004"))
+        )
+        roof_colors = set.intersection(
+            *(set(available.get(pid, ())) for pid in ("61678", "87079", "2431", "6636", "3070b"))
+        )
+        if roof_glass and roof_colors:
+            lines.append(
+                "For continuous low enclosed shapes PREFER f.roof(x,z,h,width,color,glass=40,edge=0). "
+                "Swept screen, two side windows, a flush tiled crest and raked rear glass "
+                "framed by two curved shoulders. 4 or 6 wide, 12 long, height 5 plates. "
+                "Support both side sills, first row and last four rows continuously up to h. "
+                "End neighboring shields at h, never run fenders or trim into this footprint. "
+                "Furnish below h in first eight rows. Rear edge meets the deck at h+1. "
+                f"Body colors {sorted(roof_colors)[:18]}, glass {sorted(roof_glass)[:18]}."
+            )
     if glass and all(available.get(pid) for pid in ("65633", "18973", "93273", "50950")):
         lines.append(
             "For low, flowing shapes prefer f.visor(x,z,h,width,color,glass=40,trim=None). A single "
@@ -487,6 +504,8 @@ def repair_context(content, code, issue):
     labels = compact[-1]["text"].splitlines()
     # Keep all underlying ingredient rules for options that build on another tool.
     names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    if "visor" in names or "canopy" in names:
+        names.add("roof")
     if "gears" in names:
         names.add("gear")
     if "fan" in names:
