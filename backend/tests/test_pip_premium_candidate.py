@@ -2445,3 +2445,27 @@ def test_roof_matches_side_windows_and_raked_glazing(real_studio, w, color, g):
     assert sum(p.name == "3004.dat" and p.color == g for p in result.parts) == 2
     source, guide = assembly.final(real_studio, [result])
     assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_repair_of_overwritten_loop_body_is_still_checked(monkeypatch):
+    calls = []
+    code = """def design(f):
+    for x in (1, 2):
+        for h in (1, 2):
+        for h in (1, 2, 3):
+        f.face(x,1,3,0,71)
+"""
+    expected = """def design(f):
+    for x in (1, 2):
+        f.face(x,1,3,0,71)"""
+
+    def reject(studio, tasks, layout, source, **options):
+        calls.append(source)
+        if len(calls) == 1:
+            raise ValueError("IndentationError: expected an indented block after 'for' statement")
+        raise ValueError("loose")
+
+    monkeypatch.setattr(build, "proposals", reject)
+    with pytest.raises(ValueError, match="IndentationError"):
+        build._checked_options(SimpleNamespace(sculpt=True), None, [], None, code, [], set())
+    assert calls == [code, expected]

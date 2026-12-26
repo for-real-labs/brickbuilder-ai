@@ -675,6 +675,25 @@ def alternatives(code, edits):
             continue
 
 
+def drop_empty_loops(code):
+    """After an indentation failure, discard orphaned single-line for headers.
+
+    A line edit can replace the only statement in a loop with a sibling
+    block. Never move statements or guess an indentation level.
+    """
+    result = []
+    following = 0
+    for line in reversed(code.splitlines()):
+        stripped = line.lstrip(" ")
+        if stripped and not stripped.startswith("#"):
+            depth = len(line) - len(stripped)
+            if depth >= following and re.fullmatch(r"for .+ in .+:\s*", stripped):
+                continue
+            following = depth
+        result.append(line)
+    return "\n".join(reversed(result))
+
+
 def numbered(code):
     return "\n".join(f"{i}|{line}" for i, line in enumerate(code.splitlines(), 1))
 

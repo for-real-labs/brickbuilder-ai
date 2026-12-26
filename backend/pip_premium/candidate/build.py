@@ -399,6 +399,10 @@ def _checked_options(session, studio, tasks, plan, code, variants, aliases, *, l
     try:
         return proposals(studio, tasks, plan, code, **options)
     except (KeyError, ValueError) as original:
+        if "IndentationError: expected an indented block after 'for'" in str(original):
+            fixed = sculpt.drop_empty_loops(code)
+            if fixed != code:
+                variants = [fixed, *variants]
         for i, partial in enumerate(variants):
             try:
                 result = proposals(studio, tasks, plan, partial, **options)
