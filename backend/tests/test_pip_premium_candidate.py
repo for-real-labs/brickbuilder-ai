@@ -5662,3 +5662,75 @@ def test_indexed_joint_suggestions_are_measured_again_and_respect_inventory(real
 
     monkeypatch.setattr(s, "validate_parts", exhausted)
     assert not list(studies.Studies(s, features).examples(0))
+
+
+@pytest.mark.parametrize("primitive", ["stud6", "stud6a"])
+def test_round_studs_require_opt_in_and_unscaled_outward_geometry(tmp_path, primitive):
+    from pip_premium.assembly import Profiles
+    from pip_premium.geometry import Library
+
+    (tmp_path / "p").mkdir()
+    (tmp_path / "parts").mkdir()
+    (tmp_path / "LDConfig.ldr").write_text("0 !COLOUR Red CODE 4 VALUE #FF0000 EDGE #333333")
+    (tmp_path / "p" / (primitive + ".dat")).write_text("3 16 0 0 0 0 0 8 0 8 0")
+    lines = [
+        "0 test",
+        f"1 16 0 0 0 0 -1 0 1 0 0 0 0 1 {primitive}.dat",
+        f"1 16 20 0 0 2 0 0 0 1 0 0 0 1 {primitive}.dat",
+        f"1 16 40 0 0 1 0 0 0 1 0 0.2 0 1 {primitive}.dat",
+        "0 BFC INVERTNEXT",
+        f"1 16 60 0 0 1 0 0 0 1 0 0 0 1 {primitive}.dat",
+    ]
+    (tmp_path / "parts/test.dat").write_text("\n".join(lines))
+    library = Library(tmp_path)
+    control, active = Profiles(library), Profiles(library)
+    assert not active.get("test.dat").ports
+    active.enable_round_studs()
+    measured = active.get("test.dat")
+    active.enable_round_studs()
+    assert active.get("test.dat") is measured
+    assert [(p.kind, tuple(p.point), tuple(p.axis)) for p in measured.ports] == [
+        ("stud", (0, 0, 0), (1, 0, 0))
+    ]
+    assert not control.get("test.dat").ports
+
+
+@pytest.mark.parametrize(
+    "pid,count,height",
+    [
+        ("17485", 4, 0),
+        ("3940b", 4, 0),
+        ("24947", 4, 0),
+        ("2654a", 4, 0),
+        ("30361a", 4, -10),
+        ("49309", 4, 0),
+        ("18909", 2, 0),
+        ("38317", 2, 0),
+        ("2655", 4, 0),
+    ],
+)
+def test_round_open_studs_engage_only_at_the_measured_plane(real_studio, pid, count, height):
+    import numpy as np
+    from pip_premium.assembly import Profiles, inspect
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.geometry import Piece
+
+    name = pid + ".dat"
+    control = Profiles(real_studio.lib)
+    assert not any(p.kind == "stud" for p in control.get(name).ports)
+    profiles = real_studio.profiles
+    studs = [p for p in profiles.get(name).ports if p.kind == "stud"]
+    expected = {(x, height, z) for x in (-10, 10) for z in ((-10, 10) if count == 4 else (-10,))}
+    assert {tuple(p.point) for p in studs} == expected
+    root = Piece(name, 0, np.zeros(3), np.eye(3))
+    for point in expected:
+        tile = Piece("3024.dat", 4, np.array(point, dtype=float) - [0, 8, 0], np.eye(3))
+        sites = {}
+        contacts([root, tile], profiles, sites)
+        assert sites == {(0, 1): {point}}
+        assert inspect(profiles, [root, tile], dual=True).instructions.count("0 STEP") == 2
+        tile.xyz[1] -= 2
+        assert not inspect(profiles, [root, tile], dual=True).instructions
+        tile.xyz[1] += 8
+        collision = inspect(profiles, [root, tile], dual=True)
+        assert not collision.instructions and collision.report["collisions"]

@@ -121,10 +121,17 @@ class Profile:
 class Profiles:
     def __init__(self, library):
         self.library = library
+        self._round_studs = False
         self.wheels = WheelFits(library)
         self.get = lru_cache(maxsize=384)(self._measure)
         self.fine_samples = lru_cache(maxsize=64)(self._fine_samples)
         self._children = lru_cache(maxsize=4096)(self._read)
+
+    def enable_round_studs(self):
+        """Include open studs molded into round parts in this studio only."""
+        if not self._round_studs:
+            self._round_studs = True
+            self.get.cache_clear()
 
     def _fine_samples(self, name):
         # Independently sample plastic at 1 LDU. Leave socket and port detection
@@ -153,7 +160,13 @@ class Profiles:
             at = offset + matrix @ child.xyz
             frame = matrix @ child.rotation
             axis = frame[:, 1]
-            if key in ("stud.dat", "stud2.dat", "stud2a.dat", "stud10.dat", "stud15.dat", "stud17.dat"):
+            if self._round_studs and key in ("stud6.dat", "stud6a.dat"):
+                # The missing outer arc follows the wall of a round element.
+                # Recognize the stud at its original scale. Its central hole
+                # alone provides no evidence of a usable bar insertion path.
+                if not inverted and np.allclose(frame.T @ frame, np.eye(3), atol=1e-5):
+                    yield Port("stud", at, -axis)
+            elif key in ("stud.dat", "stud2.dat", "stud2a.dat", "stud10.dat", "stud15.dat", "stud17.dat"):
                 if abs(np.linalg.norm(axis) - 1) < 0.01:
                     yield Port("stud", at, -axis)
                     if key in ("stud2.dat", "stud2a.dat"):

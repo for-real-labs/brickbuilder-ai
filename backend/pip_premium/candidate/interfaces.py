@@ -16,6 +16,7 @@ from .studies import open_ports
 
 
 def setup(studio):
+    studio.profiles.enable_round_studs()
     stock = json.loads(studio.ws.read("refs/stock.json"))
     ids = list(
         dict.fromkeys(
