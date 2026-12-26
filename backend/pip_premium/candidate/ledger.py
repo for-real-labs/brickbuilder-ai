@@ -94,6 +94,18 @@ class Ledger:
         status, data = first
         return status == "end_turn" and (json.loads(data) or {}).get("output_tokens", maximum) < maximum
 
+    def fits_feature(self):
+        """Avoid commissioning a critique with no room for a substantive edit."""
+        with closing(sqlite3.connect(self.path)) as db:
+            last = db.execute(
+                "SELECT context, status FROM calls WHERE bucket='build' "
+                "AND stage IN ('finish','pattern') ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            if not last or last[1] != "end_turn" or self._unsettled(db):
+                return False
+            left = CAPS["build"] - self._spent(db, "build")
+            return agent.allowance(left, last[0]) >= 2400
+
     def fits_comparison(self, maximum, *, require_sample=True):
         """Preflight the next review at the last measured context size.
 

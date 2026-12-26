@@ -1093,6 +1093,13 @@ Pay special attention to the silhouette, smooth transitions and visible mechanis
 Check each planned detail in context. Expose the focal material and simplify competing accents.
 Prioritize the actual user request. Keep changes small enough to fit, using loops for repetition."""
 
+FEATURE = """Design one signature feature. Preserve the rest of the checked model. Change the
+outline or create visible depth in the requested region with real shaped parts and sound clearances.
+Use the measured drawings. Give the feature a primary shape, secondary contrasting layer and fine
+details where appropriate. Use separate edits for independent changes and short loops for symmetry.
+Use only the guest tools. A reviewer suggests this goal. Use judgment and honor the user's brief."""
+
+
 ADDRESS = """Rebuild one feature of the checked design. A critic saw an earlier draft.
 Use the current six views and measured tools to solve the visible problem if it still exists.
 Treat the critic's diagnosis and proposed solution as suggestions. Honor the original user request,

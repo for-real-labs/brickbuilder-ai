@@ -508,3 +508,77 @@ def test_two_focused_edits_use_last_checked_design_even_if_one_fails(monkeypatch
     assert proposals[-1] is pool[4]
     if fail_first:
         assert pool[3] not in proposals
+
+
+def test_feature_budget_uses_a_settled_edit_and_protects_later_work(tmp_path):
+    from pip_premium.candidate.ledger import Ledger
+
+    db = tmp_path / "costs.sqlite3"
+    ledger = Ledger(db)
+    assert not ledger.fits_feature()
+    for stage, status in [("finish", "max_tokens"), ("pattern", "end_turn")]:
+        call = ledger.reserve(stage, "build", 14000, 1, 4800, 0)
+        assert not Ledger(db).fits_feature()
+        ledger.settle(call, status, {"input_tokens": 14000, "output_tokens": 4800})
+        assert Ledger(db).fits_feature() == (status == "end_turn")
+    for _ in range(2):
+        call = ledger.reserve("another", "build", 15000, 1, 5000, 0)
+        ledger.settle(call, "end_turn", {"input_tokens": 15000, "output_tokens": 5000})
+    assert not Ledger(db).fits_feature()
+
+
+@pytest.mark.parametrize("result", ["none", "extra", "valid", "invalid", "budget", "uncertain"])
+def test_feature_is_a_single_optional_checked_change(monkeypatch, result):
+    from pip_premium.candidate import build
+    from pip_premium.focus_plan import StopBuild
+
+    calls = []
+    ledger = SimpleNamespace(fits_feature=lambda: result != "none")
+    session = SimpleNamespace(
+        ledger=ledger, allocate=lambda *args: calls.append(args), event=lambda **_: None
+    )
+    target = SimpleNamespace(code="original", parts=[panel(4, 10)])
+    ref = SimpleNamespace(content=[text("brief")])
+    layout = SimpleNamespace(modules=[None])
+    candidate = object()
+
+    def inspect(meter, query, *args):
+        assert calls == [("final_review", "study_finish", "0.090")]
+        assert query["messages"][0]["content"][0] == text("brief")
+        if result == "budget":
+            raise StopBuild("budget_final_review")
+        notes = ["change rim"] * (2 if result == "extra" else 1)
+        return SimpleNamespace(
+            stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(notes))]
+        )
+
+    def script(meter, context, guidance, remaining, code, **kwargs):
+        assert meter.stage == "sculpture" and code == target.code
+        assert kwargs["commission"].endswith("change rim") and kwargs["image"] == "scaled drawing"
+        calls.append("edit")
+        if result == "uncertain":
+            raise StopBuild("unsettled_request")
+        return "changed"
+
+    def checked(*args):
+        assert args[4] == "changed"
+        calls.append("verified")
+        if result == "invalid":
+            raise ValueError("trapped")
+        return [candidate]
+
+    monkeypatch.setattr(review, "send", inspect)
+    monkeypatch.setattr(review, "_views", lambda *_: [text("full views")])
+    monkeypatch.setattr(review, "repair_proof", lambda *_: "scaled drawing")
+    monkeypatch.setattr(build, "used_mounts", lambda *_: [])
+    monkeypatch.setattr(build, "script", script)
+    monkeypatch.setattr(build, "_checked_options", checked)
+    args = (session, None, ref, [], "", [], layout, target, set())
+    if result == "uncertain":
+        with pytest.raises(StopBuild, match="unsettled_request"):
+            build._feature(*args)
+    else:
+        assert build._feature(*args) is (candidate if result == "valid" else None)
+    assert calls.count("edit") == int(result in ("invalid", "valid", "uncertain"))
+    assert calls.count("verified") == int(result in ("invalid", "valid"))
+    assert target.code == "original"

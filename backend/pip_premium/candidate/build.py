@@ -615,6 +615,37 @@ def _inlays(session, studio, ref, tasks, plan, target, aliases):
     return None
 
 
+def _feature(session, studio, ref, content, guidance, tasks, plan, target, aliases):
+    """Commission one optional change from the full views of the assembled draft."""
+    if not session.ledger.fits_feature():
+        return None
+    goals = review.critique(session, studio, ref, plan.modules[0], target, feature=True)
+    if not goals:
+        return None
+    session.stage = "sculpture"
+    variants = []
+    try:
+        code = script(
+            session,
+            content,
+            guidance,
+            0,
+            target.code,
+            image=review.repair_proof(studio, target),
+            commission=sculpt.FEATURE + "\n" + goals[0],
+            variants=variants,
+            studies=used_mounts(studio, target.code),
+        )
+        return _checked_options(session, studio, tasks, plan, code, variants, aliases)[0]
+    except StopBuild as exc:
+        if str(exc) != "budget_build":
+            raise
+        session.event(feature_skipped=str(exc))
+    except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        session.event(feature_skipped=_problem(exc)[:300])
+    return None
+
+
 def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs, *, compact=False):
     """A separate design pass with its own view of the built structure."""
     winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases, compact=compact)
@@ -678,12 +709,18 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
     # the existing comparison. A new contour never approves itself.
     surface = _surface_option(session, studio, tasks, plan, pool, aliases)
     candidate = surface or pool[-1]
+    if surface:
+        pool.append(surface)
     if ref and not compact and not re.search(r"\bOPTION\b|\bpanel\s*\(", candidate.code):
         inlaid = _inlays(session, studio, ref, tasks, plan, candidate, aliases)
         if inlaid and all(poses(inlaid.parts) != poses(row.parts) for row in pool):
-            return [candidate, inlaid] if candidate is not base else [inlaid]
-    if surface:
-        return [pool[-1], surface] if len(pool) > 1 else [surface]
+            pool.append(inlaid)
+        feature = _feature(session, studio, ref, content, guidance, tasks, plan, pool[-1], aliases)
+        if feature and all(poses(feature.parts) != poses(row.parts) for row in pool):
+            pool.append(feature)
+    if surface or pool[-1] is not candidate:
+        # The caller retains the base. Include both sides of the last actual edit.
+        return pool[1:][-2:]
     # Keep the initial, intermediate and most detailed versions for one review.
     if len(pool) > 3:
         return [winner if winner is not base else pool[len(pool) // 2], pool[-1]]
