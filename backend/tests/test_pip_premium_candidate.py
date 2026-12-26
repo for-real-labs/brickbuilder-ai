@@ -3705,6 +3705,64 @@ def test_continuous_ramps_reuse_rear_studs_and_replay(real_studio, rise, pid, co
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
 
 
+@pytest.mark.parametrize("a,dx,dz", [(0, 0, 1), (90, 1, 0), (180, 0, -1), (270, -1, 0)])
+@pytest.mark.parametrize("width,small,large,rise", [(1, "54200", "3040b", 3), (2, "85984", "3039", 4)])
+def test_short_slopes_can_share_studded_heels_in_all_directions(
+    real_studio, a, dx, dz, width, small, large, rise
+):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,6,6,2,72)
+    for i in range(5):
+        x={4 if dx < 0 else 0}+i*{dx}
+        z={4 if dz < 0 else 0}+i*{dz}
+        f.box(x,z,2,{width if dz else 1},{width if dx else 1},1+{rise}*i,4)
+        f.part('{small}',x,z,3+{rise}*i,4,{a})
+"""
+    assert "pitch" not in dict(sculpt.finish_variants(code, "improve the windows"))
+    pitched = dict(sculpt.finish_variants(code, "stepped slope transition"))["pitch"]
+    original = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    assert sum(p.name == small + ".dat" for p in original.parts) == 5
+    task = build.proposals(real_studio, [], layout, pitched, organize=False, compare=original)[0]
+    assert sum(p.name == small + ".dat" for p in task.parts) == 1
+    joints = contacts(task.parts, real_studio.profiles)
+    slopes = [i for i, p in enumerate(task.parts) if p.name == large + ".dat" and p.color == 4]
+    assert len(slopes) == 4
+    assert all(len(joints[i]) >= 2 for i in slopes)
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+def test_linked_slopes_require_matching_direction_color_stock_and_an_intact_seat(tmp_path, monkeypatch):
+    from pip_premium.candidate import corners
+    from pip_premium.candidate.solid import Solid
+
+    monkeypatch.chdir(tmp_path)
+    Path("refs").mkdir()
+    Path("refs/stock.json").write_text('{"3039": [4]}')
+    limits = {("3039", 4): 1}
+    monkeypatch.setattr(corners, "inventory", lambda _: limits)
+
+    def propose(yaw=0, tone=4, paint=4, rise=3, cut=False):
+        body = Solid(None)
+        body.box(0, 0, 0, 2, 2, 1, 4)
+        body.box(0, 1, 1, 2, 1, 3, paint)
+        if cut:
+            body.box(1, 1, 2, 1, 1, 1, None)
+        body.part(85984, 0, 0, 1, 4)
+        body.part(85984, 0, 1, 1 + rise, tone, yaw)
+        corners.pitched_steps(body)
+        return str(body.features[0][1][0])
+
+    for kw in ({"yaw": 90}, {"tone": 1}, {"paint": 1}, {"rise": 2}, {"cut": True}):
+        assert propose(**kw) == "85984"
+    assert propose() == "3039"
+    assert propose() == "85984"
+
+
 def test_unmodified_surface_skips_duplicate_checks(real_studio, monkeypatch):
     from pip_premium.candidate import sculpt
 

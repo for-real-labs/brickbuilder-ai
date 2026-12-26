@@ -366,6 +366,14 @@ In a separate development run under a 420-piece cap, the baseline retained 158 p
 
 ### Measured alternatives and repairs
 
+When the surface comparison encounters two successive 85984 or 54200 slopes,
+it checks for a rise of three or four plates over a single stud. A stocked
+3039 or 3040b can replace the lower wedge and three plates of same-color
+backing. The next step then sits on its rear studs or one intervening plate.
+The width, color, direction and support must agree. A cut or a reserved contact
+prevents the fit. This alternative is subject to the same full-model checks
+and visual comparison as the original.
+
 After the detail passes the sculpting workflow can compare the last checked design with a different surface treatment in the same review. It tries at most two bonds. It fits 2×2 or 3×3 quarter-circle walls under curved caps, then fits stud-supported ramps along exposed steps. The 2×2 brick needs a turned 79491 starter plate above ordinary studs. The algorithm keeps painted stripes, cladding mounts, explicit cuts and seats. Each actual placement must still pass the stock, collision, support and guide checks. Failed and unchanged alternatives leave the checked model available.
 
 * The review history compares multisets of part IDs, colors and physical transforms. A new edit must differ from previously reviewed rows. A repair can retrieve a technique missing from the first draft, one matching reference crop per repair and at most two additional studies. The editor gets orthographic coordinate scales and two perspective views of the selected model. Quality review uses unmarked views.

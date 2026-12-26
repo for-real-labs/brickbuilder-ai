@@ -5,7 +5,7 @@ import json
 if __package__:
     from ..grid import P, S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
-    from .corners import ribbed_sections, round_tops, round_walls, shape_surfaces
+    from .corners import pitched_steps, ribbed_sections, round_tops, round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
@@ -1289,6 +1289,8 @@ class Solid:
         for site, paints in sorted(self.panes.items()):
             if paints.get(4) in (33, 40, 43, 47) and 6 in paints and paints[6] != paints[4]:
                 window_seat(self, *site, paints[4], paints[6])
+        if self.bevel and self.rounded:
+            pitched_steps(self)
         pair_seats = set()
         for kind, params in self.features:
             if kind == "pair":

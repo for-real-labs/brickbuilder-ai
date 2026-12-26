@@ -1248,6 +1248,12 @@ def finish_variants(code, issue):
         and (panel := _variant(code, "inset_bands", True))
     ):
         yield "inlay", panel
+    if (
+        re.search(r"\b(?:85984|54200)\b", code)
+        and re.search(r"\b(?:roof\w*|slopes?|stepp\w*|stair\w*|ridges?|ramps?)\b", issue.lower())
+        and (pitch := rounded(code))
+    ):
+        yield "pitch", pitch
     if "f.oval(" in code and "ring" in _repair_methods(issue) and (turned := rounded(code)):
         yield "rim", turned
     if re.search(

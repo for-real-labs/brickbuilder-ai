@@ -169,6 +169,44 @@ def shape_surfaces(body):
     bevel_steps(body, tops, palette, limits)
 
 
+def pitched_steps(body):
+    """Try full brick slopes under the next higher row of matching small wedges."""
+    ramps = {}
+    for index, (kind, args) in enumerate(body.features):
+        if kind != "part" or str(args[0]) not in ("85984", "54200"):
+            continue
+        pid, x, z, h, tone, yaw = args
+        if any(type(n) is not int for n in (x, z, h, yaw, tone)) or yaw % 90:
+            continue
+        width = 2 if str(pid) == "85984" else 1
+        ramps[x, z, h, tone, yaw % 360, width] = index
+    if len(ramps) < 2:
+        return
+    with open("refs/stock.json") as stream:
+        stock = json.load(stream)
+    limits = inventory(body.m)
+    for (x, z, h, tone, yaw, width), index in ramps.items():
+        dx, dz = ((0, 1), (1, 0), (0, -1), (-1, 0))[yaw // 90]
+        i, j = x + dx, z + dz
+        if not any((i, j, h + rise, tone, yaw, width) in ramps for rise in (3, 4)):
+            continue
+        pid = "3039" if width == 2 else "3040b"
+        if tone not in stock.get(pid, ()):
+            continue
+        # The rear studs carry the next step or a one-plate shim. Require
+        # solid, matching paint in the entire volume the new heel displaces.
+        heel = [
+            (i + u * abs(dz), j + u * abs(dx), k)
+            for u in range(width)
+            for k in range(h, h + 3)
+        ]
+        if any(body.cells.get(p) != tone or p in body.covered for p in heel):
+            continue
+        if not _reserve(limits, [(pid, tone)]):
+            continue
+        body.features[index] = ("part", (pid, min(x, i), min(z, j), h, tone, yaw))
+
+
 def bevel_steps(body, tops, palette, limits):
     """Straight ramps can step up on their own rear studs, unlike a studless curved slope."""
     ramps = (("60481a", 1, 6), ("3039", 2, 3), ("3040b", 1, 3), ("85984", 2, 2), ("54200", 1, 2))
