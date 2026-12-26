@@ -394,6 +394,113 @@ def test_recipe_uses_measured_contacts_stock_and_nested_poses(studio, tmp_path, 
     assert recipes._select(studio, example, proposal) is None  # Even a claimed join cannot bypass collisions.
 
 
+def test_reference_pair_is_local_and_only_lists_free_sites_on_the_actual_pair(studio):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    side = kit.rz(90)
+    pieces = model(studio, ("tile", 26, 0, 0, side), ("plate", 18, 0, 0, side), ("side", 0, 0, 0))
+    query = {"feature": "side", "parts": "side"}
+    stock = {"side": [4], "plate": [4]}
+    original, _ = research._measure(studio, pieces, query, stock)
+    assert all("sourceIndex" not in row for row in original)
+    measured, missed = research._measure(studio, pieces, query, stock, indexed=True)
+    assert [row["sourceIndex"] for row in measured] == [2, 1]
+    assert missed[0]["part"] == "tile.dat"
+    card = _coupling(studio, pieces, measured)
+    assert card["ids"] == ["side", "plate"]
+    assert card["Bxyz"] == [18, 0, 0]
+    assert card["Brot"] == pytest.approx(side)
+    assert card["pullB"] == [1, 0, 0]
+    assert card["studXYZ"] == [10, 0, 0]
+    assert card["open"] == [["A", "socket", 0, 0, 8, 0, 0, 1, 0]]
+    rotation = np.array(kit.ry(90)).reshape(3, 3)
+    for part in pieces:
+        part.xyz = rotation @ part.xyz + [300, -240, 280]
+        part.rotation = rotation @ part.rotation
+    assert _coupling(studio, pieces, measured) == card
+    measured, _ = research._measure(studio, pieces[1:], query, stock, indexed=True)
+    exposed = _coupling(studio, pieces[1:], measured)
+    assert ["B", "stud", 0, 18, 0, 0, 1, 0, 0] in exposed["open"]
+
+
+@pytest.mark.parametrize("failure", ["reflection", "missing", "static", "path"])
+def test_reference_pair_requires_rigid_poses_contact_and_clearance(studio, monkeypatch, failure):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    pieces = model(studio, ("plate", 0, 0, 0), ("tile", 0, -8, 0))
+    query = {"feature": "plate", "parts": "plate"}
+    rows, _ = research._measure(studio, pieces, query, {"plate": [4], "tile": [4]}, indexed=True)
+    assert _coupling(studio, pieces, rows)
+    if failure == "reflection":
+        for part in pieces:
+            part.rotation[0, 0] = -1
+    elif failure == "missing":
+        pieces[1].xyz[1] -= 8
+    else:
+        # Simulate a conflict visible only on the fine grid.
+        def hit(self, i, j, pull=None):
+            return self.pitch == 1 and (pull is None) == (failure == "static")
+
+        monkeypatch.setattr(Bodies, "hit", hit)
+    assert _coupling(studio, pieces, rows) is None
+
+
+def test_reference_pair_checks_lot_totals_and_skips_occupied_sockets(studio):
+    from pip_premium import research
+    from pip_premium.candidate.studies import _coupling
+
+    parts = model(studio, ("plate", 0, 0, 0), ("plate", 0, -8.01, 0), ("tile", 0, -16, 0))
+    rows, _ = research._measure(studio, parts, {"feature": "plate", "parts": ""},
+                                {"plate": [4], "tile": [4]}, indexed=True)
+
+    def only_one_plate(pair):
+        if sum(p.name == "plate.dat" for p in pair) > 1:
+            raise ValueError("Restricted lot")
+
+    studio.validate_parts = only_one_plate
+    assert _coupling(studio, parts, rows)["ids"] == ["plate", "tile"]
+    assert _coupling(studio, parts, rows)["open"] == []
+
+
+@pytest.mark.parametrize("yaw,cell", [(0, (0, 0)), (90, (0, 1)), (180, (1, 0)), (-90, (0, 0))])
+def test_measured_side_pair_reuses_kit_in_named_children(studio, tmp_path, monkeypatch, yaw, cell):
+    from pip_premium.candidate import studies
+    from pip_premium.candidate.shapes import pair
+
+    monkeypatch.chdir(tmp_path)
+    Path("refs").mkdir()
+    studio.lib.titles["3024.dat"] = "Plate"
+    studio.lib.files["3024.dat"] = studio.lib.files["plate.dat"]
+    rotated = kit.rz(90)
+    # Raise the side stud so the lower edge is flush with the underside of the support.
+    data = studio.lib.files["side.dat"]
+    data.write_text(data.read_text().replace("10 0 0 0 -1 0", "10 -2 0 0 -1 0"))
+    parts = model(studio, ("side", 0, 0, 0), ("plate", 18, -2, 0, rotated))
+    recipe = studies._mount(studio, parts, 11)
+    assert recipe["mount"] == {"key": 11, "WDH": [2, 1, 3], "studXZ": [0, 0]}
+    Path("refs/recipes.json").write_text(json.dumps({"11": recipe}))
+    m = kit.Model()
+    child = m.child("local")
+    seat, = pair(child, 11, 3, 2, 4, yaw, colors=[4, 4])
+    assert seat == (3 + cell[0], 2 + cell[1], 3)
+    m.put(child)
+    assert len(m.groups["main.ldr"]) == 1
+    assert len(child.groups[child.name]) == 2
+    m.save()
+    pieces = expand(sections(Path("model.mpd").read_text()))
+    assert pieces[0].xyz.tolist() == [20 * seat[0] + 10, -40, 20 * seat[1] + 10]
+    assert pieces[1].rotation.ravel() == pytest.approx(kit.mul(kit.ry(yaw), rotated))
+    assert inspect(studio.profiles, pieces, dual=True).instructions
+    with pytest.raises(ValueError, match="missing"):
+        pair(child, 12, 0, 0, 0)
+    with pytest.raises(ValueError, match="quarter-turn"):
+        pair(child, 11, 0, 0, 0, 45)
+    with pytest.raises(ValueError, match="integer color"):
+        pair(child, 11, 0, 0, 0, colors=[16])
+
+
 def test_reference_size_is_unsliced_and_larger_motif_can_be_selected(studio):
     from pip_premium import engineering, recipes, research
 
@@ -814,7 +921,8 @@ def test_candidate_visual_repair_preserves_verified_checkpoint(studio, tmp_path,
     # These replace only the network and sandbox boundaries. Validate each
     # physical proposal, render the review images and replay the actual guides.
     monkeypatch.setattr(Meter, "count", lambda *_: 1000)
-    def guest(_studio, script):
+    def guest(_studio, script, *, recipes_json=None):
+        assert recipes_json is None
         m = kit.Model()
         m.add("plate", 4, 0, 0, 0)
         m.add("tile" if "new_top" in script else "plate", 4, 0, -8, 0)

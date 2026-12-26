@@ -2692,6 +2692,76 @@ def test_specialists_compare_two_new_examples_of_their_own_technique(monkeypatch
     assert refs.details("finish", shown) == []
 
 
+def test_studied_pair_builds_on_painted_support_and_keeps_exact_guide(real_studio, monkeypatch):
+    from pip_premium.candidate import replay, sculpt, studies
+
+    s = real_studio
+    feature = {"set": "demo", "feature": "grille", "parts": "grille tile plate"}
+    refs = studies.Studies(s, [feature])
+    path = "refs/library/grille.mpd"
+    child = "vent.ldr"
+    m = kit.Model()
+    m.add(child, 16, 0, 0, 0)
+    m.add("3023b", 0, 60, 16, -60, group=child)
+    m.add("2412b", 71, 60, 8, -60, group=child)
+    data = "0 FILE main.ldr\n" + m.groups[m.name][0] + "\n0 FILE vent.ldr\n" + "\n".join(m.groups[child])
+    shelf = SimpleNamespace(
+        paths={},
+        descriptions={path: "Example vent"},
+        assemblies={path + "#" + child: "grille"},
+    )
+    monkeypatch.setattr(s, "shelf", shelf)
+    monkeypatch.setitem(s.ws.references, path, data)
+    monkeypatch.setitem(s.ws.references, studies.MOUNTS, "{}")
+    refs.ranked["grille"] = [(path, child)]
+    layout = plan.Plan(
+        rules="demo",
+        modules=[
+            plan.Task(
+                name="Body",
+                brief="vent",
+                box=(0, 0, 8, 4, 0, 6),
+                checks=["vent"],
+                studies=[0],
+            )
+        ],
+    )
+    ref = SimpleNamespace(vision="detail", content=[], focus=lambda task: [])
+    _, cards = sculpt.context(ref, refs, layout)
+    assert "f.pair(" in cards[0]["text"] and cards[2]["type"] == "image"
+    card = json.loads(cards[1]["text"])
+    assert card["mount"]["key"] in [int(k) for k in refs.mounts]
+    assert "braceXZ" in card["mount"]
+    assert card["pairLDU"]["ids"][0] == "2412b"
+    assert not studies.used_mounts(s, "f.pair(999,0,0,0)")
+    assert "pair(m,key" in build.context(s, ref, refs, layout, 0, [])[0][-1]["text"]
+    assert refs.example.cache_info().hits
+    code = f"""def design(f):
+    f.box(0,0,0,8,4,2,0)
+    f.pair({card["mount"]["key"]},1,1,2)
+    f.pair({card["mount"]["key"]},5,1,2,a=90,colors=[0,0])
+"""
+    summary = studies.used_mounts(s, code)[0]["text"]
+    assert summary.count('"braceXZ"') == 1 and '"2412b"' in summary
+    assert "Brot" not in summary
+    task = build.proposals(s, [], layout, code)[0]
+    source, guide = assembly.final(s, [task])
+    assert replay.verify(s.profiles, source, guide) > 0
+    assert sorted(p.color for p in task.parts if p.name == "2412b.dat") == [0, 71]
+    sites = {}
+    studies.contacts(task.parts, s.profiles, sites)
+    mounts = set().union(*(points for (a, b), points in sites.items() if a < 4 <= b))
+    assert len(mounts) == 4
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    for broken, reason in [
+        (code.replace(",1,1,2)", ",1,1,5)"), "Paint a support"),
+        (code.replace(",1,1,2)", ",5,1,2,a=90)"), "Duplicate"),
+        (code.replace("colors=[0,0]", "colors=[123456,0]"), "explicit library color"),
+    ]:
+        with pytest.raises(ValueError, match=reason):
+            build.proposals(s, [], layout, broken)
+
+
 def test_blind_views_rotate_to_the_model_front_without_revealing_the_bearing(tmp_path, monkeypatch):
     from pip_premium.candidate import evaluation
 

@@ -10,6 +10,7 @@ from .. import catalog, grid
 from ..focus_plan import text
 from . import corners, forms, laminate, linkage, panels, rings, solid, spokes
 from .sightlines import intent
+from .studies import SCULPT_KEY
 
 SOURCE = "\n".join(
     Path(mod.__file__).read_text()
@@ -676,9 +677,11 @@ def context(ref, refs, layout):
             pair = next(refs.examples(i), None)
             if pair:
                 note, image = pair
-                examples.extend([text(str(note)), image])
+                examples.extend([text(json.dumps(note, separators=(",", ":"))), image])
         if len(examples) >= 6:
             break
+    if examples:
+        examples.insert(0, text(SCULPT_KEY))
     return [*ref.content, text("\n".join(lines))], examples
 
 

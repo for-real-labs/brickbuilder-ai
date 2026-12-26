@@ -5,6 +5,7 @@ import json
 if __package__:
     # The isolated builder appends this file to grid.py, with no package imports.
     from ..grid import grid
+    from ..kit import ry
 
 # Footprint, LDraw origin above the seat, optional origin from the front left.
 # The lower end of each single curved slope is at -Z. Its high end overhangs.
@@ -66,6 +67,30 @@ SHAPES = {
     "3680": (2, 2, 1),
     "6191": (4, 1, 4),
 }
+
+
+def pair(m, key, x, z, h, a=0, colors=None):
+    """Seat a measured joint by the front-left corner of its rotated footprint."""
+    if any(type(v) is not int for v in (key, x, z, h, a)) or a % 90:
+        raise ValueError("Use a listed integer key, integer X/Z/H and a quarter-turn yaw for pair.")
+    try:
+        with open("refs/recipes.json") as stream:
+            recipe = json.load(stream)[str(key)]
+    except (FileNotFoundError, KeyError) as exc:
+        raise ValueError(f"Use a measured pair with an available mount key, missing {key}.") from exc
+    if colors is None:
+        colors = [p[1] for p in recipe["parts"]]
+    mount = recipe["mount"]
+    w, d, _ = mount["WDH"]
+
+    def turn(i, j):
+        u, v = ((i, j), (j, w - 1 - i), (w - 1 - i, d - 1 - j), (d - 1 - j, i))[a % 360 // 90]
+        return x + u, z + v, h - 1
+
+    seats = tuple(turn(*mount[name]) for name in ("studXZ", "braceXZ") if name in mount)
+    u, v, _ = seats[0]
+    m.recipe(key, colors, 20 * u + 10, -8 * h, 20 * v + 10, ry(a), group=m.name)
+    return seats
 
 
 def curve(q, pid, x, z, h, color, face="front"):

@@ -192,11 +192,12 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
                 break
 
 
-def _measure(studio, parts, feature, stock):
+def _measure(studio, parts, feature, stock, *, indexed=False):
     """Use one shared origin for the usable rows and the rest of the reference."""
     target = _words(feature["feature"] + " " + feature["parts"])
     usable, scores, skipped = [], [], []
-    for part in parts:
+    original = []
+    for position, part in enumerate(parts):
         if part.name not in studio.lib.titles:
             skipped.append((part, "unknown part"))
             continue
@@ -212,6 +213,7 @@ def _measure(studio, parts, feature, stock):
             continue
         title = studio.lib.titles[part.name]
         usable.append(part)
+        original.append(position)
         scores.append(3 * len(target & _words(title)) + len(target & _words(part.section)))
     if not parts:
         return [], []
@@ -240,6 +242,8 @@ def _measure(studio, parts, feature, stock):
             "rotation": part.rotation.round(6).ravel().tolist(),
             "joins": sorted(index[j] for j in links[i]),
         })
+        if indexed:
+            result[-1]["sourceIndex"] = original[i]
     return result, shapes
 
 

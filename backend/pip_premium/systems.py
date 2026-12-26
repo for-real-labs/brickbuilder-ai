@@ -83,11 +83,13 @@ def study(example):
     }
 
 
-def run_guest(studio, code):
+def run_guest(studio, code, *, recipes_json=None):
     """Run each builder in a separate guest. Never import a generated module on the host."""
     ws = Workspace({k: v for k, v in studio.ws.references.items() if k in (
         "refs/interfaces.json", "refs/joints.json", "refs/stock.json", "refs/parts.json", "refs/colors.json", "refs/inventory.csv"
     )})
+    if recipes_json is not None:
+        ws.references["refs/recipes.json"] = recipes_json
     ws.write("kit.py", Path(__file__).with_name("kit.py").read_text())
     ws.write("prototype.py", code)
     ws.run("from kit import Model\nfrom prototype import build\nm=Model()\nbuild(m)\nm.save()")

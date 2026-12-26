@@ -11,7 +11,7 @@ if __package__:
     from .linkage import jointed
     from .panels import inlaid_band, plaque, shell
     from .rings import ring
-    from .shapes import on_axle
+    from .shapes import on_axle, pair
     from .spokes import spokes, try_disc
 else:
     from kit import rz
@@ -91,6 +91,9 @@ class Solid:
 
     def part(self, pid, x, z, h, color, a=0):
         self.features.append(("part", (pid, x, z, h, color, a)))
+
+    def pair(self, key, x, z, h, a=0, colors=None):
+        self.features.append(("pair", (key, x, z, h, a, colors)))
 
     def arch(self, x, z, h, color, width=2):
         """Raised six-stud opening with a curved crown. Ends need support."""
@@ -967,8 +970,13 @@ class Solid:
         self.place = grid(self.m)[3]
         for candidate in sorted(self.discs):
             try_disc(self, *candidate)
+        pair_seats = set()
         for kind, params in self.features:
-            if kind == "axle":
+            if kind == "pair":
+                seats = pair(self.m, *params)
+                pair_seats.add(seats[0])
+                self.covered.update(seats)
+            elif kind == "axle":
                 self._axle(*params)
             elif kind == "crown":
                 self._crown(*params)
@@ -1024,6 +1032,8 @@ class Solid:
             rounded_edges(self)
             if self.phase in (3, 5):
                 lower_edges(self)
+        if missing := pair_seats.difference(self.cells):
+            raise ValueError(f"Paint a support under the measured pair at {min(missing)}.")
         laminate(self.m, self.cells, self.covered, smooth, self.phase, self.protected, seams)
 
 

@@ -18,6 +18,7 @@ from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
 from . import assembly, interfaces, repeats, review, sculpt, shapes, stock, strength
+from .studies import MOUNTS, PAIR_KEY, PAIR_TOOL, used_mounts
 
 SOURCE = (
     subassemblies.GRID
@@ -87,7 +88,9 @@ def context(studio, ref, refs, plan, index, tasks):
         if len(hints) >= 8:
             break
     if hints:
-        lines.append("References in LDU. Study technique only. Re-test any alternative shapes and colors.")
+        lines.append("Study technique only. " + PAIR_KEY)
+        if MOUNTS in studio.ws.references:
+            lines.append("pair(m,key,x,z,h,a=0,colors=None). " + PAIR_TOOL)
     if all(pid in refs.stock for pid in ("2458", "66727", "18977")):
         lines.append(
             "wheel(m,x,z,h,side,rim=71,mount=0) 2458 pin brick column x spanning z-1..z+1, "
@@ -361,7 +364,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
 
             def pack(bonds=None, source=library, phase=phase):
                 script = sculpt.wrap(code, phase, bonds, heights=heights) if whole else code
-                packed = sections(systems.run_guest(studio, source + script))
+                mounts = studio.ws.references.get(MOUNTS)
+                packed = sections(systems.run_guest(studio, source + script, recipes_json=mounts))
                 for rows in packed.values():
                     for p in rows:
                         if p.name == "6141.dat" and p.color in (aliases or ()):
@@ -561,7 +565,11 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
                 image=preview,
                 commission=brief,
                 variants=variants,
-                studies=[*(refs.details(stage, shown) if refs else ()), *focus_views],
+                studies=[
+                    *used_mounts(studio, target.code),
+                    *(refs.details(stage, shown) if refs else ()),
+                    *focus_views,
+                ],
             )
             extra = _checked_options(session, studio, tasks, plan, code, variants, aliases)
             if not any(poses(t.parts) == poses(extra[0].parts) for t in pool):
@@ -696,7 +704,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 feedback,
                 image=image,
                 variants=variants,
-                studies=studies,
+                studies=[*used_mounts(studio, code), *studies] if whole else studies,
             )
             choices = _checked_options(
                 session, studio, tasks, plan, code, variants, aliases, locked=old is not None

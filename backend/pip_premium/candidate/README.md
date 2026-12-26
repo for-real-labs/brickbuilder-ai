@@ -74,6 +74,16 @@ In a whole-model program, use `f.ring(x, z, h, width, color, courses=1, rim=None
 
 The alternate contour can recognize a circular recess with a full floor, a one-stud wall and a level lip. Its rim needs the exact same color and height as the painted material. A marked surface, an occupied seat or a missing lot prevents this replacement. The reviewer can compare an eligible curved option in an existing review slot.
 
+### Measured two-part details
+
+Each technique card shows the source section on the left and one isolated joint on the right, at independent scales. In `pairLDU`, A sits at the origin with identity rotation. `Bxyz` and the row-major `Brot` place B in that frame. `pullB` is the direction that releases B from A in isolation. Each `open` entry gives the owner, connector kind and index, position and axis or span in A’s frame. These are candidates that appeared unused in the source. Other parts in the new design can obstruct them.
+
+A numeric `mount.key` is available only when the measured pair fits intact on a 1×1 plate. Use `f.pair(key,x,z,h,a=0,colors=None)` in a sculpture or `pair(m,key,x,z,h,a=0,colors=None)` inside a task or named child. The corner is the front left of the rotated footprint. Yaw takes quarter turns in degrees. `WDH` gives the unrotated width and depth in studs and clearance in plates including studs. Paint support under `studXZ` and, where possible, `braceXZ` relative to the original corner. The helper rotates those offsets and preserves their studs in painted volumes. Supply two stocked colors in A,B order to override the defaults. A regular task must build its own supports.
+
+Jobs keep the measured offsets and rotations in `pair-mounts.json`. The isolated builder receives only the two-part recipes it has been shown. It still checks actual inventory, collisions, connections, assembly, handling and exported instructions on the finished result. The recipe itself makes no claim about motion or strength.
+
+In a local study of 90 feature searches, 87 returned examples. All 163 selected pairs could be reconstructed from the cards. Of these, 133 supported a level grid mount and 71 had a second compatible grip. All 532 placements on tiled test bases passed the four-orientation check and replay. These fixtures measure geometry only. The frozen autonomous study predates this change.
+
 ### What changes
 
 * The planner measures stock and considers several scales. It selects techniques independently from the local archive. The builder sees up to four small examples, up to two per feature, with measured geometry, joined parts, connectors, stock alternatives and credit. The studio caches study results within a job.

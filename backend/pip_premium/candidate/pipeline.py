@@ -13,6 +13,7 @@ from ..focus_plan import StopBuild
 from ..geometry import placement
 from . import assembly, build, interfaces, plan, replay, review
 from .ledger import CAPS, Meter
+from .studies import MOUNTS
 
 
 def supplier_aliases(studio, inventory):
@@ -153,5 +154,7 @@ def run(
             if (directory / "checked.ldr").is_file():
                 (directory / "draft.ldr").write_text((directory / "checked.ldr").read_text())
         session.event(stop=str(exc)[:500])
+    if MOUNTS in studio.ws.references:
+        (directory / "pair-mounts.json").write_text(studio.ws.references[MOUNTS])
     session.event(elapsed_s=round(monotonic() - start, 3), host_cpu_s=round(process_time() - start_cpu, 3))
     return session.finish(studio)
