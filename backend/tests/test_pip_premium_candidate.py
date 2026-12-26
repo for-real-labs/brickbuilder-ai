@@ -4238,6 +4238,38 @@ def test_upright_curves_keep_four_turns_inside_the_original_envelope(real_studio
         assert vertices[:, (0, 2)].max() <= 120.01
 
 
+@pytest.mark.parametrize(("costly", "expected"), [(True, "budget_section_review"), (False, "edit")])
+def test_visual_edit_requires_room_for_the_next_ballot(tmp_path, monkeypatch, costly, expected):
+    from pip_premium.candidate import review, sculpt
+
+    session = Meter(None, tmp_path)
+    ledger = session.ledger
+    context = 22000 if costly else 18000
+    call = ledger.reserve("concept", "section_review", context, 1, 850, 0)
+    ledger.settle(call, "tool_use", {"input_tokens": context, "output_tokens": 250})
+    call = ledger.reserve("check_0", "section_review", 5600, 3, 850, 0)
+    ledger.settle(call, "tool_use", {"input_tokens": 5600, "output_tokens": 250})
+    # The cheaper case still permits a short vote even if 850 tokens do not fit.
+    assert not ledger.fits_comparison(review.SELECTION_TOKENS)
+    restart = Meter(None, tmp_path)
+    restart.sculpt = True
+    monkeypatch.setattr(sculpt, "context", lambda *_: ([], []))
+    monkeypatch.setattr(review, "repair_proof", lambda *_: None)
+    edits = []
+
+    def script(*args, **kwargs):
+        edits.append(args[4])
+        raise StopBuild("edit")
+
+    monkeypatch.setattr(build, "script", script)
+    old = SimpleNamespace(code="checked", parts=[])
+    with pytest.raises(StopBuild, match=expected):
+        build.design(restart, None, None, None, SimpleNamespace(modules=[None]), [], "", set(),
+                     old=old, feedback="replace the supports")
+    assert edits == ([] if costly else ["checked"])
+    assert restart.ledger.spent("repair") == 0
+
+
 def test_optional_comparison_uses_settled_context_and_protects_review_budget(tmp_path):
     from pip_premium.candidate.review import SELECTION_TOKENS
 

@@ -17,6 +17,7 @@ from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
 from . import assembly, dimensions, interfaces, repeats, review, sculpt, shapes, stock, strength
+from .ledger import MIN_OUTPUT
 from .studies import MOUNTS, PAIR_KEY, PAIR_TOOL, used_mounts
 
 SOURCE = sculpt.GRID_SOURCE
@@ -748,6 +749,11 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     for attempt in range(attempts):
         session.stage = f"task_{index}_try_{attempt}"
         try:
+            # A visual edit cannot be accepted without another comparison.
+            # Use the previous ballot size before paying for the edit. Meter
+            # independently reserves the actual next ballot, including images.
+            if incumbent is not None and not session.ledger.fits_comparison(MIN_OUTPUT, require_sample=False):
+                raise StopBuild("budget_section_review")
             variants = []
             studies = refs.repair(feedback, studied) if whole and feedback and image and refs else ()
             code = script(

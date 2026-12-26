@@ -19,6 +19,7 @@ CAPS = {
     "final_review": Decimal("0.15"),
 }
 MODEL_LIMIT = sum(CAPS.values())
+MIN_OUTPUT = 384
 # For experimental planning only. These are NOT measured provider charges.
 COMPUTE_RESERVE = Decimal("0.30")
 DELIVERY_RESERVE = Decimal("0.10")
@@ -93,8 +94,8 @@ class Ledger:
         status, data = first
         return status == "end_turn" and (json.loads(data) or {}).get("output_tokens", maximum) < maximum
 
-    def fits_comparison(self, maximum):
-        """Preflight an optional review at the last measured context size.
+    def fits_comparison(self, maximum, *, require_sample=True):
+        """Preflight the next review at the last measured context size.
 
         Meter.send still reserves the true context and enforces the job ceiling.
         """
@@ -106,7 +107,7 @@ class Ledger:
                 "AND cost IS NOT NULL ORDER BY id DESC LIMIT 1"
             ).fetchone()
             if last is None:
-                return False
+                return not require_sample
             left = CAPS["section_review"] - self._spent(db, "section_review")
             return agent.allowance(min(left, MODEL_LIMIT - self._spent(db)), last[0]) >= maximum
 
@@ -142,7 +143,7 @@ class Meter(agent.Session):
         if self.bucket in CAPS:
             left = CAPS[self.bucket] - self.ledger.spent(self.bucket) - self.hold
             maximum = min(maximum, agent.allowance(left, count))
-            if maximum < 384:
+            if maximum < MIN_OUTPUT:
                 raise StopBuild("budget_" + self.bucket)
         images = sum(b["type"] == "image" for m in request["messages"] for b in m["content"])
         call = self.ledger.reserve(self.stage, self.bucket, count, images, maximum, self.hold)
