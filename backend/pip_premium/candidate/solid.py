@@ -7,7 +7,7 @@ if __package__:
     from ..kit import I, apply, mul, rx, ry, rz
     from .corners import pitched_steps, ribbed_sections, round_tops, round_walls, shape_surfaces
     from .forms import loft
-    from .laminate import laminate
+    from .laminate import brace_edges, laminate
     from .linkage import (
         bearing,
         clip_bar,
@@ -1330,7 +1330,7 @@ class Solid:
         pos = [v + t for v, t in zip(origin, apply(frame, (x, y, z)))]
         return self.m.add(pid, color, *pos, mul(frame, ry(yaw)) if yaw else frame)
 
-    def finish(self, smooth=True, seams=None):
+    def finish(self, smooth=True, seams=None, ledges=()):
         self.place = grid(self.m)[3]
         for candidate in sorted(self.discs):
             try_disc(self, *candidate)
@@ -1425,6 +1425,8 @@ class Solid:
                 lower_edges(self)
         if missing := pair_seats.difference(self.cells):
             raise ValueError(f"Paint a support under the measured pair at {min(missing)}.")
+        if ledges:
+            seams = brace_edges(self.cells, self.protected, seams, ledges)
         laminate(self.m, self.cells, self.covered, smooth, self.phase, self.protected, seams)
 
 

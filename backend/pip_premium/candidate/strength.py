@@ -1,12 +1,15 @@
 """Check single-stud load paths independent of instruction grouping."""
 
+import json
 from dataclasses import dataclass
 
 import numpy as np
 
 from .. import grid
 from ..assembly.fit import contacts
+from ..assembly.order import components
 from ..geometry import expand
+from .studies import open_ports
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,56 @@ def _rectangles(parts):
                 for h in range(c, c + height):
                     cells[u, v, h] = i
     return cells
+
+
+def ledges(studio, groups):
+    """Reach an unused vertical connector by extending an adjacent course one stud.
+
+    Keep the branch in place. Only the main body may donate plate material.
+    The guest still needs to protect deliberate openings and find real stock.
+    """
+    parts = [p for p in groups["main.ldr"] if p.name not in groups]
+    clusters = components(contacts(parts, studio.profiles))
+    if not 2 <= len(clusters) <= 24 or sum(map(len, clusters[1:])) > 180:
+        return ()
+    owner = {i: n for n, cluster in enumerate(clusters) for i in cluster}
+    colors = [{parts[i].color for i in cluster} for cluster in clusters]
+    cells = _rectangles(parts)
+    available = json.loads(studio.ws.read("refs/stock.json")).get("3023b", ())
+    offers = [set() for _ in clusters]
+    for i, kind, _, (x, y, z), axis in open_ports(studio, parts):
+        cluster = owner[i]
+        if not cluster or (kind, axis) not in (("stud", (0, -1, 0)), ("socket", (0, 1, 0))):
+            continue
+        pos = x / 20 - 0.5, z / 20 - 0.5, -y / 8
+        u, v, h = map(round, pos)
+        if not np.allclose(pos, (u, v, h), rtol=0, atol=1e-5):
+            continue
+        under = kind == "socket"
+        level = h - int(under)
+        edge = u, v, level
+        if edge in cells:
+            continue
+        for a, b in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)):
+            source = a, b, level
+            j = cells.get(source)
+            if j is None or owner[j] or parts[j].color not in available:
+                continue
+            # Prefer a step against a wall to a long unsupported projection.
+            inward = (a, b, level + (1 if under else -1)) in cells
+            score = inward, parts[j].color in colors[cluster], under
+            offers[cluster].add((score, source, edge))
+    if not all(offers[1:]):
+        return ()
+    # Reserve the most constrained seats first. Send only small numeric tuples.
+    plans = []
+    for k in sorted(range(1, len(clusters)), key=lambda n: len(offers[n])):
+        required = 2 if len(clusters[k]) >= 8 else 1
+        plan = tuple((source, edge) for _, source, edge in sorted(offers[k], reverse=True)[:12])
+        if len({edge[:2] for _, edge in plan}) < required:
+            return ()
+        plans.append((required, plan))
+    return tuple(plans)
 
 
 def bond_plans(studio, parts, weak):

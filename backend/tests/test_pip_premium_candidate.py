@@ -6019,3 +6019,66 @@ def test_marked_faces_are_stocked_and_rebuild_as_one_repeat_with_two_mounts(real
     source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
     assert poses(expand(sections(guide))) == poses(task.parts)
+
+
+@pytest.mark.parametrize("x,z,angle,h", [(2, -1, 0, 0), (-1, 2, 90, 3), (2, 5, 180, 3), (5, 2, 270, 0)])
+def test_step_brace_seats_a_side_vent_without_moving_it(real_studio, x, z, angle, h):
+    from pip_premium.candidate import replay, sculpt, strength
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,5,5,9,1)
+    f.trim({x},{z},{h},{angle},'vent',71,72,0)
+"""
+    loose = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="disconnected"):
+        assembly.check_task(real_studio, [], loose, "Wall")
+    assert len(strength.ledges(real_studio, loose)) == 1
+    trial = build.proposals(real_studio, [], layout, code, organize=False, compare=SimpleNamespace(parts=[]))[0]
+    anchors = {"87087.dat", "2412b.dat", "3022.dat"}
+
+    def trim(parts):
+        return poses([p for p in parts if p.name in anchors and p.color != 1])
+
+    assert trim(trial.parts) == trim(expand(loose))
+    assert sum(p.name == "87087.dat" for p in trial.parts) == 2
+    strength.require_braces(real_studio, trial.parts)
+    source, guide = assembly.final(real_studio, [trial])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_step_brace_respects_existing_bonds_explicit_voids_and_floor():
+    from pip_premium.candidate.laminate import brace_edges
+
+    a, b, c, d = ((i, 0, 3) for i in range(4))
+    cells = {a: 71, b: 71, c: 0, d: 1}
+    one, two = (2, 1, 3), (3, 1, 3)
+    packed = brace_edges(cells, {one}, {a: b, b: a}, [(1, [(a, (0, 1, 3)), (c, one), (d, two)])])
+    assert cells == {a: 71, b: 71, c: 0, d: 1, two: 1}
+    assert packed == {a: b, b: a, d: two, two: d}
+    for edge in [one, two, (2, 0, 2)]:
+        with pytest.raises(ValueError, match="No clear ledge"):
+            brace_edges(cells.copy(), {one}, packed, [(1, [(c, edge)])])
+
+
+def test_no_step_brace_into_a_reserved_opening(real_studio):
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,5,5,9,1)
+    f.box(0,-1,0,5,1,9,None)
+    f.trim(2,-1,3,0,'vent',71,72,0)
+"""
+    with pytest.raises(ValueError, match="disconnected"):
+        build.proposals(real_studio, [], layout, code, organize=False, compare=SimpleNamespace(parts=[]))
+
+
+def test_two_step_braces_need_separate_columns():
+    from pip_premium.candidate.laminate import brace_edges
+
+    a, b, c = (0, 0, 3), (0, 0, 6), (1, 0, 3)
+    p, q, r = (0, 1, 3), (0, 1, 6), (1, 1, 3)
+    cells = {a: 1, b: 1, c: 1}
+    with pytest.raises(ValueError, match="No clear ledge"):
+        brace_edges(cells.copy(), set(), None, [(2, [(a, p), (b, q)])])
+    result = brace_edges(cells.copy(), set(), None, [(2, [(a, p), (b, q), (c, r)])])
+    assert result == {a: p, p: a, c: r, r: c}

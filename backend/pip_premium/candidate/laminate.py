@@ -211,6 +211,29 @@ class Courses:
         return seen
 
 
+def brace_edges(cells, protected, seams, ledges):
+    """Cross each step with one physical part. Leave all painted cells intact."""
+    ties = dict(seams or {})
+    floor = min((p[2] for p in cells), default=0)
+    for required, choices in ledges:
+        sites = set()
+        for source, edge in choices:
+            if edge[:2] in sites:
+                continue
+            if source not in cells or source in ties or edge in ties:
+                continue
+            if edge in protected or edge in cells or edge[2] < floor:
+                continue
+            cells[edge] = cells[source]
+            ties[source], ties[edge] = edge, source
+            sites.add(edge[:2])
+            if len(sites) == required:
+                break
+        else:
+            raise ValueError("No clear ledge to brace the detached part.")
+    return ties
+
+
 def inventory(model=None):
     try:
         with open("refs/inventory.csv") as stream:

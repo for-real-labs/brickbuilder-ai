@@ -15,6 +15,19 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### One-stud extensions
+
+If the first whole-model packing leaves separate groups after ordinary
+alignment and seam repairs, the host can extend the nearest course one stud
+onto a free upward stud or under a free socket. It uses upright connectors on
+the stud grid and the current plate color. Only the loose root can supply the
+new material. Groups of eight or more pieces need two distinct support
+columns. A donor and its extension must fit in a single piece. Explicit
+openings, occupied cells and the floor stay protected. The guest tries these
+bonds once. Its proposal still needs the full inventory, clearance, load,
+mounting and guide checks. A failed alternative leaves the original error
+available to the builder.
+
 ### Optional side detail
 
 After a whole-model design passes the physical checks, the host looks at all

@@ -998,7 +998,7 @@ def repair_context(content, code, issue):
     return [*compact[:-1], text("\n".join(line for line in labels if needed(line)))]
 
 
-def wrap(code, phase, seams=None, *, heights=None):
+def wrap(code, phase, seams=None, *, heights=None, ledges=()):
     return (
         SOURCE
         + "\n"
@@ -1009,7 +1009,7 @@ def build(m):
     f.body_heights={heights or {}!r}
     f.bevel={phase != 1}
     design(f)
-    f.finish(seams={seams!r})
+    f.finish(seams={seams!r}, ledges={ledges!r})
 """
     )
 

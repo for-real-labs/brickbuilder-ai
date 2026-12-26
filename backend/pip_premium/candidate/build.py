@@ -1,5 +1,6 @@
 """A design call can emit many rigid modules. Only the confined guest runs the script."""
 
+import functools
 import json
 import re
 import subprocess
@@ -393,8 +394,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             phase = option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
 
-            def pack(bonds=None, source=library, phase=phase):
-                script = sculpt.wrap(code, phase, bonds, heights=heights) if whole else code
+            def pack(bonds=None, source=library, phase=phase, *, ledges=()):
+                script = sculpt.wrap(code, phase, bonds, heights=heights, ledges=ledges) if whole else code
                 mounts = studio.ws.references.get(MOUNTS)
                 packed = sections(systems.run_guest(studio, source + script, recipes_json=mounts))
                 for rows in packed.values():
@@ -406,9 +407,26 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             groups = pack()
             if compare is not None and poses(expand(groups)) == poses(compare.parts):
                 return []
-            trial = _fit(studio, tasks, groups, module.name, code, option)
+            repack = pack
+            try:
+                trial = _fit(studio, tasks, groups, module.name, code, option)
+            except ValueError as exc:
+                # One targeted fallback on the initial packing. Keep the original
+                # error for the other course patterns and for the repair prompt.
+                if not automatic or tasks or option != 3 or "disconnected" not in str(exc):
+                    raise
+                if not (ledges := strength.ledges(studio, groups)):
+                    raise
+                repack = functools.partial(pack, ledges=ledges)
+                try:
+                    revised = repack()
+                    trial = _fit(studio, tasks, revised, module.name, code, option)
+                except (KeyError, ValueError, subprocess.TimeoutExpired):
+                    raise exc from None
+                if compare is not None and poses(trial.parts) == poses(compare.parts):
+                    return []
             if whole and not tasks:
-                trial = _reinforce(studio, trial, module.name, pack)
+                trial = _reinforce(studio, trial, module.name, repack)
             if whole or any(p.name == "2458.dat" for p in trial.parts):
                 sculpt.ground(studio, trial.parts)
             trial = reserve(studio, tasks, plan, trial, locked=locked)
