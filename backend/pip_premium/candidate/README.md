@@ -15,6 +15,15 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Retired grid numbers
+
+In supplier builds the candidate accepts an obsolete grid number only
+when the official LDraw file redirects to a stocked grid part with a
+single, uncolored, identity placement and no other geometry. The new
+number goes through all checks and into the guide. Old and new names
+consume the same lot. This rule never applies to an uploaded inventory,
+a part that already has its own stock entry, or a different pose.
+
 ### Paired curves
 
 An overhang can carry two independently fitted contours on the same beam.

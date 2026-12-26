@@ -6393,3 +6393,64 @@ def test_underside_example_needs_clearance_and_deck(real_studio):
             build.proposals(real_studio, [], layout, code + f"\n    f.box(0,2,{level},1,1,1,None)\n")
     with pytest.raises(ValueError, match="under=True"):
         build.proposals(real_studio, [], layout, code.replace("under=True", "under=2"))
+
+
+def test_grid_redirect_requires_exact_geometry_and_an_unrestricted_stocked_destination(tmp_path):
+    from pip_premium.candidate.stock import grid_redirects
+
+    src = tmp_path / "3023.dat"
+    stock = {"3023b": [71]}
+    ws = SimpleNamespace(references={}, read=lambda _: json.dumps(stock))
+    studio = SimpleNamespace(ws=ws, lib=SimpleNamespace(files={"3023.dat": src}))
+    code = "f.part(3023,0,0,0,71)"
+    header = "0 ~Moved to 3023b\n"
+    original = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 3023b.dat\n"
+    for altered in (
+        original.replace("1 16", "1 71"),
+        original.replace("16 0", "16 1"),
+        original.replace("0 1 3023b", "0 -1 3023b"),
+        original.replace("3023b", "3023a"),
+        original * 2,
+        original + "3 16 0 0 0 0 1 0 0 0 1\n",
+    ):
+        src.write_text(header + altered)
+        assert not grid_redirects(studio, code)
+    src.write_text(header + original)
+    assert grid_redirects(studio, code) == {"3023": "3023b"}
+    assert not grid_redirects(studio, code.replace("3023", "3023a"))
+    stock["3023"] = [4]
+    assert not grid_redirects(studio, code)
+    stock.clear()
+    assert not grid_redirects(studio, code)
+    stock["3023b"] = [71]
+    ws.references["refs/inventory.csv"] = "allowed"
+    assert not grid_redirects(studio, code)
+
+
+def test_grid_redirect_replays_current_ids_and_charges_one_combined_lot(real_studio, monkeypatch):
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,4,4,2,0)
+    f.part(3023,0,0,2,71)
+    f.part('3023b',2,0,2,71)
+    f.part('4032',1,2,2,4)
+"""
+    task = build.proposals(real_studio, [], layout, code)[0]
+    source, guide = assembly.final(real_studio, [task])
+    assert all(name not in source + guide for name in ("3023.dat", "4032.dat"))
+    assert "4032a.dat" in guide
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    original = real_studio.validate_parts
+
+    def restricted(parts):
+        original(parts)
+        if sum(p.name == "3023b.dat" and p.color == 71 for p in parts) > 1:
+            raise ValueError("Only one plate left.")
+
+    monkeypatch.setattr(real_studio, "validate_parts", restricted)
+    with pytest.raises(ValueError, match="Only one plate"):
+        build.proposals(real_studio, [], layout, code)
+    with pytest.raises(ValueError, match="unavailable"):
+        build.proposals(real_studio, [], layout, code.replace("3023,0,0,2,71", "3023,0,0,2,80"))

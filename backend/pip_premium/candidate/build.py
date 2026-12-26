@@ -368,6 +368,7 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
     module = plan.modules[len(tasks)]
     valid, errors = [], []
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
+    redirects = stock.grid_redirects(studio, code)
     measured = stock.requested_shapes(studio, code)
     whole = code.lstrip().startswith("def design(")
     heights = stock.body_heights(studio, measured) if whole else {}
@@ -394,12 +395,17 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
             phase = option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
 
+            for old, new in redirects.items():
+                library += f"S[{old!r}] = S[{new!r}]\n"
+
             def pack(bonds=None, source=library, phase=phase, *, ledges=()):
                 script = sculpt.wrap(code, phase, bonds, heights=heights, ledges=ledges) if whole else code
                 mounts = studio.ws.references.get(MOUNTS)
                 packed = sections(systems.run_guest(studio, source + script, recipes_json=mounts))
                 for rows in packed.values():
                     for p in rows:
+                        if p.name.endswith(".dat") and p.name[:-4] in redirects:
+                            p.name = redirects[p.name[:-4]] + ".dat"
                         if p.name == "6141.dat" and p.color in (aliases or ()):
                             p.name = "4073.dat"
                 return packed

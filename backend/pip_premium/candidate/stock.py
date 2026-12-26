@@ -12,6 +12,36 @@ from ..assembly import inspect, modules
 from ..geometry import Piece
 from .shapes import SHAPES
 
+# Only names which the grid already knows how to seat. Older LDraw
+# numbers can refer to genuinely different molds, even within this set.
+_GRID_NAMES = {
+    pid[:-1]: pid
+    for pid in (*grid.P.values(), *grid.T.values(), *grid.S)
+    if isinstance(pid, str) and re.fullmatch(r"[0-9]+[a-z]", pid)
+}
+
+
+def grid_redirects(studio, code):
+    """Resolve official identity redirects only. Never infer a mold from the suffix."""
+    requested = _GRID_NAMES.keys() & set(re.findall(r"\b\d{3,7}\b", code))
+    if not requested or "refs/inventory.csv" in studio.ws.references:
+        return {}
+    stock = json.loads(studio.ws.read("refs/stock.json"))
+    names = {}
+    for old in sorted(requested):
+        new = _GRID_NAMES[old]
+        path = studio.lib.files.get(old + ".dat")
+        if old in stock or not stock.get(new) or path is None:
+            continue
+        lines = path.read_text().splitlines()
+        if not lines or lines[0].strip() != "0 ~Moved to " + new:
+            continue
+        physical = [line.split() for line in lines if line.strip() and line.split()[0] != "0"]
+        identity = f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {new}.dat".split()
+        if physical == [identity]:
+            names[old] = new
+    return names
+
 
 def suggestions(studio, query, limit):
     """Avoid proposing incomplete assembly components without a supported joint."""
