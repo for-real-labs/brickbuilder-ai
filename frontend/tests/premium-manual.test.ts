@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Box3, Vector3 } from 'three';
 import { LDrawParser } from '../src/utils/ldrawParser';
 import { bookletParts } from '../src/utils/booklet/createBooklet';
-import { above, angle, chooseAngle, extent, raster, type Part } from '../src/utils/booklet/manualArt';
+import { above, angle, chooseAngle, extent, manualParts, raster, type Part } from '../src/utils/booklet/manualArt';
 import { arrowTarget, premiumManual } from '../src/utils/booklet/premiumManual';
 
 const brick = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 block.dat';
@@ -52,6 +52,29 @@ it('moves to the insertion side for an underside mount', () => {
   const after = chooseAngle(parts,view,above.clone().negate(),before);
   expect(before.eye.y).toBeLessThan(0);
   expect(after.eye.y).toBeGreaterThan(0);
+});
+
+it('bounds the last color group of a patterned part in the tray and build', async () => {
+  const content = [
+    '0 !COLOUR Red CODE 4 VALUE #C91A09 EDGE #333333',
+    '0 !COLOUR White CODE 15 VALUE #FFFFFF EDGE #333333',
+    brick, '0 FILE block.dat', '0 Printed tile', '0 !LDRAW_ORG Part',
+    '0 BFC CERTIFY CCW', '3 16 -10 0 -10 10 0 -10 10 0 10', '3 15 -10 0 -10 10 0 10 -10 0 10',
+  ].join('\n');
+  // Fail at the first invalid vertex if an unbounded group reaches the loop again.
+  const read = Vector3.prototype.fromBufferAttribute;
+  vi.spyOn(Vector3.prototype, 'fromBufferAttribute').mockImplementation(function (this: Vector3, attr, i) {
+    if (i >= attr.count) throw new Error('Vertex outside the printed mesh');
+    return read.call(this, attr, i);
+  });
+  const { parts, examples } = await manualParts(content, 1, new Set([0]), new AbortController().signal);
+  for (const mesh of [parts[0], examples.get(0)!]) {
+    expect(mesh.vertices).toHaveLength(18);
+    expect(mesh.vertices.every(Number.isFinite)).toBe(true);
+    expect(mesh.paints).toHaveLength(2);
+    expect(new Set(mesh.paints).size).toBe(2);
+    expect(mesh.box.getSize(new Vector3()).toArray()).toEqual([20, 0, 20]);
+  }
 });
 
 it('prints two steps per sheet with a numbered build range, mount, arrows and inventory', async () => {
