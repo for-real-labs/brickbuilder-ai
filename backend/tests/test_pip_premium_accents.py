@@ -50,9 +50,13 @@ def test_malformed_or_unavailable_parts_never_reach_the_guest(invalid):
 
 def test_repeat_uses_the_same_tiles_and_preserves_source():
     code = accents.compose(WALL, SLOTS, PALETTE, STOCK, json.dumps([MOTIF]))
-    assert code.count("f.plaque(") == 2
-    assert code.count("('2412b', 1, 0, 71, 90)") == 2
-    assert code.count("('3069b', 2, 0, 1, 0)") == 2
+    assert code.count("f.plaque(") == 1
+    assert code.count("('2412b', 1, 0, 71, 90)") == 1
+    assert code.count("('3069b', 2, 0, 1, 0)") == 1
+    assert repr([tuple(site) for site in SLOTS[:2]]) in code
+    shadow = WALL + "\n    panel_site = 1"
+    safe = accents.compose(shadow, SLOTS, PALETTE, STOCK, json.dumps([MOTIF]))
+    assert "for panel_site_ " in safe and safe.endswith("panel_site = 1")
     assert code.endswith(WALL.splitlines()[1])
     assert accents.compose(WALL, SLOTS, PALETTE, STOCK, "[]") is None
     for count in (2, 3):

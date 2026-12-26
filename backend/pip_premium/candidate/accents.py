@@ -188,7 +188,11 @@ def compose(code, locations, palette, stock, answer):
     indent = block[: len(block) - len(block.lstrip())]
     used = set()
     rows = []
+    name = "panel_site"
+    while name in body:
+        name += "_"
     for motif in artwork:
+        copies = []
         size = None
         for idx in motif.sites:
             if idx in used or not 0 <= idx < len(locations):
@@ -198,8 +202,12 @@ def compose(code, locations, palette, stock, answer):
             if size and size != (seat.width, seat.rows):
                 raise ValueError("Match panel dimensions across all copies.")
             size = (seat.width, seat.rows)
-            layout = details(seat, motif, palette, stock)
-            rows.append(indent + "f.plaque" + repr((*seat, layout)))
+            copies.append(tuple(seat))
+        layout = details(locations[motif.sites[0]], motif, palette, stock)
+        if len(copies) == 1:
+            rows.append(indent + "f.plaque" + repr((*copies[0], layout)))
+        else:
+            rows.append(f"{indent}for {name} in {copies!r}: f.plaque(*{name}, {layout!r})")
     return "\n".join([first, *rows, body])
 
 
