@@ -2830,6 +2830,37 @@ def test_local_contour_choices_match_the_build_tools_and_do_not_change_the_sourc
     assert not list(sculpt.profiles("def design(f):\n    f.drivers(0,12,4,drive=True)"))
 
 
+def test_profile_calls_keep_unrelated_openings_axes_and_handrails_separate():
+    from pip_premium.candidate import sculpt
+
+    code = """def design(f):
+    f.oval(1,1,1,6,6,6,0,axis='ball')
+    f.box(0,0,0,1,1,4,None)
+    f.skin(0,1,3,[],[],axis='x')
+    f.rail(0,0,4,0,3,71)
+    f.barrel(0,4,3,6,12,0,
+             bands=[(4,297)])
+"""
+    assert list(dict(sculpt.profiles(code))) == ["closer contour", "side rails"]
+    for other in (
+        code.replace("bands=", "rail=297, bands="),
+        code.replace("6,12", "6,6"),
+        code.replace("bands=", "pads=") + "    bands = []",
+    ):
+        assert list(dict(sculpt.profiles(other))) == ["closer contour"]
+    assert not list(sculpt.profiles("def design(f):\n    f.barrel("))
+    code = """def design(f):
+    f.oval(0,0,0,2,8,20,None,'x')
+    f.oval(0,0,0,2,4,20,0,'x')
+    f.drivers(0,12,4,3,6,4,71,True)
+    f.axle(0,0,8)
+    guard=1
+"""
+    assert not list(sculpt.profiles(code))
+    choices = dict(sculpt.profiles(code + "    f.oval(0,0,0,2,8,20,0,'x')\n    f.drivers(0,40,4)"))
+    assert list(choices) == ["spoked discs", "second linkage"]
+
+
 def test_local_contours_compare_only_checked_different_results(tmp_path, monkeypatch):
     from pip_premium.candidate import review
 

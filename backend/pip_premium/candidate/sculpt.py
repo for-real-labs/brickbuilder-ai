@@ -1,5 +1,7 @@
 """Build the silhouette and its openings together before the first visual inspection."""
 
+import ast
+import inspect
 import json
 import re
 from pathlib import Path
@@ -1193,6 +1195,64 @@ def finish_variants(code, issue):
         yield "walls", walls
 
 
+def _profile_tools(code):
+    """Read each call in the checked design independently, without evaluating expressions."""
+    if len(code) > 48000:
+        return set()
+    try:
+        tree = ast.parse(code)
+    except (ValueError, SyntaxError, RecursionError):
+        return set()
+    tools = set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+            continue
+        target = call.func.value
+        if isinstance(target, ast.Name) and target.id == "f" and _allows_profile(call):
+            tools.add(call.func.attr)
+    return tools
+
+
+def _allows_profile(call):
+    """Check literals against the actual helper signature. The guest checks computed dimensions."""
+    methods = {
+        "oval": solid.Solid.oval,
+        "barrel": solid.Solid.barrel,
+        "drivers": solid.Solid.drivers,
+        "axle": solid.Solid.axle,
+    }
+    name = call.func.attr
+    if name not in methods:
+        return True
+    keywords = {kw.arg: kw.value for kw in call.keywords if kw.arg is not None}
+    try:
+        bound = inspect.signature(methods[name]).bind_partial(None, *call.args, **keywords)
+    except TypeError:
+        return False
+    args = {k: v.value if isinstance(v, ast.Constant) else v for k, v in bound.arguments.items()}
+    if name == "drivers":
+        return args.get("drive") is not True
+    if name == "axle":
+        return args.get("guard") is not None or args.get("fairing") is not None
+    if name == "barrel":
+        length = args.get("length")
+        return (
+            args.get("bands") is not None
+            and args.get("rail") is None
+            and (not isinstance(length, int) or length >= 8)
+        )
+    axis = args.get("axis")
+    if axis not in ("x", "z") or args.get("color") is None:
+        return False
+    span, depth = (args.get(key) for key in ("wd" if axis == "z" else "dw"))
+    height = args.get("n")
+    return (
+        (not isinstance(span, int) or span in (8, 9))
+        and (not isinstance(depth, int) or depth == 2)
+        and (not isinstance(height, int) or 20 <= height <= 24)
+    )
+
+
 def profiles(code, *, open_glazing=False):
     """Try at most two compatible contour changes in the guest before paid exploration."""
     changes = [
@@ -1209,22 +1269,14 @@ def profiles(code, *, open_glazing=False):
         ("axle", "alternate arches"),
         ("drum", "flanged cylinders"),
     ]
-    if "f.oval(" in code and "None" in code and re.search(r"""axis\s*=\s*['"][xz]['"]""", code):
+    tools = _profile_tools(code)
+    if "oval" in tools and "None" in code:
         changes.insert(0, ("oval", "spoked discs"))
     if open_glazing:
         changes[:0] = [("roof", "skylight"), ("visor", "skylight"), ("canopy", "open screen")]
     offered = set()
     for helper, name in changes:
-        if name in offered or f"f.{helper}(" not in code:
-            continue
-        if (
-            helper == "drivers"
-            and "drive=True" in code
-            or helper == "axle"
-            and not re.search(r"\b(?:guard|fairing)\s*=", code)
-        ):
-            continue
-        if helper == "barrel" and ("bands" not in code or "f.rail(" in code):
+        if name in offered or helper not in tools:
             continue
         if helper == "spokes" and "f.slim_spokes" in code:
             continue
