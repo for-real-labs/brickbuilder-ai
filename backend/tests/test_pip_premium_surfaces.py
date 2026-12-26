@@ -191,23 +191,28 @@ def test_economy_retry_only_after_a_size_failure_and_still_checks_stock(monkeypa
     phases = []
     layout = SimpleNamespace(modules=[SimpleNamespace(name="fixture")])
     monkeypatch.setattr(stock, "requested_shapes", lambda *_: {})
-    monkeypatch.setattr(
-        build.systems, "run_guest", lambda *_: "0 FILE main.ldr\n1 3 10 0 10 1 0 0 0 1 0 0 0 1 87087.dat"
-    )
+    studio = SimpleNamespace(ws=SimpleNamespace(references={}), exceeds_cap=True)
+
+    def guest(_studio, _script, *, recipes_json=None):
+        assert recipes_json is None
+        return "0 FILE main.ldr\n1 3 10 0 10 1 0 0 0 1 0 0 0 1 87087.dat"
+
+    monkeypatch.setattr(build.systems, "run_guest", guest)
 
     def fit(studio, tasks, groups, title, code, option):
         phases.append(option)
-        if option == 6 or not studio:
+        if option == 6 or not studio.exceeds_cap:
             raise ValueError("wrong color for the selected mounting brick")
         raise ValueError("Reduce the model to 1 pieces or fewer.")
 
     monkeypatch.setattr(build, "_fit", fit)
     with pytest.raises(ValueError, match="Compact packing .*wrong color"):
-        build.proposals(True, [], layout, "def design(f):\n    pass")
+        build.proposals(studio, [], layout, "def design(f):\n    pass")
     assert phases == [3, 0, 6, 1]
     phases.clear()
+    studio.exceeds_cap = False
     with pytest.raises(ValueError, match="wrong color"):
-        build.proposals(False, [], layout, "def design(f):\n    pass")
+        build.proposals(studio, [], layout, "def design(f):\n    pass")
     assert phases == [3, 0, 1]
 
 
