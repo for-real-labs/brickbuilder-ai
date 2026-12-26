@@ -2553,3 +2553,22 @@ def test_specialists_compare_two_new_examples_of_their_own_technique(monkeypatch
         ]
         assert all(blocks[i]["type"] == "image" for i in (2, 4))
     assert refs.details("finish", shown) == []
+
+
+def test_blind_views_rotate_to_the_model_front_without_revealing_the_bearing(tmp_path, monkeypatch):
+    from pip_premium.candidate import evaluation
+
+    model = tmp_path / "one.ldr"
+    model.write_text("1 0 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat\n")
+    studio = SimpleNamespace(
+        lib=SimpleNamespace(titles={"3024.dat": True}),
+        profiles=SimpleNamespace(wheels=SimpleNamespace(resolve=lambda parts: parts)),
+    )
+    monkeypatch.setattr(
+        evaluation, "sheet", lambda studio, rows, size: [(key, y, a) for row in rows for key, _, y, a in row]
+    )
+    views = evaluation._render(studio, model, front=-36.87)
+    assert views == [(f"{y}/{p}", y - 36.87, p) for y, p in evaluation.ANGLES]
+    for value in ("90", True, 361, float("nan")):
+        with pytest.raises(ValueError):
+            evaluation._render(studio, model, front=value)

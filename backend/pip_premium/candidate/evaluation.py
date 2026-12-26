@@ -54,12 +54,15 @@ def verified(result):
     )
 
 
-def _render(studio, path):
+def _render(studio, path, *, front=0):
+    """Express every shot relative to the model front, keeping labels and lighting identical."""
+    if type(front) not in (int, float) or not -360 <= front <= 360:
+        raise ValueError("Use a finite front bearing between -360 and 360 degrees.")
     parts = list(studio.profiles.wheels.resolve(expand(sections(path.read_text()))))
     # Missing geometry must not give the other side an easy win.
     if any(p.name not in studio.lib.titles for p in parts):
         raise ValueError("Incomplete mesh library")
-    views = [(f"{yaw}/{pitch}", parts, yaw, pitch) for yaw, pitch in ANGLES]
+    views = [(f"{yaw}/{pitch}", parts, yaw + front, pitch) for yaw, pitch in ANGLES]
     return sheet(studio, [views[i : i + 2] for i in range(0, len(views), 2)], size=520)
 
 
@@ -71,6 +74,8 @@ def packets(root, sources):
     studio = Studio(_library(), {}, {})
     rng = SystemRandom()
     keys, unresolved = {}, []
+    # The key lives outside generation and is not sent to any reviewer.
+    bearings = sources.get("front_degrees", {})
     private = root / "evaluation"
     private.mkdir(mode=0o700)
     for trial in TRIALS:
@@ -78,7 +83,7 @@ def packets(root, sources):
         attempt = root / trial / "candidate"
         if not verified(load_job(attempt)):
             continue
-        candidate = _render(studio, attempt / "model.mpd")
+        candidate = _render(studio, attempt / "model.mpd", front=bearings.get(f"{trial}/candidate", 0))
         for arm in COMPETITORS:
             if arm == "baseline" and not verified(load_job(root / trial / arm)):
                 continue
@@ -86,7 +91,8 @@ def packets(root, sources):
                 source = (
                     root / trial / arm / "model.mpd" if arm == "baseline" else Path(sources[q]).expanduser()
                 )
-                other = _render(studio, source)
+                bearing = bearings.get(f"{trial}/baseline" if arm == "baseline" else q, 0)
+                other = _render(studio, source, front=bearing)
             except (KeyError, ValueError, OSError) as exc:
                 unresolved.append((trial, arm, str(exc)))
                 continue
