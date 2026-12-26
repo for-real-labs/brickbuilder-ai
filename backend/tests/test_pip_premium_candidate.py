@@ -2324,3 +2324,34 @@ def test_jointed_strip_rejects_bad_pitches_and_blocked_link(real_studio):
     )
     with pytest.raises(ValueError, match="plastic conflicts"):
         build.proposals(real_studio, [], layout, code)
+
+
+@pytest.mark.parametrize(
+    "a, sizes", [(0, [24, 40, 40, 24]), (90, [40, 24, 24, 40]), (180, [40, 40]), (270, [24, 40])]
+)
+def test_staggered_teeth_fit_each_bearing_and_replay(real_studio, a, sizes):
+    w, d = (20, 4) if a % 180 == 0 else (4, 20)
+    x, z = {0: (2, 0), 90: (0, 2), 180: (2, 3), 270: (3, 2)}[a]
+    code = f"""def design(f):
+    f.box(0,0,0,{w},{d},20,0)
+    f.gears({x},{z},9,{a},{[(n, 71) for n in sizes]})
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="shaft", brief="drive", checks=["bearing"], box=(0, 0, w, d, 0, 20))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.groups["main.ldr"]
+    wheels = [p for p in parts if p.name in ("3648.dat", "3649.dat")]
+    assert len(wheels) == len(sizes) == sum(p.name == "4519.dat" for p in parts)
+    assert [abs(b.xyz[2 if a % 180 else 0] - a1.xyz[2 if a % 180 else 0]) for a1, b in pairwise(wheels)] == [
+        (u + v) * 1.25 for u, v in pairwise(sizes)
+    ]
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+    # A keyed wheel turned independently of its shaft must fail.
+    import numpy as np
+
+    wheels[0].rotation[:] = wheels[0].rotation @ np.array(kit.rz(7.5)).reshape(3, 3)
+    with pytest.raises(ValueError):
+        assembly.check_task(real_studio, [], task.groups, "shaft")

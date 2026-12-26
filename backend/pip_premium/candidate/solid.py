@@ -389,8 +389,27 @@ class Solid:
             raise ValueError("Use a short row of tile colors.")
         self.features.append(("band", (x, z, h, a, colors, base)))
 
-    def gear(self, x, z, h, a, color=297, base=72):
-        self.features.append(("gear", (x, z, h, a, color, base)))
+    def gear(self, x, z, h, a, color=297, base=72, teeth=24):
+        self.gears(x, z, h, a, [(teeth, color)], base)
+
+    def gears(self, x, z, h, a, wheels, base=72):
+        """A row of through-mounted spurs at their nominal pitch distances."""
+        if a not in (0, 90, 180, 270) or not 1 <= len(wheels) <= 8:
+            raise ValueError("Use a quarter turn and one to eight wheels.")
+        prior = 0
+        for i, (teeth, color) in enumerate(wheels):
+            if teeth not in (24, 40):
+                raise ValueError("Use 24 or 40 teeth.")
+            if i:
+                step = (teeth + prior) // 16
+                if a % 180:
+                    z += step
+                else:
+                    x += step
+            self.features.append(
+                ("gear", (x, z, h, a, color, base, teeth, i % 2 if len(wheels) > 1 else None))
+            )
+            prior = teeth
 
     def trim(self, x, z, h, a, style, color, accent, base=0):
         self.features.append(("trim", (x, z, h, a, style, color, accent, base)))
@@ -570,15 +589,27 @@ class Solid:
         end = [v + t for v, t in zip(start, apply(frame, (0, -36, 120)))]
         self.m.add(40379, color, *end, mul(frame, rx(45)))
 
-    def _gear(self, x, z, h, a, color, base):
-        """24-tooth keyed wheel, through axle, Technic support and rear collar."""
+    def _gear(self, x, z, h, a, color, base, teeth, offset):
+        """Turn the whole keyed assembly, retaining the round hole at the bearing."""
         w, d = (1, 2) if a % 180 else (2, 1)
         cx, cy, cz, dx, dz = self._bearing(x, z, h, a, base)
         self._vacate(x - dx, z - dz, h, w, d, 3)
-        self._vacate(x + dx - (w - 1), z + dz - (d - 1), h - 3, w * 2 - abs(dx), d * 2 - abs(dz), 9)
-        shaft = self.m.add(4519, 71, cx, cy, cz, ry(a - 90))
-        on_axle(self.m, shaft, 3648, color, -20)
-        self.m.add(3713, 72, cx - dx * 20, cy, cz - dz * 20, ry(a))
+        pad = 1 if teeth == 24 else 2
+        self._vacate(
+            x + dx - (w - 1) * pad,
+            z + dz - (d - 1) * pad,
+            h - 3 * pad,
+            w + 2 * (w - 1) * pad,
+            d + 2 * (d - 1) * pad,
+            3 + 6 * pad,
+        )
+        # 15 and 9 degrees per tooth. Stagger alternate shafts by half a
+        # pitch using poses that clear both sample grids at the bearing.
+        phases = (-45, -22.5) if teeth == 24 else (-27, 4.5)
+        frame = mul(ry(a), rz(phases[offset] if offset is not None else 0))
+        shaft = self.m.add(4519, 71, cx, cy, cz, mul(frame, ry(-90)))
+        on_axle(self.m, shaft, 3648 if teeth == 24 else 3649, color, -20)
+        self.m.add(3713, 72, cx - dx * 20, cy, cz - dz * 20, frame)
 
     def _part(self, pid, x, z, h, color, a):
         w, d, r, *_ = S[str(pid)]

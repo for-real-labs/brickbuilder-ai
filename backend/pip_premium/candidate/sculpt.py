@@ -292,11 +292,19 @@ def context(ref, refs, layout):
             "f.gear(x,z,h,a,color=297,base=72) installs a real 24-tooth gear, shaft & collar on a "
             "Technic support brick 2 wide x 1 deep x 3 plates facing a (rotate footprint for sides). "
             "Place support ON outer surface with material under it. Wheel faces outward. Auto-cuts "
-            "4-wide x 9-plate cavity in front and 2x1x3 behind for collar. Space centers at least 4 studs apart. No meshing or motion claim. Gear colors "
+            "4-wide x 9-plate cavity in front and 2x1x3 behind for collar. Allow 4 studs between separate shafts. Static pose. Gear colors "
             + str(available["3648"][:16])
             + " support colors "
             + str(available["3700"][:16])
         )
+        if available.get("3649"):
+            lines.append(
+                "f.gears(x,z,h,a,[(teeth,color),...],base=72) makes a row of 1-8 keyed gears "
+                "at the natural tooth spacing. Support as for f.gear above. Bearing anchors advance "
+                "in +x (+z for side walls) by 3 studs for 24+24, 4 for 24+40, 5 for 40+40. "
+                "40T needs 6 studs x 15 plates on face. Leave room. Fixed display, no motion claim. "
+                f"40T colors {available['3649'][:16]}."
+            )
     hinges = set.intersection(
         *(set(available.get(pid, ())) for pid in ("61252", "60470a", "3020", "3023b", "3024", "2431"))
     )
@@ -446,6 +454,8 @@ def repair_context(content, code, issue):
     labels = compact[-1]["text"].splitlines()
     # Keep all underlying ingredient rules for options that build on another tool.
     names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    if "gears" in names:
+        names.add("gear")
     if "fan" in names:
         names.add("sweep")
     if "fringe" in names:
