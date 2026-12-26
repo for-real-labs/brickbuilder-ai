@@ -6,6 +6,7 @@ import numpy as np
 
 from .. import grid
 from ..assembly.fit import contacts
+from ..geometry import expand
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,9 @@ def _rectangles(parts):
     }
     cells = {}
     for i, part in enumerate(parts):
+        # The guest can only repack the root. A child's local paint belongs to its definition.
+        if part.section and part.section != "main.ldr":
+            continue
         size = sizes.get(part.name)
         if size is None or not np.allclose(part.rotation[:, 1], (0, 1, 0)):
             continue
@@ -181,10 +185,12 @@ def reweave(studio, parts, weak, repack):
         for _ in range(3):
             try:
                 groups = repack(bonds)
-                packed = groups["main.ldr"]
+                # Include every installed copy in the load estimate, even if
+                # the bond itself may only change material in the loose core.
+                packed = groups["main.ldr"] if len(groups) == 1 else expand(groups, "main.ldr")
             except (KeyError, ValueError):
                 break
-            if len(groups) != 1 or len(packed) > 3000:
+            if len(packed) > 3000:
                 break
             if any(p.name not in studio.lib.titles for p in packed):
                 break

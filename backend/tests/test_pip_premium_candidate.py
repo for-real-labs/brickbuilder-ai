@@ -1786,6 +1786,69 @@ def test_sculpt_compact_catalog_preserves_stock_and_customer_constraints(real_st
     assert "same colors as 11477" in edited[-1]["text"]
 
 
+def _towers():
+    """An interleaved child reference and two columns on one deck."""
+    m = kit.Model()
+    m.add(3795, 0, 60, -8, 20)
+    m.add("housing.ldr", 16, 100, -8, 20, kit.ry(90))
+    for row in range(2, 22):
+        m.add("3023b", 0, 20, -8 * row, 10)
+        m.add(3024, 0, 50, -8 * row, 10)
+    m.add(3022, 4, 0, -8, 0, group="housing.ldr")
+    m.add(3003, 71, 0, -32, 0, group="housing.ldr")
+    return {name: list(map(placement, rows)) for name, rows in m.groups.items()}
+
+
+def test_weak_core_can_receive_a_second_grip_under_a_named_assembly(real_studio):
+    from pip_premium.candidate import replay, strength
+
+    groups = _towers()
+    task = assembly.check_task(real_studio, [], groups, "Columns")
+    assert [w.size for w in strength.inspect(real_studio, task.parts)] == [20]
+    with pytest.raises(ValueError, match="20 pieces on one stud"):
+        assembly.final(real_studio, [task])
+
+    result = build._reinforce(real_studio, task, "Columns", lambda _: pytest.fail("Unexpected repack"))
+    extra = result.groups["main.ldr"][-1]
+    assert extra.name == "3023b.dat"
+    assert poses(result.parts) == poses(task.parts) + poses([extra])
+    assert poses(result.groups["housing.ldr"]) == poses(groups["housing.ldr"])
+    src, guide = assembly.final(real_studio, [result])
+    assert replay.verify(real_studio.profiles, src, guide) > 0
+
+
+def test_weak_cut_inside_a_child_cannot_repaint_the_parent(real_studio):
+    from pip_premium.candidate import strength
+
+    towers = _towers()
+    groups = _loose_core(("columns.ldr", 16, 0, 0, 0))
+    groups["columns.ldr"] = towers["main.ldr"]
+    groups["housing.ldr"] = towers["housing.ldr"]
+    task = assembly.check_task(real_studio, [], groups, "Installation")
+    assert not strength._rectangles(task.parts)
+    with pytest.raises(ValueError, match="20 pieces on one stud"):
+        build._reinforce(real_studio, task, "Installation", lambda _: pytest.fail("Repainted the child"))
+
+
+def test_bond_search_counts_every_installed_copy_before_accepting_a_repack(monkeypatch):
+    from pip_premium.candidate import strength
+
+    groups = _towers()
+    groups["main.ldr"].insert(1, placement("1 16 160 -8 20 1 0 0 0 1 0 0 0 1 housing.ldr"))
+    expected = expand(groups)
+    studio = SimpleNamespace(lib=SimpleNamespace(titles={p.name for p in expected}))
+    monkeypatch.setattr(strength, "bond_plans", lambda *_: iter([{0: 1, 1: 0}]))
+    examined = []
+
+    def inspect(_, parts):
+        examined.append(poses(parts))
+        return ["still weak"]
+
+    monkeypatch.setattr(strength, "inspect", inspect)
+    assert not list(strength.reweave(studio, expected, ["weak"], lambda _: groups))
+    assert examined == [poses(expected)] and len(expected) == 45
+
+
 def test_repeat_reinforcement_keeps_old_seams_before_a_new_order_search(monkeypatch):
     from pip_premium.candidate import strength
 
@@ -1824,7 +1887,7 @@ def test_repeat_reinforcement_does_not_bypass_fit_or_accept_conflicting_seams(mo
     assert not list(strength.reweave(studio, [part], ["weak"], lambda _: result))
 
     weak = strength.WeakJoint((0, 1), 25, (10, -8, 10))
-    task = SimpleNamespace(groups=result, parts=result["main.ldr"], code="", option=0)
+    task = SimpleNamespace(groups=result, parts=result["main.ldr"], code="", option=0, finishing=0)
     monkeypatch.setattr(strength, "inspect", lambda *_: [weak])
     monkeypatch.setattr(interfaces, "tie_seams", lambda *args, **kwargs: [])
     monkeypatch.setattr(strength, "reweave", lambda *args: iter([result]))

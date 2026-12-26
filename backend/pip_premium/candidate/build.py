@@ -326,18 +326,21 @@ def _fit(studio, tasks, groups, title, code, option):
 
 
 def _reinforce(studio, trial, title, repack):
-    if len(trial.groups) != 1:
-        return trial
     weak = strength.inspect(studio, trial.parts)
     if not weak:
         return trial
-    for groups in interfaces.tie_seams(studio, trial.groups, cuts=[joint.edge for joint in weak]):
-        try:
-            revised = assembly.check_task(studio, [], groups, title, trial.code, trial.option)
-            strength.require_braces(studio, revised.parts)
-            return revised
-        except ValueError:
-            continue
+    # check_task installs the loose core before the children. Only those
+    # indices match the loose rows used by tie_seams. Covers mount last.
+    core_size = sum(p.name not in trial.groups for p in trial.groups["main.ldr"])
+    cuts = [joint.edge for joint in weak]
+    if not trial.finishing and all(max(edge) < core_size for edge in cuts):
+        for groups in interfaces.tie_seams(studio, trial.groups, cuts=cuts):
+            try:
+                revised = assembly.check_task(studio, [], groups, title, trial.code, trial.option)
+                strength.require_braces(studio, revised.parts)
+                return revised
+            except ValueError:
+                continue
     for groups in strength.reweave(studio, trial.parts, weak, repack):
         try:
             revised = _fit(studio, [], groups, title, trial.code, trial.option)
