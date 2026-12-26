@@ -94,6 +94,21 @@ def context(ref, refs, layout):
             "zero-based from front (left for x). End face accepts trim at h+5 for width 6 or "
             "h+8 for width 8. Use slim contrasting bands. Colors " + str(sorted(shells)[:26])
         )
+    discs = ("87087", "4032a", "44375b", "3961", "18674", "3960", "4740", "98138")
+    common = set.intersection(*(set(available.get(pid, ())) for pid in discs))
+    if common:
+        lines.append(
+            "f.medallion(x,z,h,a,width,color,accent,base=0) is a large circular relief with "
+            "concentric dishes and a center button. Width 6 or 8, replaces two adjacent outside "
+            "columns like f.vane. Center height h+3, allow four studs of outward clearance. "
+            "Common colors " + str(sorted(common)[:25])
+        )
+        if shells:
+            lines.append(
+                "For a circular end face use f.barrel(...,cap=(faceColor,accent)) for a flush fitted "
+                "medallion at the front (left for axis x). Allow four studs clear in front and two "
+                "plates below the end. No extra front wall or trim. Expose the lower curves."
+            )
     if all(available.get(pid) for pid in ("92950", "24309")):
         lines.append(
             "f.arch(x,z,h,color,width=2) spans 6 on Z with real arch elements and a continuous "
@@ -168,6 +183,19 @@ def context(ref, refs, layout):
                 "(-2..2 plates). Attach at least one bay underneath with a broad support. "
                 "Leave 2 studs clear outward and 13 plates down for length 6. Caps in accent. "
                 "Common color choices " + str(sorted(caps)[:26])
+            )
+        sweep = palette.intersection(
+            *(available.get(pid, ()) for pid in ("3795", "3034", "3832", "2445", "15068"))
+        )
+        if sweep:
+            lines.append(
+                "f.sweep(x,z,h,a,run,length,color,accent,base=0,hand=1) makes a rigid diagonal "
+                "panel with curved layers and a tapered wedge four studs beyond the end. Ideal for "
+                "tails, long feathers, fins and swept ornament. Mount on a FLAT exterior surface "
+                "with two side studs: first at x,z,h and second 10 plates LOWER and run=3 or -3 "
+                "along X (along Z on side walls). Length 6,8,10,12. For a shallower angle run=8 or -8 "
+                "and length 12 only, second stud 15 plates lower. Hand -1/1. Keep 2 studs free outward "
+                "and 2*(length+4) plates below. Common colors " + str(sorted(sweep)[:26])
             )
     if all(available.get(pid) for pid in ("3070b", "87087")):
         lines.append(

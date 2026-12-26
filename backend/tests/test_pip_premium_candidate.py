@@ -1741,3 +1741,99 @@ def test_sculpt_organizes_only_the_selected_fully_checked_row(tmp_path, monkeypa
     layout = SimpleNamespace(modules=[SimpleNamespace(name="test")], lift=False)
     assert build.design(session, None, None, None, layout, [], "", set()) is grouped
     assert checked == [[grouped]]
+
+
+@pytest.mark.parametrize("width,axis", [(6, "x"), (6, "z"), (8, "x"), (8, "z")])
+def test_round_endcap_engages_both_anchors_and_replays(real_studio, width, axis):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    mid = width // 2 - 1
+    support = (mid, 0, 0, 2, 10, 4, 72) if axis == "z" else (0, mid, 0, 10, 2, 4, 72)
+    code = f"""def design(f):
+    f.box{support}
+    f.barrel(0,0,4,{width},10,0,bands=[(4,297)],axis='{axis}',cap=(72,297))
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="cap", brief="detail", checks=["disc"], box=(0, 0, 12, 12, 0, 28))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    sites = {}
+    links = contacts(parts, real_studio.profiles, sites)
+    name = "44375b.dat" if width == 6 else "3961.dat"
+    index = next(i for i, p in enumerate(parts) if p.name == name)
+    assert {parts[i].name for i in links[index]} == {"4032a.dat", "18674.dat"}
+    assert any(sum(parts[j].name == "87087.dat" for j in group) == 2 for group in links)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_round_endcap_rejects_incompatible_size_and_obstructed_installation(real_studio):
+    from pip_premium.candidate.solid import Solid
+
+    with pytest.raises(ValueError, match="wide disc"):
+        Solid(None).medallion(0, 0, 3, 0, 7, 0, 1)
+    code = """def design(f):
+    f.box(0,-4,0,8,8,26,0)
+    f.medallion(3,0,8,0,8,0,297,72)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="blocked", brief="detail", checks=["disc"], box=(0, 0, 8, 8, 0, 26))],
+    )
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code)
+
+
+@pytest.mark.parametrize(
+    "angle,run,length", [(0, 3, 6), (90, -8, 12), (180, -3, 8), (270, 8, 12), (0, 3, 10)]
+)
+def test_swept_wedge_has_two_distinct_rigid_wall_joints(real_studio, angle, run, length):
+    import numpy as np
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    x, z = {0: (4, 1), 90: (1, 9), 180: (8, 10), 270: (10, 1)}[angle]
+    code = f"""def design(f):
+    f.box(0,0,0,12,12,2,72)
+    f.box(1,1,2,10,10,40,70)
+    f.sweep({x},{z},35,{angle},{run},{length},0,1,70,{-1 if run < 0 else 1})
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="wing", brief="spar", checks=["tip"], box=(0, 0, 12, 12, 0, 48))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    anchors = [i for i, p in enumerate(parts) if p.name == "87087.dat"]
+    assert len(anchors) == 2
+    assert np.linalg.norm(parts[anchors[0]].xyz - parts[anchors[1]].xyz) == pytest.approx(
+        100 if abs(run) == 3 else 200
+    )
+    (spar,) = links[anchors[0]].keys() & links[anchors[1]].keys()
+    assert np.linalg.det(parts[spar].rotation) == pytest.approx(1)
+    assert abs(parts[spar].rotation[1, 0]) == pytest.approx(0.8 if abs(run) == 3 else 0.6)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_diagonal_mount_rejects_incompatible_span_and_trapped_tip(real_studio):
+    from pip_premium.candidate.solid import Solid
+
+    for run, size in ((4, 6), (8, 8)):
+        with pytest.raises(ValueError, match="signed run"):
+            Solid(None).sweep(0, 0, 9, 0, run, size, 0, 1)
+    code = """def design(f):
+    f.box(-2,-1,0,14,8,2,0)
+    f.box(0,1,2,10,3,24,70)
+    f.sweep(4,1,19,0,3,10,0,1,70)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="wing", brief="spar", checks=["tip"], box=(0, 0, 14, 8, 0, 26))],
+    )
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code)

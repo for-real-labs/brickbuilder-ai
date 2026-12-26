@@ -4,7 +4,7 @@ import json
 
 if __package__:
     from ..grid import S, grid, wheel
-    from ..kit import apply, mul, rx, ry, rz
+    from ..kit import I, apply, mul, rx, ry, rz
     from .laminate import laminate
     from .shapes import on_axle
 else:
@@ -76,7 +76,7 @@ class Solid:
         for dz in (0, 3):
             self.part(24309 if width == 2 else 50950, x, z + dz, h + 3, color, 180 if dz else 0)
 
-    def barrel(self, x, z, h, width, length, color, bands=(), pads=(), axis="z"):
+    def barrel(self, x, z, h, width, length, color, bands=(), pads=(), axis="z", cap=None):
         """Round horizontal shell on a two-stud keel. Rings sit across the grain.
 
         Each pair of longitudinal stations has two opposed inverted slopes.
@@ -138,6 +138,17 @@ class Solid:
                 else:
                     for k in (j, j + 1):
                         slope(54200, i, k, crown, c, a)
+
+        if cap is not None:
+            face, accent = cap
+            u, v = (x + mid - 1, z) if axis == "z" else (x, z + mid - 1)
+            self.medallion(u, v, h + width - 2, 0 if axis == "z" else 90, width, color, accent, face)
+
+    def medallion(self, x, z, h, a, width, color, accent, base=0):
+        """A two-anchor dish with concentric molding on a centered jumper."""
+        if width not in (6, 8) or a not in (0, 90, 180, 270):
+            raise ValueError("Choose a 6 or 8 wide disc, facing 0, 90, 180 or 270.")
+        self.features.append(("medallion", (x, z, h, a, width, color, accent, base)))
 
     def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
@@ -290,6 +301,14 @@ class Solid:
             raise ValueError("Vane length 3 or 6 and hand -1 or 1 required.")
         self.features.append(("vane", (x, z, h, a, length, hand, color, accent, base)))
 
+    def sweep(self, x, z, h, a, run, length, color, accent, base=0, hand=1):
+        """A rigid diagonal, held by two spaced studs on an outside wall."""
+        if a not in (0, 90, 180, 270) or hand not in (-1, 1):
+            raise ValueError("Use a quarter turn and a real left or right wedge.")
+        if abs(run) not in (3, 8) or length not in (6, 8, 10, 12) or (abs(run) == 8 and length != 12):
+            raise ValueError("Use a signed run of 3 with length 6/8/10/12, or 8 with length 12.")
+        self.features.append(("sweep", (x, z, h, a, run, length, color, accent, base, hand)))
+
     def fringe(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=0):
         """Bond a contoured spar under individual curved caps and tapered side panels."""
         if a not in (0, 90, 180, 270) or rise not in (-2, -1, 0, 1, 2):
@@ -386,6 +405,27 @@ class Solid:
         _, (cx, cy, cz), _, _ = self.place(3700, x, z, h, base, a)
         return cx, cy + 10, cz, dx, dz
 
+    def _sweep(self, x, z, h, a, run, length, color, accent, base, hand):
+        # 3-4-5 or 8-6-10 right triangle. Heights are 8 LDU per plate,
+        # horizontal offsets and the socket pitch are 20 LDU per stud.
+        pitch, drop = (5, 10) if abs(run) == 3 else (10, 15)
+        dx, dz = (0, run) if a % 180 else (run, 0)
+        first, stud = self._anchor(x, z, h, a, base)
+        second, other = self._anchor(x + dx, z + dz, h - drop, a, base)
+        pid = {6: "3795", 8: "3034", 10: "3832", 12: "2445"}[length]
+        name = pid + ".dat"
+        sockets = self.joints[name]["socket"]
+        left = 10 - 10 * length
+        start, end = [
+            next(i for i, v in enumerate(sockets) if v[:3] == [u, 8, -10]) for u in (left, left + 20 * pitch)
+        ]
+        brace = (second, (name, (0, 0, 0), I, name), other, end)
+        plate = self.m.snap(pid, color, first, stud=stud, socket=start, brace=brace)
+        wing = self._layer(plate, "78444" if hand == 1 else "78443", color, length * 10 + 20, -8, 0, -90)
+        self._spine(wing, hand, color, accent)
+        for i in range(0, length - 2, 2):
+            self._layer(plate, "15068", color if i else accent, left + i * 20 + 10, 0, 0, 90)
+
     def _vane(self, x, z, h, a, length, hand, color, accent, base):
         ux, _, uz = (round(v) for v in apply(ry(a), (1, 0, 0)))
         px, pz = x - min(ux, 0), z - min(uz, 0)
@@ -398,9 +438,12 @@ class Solid:
         if length == 3:
             self._layer(wing, "50950", accent, 10 * hand, -24, 0)
         else:
-            self._layer(wing, "61678", accent, 10 * hand, -24, -20)
-            self._layer(wing, "3069b", color, 0, -8, 50)
-            self._layer(wing, "98138", accent, 10 * hand, -8, 30)
+            self._spine(wing, hand, color, accent)
+
+    def _spine(self, wing, hand, color, accent):
+        self._layer(wing, "61678", accent, 10 * hand, -24, -20)
+        self._layer(wing, "3069b", color, 0, -8, 50)
+        self._layer(wing, "98138", accent, 10 * hand, -8, 30)
 
     def _band(self, x, z, h, a, colors, base):
         dx, dz = (0, 1) if a % 180 else (1, 0)
@@ -452,6 +495,16 @@ class Solid:
                 n -= step
         if a is not None:
             return support
+
+    def _medallion(self, x, z, h, a, width, color, accent, base):
+        support = self._drum(x, z, h, [(2, 1, base)], a, base)
+        # The 8-wide rim projects back 24 LDU. Two round plates behind
+        # the centre give the rim room to clear the sides of the shell.
+        self._layer(support, "44375b" if width == 6 else "3961", color, 0, -16, 0)
+        self._layer(support, "18674", accent, 0, -24, 0)
+        self._layer(support, "3960", base, 0, -40, 0)
+        self._layer(support, "4740", accent, 0, -48, 0)
+        self._layer(support, "98138", color, 0, -56, 0)
 
     def _horn(self, x, z, h, a, color, base):
         cx, cy, cz, dx, dz = self._bearing(x, z, h, a, base)
@@ -566,10 +619,10 @@ class Solid:
             for col in (-10, 10):
                 self._layer(center, "50950", color if col < 0 else accent, col, -24, 10)
 
-    def _layer(self, center, pid, color, x, y, z):
+    def _layer(self, center, pid, color, x, y, z, yaw=0):
         _, origin, frame, _ = center
         pos = [v + t for v, t in zip(origin, apply(frame, (x, y, z)))]
-        self.m.add(pid, color, *pos, frame)
+        return self.m.add(pid, color, *pos, mul(frame, ry(yaw)) if yaw else frame)
 
     def finish(self, smooth=True, seams=None):
         self.place = grid(self.m)[3]
@@ -582,12 +635,16 @@ class Solid:
                 self._rail(*params)
             elif kind == "drum":
                 self._drum(*params)
+            elif kind == "medallion":
+                self._medallion(*params)
             elif kind == "horn":
                 self._horn(*params)
             elif kind == "trim":
                 self._trim(*params)
             elif kind == "rotors":
                 self._rotors(*params)
+            elif kind == "sweep":
+                self._sweep(*params)
             elif kind == "vane":
                 self._vane(*params)
             elif kind == "band":
