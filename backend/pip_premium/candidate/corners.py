@@ -296,3 +296,53 @@ def round_walls(body):
         taken.update(span)
         if len(taken) >= 3200:
             break
+
+
+def _rib_colors(body, x, z, h):
+    """Match a one-plate band under a two-plate shoulder, with open corners."""
+    tones = (body.cells.get((x + 1, z + 1, h)), body.cells.get((x + 1, z + 1, h + 1)))
+    if None in tones:
+        return None
+    band, shoulder = tones
+    for i in range(4):
+        for j in range(4):
+            corner = i in (0, 3) and j in (0, 3)
+            for k, color in enumerate((band, shoulder, shoulder)):
+                pos = x + i, z + j, h + k
+                if pos in body.protected or pos in body.covered:
+                    return None
+                if body.cells.get(pos) != (None if corner else color):
+                    return None
+    return tones
+
+
+def ribbed_sections(body):
+    """Round adjacent 4x4 cylindrical courses. A lateral step leaves two center grips."""
+    if body.ribbed not in ("open", "banded"):
+        raise ValueError("Use open or banded ribs.")
+    with open("refs/stock.json") as stream:
+        palette = json.load(stream)
+    limits = inventory(body.m)
+    offsets = ((1, 0, 0), (1, 3, 0), (0, 1, 90), (3, 1, 90)) if body.ribbed == "banded" else ()
+    for x, z, h in sorted(body.courses, key=lambda p: (p[2], p[0], p[1])):
+        if not any(
+            (x + i, z + j, h + dh) in body.courses
+            for i, j in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))
+            for dh in (-3, 3)
+        ):
+            continue
+        tones = _rib_colors(body, x, z, h)
+        if not tones:
+            continue
+        band, shoulder = tones
+        lots = [("4032a", band), ("65138", shoulder)] + [("35480", band)] * len(offsets)
+        if any(color not in palette.get(pid, ()) for pid, color in lots) or not _reserve(limits, lots):
+            continue
+        for i in range(4):
+            for j in range(4):
+                if i in (1, 2) or j in (1, 2):
+                    body._vacate(x + i, z + j, h, 1, 1, 3)
+        body.place("4032a", x + 1, z + 1, h, band)
+        for i, j, angle in offsets:
+            body.place(35480, x + i, z + j, h, band, angle)
+        body.place(65138, x, z, h + 1, shoulder)

@@ -4890,3 +4890,26 @@ def test_parameterized_units_swap_handed_parts_and_keep_two_wall_anchor_rows(rea
         assert sum(p.name == pid and p.color == color for p in task.parts) == 4
     assert guide.count("0 !BRICKBUILDER COPY 4 4") == 2
     assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(("style", "dx", "dz"), [("open", -1, 0), ("banded", 0, 1), ("banded", 1, 0)])
+def test_ribbed_cylinders_hold_across_offset_steps_and_replay(real_studio, style, dx, dz):
+    from pip_premium.candidate import replay
+
+    code = f"""def design(f):
+    f.ribbed = '{style}'
+    f.box(0,0,0,8,8,1,0)
+    for i in range(3):
+        x,z,h=2+{dx}*i,2+{dz}*i,1+3*i
+        f.oval(x,z,h,4,4,3,70)
+        f.oval(x,z,h,4,4,1,297)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="stack", brief="curve", checks=["offset"], box=(0, 0, 8, 8, 0, 11))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    assert sum(p.name == "65138.dat" and p.color == 70 for p in task.parts) == 3
+    assert sum(p.name == "35480.dat" and p.color == 297 for p in task.parts) == (12 if style == "banded" else 0)
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")

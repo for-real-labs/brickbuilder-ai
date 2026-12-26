@@ -5,7 +5,7 @@ import json
 if __package__:
     from ..grid import P, S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
-    from .corners import round_walls, shape_surfaces
+    from .corners import ribbed_sections, round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import clip_bar, column, control, fairing, jointed, links, seat, wall_seat
@@ -43,6 +43,8 @@ class Solid:
         self.plaques = {}
         self.components = {}
         self.discs = set()
+        self.ribbed = None
+        self.courses = set()
         self.bevel = False
         self.rounded = False
         self.round_walls = False
@@ -74,6 +76,8 @@ class Solid:
         """A cylinder within a bounding box. The longest axis need not be vertical."""
         if axis not in ("x", "z", "h", "ball") or min(w, d, n) < 1 or w * d * n > 120000:
             raise ValueError("Use x, z, h or ball with positive dimensions.")
+        if self.ribbed and axis == "h" and w == d == 4 and n == 3 and color is not None:
+            self.courses.add((x, z, h))
         if self.profile == "spoked discs" and axis in ("x", "z") and color is not None:
             span, depth = (w, d) if axis == "z" else (d, w)
             if depth == 2 and span in (8, 9) and 20 <= n <= 24:
@@ -1293,6 +1297,8 @@ class Solid:
                 self._part(*params)
         if self.continuous_curves and self.phase != 1:
             complete_curves(self)
+        if self.courses and self.phase != 1:
+            ribbed_sections(self)
         if self.round_walls and self.phase != 1:
             round_walls(self)
         if self.bevel:

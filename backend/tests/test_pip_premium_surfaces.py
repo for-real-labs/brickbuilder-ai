@@ -659,3 +659,37 @@ def test_study_cache_holds_derived_cards_and_preserves_user_supplied_sources(exi
         assert refs.example(0, "ref", "child.ldr") == "0 FILE child.ldr"
     assert workspace == ({"ref": raw} if existing else {})
     assert loads == ["ref"]
+
+
+@pytest.mark.parametrize("guard", ["cut", "seat", "paint", "corner", "stock", "separation"])
+def test_ribbed_courses_preserve_cuts_seats_painted_detail_and_limited_stock(blank, tmp_path, guard):
+    blank.cells.clear()
+    blank.ribbed = "banded"
+    stock = {"4032a": [72], "65138": [0], "35480": [72]}
+    folder = tmp_path / "refs"
+    (folder / "stock.json").write_text(json.dumps(stock))
+    for h in (0, 3):
+        z = 3 if h == 3 and guard == "separation" else 0
+        blank.oval(0, z, h, 4, 4, 3, 0)
+        blank.oval(0, z, h, 4, 4, 1, 72)
+        if guard == "cut":
+            blank.box(0, z + 1, h, 1, 1, 1, None)
+        if guard == "seat":
+            blank.covered.add((1, z + 2, h + 2))
+        if guard == "paint":
+            blank.box(2, z, h + 1, 1, 1, 1, 71)
+        if guard == "corner":
+            blank.box(0, z, h, 1, 1, 1, 72)
+    if guard == "stock":
+        (folder / "inventory.csv").write_text("id,color,count\n65138,0,2\n4032a,72,2\n35480,72,3\n")
+    before = blank.cells.copy()
+    corners.ribbed_sections(blank)
+    assert not blank.placed and blank.cells == before
+
+
+def test_ribbed_profile_treats_only_relevant_repairs_and_preserves_explicit_designs():
+    code = "def design(f):\n    for i in range(4): f.oval(0,i,3*i,4,4,3,0)"
+    proposal = dict(sculpt.finish_variants(code, "Stacked blocky structure"))
+    assert "f.ribbed = 'banded'" in proposal["ribs"]
+    assert "ribs" not in dict(sculpt.finish_variants(code, "Expand the opening"))
+    assert "ribs" not in dict(sculpt.finish_variants(proposal["ribs"], "Taper the segmented structure"))

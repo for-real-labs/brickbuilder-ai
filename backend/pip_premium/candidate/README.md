@@ -200,6 +200,21 @@ markings. The remaining spaces go to the stock-aware tiler. The builder keeps
 the original 2×2 cover if no marking fits entirely on it. Duplicate markings
 and overhanging conflicts still fail validation.
 
+### Rounded segments
+
+Set `f.ribbed = "banded"` or `"open"` before painting a series of upright
+4×4 cylinders, each three plates high. The bottom plate can use a separate
+accent color. Centers can move one stud in either horizontal axis at each
+step. A 4032a ring carries a 65138 shoulder, which leaves four studs on top.
+Two remain aligned across a one-stud offset. The banded option adds four
+35480 plates around the core.
+
+The host can propose the banded option for a critique of a stepped or
+segmented shape. A cut corner, occupied seat, inconsistent color or
+insufficient stock prevents the affected replacement. Inspect the result
+for excess gaps and load on the mounting points. The segments form a rigid
+display pose. They do not provide articulation.
+
 ### Upright curves
 
 Set `f.round_walls = True` to follow a stepped vertical outline with rounded corners. The planner offers this option when the starter and curved brick are in stock. A shape repair can also offer it as an alternative to the last verified design. The host recognizes continuous runs of three filled cells around a missing fourth cell. It leaves square corners, explicit cuts, flat areas, mount seats and changes within a color band intact.
