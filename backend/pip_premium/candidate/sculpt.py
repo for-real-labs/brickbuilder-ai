@@ -225,14 +225,14 @@ def context(ref, refs, layout):
             "Keep overhangs narrow and high (floor+14) to reveal the spokes through open daylight. Do not mix with other wheels at the same stations. Static. "
             "Wheel colors " + str(available["85489a"]) + " beam colors " + str(available["41239"][:16])
         )
-        if all(available.get(pid) for pid in ("32556", "32524", "3941", "4032a", "87087")):
+        if all(available.get(pid) for pid in ("32556", "32524", "3941", "4032a", "87087", "47905", "3062b")):
             lines.append(
                 "Add drive=True to f.drivers for a complete STATIC double linkage when the silhouette "
-                "shows cylinders and a main rod. Includes cylinders, crosshead supports, 3L pins and "
+                "shows cylinders and a main rod. Includes cylinders, static pistons, crosshead supports, 3L pins and "
                 "a second beam on each flank reaching forward. The long pin engages both rods. "
                 "Reserve width 12 incl linkage, from x-2 to x+9. First wheel line z must be >=12 "
                 "studs back from track start. Keep both sides clear, especially the outer 3 columns "
-                "per side between z-11 and z+1 below floor+12. Do not duplicate these components."
+                "per side between z-12 and z+1 below floor+12. Do not duplicate these components."
             )
     if rails and all(available.get(pid) for pid in ("87079", "3068b", "3069b")):
         lines.append(

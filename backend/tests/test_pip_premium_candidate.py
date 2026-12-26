@@ -1515,6 +1515,21 @@ def test_double_linkage_requires_both_pinned_beams_and_intact_assembly(real_stud
             "32524.dat",
             {5: "32525.dat", 6: "41239.dat", 7: "32278.dat"}[pitch],
         }
+    rods = [i for i, p in enumerate(parts) if p.name == "32524.dat"]
+    assert len(rods) == 2
+    for i in rods:
+        assert {parts[j].name for j in links[i]} == {"3673.dat", "32556.dat"}
+        front = next(j for j in links[i] if parts[j].name == "3673.dat")
+        assert {parts[j].name for j in links[front]} == {"3700.dat", "32524.dat"}
+        # The piston lines up visually with the rod. A clearance gap separates
+        # it from the moving end, so it cannot count as a third rod support.
+        piston = next(j for j, p in enumerate(parts) if p.name == "3062b.dat" and p.xyz[0] == parts[i].xyz[0])
+        assert parts[piston].xyz[1] == parts[i].xyz[1]
+        assert parts[i].xyz[2] - parts[piston].xyz[2] == 76
+        assert {parts[j].name for j in links[piston]} == {"47905.dat"}
+        mount = next(iter(links[piston]))
+        housing = next(j for j in links[mount] if parts[j].name == "3941.dat")
+        assert {"87087.dat", "47905.dat", "4032a.dat"} <= {parts[j].name for j in links[housing]}
     source, guide = assembly.final(real_studio, [task])
     assert poses(expand(sections(guide))) == poses(expand(sections(source)))
 

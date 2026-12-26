@@ -244,7 +244,8 @@ class Solid:
 
     def _crosshead(self, x, j, bottom, cx, cy, frame, link):
         """Static demonstration of a second pinned linkage. No claim of moving stroke."""
-        self.box(x - 1, j - 2, bottom - 3, 10, 3, 3, 0)
+        self.box(x - 1, j - 1, bottom - 3, 10, 2, 3, 0)
+        self.box(x - 2, j - 3, bottom - 3, 12, 2, 3, 0)
         self.box(x - 1, j - 2, bottom, 10, 1, 3, 0)
         self.box(x - 1, j - 2, bottom + 3, 10, 3, 1, 0)
         for side in (-1, 1):
@@ -253,7 +254,21 @@ class Solid:
             self.place(3700, col, j - 1, bottom, 0, 90)
             self.m.add(3673, 0, cx + 100 * side, cy, 20 * j)
             self.m.add(32524, link, cx + 110 * side, cy, 20 * (j + 3), frame)
-            self._drum(x - 1 if side < 0 else x + 7, j - 2, bottom, [(2, 3, 0), (2, 1, link)], 0, 0)
+            # A double-sided brick ties the cylinder to a round piston
+            # aligned with the beam bore. Leave 2 LDU at the beam nose.
+            outside = x - 2 if side < 0 else x + 9
+            self._vacate(outside, j - 3, bottom, 1, 1, 3)
+            mount = self.place("47905", outside, j - 3, bottom, 0)
+            self._anchor(col, j - 3, bottom, 0, 0)
+            studs = self.joints[mount[0]]["stud"]
+            front, back = [
+                next(k for k, site in enumerate(studs) if site[-3:] == [0, 0, dz]) for dz in (-1, 1)
+            ]
+            self.m.snap("3062b", link, mount, stud=back)
+            seats = self.joints["3941.dat"]["socket"]
+            socket = next(k for k, site in enumerate(seats) if site[:3] == [10 * side, 24, -10])
+            housing = self.m.snap("3941", 0, mount, stud=front, socket=socket)
+            self._layer(housing, "4032a", link, 0, -8, 0)
 
     def _rail(self, x, z, length, color):
         # Stagger seams away from the point of contact. A gap at the
