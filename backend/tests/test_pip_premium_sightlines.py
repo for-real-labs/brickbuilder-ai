@@ -346,6 +346,30 @@ def test_matched_detail_preserves_scale_padding_and_row_order(studio):
     assert np.array_equal(np.asarray(reversed_crop)[:256, :256], second)
 
 
+@pytest.mark.parametrize("diagonal", [False, True])
+def test_matching_views_favor_a_face_over_a_long_edge_without_hiding_the_only_change(diagonal):
+    from PIL import Image
+
+    blank = np.zeros((240, 240, 3), dtype=np.uint8)
+    edge = blank.copy()
+    face = blank.copy()
+    # The edge has more changed pixels. Rotating it must not create a
+    # second direction of detail when the same edit is viewed face on.
+    if diagonal:
+        y, x = np.indices(edge.shape[:2])
+        edge[(abs(x - y) <= 6) & (x >= 30) & (x < 210)] = [255, 0, 0]
+    else:
+        edge[114:127, 30:210] = [255, 0, 0]
+    face[98:142, 98:142] = [0, 128, 0]
+    assert np.count_nonzero(edge) > np.count_nonzero(face)
+    changes = {"edge": [Image.fromarray(blank), Image.fromarray(edge)]}
+    single = review.matched_detail(changes)
+    assert np.count_nonzero(np.asarray(single)[:256, 256:, 0] == 255) == np.count_nonzero(edge)
+    changes["face"] = [Image.fromarray(blank), Image.fromarray(face)]
+    comparison = review.matched_detail(changes)
+    assert np.count_nonzero(np.asarray(comparison)[:256, 256:, 1] == 128) == np.count_nonzero(face)
+
+
 def test_hidden_or_unchanged_placements_do_not_generate_extra_detail_images(studio):
     visible, behind = panel(4, 0), panel(1, 30)
     rows = [[("1 - front", [visible], 0, 0)], [("2 - front", [visible, behind], 0, 0)]]

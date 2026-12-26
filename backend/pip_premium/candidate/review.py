@@ -86,8 +86,19 @@ def _difference(tiles, size):
         return None
     # Center the patch on the changed material even if many windows tie.
     window = signal[y : y + dh, x : x + dw]
-    cx = x + (window.sum(axis=0) @ np.arange(dw)) / score
-    cy = y + (window.sum(axis=1) @ np.arange(dh)) / score
+    weights = window / score
+    mx = weights.sum(axis=0) @ np.arange(dw)
+    my = weights.sum(axis=1) @ np.arange(dh)
+    # A thin edge against the background can have more contrast than
+    # the face of the same part. Prefer a view with visible detail in
+    # two directions. The narrow axis is independent of camera roll.
+    dx, dy = np.arange(dw) - mx, np.arange(dh) - my
+    xx = weights.sum(axis=0) @ (dx * dx)
+    yy = weights.sum(axis=1) @ (dy * dy)
+    xy = dy @ weights @ dx
+    variance = max(0, (xx + yy - np.hypot(xx - yy, 2 * xy)) / 2)
+    score *= np.clip(np.sqrt(variance) / (size / 10), 0.1, 1)
+    cx, cy = x + mx, y + my
     left = max(0, min(w - size, round(cx - size / 2)))
     top = max(0, min(h - size, round(cy - size / 2)))
     return score, (left, top, min(w, left + size), min(h, top + size))
