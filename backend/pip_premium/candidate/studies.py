@@ -4,7 +4,6 @@ import json
 import re
 from collections import Counter
 from functools import lru_cache
-from itertools import islice
 from math import ceil, dist
 
 import numpy as np
@@ -135,10 +134,25 @@ def _isolated(joint):
     ]
 
 
-def _coupling(studio, parts, measured):
-    """Send one reproducible two-part joint, never the source section's global offsets."""
-    pairs = ((row, measured[j]) for i, row in enumerate(measured) for j in row["joins"] if i < j)
-    for left, right in islice(pairs, 6):
+def _preferred_pairs(measured, parts):
+    """Prioritize actual joint hardware without spending every probe on one fit."""
+    indices = [(i, j) for i, row in enumerate(measured) for j in row["joins"] if i < j]
+    query = research._technique_terms(parts) - research.BASIC_PART_TERMS
+    if not query:
+        return indices[:6]
+    matches = [query & research._technique_terms(row["name"]) for row in measured]
+
+    def coverage(ij):
+        i, j = ij
+        return len(matches[i] | matches[j]), bool(matches[i]) + bool(matches[j])
+
+    best = sorted(indices, key=coverage, reverse=True)[:3]
+    return list(dict.fromkeys([*best, *indices[:6]]))[:6]
+
+
+def _coupling(studio, parts, measured, request=""):
+    for i, j in _preferred_pairs(measured, request):
+        left, right = measured[i], measured[j]
         first, second = left["sourceIndex"], right["sourceIndex"]
         a, b = parts[first], parts[second]
         if not _valid_pose(a.rotation) or not _valid_pose(b.rotation):
@@ -247,7 +261,17 @@ class Studies:
 
     def _example(self, index, path, section):
         s = self.studio
-        data = sections(s.load_reference(path))
+        # Cache the derived card. A source loaded only to measure this
+        # section should not consume a guest file slot or enter its sandbox.
+        existing = path in s.ws.references
+        try:
+            return self._card(index, path, section, sections(s.load_reference(path)))
+        finally:
+            if not existing:
+                s.ws.references.pop(path, None)
+
+    def _card(self, index, path, section, data):
+        s = self.studio
         if section == next(iter(data)):
             return None
         parts = list(s.profiles.wheels.resolve(expand(data, section)))
@@ -255,7 +279,7 @@ class Studies:
             return None
         feature = self.features[index]
         measured, missed = research._measure(s, parts, feature, self.stock, indexed=True)
-        pair = _coupling(s, parts, measured)
+        pair = _coupling(s, parts, measured, feature["parts"])
         if not pair:
             return None
         lo, hi = boxes(s.lib, parts).transpose(1, 0, 2)
@@ -300,10 +324,13 @@ class Studies:
             note["mount"] = recipe["mount"]
         return similar, note, image, recipes._credits(s, [info]), recipe
 
-    def examples(self, index):
-        feature = self.features[index]["feature"]
-        seen = set()
-        for path, section in self.ranked[feature]:
+    def _choices(self, index):
+        """Select two distinct examples. Prefer usable mounts with matching hardware."""
+        feature = self.features[index]
+        request = research._technique_terms(feature["parts"]) - research.BASIC_PART_TERMS
+        seen, choices = set(), []
+        remaining = 2
+        for path, section in self.ranked[feature["feature"]]:
             try:
                 result = self.example(index, path, section)
             except (KeyError, OSError, ValueError):
@@ -311,14 +338,30 @@ class Studies:
             if result is None or result[0] in seen:
                 continue
             signature, note, image, credit, recipe = result
+            seen.add(signature)
+            names = (self.studio.lib.titles[pid + ".dat"] for pid in note["pairLDU"]["ids"])
+            match = any(request & research._technique_terms(name) for name in names)
+            score = int(match) + int(recipe is not None)
+            # A perfect first choice needs no second render for a single-card prompt.
+            card = path, section, note, image, credit, recipe
+            if score == 2:
+                remaining -= 1
+                yield card
+            else:
+                choices.append((score, card))
+            # Probe one extra example only if neither of the first two scored both points.
+            if len(seen) >= 2 and (remaining < 2 or len(seen) == 3):
+                break
+        for _, card in sorted(choices, key=lambda pair: pair[0], reverse=True)[:remaining]:
+            yield card
+
+    def examples(self, index):
+        for path, section, note, image, credit, recipe in self._choices(index):
             if recipe:
                 self.mounts[str(recipe["mount"]["key"])] = recipe
                 self.studio.ws.references[MOUNTS] = json.dumps(self.mounts, separators=(",", ":"))
-            seen.add(signature)
             self.credits[path, section] = credit
             yield note, image
-            if len(seen) >= 2:
-                break
 
     def details(self, stage, used):
         """Choose one previously unstudied feature for this specialist's two reference crops."""

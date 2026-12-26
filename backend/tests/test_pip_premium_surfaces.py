@@ -597,3 +597,65 @@ def test_unit_palette_and_repair_keep_local_tool_names():
     compact = sculpt.repair_context([text("request"), text(tools)], "u=f.unit('x',2,1)\nu.rod()", "")
     assert "f.rod" in compact[-1]["text"] and "f.unit" in compact[-1]["text"]
     assert "f.seat" not in compact[-1]["text"]
+
+
+def test_pair_probes_promote_real_hardware_and_preserve_alternative_joins():
+    from pip_premium.candidate.studies import _preferred_pairs
+
+    names = ["Plate"] * 8 + ["Wheel", "Tyre"]
+    rows = [{"name": name, "joins": [i - 1, i + 1]} for i, name in enumerate(names)]
+    rows[-1]["joins"].pop()
+    assert _preferred_pairs(rows, "plate") == [(i, i + 1) for i in range(6)]
+    picked = _preferred_pairs(rows, "wheel tire")
+    assert picked[:2] == [(8, 9), (7, 8)]
+    assert picked[2:] == [(i, i + 1) for i in range(4)]
+
+
+def test_study_cards_charge_only_selected_mounts_and_stop_after_three_distinct_options():
+    from pip_premium.candidate.studies import MOUNTS, Studies
+
+    ws = SimpleNamespace(references={}, read=lambda name: "{}")
+    lib = SimpleNamespace(titles={"a.dat": "Plate", "b.dat": "Grille Tile"})
+    f = {"feature": "opening", "parts": "grille", "set": "case"}
+    refs = Studies(SimpleNamespace(lib=lib, ws=ws, shelf=None), [f])
+    refs.ranked["opening"] = [(str(i), "part") for i in range(5)]
+    visited = []
+
+    def card(index, path, section):
+        visited.append(path)
+        name = "a" if path in ("0", "1", "2") else "b"
+        recipe = {"mount": {"key": int(path)}}
+        return ("0" if path == "1" else path), {"pairLDU": {"ids": [name]}}, path, "credit", recipe
+
+    refs.example = card
+    choices = refs.examples(0)
+    assert next(choices)[1] == "3"
+    assert list(refs.mounts) == ["3"] and list(refs.credits) == [("3", "part")]
+    assert [img for _, img in choices] == ["0"]
+    assert visited == ["0", "1", "2", "3"]
+    assert set(json.loads(ws.references[MOUNTS])) == {"0", "3"}
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_study_cache_holds_derived_cards_and_preserves_user_supplied_sources(existing):
+    from pip_premium.candidate.studies import Studies
+
+    raw = "0 FILE root.ldr\n0 FILE child.ldr\n"
+    workspace = {"ref": raw} if existing else {}
+    loads = []
+
+    def load(path):
+        loads.append(path)
+        return workspace.setdefault(path, raw)
+
+    ws = SimpleNamespace(references=workspace, read=lambda name: "{}")
+    refs = Studies(SimpleNamespace(ws=ws, shelf=None, load_reference=load), [])
+
+    def credit(index, path, section, data):
+        return workspace[path].splitlines()[1]
+
+    refs._card = credit
+    for _ in range(2):
+        assert refs.example(0, "ref", "child.ldr") == "0 FILE child.ldr"
+    assert workspace == ({"ref": raw} if existing else {})
+    assert loads == ["ref"]

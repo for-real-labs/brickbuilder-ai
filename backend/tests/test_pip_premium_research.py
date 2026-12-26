@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-
 from pip_premium import omr, research, subject
 
 MPD = """0 FILE wing.ldr
@@ -254,3 +253,44 @@ def test_technical_search_rewards_adjacent_terms_and_keeps_related_partial_match
         (arm, "b", "arm.ldr"),
         (cabin, "c", "cabin.ldr"),
     ]
+
+
+def test_technical_search_prefers_confirmed_hardware_and_related_local_components():
+    shelf = SimpleNamespace(
+        descriptions={"a": "freight train", "b": "rover", "c": "garden"},
+        assemblies={
+            "a#car wheels.ldr": "Train car wheels with a pin and axle",
+            "b#road.ldr": "Front wheels with a tire, axle and pin",
+            "b#cab.ldr": "Windscreen with a hinged frame",
+            "b#fender.ldr": "Mudguard with a curved slope",
+            "c#back.ldr": "Rear trunk covered in decorative tiles",
+        },
+    )
+    wheel = {"set": "car wheels", "feature": "low profile wheel", "parts": "wheel tyre axle pin"}
+    front = {"set": "cab", "feature": "windscreen", "parts": "hinge"}
+    arch = {"set": "car", "feature": "mudguard", "parts": "curved slope"}
+    chain = {"set": "animal trunk", "feature": "segmented trunk", "parts": "joint plate"}
+    found = list(research.select(shelf, iter([wheel, front, arch, chain]), require_technique=True))
+    assert (wheel, "b", "road.ldr") in found
+    assert all(f != chain for f, _, _ in found)
+    assert list(research.select(shelf, [chain])) == [(chain, "c", "back.ldr")]
+
+
+def test_technical_search_counts_neighboring_components_once_per_heading():
+    shelf = SimpleNamespace(
+        descriptions={"a": "kit", "b": "kit"},
+        assemblies={
+            "a#left.ldr": "Roller with a clip",
+            "a#1.ldr": "Wheel with a tyre",
+            "a#2.ldr": "Wheel with a tyre",
+            "a#3.ldr": "Wheel with a tyre",
+            "b#right.ldr": "Roller with a clip",
+            "b#4.ldr": "Wheel with a tyre",
+            "b#5.ldr": "Belt with a hinge",
+        },
+    )
+    roller = {"set": "kit", "feature": "roller", "parts": "clip"}
+    wheel = {"set": "kit", "feature": "wheel", "parts": "tyre"}
+    belt = {"set": "kit", "feature": "belt", "parts": "hinge"}
+    assert next(research.select(shelf, [roller], require_technique=True))[1] == "a"
+    assert next(research.select(shelf, [roller, wheel, belt], require_technique=True))[1] == "b"

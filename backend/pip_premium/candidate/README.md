@@ -57,6 +57,28 @@ loose finishing pieces individually. Every resulting installation is checked
 again, including after repeat detection. An earlier named assembly stays fixed.
 The procedure changes only the installation order and grouping.
 
+### Selecting a construction example
+
+The candidate uses related section headings in the same reference set as
+supporting evidence only when the local section also matches the requested
+hardware. Duplicate headings count once. A shared modifier or ambiguous name
+alone cannot establish a match for a compound request. The baseline keeps its
+original search behavior.
+
+For each example the first three of six pair probes prioritize the requested
+part terms in actual LDraw titles. The remaining probes follow the measured
+connections in order. Try up to three distinct usable sections and offer at
+most two. Prefer a matching joint with a verified mount. Retain attribution and
+measurements in the job cache. Only the selected mount keys enter the builder
+workspace. A file already present there stays in place.
+
+In a private development replay of 105 feature queries, the first illustrated
+joint shared a non-generic part term with the requested parts in 83 cases, up
+from 47. The first card included a measured mounting recipe in 84 cases, up
+from 82. Coverage fell from 101 to 98. Some matches are superficial. A tree
+made from round bricks can still appear when the designer asks for a segmented
+trunk. Evaluate the actual render before deciding whether to use a technique.
+
 ### Reusable units
 
 A designer can work above a single stocked plate in the unit's own coordinates.

@@ -14,6 +14,8 @@ from .assembly.fit import contacts
 from .catalog import concepts
 from .geometry import expand, sections
 
+BASIC_PART_TERMS = {"plate", "brick", "tile", "stud", "technic"}
+
 
 def _words(text):
     tokens = re.findall(r"[a-z0-9]+", text.lower())
@@ -103,7 +105,13 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
         features = list(features)
         for request in features:
             vocabulary |= _technique_terms(request["parts"])
-        vocabulary -= {"plate", "brick", "stud", "tile", "technic"}
+        vocabulary -= BASIC_PART_TERMS
+        # Count distinct requested components actually present in the local
+        # headings of this set, once per component regardless of repetition.
+        heads = {_component(request["feature"]) for request in features} - {""}
+        neighbors = {}
+        for key, _, _, name, heading, _, _ in rows:
+            neighbors.setdefault(key, set()).update(heads & (name | heading))
     used = set()
     for feature in features:
         subject = _words(feature["set"]) | concepts(feature["set"])
@@ -174,11 +182,25 @@ def select(shelf, features, *, per_feature=1, require_technique=False):
                     relevance += 3 * score(target, focus) + 2 * score(target & shapes, focus)
                     if query_pairs & pairs:
                         relevance += 3 * cutoff
+                    hardware = (shapes & evidence) - BASIC_PART_TERMS
+                    # A shared modifier or one ambiguous noun is insufficient
+                    # without context or evidence of the requested construction.
+                    if (
+                        len(target) > 1 and len(local) < 2
+                        and not (subject - target) & context
+                        and not (hardware or local & shapes or analogous)
+                    ):
+                        continue
                     if focus & target:
                         if phrases & pairs:
-                            relevance += 6 * cutoff
+                            relevance += 2 * cutoff
                         relevance += 2 * score(subject - target, focus)
                         relevance += score(subject - target, context)
+                        relevance += 3 * score(hardware, terms)
+                        if head in target and head in focus:
+                            relevance += 3 * cutoff
+                        if hardware:
+                            relevance += min(4, len(neighbors[key] - target)) * 2 * cutoff
                 ranked.append((-relevance, len(terms), key, section))
         parents = set()
         for _, _, key, section in sorted(ranked):
