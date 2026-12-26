@@ -7,6 +7,7 @@ if __package__:
     from ..kit import I, apply, mul, rx, ry, rz
     from .forms import loft
     from .laminate import laminate
+    from .linkage import jointed
     from .shapes import on_axle
 else:
     from kit import rz
@@ -327,6 +328,9 @@ class Solid:
         if abs(run) not in (3, 8) or length not in (6, 8, 10, 12) or (abs(run) == 8 and length != 12):
             raise ValueError("Use a signed run of 3 with length 6/8/10/12, or 8 with length 12.")
         self.features.append(("sweep", (x, z, h, a, run, length, color, accent, base, hand)))
+
+    def jointed(self, x, z, h, a, angles, color, accent, pin=71):
+        self.features.append(("jointed", (x, z, h, a, angles, color, accent, pin)))
 
     def fan(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=1):
         """Build an ascending stepped spar with a row of rigid, swept panels.
@@ -701,6 +705,8 @@ class Solid:
                 self._vane(*params)
             elif kind == "band":
                 self._band(*params)
+            elif kind == "jointed":
+                jointed(self, *params)
             elif kind == "gear":
                 self._gear(*params)
             elif kind == "face":

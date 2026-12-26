@@ -2268,3 +2268,59 @@ def test_trapped_member_does_not_discard_two_clear_copies(monkeypatch):
     family = [(frozenset([i]), None, None) for i in (1, 2, 3, 4)]
     chosen = repeats._removable(SimpleNamespace(profiles=None), [None] * 6, [family])
     assert chosen == [[family[2], family[0]]]
+
+
+@pytest.mark.parametrize("a,x,z", [(0, 0, 0), (90, 0, 0), (180, 0, 3), (270, 3, 0)])
+def test_jointed_strip_engages_four_clips_and_replays_from_every_side(real_studio, a, x, z):
+    from collections import Counter
+    from dataclasses import replace
+
+    import numpy as np
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    code = f"""def design(f):
+    f.box(-2,-2,0,8,8,2,0)
+    f.box(0,0,2,4,4,32,70)
+    f.jointed({x},{z},34,{a},[45,90,90,45],70,297)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="Linkage", brief="panels", checks=["joints"], box=(0, 0, 8, 8, 0, 38))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    parts = task.parts
+    links = contacts(parts, real_studio.profiles)
+    pins = [i for i, p in enumerate(parts) if p.name == "30374.dat"]
+    assert len(pins) == 4
+    for i in pins:
+        assert Counter(parts[j].name for j in links[i]) == {"61252.dat": 2, "60470a.dat": 1}
+        assert all(len(options) == 2 for options in links[i].values())
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    pin = parts[pins[0]]
+    # One unit off the common axis is no longer a legal bar joint.
+    displaced = replace(pin, xyz=pin.xyz + np.array([0, 1, 0]))
+    receivers = [parts[j] for j in links[pins[0]]]
+    assert not contacts([displaced, *receivers], real_studio.profiles)[0]
+    # Sliding the shaft past an outer clip loses that engagement.
+    shifted = replace(pin, xyz=pin.xyz + pin.rotation[:, 1] * 10)
+    assert len(contacts([shifted, *receivers], real_studio.profiles)[0]) == 2
+
+
+def test_jointed_strip_rejects_bad_pitches_and_blocked_link(real_studio):
+    from pip_premium.candidate.linkage import jointed
+
+    for steps in ([], [90], [45, 135], [0, 13], [0] * 5, [45, 90, 135, 180]):
+        with pytest.raises(ValueError):
+            jointed(None, 0, 0, 0, 0, steps, 0, 1, 71)
+    code = """def design(f):
+    f.box(0,0,0,8,8,18,70)
+    f.jointed(0,4,9,0,[45,90],70,297)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="Trap", brief="panel", checks=["bar"], box=(0, 0, 8, 8, 0, 18))],
+    )
+    with pytest.raises(ValueError, match="plastic conflicts"):
+        build.proposals(real_studio, [], layout, code)

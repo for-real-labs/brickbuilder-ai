@@ -8,9 +8,9 @@ import numpy as np
 
 from .. import grid
 from ..focus_plan import text
-from . import forms, laminate, solid
+from . import forms, laminate, linkage, solid
 
-SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, solid))
+SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, linkage, solid))
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
 distinctive exhibition model of the entire requested subject in a single Python function
@@ -296,6 +296,20 @@ def context(ref, refs, layout):
             + str(available["3648"][:16])
             + " support colors "
             + str(available["3700"][:16])
+        )
+    hinges = set.intersection(
+        *(set(available.get(pid, ())) for pid in ("61252", "60470a", "3020", "3023b", "3024", "2431"))
+    )
+    if hinges and 71 in available.get("30374", ()):
+        lines.append(
+            "f.jointed(x,z,h,a,angles,color,accent,pin=71) fixed pose of segmented 4-wide strip. "
+            "Real clip pairs and 4L bars for segmented appendages, curling shapes, covers or tails. "
+            "Support a 4x1 edge at h (swap footprint for side walls). Base height 2. "
+            "First axis one stud outward from anchor row. Each link advances 3 studs, "
+            "angles ABSOLUTE degrees: 0 extends out, 45 down/out, 90 down, -45 up/out. "
+            "1-4 angles, change by at most 45 incl from start at 0. Example [45,90,90,45]. "
+            "Leave pivot ends accessible for shaft insertion. Decorative only, no loads or "
+            "motion claims. Colors " + str(sorted(hinges)[:24])
         )
     if all(available.get(pid) for pid in ("40378", "40379", "3700")):
         colors = sorted(set(available["40378"]) & set(available["40379"]))
