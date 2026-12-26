@@ -8,6 +8,7 @@ if __package__:
     from .forms import loft
     from .laminate import laminate
     from .linkage import jointed
+    from .panels import plaque
     from .shapes import on_axle
 else:
     from kit import rz
@@ -23,6 +24,7 @@ class Solid:
         self.covered = set()
         self.protected = set()
         self.features = []
+        self.plaques = {}
         self.bevel = False
         self.flat = set()
         self.place = None
@@ -389,6 +391,9 @@ class Solid:
             raise ValueError("Use a short row of tile colors.")
         self.features.append(("band", (x, z, h, a, colors, base)))
 
+    def plaque(self, x, z, h, a, width, rows, base, details):
+        self.features.append(("plaque", (x, z, h, a, width, rows, base, details)))
+
     def gear(self, x, z, h, a, color=297, base=72, teeth=24):
         self.gears(x, z, h, a, [(teeth, color)], base)
 
@@ -738,6 +743,8 @@ class Solid:
                 self._band(*params)
             elif kind == "jointed":
                 jointed(self, *params)
+            elif kind == "plaque":
+                plaque(self, *params)
             elif kind == "gear":
                 self._gear(*params)
             elif kind == "face":

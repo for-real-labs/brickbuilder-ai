@@ -8,9 +8,9 @@ import numpy as np
 
 from .. import grid
 from ..focus_plan import text
-from . import forms, laminate, linkage, solid
+from . import forms, laminate, linkage, panels, solid
 
-SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, linkage, solid))
+SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, linkage, panels, solid))
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
 distinctive exhibition model of the entire requested subject in a single Python function
@@ -88,6 +88,23 @@ def context(ref, refs, layout):
             "at x,z,h with base color (rotated footprint for sides), center 3 plates ABOVE h. Leave space. "
             "Round colors "
             + str(sorted(set(available["87081"]) & set(available["3941"]) & set(available["4032a"])))
+        )
+    layouts = {}
+    for width in (4, 6, 8):
+        for rows in (2, 4):
+            plate = str(grid.P[width, rows])
+            bases = set(available.get("87087", ())) & set(available.get(plate, ()))
+            if bases:
+                layouts[f"{width}x{rows}"] = sorted(bases)[:12]
+    if layouts:
+        lines.append(
+            "f.plaque(x,z,h,a,width,rows,base,details) is an intact side-mounted panel. "
+            "Use for layered side armor, wraparound trim, inlaid logos or lights. On a FLAT wall "
+            "give it width columns along +X (or +Z for a=90/270) and 5 or 10 plates height "
+            "for 2 or 4 rows. Reserves side studs at both ends. Identical panels repeat. "
+            "details=[(pid,i,j,color[,yaw[,layer]]),...] local STUD indices from lower left "
+            "as seen face-on. Layer 0 against plate, 1 for a detail on a plate. "
+            "Leave projecting details clear. Sizes and matching base colors " + str(layouts)
         )
     shell_ids = ("3747b", "3665a", "54200", "24309", "15068")
     shells = set.intersection(*(set(available.get(pid, ())) for pid in shell_ids))

@@ -2388,3 +2388,43 @@ def test_grid_feedback_distinguishes_builder_height_from_ldraw_y():
     message = grid_feedback(issue)
     assert issue in message and "(3,-0.5,10.75)" in message and "(3.5,0,9)" in message
     assert grid_feedback("Too many parts") == "Too many parts"
+
+
+def _wall_assembly(details):
+    design = f"""def design(f):
+    f.box(0,0,0,6,6,15,1)
+    accents=[("2412b",i,0,71) for i in (0,2)]
+    accents+=[{details} for i in (0,2)]
+    accents+=[(15068,i,2,1) for i in (0,2)]
+    for x,z,a in ((1,0,0),(1,5,180),(0,1,90),(5,1,270)):
+        f.plaque(x,z,3,a,4,4,0,accents)
+"""
+    layout = plan.Plan(
+        rules="test",
+        modules=[plan.Task(name="walls", brief="inlay", checks=["wall"], box=(0, 0, 6, 6, 0, 15))],
+    )
+    return layout, design
+
+
+def test_inlaid_panels_reuse_one_definition_on_four_walls(real_studio):
+    layout, design = _wall_assembly('("3069b",i,1,15)')
+    task = build.proposals(real_studio, [], layout, design)[0]
+    assert set(task.groups) == {"main.ldr", "panel-1.ldr"}
+    assert len(task.groups["panel-1.ldr"]) == 7
+    assert sum(p.name == "87087.dat" for p in task.parts) == 16
+    assert sum(p.name == "panel-1.ldr" for p in task.groups["main.ldr"]) == 4
+    source, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+@pytest.mark.parametrize(
+    "details,defect",
+    [
+        ('("3069b",i,0,15)', "plastic conflicts"),
+        ('("3069b",i,1,15,0,3)', "disconnected"),
+    ],
+)
+def test_inlaid_panels_reject_overlap_and_loose_trim(real_studio, details, defect):
+    layout, design = _wall_assembly(details)
+    with pytest.raises(ValueError, match=defect):
+        build.proposals(real_studio, [], layout, design)
