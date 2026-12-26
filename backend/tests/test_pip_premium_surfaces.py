@@ -485,8 +485,9 @@ def test_vertical_finish_never_changes_the_original_or_forces_a_second_edit():
 
 
 @pytest.mark.parametrize("outcome", ["approved_original", "approved_edit", "no_change", "bad_fit"])
-def test_revision_can_only_accept_a_distinct_valid_edit(monkeypatch, outcome):
+def test_revision_can_only_accept_a_distinct_valid_edit(tmp_path, monkeypatch, outcome):
     from pip_premium.candidate import review
+    from pip_premium.candidate.ledger import Ledger
     from pip_premium.focus_plan import StopBuild
 
     original, changed = (
@@ -498,9 +499,12 @@ def test_revision_can_only_accept_a_distinct_valid_edit(monkeypatch, outcome):
         for color in (1, 15)
     )
     events, votes, checks = [], [], []
+    ledger = Ledger(tmp_path / "reviews.sqlite3")
+    vote_id = ledger.reserve("check_0", "section_review", 2400, 1, 850, 0)
+    ledger.settle(vote_id, "tool_use", {"input_tokens": 2400, "output_tokens": 130})
     session = SimpleNamespace(
         sculpt=True,
-        ledger=SimpleNamespace(fits_comparison=lambda _: True),
+        ledger=ledger,
         event=lambda **event: events.append(event),
     )
     layout = SimpleNamespace(modules=[SimpleNamespace(name="case")], lift=False)
