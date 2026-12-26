@@ -13,6 +13,7 @@ from ..tools import encode_image
 from .drawing import drawing
 from .sightlines import Sightlines, intent
 
+SELECTION_TOKENS = 850
 ANGLES = [(0, 4), (180, 4), (90, 4), (32, 22), (212, 22), (0, 89)]
 RUBRIC = """Inspect silhouette and proportions, recognizable landmarks, curves, side and rear finish,
 gaps vs intentional negative space, color hierarchy, exposed studs, focal details, layering,
@@ -188,7 +189,7 @@ Give one concrete high-impact shape correction in feedback, or identify the best
     query["tools"] = [_ballot(len(rows))]
     query["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
     for attempt in range(2):
-        reply = send(session, query, 850, Decimal(0), "low")
+        reply = send(session, query, SELECTION_TOKENS, Decimal(0), "low")
         vote = _vote(reply, len(rows))
         if vote is not None:
             break

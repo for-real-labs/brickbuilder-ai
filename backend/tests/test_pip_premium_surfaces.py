@@ -477,3 +477,54 @@ def test_vertical_finish_never_changes_the_original_or_forces_a_second_edit():
     assert "f.round_walls = True" in variant and "round_walls" not in code
     assert not list(sculpt.finish_variants(variant, "Round that wall"))
     assert not list(sculpt.finish_variants(code, "Fix the color scheme"))
+
+
+@pytest.mark.parametrize("outcome", ["approved_original", "approved_edit", "no_change", "bad_fit"])
+def test_revision_can_only_accept_a_distinct_valid_edit(monkeypatch, outcome):
+    from pip_premium.candidate import review
+    from pip_premium.focus_plan import StopBuild
+
+    original, changed = (
+        SimpleNamespace(
+            code=f"def design(f):\n    f.box(0,0,0,1,1,3,{color})",
+            parts=[placement(f"1 {color} 10 0 10 1 0 0 0 1 0 0 0 1 3005.dat")],
+            adjusted_seats=(),
+        )
+        for color in (1, 15)
+    )
+    events, votes, checks = [], [], []
+    session = SimpleNamespace(
+        sculpt=True,
+        ledger=SimpleNamespace(fits_comparison=lambda _: True),
+        event=lambda **event: events.append(event),
+    )
+    layout = SimpleNamespace(modules=[SimpleNamespace(name="case")], lift=False)
+    monkeypatch.setattr(review, "repair_proof", lambda *_: "checked")
+    monkeypatch.setattr(sculpt, "context", lambda *_: ([], []))
+    monkeypatch.setattr(build, "script", lambda *_a, **_kw: changed.code)
+
+    def propose(*args, **kw):
+        assert kw["locked"]
+        if outcome == "bad_fit":
+            raise ValueError("insufficient support")
+        return [original if outcome == "no_change" else changed]
+
+    def vote(*args):
+        votes.append(args[-2])
+        assert args[-2] == [original, changed]
+        return changed if outcome == "approved_edit" else original
+
+    monkeypatch.setattr(build, "proposals", propose)
+    monkeypatch.setattr(review, "select", vote)
+    monkeypatch.setattr(build.repeats, "factor", lambda s, ts, task, name: task)
+    monkeypatch.setattr(build.assembly, "final", lambda s, ts, lift: checks.append(ts))
+    args = (session, None, None, None, layout, [], "", set())
+    if outcome == "approved_edit":
+        assert build.design(*args, old=original, feedback="Improve finish") is changed
+        assert checks == [[changed]]
+    else:
+        with pytest.raises(StopBuild, match="task_not_verified"):
+            build.design(*args, old=original, feedback="Improve finish")
+        assert not checks
+    assert len(votes) == int(outcome.startswith("approved"))
+    assert any(e.get("unchanged_rejection") for e in events) == (outcome == "approved_original")

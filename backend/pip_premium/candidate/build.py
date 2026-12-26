@@ -597,7 +597,9 @@ class _ReviewHistory:
     def remember(self, choices):
         self.seen.update(map(self.key, choices))
 
-    def alternatives(self, session, studio, tasks, plan, incumbent, choices, aliases, issue):
+    def alternatives(
+        self, session, studio, tasks, plan, incumbent, choices, aliases, issue, *, locked=False
+    ):
         offered = set(self.seen)
         novel = []
         for choice in choices:
@@ -612,7 +614,14 @@ class _ReviewHistory:
             self.compared.add(name)
             try:
                 fit = proposals(
-                    studio, tasks, plan, variant, aliases=aliases, organize=False, compare=incumbent
+                    studio,
+                    tasks,
+                    plan,
+                    variant,
+                    aliases=aliases,
+                    organize=False,
+                    compare=incumbent,
+                    locked=locked,
                 )
             except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
                 session.event(**{name + "_skipped": _problem(exc)[:180]})
@@ -625,6 +634,37 @@ class _ReviewHistory:
         return [incumbent, *novel[:2]]
 
 
+def _accept(session, studio, tasks, plan, selected):
+    index = len(tasks)
+    if getattr(session, "sculpt", False):
+        selected = repeats.factor(studio, tasks, selected, plan.modules[index].name)
+        assembly.final(studio, [*tasks, selected], plan.lift)
+    if selected.adjusted_seats:
+        plan.modules[index].reserve = list(selected.adjusted_seats)
+        (session.directory / "plan.json").write_text(plan.model_dump_json())
+        session.event(seats=selected.adjusted_seats)
+    return selected
+
+
+def _last_comparison(session, studio, ref, plan, history, rejected, aliases, issue):
+    """One measured alternative after an edit failed. Never pay for another script."""
+    if not session.ledger.fits_comparison(review.SELECTION_TOKENS):
+        return None
+    choices = history.alternatives(session, studio, [], plan, rejected, [], aliases, issue, locked=True)
+    if len(choices) == 1:
+        return None
+    session.event(local_repair_review=True)
+    try:
+        selected = review.select(session, studio, ref, plan.modules[0], [], choices, 0)
+    except review.Revision as exc:
+        session.event(local_repair_rejected=str(exc)[:300])
+        return None
+    if selected is rejected:
+        session.event(local_repair_rejected="unchanged")
+        return None
+    return _accept(session, studio, [], plan, selected)
+
+
 def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=None, feedback=""):
     index = len(tasks)
     remaining = len(plan.modules) - index - 1
@@ -633,11 +673,14 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     code = old.code if old else ""
     image = review.repair_proof(studio, old) if whole and old else None
     finish = whole and not old
-    incumbent = None
+    incumbent = old if whole else None
     checkpoint = (code, image, feedback) if whole and old else None
     problems = Counter()
     studied = set()
     history = _ReviewHistory()
+    if incumbent is not None:
+        history.remember([incumbent])
+    failure = None
     attempts = (3 if old else 7) if whole else (1 if old else 4)
     for attempt in range(attempts):
         session.stage = f"task_{index}_try_{attempt}"
@@ -664,7 +707,15 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 # Put the strongest checked version in the same comparison.
                 # A weaker revision must never evict it by mere recency.
                 choices = history.alternatives(
-                    session, studio, tasks, plan, incumbent, choices, aliases, checkpoint[2]
+                    session,
+                    studio,
+                    tasks,
+                    plan,
+                    incumbent,
+                    choices,
+                    aliases,
+                    checkpoint[2],
+                    locked=old is not None,
                 )
                 if len(choices) == 1:
                     # The edit may have recreated an older rejected option.
@@ -696,14 +747,16 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             if whole:
                 history.remember(choices)
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
-            if whole:
-                selected = repeats.factor(studio, tasks, selected, plan.modules[index].name)
-                assembly.final(studio, [*tasks, selected], plan.lift)
-            if selected.adjusted_seats:
-                plan.modules[index].reserve = list(selected.adjusted_seats)
-                (session.directory / "plan.json").write_text(plan.model_dump_json())
-                session.event(seats=selected.adjusted_seats)
-            return selected
+            if selected is incumbent:
+                # A second ballot cannot clear a previous rejection without a change.
+                session.event(unchanged_rejection=True)
+                raise review.Revision(checkpoint[2].removeprefix("Visual repair: "), selected, checkpoint[1])
+            return _accept(session, studio, tasks, plan, selected)
+        except StopBuild as exc:
+            if str(exc) != "budget_repair" or not whole or checkpoint is None:
+                raise
+            failure = exc
+            break
         except (ValueError, KeyError, subprocess.TimeoutExpired) as exc:
             problem = _problem(exc)
             key = _failure_key(problem)
@@ -711,6 +764,7 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 # Without a checkpoint, decreasing collision counts are progress.
                 key = problem
             problems[key] += 1
+            failure = None if isinstance(exc, review.Revision) else TaskFailure(problem)
             if isinstance(exc, review.Revision):
                 code, image = exc.task.code, exc.view
                 if whole:
@@ -746,6 +800,12 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
                 break
             if not whole:
                 feedback += "\nAfter local fitting, change the support or split off a child if needed."
+    if failure and whole and not tasks and len(plan.modules) == 1 and checkpoint:
+        if selected := _last_comparison(
+            session, studio, ref, plan, history, incumbent, aliases, checkpoint[2]
+        ):
+            return selected
+        raise failure
     raise TaskFailure(feedback)
 
 

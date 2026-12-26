@@ -42,6 +42,10 @@ class Ledger:
         result = db.execute(query + " WHERE bucket=?", (bucket,)) if bucket else db.execute(query)
         return Decimal(result.fetchone()[0]) / SCALE
 
+    @staticmethod
+    def _unsettled(db):
+        return db.execute("SELECT 1 FROM calls WHERE cost IS NULL OR cost > reserved LIMIT 1").fetchone()
+
     def spent(self, bucket=None):
         with closing(sqlite3.connect(self.path)) as db:
             return self._spent(db, bucket)
@@ -52,7 +56,7 @@ class Ledger:
         upper = Decimal(int(context * 1.03 + 1025) * 5 + maximum * 20) / agent.MILLION
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT 1 FROM calls WHERE cost IS NULL OR cost > reserved LIMIT 1").fetchone():
+            if self._unsettled(db):
                 raise StopBuild("unsettled_request")
             if upper + self._spent(db) > MODEL_LIMIT or (
                 bucket in CAPS and upper + hold + self._spent(db, bucket) > CAPS[bucket]
@@ -88,6 +92,23 @@ class Ledger:
             return True
         status, data = first
         return status == "end_turn" and (json.loads(data) or {}).get("output_tokens", maximum) < maximum
+
+    def fits_comparison(self, maximum):
+        """Preflight an optional review at the last measured context size.
+
+        Meter.send still reserves the true context and enforces the job ceiling.
+        """
+        with closing(sqlite3.connect(self.path)) as db:
+            if self._unsettled(db):
+                return False
+            last = db.execute(
+                "SELECT context FROM calls WHERE bucket='section_review' AND stage='check_0' "
+                "AND cost IS NOT NULL ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            if last is None:
+                return False
+            left = CAPS["section_review"] - self._spent(db, "section_review")
+            return agent.allowance(min(left, MODEL_LIMIT - self._spent(db)), last[0]) >= maximum
 
     def summary(self):
         with closing(sqlite3.connect(self.path)) as db:

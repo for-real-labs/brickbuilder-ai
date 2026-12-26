@@ -3607,3 +3607,89 @@ def test_upright_curves_keep_four_turns_inside_the_original_envelope(real_studio
         vertices = real_studio.lib.mesh(p.name)[0].reshape(-1, 3) @ p.rotation.T + p.xyz
         assert vertices[:, (0, 2)].min() >= -0.01
         assert vertices[:, (0, 2)].max() <= 120.01
+
+
+def test_optional_comparison_uses_settled_context_and_protects_review_budget(tmp_path):
+    from pip_premium.candidate.review import SELECTION_TOKENS
+
+    db = tmp_path / "meter.sqlite3"
+    ledger = Ledger(db)
+    assert not ledger.fits_comparison(SELECTION_TOKENS)
+    call = ledger.reserve("concept", "section_review", 800, 1, 850, 0)
+    ledger.settle(call, "tool_use", {"input_tokens": 800, "output_tokens": 200})
+    assert not ledger.fits_comparison(SELECTION_TOKENS)
+    call = ledger.reserve("check_0", "section_review", 3200, 1, 850, 0)
+    ledger.settle(call, "tool_use", {"input_tokens": 3200, "output_tokens": 250})
+    assert Ledger(db).fits_comparison(SELECTION_TOKENS)
+    # This preliminary estimate cannot authorize a new, much larger request.
+    with pytest.raises(StopBuild, match="budget"):
+        ledger.reserve("check_0", "section_review", 30000, 4, 850, 0)
+    call = ledger.reserve("check_0", "section_review", 18000, 3, 850, 0)
+    assert not Ledger(db).fits_comparison(SELECTION_TOKENS)
+    ledger.settle(call, "tool_use", {"input_tokens": 18000, "output_tokens": 250})
+    assert not Ledger(db).fits_comparison(SELECTION_TOKENS)
+
+
+@pytest.mark.parametrize(
+    "failure,decision",
+    [
+        ("budget_repair", "approved"),
+        ("repeated truncation", "approved"),
+        ("budget_repair", "unchanged"),
+        ("budget_repair", "rejected"),
+        ("unsettled_request", None),
+        ("budget_section_review", None),
+    ],
+)
+def test_checked_local_repair_after_failed_edit_preserves_every_gate(
+    real_studio, tmp_path, monkeypatch, failure, decision
+):
+    from pip_premium.candidate import replay, review, sculpt
+
+    session = Meter(None, tmp_path)
+    session.sculpt = True
+    code = """def design(f):
+    f.box(0,0,0,6,6,2,15)
+    f.oval(0,0,2,6,6,8,15)
+"""
+    layout, _ = _wall_assembly("unused")
+    monkeypatch.setattr(sculpt, "context", lambda *_: ([], []))
+    monkeypatch.setattr(build, "_finish", lambda *_, compact: [])
+    scripts, votes = [], []
+
+    def script(*args, **kw):
+        scripts.append(args[4])
+        if len(scripts) == 1:
+            return code
+        if failure == "repeated truncation":
+            raise ValueError("Truncated edit")
+        raise StopBuild(failure)
+
+    def choose(session, studio, ref, module, tasks, choices, remaining):
+        votes.append(choices)
+        if len(votes) == 1:
+            call = session.ledger.reserve("check_0", "section_review", 3000, 1, 850, 0)
+            session.ledger.settle(call, "tool_use", {"input_tokens": 3000, "output_tokens": 160})
+            raise review.Revision("Smooth the blocky wall", choices[0], None)
+        assert len(votes) == len(choices) == 2 and choices[0] is votes[0][0]
+        assert sum(p.name == "85080.dat" for p in choices[1].parts) == 8
+        if decision == "rejected":
+            raise review.Revision("Still too bulky", choices[1], None)
+        return choices[0] if decision == "unchanged" else choices[1]
+
+    monkeypatch.setattr(build, "script", script)
+    monkeypatch.setattr(review, "select", choose)
+    args = (session, real_studio, None, None, layout, [], "", set())
+    if decision == "approved":
+        selected = build.design(*args)
+        assert poses(selected.parts) == poses(votes[1][1].parts)
+        source, guide = assembly.final(real_studio, [selected])
+        assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    else:
+        with pytest.raises(StopBuild, match=failure):
+            build.design(*args)
+    assert len(votes) == (2 if decision else 1)
+    assert len(scripts) == (3 if failure == "repeated truncation" else 2)
+    prior = (tmp_path / "checked.mpd").read_text()
+    assert poses(expand(sections(prior))) == poses(votes[0][0].parts)
+    replay.verify(real_studio.profiles, prior, (tmp_path / "checked.ldr").read_text())

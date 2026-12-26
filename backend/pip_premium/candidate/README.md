@@ -62,6 +62,12 @@ Set `f.round_walls = True` to follow a stepped vertical outline with rounded cor
 
 The 79491 starter plate turns one quarter turn relative to the 85080 bricks to keep both diagonal sockets engaged. A 27925 cap can close a remaining exposed course. A second packing keeps an ordinary tie layer at each end of the wall. Reserve each whole stack against available quantities, then check the resulting inventory, fit, structural support, installation order and full guide as usual. A failed offer cannot replace the current model.
 
+### Last local repair
+
+After a failed edit or an exhausted repair allowance, a whole-model job can try one unused construction option for the last visual critique. It starts from the checked program and keeps the mounting requirements fixed. A failed fit, repeated pose set or missing review allowance leaves the draft in place. The preflight estimates room for a full comparison at the last measured context size. The actual request still needs a separate reservation in the section review budget. No repair or final review funds transfer between stages.
+
+The old design stays visible for comparison. A previous rejection cannot turn into an approval by selecting the same geometry again. A new winner must pass grouping, construction checks, the final multi-angle review and exact guide replay.
+
 ### Open cylinders
 
 In a whole-model program, use `f.ring(x, z, h, width, color, courses=1, rim=None)` for an upright open cylinder with a floor and tiled rim. The outside diameter is 4, 6 or 8 studs. A 4×4 support centered beneath the floor seats the four quadrants. One to eight courses give a total height of `3 * courses + 2` plates. Keep an insert in the central `width - 4` square starting at `h + 1`. The model still needs to pass the actual joint, collision, stock and assembly checks.
