@@ -15,6 +15,24 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Optional side detail
+
+After a whole-model design passes the physical checks, the host looks at all
+four upright projections. It marks up to eight exposed rectangular areas on
+level, opaque brick or plate walls. The drawing uses the current surface color
+and requires matching stock for a side stud and backing plate. A marked area
+is a suggestion. The builder still has to fit the mounts inside the wall.
+
+When at least one area has two or more rows and construction funds remain,
+one optional request sees the numbered drawing, original brief, photos,
+palette and compatible parts. It may decline or return up to two designs.
+Each uses a background, painted bands and local details. Identical panels
+share a definition. The host fills the remaining cells with smooth tiles and
+checks the entire assembly and guide. A malformed response, conflict or
+truncation leaves the earlier geometry available for the same visual vote.
+This call has a 1,200 token limit in the construction budget and cannot grant
+approval. Shortened recovery runs skip this pass.
+
 ### Construction examples and mounting order
 
 The sculpt planner receives up to three relevant, locally rendered examples with

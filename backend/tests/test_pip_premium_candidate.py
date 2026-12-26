@@ -5984,3 +5984,38 @@ def test_tapered_tip_keeps_the_full_cap_under_a_load(real_studio, support):
     original = render_parts(program)
     assert any(p.name == "87081.dat" for p in original)
     assert poses(original) == poses(render_parts(modified))
+
+
+def test_marked_faces_are_stocked_and_rebuild_as_one_repeat_with_two_mounts(real_studio):
+    from pip_premium.candidate import accents, replay
+
+    layout, _ = _wall_assembly("unused")
+    code = "def design(f):\n    f.box(-1,0,0,8,8,3,71)\n    f.box(-1,0,3,8,8,18,1)"
+    target = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    stock = json.loads(real_studio.ws.read("refs/stock.json"))
+    lib = real_studio.lib
+    sites = accents.sites(lib, target.parts, stock)
+    assert {(s.x, s.z, s.a) for s in sites if s.rows == 4} == {
+        (-1, 0, 0), (-1, 0, 90), (-1, 7, 180), (6, 0, 270)
+    }
+    assert not accents.sites(lib, target.parts, stock | {"87087": []})
+    diagram = accents.diagram(lib, target.parts, sites)
+    assert diagram.size == (870, 870)
+    for left in (0, 435):
+        for top in (0, 435):
+            view = diagram.crop((left, top, left + 435, top + 435))
+            assert (238, 71, 112) in view.getdata()
+    motif = {
+        "sites": [i for i, s in enumerate(sites) if s.rows == 4 and s.a in (0, 180)],
+        "field": 1,
+        "paint": [[0, 0, 8, 1, 71]],
+        "parts": [["18674", 3, 1, 71, 0, 1], ["2412b", 0, 1, 71, 0]],
+    }
+    edited = accents.compose(code, sites, [1, 71], stock, json.dumps([motif]))
+    task = build.proposals(real_studio, [], layout, edited, organize=False, compare=target)[0]
+    assert sum(p.name == "panel-1.ldr" for p in task.groups["main.ldr"]) == 2
+    assert sum(p.name == "87087.dat" for p in task.parts) == 8
+    assert sum(p.name == "98138.dat" and p.color == 1 for p in task.parts) == 2
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    assert poses(expand(sections(guide))) == poses(task.parts)

@@ -16,7 +16,7 @@ from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.order import components
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..geometry import expand, poses, sections
-from . import assembly, dimensions, interfaces, repeats, review, sculpt, shapes, stock, strength
+from . import accents, assembly, dimensions, interfaces, repeats, review, sculpt, shapes, stock, strength
 from .ledger import MIN_OUTPUT
 from .studies import MOUNTS, PAIR_KEY, PAIR_TOOL, used_mounts
 
@@ -577,6 +577,26 @@ def _surface_option(session, studio, tasks, plan, pool, aliases):
     return None
 
 
+def _inlays(session, studio, ref, tasks, plan, target, aliases):
+    """Optional detail on a checked shape. Never replace the unmodified finish here."""
+    try:
+        code = accents.option(session, studio, target, ref.content)
+        if not code:
+            return None
+        extra = proposals(studio, tasks, plan, code, aliases=aliases, organize=False, compare=target)
+    except StopBuild as exc:
+        if str(exc) != "budget_build":
+            raise
+        session.event(inlays_skipped=str(exc))
+    except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        session.event(inlays_skipped=_problem(exc)[:180])
+    else:
+        if extra:
+            session.event(inlays_option=extra[0].option)
+            return extra[0]
+    return None
+
+
 def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs, *, compact=False):
     """A separate design pass with its own view of the built structure."""
     winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases, compact=compact)
@@ -638,7 +658,13 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
             session.event(detail_failed=_problem(exc)[:400])
     # Preserve the checked original and show the two finishes together in
     # the existing comparison. A new contour never approves itself.
-    if surface := _surface_option(session, studio, tasks, plan, pool, aliases):
+    surface = _surface_option(session, studio, tasks, plan, pool, aliases)
+    candidate = surface or pool[-1]
+    if ref and not compact and not re.search(r"\bOPTION\b|\bpanel\s*\(", candidate.code):
+        inlaid = _inlays(session, studio, ref, tasks, plan, candidate, aliases)
+        if inlaid and all(poses(inlaid.parts) != poses(row.parts) for row in pool):
+            return [candidate, inlaid] if candidate is not base else [inlaid]
+    if surface:
         return [pool[-1], surface] if len(pool) > 1 else [surface]
     # Keep the initial, intermediate and most detailed versions for one review.
     if len(pool) > 3:
