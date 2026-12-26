@@ -9,7 +9,7 @@ if __package__:
     from .forms import loft
     from .laminate import laminate
     from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
-    from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors
+    from .panels import corner_sockets, inlaid_band, mount_panel, plaque, shell, wall_anchors, window_seat
     from .rings import ring
     from .shapes import on_axle, pair
     from .skin import complete_curves, relief, skin
@@ -45,6 +45,7 @@ class Solid:
         self.plaques = {}
         self.components = {}
         self.discs = set()
+        self.panes = {}
         self.ribbed = None
         self.piston_cap = 0
         self.courses = set()
@@ -83,6 +84,12 @@ class Solid:
             self.round_tops.add((x, z, h))
         if self.ribbed and axis == "h" and w == d == 4 and n == 3 and color is not None:
             self.courses.add((x, z, h))
+        if self.profile == "flat windows" and axis in ("x", "z") and color is not None:
+            span, depth = (w, d) if axis == "z" else (d, w)
+            if depth <= 3 and span in (4, 6) and abs(2 * n - 5 * span) <= 2:
+                inset = (span - 4) // 2
+                key = x + inset * (axis == "z"), z + inset * (axis == "x"), h + (n - 10) // 2, depth, axis
+                self.panes.setdefault(key, {})[span] = color
         if self.profile == "spoked discs" and axis in ("x", "z") and color is not None:
             span, depth = (w, d) if axis == "z" else (d, w)
             if depth == 2 and span in (8, 9) and 20 <= n <= 24:
@@ -590,9 +597,13 @@ class Solid:
         else:
             self.features.append(("band", (x, z, h, a, colors, base)))
 
-    def porthole(self, x, z, h, a, diameter=6, glass=47, base=0):
+    def porthole(self, x, z, h, a, diameter=6, glass=47, base=0, rim=None):
+        if rim is not None and (diameter != 6 or type(rim) is not int):
+            raise ValueError("Use a rim color only on a diameter 6 window.")
+        if self.profile == "flat windows" and diameter == 6 and rim is None:
+            rim = base
         self.features.append(
-            ("plaque", (x, z, h, a, 6 if diameter == 8 else 4, 4, base, [], (diameter, glass)))
+            ("plaque", (x, z, h, a, 6 if diameter == 8 else 4, 4, base, [], (diameter, glass, rim)))
         )
 
     def shell(self, x, z, h, a, width, rows, color, center=None, base=0, finish="smooth"):
@@ -1275,6 +1286,9 @@ class Solid:
         self.place = grid(self.m)[3]
         for candidate in sorted(self.discs):
             try_disc(self, *candidate)
+        for site, paints in sorted(self.panes.items()):
+            if paints.get(4) in (33, 40, 43, 47) and 6 in paints and paints[6] != paints[4]:
+                window_seat(self, *site, paints[4], paints[6])
         pair_seats = set()
         for kind, params in self.features:
             if kind == "pair":

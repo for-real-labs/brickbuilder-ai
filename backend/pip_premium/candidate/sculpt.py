@@ -313,6 +313,17 @@ def context(ref, refs, layout, *, scales=None):
             + ". Anchor colors "
             + str(sorted(available["87087"])[:18])
         )
+    clear = {33, 40, 43, 47}.intersection(
+        *(available.get(pid, ()) for pid in ("3031", "30357", "25269", "3068b"))
+    )
+    if clear and available.get("87087") and available.get("79393"):
+        lines.append(
+            "f.porthole(x,z,h,a,diameter=6,glass=47,base=0,rim=15) with a rim makes a flat "
+            "round window with smooth glazing and a one-stud border. Use for windows instead of a dome. "
+            "Width 6 only. Set anchors 3 studs apart along +X (+Z for 90/270), height 8 plates, "
+            "center h+5. Leave 2 studs clearance. Glass " + str(sorted(clear))
+            + ", rim " + str(sorted(available["79393"])[:24])
+        )
     blades = {n: available[pid] for n, pid in ((3, "6041"), (8, "41530")) if available.get(pid)}
     if (
         blades
@@ -1168,6 +1179,12 @@ def _close_channels(code):
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
     if (
+        ("f.oval(" in code or "f.porthole(" in code)
+        and "porthole" in _repair_methods(issue)
+        and (pane := _variant(code, "profile", "flat windows"))
+    ):
+        yield "flat windows", pane
+    if (
         "f.drum(" in code
         and re.search(
             r"\b(?:studs?|studded|wheels?|hubs?|discs?|rims?|lenses|lens|cylinders?)\b", issue.lower()
@@ -1264,6 +1281,7 @@ def _allows_profile(call):
         "oval": solid.Solid.oval,
         "barrel": solid.Solid.barrel,
         "drivers": solid.Solid.drivers,
+        "porthole": solid.Solid.porthole,
         "axle": solid.Solid.axle,
     }
     name = call.func.attr
@@ -1275,6 +1293,8 @@ def _allows_profile(call):
     except TypeError:
         return False
     args = {k: v.value if isinstance(v, ast.Constant) else v for k, v in bound.arguments.items()}
+    if name == "porthole":
+        return args.get("diameter", 6) == 6 and args.get("rim") is None
     if name == "drivers":
         return args.get("drive") is not True
     if name == "axle":
@@ -1301,6 +1321,7 @@ def _allows_profile(call):
 def profiles(code, *, open_glazing=False):
     """Try at most two compatible contour changes in the guest before paid exploration."""
     changes = [
+        ("porthole", "flat windows"),
         ("skin", "closer contour"),
         ("relief", "closer contour"),
         ("piston", "side caps"),

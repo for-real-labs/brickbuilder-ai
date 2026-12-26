@@ -63,8 +63,8 @@ def plaque(body, x, z, h, a, width, rows, base, details, glazing=None):
         if glazing is None:
             foot = q(P[max(width, rows), min(width, rows)], 0, 0, 0, base, yaw_base)
         else:
-            diameter, glass = glazing
-            foot = porthole(q, diameter, glass)
+            diameter, glass, rim = glazing
+            foot = porthole(q, diameter, glass) if rim is None else flat_window(q, glass, rim)
 
         for pid, i, j, color, *optional in details:
             yaw, level = (optional + [0, 0])[:2]
@@ -149,3 +149,56 @@ def porthole(q, diameter, glass):
         q(3022, 1, 1, 2, glass)
         q("44375b", -1, -1, 3, glass)
     return foot
+
+
+def flat_window(q, glass, rim):
+    """A 6-wide flush face on the same four side studs as the clear dish."""
+    foot = q(3031, 1, 1, 0, glass)
+    for u, v, yaw in ((1, 0, 0), (0, 0, 90), (0, 1, 180), (1, 1, 270)):
+        i, j = 3 * u, 3 * v
+        q(30357, i, j, 1, glass, (yaw + 90) % 360)
+        q(79393, i, j, 2, rim, yaw)
+        # A square tile or a full round stud here clips the inner arc.
+        # Two tiles with one rounded corner follow its tangent instead.
+        q(25269, 2 + u, 1 + 3 * v, 2, glass, yaw)
+        q(25269, 1 + 3 * u, 2 + v, 2, glass, yaw)
+    q("3068b", 2, 2, 2, glass)
+    return foot
+
+
+def window_seat(body, x, z, h, depth, axis, glass, rim):
+    """Fit concentric painted glazing on a single exposed plane. Keep bars and the original wall."""
+
+    def column(i, j):
+        return (x + i, z + j) if axis == "z" else (x + j, z + i)
+
+    candidates = []
+    for j, sign, yaw in ((0, -1, 0), (depth - 1, 1, 180)):
+        if any(
+            (*column(i, j + sign * k), y) in body.cells
+            for k in (1, 2)
+            for i in range(-1, 5)
+            for y in range(h - 3, h + 13)
+        ):
+            continue
+        if any(
+            (*column(i, j), y) not in body.cells or (*column(i, j), y) in body.covered
+            for i in (0, 3)
+            for y in range(h - 1, h + 8)
+        ):
+            continue
+        if any(
+            body.cells.get((*column(i, j), y)) != rim
+            for i in (-1, 4)
+            for y in range(h + 3, h + 6)
+        ):
+            continue
+        if sum(
+            body.cells.get((*column(i, j), y)) == glass
+            for i in (1, 2)
+            for y in range(h, h + 10)
+        ) < 16:
+            continue
+        candidates.append((*column(0, j), h, yaw + (90 if axis == "x" else 0)))
+    if len(candidates) == 1:
+        body.porthole(*candidates[0], glass=glass, base=rim, rim=rim)

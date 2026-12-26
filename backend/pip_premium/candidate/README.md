@@ -244,6 +244,32 @@ Otherwise it can request up to 2,400 tokens of numbered edits to the verified
 design. Only complete edit groups get tested. A final correction carries the
 original concern and measured spans into its comparison.
 
+### Flat round glazing
+
+Use `f.porthole(x,z,h,a,diameter=6,glass=47,base=0,rim=15)` for a smooth
+circular pane. The two lower side studs sit on bricks starting at h, three
+studs apart. Their upper partners start five plates higher. Leave a clear
+six-stud disc centered at h+5 and two studs free in front. The four corners
+of a 3031 plate carry four quarter plates, each with a 79393 outer rim.
+Eight 25269 tiles follow the inner arc around a single 3068b. Check the
+glass color against all four clear part IDs and the rim against 79393.
+A second copy still consumes all 18 pieces and four wall anchors.
+
+Omit the rim for the original dish. A reviewer can compare the two on the
+same mounts. Another option recognizes a four-wide transparent cylinder inside
+a six-wide painted surround with the same center and depth. It requires one
+clear face and intact jambs. Both the original and the alternative must pass
+the full inventory, assembly and replay checks before delivery.
+
+### Recovering interrupted designs
+
+The continuation carries the original request and images, inventory constraints,
+scale, measured helper placements and a bounded excerpt of the program. Keep
+the exact complete lines locally. Replace only the unfinished final line and
+append the remaining code. Discard a second cutoff or a restarted function.
+A compact redraw keeps the same measurements. An incomplete repair cannot
+replace a checked draft.
+
 ### Single-row panels
 
 A one-row plaque spans 4, 6 or 8 columns on two spaced side studs. The optional grille color on a band adds paired round end details to this plate. The base must be available for both the plate and the anchors. Colored ends follow the original row order at every quarter turn. In response to a light or grille critique the host can compare a center grille on long single-color bands. It leaves existing multicolor markings alone.

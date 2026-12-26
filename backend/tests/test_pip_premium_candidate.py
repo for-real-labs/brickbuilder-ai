@@ -3284,6 +3284,113 @@ def test_clear_ports_have_a_real_transparent_stack_and_four_mounts(real_studio, 
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
 
 
+def test_flat_round_windows_repeat_on_four_walls_with_real_mounts_and_clear_tiles(real_studio):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,8,8,20,19)
+    for x,z,a in ((2,0,0),(0,2,90),(2,7,180),(7,2,270)):
+        f.porthole(x,z,5,a,base=15)
+"""
+    alt = dict(sculpt.profiles(code))["flat windows"]
+    assert alt == dict(sculpt.finish_variants(code, "Replace these domed portholes"))["flat windows"]
+    assert "flat windows" not in dict(sculpt.profiles(code.replace("base=15", "diameter=8")))
+    explicit = code.replace("base=15", "base=15,rim=15")
+    assert "flat windows" not in dict(sculpt.profiles(explicit))
+    task = build.proposals(real_studio, [], layout, alt)[0]
+    assert poses(build.proposals(real_studio, [], layout, explicit)[0].parts) == poses(task.parts)
+    child = task.groups["panel-1.ldr"]
+    assert len(child) == 18
+    assert sum(p.name == "79393.dat" and p.color == 15 for p in child) == 4
+    assert sum(p.name == "25269.dat" and p.color == 47 for p in child) == 8
+    assert sum(p.name == "panel-1.ldr" for p in task.groups["main.ldr"]) == 4
+    links = contacts(task.parts, real_studio.profiles)
+    feet = [i for i, p in enumerate(task.parts) if p.name == "3031.dat" and p.color == 47]
+    assert len(feet) == 4
+    for i in feet:
+        assert sum(task.parts[j].name == "87087.dat" for j in links[i]) == 4
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_flat_window_does_not_hide_a_color_shortage_or_a_collision(real_studio, monkeypatch):
+    from pip_premium.candidate import sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,14,4,20,19)
+    for x in (2,8):
+        f.porthole(x,0,5,0,rim=15)
+"""
+    with pytest.raises(ValueError, match="rim color"):
+        build.proposals(real_studio, [], layout, code.replace("rim=15", "diameter=8,rim=15"))
+    with pytest.raises(ValueError, match="conflicts|slide into place"):
+        build.proposals(real_studio, [], layout, code + "    f.box(3,-1,0,2,1,20,19)\n")
+    original = real_studio.validate_parts
+
+    def restricted(parts):
+        original(parts)
+        if sum(p.name == "25269.dat" and p.color == 47 for p in parts) > 15:
+            raise ValueError("Glass tile shortage.")
+
+    monkeypatch.setattr(real_studio, "validate_parts", restricted)
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    with pytest.raises(ValueError, match="Glass tile shortage"):
+        assembly.check_task(real_studio, [], groups, "Two windows")
+
+
+def test_painted_window_alternative_requires_concentric_glazing_and_one_accessible_face(real_studio):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = """def design(f):
+    f.box(0,0,0,8,8,20,19)
+    f.oval(6,1,3,2,6,14,15,'x')
+    f.oval(6,2,5,2,4,10,43,'x')
+"""
+    assert "flat windows" not in dict(sculpt.finish_variants(code, "Improve the angular rear"))
+    variant = dict(sculpt.finish_variants(code, "Round side window"))["flat windows"]
+    task = build.proposals(real_studio, [], layout, variant)[0]
+    assert sum(p.name == "25269.dat" and p.color == 43 for p in task.parts) == 8
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+    for change in (
+        variant.replace("6,2,5", "6,2,6"),
+        variant.replace("10,43", "10,4"),
+        variant + "    f.box(8,4,0,1,1,15,1)\n",
+        variant + "    f.box(7,2,7,1,1,1,None)\n",
+        variant + "    f.box(7,3,5,1,2,10,1)\n",
+    ):
+        groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(change, 3)))
+        assert not any(p.name == "79393.dat" for p in expand(groups))
+
+
+def test_flat_glazing_prompt_requires_stocked_corners_and_matching_clear_pieces(real_studio):
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.studies import Studies
+
+    ref = SimpleNamespace(vision="Round window", content=[text("glazed opening")])
+    layout = SimpleNamespace(modules=[SimpleNamespace(studies=[])], rules="Keep the pane visible.")
+    refs = Studies(real_studio, [])
+
+    def label():
+        return next(
+            (line for line in sculpt.context(ref, refs, layout)[0][-1]["text"].splitlines() if "rim makes" in line),
+            "",
+        )
+
+    assert label()
+    refs.stock["25269"] = [15, 43]
+    assert "Glass [43]" in label()
+    refs.stock["3068b"] = [15, 47]
+    assert not label()
+    refs.stock["25269"] = [47]
+    refs.stock.pop("79393")
+    assert not label()
+
+
 def test_round_window_rejects_invalid_width_and_unstocked_glazing(real_studio):
     layout, _ = _wall_assembly("unused")
     code = """def design(f):
