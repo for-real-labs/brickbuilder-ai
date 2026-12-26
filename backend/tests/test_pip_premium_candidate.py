@@ -486,6 +486,116 @@ def test_local_seam_repair_adds_only_stocked_plates_and_preserves_every_existing
         build.proposals(real_studio, [], layout, code.replace("b(1,", "b(2,"))
 
 
+def _loose_core(*pieces):
+    model = kit.Model()
+    for piece in pieces:
+        model.add(*piece)
+    return {"main.ldr": list(map(placement, model.groups["main.ldr"]))}
+
+
+@pytest.mark.parametrize("height,added", [(1, ["3024"]), (2, ["3024", "3024"]), (3, ["3005"])])
+def test_short_columns_preserve_both_seats_and_replay(real_studio, height, added):
+    groups = _loose_core((3003, 1, 20, -24, 20), (98138, 4, 10, -32 - 8 * height, 10))
+    (repaired,) = interfaces.tie_seams(real_studio, groups)
+    original = poses(expand(groups))
+    assert original <= poses(expand(repaired))
+    assert [(p.name, p.color) for p in repaired["main.ldr"][2:]] == [(pid + ".dat", 1) for pid in added]
+    task = assembly.check_task(real_studio, [], repaired, "Elevated detail")
+    _, guide = assembly.final(real_studio, [task])
+    assert poses(expand(sections(guide))) == poses(expand(repaired))
+
+
+@pytest.mark.parametrize("axis", ["x", "z"])
+@pytest.mark.parametrize("difference", [-2, -1, 1, 2])
+def test_stepped_top_strap_levels_only_the_lower_seat(real_studio, axis, difference):
+    x, z = (30, 10) if axis == "x" else (10, 30)
+    groups = _loose_core((3005, 1, 10, -24, 10), (3005, 4, x, -24 - 8 * difference, z))
+    (repaired,) = interfaces.tie_seams(real_studio, groups)
+    added = repaired["main.ldr"][2:]
+    assert len(added) == 1 + abs(difference)
+    assert added[0].name == "3023b.dat"
+    assert all(p.name == "3024.dat" and p.color == (1 if difference > 0 else 4) for p in added[1:])
+    task = assembly.check_task(real_studio, [], repaired, "Raised joint")
+    assert poses(expand(groups)) <= poses(task.parts)
+
+
+def test_offset_underside_socket_accepts_a_cross_tie_and_needs_the_original_stock(real_studio, monkeypatch):
+    groups = _loose_core(
+        (3003, 0, 20, -24, 20),
+        ("3023b", 0, 40, -32, 10),
+        ("3070b", 4, 70, -48, 10),
+    )
+    (repaired,) = interfaces.tie_seams(real_studio, groups)
+    added = repaired["main.ldr"][3:]
+    assert [p.name for p in added] == ["3023b.dat", "3024.dat", "3024.dat"]
+    assert added[0].xyz.tolist() == [60, -24, 10]
+    assert all(p.xyz[0] == 70 and p.color == 4 for p in added[1:])
+    task = assembly.check_task(real_studio, [], repaired, "Hanging detail")
+    assert poses(expand(groups)) <= poses(task.parts)
+    refs = real_studio.ws.references
+    stock = json.loads(refs["refs/stock.json"])
+    stock["3024"].remove(4)
+    monkeypatch.setitem(refs, "refs/stock.json", json.dumps(stock))
+    assert not list(interfaces.tie_seams(real_studio, groups))
+
+
+def test_mixed_repair_connects_independent_sites_and_retains_the_design(real_studio):
+    groups = _loose_core(
+        (3003, 0, 20, -24, 20),
+        (98138, 4, 10, -48, 10),
+        (3005, 1, 50, -24, 10),
+    )
+    (repaired,) = interfaces.tie_seams(real_studio, groups)
+    task = assembly.check_task(real_studio, [], repaired, "Mixed elevations")
+    source, guide = assembly.final(real_studio, [task])
+    assert len(task.parts) == 6
+    assert poses(expand(groups)) <= poses(expand(sections(source))) == poses(expand(sections(guide)))
+
+
+def test_span_uses_each_seat_once_and_returns_no_partial_repair():
+    # A support rejected for interference must leave its two sites available.
+    owners = {0: 0, 1: 1, 2: 2, 3: 1}
+    joins = [
+        (0, 1, "a", "b", ["blocked"]),
+        (0, 1, "a", "b", ["spacer"]),
+        (1, 2, "b", "c", ["occupied"]),
+        (3, 0, "d", "e", ["redundant"]),
+    ]
+    assert interfaces._span(owners, joins) == []
+    joins.append((3, 2, "d", "c", ["strap"]))
+    assert interfaces._span(owners, joins, clear=lambda pieces, installed: "blocked" not in pieces) == [
+        "spacer",
+        "strap",
+    ]
+
+
+def test_gap_repair_rejects_a_collision_or_exhausted_inventory(real_studio, monkeypatch):
+    # A tile overhang obstructs the vertical column. Its underside is already part of the core.
+    blocked = _loose_core(
+        (3004, 0, 20, -24, 10),
+        (3024, 0, 10, -32, 10),
+        ("3069b", 0, 20, -40, 10),
+        (98138, 4, 30, -56, 10),
+    )
+    with pytest.raises(ValueError, match="disconnected"):
+        build._fit(real_studio, [], blocked, "Blocked", "", 0)
+
+    clear = _loose_core((3004, 0, 20, -24, 10), (98138, 4, 30, -56, 10))
+    assert len(build._fit(real_studio, [], clear, "Clear", "", 0).parts) == 3
+    original = real_studio.validate_parts
+
+    def restricted(parts):
+        original(parts)
+        if any(p.name == "3005.dat" for p in parts):
+            raise ValueError("No remaining bricks.")
+
+    monkeypatch.setattr(real_studio, "validate_parts", restricted)
+    with pytest.raises(ValueError, match="disconnected"):
+        build._fit(real_studio, [], clear, "Restricted", "", 0)
+    distant = _loose_core((3004, 0, 20, -24, 10), (98138, 4, 30, -64, 10))
+    assert not list(interfaces.tie_seams(real_studio, distant))
+
+
 def test_contour_preserves_tapered_edges_and_open_notches(real_studio):
     code = """def build(m):
     contour(m,0,0,0,[(2,1,4),(2,0,6),(2,2,4),(3,0,6),(5,1,4)],0,71)
@@ -2790,8 +2900,8 @@ def test_rotors_turn_on_full_depth_axles_and_replay(real_studio, blades, pid, a)
 
 
 def test_rotor_sweep_catches_a_later_obstacle_between_blades(real_studio):
-    from pip_premium.candidate import motion
     from pip_premium.assembly.fit import DualResolutionBodies
+    from pip_premium.candidate import motion
 
     layout, _ = _wall_assembly("unused")
     code = """def design(f):
@@ -2819,8 +2929,8 @@ def test_rotor_requires_ground_clearance(real_studio):
 
 
 def test_separate_rotors_reject_intersecting_envelopes_even_if_both_are_parked(real_studio):
-    from pip_premium.candidate import motion
     from pip_premium.assembly.fit import DualResolutionBodies
+    from pip_premium.candidate import motion
 
     m = kit.Model()
     # Tips point away from one another. Shaft centres are 65 LDU

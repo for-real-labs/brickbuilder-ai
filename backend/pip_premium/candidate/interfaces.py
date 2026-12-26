@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from itertools import chain, islice
 
 import numpy as np
 
@@ -9,7 +10,7 @@ from .. import grid
 from ..assembly import modules
 from ..assembly.fit import DualResolutionBodies, contacts
 from ..assembly.wheels import AXLES, SHORT_AXLES
-from ..geometry import Piece
+from ..geometry import Piece, boxes, poses
 from .shapes import SHAPES
 from .studies import open_ports
 
@@ -116,6 +117,17 @@ def reservations(studio, tasks, plan):
         raise ValueError(" ".join(errors[:12]))
 
 
+def _spacers(stock, color, top, height):
+    """A column one to three plates high with its top contact at the supplied LDU position."""
+    pid = "3005" if height == 3 else "3024"
+    if color not in stock.get(pid, ()):
+        return []
+    return [
+        Piece(pid + ".dat", color, np.array(top) + [0, step * 8, 0], np.eye(3))
+        for step in range(2 if height == 2 else 1)
+    ]
+
+
 def pad_seats(studio, task, module):
     """Propose same-color spacers on a directly aligned stud, never move an intended seat.
 
@@ -138,11 +150,7 @@ def pad_seats(studio, task, module):
             continue
         for gap in (1, 2, 3):
             if base := free.get((at[0], at[1] + gap * 8, at[2])):
-                pid = "3005" if gap == 3 else "3024"
-                if base.color not in stock.get(pid, ()):
-                    break
-                for step in range(2 if gap == 2 else 1):
-                    pads.append(Piece(pid + ".dat", base.color, np.array(at) + [0, step * 8, 0], np.eye(3)))
+                pads.extend(_spacers(stock, base.color, at, gap))
                 break
     if pads:
         return {**task.groups, "main.ldr": [*task.groups["main.ldr"], *pads]}
@@ -187,20 +195,94 @@ def nearby_seats(studio, tasks, plan):
     return result
 
 
-def tie_seams(studio, groups, *, cuts=()):
-    """Bridge adjacent open studs or underside sockets across disconnected seams.
+def _vertical_joins(parts, stock, studs, sockets, owner):
+    for at, i in studs.items():
+        x, y, z = at
+        for gap in (1, 2, 3):
+            end = x, y - gap * 8, z
+            j = sockets.get(end)
+            if j is not None and owner[i] != owner[j]:
+                if pads := _spacers(stock, parts[i].color, end, gap):
+                    yield i, j, at, end, pads
+                break
 
-    Add only one two-stud plate per join, using a color already on that seam.
-    Try both sides independently. No original placement moves. The proposed
-    core still has to pass all geometry, stock, accessibility and review gates.
-    """
-    from ..assembly.order import components
+
+def _straps(parts, stock, sites, owner, above, step=0):
+    """Span neighboring like-facing ports. Level the recessed side with matching plates."""
     from ..kit import I, ry
 
-    pid = grid.P[2, 1]
-    colors = json.loads(studio.ws.read("refs/stock.json")).get(str(pid), [])
+    pid = str(grid.P[2, 1])
+    colors = stock.get(pid, ())
     if not colors:
         return
+    for at, i in sites.items():
+        x, y, z = at
+        other = y + step * 8
+        for end, rot in (((x + 20, other, z), I), ((x, other, z + 20), ry(90))):
+            j = sites.get(end)
+            if j is None or owner[i] == owner[j]:
+                continue
+            color = next((c for c in (parts[i].color, parts[j].color) if c in colors), None)
+            if color is None:
+                continue
+            top, bottom = sorted((y, other))
+            origin = (np.array(at) + end) / 2
+            origin[1] = top - 8 if above else bottom
+            strap = Piece(pid + ".dat", color, origin, np.reshape(rot, (3, 3)))
+            pads = []
+            if step:
+                level = top if above else bottom
+                point, index = (at, i) if y != level else (end, j)
+                pads = _spacers(stock, parts[index].color, (point[0], top, point[2]), abs(step))
+                if not pads:
+                    continue
+            yield i, j, at, end, [strap, *pads]
+
+
+def _clearance(studio, direct):
+    """Screen small supports against the original floor and nearby solid geometry."""
+    bounds = boxes(studio.lib, direct)
+    floor = bounds[:, 1, 1].max()
+
+    def clear(pieces, installed):
+        low, high = boxes(studio.lib, pieces).transpose(1, 0, 2)
+        if high[:, 1].max() > floor:
+            return False
+        near = (bounds[:, 0] < high.max(axis=0)) & (bounds[:, 1] > low.min(axis=0))
+        local = [*pieces, *installed, *(direct[i] for i in np.flatnonzero(near.all(axis=1)))]
+        bodies = DualResolutionBodies(local, studio.profiles)
+        return not any(i < len(pieces) or j < len(pieces) for i, j in bodies.collisions())
+
+    return clear
+
+
+def _span(owner, joins, *, clear=None):
+    """Use each free site once and stop as soon as every component is tied in."""
+    used, additions = set(), []
+    parent = list(range(max(owner.values()) + 1))
+    for i, j, at, end, pieces in joins:
+        a, b = parent[owner[i]], parent[owner[j]]
+        if a == b or at in used or end in used:
+            continue
+        if clear is not None and not clear(pieces, additions):
+            continue
+        additions.extend(pieces)
+        used.update((at, end))
+        parent = [a if v == b else v for v in parent]
+        if len(set(parent)) == 1:
+            return additions
+    return []
+
+
+def tie_seams(studio, groups, *, cuts=()):
+    """Propose stocked, pose-preserving supports inside a loose core.
+
+    Try a single level first. A stepped joint can also use a short column
+    or a strap at different seat heights. The entire proposal must pass
+    the normal collision, installation, inventory and load checks.
+    """
+    from ..assembly.order import components
+
     direct = [p for p in groups["main.ldr"] if p.name not in groups]
     links = contacts(direct, studio.profiles)
     for i, j in cuts:
@@ -208,34 +290,30 @@ def tie_seams(studio, groups, *, cuts=()):
     islands = components(links)
     if not 2 <= len(islands) <= 12:
         return
+    owner = {i: n for n, island in enumerate(islands) for i in island}
+    stock = json.loads(studio.ws.read("refs/stock.json"))
     ports = list(open_ports(studio, direct))
-    for kind, normal in (("stud", (0, -1, 0)), ("socket", (0, 1, 0))):
-        sites = {at: i for i, k, _, at, axis in ports if k == kind and axis == normal}
-        if cuts and kind == "socket" and sites:
-            ground = max(at[1] for at in sites)
-            sites = {at: i for at, i in sites.items() if at[1] < ground}
-        owner = {index: n for n, part_set in enumerate(islands) for index in part_set}
-        plates, used = [], set()
-        for at, i in sites.items():
-            if at in used:
-                continue
-            x, y, z = at
-            for end, rot in (((x + 20, y, z), I), ((x, y, z + 20), ry(90))):
-                if end not in sites or end in used:
-                    continue
-                j = sites[end]
-                if owner[i] == owner[j]:
-                    continue
-                color = next((c for c in (direct[i].color, direct[j].color) if c in colors), None)
-                if color is None:
-                    continue
-                origin = (np.array(at) + end) / 2
-                if kind == "stud":
-                    origin[1] -= 8
-                plates.append(Piece(f"{pid}.dat", color, origin, np.reshape(rot, (3, 3))))
-                used.update([at, end])
-                a, b = owner[i], owner[j]
-                owner = {key: a if v == b else v for key, v in owner.items()}
-                break
-        if len(plates) == len(islands) - 1:
+    studs = {at: i for i, k, _, at, axis in ports if k == "stud" and axis == (0, -1, 0)}
+    sockets = {at: i for i, k, _, at, axis in ports if k == "socket" and axis == (0, 1, 0)}
+    if cuts and sockets:
+        ground = max(at[1] for at in sockets)
+        sockets = {at: i for at, i in sockets.items() if at[1] < ground}
+    levels = [(studs, True), (sockets, False)]
+    offered = []
+    for sites, above in levels:
+        if plates := _span(owner, _straps(direct, stock, sites, owner, above)):
+            offered.append(plates)
             yield {**groups, "main.ldr": [*groups["main.ldr"], *plates]}
+    if cuts:
+        return
+    joins = chain(
+        _vertical_joins(direct, stock, studs, sockets, owner),
+        *(
+            _straps(direct, stock, sites, owner, above, step)
+            for step in (0, 1, -1, 2, -2)
+            for sites, above in levels
+        ),
+    )
+    pieces = _span(owner, islice(joins, 128), clear=_clearance(studio, direct))
+    if pieces and not any(poses(pieces) == poses(old) for old in offered):
+        yield {**groups, "main.ldr": [*groups["main.ldr"], *pieces]}
