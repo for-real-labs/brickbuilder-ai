@@ -5,7 +5,7 @@ import json
 if __package__:
     from ..grid import P, S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
-    from .corners import ribbed_sections, round_walls, shape_surfaces
+    from .corners import ribbed_sections, round_tops, round_walls, shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import bearing, clip_bar, column, control, fairing, jointed, links, seat, wall_seat
@@ -39,6 +39,8 @@ class Solid:
         self.covered = set()
         self.protected = set()
         self.seats = {}
+        self.anchor_tops = set()
+        self.round_tops = set()
         self.features = []
         self.plaques = {}
         self.components = {}
@@ -77,6 +79,8 @@ class Solid:
         """A cylinder within a bounding box. The longest axis need not be vertical."""
         if axis not in ("x", "z", "h", "ball") or min(w, d, n) < 1 or w * d * n > 120000:
             raise ValueError("Use x, z, h or ball with positive dimensions.")
+        if axis == "h" and w == d == 4 and n == 1 and color is not None:
+            self.round_tops.add((x, z, h))
         if self.ribbed and axis == "h" and w == d == 4 and n == 3 and color is not None:
             self.courses.add((x, z, h))
         if self.profile == "spoked discs" and axis in ("x", "z") and color is not None:
@@ -1183,7 +1187,11 @@ class Solid:
         # A curved wall may recede by one stud. Only move the ornament
         # onto the exposed edge if its intended column has no vertical seat.
         def supported(i, j):
-            return (i, j, h - 1) in self.cells or (i, j, h + 3) in self.cells
+            return (
+                (i, j, h) in self.anchor_tops
+                or (i, j, h - 1) in self.cells
+                or (i, j, h + 3) in self.cells
+            )
 
         dx, _, dz = (round(v) for v in apply(ry(a), (0, 0, -1)))
         for offset in (0, 1, -1, 2, -2):
@@ -1208,6 +1216,10 @@ class Solid:
         self._vacate(x, z, h, 1, 1, 3)
         anchor = self.place(87087, x, z, h, base, a)
         studs = self._ports(anchor[0])["stud"]
+        # The 87087 replaced three painted cells but still has a real
+        # top stud. Keep that seat when the next ornament stacks on it.
+        if any(site[-3:] == [0, -1, 0] for site in studs):
+            self.anchor_tops.add((x, z, h + 3))
         index = next(i for i, site in enumerate(studs) if site[-3:] == [0, 0, -1])
         return anchor, index
 
@@ -1320,6 +1332,8 @@ class Solid:
                 self._face(*params)
             else:
                 self._part(*params)
+        if self.round_tops and self.phase != 1:
+            round_tops(self)
         if self.continuous_curves and self.phase != 1:
             complete_curves(self)
         if self.courses and self.phase != 1:

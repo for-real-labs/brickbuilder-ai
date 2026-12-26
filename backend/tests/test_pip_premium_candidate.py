@@ -1356,6 +1356,58 @@ def test_polished_packing_finishes_the_top_without_changing_height():
     assert cheap.output[-1][3] == smooth.output[-1][3] == -48
 
 
+def test_stacked_side_anchors_keep_the_real_top_stud_at_the_requested_column(real_studio):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,4,2,1,0)
+    f.box(0,1,1,4,1,3,0)
+    f.face(1,0,1,0,4)
+    f.face(1,0,4,0,1)
+    f.part(4073,1,0,7,0)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "Stacked lights")
+    a, b = [i for i, p in enumerate(task.parts) if p.name == "87087.dat"]
+    assert [task.parts[i].xyz.tolist() for i in (a, b)] == [[30, -32, 10], [30, -56, 10]]
+    assert b in contacts(task.parts, real_studio.profiles)[a]
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+
+
+def test_round_top_bears_on_central_sockets_and_keeps_explicit_openings(real_studio, monkeypatch):
+    from pip_premium.candidate import replay, sculpt
+
+    code = """def design(f):
+    f.box(0,0,0,4,4,2,0)
+    f.part('3941',1,1,2,0)
+    f.part('4032a',1,1,5,297)
+    f.oval(0,0,6,4,4,1,0)
+"""
+
+    def cap(extra=""):
+        return sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code + extra, 3)))
+
+    task = assembly.check_task(real_studio, [], cap(), "Round end")
+    (disc,) = [p for p in task.parts if p.name == "32627.dat"]
+    assert disc.color == 0 and disc.xyz.tolist() == [40, -56, 40]
+    src, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+    for detail in (
+        "f.box(0,0,6,1,1,1,None)",
+        "f.box(2,1,6,1,1,1,4)",
+        "f.box(1,1,7,1,1,1,0)",
+        "f.box(4,1,6,1,1,1,0)",
+    ):
+        assert not any(p.name == "32627.dat" for p in expand(cap("    " + detail)))
+    refs = real_studio.ws.references
+    stock = json.loads(refs["refs/stock.json"])
+    stock["32627"].remove(0)
+    monkeypatch.setitem(refs, "refs/stock.json", json.dumps(stock))
+    assert not any(p.name == "32627.dat" for p in expand(cap()))
+
+
 def test_alt_orientation_turns_an_inward_decoration_only_at_a_clear_face(real_studio):
     code = """def design(f):
     f.box(0,0,0,8,8,10,0)

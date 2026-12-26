@@ -98,6 +98,41 @@ def _reserve(limits, lots):
     return True
 
 
+def round_tops(body):
+    """Replace isolated, single-color disc tops with one round plate where stocked."""
+    with open("refs/stock.json") as stream:
+        colors = json.load(stream).get("32627", ())
+    limits = inventory(body.m)
+    for x, z, h in sorted(body.round_tops):
+        tone = body.cells.get((x + 1, z + 1, h))
+        if tone not in colors:
+            continue
+        # No existing shoulder, deliberate cut, stripe or load above the cap.
+        if any(
+            (x + i, z + j, h) in body.cells
+            for k in range(4)
+            for i, j in ((-1, k), (4, k), (k, -1), (k, 4))
+        ):
+            continue
+        if any(
+            (i, j, h) in body.protected
+            or (i, j, h) in body.covered
+            or (i, j, h + 1) in body.cells
+            or body.cells.get((i, j, h)) != (None if i in (x, x + 3) and j in (z, z + 3) else tone)
+            for i in range(x, x + 4)
+            for j in range(z, z + 4)
+        ):
+            continue
+        if not _reserve(limits, [("32627", tone)]):
+            continue
+        # Only mark the twelve occupied cells. A corner outside the
+        # round plate must not force an exposed stud in the layer below.
+        body._vacate(x + 1, z, h, 2, 4, 1)
+        for i in (x, x + 3):
+            body._vacate(i, z + 1, h, 1, 2, 1)
+        body.m.add("32627", tone, 20 * x + 40, -8 * (h + 1), 20 * z + 40)
+
+
 def shape_surfaces(body):
     """Compare a distinct finish. The host checks stock, connections and the complete guide again."""
     with open("refs/stock.json") as stream:
