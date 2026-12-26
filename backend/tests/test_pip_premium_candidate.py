@@ -6104,3 +6104,66 @@ def test_graduated_link_covers_match_the_turn_and_preserve_every_pin(real_studio
     assert sum(p.name == "50950.dat" for p in after.parts) == long_bows
     source, guide = assembly.final(real_studio, [after])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("a", [0, 90, 180, 270])
+def test_splayed_tips_use_both_grips_and_corresponding_real_socket_edges(real_studio, a):
+    from collections import Counter
+
+    import numpy as np
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    arrays = []
+    for hand in (1, -1):
+        w, d = (3, 4) if a % 180 else (4, 3)
+        x, z = ((0, 6) if a % 180 else (6, 0)) if hand < 0 else (0, 0)
+        code = f"""def design(f):
+    f.box(-1,-1,0,{5 if a % 180 else 12},{12 if a % 180 else 5},2,72)
+    f.box({x},{z},2,{w},{d},32,70)
+    f.fan(0,0,34,{a},[6,8,6],{hand},308,70,484,2,spread=True)
+"""
+        task = build.proposals(real_studio, [], layout, code)[0]
+        parts = task.parts
+        anchors = {i for i, p in enumerate(parts) if p.name == "87087.dat"}
+        assert len(anchors) == 8
+        joints = contacts(parts, real_studio.profiles)
+        blades = [parts[i] for i, joint in enumerate(joints) if len(anchors.intersection(joint)) == 2]
+        assert sorted(abs(b.rotation[1, 0]) for b in blades if abs(b.rotation[1, 1]) < 0.001) == pytest.approx(
+            [0.0, 0.6, 0.8, 0.8]
+        )
+        wedge = "78444.dat" if hand == 1 else "78443.dat"
+        assert sum(p.name == wedge for p in parts) == 4
+        points = Counter()
+        for part in parts:
+            if abs(part.rotation[1, 1]) > 0.001:
+                continue
+            assert np.linalg.det(part.rotation) == pytest.approx(1)
+            center = part.xyz.copy()
+            if hand < 0:
+                axis = 2 if a % 180 else 0
+                center[axis] = 200 - center[axis]
+            points[part.name.replace(wedge, "tip"), tuple(center.round(5))] += 1
+        arrays.append(points)
+        src, guide = assembly.final(real_studio, [task])
+        assert replay.verify(real_studio.profiles, src, guide) == guide.count("0 STEP")
+    assert arrays[0] == arrays[1]
+
+
+def test_splayed_tips_are_eligible_once_without_overwriting_explicit_choices():
+    from pip_premium.candidate import sculpt
+    from pip_premium.candidate.solid import Solid
+
+    code = "def design(f):\n    f.fan(0,0,35,0,[6,8,6],1,70,19)"
+    options = dict(sculpt.profiles(code))
+    assert list(options) == ["fan elevation", "splayed tips"]
+    assert not list(sculpt.finish_variants(code, "Finish the wheels"))
+    assert not list(sculpt.finish_variants(options["splayed tips"], "Splay the wingtips"))
+    assert "splayed tips" in dict(sculpt.finish_variants(options["fan elevation"], "Separate the fins"))
+    for choice in ("True", "False"):
+        fixed = code[:-1] + f",spread={choice})"
+        assert not list(sculpt.profiles(fixed))
+        assert not list(sculpt.finish_variants(fixed, "Improve the feathers"))
+    with pytest.raises(ValueError, match="at least three"):
+        Solid(None).fan(0, 0, 12, 0, [8, 6], 1, 15, 19, spread=True)

@@ -49,6 +49,7 @@ class Solid:
         self.slim_rods = False
         self.lined_arch = False
         self.graduated_links = False
+        self.splayed = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
@@ -551,7 +552,7 @@ class Solid:
             taper = color
         self.features.append(("links", (x, z, h, a, angles, color, accent, pin, taper)))
 
-    def fan(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=1):
+    def fan(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=1, spread=False):
         """Build an ascending stepped spar with a row of rigid, swept panels.
 
         The columns carrying the lower studs also carry the next panel's
@@ -562,29 +563,35 @@ class Solid:
         if not 2 <= len(lengths) <= 10 or any(size not in (6, 8, 10, 12) for size in lengths):
             raise ValueError("Use 2-10 panels, each of length 6, 8, 10 or 12.")
         sideways = a % 180 != 0
-        if self.profile == "fan elevation":
+        if type(spread) is not bool or (spread and len(lengths) < 3):
+            raise ValueError("A spread fan needs at least three lengths.")
+        if self.profile == "splayed tips" or self.splayed:
+            spread = len(lengths) >= 3
+        if spread:
+            rise = 3
+        elif self.profile == "fan elevation":
             rise = 2 if rise < 2 else 1
         span = 3 * len(lengths)
+        last = span - 3 if spread else span
         for i in range(span + 1):
-            bay = min(i // 3, len(lengths) - 1)
+            bay = min(i // 3, last // 3 - 1)
             level = h + rise * bay
             offset = i if hand == 1 else span - i
             u, v = (x, z + offset) if sideways else (x + offset, z)
-            self.box(u, v, level, 3 if sideways else 1, 1 if sideways else 3, 17, base)
+            # Leave the bottom of the end bay open up to the lowest support.
+            cut = 6 if i > last else 0
+            self.box(u, v, level + cut, 3 if sideways else 1, 1 if sideways else 3, 17 - cut, base)
             self.part("50950", u, v, level + 17, accent if i % 3 == 0 else color, a)
-            if i % 3 == 0 and i < span:
-                self.sweep(
-                    u + 2 * (a == 270),
-                    v + 2 * (a == 180),
-                    level + 13,
-                    a,
-                    hand * 3,
-                    lengths[bay],
-                    color,
-                    accent,
-                    base,
-                    hand,
-                )
+            u += 2 * (a == 270)
+            v += 2 * (a == 180)
+            if i % 3 == 0 and i < last:
+                args = (u, v, level + 13, a, hand * 3, lengths[bay], color, accent, base, hand)
+                self.features.append(("sweep", (*args, "primary" if spread else None)))
+            elif spread and i in (last, last + 2):
+                # The terminal pair fits in the same span and twelve-stud overhang.
+                height, angle = (14, "level") if i == last else (11, "shallow")
+                args = (u, v, level + height, a, hand, min(8, lengths[-1]), color, accent, base, hand)
+                self.features.append(("sweep", (*args, angle)))
 
     def fringe(self, x, z, h, a, lengths, hand, color, accent, base=0, rise=0):
         """Bond a contoured spar under individual curved caps and tapered side panels."""
@@ -996,10 +1003,21 @@ class Solid:
         _, (cx, cy, cz), _, _ = self.place(3700, x, z, h, base, a)
         return cx, cy + 10, cz, dx, dz
 
-    def _sweep(self, x, z, h, a, run, length, color, accent, base, hand):
+    def _sweep(self, x, z, h, a, run, length, color, accent, base, hand, tip=None):
         # 3-4-5 or 8-6-10 right triangle. Heights are 8 LDU per plate,
         # horizontal offsets and the socket pitch are 20 LDU per stud.
         pitch, drop = (5, 10) if abs(run) == 3 else (10, 15)
+        start_side = end_side = -10
+        if tip is not None:
+            # A two-wide plate can seat its (2,1) socket vector on studs
+            # spaced (1,2). This yields a 3:4 incline without reflection.
+            # Reverse the active edge when the signed wall tangent reverses.
+            side = 10 * hand * (1 if a in (0, 270) else -1)
+            start_side = end_side = -side
+            if tip == "shallow":
+                pitch, drop, start_side = 2, 5, side
+            elif tip == "level":
+                pitch, drop = 1, 0
         dx, dz = (0, run) if a % 180 else (run, 0)
         first, stud = self._anchor(x, z, h, a, base)
         second, other = self._anchor(x + dx, z + dz, h - drop, a, base)
@@ -1008,7 +1026,8 @@ class Solid:
         sockets = self.joints[name]["socket"]
         left = 10 - 10 * length
         start, end = [
-            next(i for i, v in enumerate(sockets) if v[:3] == [u, 8, -10]) for u in (left, left + 20 * pitch)
+            next(i for i, v in enumerate(sockets) if v[:3] == [u, 8, edge])
+            for u, edge in ((left, start_side), (left + 20 * pitch, end_side))
         ]
         brace = (second, (name, (0, 0, 0), I, name), other, end)
         plate = self.m.snap(pid, color, first, stud=stud, socket=start, brace=brace)

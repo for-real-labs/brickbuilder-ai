@@ -521,7 +521,9 @@ def context(ref, refs, layout, *, scales=None):
                 "3*len(lengths)+1, depth 3 (swap for a=90/270 along Z), x,z always MIN corner. "
                 "Root bottom h, top h+20, rising 0/1/2 plates per bay outward. Seat the inner "
                 "FOUR columns of the root underneath. Leave 3 studs free in front of the spar, "
-                "2*max(lengths)+2 plates free below h and 12 studs past tip. Colors as sweep."
+                "2*max(lengths)+2 plates free below h and 12 studs past tip. Colors as sweep. "
+                "For splayed ends use spread=True with 3+ lengths. The last bay carries two "
+                "diverging panels up to 8 long. Replaces rise with 3, top h+20+3*(len(lengths)-2)."
             )
     if all(available.get(pid) for pid in ("3070b", "87087")):
         lines.append(
@@ -1200,6 +1202,14 @@ def _close_channels(code):
 
 def finish_variants(code, issue):
     """Only propose measured finishes for the specific area under review."""
+    if (
+        "f.fan(" in code
+        and "splayed tips" not in code
+        and not re.search(r"\bspread\s*=", code)
+        and re.search(r"\b(?:wings?|wingtips?|feathers?|quills?|splay|primaries|fins?|fans?)\b", issue.lower())
+        and (tips := _variant(code, "splayed", True))
+    ):
+        yield "splayed tips", tips
     if re.search(r"\b(?:gaps?|holes?|openings?|slots?|channels?)\b", issue.lower()) and (
         lining := _line_arch(code)
     ):
@@ -1382,6 +1392,7 @@ def profiles(code, *, open_glazing=False):
         ("spokes", "rounded spokes"),
         ("visor", "raked glazing"),
         ("fan", "fan elevation"),
+        ("fan", "splayed tips"),
         ("drivers", "second linkage"),
         ("axle", "alternate arches"),
         ("drum", "flanged cylinders"),
@@ -1394,6 +1405,8 @@ def profiles(code, *, open_glazing=False):
     offered = set()
     for helper, name in changes:
         if name in offered or helper not in tools:
+            continue
+        if helper == "fan" and ("f.splayed" in code or re.search(r"\bspread\s*=", code)):
             continue
         if helper == "spokes" and "f.slim_spokes" in code:
             continue
