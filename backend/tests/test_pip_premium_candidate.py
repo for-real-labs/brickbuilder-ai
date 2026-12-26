@@ -6317,3 +6317,79 @@ def test_sample_showing_foliage_and_a_claw_requires_material_and_relevance(real_
     lines = []
     assert not sculpt._natural_parts("radio", refs.stock, lines)
     assert not lines
+
+
+@pytest.mark.parametrize(
+    "pid,colors,points",
+    [
+        ("32803", [25, 25], [(0, 0.5), (1, 1.6), (2, 2)]),
+        ("24201", [14, 25], [(0, 0.5), (1, 1.6), (2, 2)]),
+        ("13547", [25, 25], [(0, 0.5), (1, 2), (3, 3), (4, 2)]),
+        ("42023", [25, 25], [(0, 0.5), (2, 2.25), (4, 3), (6, 3)]),
+        ("11203", [25, 25], [(0, 1), (2, 1)]),
+        ("35459", [14, 25], [(0, 1), (3, 1)]),
+    ],
+)
+@pytest.mark.parametrize("axis", ["x", "z"])
+def test_inverted_skin_mates_every_measured_stud_and_replays(real_studio, pid, colors, points, axis):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    n = points[-1][0]
+    if axis == "x":
+        points = [(n - i, drop) for i, drop in reversed(points)]
+    dx, dz = (1, 0) if axis == "x" else (0, 1)
+    w, d = (6, 2) if dx else (2, 6)
+    code = f"""def design(f):
+    f.box(0,0,0,{w + n * dx},{d + n * dz},2,72)
+    f.box({n * dx},{n * dz},2,{w},{d},10,70)
+    f.box(0,0,12,{w + (n - 1) * dx},{d + (n - 1) * dz},2,0)
+    f.skin(0,0,12,{colors},{points},axis='{axis}',under=True)
+"""
+    groups = sections(systems.run_guest(real_studio, build.SOURCE + sculpt.wrap(code, 3)))
+    task = assembly.check_task(real_studio, [], groups, "underside")
+    stations = {}
+    graph = contacts(task.parts, real_studio.profiles, stations)
+    indices = [i for i, part in enumerate(task.parts) if part.name == pid + ".dat"]
+    assert {task.parts[i].color for i in indices} == set(colors)
+    for i in indices:
+        p = task.parts[i]
+        expected = {
+            tuple(p.xyz + p.rotation @ port.point)
+            for port in real_studio.profiles.get(p.name).ports
+            if port.kind == "stud"
+        }
+        actual = set().union(*(stations[tuple(sorted((i, j)))] for j in graph[i]))
+        assert expected and expected == actual
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_underside_excludes_upright_parts_and_honors_repeated_lots():
+    from pip_premium.candidate.skin import fit_skin
+
+    points = [(0, 0.5), (4, 3), (8, 3), (12, 0.5)]
+    stock = {"42023": [25], "61678": [25], "3069b": [25]}
+    choices = fit_skin([25, 25], points, stock, {("42023", 25): 4}, under=True)
+    assert [(j, reverse) for j, _, reverse, _ in choices] == [(0, False), (6, True)]
+    with pytest.raises(ValueError, match="No stocked skin"):
+        fit_skin([25, 25], points, stock, {("42023", 25): 3}, under=True)
+    with pytest.raises(ValueError, match="No stocked skin"):
+        fit_skin([25, 25], points, {"61678": [25], "3069b": [25]}, under=True)
+
+
+def test_underside_example_needs_clearance_and_deck(real_studio):
+    from pip_premium.candidate import samples, sculpt
+    from pip_premium.candidate.studies import Studies
+
+    layout, _ = _wall_assembly("unused")
+    refs = Studies(real_studio, [{"feature": "curved underside for a keel", "parts": ""}])
+    ref = plan.Reference([text("cantilever")], "overhang")
+    content, examples = sculpt.context(ref, refs, layout)
+    assert "under=True" in content[-1]["text"] and "under=True" in examples[-2]["text"]
+    code = next(sample.program for sample in samples.SAMPLES if "under=True" in sample.call)
+    for level, message in ((8, "Paint the deck"), (6, "plates free")):
+        with pytest.raises(ValueError, match=message):
+            build.proposals(real_studio, [], layout, code + f"\n    f.box(0,2,{level},1,1,1,None)\n")
+    with pytest.raises(ValueError, match="under=True"):
+        build.proposals(real_studio, [], layout, code.replace("under=True", "under=2"))

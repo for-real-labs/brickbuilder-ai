@@ -131,8 +131,8 @@ class Solid:
             self.box(x + dx, z, h + dy, width, depth, thickness, color)
             z += depth
 
-    def skin(self, x, z, h, colors, points, axis="z", base=None):
-        self.features.append(("skin", (x, z, h, colors, points, axis, base)))
+    def skin(self, x, z, h, colors, points, axis="z", base=None, under=False):
+        self.features.append(("skin", (x, z, h, colors, points, axis, base, under)))
 
     def relief(self, x, z, h, a, colors, points, base, axis="x"):
         self.features.append(("relief", (x, z, h, a, colors, points, base, axis)))

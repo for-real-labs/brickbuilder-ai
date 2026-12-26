@@ -250,6 +250,16 @@ def context(ref, refs, layout, *, scales=None):
             "them with one full-width row and a common clear lane. Keep the middle clear. "
             f"Common colors {sorted(surface_colors)[:36]}."
         )
+        underside = sorted(
+            set(available.get("42023", ())) & set(available.get("24201", ())) & surface_colors
+        )
+        if underside:
+            lines[-1] += (
+                " On a projecting plate set under=True to fit an independent LOWER contour. "
+                "h is the deck bottom. Give positive drops below h, leave air to the largest drop. "
+                "Use 6 studs from 0.5 to 3 plates or 12 for a complete arch. "
+                f"Colors {underside[:24]}."
+            )
     if available.get("85080") and available.get("79491"):
         lines.append(
             "f.round_walls=True fits smooth upright quarter curves to stair-stepped outlines at least "

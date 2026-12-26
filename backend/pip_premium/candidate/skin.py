@@ -11,6 +11,7 @@ from math import ceil
 if __package__:
     from .laminate import Courses, inventory
     from .panels import plaque
+    from .shapes import SHAPES
 
 
 # Upper silhouette sampled from the unrotated LDraw mesh every half stud
@@ -29,6 +30,19 @@ BOWS = (
     ((4, 8, 12, 15, 18, 20, 22, 23, 32, 32, 32, 32, 32), (("44126", 2, (0,) * 6), ("42022", 1, (0,) * 6))),
     ((4, 14, 24, 24, 24), (("28192", 1, (0, 2)),)),
     ((4, 10, 15.6), (("85984", 2, (0,)), ("54200", 1, (0,)))),
+)
+# Depth below a deck, measured on the exposed half-stud sections.
+# Offsets are the steps DOWN from the upper mating plane to each stud.
+# The last stud of 13547 sits above a recessed lower socket. The leading
+# two studs of 42023 are recessed, so only count the four rear seats.
+INVERTED = (
+    ((4, 8, 12, 15, 18, 20, 22, 23, 24, 24, 24, 24, 24), (("42023", 1, (0,) * 6),)),
+    ((4, 10.8, 15.8, 19.5, 22, 23.5, 24, 16, 16), (("13547", 1, (0, 0, 1, 1)),)),
+    ((4, 9.6, 13.2, 15.2, 15.9), (("32803", 2, (0, 1)), ("24201", 1, (0, 1)))),
+    ((3, 8.3, 13.5, 18.8, 24, 24, 24), (("3747b", 2, (0,) * 3),)),
+    ((4, 14, 24, 24, 24), (("3660", 2, (0, 0)), ("3665a", 1, (0, 0)))),
+    ((8,) * 5, (("11203", 2, (0, 0)),)),
+    ((8,) * 7, (("35459", 1, (0, 0, 0)),)),
 )
 TILE_RUNS = (
     (1, ("3069b", "3070b")),
@@ -90,12 +104,12 @@ def _cover_width(colors, variants, stock, limits):
     return row, used
 
 
-def _strips(colors, stock, limits, offset=0):
+def _strips(colors, stock, limits, offset=0, *, under=False):
     flat = (
         ((8,) * (2 * n + 1), [(pid, 2 - i, (0,) * n) for i, pid in enumerate(ids) if pid])
         for n, ids in TILE_RUNS
     )
-    for values, variants in (*BOWS, *flat):
+    for values, variants in INVERTED if under else (*BOWS, *flat):
         if choice := _cover_width(colors, variants, stock, limits):
             row, used = choice
             placed = [(pid, offset + i, w, c, shim) for pid, i, w, c, shim in row]
@@ -133,7 +147,7 @@ def _open_lanes(width, length, ceiling, clearance):
     return windows
 
 
-def fit_skin(colors, points, stock, limits=None, *, smooth=True, clearance=None):
+def fit_skin(colors, points, stock, limits=None, *, smooth=True, clearance=None, under=False):
     """Fit adjacent runs jointly. Retain the best path per end height and tangent."""
     if (
         not isinstance(colors, (tuple, list))
@@ -156,7 +170,7 @@ def fit_skin(colors, points, stock, limits=None, *, smooth=True, clearance=None)
             break
         left, right = lanes[start]
         if (left, right) not in strips:
-            strips[left, right] = list(_strips(colors[left:right], stock, limits, left))
+            strips[left, right] = list(_strips(colors[left:right], stock, limits, left, under=under))
         for values, reverse, row, used in strips[left, right]:
             stop = start + len(values) // 2
             if stop > length or any(lane != lanes[start] for lane in lanes[start + 1 : stop]):
@@ -218,13 +232,19 @@ def fit_skin(colors, points, stock, limits=None, *, smooth=True, clearance=None)
     return min(paths[-1].values(), key=lambda v: v[0])[1]
 
 
-def _layout(body, colors, points, across, clearance=None):
+def _layout(body, colors, points, across, clearance=None, *, under=False):
     """Return local supports and panel details in the same frame as grid.q."""
     with open("refs/stock.json") as stream:
         stock = json.load(stream)
     limits = inventory(body.m)
     path = fit_skin(
-        colors, points, stock, limits, smooth=body.profile != "closer contour", clearance=clearance
+        colors,
+        points,
+        stock,
+        limits,
+        smooth=body.profile != "closer contour",
+        clearance=clearance,
+        under=under,
     )
     supports, details = {}, []
 
@@ -238,7 +258,7 @@ def _layout(body, colors, points, across, clearance=None):
                     supports[corner(i, start + j)] = lift + shim
             yaw = 90 * across + 180 * reverse
             # The long axis on standard tiles is local X.
-            if pid in ("3069b", "63864", "2431", "6636", "4162", "87079") and len(shims) > 1:
+            if pid in ("3069b", "63864", "2431", "6636", "4162", "87079", "35459") and len(shims) > 1:
                 yaw += 90
             details.append((pid, *corner(offset, start), color, yaw, lift))
             if pid in ("42022", "44126"):
@@ -248,13 +268,36 @@ def _layout(body, colors, points, across, clearance=None):
     return supports, details, stock, limits
 
 
-def skin(body, x, z, h, colors, points, axis, base):
+def _underside(body, x, z, h, colors, points, across, base):
+    """Seat an inverted contour below a deck. Never fill an explicit opening."""
+    supports, details, _, _ = _layout(body, colors, points, across, under=True)
+    depth = ceil(max(v for _, v in points))
+    for (i, j), gap in supports.items():
+        u, v = x + i, z + j
+        if (u, v, h) not in body.cells:
+            raise ValueError(f"Paint the deck above the underside at {(u, v, h)}.")
+        if any((u, v, k) in body.cells or (u, v, k) in body.protected for k in range(h - depth, h)):
+            raise ValueError(f"Keep {depth} plates free under the deck at {(u, v, h)}.")
+        if gap:
+            tone = colors[j if across else i] if base is None else base
+            body.box(u, v, h - gap, 1, 1, gap, tone)
+            body.covered.add((u, v, h - 1))
+        body.flat.add((u, v))
+    for pid, i, j, color, yaw, drop in details:
+        body.place(pid, x + i, z + j, h - drop - SHAPES[pid][2], color, yaw)
+
+
+def skin(body, x, z, h, colors, points, axis, base, under=False):
     """Seat a strip on each painted column, including the recessed sockets."""
     if axis not in ("x", "z") or any(type(v) is not int for v in (x, z, h)):
         raise ValueError("Use an integer skin origin and axis x or z.")
     if base is not None and type(base) is not int:
         raise ValueError("Use a color number for the skin backing.")
     across = axis == "x"
+    if type(under) is not bool:
+        raise ValueError("Use under=True to fit below a deck.")
+    if under:
+        return _underside(body, x, z, h, colors, points, across, base)
     # Only features already assigned a physical seat contribute to the
     # lower envelope. Arbitrary cuts in a painted block are not obstacles.
     clearance = {}

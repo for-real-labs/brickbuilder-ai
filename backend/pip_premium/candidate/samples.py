@@ -337,6 +337,13 @@ SAMPLES = (
         50,
     ),
     Sample(
+        "underside overhang mandible bill beak keel pontoon airfoil overhangs",
+        "f.skin(0,0,8,[25,25],[(0,.5),(4,3),(8,3),(12,.5)],under=True)\n"
+        "    f.skin(0,0,10,[25,25],[(0,.5),(4,3),(8,3),(12,.5)])",
+        "f.box(0,0,0,2,18,2,72)\n    f.box(0,12,2,2,6,6,70)\n    f.box(0,0,8,2,17,2,0)",
+        70,
+    ),
+    Sample(
         "panel relief armor door flank cladding side fairing",
         "f.relief(0,0,1,0,[1,15],[(0,0.5),(3,3),(6,0.5)],1)",
         "f.box(0,0,0,6,2,7,1)",

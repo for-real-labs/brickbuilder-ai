@@ -15,6 +15,27 @@ Use `--arm baseline` for the merged one-by-one planner and builders. Use `--arm 
 
 A successful local run writes the approved source, ordered guide, inventory and preview. Use `result.json` for the outcome. A draft, including a fully replayed draft awaiting visual approval, is ineligible for delivery. Never execute the generated task scripts on the host. The checked MPD captures any host adjustments that were absent from a script.
 
+### Paired curves
+
+An overhang can carry two independently fitted contours on the same beam.
+
+```python
+def design(f):
+    f.box(0,0,0,2,18,2,72)
+    f.box(0,12,2,2,6,6,70)
+    f.box(0,0,8,2,17,2,0)
+    f.skin(0,0,8,[25,25],[(0,.5),(4,3),(8,3),(12,.5)],under=True)
+    f.skin(0,0,10,[25,25],[(0,.5),(4,3),(8,3),(12,.5)])
+```
+
+For the lower surface, start at the bottom of the beam. Each target is a
+positive drop in plates. Keep the entire depth clear of existing parts and
+reserved cuts. The fitter uses upright, molded inverted parts, matching
+their upper studs to the underside of the beam. A stepped stud gets a
+spacer in its stripe color unless the design supplies a backing color.
+Only a physical check of the finished model can verify connections, clearance
+and installation order.
+
 ### One-stud extensions
 
 If the first whole-model packing leaves separate groups after ordinary
