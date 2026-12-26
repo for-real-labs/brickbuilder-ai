@@ -657,6 +657,8 @@ class Solid:
                 self._part(*params)
         if self.bevel:
             rounded_edges(self)
+            if self.phase in (3, 5):
+                lower_edges(self)
         laminate(self.m, self.cells, self.covered, smooth, self.phase, self.protected, seams)
 
 
@@ -723,3 +725,62 @@ def rounded_edges(body):
         used.update(cols)
         if len(used) > 1200:
             break
+
+
+def lower_edges(body):
+    """Fair an exposed rising underside with stocked inverted slopes.
+
+    Require a full supporting course above the piece. Leave the ground,
+    requested openings, cladding mounts and all explicit solids alone.
+    """
+    if not body.cells:
+        return
+    with open("refs/stock.json") as stream:
+        stock = json.load(stream)
+    cells = body.cells
+    ground = min(h for x, z, h in cells)
+    bottoms = sorted(
+        (x, z, h) for x, z, h in cells if h > ground and (x, z, h - 1) not in cells and (x, z, h + 3) in cells
+    )
+    # Start at a full-height inner seat. Each footprint rises toward
+    # open space. Inspect the local air gap, including above a plinth.
+    for pid, width, depth in (("3747b", 2, 3), ("3660", 2, 2), ("3665a", 1, 2)):
+        palette = set(stock.get(pid, ()))
+        if not palette:
+            continue
+        for x, z, h in bottoms:
+            color = cells.get((x, z, h))
+            if color not in palette:
+                continue
+            for yaw, dx, dz in ((0, 0, 1), (180, 0, -1), (90, 1, 0), (270, -1, 0)):
+                cols = [
+                    (x - k * dx + j * abs(dz), z - k * dz + j * abs(dx))
+                    for k in range(depth)
+                    for j in range(width)
+                ]
+                if any(
+                    (i, j) in body.flat
+                    or (i, j, h - 1) in cells
+                    or (i, j, h + 3) not in cells
+                    or cells.get((i, j, h + 2)) != color
+                    for i, j in cols
+                ):
+                    continue
+                rise = [next(k for k in range(3) if (i, j, h + k) in cells) for i, j in cols]
+                if any(rise[:width]) or min(rise[-width:]) == 0:
+                    continue
+                if any(a > b for a, b in zip(rise, rise[width:])):
+                    continue
+                if any((i - dx, j - dz, h + k) in cells for i, j in cols[-width:] for k in range(3)):
+                    continue
+                if any(
+                    (i, j, h + k) in body.protected
+                    or (i, j, h + k) in body.covered
+                    or (k >= step and cells.get((i, j, h + k)) != color)
+                    for (i, j), step in zip(cols, rise)
+                    for k in range(3)
+                ):
+                    continue
+                left, front = map(min, zip(*cols))
+                body._part(pid, left, front, h, color, yaw)
+                break

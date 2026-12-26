@@ -1988,3 +1988,61 @@ def test_trial_evidence_detects_order_only_edits_and_changed_inventory(tmp_path)
     record.write_text(json.dumps(result))
     with pytest.raises(ValueError, match="step count"):
         evaluation.load_job(tmp_path)
+
+
+@pytest.mark.parametrize("obstruction", ["cut", "covered", "flat", "tone", "floor", "stock", "none"])
+def test_inverted_slope_respects_gaps_stock_and_existing_supports(monkeypatch, obstruction):
+    from io import StringIO
+
+    from pip_premium.candidate import shapes, solid
+
+    monkeypatch.setattr(solid, "S", solid.S | shapes.SHAPES)
+    palette = '{"3665a":[1]}' if obstruction != "stock" else '{"3665a":[4]}'
+    monkeypatch.setattr(solid, "open", lambda path: StringIO(palette), raising=False)
+    body = solid.Solid(None)
+    body.box(0, 1, 3, 1, 1, 4, 1)
+    body.box(0, 0, 5, 1, 1, 2, 1)
+    if obstruction != "floor":
+        body.box(0, 3, 0, 1, 1, 1, 1)
+    if obstruction == "cut":
+        body.box(0, 0, 3, 1, 1, 1, None)
+    elif obstruction == "covered":
+        body.covered.add((0, 1, 5))
+    elif obstruction == "flat":
+        body.flat.add((0, 1))
+    elif obstruction == "tone":
+        body.box(0, 1, 4, 1, 1, 1, 4)
+    before = body.cells.copy()
+    installed = []
+    body.place = lambda *args: installed.append(args)
+    solid.lower_edges(body)
+    if obstruction == "none":
+        assert installed == [("3665a", 0, 0, 3, 1, 0)]
+        assert body.cells[(0, 1, 6)] == 1
+    else:
+        assert not installed and before == body.cells
+
+
+def test_curved_underside_installs_without_a_support_in_the_gap(real_studio):
+    from pip_premium.candidate import replay
+
+    code = """def design(f):
+    B=f.box
+    B(0,0,0,8,8,2,0)
+    B(0,5,2,8,3,12,72)
+    B(0,0,10,8,8,5,1)
+    B(0,3,7,2,2,3,1)
+    B(0,2,8,2,1,2,1)
+    B(0,1,9,2,1,1,1)
+    B(5,0,7,1,2,3,1)
+    B(5,2,8,1,1,2,1)
+"""
+    layout = plan.Plan(
+        rules="fixture",
+        modules=[plan.Task(name="contour", brief="underside", checks=["gap"], box=(0, 0, 8, 8, 0, 15))],
+    )
+    task = build.proposals(real_studio, [], layout, code)[0]
+    ids = {p.name for p in task.parts}
+    assert {"3747b.dat", "3665a.dat"} <= ids
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
