@@ -5,6 +5,7 @@ import json
 if __package__:
     from ..grid import S, grid, wheel
     from ..kit import I, apply, mul, rx, ry, rz
+    from .corners import shape_surfaces
     from .forms import loft
     from .laminate import laminate
     from .linkage import jointed
@@ -21,12 +22,14 @@ class Solid:
         self.m = model
         self.phase = phase
         self.profile = None
+        self.flush_glazing = False
         self.cells = {}
         self.covered = set()
         self.protected = set()
         self.features = []
         self.plaques = {}
         self.bevel = False
+        self.rounded = False
         self.flat = set()
         self.place = None
         self.joints = None
@@ -166,7 +169,7 @@ class Solid:
 
     def visor(self, x, z, h, width, color, glass=40, trim=None, panorama=False):
         """Swept glass with the lip, crown and rear slopes on distinct seats."""
-        if self.profile == "raked glazing":
+        if self.profile == "raked glazing" or self.flush_glazing:
             return self.roof(x, z, h, width, color, glass, color if trim is None else trim)
         if width not in (4, 6):
             raise ValueError("Curved glazing must be four or six studs wide.")
@@ -177,29 +180,51 @@ class Solid:
             self.part(87079, x + width // 2 - 2, z + 5, h + 4, color if trim is None else trim)
             return
         self.box(x, z + 6, h, width, 3, 4, color)
-        self.box(x, z + 6, h + 4, width, 2, 1, color)
         self.box(x, z + 9, h, width, 3, 1, color)
         for i in range(width):
             edge = trim if trim is not None and i in (0, width - 1) else color
-            self.part(93273, x + i, z + 5, h + 4, edge)
+            self.features.append(("crown", (x + i, z + 5, h + 4, edge, color)))
             self.part(50950, x + i, z + 9, h + 1, color, 180)
 
-    def roof(self, x, z, h, width, color, glass=40, edge=0):
+    def _crown(self, x, z, h, edge, color):
+        # The ends of 93273 are at the seat. Its two middle sockets are
+        # one plate higher. Restore the shoulder after clearing the arch.
+        self._vacate(x, z, h, 1, 4, 2)
+        self.box(x, z + 1, h, 1, 2, 1, color)
+        self.covered.update(((x, z + 1, h), (x, z + 2, h)))
+        self.place(93273, x, z, h, edge)
+
+    def roof(self, x, z, h, width, color, glass=40, edge=0, flush=False):
         """Continuous glazed enclosure with an open front interior and a supported rear taper."""
         if width not in (4, 6):
             raise ValueError("Use width 4 or 6 for the swept roof.")
-        self.part(65633 if width == 6 else 18973, x, z, h, glass)
-        for i in (x, x + width - 1):
-            self.box(i, z + 6, h, 1, 2, 3, glass)
+        flush = flush or self.flush_glazing
+        if flush:
+            # The taller lip is level with the top of a tile. 65632 has
+            # two pairs of raised outer studs, 18972 has one pair.
+            offset = width // 2 + 1
+            self.part(65632 if width == 6 else 18972, x, z, h, glass)
+            pier = offset + 2
+            if width == 4:
+                self.part(87079, x, z + offset, h + 4, color)
+            for row in range(pier if width == 4 else offset, 8):
+                self.part(2431 if width == 4 else 6636, x, z + row, h + 4, color)
+        else:
+            pier = 6
+            self.part(65633 if width == 6 else 18973, x, z, h, glass)
             if width == 6:
-                self.part("3070b", i, z + 6, h + 4, color)
-        self.box(x, z + 6, h + 3, width, 2, 1, color)
-        self.part(87079, x + width // 2 - 2, z + 5, h + 4, color)
-        self.part(2431 if width == 4 else 6636, x, z + 7, h + 4, color)
-        self.box(x, z + 8, h, width, 4, 1, edge)
+                for i in (x, x + width - 1):
+                    self.part("3070b", i, z + 6, h + 4, color)
+            self.part(87079, x + width // 2 - 2, z + 5, h + 4, color)
+            self.part(2431 if width == 4 else 6636, x, z + 7, h + 4, color)
+        for i in (x, x + width - 1):
+            self.box(i, z + pier, h, 1, 8 - pier, 3, glass)
+        self.box(x, z + pier, h + 3, width, 8 - pier, 1, color)
+        rise = 2 if flush else 1
+        self.box(x, z + 8, h, width, 4, rise, edge)
         for i in range(width):
             self.features.append(
-                ("rake", (x + i, z + 8, h + 1, color if i in (0, width - 1) else glass, edge))
+                ("rake", (x + i, z + 8, h + rise, color if i in (0, width - 1) else glass, edge))
             )
 
     def _rake(self, x, z, h, color, edge):
@@ -739,7 +764,7 @@ class Solid:
         w, d, r, *_ = S[str(pid)]
         if a % 180:
             w, d = d, w
-        rise = {"11477": 2, "15068": 2, "93273": 2, "54200": 2, "85984": 2, "98138": 1}
+        rise = {"5852": 2, "11477": 2, "15068": 2, "93273": 2, "54200": 2, "85984": 2, "98138": 1}
         height = rise.get(str(pid), max(1, round(r)))
         # Raised rear sockets on molded slopes leave a one-plate step.
         # Match an exposed painted course immediately underneath when the
@@ -851,6 +876,8 @@ class Solid:
         for kind, params in self.features:
             if kind == "axle":
                 self._axle(*params)
+            elif kind == "crown":
+                self._crown(*params)
             elif kind == "rake":
                 self._rake(*params)
             elif kind == "drivers":
@@ -890,6 +917,8 @@ class Solid:
             else:
                 self._part(*params)
         if self.bevel:
+            if self.rounded:
+                shape_surfaces(self)
             rounded_edges(self)
             if self.phase in (3, 5):
                 lower_edges(self)

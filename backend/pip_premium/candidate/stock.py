@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import Counter
 from math import ceil
 
 import numpy as np
@@ -97,3 +98,21 @@ def requested_shapes(studio, code):
         for name in studio.fittings
         if name[:-4] in inventory and name[:-4] in requested and (dims := footprint(studio, name))
     }
+
+
+def capacity(studio, parts, maximum):
+    """Preserve the size gate and reveal material errors hidden by that first failure."""
+    colors = json.loads(studio.ws.read("refs/stock.json"))
+    lots = Counter((p.name.removesuffix(".dat"), p.color) for p in parts)
+    short = [(pid, c, n) for (pid, c), n in lots.most_common() if c not in colors.get(pid, ())]
+    report = (
+        f"Packed {len(parts)} pieces before extra braces. Maximum {maximum}. "
+        f"Remove at least {max(0, len(parts) - maximum)}. Frequent lots (part,color): {lots.most_common(4)}. "
+        "Use smaller spans, fewer thin color layers and broad bonded courses. Keep the focal features."
+    )
+    if short:
+        report += (
+            " Also unavailable (ID/color x count), choose only permitted finishes or rebuild the mount: "
+        )
+        report += ", ".join(f"{pid}/{color} x{n}" for pid, color, n in short[:4])
+    return report

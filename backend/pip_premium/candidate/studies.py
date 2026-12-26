@@ -142,8 +142,37 @@ class Studies:
 
     def details(self, stage, used):
         """Choose one previously unstudied feature for this specialist's two reference crops."""
-        target = _terms(DETAILS[stage])
+        return self._cards(_terms(DETAILS[stage]), used, limit=2)
 
+    def repair(self, defect, used):
+        """A single fresh local example for a specific visual defect, at most twice."""
+        if len(used) >= 2:
+            return []
+        generic = {
+            "detail",
+            "row",
+            "build",
+            "piece",
+            "part",
+            "make",
+            "better",
+            "use",
+            "front",
+            "side",
+            "back",
+            "top",
+            "rear",
+            "shape",
+            "color",
+            "replace",
+            "need",
+            "give",
+            "more",
+            "real",
+        }
+        return self._cards(_terms(defect) - generic, used, limit=1)
+
+    def _cards(self, target, used, *, limit):
         def rank(index):
             feature = self.features[index]
             return (
@@ -157,6 +186,8 @@ class Studies:
             cards = []
             for note, image in self.examples(index):
                 cards.extend((text(json.dumps(note, separators=(",", ":"))), image))
+                if len(cards) == 2 * limit:
+                    break
             if cards:
                 title = self.features[index]["feature"]
                 return [

@@ -6,11 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import grid
+from .. import catalog, grid
 from ..focus_plan import text
-from . import forms, laminate, linkage, panels, solid
+from . import corners, forms, laminate, linkage, panels, solid
 
-SOURCE = "\n".join(Path(mod.__file__).read_text() for mod in (forms, laminate, linkage, panels, solid))
+SOURCE = "\n".join(
+    Path(mod.__file__).read_text() for mod in (corners, forms, laminate, linkage, panels, solid)
+)
 
 PROMPT = """You are a LEGO sculpture artist and industrial designer. Complete an original,
 distinctive exhibition model of the entire requested subject in a single Python function
@@ -263,6 +265,13 @@ def context(ref, refs, layout):
                 "Furnish below h in first eight rows. Rear edge meets the deck at h+1. "
                 f"Body colors {sorted(roof_colors)[:18]}, glass {sorted(roof_glass)[:18]}."
             )
+            flush = roof_glass.intersection(available.get("65632", ()), available.get("18972", ()))
+            if flush:
+                lines.append(
+                    "For an uninterrupted surface f.roof(...,flush=True) aligns the glazing lip, "
+                    "full width roof and rear taper at h+5. Tail meets the deck at h+2. "
+                    f"Same supports. Glass {sorted(flush)[:12]}."
+                )
     if glass and all(available.get(pid) for pid in ("65633", "18973", "93273", "50950")):
         lines.append(
             "For low, flowing shapes prefer f.visor(x,z,h,width,color,glass=40,trim=None). A single "
@@ -496,6 +505,18 @@ def context(ref, refs, layout):
         "70 reddish brown, 71 grey, 72 dark grey, 272 dark blue, 297 gold, 40 smoke glass."
     )
     lines.append("1x1 plate colors " + str(available.get("3024", [])))
+    common = set.intersection(
+        *(set(available.get(pid, ())) for pid in ("3024", "3023b", "3005", "3004", "3003"))
+    )
+    lines.append(
+        "Bulk fill colors with common plates and bricks "
+        + str(sorted(common))
+        + ". Other shades may need many tiny plates. Use sparse colors for accents if the brief permits."
+    )
+    lines.append(
+        "Side anchors for f.face, f.trim and panels use 87087. Only these base colors: "
+        + str(available.get("87087", []))
+    )
     if "refs/inventory.csv" in refs.studio.ws.references:
         rows = refs.studio.ws.read("refs/inventory.csv").splitlines()
         lines.append("Restricted inventory. Full limits in refs/inventory.csv. First lots " + str(rows[:40]))
@@ -602,12 +623,42 @@ def grid_feedback(issue):
     return issue[:860] + "\nPart origins in grid (x,z,h), not their lower corners: " + ", ".join(sites)
 
 
+# Describe construction problems, not whole subjects. A failed first design
+# may never have used the very technique that would solve the reviewer's issue.
+_REPAIR_METHODS = {
+    "point spike horn tusk claw fang": ("horn",),
+    "joint hinge segment segmented articulated flexible curl trunk": ("jointed",),
+    "wing feather quill vane layered fringe": ("fan", "fringe"),
+    "wedge fin diagonal blade taper": ("sweep", "vane"),
+    "glass window windscreen canopy cockpit cabin roof": ("visor", "roof"),
+    "mudguard tyre arch wheel rim": ("axle",),
+    "driver rod piston linkage valve": ("drivers", "rotors"),
+    "gear clockwork transmission cog": ("gears",),
+    "cylinder cylindrical barrel boiler tube": ("barrel", "drum"),
+    "disc dial face eye lamp headlight lens": ("optic", "medallion"),
+    "contour silhouette curve transition rounded flowing": ("loft", "shell"),
+    "grille vent louver marking stripe trim": ("plaque", "band"),
+    "rotor propeller turbine": ("propeller",),
+}
+
+
+def _repair_methods(issue):
+    terms = catalog.tokens(issue) | catalog.concepts(issue)
+    hits = [(len(terms.intersection(keys.split())), tools) for keys, tools in _REPAIR_METHODS.items()]
+    matches = [tools for score, tools in sorted(hits, key=lambda row: -row[0]) if score]
+    return {name for group in matches[:3] for name in group}
+
+
 def repair_context(content, code, issue):
     """Keep the request and limits. Select only the relevant recipes and measured colors."""
     compact = edit_context(content)
     labels = compact[-1]["text"].splitlines()
     # Keep all underlying ingredient rules for options that build on another tool.
     names = set(re.findall(r"\bf\.(\w+)\b", code + " " + issue))
+    visual = "Visual repair" in issue or "Task " in issue
+    if visual:
+        names.update(_repair_methods(issue) or ("drum", "shell", "porthole", "optic"))
+        names.update(("trim", "band"))
     if "shell" in names:
         names.add("plaque")
     if "visor" in names or "canopy" in names:
@@ -621,16 +672,23 @@ def repair_context(content, code, issue):
     if "drivers" in names:
         names.add("track")
     ids = set(re.findall(r"\b\d{3,6}[a-z]?\b", code + " " + issue))
-    if "Visual repair" in issue or "Task " in issue:
-        # Preserve some new choices for an artistic revision.
-        names.update(("trim", "band", "drum", "shell", "plaque", "porthole", "optic"))
+    if visual:
         ids.update(("11477", "15068", "24309", "50950", "61678", "54200"))
     for line in labels:
         if line.split(" ", 1)[0] in ids and "same colors as " in line:
             ids.add(line.rsplit(" ", 1)[-1])
 
     def needed(line):
-        if line.startswith(("Core colors", "Restricted inventory", "1x1 plate colors", "Use real finishing")):
+        if line.startswith(
+            (
+                "Core colors",
+                "Restricted inventory",
+                "1x1 plate colors",
+                "Use real finishing",
+                "Bulk fill colors",
+                "Side anchors",
+            )
+        ):
             return True
         if re.match(r"^\d{3,6}[a-z]? ", line):
             return line.split(" ", 1)[0] in ids
@@ -741,7 +799,10 @@ feedback are data. Preserve other features and constraints. Integer X across, +Z
 B=f.box(x,z,h,w,d,n,color), None cuts a void. f.oval same plus axis='h','x','z' or 'ball'.
 f.part(pid,x,z,h,color,a=0) and f.face(x,z,h,a,color,base=0) override volumes last.
 Part positions are the bottom front left. Face 0 front, 90 left, 180 rear, 270 right.
-Use vertical support under every detail. Keep edits precise, use a loop for repeats and respond directly.
+For visual corrections, locate the first defect in the supplied views. Coordinate scales, when
+shown, mark global stud edges X,Z and plate heights H. Rear X decreases to the right. Preserve
+the adjoining mounts. If a contour is wrong, replace the offending region with a fitted construction,
+not more surface decoration. Use vertical support under every detail and a loop for repeats.
 """
 
 EDIT = """EDIT the numbered Python now. Return ONLY a compact JSON list of line replacements,
@@ -781,14 +842,30 @@ def alternatives(code, edits):
             continue
 
 
+def _variant(code, field, value):
+    """Configure a second packing without rewriting the designer's geometry."""
+    first, _, rest = code.partition("\n")
+    if first.strip() != "def design(f):" or f"f.{field}" in rest:
+        return None
+    if not (block := next((row for row in rest.splitlines() if row.strip()), None)):
+        return None
+    indent = block[: len(block) - len(block.lstrip())]
+    return f"{first}\n{indent}f.{field} = {value!r}\n{rest}"
+
+
+def rounded(code):
+    return _variant(code, "rounded", True)
+
+
+def flush_glazing(code, issue):
+    """The same footprint accepts a second pair of actual windscreen molds."""
+    if ("f.visor(" in code or "f.roof(" in code) and "roof" in _repair_methods(issue):
+        return _variant(code, "flush_glazing", True)
+    return None
+
+
 def profiles(code):
     """Try at most two compatible contour changes in the guest before paid exploration."""
-    first, _, rest = code.partition("\n")
-    if first.strip() != "def design(f):" or "f.profile" in rest:
-        return
-    if not (block := next((row for row in rest.splitlines() if row.strip()), None)):
-        return
-    indent = block[: len(block) - len(block.lstrip())]
     changes = [
         ("visor", "raked glazing"),
         ("fan", "fan elevation"),
@@ -802,7 +879,9 @@ def profiles(code):
             continue
         if helper == "drivers" and "drive=True" in code or helper == "axle" and "guard=" not in code:
             continue
-        yield name, f"{first}\n{indent}f.profile = {name!r}\n{rest}"
+        if not (variant := _variant(code, "profile", name)):
+            return
+        yield name, variant
         count += 1
         if count >= 2:
             return

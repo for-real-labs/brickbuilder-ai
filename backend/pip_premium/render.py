@@ -39,7 +39,8 @@ def rasterize(faces, paint, rgb, depth, owner, number):
                         rgb[y, x, j] = min(255, paint[i, j] * shade + gloss)
 
 
-def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False):
+def framing(lib, parts, yaw, pitch, width):
+    """Share the exact supersampled camera with the measured repair views."""
     if not parts:
         raise ValueError("No known parts to render")
     a, b = map(math.radians, (yaw, pitch))
@@ -54,6 +55,11 @@ def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=Fa
     center = (hi + lo) / 2
     factor = width * 1.9 / max((hi - lo)[:2])
     w, h = np.maximum(48, np.ceil((hi - lo)[:2] * factor + width * 0.1).astype(int))
+    return camera, center, factor, w, h
+
+
+def render(lib, parts, yaw=0, pitch=10, width=900, showcase=False, *, glazing=False):
+    camera, center, factor, w, h = framing(lib, parts, yaw, pitch, width)
     depth = np.full((h, w), -1e10, dtype=np.float32)
     owner = np.full((h, w), -1, dtype=np.int32)
     rgb = np.full((h, w, 3), [243, 244, 247], dtype=np.uint8)

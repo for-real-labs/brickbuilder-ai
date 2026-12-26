@@ -46,6 +46,16 @@ The frozen comparison used c50869860. Keep that revision when auditing or resumi
 
 In a separate development run under a 420-piece cap, the baseline retained 158 pieces without a final guide. An early candidate stopped with 244 pieces and 117 replayed steps. After the optical change an independent attempt used the new recessed faces. It passed internal visual review and all 160 steps with 296 pieces. Those three attempts cost $2.728656 combined in reported model usage. A successful attempt alone does not establish reliability or delivery cost.
 
+### Measured alternatives and repairs
+
+After the detail passes the sculpting workflow can compare the last checked design with a different surface treatment in the same review. It tries at most two bonds. It fits 2×2 or 3×3 quarter-circle walls under curved caps, then fits stud-supported ramps along exposed steps. The 2×2 brick needs a turned 79491 starter plate above ordinary studs. The algorithm keeps painted stripes, cladding mounts, explicit cuts and seats. Each actual placement must still pass the stock, collision, support and guide checks. Failed and unchanged alternatives leave the checked model available.
+
+* The review history compares multisets of part IDs, colors and physical transforms. A new edit must differ from previously reviewed rows. A repair can retrieve a technique missing from the first draft, one matching reference crop per repair and at most two additional studies. The editor gets orthographic coordinate scales and two perspective views of the selected model. Quality review uses unmarked views.
+* A 93273 crest rests on two raised sockets between its ends. For a different profile, `f.roof(..., flush=True)` fits the lip of 18972 or 65632 to the roof tiles and rear slope at five plates above the base. If the reviewer flags the glazing, the host can offer this fit once alongside the edited design.
+* After an explicit count failure, a separate packing crosses the other axis and prioritizes spanning parts before tiles. It leaves the painted colors and volume in place. If the limit still fails, the repair includes the smallest measured count, common lots and incompatible colors. The same inventory and visual gates apply.
+
+In a local replay of 43 development programs, 25 alternatives passed with different geometry, ten were identical and eight failed physical validation. A masked automated comparison favored four of six variants over their original finishes, with one tie. It favored the saved reference in all six comparisons. These are development observations. They do not change the frozen qualification result or confirm physical construction.
+
 ### Accounting
 
 `charges.sqlite3` authorizes each model stream before it starts. Reservations and settled costs are in billionths of a dollar. The stored provider usage includes cache writes and reads, image input and billed reasoning in output. Truncations and failed calls stay in the ledger. An interrupted or uncertain call retains its reservation and blocks more calls. Job creation refuses to overwrite prior work. This is a single-host ledger requiring persistent storage. It does not restore an interrupted model conversation.

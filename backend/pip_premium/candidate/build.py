@@ -329,7 +329,7 @@ def _reinforce(studio, trial, title, repack):
     raise ValueError(" ".join(joint.describe(trial.parts) for joint in weak[:3]))
 
 
-def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize=True):
+def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize=True, compare=None):
     module = plan.modules[len(tasks)]
     valid, errors = [], []
     count = 3 if re.search(r"\bOPTION\b", code) else 2 if re.search(r"\bpanel\s*\(", code) else 1
@@ -338,16 +338,22 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
     automatic = whole and count == 1
     # Try both bonds on the polished shell before dropping the tiled finish.
     # A plain shell without automatic bevels is the last resort.
-    for option in (3, 5, 0, 2, 4, 1) if automatic else range(count):
+    phases = (3, 5) if compare is not None else (3, 5, 0, 6, 2, 4, 1)
+    smallest = None
+    compact_error = None
+    for option in phases if automatic else range(count):
         if automatic:
             if valid:
                 break
             if option == 5 and not any("disconnected" in msg or "one stud" in msg for msg in errors):
                 continue
+            if option == 6 and not smallest:
+                continue
             if option == 2 and not any("disconnected" in msg for msg in errors):
                 continue
             if option == 4 and not any("on one stud" in msg for msg in errors):
                 continue
+        groups = None
         try:
             phase = option
             library = SOURCE + f"\nS.update({measured!r})\nOPTION={option}\n"
@@ -362,6 +368,8 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
                 return packed
 
             groups = pack()
+            if compare is not None and poses(expand(groups)) == poses(compare.parts):
+                return []
             trial = _fit(studio, tasks, groups, module.name, code, option)
             if whole and not tasks:
                 trial = _reinforce(studio, trial, module.name, pack)
@@ -376,7 +384,20 @@ def proposals(studio, tasks, plan, code, *, aliases=None, locked=False, organize
                 valid.append(trial)
         except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
             errors.append(str(exc)[-1100:])
+            if automatic and groups:
+                limit = re.search(r"Reduce the model to (\d+) pieces or fewer", str(exc))
+                if limit:
+                    parts = [p for task in tasks for p in task.parts] + expand(groups)
+                    if smallest is None or len(parts) < len(smallest[0]):
+                        smallest = parts, int(limit[1])
+                elif option == 6:
+                    # A smaller packing may expose the next real blocker.
+                    compact_error = f"Compact packing ({len(expand(groups))} pieces). {errors[-1]}"
     if not valid:
+        if compact_error:
+            raise ValueError(compact_error)
+        if smallest:
+            raise ValueError(stock.capacity(studio, *smallest))
         raise ValueError(errors[0])
     return valid
 
@@ -480,6 +501,23 @@ def _explore(session, studio, ref, content, guidance, plan, base, aliases):
     return base, ""
 
 
+def _surface_option(session, studio, tasks, plan, pool, aliases):
+    """Try two bonds at most. A failed or identical finish consumes no review slot."""
+    target = pool[-1]
+    code = sculpt.rounded(target.code)
+    if not code or re.search(r"\bOPTION\b|\bpanel\s*\(", code):
+        return None
+    try:
+        extra = proposals(studio, tasks, plan, code, aliases=aliases, organize=False, compare=target)
+    except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        session.event(surface_skipped=_problem(exc)[:180])
+        return None
+    if extra and all(poses(extra[0].parts) != poses(row.parts) for row in pool):
+        session.event(surface_option=extra[0].option)
+        return extra[0]
+    return None
+
+
 def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases, refs):
     """A separate design pass with its own view of the built structure."""
     winner, focus = _explore(session, studio, ref, content, guidance, plan, base, aliases)
@@ -520,10 +558,49 @@ def _finish(session, studio, ref, content, guidance, tasks, plan, base, aliases,
             break
         except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
             session.event(detail_failed=_problem(exc)[:400])
+    # Preserve the checked original and show the two finishes together in
+    # the existing comparison. A new contour never approves itself.
+    if surface := _surface_option(session, studio, tasks, plan, pool, aliases):
+        return [pool[-1], surface] if len(pool) > 1 else [surface]
     # Keep the initial, intermediate and most detailed versions for one review.
     if len(pool) > 3:
         return [winner if winner is not base else pool[len(pool) // 2], pool[-1]]
     return pool[1:]
+
+
+class _ReviewHistory:
+    """An incumbent can be shown again, but a challenger needs new geometry."""
+
+    def __init__(self):
+        self.seen = set()
+        self.compared_glass = False
+
+    @staticmethod
+    def key(task):
+        return frozenset(poses(task.parts).items())
+
+    def remember(self, choices):
+        self.seen.update(map(self.key, choices))
+
+    def alternatives(self, session, studio, tasks, plan, incumbent, choices, aliases, issue):
+        novel = [c for c in choices if self.key(c) not in self.seen]
+        if not self.compared_glass and (variant := sculpt.flush_glazing(incumbent.code, issue)):
+            self.compared_glass = True
+            try:
+                glass = proposals(
+                    studio, tasks, plan, variant, aliases=aliases, organize=False, compare=incumbent
+                )
+            except (KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+                session.event(glazing_skipped=_problem(exc)[:180])
+            else:
+                if (
+                    glass
+                    and self.key(glass[0]) not in self.seen
+                    and all(self.key(g) != self.key(glass[0]) for g in novel)
+                ):
+                    novel.append(glass[0])
+                    session.event(glazing_comparison=True)
+        return [incumbent, *novel[:2]]
 
 
 def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=None, feedback=""):
@@ -532,18 +609,29 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
     whole = getattr(session, "sculpt", False)
     content = sculpt.context(ref, refs, plan) if whole else context(studio, ref, refs, plan, index, tasks)
     code = old.code if old else ""
-    image = review.proof(studio, old) if whole and old else None
+    image = review.repair_proof(studio, old) if whole and old else None
     finish = whole and not old
     incumbent = None
     checkpoint = (code, image, feedback) if whole and old else None
     problems = Counter()
+    studied = set()
+    history = _ReviewHistory()
     attempts = (3 if old else 7) if whole else (1 if old else 4)
     for attempt in range(attempts):
         session.stage = f"task_{index}_try_{attempt}"
         try:
             variants = []
+            studies = refs.repair(feedback, studied) if whole and feedback and image and refs else ()
             code = script(
-                session, content, guidance, remaining, code, feedback, image=image, variants=variants
+                session,
+                content,
+                guidance,
+                remaining,
+                code,
+                feedback,
+                image=image,
+                variants=variants,
+                studies=studies,
             )
             choices = _checked_options(
                 session, studio, tasks, plan, code, variants, aliases, locked=old is not None
@@ -553,15 +641,26 @@ def design(session, studio, ref, refs, plan, tasks, guidance, aliases, *, old=No
             if incumbent is not None:
                 # Put the strongest checked version in the same comparison.
                 # A weaker revision must never evict it by mere recency.
-                choices = [incumbent, *[c for c in choices if poses(c.parts) != poses(incumbent.parts)][:2]]
+                choices = history.alternatives(
+                    session, studio, tasks, plan, incumbent, choices, aliases, checkpoint[2]
+                )
                 if len(choices) == 1:
-                    raise ValueError("The edit changed no visible geometry. " + feedback[:700])
+                    # The edit may have recreated an older rejected option.
+                    # Give the next repair the strongest drawing and program.
+                    code, image, goal = checkpoint
+                    feedback = (
+                        "Already reviewed this geometry. Change the construction technique. " + goal[:700]
+                    )
+                    session.event(repeated_visual=True)
+                    continue
             if finish:
                 finish = False
                 choices.extend(
                     _finish(session, studio, ref, content, guidance, tasks, plan, choices[0], aliases, refs)
                 )
                 choices = choices[:3]
+            if whole:
+                history.remember(choices)
             selected = review.select(session, studio, ref, plan.modules[index], tasks, choices, remaining)
             if whole:
                 selected = repeats.factor(studio, tasks, selected, plan.modules[index].name)

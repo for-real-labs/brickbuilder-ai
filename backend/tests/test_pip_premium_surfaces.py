@@ -1,0 +1,240 @@
+"""Pure guest-packing and host comparison tests, independent of LDraw availability."""
+
+import itertools
+import json
+from types import SimpleNamespace
+
+import pytest
+from pip_premium.candidate import build, corners, sculpt
+from pip_premium.candidate.solid import Solid
+from pip_premium.geometry import placement
+
+
+@pytest.fixture
+def blank(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    stock = {pid: [15] for pid in ("85080", "5852", "79491")}
+    (refs / "stock.json").write_text(json.dumps(stock))
+    body = Solid(SimpleNamespace(name="main", groups={"main": []}))
+    body.box(0, 0, 0, 4, 4, 10, 15)
+    body.placed = []
+    body.place = lambda *args: body.placed.append(args)
+    return body
+
+
+def test_turns_cover_all_sides_and_the_bottom_plate_has_the_correct_diagonal(blank):
+    corners.shape_surfaces(blank)
+    caps = {(x, z): yaw for pid, x, z, _, _, yaw in blank.placed if pid == 5852}
+    assert caps == {(0, 0): 90, (0, 2): 180, (2, 2): 270, (2, 0): 0}
+    for pid, x, z, h, color, yaw in blank.placed:
+        assert color == 15
+        assert yaw == (caps[x, z] - (90 if pid == 79491 else 0)) % 360
+        assert h in (1, 2, 5, 8)
+    assert len(blank.cells) == 16
+
+
+@pytest.mark.parametrize("guard", ["flat", "reserved", "cut", "detail", "missing seat"])
+def test_rounding_preserves_openings_details_and_anchors(blank, guard):
+    if guard == "flat":
+        blank.flat.add((1, 1))
+    if guard == "reserved":
+        blank.covered.add((0, 1, 9))
+    if guard == "cut":
+        blank.box(0, 0, 0, 1, 1, 10, None)
+    if guard == "detail":
+        blank.box(1, 1, 9, 1, 1, 1, 4)
+    if guard == "missing seat":
+        blank.box(0, 1, 0, 1, 1, 8, None)
+    initial = {p: c for p, c in blank.cells.items() if max(p[:2]) < 2}
+    corners.shape_surfaces(blank)
+    assert not any((x, z) == (0, 0) for _, x, z, *_ in blank.placed)
+    assert initial == {p: c for p, c in blank.cells.items() if max(p[:2]) < 2}
+
+
+def test_rounded_stacks_consume_only_complete_available_lots(blank, tmp_path):
+    (tmp_path / "refs/inventory.csv").write_text("id,color,count\n79491,15,4\n85080,15,5\n5852,15,4\n")
+    blank.m.groups["main"].append("1 15 10 8 30 1 0 0 0 1 0 0 0 1 85080.dat")
+    corners.shape_surfaces(blank)
+    assert sum(pid == 85080 for pid, *_ in blank.placed) == 4
+    assert sum(pid == 5852 for pid, *_ in blank.placed) == 2
+
+
+def test_unstocked_transition_never_lands_a_notched_wall_on_solid_studs():
+    assert corners._courses([1] * 6, 2, {"5852": [1], "85080": [1]}) == [(5852, 2, 1)]
+    assert corners._courses([1] * 6, 2, {"5852": [4], "85080": [1]}) == []
+
+
+@pytest.mark.parametrize("outcome", ["failed", "duplicate", "accepted"])
+def test_optional_surface_compares_the_latest_checked_design_and_keeps_the_checkpoint(monkeypatch, outcome):
+    events = []
+    session = SimpleNamespace(event=lambda **kw: events.append(kw))
+    pool = [
+        SimpleNamespace(
+            code=f"def design(f):\n  f.box(0,0,0,2,2,2,{c})",
+            parts=[placement(f"1 {c} 10 0 10 1 0 0 0 1 0 0 0 1 3022.dat")],
+            option=3,
+        )
+        for c in (0, 1, 2)
+    ]
+    assert sculpt.rounded(sculpt.rounded(pool[-1].code)) is None
+
+    def proposals(studio, tasks, plan, code, **opts):
+        assert not opts["organize"] and opts["compare"] is pool[1]
+        assert code == sculpt.rounded(pool[1].code)
+        if outcome == "failed":
+            raise ValueError("invalid mounting")
+        return [pool[2] if outcome == "accepted" else pool[0]]
+
+    monkeypatch.setattr(build, "proposals", proposals)
+    result = build._surface_option(session, None, [], None, pool[:2], set())
+    assert result is (pool[2] if outcome == "accepted" else None)
+    if outcome == "failed":
+        assert "invalid mounting" in events[-1]["surface_skipped"]
+
+
+@pytest.mark.parametrize(
+    "issue,expected",
+    [
+        ("angle the layered feathers", {"fan", "sweep", "vane", "fringe"}),
+        ("extend the tusks and curl the segmented trunk", {"horn", "jointed"}),
+        ("rake the windshield into the cabin", {"visor", "roof"}),
+        ("enlarge drivers and connecting rods", {"drivers", "track", "rotors"}),
+        ("smooth the molded flank transition", {"loft", "shell", "plaque"}),
+        ("round the headlamp and recess the dial", {"optic", "medallion"}),
+        ("expose the clockwork gears", {"gears", "gear"}),
+    ],
+)
+def test_visual_repairs_restore_missing_techniques_only_from_available_methods(issue, expected):
+    from pip_premium.focus_plan import text
+
+    labels = [f"f.{name}(x)" for name in sorted(expected | {"unused"})]
+    spec = text("Measured construction tools\n" + "\n".join(labels))
+    photo = {"type": "image", "source": "reference"}
+    result = sculpt.repair_context([photo, spec], "B=f.box", "Visual repair: " + issue)
+    assert result[0] is photo
+    assert set(result[-1]["text"].splitlines()) == {f"f.{name}(x)" for name in expected}
+    assert "f.unused" in spec["text"]
+
+
+def test_repair_studies_match_feature_and_are_bounded():
+    from pip_premium.candidate.studies import Studies
+
+    studio = SimpleNamespace(ws=SimpleNamespace(read=lambda _: "{}"), shelf=None)
+    features = [
+        {"feature": "front lights", "parts": "round tile"},
+        {"feature": "raked windscreen", "parts": "glass"},
+        {"feature": "layered wing", "parts": "wedge plate"},
+    ]
+    refs = Studies(studio, features)
+    refs.examples = lambda i: [({"id": i}, "first"), ({"id": i}, "second")]
+    seen = set()
+    assert not refs.repair("make the front better", seen)
+    assert refs.repair("angle the windshield", seen)[1:] == [{"type": "text", "text": '{"id":1}'}, "first"]
+    assert not refs.repair("windshield", seen)
+    assert refs.repair("separate the feathers", seen)[-1] == "first"
+    assert seen == {1, 2}
+    assert not refs.repair("lights", seen)
+
+
+@pytest.mark.parametrize(
+    "yaw,pitch,across,vertical,sign",
+    [(0, 0, "X", "H", 1), (180, 0, "X", "H", -1), (90, 0, "Z", "H", 1), (0, 90, "X", "Z", 1)],
+)
+def test_repair_rulers_follow_measured_extents_and_camera(yaw, pitch, across, vertical, sign):
+    import numpy as np
+    from pip_premium.candidate.drawing import ticks
+    from pip_premium.render import framing
+
+    lib = SimpleNamespace(bounds=lambda _: np.array([[-100, -80, -100], [100, 80, 100]]))
+    part = placement("1 1 0 0 0 1 0 0 0 1 0 0 0 1 3022.dat")
+    frame = framing(lib, [part], yaw, pitch, 300)
+    name, h = ticks(frame, 0)
+    assert name == across and len(h) >= 4
+    assert all(sign * (x2 - x1) > 0 for (_, x1), (_, x2) in itertools.pairwise(h))
+    assert abs(dict(h)[0] - frame[-2] / 4) <= 1
+    name, v = ticks(frame, 1)
+    assert name == vertical
+    assert all(y2 < y1 for (_, y1), (_, y2) in itertools.pairwise(v))
+    assert abs(dict(v)[0] - frame[-1] / 4) <= 1
+    with pytest.raises(ValueError, match="axis-aligned"):
+        ticks(framing(lib, [part], 32, 22, 300), 0)
+
+
+def test_repair_drawing_uses_the_selected_geometry(monkeypatch):
+    from pip_premium.candidate import review
+
+    selected = SimpleNamespace(parts=[object()])
+    studio = SimpleNamespace(lib=object())
+    monkeypatch.setattr(review, "drawing", lambda lib, parts: (lib, parts))
+    monkeypatch.setattr(review, "encode_image", lambda x: x)
+    assert review.repair_proof(studio, selected) == (studio.lib, selected.parts)
+
+
+def test_capacity_report_includes_limit_and_unavailable_colors():
+    from pip_premium.candidate.stock import capacity
+
+    studio = SimpleNamespace(ws=SimpleNamespace(read=lambda _: '{"87087":[0,15],"3024":[3]}'))
+    parts = [
+        placement(f"1 3 {x * 20} 0 0 1 0 0 0 1 0 0 0 1 {pid}.dat")
+        for x, pid in enumerate(["87087", "3024", "87087"])
+    ]
+    report = capacity(studio, parts, 2)
+    assert "Packed 3" in report and "Remove at least 1" in report
+    assert "87087/3 x2" in report and "3024/3" not in report
+
+
+def test_economy_retry_only_after_a_size_failure_and_still_checks_stock(monkeypatch):
+    from pip_premium.candidate import stock
+
+    phases = []
+    layout = SimpleNamespace(modules=[SimpleNamespace(name="fixture")])
+    monkeypatch.setattr(stock, "requested_shapes", lambda *_: {})
+    monkeypatch.setattr(
+        build.systems, "run_guest", lambda *_: "0 FILE main.ldr\n1 3 10 0 10 1 0 0 0 1 0 0 0 1 87087.dat"
+    )
+
+    def fit(studio, tasks, groups, title, code, option):
+        phases.append(option)
+        if option == 6 or not studio:
+            raise ValueError("wrong color for the selected mounting brick")
+        raise ValueError("Reduce the model to 1 pieces or fewer.")
+
+    monkeypatch.setattr(build, "_fit", fit)
+    with pytest.raises(ValueError, match="Compact packing .*wrong color"):
+        build.proposals(True, [], layout, "def design(f):\n    pass")
+    assert phases == [3, 0, 6, 1]
+    phases.clear()
+    with pytest.raises(ValueError, match="wrong color"):
+        build.proposals(False, [], layout, "def design(f):\n    pass")
+    assert phases == [3, 0, 1]
+
+
+def test_older_visual_variant_is_skipped_and_glazing_can_enter_only_once(monkeypatch):
+    def task(color):
+        parts = [placement(f"1 {color} {x} 0 10 1 0 0 0 1 0 0 0 1 3024.dat") for x in (10, 30)]
+        return SimpleNamespace(code="def design(f):\n    f.visor(0,0,1,4,1)", parts=parts)
+
+    original, top, flush = map(task, range(3))
+    history = build._ReviewHistory()
+    history.remember([original, top])
+    duplicate = task(0)
+    duplicate.parts.reverse()
+    calls = []
+
+    def propose(s, tasks, plan, code, **kwargs):
+        assert "f.flush_glazing = True" in code and kwargs["compare"] is top
+        calls.append(1)
+        return [flush]
+
+    monkeypatch.setattr(build, "proposals", propose)
+    session = SimpleNamespace(event=lambda **_: None)
+
+    def choose():
+        return history.alternatives(session, None, [], None, top, [duplicate], set(), "Lower the roof")
+
+    chosen = choose()
+    assert len(chosen) == 2 and chosen[0] is top and chosen[1] is flush
+    history.remember(chosen)
+    assert choose() == [top] and calls == [1]

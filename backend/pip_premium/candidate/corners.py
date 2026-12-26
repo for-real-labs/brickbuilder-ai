@@ -1,0 +1,181 @@
+"""Fit quarter-circle walls under matching domed caps in the confined guest."""
+
+import json
+
+if __package__:
+    from .laminate import inventory
+
+
+def _courses(bands, radius, palette):
+    """Bands run down from the top. End on a solid seat with two real sockets."""
+    cap, wall = (5852, 85080) if radius == 2 else (76797, 5152)
+    tone = bands[0]
+    if bands[:radius] != [tone] * radius or tone not in palette.get(str(cap), ()):
+        return []
+    stack = [(cap, radius, tone)]
+    offset = radius
+    while offset < len(bands):
+        tone = bands[offset]
+        # 85080 on a rectangular course fouls its inside stud. Reserve
+        # one rotated 79491 below it as a transition to the flat base.
+        if (radius == 3 or offset + 3 < len(bands)) and (
+            bands[offset : offset + 3] == [tone] * 3 and tone in palette.get(str(wall), ())
+        ):
+            stack.append((wall, 3, tone))
+            offset += 3
+        elif radius == 2 and tone in palette.get("79491", ()):
+            stack.append((79491, 1, tone))
+            offset += 1
+        else:
+            break
+    while stack[-1][0] == 85080:
+        stack.pop()
+    return stack
+
+
+def _corner(body, tops, inner, sx, sz, radius, palette):
+    """Follow an exposed pair of edges. Never round into a reserved opening."""
+    i, j = inner
+    peak = tops[inner]
+    x, z = i - (radius - 1) * sx, j - (radius - 1) * sz
+    if tops.get((x - sx, j), peak - 1) >= peak or tops.get((i, z - sz), peak - 1) >= peak:
+        return None
+    # A full chord keeps a narrow ridge from receiving a single lopsided turn.
+    if any(
+        (i + k * sx, j, peak) not in body.cells or (i, j + k * sz, peak) not in body.cells
+        for k in range(1, radius + 1)
+    ):
+        return None
+    cols = [(x + u * sx, z + v * sz) for u in range(radius) for v in range(radius)]
+    if any(pt in body.flat or tops.get(pt, peak) > peak for pt in cols):
+        return None
+    shoulders = ((i, z), (x, j))
+    bands = []
+    for h in range(peak, peak - 15, -1):
+        color = body.cells.get((i, j, h))
+        if color is None or any((u, v, h) not in body.cells for u, v in shoulders):
+            break
+        if any(
+            (x - sx, z + k * sz, h) in body.cells or (x + k * sx, z - sz, h) in body.cells
+            for k in range(radius)
+        ):
+            break
+        # The outermost voxel can be absent in a rasterized oval. An
+        # explicit cut, detail, support or stripe always takes precedence.
+        if any(
+            (u, v, h) in body.protected
+            or (u, v, h) in body.covered
+            or body.cells.get((u, v, h), color if (u, v) == (x, z) else None) != color
+            for u, v in cols
+        ):
+            break
+        bands.append(color)
+    if len(bands) < radius:
+        return None
+    stack = _courses(bands, radius, palette)
+    base = peak + 1 - sum(n for _, n, _ in stack)
+    while stack:
+        if all((u, v, base - 1) in body.cells and (u, v, base - 1) not in body.covered for u, v in shoulders):
+            return cols, stack, base
+        base += stack.pop()[1]
+        while stack and stack[-1][0] == 85080:
+            base += stack.pop()[1]
+    return None
+
+
+def shape_surfaces(body):
+    """Compare a distinct finish. The host checks stock, connections and the complete guide again."""
+    with open("refs/stock.json") as stream:
+        palette = json.load(stream)
+    limits = inventory(body.m)
+    tops = {}
+    for i, j, h in body.cells:
+        tops[i, j] = max(h, tops.get((i, j), h))
+    options = []
+    for inner in sorted(tops):
+        for radius in (3, 2):
+            for yaw, sx, sz in ((0, -1, 1), (90, 1, 1), (180, 1, -1), (270, -1, -1)):
+                fit = _corner(body, tops, inner, sx, sz, radius, palette)
+                if fit:
+                    cols, stack, base = fit
+                    height = tops[inner] + 1 - base
+                    options.append((radius, height, cols, stack, base, yaw))
+
+    used = set()
+    for radius, height, cols, stack, base, yaw in sorted(options, key=lambda row: row[:2], reverse=True):
+        if not used.isdisjoint(cols):
+            continue
+        if limits is not None:
+            required = {}
+            for pid, _, tone in stack:
+                key = str(pid), tone
+                required[key] = required.get(key, 0) + 1
+            if any(limits.get(key, 0) < n for key, n in required.items()):
+                continue
+            for key, n in required.items():
+                limits[key] -= n
+        x, z = map(min, zip(*cols))
+        body._vacate(x, z, base, radius, radius, height)
+        for pid, n, tone in reversed(stack):
+            body.place(pid, x, z, base, tone, (yaw - 90) % 360 if pid == 79491 else yaw)
+            base += n
+        used.update(cols)
+        if len(used) >= 1200:
+            break
+    bevel_steps(body, tops, palette, limits)
+
+
+def bevel_steps(body, tops, palette, limits):
+    """Straight ramps can step up on their own rear studs, unlike a studless curved slope."""
+    ramps = (("60481a", 1, 6), ("3039", 2, 3), ("3040b", 1, 3), ("85984", 2, 2), ("54200", 1, 2))
+    seats = set()
+    crests = {}
+    for (x, z), peak in sorted(tops.items(), key=lambda item: item[1]):
+        if (x, z, peak) not in body.cells or (x, z, peak) in body.covered:
+            continue
+        color = body.cells[x, z, peak]
+        for yaw, dx, dz in ((0, 0, 1), (180, 0, -1), (90, 1, 0), (270, -1, 0)):
+            crest = crests.get((x, z)) == yaw and tops.get((x + dx, z + dz), peak) <= peak
+            if not crest and tops.get((x + dx, z + dz), peak) < peak + 2:
+                continue
+            if tops.get((x - dx, z - dz), peak - 6) > peak - 2:
+                continue
+            for pid, width, rise in (("37352", 2, 3),) if crest else ramps:
+                if limits is not None and limits.get((pid, color), 0) < 1:
+                    continue
+                if color not in palette.get(pid, ()):
+                    continue
+                low = peak + 1 - rise
+                face = [(x + j * abs(dz), z + j * abs(dx)) for j in range(width)]
+                if any(
+                    tops.get((i, j)) != peak
+                    or tops.get((i - dx, j - dz), low - 1) >= low
+                    or (
+                        crests.get((i, j)) != yaw
+                        if crest
+                        else tops.get((i + dx, j + dz), peak) - peak < max(2, rise - 1)
+                    )
+                    for i, j in face
+                ):
+                    continue
+                cols = face + ([(i + dx, j + dz) for i, j in face] if rise > 2 and not crest else [])
+                if any(
+                    (i, j) in body.flat
+                    or ((i, j, low - 1) not in body.cells and (i, j, low - 1) not in seats)
+                    or any(
+                        body.cells.get((i, j, h)) != color or (i, j, h) in body.covered
+                        for h in range(low, peak + 1)
+                    )
+                    for i, j in cols
+                ):
+                    continue
+                left, front = map(min, zip(*cols))
+                body._part(pid, left, front, low, color, yaw)
+                if limits is not None:
+                    limits[pid, color] -= 1
+                for i, j in cols[width:]:
+                    seats.add((i, j, peak))
+                    crests[i, j] = yaw
+                break
+            if (x, z, peak) not in body.cells:
+                break

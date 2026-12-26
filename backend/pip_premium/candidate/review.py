@@ -10,6 +10,7 @@ from .. import subject
 from ..focus_plan import StopBuild, request, response_text, send, text
 from ..render import render
 from ..tools import encode_image
+from .drawing import drawing
 
 ANGLES = [(0, 4), (180, 4), (90, 4), (32, 22), (212, 22), (0, 89)]
 RUBRIC = """Inspect silhouette and proportions, recognizable landmarks, curves, side and rear finish,
@@ -47,6 +48,10 @@ def views(task, number=1):
 def proof(studio, task):
     row = views(task)
     return encode_image(sheet(studio, [row[:2], row[2:]], 400))
+
+
+def repair_proof(studio, task):
+    return encode_image(drawing(studio.lib, task.parts))
 
 
 def _ballot(count):
@@ -167,7 +172,7 @@ Give one concrete high-impact shape correction in feedback, or identify the best
         raise Revision(
             feedback[:900],
             selected,
-            encode_image(image.crop((0, index * 402, image.width, (index + 1) * 402))) if whole else None,
+            repair_proof(studio, selected) if whole else None,
         )
     return selected
 

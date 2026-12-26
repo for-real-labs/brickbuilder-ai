@@ -59,6 +59,8 @@ class Courses:
             x, z, h = p
             # Reverse alternate courses to stagger end joints.
             flip = -1 if (h + (phase in (1, 5))) % 2 else 1
+            if phase == 6:
+                return h, flip * x, flip * z
             return h, flip * z, flip * x
 
         for start in sorted(self.cells, key=rank):
@@ -113,9 +115,12 @@ class Courses:
                     can_finish = visible == 0
                 score = (
                     attached,
-                    smooth,
+                    # Under a hard piece limit, tie longer courses before
+                    # choosing the tile finish. Keep the same occupied cells.
+                    smooth and phase != 6,
                     can_finish,
                     area * (height + 1) + joins * 6,
+                    smooth,
                     min(w, d),
                     (w - d) * flip,
                 )
@@ -202,7 +207,7 @@ class Courses:
         return seen
 
 
-def inventory():
+def inventory(model=None):
     try:
         with open("refs/inventory.csv") as stream:
             lines = stream.read().splitlines()[1:]
@@ -212,21 +217,21 @@ def inventory():
     for line in lines:
         pid, color, n = line.split(",")
         lots[pid, int(color)] = int(n)
+    if model is not None:
+        for line in model.groups[model.name]:
+            fields = line.split()
+            key = fields[-1].removesuffix(".dat"), int(fields[1])
+            if key in lots:
+                lots[key] -= 1
+                if lots[key] < 0:
+                    raise ValueError(f"Inventory exceeded for {key}")
     return lots
 
 
 def laminate(m, cells, covered, smooth, phase, protected, seams=None):
     with open("refs/stock.json") as stream:
         stock = json.load(stream)
-    limits = inventory()
-    if limits is not None:
-        for line in m.groups[m.name]:
-            fields = line.split()
-            key = fields[-1].removesuffix(".dat"), int(fields[1])
-            if key in limits:
-                limits[key] -= 1
-                if limits[key] < 0:
-                    raise ValueError(f"Inventory exceeded for {key}")
+    limits = inventory(m)
     bonds = dict(seams or {})
     if any(pt not in cells or cells[pt] != cells.get(mate) for pt, mate in bonds.items()):
         raise ValueError("A proposed bond would change the specified shape or color.")

@@ -1565,7 +1565,15 @@ def test_swept_glazing_preserves_recess_and_connects_to_back(real_studio, width,
     assert any(p.color == 19 for p in parts)
     index = next(i for i, p in enumerate(parts) if p.name == ("18973.dat" if width == 4 else "65633.dat"))
     assert parts[index].color == glass
-    links = contacts(parts, real_studio.profiles)
+    sites = {}
+    links = contacts(parts, real_studio.profiles, sites)
+    # Both raised sockets must be engaged above the original shoulder.
+    for n, part in enumerate(parts):
+        if part.name == "93273.dat":
+            assert (
+                sum(abs(pt[1] + 72) < 0.01 for pair, points in sites.items() if n in pair for pt in points)
+                == 2
+            )
     assert sum(parts[k].name == "93273.dat" for k in links[index]) == 2
     assert len(links[index]) >= 3
     source, guide = assembly.final(real_studio, [task])
@@ -2853,7 +2861,8 @@ def test_repeated_repacked_collision_restores_selected_program_and_view(tmp_path
     monkeypatch.setattr(build, "_retain", lambda *_: None)
     seen = []
 
-    def scripted(session, content, guidance, remaining, code, error, *, image, variants):
+    def scripted(session, content, guidance, remaining, code, error, *, image, variants, studies):
+        assert not studies
         seen.append((code, error, image))
         if len(seen) == 4:
             raise StopBuild("budget_repair")
@@ -3088,4 +3097,88 @@ def test_core_copies_preserve_the_authored_installations(real_studio, monkeypatc
     assert poses(task.parts) == poses(original.parts)
     source, guide = assembly.final(real_studio, [task])
     assert guide.count("COPY 2 2") == 2
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize(
+    "width,height,color,wall,cap", [(4, 10, 15, "85080", "5852"), (6, 7, 1, "5152", "76797")]
+)
+def test_contoured_walls_use_four_real_turns_and_two_stud_joints(
+    real_studio, width, height, color, wall, cap
+):
+    from pip_premium.assembly.fit import contacts
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    shape = "box" if width == 4 else "oval"
+    code = f"def design(f):\n    f.{shape}(0,0,0,{width},{width},{height},{color})"
+    original = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    expected = poses(original.parts)
+    variant = build.proposals(
+        real_studio, [], layout, sculpt.rounded(code), organize=False, compare=original
+    )[0]
+    assert poses(original.parts) == expected != poses(variant.parts)
+    sites = {}
+    contacts(variant.parts, real_studio.profiles, sites)
+    for pid in (cap, wall, *(("79491",) if width == 4 else ())):
+        members = [i for i, part in enumerate(variant.parts) if part.name == pid + ".dat"]
+        assert len({tuple(variant.parts[i].rotation.round(4).flat) for i in members}) == 4
+        for i in members:
+            assert any(i in pair and len(points) >= 2 for pair, points in sites.items())
+    source, guide = assembly.final(real_studio, [variant])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+@pytest.mark.parametrize("rise,pid,count", [(2, "85984", 21), (3, "3039", 21), (6, "60481a", 42)])
+def test_continuous_ramps_reuse_rear_studs_and_replay(real_studio, rise, pid, count):
+    from pip_premium.candidate import replay, sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,6,8,1,72)
+    for z in range(8):
+        f.box(0,z,1,6,1,{rise}*(z+1),25)
+"""
+    task = build.proposals(real_studio, [], layout, sculpt.rounded(code), organize=False)[0]
+    assert sum(p.name == pid + ".dat" for p in task.parts) == count
+    if rise >= 3:
+        assert sum(p.name == "37352.dat" for p in task.parts) == 3
+    source, guide = assembly.final(real_studio, [task])
+    assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
+
+
+def test_unmodified_surface_skips_duplicate_checks(real_studio, monkeypatch):
+    from pip_premium.candidate import sculpt
+
+    layout, _ = _wall_assembly("unused")
+    code = "def design(f):\n    f.box(1,1,0,4,2,1,71)"
+    original = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    monkeypatch.setattr(build, "_fit", lambda *_: pytest.fail("identical geometry reached validation twice"))
+    assert build.proposals(real_studio, [], layout, sculpt.rounded(code), compare=original) == []
+
+
+@pytest.mark.parametrize("width,screen", [(4, "18972.dat"), (6, "65632.dat")])
+@pytest.mark.parametrize("glass", [40, 47])
+def test_alternate_glazing_lip_tiles_and_rear_slope_have_equal_height(real_studio, width, screen, glass):
+    import numpy as np
+    from pip_premium.candidate import replay
+
+    layout, _ = _wall_assembly("unused")
+    code = f"""def design(f):
+    f.box(0,0,0,{width},12,4,1)
+    f.box(1,1,1,{width - 2},5,3,None)
+    f.roof(0,0,4,{width},1,glass={glass},flush=True)
+"""
+    task = build.proposals(real_studio, [], layout, code, organize=False)[0]
+    names = {p.name for p in task.parts}
+    tile = "6636.dat" if width == 6 else "87079.dat"
+    assert {screen, tile, "61678.dat"} <= names
+    for pid in (screen, tile, "61678.dat"):
+        levels = []
+        for p in task.parts:
+            if p.name == pid:
+                vertices = real_studio.lib.mesh(p.name)[0].reshape(-1, 3)
+                levels.append((vertices @ p.rotation[1] + p.xyz[1]).min())
+        assert np.isclose(min(levels), -72)
+    source, guide = assembly.final(real_studio, [task])
     assert replay.verify(real_studio.profiles, source, guide) == guide.count("0 STEP")
