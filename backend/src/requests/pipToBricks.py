@@ -43,6 +43,7 @@ from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
 from ..utils.building_agents import (
     ADMIN_MODELS,
+    CLAUDE_V1,
     PIP_AGENT,
     PIP_AGENTS,
     PIP_CONFIGS,
@@ -50,6 +51,7 @@ from ..utils.building_agents import (
     PipModel,
     can_choose_building_agent,
     open_to_everyone,
+    premium_versions,
     selectable_models,
 )
 from ..utils.generation_budget import current_generation_usage
@@ -341,7 +343,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None) -> Built:
+         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None,
+         claude_v1: bool = False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -350,6 +353,10 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
     validation = validation_sections is not None
     with tempfile.TemporaryDirectory(prefix="pip-generation-") as scratch:
         root = Path(scratch)
+        if variant.premium and claude_v1:
+            from pip_premium_claude_v1.generation import build as build_claude_v1
+
+            return Built(*build_claude_v1(root, prompt, references, key, on_event, inventory, max_parts))
         if variant.premium:
             from pip_premium.generation import UnpublishedDraft, build
 
@@ -540,6 +547,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     **({"recipe_dir": recipe_dir} if recipe_dir else {}),
                     **({"one_by_one": True} if variant.premium and request.premium_version == "pip-one-by-one-subassemblies" else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
+                    **({"claude_v1": True} if variant.premium and request.premium_version == CLAUDE_V1 else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
                         "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))
@@ -765,6 +773,12 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if source or personal:
             raise HTTPException(422, "Premium is available for new builds using BrickBuilder credits.")
         request.use_examples = True
+        if request.premium_version == CLAUDE_V1:
+            if CLAUDE_V1 not in premium_versions(auth_info):
+                raise HTTPException(403, "That Pip Premium version is unavailable for this account.")
+            if request.parts_inventory:
+                raise HTTPException(422, "This Pip Premium version cannot build from a parts list yet. "
+                                    "Choose Current Pip Premium.")
     if personal and variant.key_env != "OPENAI_API_KEY":
         raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
     key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)

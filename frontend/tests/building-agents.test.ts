@@ -64,6 +64,13 @@ describe('building agents', () => {
       agents: ['pip-agent'], models: {}, examples: ['pip-agent'] });
     reply({ agents: ['nova', 'pip-agent'], examples: 'all' });
     expect((await PipAgentApiService.buildingAgents('token', signal)).examples).toEqual([]);
+    // An extra Premium version is offered only when the server names one this app knows.
+    reply({ agents: ['pip-agent'], premium_versions: ['pip-premium-claude-v1', 'version-from-the-future', 7] });
+    expect((await PipAgentApiService.buildingAgents('token', signal)).premiumVersions).toEqual(['pip-premium-claude-v1']);
+    for (const versions of [undefined, 'pip-premium-claude-v1', [], ['pip-one-by-one-subassemblies']]) {
+      reply({ agents: ['pip-agent'], premium_versions: versions });
+      expect('premiumVersions' in await PipAgentApiService.buildingAgents('token', signal)).toBe(false);
+    }
   });
 
   it('only sends the selected version and larger parts for an opted-in new Premium build', async () => {
@@ -79,6 +86,11 @@ describe('building agents', () => {
     const bodies = sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
     expect(bodies.map(body => body.use_larger_parts)).toEqual([undefined, true, undefined, undefined]);
     expect(bodies.map(body => body.premium_version)).toEqual([undefined, 'pip-one-by-one-subassemblies', undefined, undefined]);
+    const claudeV1 = { ...request, premiumVersion: 'pip-premium-claude-v1' as const };
+    await PipAgentApiService.generate(claudeV1, 'token');
+    await PipAgentApiService.generate({ ...claudeV1, sourceGenerationId: 'source' }, 'token');
+    expect(sent.mock.calls.slice(4).map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)).premium_version))
+      .toEqual(['pip-premium-claude-v1', undefined]);
   });
 
   it('sends the examples setting only when it is on', async () => {

@@ -1,0 +1,9 @@
+0 Local connection info for "Brick 2 x 2 x 0.667 Quarter Circle with Curved Top" (5852)
+
+0 Author: this project (not part of the LDCad Shadow Library, which has no file for this part yet)
+0 Measured on the official LDraw part geometry: where a stud fits under the part and has walls around it.
+0 The high corner cell has its underside one plate up (like the tall end of the 2 x 1 curved slope 11477).
+
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=-10 -8 10]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=10 0 10]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=-10 0 -10]

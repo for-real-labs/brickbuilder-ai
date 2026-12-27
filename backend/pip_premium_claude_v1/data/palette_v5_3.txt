@@ -1,0 +1,354 @@
+# PART PALETTE (most used real elements; find_parts searches thousands more)
+Format: id  name  cells WxD at rot=0, height; notes.
+## Bricks
+3005  Brick 1 x 1  cells 1x1, 3 plates tall
+3004  Brick 1 x 2  cells 2x1, 3 plates tall; also 1 bar
+3622  Brick 1 x 3  cells 3x1, 3 plates tall; also 2 bar
+3010  Brick 1 x 4  cells 4x1, 3 plates tall; also 3 bar
+3009  Brick 1 x 6  cells 6x1, 3 plates tall; also 5 bar
+3008  Brick 1 x 8  cells 8x1, 3 plates tall; also 7 bar
+3003  Brick 2 x 2  cells 2x2, 3 plates tall
+3002  Brick 2 x 3  cells 3x2, 3 plates tall
+3001  Brick 2 x 4  cells 4x2, 3 plates tall
+2456  Brick 2 x 6  cells 6x2, 3 plates tall
+3007  Brick 2 x 8  cells 8x2, 3 plates tall
+2357  Brick 2 x 2 Corner  cells 2x2, 3 plates tall; top studs only at cells [(0, 0), (0, 1), (1, 0)]; attaches below only at cells [(0, 0), (0, 1), (1, 0)]; at rot=0 its thin side faces right; also 2 bar
+## Plates
+3024  Plate 1 x 1  cells 1x1, 1 plates tall
+3023b  Plate 1 x 2  cells 2x1, 1 plates tall
+3623  Plate 1 x 3  cells 3x1, 1 plates tall
+3710  Plate 1 x 4  cells 4x1, 1 plates tall
+3666  Plate 1 x 6  cells 6x1, 1 plates tall
+3460  Plate 1 x 8  cells 8x1, 1 plates tall
+4477  Plate 1 x 10  cells 10x1, 1 plates tall
+3022  Plate 2 x 2  cells 2x2, 1 plates tall
+3021  Plate 2 x 3  cells 3x2, 1 plates tall
+3020  Plate 2 x 4  cells 4x2, 1 plates tall
+3795  Plate 2 x 6  cells 6x2, 1 plates tall
+3034  Plate 2 x 8  cells 8x2, 1 plates tall
+3832  Plate 2 x 10  cells 10x2, 1 plates tall
+3031  Plate 4 x 4  cells 4x4, 1 plates tall
+3032  Plate 4 x 6  cells 6x4, 1 plates tall
+3035  Plate 4 x 8  cells 8x4, 1 plates tall
+3958  Plate 6 x 6  cells 6x6, 1 plates tall
+3036  Plate 6 x 8  cells 8x6, 1 plates tall
+3030  Plate 4 x 10  cells 10x4, 1 plates tall
+2420  Plate 2 x 2 Corner  cells 2x2, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (1, 0)]; attaches below only at cells [(0, 0), (0, 1), (1, 0)]; at rot=0 its thin side faces right
+2445  Plate 2 x 12  cells 12x2, 1 plates tall
+92593  Plate 1 x 4 with Two Studs  cells 4x1, 1 plates tall
+## Tiles
+3070b  Tile 1 x 1 with Groove  cells 1x1, 1 plates tall; no top studs
+3069b  Tile 1 x 2 with Groove  cells 2x1, 1 plates tall; no top studs
+63864  Tile 1 x 3  cells 3x1, 1 plates tall; no top studs
+2431  Tile 1 x 4 with Groove  cells 4x1, 1 plates tall; no top studs
+6636  Tile 1 x 6  cells 6x1, 1 plates tall; no top studs
+3068b  Tile 2 x 2 with Groove  cells 2x2, 1 plates tall; no top studs
+87079  Tile 2 x 4  cells 4x2, 1 plates tall; no top studs
+98138  Tile 1 x 1 Round with Groove  cells 1x1, 1 plates tall; no top studs
+14769  Tile 2 x 2 Round with Round Underside Stud  cells 2x2, 1 plates tall; no top studs
+25269  Tile 1 x 1 Corner Round  cells 1x1, 1 plates tall; no top studs; at rot=0 its thin side faces front
+2412b  Tile 1 x 2 Grille with Groove  cells 2x1, 1 plates tall; no top studs
+11203  Tile 2 x 2 Inverted  cells 2x2, 1 plates tall; no anti-studs underneath; also 4 barhole
+## Round
+6141  Plate 1 x 1 Round  cells 1x1, 1 plates tall
+3062b  Brick 1 x 1 Round with Hollow Stud  cells 1x1, 3 plates tall; also 1 barhole
+4032a  Plate 2 x 2 Round with Axlehole  cells 2x2, 1 plates tall; also 1 axlehole
+3941  Brick 2 x 2 Round without Reinforcement  cells 2x2, 3 plates tall; also 1 axlehole
+4589  Cone 1 x 1  cells 1x1, 3 plates tall; also 1 axlehole, 1 barhole
+3942c  Cone 2 x 2 x 2 with Hollow Stud Open  cells 2x2, 6 plates tall; top studs only at cells [(0.5, 0.5)] (.5 = centred between cells); also 1 axlehole, 1 barhole
+4740  Dish 2 x 2 Inverted  cells 2x2, 1 plates tall; top studs only at cells [(0.5, 0.5)] (.5 = centred between cells); also 1 barhole
+43898  Dish 3 x 3 Inverted  cells 3x3, 2 plates tall; top studs only at cells [(1, 1)]; also 1 barhole
+3960  Dish 4 x 4 Inverted  cells 4x4, 2 plates tall; top studs only at cells [(1.5, 1.5)] (.5 = centred between cells); also 1 axlehole
+30367a  Cylinder 2 x 2 with Dome Top with Blocked Stud  cells 2x2, 3 plates tall; top studs only at cells [(0.5, 0.5)] (.5 = centred between cells)
+85080  Brick 2 x 2 Corner Round with Stud Notch and Reinforced Underside  cells 2x2, 3 plates tall; top studs only at cells [(0, 0), (1, 1)]; attaches below only at cells [(0, 0), (1, 1)]
+3063b  Brick 2 x 2 Corner Round with Stud Notch  cells 2x2, 3 plates tall; top studs only at cells [(0, 0), (1, 1)]; attaches below only at cells [(0, 0), (1, 1)]; at rot=0 its thin side faces front
+4150  Tile 2 x 2 Round with Cross Underside Stud  cells 2x2, 1 plates tall; no top studs
+15535  Tile 2 x 2 Round with Hole  cells 2x2, 1 plates tall; no top studs; also 1 pinhole
+85861  Plate 1 x 1 Round with Open Stud  cells 1x1, 1 plates tall; also 1 barhole
+## Slopes
+54200  Slope Brick 31 1 x 1 x 0.667  cells 1x1, 2 plates tall; no top studs; at rot=0 its low edge faces front
+85984  Slope Brick 31 1 x 2 x 0.667  cells 2x1, 2 plates tall; no top studs; at rot=0 its low edge faces front
+3040b  Slope Brick 45 2 x 1  cells 1x2, 3 plates tall; top studs only at cells [(0, 1)]; at rot=0 its low edge faces front
+3039  Slope Brick 45 2 x 2  cells 2x2, 3 plates tall; top studs only at cells [(0, 1), (1, 1)]; at rot=0 its low edge faces front
+3038  Slope Brick 45 2 x 3  cells 3x2, 3 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1)]; at rot=0 its low edge faces front
+3037  Slope Brick 45 2 x 4  cells 4x2, 3 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1), (3, 1)]; at rot=0 its low edge faces front
+4286  Slope Brick 33 3 x 1  cells 1x3, 3 plates tall; top studs only at cells [(0, 2)]; at rot=0 its low edge faces front
+3298  Slope Brick 33 3 x 2  cells 2x3, 3 plates tall; top studs only at cells [(0, 2), (1, 2)]; at rot=0 its low edge faces front
+3297  Slope Brick 33 3 x 4  cells 4x3, 3 plates tall; top studs only at cells [(0, 2), (1, 2), (2, 2), (3, 2)]; at rot=0 its low edge faces front
+60481a  Slope Brick 65 2 x 1 x 2 with Symmetric Stud Holder  cells 1x2, 6 plates tall; top studs only at cells [(0, 1)]; at rot=0 its low edge faces front
+4460b  Slope Brick 75 2 x 1 x 3 with Hollow Stud  cells 1x2, 9 plates tall; top studs only at cells [(0, 1)]; at rot=0 its low edge faces front; also 1 barhole
+3044c  Slope Brick 45 2 x 1 Double with Bottom Stud Holder  cells 1x2, 3 plates tall; no top studs
+3043  Slope Brick 45 2 x 2 Double  cells 2x2, 3 plates tall; no top studs
+3045  Slope Brick 45 2 x 2 Double Convex  cells 2x2, 3 plates tall; top studs only at cells [(0, 1)]; at rot=0 its low edge faces front
+3046  Slope Brick 45 2 x 2 Double Concave  cells 2x2, 3 plates tall; top studs only at cells [(0, 0), (0, 1), (1, 1)]; attaches below only at cells [(0, 0), (0, 1), (1, 1)]; at rot=0 its thin side faces front
+15571  Slope Brick 45 1 x 2 Triple with Bottom Stud Holder  cells 2x1, 3 plates tall; no top studs; at rot=0 its low edge faces front
+92946  Slope Plate 45.73 2 x 1  cells 1x2, 1 plates tall; top studs only at cells [(0, 1)]
+## Inverted slopes
+3665a  Slope Brick 45 2 x 1 Inverted without Inner Stopper Ring  cells 1x2, 3 plates tall; attaches below only at cells [(0, 1)]; at rot=0 its overhang faces front; also 1 pin, 1 barhole
+3660a  ~Slope Brick 45 2 x 2 Inverted without Inner Stopper Ring (Obsolete)  cells 2x2, 3 plates tall; attaches below only at cells [(0, 1), (1, 1)]; at rot=0 its overhang faces front; also 1 bar, 2 pin
+4287a  Slope Brick 33 3 x 1 Inverted with Notch and Thick Front  cells 1x3, 3 plates tall; attaches below only at cells [(0, 2)]; at rot=0 its overhang faces front; also 2 pin
+3747b  Slope Brick 33 3 x 2 Inverted with Ribs between Studs  cells 2x3, 3 plates tall; attaches below only at cells [(0, 2), (1, 2)]; at rot=0 its overhang faces front
+2449  Slope Brick 75 2 x 1 x 3 Inverted  cells 1x2, 9 plates tall; attaches below only at cells [(0, 1)]; at rot=0 its overhang faces front; also 2 barhole
+## Curved slopes
+11477  Slope Brick Curved 2 x 1  cells 1x2, 2 plates tall; no top studs; attaches below only at cells [(0, 0)]; at rot=0 its low edge faces front
+15068  Slope Brick Curved 2 x 2 x 0.667  cells 2x2, 2 plates tall; no top studs; attaches below only at cells [(0, 0), (1, 0)]; at rot=0 its low edge faces front
+50950  Slope Brick Curved 3 x 1  cells 1x3, 3 plates tall; no top studs; attaches below only at cells [(0, 0), (0, 1)]; at rot=0 its low edge faces front
+61678  Slope Brick Curved 4 x 1  cells 1x4, 3 plates tall; no top studs; attaches below only at cells [(0, 0), (0, 1)]; at rot=0 its low edge faces front
+93273  Slope Brick Curved 4 x 1 Double  cells 1x4, 2 plates tall; no top studs; attaches below only at cells [(0, 0), (0, 3)]
+6091  Brick 2 x 1 x 1.333 with Curved Top  cells 1x2, 3 plates tall; top studs only at cells [(0, 1)]; attaches below only at cells [(0, 0)]; at rot=0 its thin side faces back
+6215  Brick 2 x 3 with Curved Top  cells 3x2, 3 plates tall; top studs only at cells [(0, 0), (0, 1), (1, 0), (1, 1)]; at rot=0 its low edge faces right
+6191  Brick 1 x 4 x 1.333 with Curved Top  cells 4x1, 4 plates tall; no top studs; at rot=0 its low edge faces front
+30165  Brick 2 x 2 with Curved Top and 2 Studs on Top  cells 2x2, 3 plates tall; top studs only at cells [(0, 0.5), (1, 0.5)] (.5 = centred between cells)
+47457  Slope Brick Curved 2 x 2 x 2/3 Triple with Two Top Studs  cells 2x2, 2 plates tall; top studs only at cells [(0, 1), (1, 1)]; at rot=0 its low edge faces front
+88930  Slope Brick Curved 2 x 4 with Underside Studs  cells 4x2, 2 plates tall; no top studs; at rot=0 its low edge faces front
+44126  Slope Brick Curved 6 x 2  cells 2x6, 3 plates tall; top studs only at cells [(0, 4), (0, 5), (1, 4), (1, 5)]; at rot=0 its low edge faces front
+24201  Slope Brick Curved 2 x 1 Inverted  cells 1x2, 2 plates tall; no anti-studs underneath; at rot=0 its low edge faces back
+32803  Slope Brick Curved 2 x 2 Inverted  cells 2x2, 2 plates tall; no anti-studs underneath; at rot=0 its low edge faces back
+13547  Slope Brick Curved 4 x 1 Inverted  cells 1x4, 3 plates tall; at rot=0 its low edge faces back
+29119  Slope Brick Curved 2 x 1 with Cutout Right  cells 1x1, 2 plates tall (body 1x1.85 studs); no top studs; at rot=0 its thin side faces back
+29120  Slope Brick Curved 2 x 1 with Cutout Left  cells 1x1, 2 plates tall (body 1x1.85 studs); no top studs; at rot=0 its thin side faces back
+37352  Brick 1 x 2 with Curved Top  cells 2x1, 3 plates tall; no top studs; at rot=0 its low edge faces front
+24309  Slope Brick Curved 3 x 2  cells 2x3, 3 plates tall; no top studs; attaches below only at cells [(0, 0), (0, 1), (1, 0), (1, 1)]; at rot=0 its low edge faces front
+## Wedge plates and wedges
+43722a  Wing 2 x 3 Right without Chamfer  cells 2x3, 1 plates tall; top studs only at cells [(1, 0), (1, 1), (1, 2)]; no anti-studs underneath; at rot=0 its thin side faces left
+43723a  Wing 2 x 3 Left without Chamfer  cells 2x3, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2)]; no anti-studs underneath; at rot=0 its thin side faces right
+41769a  Wing 2 x 4 Right without Chamfer  cells 2x4, 1 plates tall; top studs only at cells [(1, 0), (1, 1), (1, 2), (1, 3)]; attaches below only at cells [(0, 3), (1, 0), (1, 1), (1, 2), (1, 3)]; at rot=0 its thin side faces left
+41770a  Wing 2 x 4 Left without Chamfer  cells 2x4, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2), (0, 3)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3)]; at rot=0 its thin side faces right
+51739  Wing 2 x 4  cells 2x2, 1 plates tall (body 3.85x2 studs); attaches below only at cells [(-1, 1), (0, 0), (0, 1), (1, 0), (1, 1), (2, 1)]; at rot=0 its thin side faces front
+2450  Plate 3 x 3 without Corner  cells 3x3, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]; at rot=0 its thin side faces front
+24307  Wing 2 x 2 Right  cells 1x2, 1 plates tall (body 1.92x2 studs); at rot=0 its thin side faces right
+24299  Wing 2 x 2 Left  cells 1x2, 1 plates tall (body 1.92x2 studs); at rot=0 its thin side faces left
+48183  Wing 3 x 4 with 1 x 2 Cutout with Stud Notches  cells 4x3, 1 plates tall; top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]; attaches below only at cells [(0, 1), (0, 2), (1, 0), (1, 1), (2, 0), (2, 1), (3, 1), (3, 2)]; at rot=0 its thin side faces back
+4859  Wing 3 x 4 with 1 x 2 Cutout without Stud Notches  cells 4x3, 1 plates tall; top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]; attaches below only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]; at rot=0 its thin side faces back
+50304  Wing 3 x 8 Pentagonal Right  cells 3x8, 1 plates tall; top studs only at cells [(0, 6), (0, 7), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (2, 0), (2, 1), (2, 2)]; attaches below only at cells [(0, 6), (0, 7), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (2, 0), (2, 1)]; at rot=0 its thin side faces front
+50305  Wing 3 x 8 Pentagonal Left  cells 3x8, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (0, 7), (1, 3), (1, 4)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (0, 7), (1, 2), (1, 3)]; at rot=0 its thin side faces front
+54383  Wing 3 x 6 Right  cells 2.95x6, 1 plates tall; top studs only at cells [(1, 3), (1, 4), (1, 5), (2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)]; attaches below only at cells [(0, 5), (1, 2), (1, 3), (1, 4), (1, 5), (2, 0), (2, 1), (2, 2), (2, 3), (2, 4)]; at rot=0 its thin side faces front
+54384  Wing 3 x 6 Left  cells 2.95x6, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 3), (1, 4), (1, 5)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 2), (1, 3), (1, 4), (1, 5)]; at rot=0 its thin side faces front
+47759  Wedge 2 x 4 Triple  cells 4x2, 3 plates tall; top studs only at cells [(1, 1), (2, 1)]; attaches below only at cells [(0, 1), (1, 1), (2, 1), (3, 1)]; at rot=0 its low edge faces front; also 1 bar
+41747  Wedge 2 x 6 Double Right  cells 2x6, 3 plates tall; top studs only at cells [(1, 4), (1, 5)]; attaches below only at cells [(0, 4), (0, 5), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5)]; at rot=0 its low edge faces left
+41748  Wedge 2 x 6 Double Left  cells 2x6, 3 plates tall; top studs only at cells [(0, 4), (0, 5)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 4), (1, 5)]; at rot=0 its low edge faces right
+6564  Wedge 3 x 2 Right  cells 2x3, 3 plates tall; top studs only at cells [(1, 0), (1, 1), (1, 2)]; attaches below only at cells [(1, 0), (1, 1), (1, 2)]; at rot=0 its bar faces right; also 2 bar
+6565  Wedge 3 x 2 Left  cells 2x3, 3 plates tall; top studs only at cells [(0, 0), (0, 1), (0, 2)]; attaches below only at cells [(0, 0), (0, 1), (0, 2)]; at rot=0 its bar faces left; also 2 bar
+43710  Wedge 4 x 2 Double Left  cells 2x4, 3 plates tall; top studs only at cells [(0, 3)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3), (1, 2), (1, 3)]; at rot=0 its low edge faces front
+43711  Wedge 4 x 2 Double Right  cells 2x4, 3 plates tall; top studs only at cells [(1, 3)]; attaches below only at cells [(0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (1, 3)]; at rot=0 its low edge faces front
+## SNOT bricks and brackets
+87087  Brick 1 x 1 with Stud on 1 Side  cells 1x1, 3 plates tall; at rot=0 its side studs face front (1 side stud); also 1 barhole
+4070  Brick 1 x 1 with Headlight  cells 1x1, 3 plates tall; at rot=0 its side studs face front (1 side stud); also 1 barhole, 1 pinhole
+47905  Brick 1 x 1 with Studs on Two Opposite Sides  cells 1x1, 3 plates tall (body 1x1.4 studs) (2 side studs); also 1 barhole
+26604  Brick 1 x 1 with Studs on Two Adjacent Sides  cells 1x1, 3 plates tall; at rot=0 its side studs face right (2 side studs); also 2 barhole
+4733  Brick 1 x 1 with Studs on Four Sides  cells 1x1, 3 plates tall (body 1.4x1.4 studs) (4 side studs); also 3 barhole
+11211  Brick 1 x 2 with Two Studs on One Side  cells 2x1, 3 plates tall; at rot=0 its side studs face front (2 side studs); also 1 bar, 2 barhole
+22885  Brick 1 x 2 x 1.667 with Studs on 1 Side  cells 2x1, 5 plates tall; at rot=0 its side studs face front (4 side studs); also 4 barhole
+30414  Brick 1 x 4 with Studs on Side  cells 4x1, 3 plates tall; at rot=0 its side studs face front (4 side studs); also 3 bar, 4 barhole
+99780  Bracket 1 x 2 - 1 x 2 Up  cells 2x1, 1 plates tall (body 2x1.4 studs); at rot=0 its side studs face front (2 side studs); also 2 barhole
+99781  Bracket 1 x 2 - 1 x 2 Down  cells 2x1, 2.5 plates tall (body 2x1.4 studs); at rot=0 its side studs face front (2 side studs); also 2 barhole
+99207  Bracket 1 x 2 - 2 x 2 Up  cells 2x1, 1 plates tall (body 2x1.4 studs); at rot=0 its side studs face front (4 side studs); also 4 barhole
+44728  Bracket 1 x 2 - 2 x 2 Down  cells 2x1, 5 plates tall (body 2x1.4 studs); at rot=0 its side studs face front (4 side studs); also 4 barhole
+2436b  Bracket 1 x 2 - 1 x 4 with Rounded Corners  cells 4x1, 2.5 plates tall (body 4x1.4 studs); top studs only at cells [(1, 0), (2, 0)]; at rot=0 its side studs face front (4 side studs); also 4 barhole
+93274  Bracket 1 x 2 - 2 x 4  cells 4x1, 5 plates tall (body 4x1.4 studs); top studs only at cells [(1, 0), (2, 0)]; at rot=0 its side studs face front (8 side studs); also 8 barhole
+36840  Bracket 1 x 1 - 1 x 1 Up  cells 1x1, 1 plates tall (body 1x1.4 studs); at rot=0 its side studs face front (1 side stud); also 1 barhole
+36841  Bracket 1 x 1 - 1 x 1 Down  cells 1x1, 2.5 plates tall (body 1x1.4 studs); at rot=0 its side studs face front (1 side stud); also 1 barhole
+99206  Plate 2 x 2 x 0.667 with Two Studs On Side and Two Raised with Closed Understud  cells 2x2, 2 plates tall; at rot=0 its side studs face front (2 side studs); also 2 barhole
+15573  Plate 1 x 2 with Groove with 1 Centre Stud, without Understud  cells 2x1, 1 plates tall; top studs only at cells [(0.5, 0)] (.5 = centred between cells); also 1 barhole
+87580  Plate 2 x 2 with Groove with 1 Centre Stud  cells 2x2, 1 plates tall; top studs only at cells [(0, 0), (0, 1), (0.5, 0.5), (1, 0), (1, 1)] (.5 = centred between cells); also 1 barhole
+18674  Plate 2 x 2 Round with 1 Centre Stud  cells 2x2, 1 plates tall; top studs only at cells [(0.5, 0.5)] (.5 = centred between cells); also 1 barhole
+3794b  Plate 1 x 2 with Groove with 1 Centre Stud  cells 2x1, 1 plates tall; top studs only at cells [(0.5, 0)] (.5 = centred between cells); also 1 barhole
+## Clips, bars, handles, hinges
+60897  Plate 1 x 1 with Clip Vertical (Thick C-Clip)  cells 1x1, 1 plates tall (body 1x1.7 studs); at rot=0 its clip faces front; also 1 clip
+61252  Plate 1 x 1 with Clip Horizontal (Thick C-Clip)  cells 1x1, 1 plates tall (body 1x1.7 studs); at rot=0 its clip faces front; also 1 clip
+63868  Plate 1 x 2 with Clip Horizontal on End (Thick C-Clip)  cells 2x1, 1 plates tall (body 2.7x1 studs); at rot=0 its clip faces right; also 1 clip
+11476  Plate 1 x 2 with Clip Horizontal on Side (Thick C-Clip)  cells 2x1, 1 plates tall (body 2x1.7 studs); at rot=0 its clip faces front; also 1 clip
+60470a  Plate 1 x 2 with 2 Clips Horizontal (Thick U-Clips)  cells 2x1, 1 plates tall (body 2x1.7 studs); at rot=0 its clip faces front; also 2 clip
+15712  Tile 1 x 1 with Clip (Thick C-Clip)  cells 1x1, 2.25 plates tall; no top studs; also 1 clip
+60478  Plate 1 x 2 with Handle on End  cells 2x1, 1 plates tall (body 2.8x1 studs); at rot=0 its bar faces right; also 1 bar
+48336  Plate 1 x 2 with Handle Type 2  cells 2x1, 1 plates tall (body 2x1.8 studs); at rot=0 its bar faces front; also 1 bar
+2540  Plate 1 x 2 with Handle  cells 2x1, 1 plates tall (body 2x1.8 studs); at rot=0 its bar faces front; also 3 bar
+3839b  Plate 1 x 2 with Handles Type 2  cells 3x2, 1 plates tall; top studs only at cells [(0.5, 1), (1.5, 1)] (.5 = centred between cells); at rot=0 its thin side faces front; also 2 bar
+30374  Bar 4L Lightsaber Blade  cells 1x1, 10 plates tall (body 0.4x0.4 studs); no top studs; no anti-studs underneath; also 1 bar
+87994  Bar 3L  cells 1x1, 7.5 plates tall (body 0.4x0.4 studs); no top studs; no anti-studs underneath; also 1 bar
+48729a  Bar 1.5L with Clip without Hole in Shaft  cells 1x1, 4.75 plates tall (body 1.1x0.4 studs); no top studs; no anti-studs underneath; also 1 clip, 1 bar
+4081b  Plate 1 x 1 with Clip Light Type 2  cells 1x1, 1 plates tall (body 1x1.9 studs); at rot=0 its thin side faces back (2 side studs); also 1 barhole
+4735  Brick 1 x 1 x 0.667 Round with Bar and Clip Vertical  cells 1x1, 2 plates tall (body 0.8x2.63 studs); at rot=0 its thin side faces front; also 1 pin, 1 clip, 1 bar, 1 barhole
+44301a  Hinge Plate 1 x 2 Locking with Groove with Single Finger on End Vertical  cells 2x1, 1 plates tall (body 2.77x1 studs); at rot=0 its finger faces right; also 1 finger
+44302a  Hinge Plate 1 x 2 Locking with Dual Finger on End Vertical with Groove on Short Side  cells 2x1, 1 plates tall (body 2.8x1 studs); at rot=0 its finger faces right; also 1 finger
+3937  Hinge 1 x 2 Base  cells 2x1, 2.75 plates tall; no top studs; at rot=0 its thin side faces front; also 1 finger
+3938  Hinge 1 x 2 Top  cells 2x1, 2 plates tall; no anti-studs underneath; also 2 barhole, 1 finger
+2429  Hinge Plate 1 x 4 Base  cells 2x1, 1 plates tall (body 2.4x1.4 studs); at rot=0 its thin side faces left; also 1 barhole
+2430  Hinge Plate 1 x 4 Top  cells 2x1, 1 plates tall (body 2.4x1.4 studs); at rot=0 its thin side faces right
+30383  Hinge Plate 1 x 2 Locking with Single Finger On Top  cells 2x1, 1 plates tall; top studs only at cells [(0, 0)]; at rot=0 its finger faces right; also 1 finger
+44567a  Hinge Plate 1 x 2 Locking with Groove with Single Finger On Side Vertical  cells 2x1, 1 plates tall (body 2x1.77 studs); at rot=0 its finger faces front; also 1 finger
+2452  Hinge Plate 1 x 2 with 3 Fingers On Side  cells 2x1, 1 plates tall (body 2x1.7 studs); at rot=0 its finger faces front; also 1 finger
+73983  Hinge Plate 1 x 4 (Complete)  cells 4x1, 1 plates tall (body 4x1.4 studs); also 1 barhole
+## Ball joints
+14417  Plate 1 x 2 with Ball Joint-8 on Side  cells 2x1, 1 plates tall (body 2x1.9 studs); at rot=0 its gen faces front; also 2 barhole, 1 gen
+14704  Plate 1 x 2 with Socket Joint-8 with Friction Centre  cells 2x1, 1 plates tall (body 2x1.75 studs); at rot=0 its gen faces front; also 2 barhole, 1 gen
+14418  Plate 1 x 2 with Socket Joint-8 with Friction  cells 2x1, 1 plates tall (body 2.75x1 studs); at rot=0 its gen faces right; also 2 barhole, 1 gen
+14419  Plate 1 x 2 with Socket Joint-8 with Friction and Ball Joint-8  cells 2x1, 1 plates tall (body 3.65x1 studs); also 2 barhole, 2 gen
+22890  Plate 1 x 2 with Ball Joint-8 on End  cells 2x1, 1 plates tall (body 2.9x1 studs); at rot=0 its gen faces right; also 2 barhole, 1 gen
+2508  Plate 1 x 2 with 3L Extension and Towball  cells 2x5, 1 plates tall (body 2x5.4 studs); top studs only at cells [(0, 4), (1, 4)]; attaches below only at cells [(0, 4), (1, 4)]; at rot=0 its gen faces front; also 1 gen, 1 bar
+15706  Plate 1 x 4 with Plate 1 x 4 at 45 Degrees  cells 4x4, 1 plates tall (body 4.71x4.54 studs); top studs only at cells [(0, 0), (1, 0), (1.5, 3.5), (2, 0), (2, 2.5), (3, 0), (3, 2), (3.5, 1)] (.5 = centred between cells); attaches below only at cells [(0, 0), (1, 0), (2, 0), (3, 0), (3, 2)]; at rot=0 its thin side faces left
+3731  Plate 2 x 2 with Towball  cells 2x3, 1 plates tall (body 2x3.4 studs); top studs only at cells [(0, 1), (0, 2), (1, 1), (1, 2)]; attaches below only at cells [(0, 1), (0, 2), (1, 1), (1, 2)]; at rot=0 its gen faces front; also 1 gen
+## Eyes, teeth, claws, plants, details
+98138p07  Tile 1 x 1 Round with Eye Pattern  cells 1x1, 1 plates tall; no top studs
+14769p0d  Tile 2 x 2 Round with Round Underside Stud with Eye and Eyelid Pattern  cells 2x2, 1 plates tall; no top studs
+15070  Plate 1 x 1 with Tooth Perpendicular  cells 1x1, 3 plates tall (body 1x1.4 studs); at rot=0 its thin side faces back
+49668  Plate 1 x 1 with Tooth In-line  cells 1x2, 1 plates tall; top studs only at cells [(0, 1)]; attaches below only at cells [(0, 1)]; at rot=0 its thin side faces front
+53451  Minifig Helmet Viking Horn  cells 1x1, 1.75 plates tall (body 0.5x1.7 studs); no top studs; no anti-studs underneath; at rot=0 its bar faces front; also 1 bar
+87747  Bar 0.5L with Curved Blade 2L  cells 1x1, 6.25 plates tall (body 0.75x1.5 studs); no top studs; no anti-studs underneath; at rot=0 its low edge faces front; also 1 bar
+11089  Claw Flexible 4L with Bar 0.5L  cells 0.98x1, 11.25 plates tall; no top studs; no anti-studs underneath; at rot=0 its thin side faces front; also 1 bar
+3957a  Antenna 4H with Rounded Top  cells 1x1, 1 plates tall; also 1 bar
+4592  Hinge Control Stick Base  cells 1x1, 1.75 plates tall; no top studs; also 1 finger
+4593  Hinge Control Stick  cells 1x1, 5.25 plates tall (body 0.4x0.4 studs); no top studs; no anti-studs underneath; also 1 finger
+30153  Rock 1 x 1 Gem Facetted  cells 1x1, 2.75 plates tall; no top studs; no anti-studs underneath; also 1 bar
+33291  Plate 1 x 1 Round with Tabs  cells 1x1, 1 plates tall; also 1 barhole
+24866  Plate 1 x 1 with 5 Petals  cells 0.99x0.98, 1 plates tall; also 1 barhole
+32607  Plate 1 x 1 Round with 3 Leaves  cells 1x1, 1 plates tall (body 1.88x1.79 studs); at rot=0 its thin side faces left; also 1 barhole
+2423  Plant Leaves 4 x 3  cells 1x3, 1 plates tall (body 2.6x3.9 studs); top studs only at cells [(-1, 0), (-1, 1), (0, -1), (0, 2), (1, 0), (1, 1)]; attaches below only at cells [(0, -1), (0, 2)]; at rot=0 its thin side faces back; also 6 barhole
+2417  Plant Leaves 6 x 5  cells 3x4, 1 plates tall (body 4.8x5.8 studs); top studs only at cells [(-1, 2), (-1, 3), (-1, 4), (0, 0), (0, 1), (0, 4), (1, -1), (1, 2), (2, 0), (2, 1)]; attaches below only at cells [(-1, 2), (-1, 4), (1, -1), (1, 2), (3, 2), (3, 4)]; at rot=0 its thin side faces front; also 14 barhole
+3742  Plant Flower  cells 1x1, 0.25 plates tall; no anti-studs underneath
+4728  Plant Flower 2 x 2 with Hollow Stud  cells 1.97x2, 3 plates tall; top studs only at cells [(0.5, 0.5)] (.5 = centred between cells); also 1 barhole
+6255  Plant 1 x 1 x 0.667 Round with 3 Large Leaves  cells 3x4, 2 plates tall (body 4.6x4.41 studs); top studs only at cells [(1, 1)]; attaches below only at cells [(1, 1)]; at rot=0 its thin side faces back
+30176  Plant Brick 1 x 1 Round with 3 Bamboo Leaves  cells 2.94x3, 3 plates tall (body 2.94x3.8 studs); top studs only at cells [(0, 1)]; attaches below only at cells [(0, 1)]; at rot=0 its thin side faces right; also 1 barhole
+4079  Minifig Seat 2 x 2  cells 2x2, 1 plates tall; top studs only at cells [(0, 0), (1, 0)]; at rot=0 its thin side faces front
+3829c01  Car Steering Stand and Wheel (Complete)  cells 2x1.01, 5.84 plates tall; no top studs; at rot=0 its thin side faces back; also 1 bar
+2432  Tile 1 x 2 with Handle  cells 2x1, 4 plates tall; no top studs; at rot=0 its bar faces left; also 1 bar
+4865a  Panel 1 x 2 x 1 with Square Corners  cells 2x1, 3 plates tall; no top studs; at rot=0 its thin side faces front
+2877  Brick 1 x 2 with Grille  cells 2x1, 3 plates tall; also 1 bar
+61409  ~Slope Brick 18 2 x 1 x 0.667 Grille (Obsolete)  cells 1x2, 2 plates tall; no top studs; at rot=0 its low edge faces front
+6019  Plate 1 x 1 with Clip Horizontal (Thick U-Clip)  cells 1x1, 1 plates tall (body 1x1.7 studs); at rot=0 its clip faces front; also 1 clip
+4349  Minifig Loudhailer  cells 1x1, 3.75 plates tall (body 1x2.2 studs); no top studs; at rot=0 its side studs face back (1 side stud); also 2 barhole, 1 bar
+30031  Minifig Handlebars  cells 3x1, 3 plates tall; no top studs; no anti-studs underneath; also 3 bar
+4599b  Tap 1 x 1 without Hole in Spout  cells 1x1, 3 plates tall (body 0.8x1.4 studs); at rot=0 its thin side faces front; also 2 bar
+2654a  Dish 2 x 2 with Rim  cells 2x2, 1 plates tall; no anti-studs underneath
+28809  =Plate 1 x 2 with Offset Peghole on Underside  cells 2x1, 2.38 plates tall; at rot=0 its thin side faces left; also 1 pinhole, 2 barhole
+## Windows, doors, glass
+60592  Window 1 x 2 x 2 without Sill  cells 2x1, 6 plates tall; also 2 barhole, 1 gen
+60601  Glass for Window 1 x 2 x 2 without Sill  cells 1x1, 4.88 plates tall (body 1.65x0.2 studs); no top studs; no anti-studs underneath; also 1 gen
+60593  Window 1 x 2 x 3 without Sill  cells 2x1, 9 plates tall; also 2 barhole, 1 finger
+60602  Glass for Window 1 x 2 x 3  cells 1x1, 7.88 plates tall (body 1.65x0.2 studs); no top studs; no anti-studs underneath
+60594  Window 1 x 4 x 3 without Shutter Tabs  cells 4x1, 9 plates tall; also 2 barhole, 4 finger
+60603  =Glass for Window 1 x 4 x 3 Opening  cells 3x1, 7.5 plates tall (body 3.7x0.4 studs); no top studs; no anti-studs underneath; also 1 finger
+60596  Door 1 x 4 x 6 Frame  cells 4x1, 18 plates tall; also 2 barhole, 2 finger, 1 gen
+60623  Door 1 x 4 x 6 with 4 Panes and Stud Handle  cells 3x1, 16.75 plates tall (body 3.55x0.7 studs); no top studs; no anti-studs underneath; at rot=0 its finger faces left (2 side studs); also 1 barhole, 1 finger
+3065  Brick 1 x 2 without Centre Stud  cells 2x1, 3 plates tall; also 1 bar
+3066  Brick 1 x 4 without Centre Studs  cells 4x1, 3 plates tall; also 3 bar
+4864b  Panel 1 x 2 x 2 with Hollow Studs  cells 2x1, 6 plates tall; at rot=0 its thin side faces front; also 2 barhole
+57895  Glass for Window 1 x 4 x 6  cells 3x1, 16.75 plates tall (body 3.62x0.2 studs); no top studs; no anti-studs underneath; also 2 finger
+3823  Windscreen 2 x 4 x 2  cells 4x2, 6 plates tall; top studs only at cells [(0, 1), (3, 1)]; attaches below only at cells [(0, 0), (0, 1), (1, 0), (2, 0), (3, 0), (3, 1)]; at rot=0 its low edge faces front; also 2 barhole
+2377  Window 1 x 2 x 2 Plane  cells 2x1, 6 plates tall; at rot=0 its thin side faces back
+2437  Windscreen 3 x 4 x 1.333  cells 4x3, 4 plates tall; top studs only at cells [(0, 1), (3, 1)]; attaches below only at cells [(0, 0), (1, 0), (2, 0), (3, 0)]; at rot=0 its low edge faces front; also 2 barhole
+3822  Door 1 x 3 x 1 Left  cells 1x3, 3 plates tall; top studs only at cells [(0, 0)]; attaches below only at cells [(0, 0)]; at rot=0 its thin side faces back
+3821  Door 1 x 3 x 1 Right  cells 1x3, 3 plates tall; top studs only at cells [(0, 0)]; attaches below only at cells [(0, 0)]; at rot=0 its thin side faces back
+60032  Window 1 x 2 x 2 Plane with Single Hole Top and Bottom for Glass  cells 2x1, 6 plates tall; at rot=0 its thin side faces back; also 1 gen, 2 barhole
+60607  Window 1 x 2 x 3 Pane Latticed with Reinforced Joints  cells 1x1, 7.75 plates tall (body 0.38x1.76 studs); no top studs; no anti-studs underneath; at rot=0 its finger faces back; also 1 finger
+60608  Window 1 x 2 x 3 Pane with Thick Corner Tabs  cells 1x1, 7.75 plates tall (body 0.4x1.8 studs); no top studs; no anti-studs underneath; at rot=0 its finger faces back; also 1 finger
+## Wheels
+4600  Plate 2 x 2 with 2 Wheel Pins  cells 2x2, 1 plates tall (body 3.4x2 studs); also 2 bar
+4624  Wheel Rim 6.4 x 8  cells 1x1, 2.5 plates tall; no top studs; no anti-studs underneath; also 1 barhole, 1 gen
+3641  Tyre 6/ 50 x 8 Offset Tread  cells 1x1, 4.5 plates tall (body 1.8x0.8 studs); no top studs; no anti-studs underneath; also 1 gen
+2926  Plate 1 x 4 with 2 Wheel Pins  cells 4x1, 1 plates tall (body 5.4x1 studs); also 2 bar, 4 barhole
+6014b  Wheel Rim 12 x 11 with Notched Hole  cells 1x1, 3.25 plates tall (body 1.3x1.4 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces front
+87697  Tyre 12/ 40 x 11 Wide with Centre Band  cells 1x1, 6.25 plates tall (body 2.5x1.4 studs); no top studs; no anti-studs underneath
+30027b  Wheel Rim 8 x 8 Notched Hole, Two Slots, for Wheel Holding Pin  cells 1x1, 2.5 plates tall; no top studs; no anti-studs underneath; at rot=0 its thin side faces front; also 1 axlehole
+30028b  Tyre 8/ 40 x 8 Slick Smooth  cells 1x1, 4.5 plates tall (body 1.8x1 studs); no top studs; no anti-studs underneath
+6157  Plate 2 x 2 with 2 Wheel Pins Extended without Wishbones  cells 3x2, 1 plates tall (body 4.4x2 studs); top studs only at cells [(0.5, 0), (0.5, 1), (1.5, 0), (1.5, 1)] (.5 = centred between cells); also 2 bar
+55981  Wheel Rim 14 x 18 with Holes on Both Sides (Needs Work)  cells 1x2, 5.25 plates tall (body 2.1x2 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces front; also 2 pinhole
+56890  Tyre 12/ 61 x 11 Balloon  cells 3x1, 7.5 plates tall (body 3x1.4 studs); no top studs; no anti-studs underneath
+18976  Wheel Rim 11 x 18 with Vented Disc Brake  cells 1x1, 5.5 plates tall (body 2.2x1.5 studs); no top studs; no anti-studs underneath; at rot=0 its side studs face front (1 side stud); also 1 axlehole
+18977  Tyre 11.2/ 28 x 17.6 Intermediate  cells 3x1, 7.5 plates tall (body 3x1.4 studs); no top studs; no anti-studs underneath
+42610  Wheel Rim 8 x 11.2 with Centre Groove  cells 1x1, 3.5 plates tall (body 1.4x1 studs); no top studs; no anti-studs underneath; also 1 pinhole
+51011  Tyre 6.4/ 75 x 8 Shallow Offset Tread  cells 1x1, 5.5 plates tall (body 2.19x0.8 studs); no top studs; no anti-studs underneath
+50951  Tyre 6/ 30 x 11  cells 1x1, 4.75 plates tall (body 1.9x0.8 studs); no top studs; no anti-studs underneath
+93593  Wheel Rim 6.4 x 11 with 8 Straight Spokes  cells 1x1, 3.5 plates tall (body 1.4x0.8 studs); no top studs; no anti-studs underneath; also 1 barhole
+2496  Wheel Trolley  cells 1x1, 2.5 plates tall (body 2.4x1 studs); no top studs; no anti-studs underneath; at rot=0 its bar faces left; also 1 bar
+2655  Plate 2 x 2 Round with 2 Wheel Clips  cells 2x2, 2.25 plates tall; no anti-studs underneath; also 2 clip, 1 gen
+4488  Plate 2 x 2 with 1 Wheel Pin  cells 2x2, 2 plates tall (body 2.7x2 studs); attaches below only at cells [(1, 0), (1, 1)]; at rot=0 its bar faces right; also 2 bar
+3137c01  Brick 2 x 2 with Red Wheels (Complete)  cells 4x2, 4 plates tall; top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)] (2 side studs)
+122c01  Plate 2 x 2 with Red Wheels (Complete)  cells 4x2, 2 plates tall; top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)] (2 side studs)
+## Vehicle bodywork
+50745  Car Mudguard 4 x 2.5 x 2  cells 4x2, 5 plates tall (body 4x2.4 studs); top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]; at rot=0 its bar faces back; also 1 bar
+98282  Car Mudguard 4 x 2.5 x 1  cells 3.98x2, 3 plates tall (body 3.98x2.44 studs); top studs only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]; attaches below only at cells [(1, 1), (2, 1)]; at rot=0 its bar faces back; also 1 bar
+3788  Car Mudguard 2 x 4  cells 4x2, 2 plates tall; attaches below only at cells [(1, 0), (1, 1), (2, 0), (2, 1)]
+62361  Car Mudguard 6 x 1.5 x 1 with Arch  cells 1x6, 3 plates tall (body 1.49x6 studs); attaches below only at cells [(0, 0), (0, 5)]; at rot=0 its thin side faces left
+28326  Car Mudguard 4 x 3 x 1  cells 4x3, 3 plates tall; top studs only at cells [(1, 1), (1, 2), (2, 1), (2, 2)]; at rot=0 its thin side faces back
+57783  Windscreen 3 x 4 x 1.333  cells 4x3, 4 plates tall; top studs only at cells [(0, 2), (3, 2)]; attaches below only at cells [(0, 0), (1, 0)]; at rot=0 its low edge faces front; also 2 barhole
+92583  Windscreen 3 x 6 x 2  cells 6x3, 6 plates tall; top studs only at cells [(0, 2), (5, 2)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (5, 1), (5, 2)]; at rot=0 its low edge faces front; also 2 barhole
+6070  Windscreen 5 x 2 x 1.667  cells 2x5, 5 plates tall; top studs only at cells [(0, 4), (1, 4)]; at rot=0 its low edge faces front
+35299  Windscreen 3 x 6 x 1 Curved with Bottom Rectangular Stud Holder  cells 6x2.99, 3 plates tall; no top studs; no anti-studs underneath; at rot=0 its low edge faces front
+98834  Vehicle Spoiler 2 x 4 with Handle  cells 3x1, 2.91 plates tall (body 3.91x1.5 studs); no top studs; no anti-studs underneath; at rot=0 its bar faces left; also 1 bar
+4176  Windscreen 2 x 6 x 2  cells 6x2, 6 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1)]; attaches below only at cells [(0, 0), (0, 1), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (5, 1)]; at rot=0 its low edge faces front; also 6 barhole
+64453  Windscreen 1 x 6 x 3  cells 6x1, 9 plates tall; top studs only at cells [(0, 0), (5, 0)]; at rot=0 its low edge faces back; also 2 barhole
+2441  Car Base 7 x 4 x 0.667  cells 4x7, 2 plates tall; top studs only at cells [(0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6)]; attaches below only at cells [(0, 2), (0, 3), (0, 4), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (2, 1), (2, 2)]; also 6 bar
+52036  Car Base 4 x 12 x 0.667  cells 12x4, 2.5 plates tall; top studs only at cells [(0, 1), (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2), (4, 0), (4, 1)]; attaches below only at cells [(4, 0), (4, 3), (5, 0), (5, 3), (6, 0), (6, 3), (7, 0), (7, 3)]; also 6 bar
+## Vehicle glass, arches, interior
+6267  Windscreen 2 x 12 x 4  cells 12x2, 12 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1), (9, 1)]; attaches below only at cells [(0, 0), (0, 1), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)]; at rot=0 its low edge faces front; also 12 barhole
+24607  Windscreen 2 x 10 x 3  cells 10x2, 9 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1), (9, 1)]; attaches below only at cells [(0, 0), (0, 1), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)]; at rot=0 its low edge faces front; also 10 barhole
+65735  Windscreen 1 x 10 x 4  cells 10x1, 12 plates tall; at rot=0 its thin side faces back; also 10 barhole
+2352  Windscreen 2 x 4 x 3  cells 4x2, 9 plates tall; top studs only at cells [(0, 1), (1, 1), (2, 1), (3, 1)]; at rot=0 its low edge faces front; also 4 barhole
+60581  Panel 1 x 4 x 3 Reinforced  cells 4x1, 9 plates tall; at rot=0 its thin side faces front; also 4 barhole
+87544  Panel 1 x 2 x 3 Reinforced  cells 2x1, 9 plates tall; at rot=0 its thin side faces front; also 2 barhole
+14718  Panel 1 x 4 x 2 with Hollow Studs  cells 4x1, 6 plates tall; at rot=0 its thin side faces front; also 4 barhole
+16577  Arch 1 x 8 x 2 Raised  cells 8x1, 6 plates tall; attaches below only at cells [(0, 0), (7, 0)]
+2819  Technic Steering Wheel Small  cells 3x3, 3 plates tall; top studs only at cells [(1, 1)]; attaches below only at cells [(1, 1)]; also 1 axlehole, 1 barhole
+3684a  Slope Brick 75 2 x 2 x 3 with Hollow Studs  cells 2x2, 9 plates tall; top studs only at cells [(0, 1), (1, 1)]; at rot=0 its low edge faces front; also 2 barhole
+3678b  Slope Brick 65 2 x 2 x 2 with Centre Tube  cells 2x2, 6 plates tall; top studs only at cells [(0, 1), (1, 1)]; at rot=0 its low edge faces front
+32064a  Technic Brick 1 x 2 with Axlehole with Open Sides and Stud Blocker  cells 2x1, 3 plates tall; also 2 barhole, 1 axlehole
+## Aircraft, boats, architecture
+2479  Propeller 4 Blade 5 Diameter  cells 5x5, 3 plates tall; top studs only at cells [(0, 2), (1, 2), (2, 0), (2, 1), (2, 3), (2, 4), (3, 2), (4, 2)]; no anti-studs underneath; also 8 barhole, 1 pinhole
+2421  Propeller 3 Blade 4 Diameter  cells 3x3, 1.25 plates tall (body 3.57x3.16 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces front; also 2 barhole
+4617b  Propeller 3 Blade 5.5 Diameter with Technic Peghole  cells 3x1, 10.5 plates tall (body 4.73x0.8 studs); no top studs; no anti-studs underneath; also 1 pinhole
+6239  Tail Shuttle 2 x 6 x 4  cells 2x6, 11 plates tall; no top studs; attaches below only at cells [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]; at rot=0 its thin side faces back
+3479  Tail 4 x 2 x 2  cells 2x4, 6 plates tall; top studs only at cells [(0, 2), (0, 3), (1, 2), (1, 3)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]; at rot=0 its thin side faces front; also 4 barhole
+2340  Tail 4 x 1 x 3  cells 1x5, 9 plates tall; top studs only at cells [(0, 3), (0, 4)]; attaches below only at cells [(0, 0), (0, 1), (0, 2), (0, 3)]; at rot=0 its thin side faces front; also 2 barhole
+4289  Boat Mast 2 x 2  cells 2x2, 9 plates tall (body 2.8x2 studs); top studs only at cells [(-0.5, 1), (0.5, 1), (1.5, 1)] (.5 = centred between cells); at rot=0 its thin side faces front; also 2 barhole
+48002a  Boat Mast 3 x 2 x 20 with Axle Hole Aligned with Base Sides  cells 2x2, 60 plates tall (body 2.9x2 studs); top studs only at cells [(0.5, 0.5)] (.5 = centred between cells); at rot=0 its thin side faces back; also 10 pinhole, 1 barhole, 1 axlehole
+3659  Arch 1 x 4  cells 4x1, 3 plates tall; attaches below only at cells [(0, 0), (3, 0)]
+6182  Arch 1 x 4 x 2  cells 4x1, 6 plates tall; attaches below only at cells [(0, 0), (3, 0)]
+4490  Arch 1 x 3  cells 3x1, 3 plates tall; attaches below only at cells [(0, 0), (2, 0)]
+6005  Arch 1 x 3 x 2 with Curved Top  cells 1x3, 5 plates tall; top studs only at cells [(0, 2)]; attaches below only at cells [(0, 0)]; at rot=0 its low edge faces front
+13965  Arch 1 x 3 x 3 Pointed  cells 1x3, 9 plates tall; attaches below only at cells [(0, 0)]; at rot=0 its thin side faces back
+92950  Arch 1 x 6 Raised  cells 6x1, 3 plates tall; attaches below only at cells [(0, 0), (5, 0)]
+30055  Fence Spindled 1 x 4 x 2  cells 4x1, 6 plates tall; top studs only at cells [(0, 0), (3, 0)]; also 2 barhole, 4 bar
+15332  Fence Spindled 1 x 4 x 2 with 4 Studs  cells 4x1, 6 plates tall; also 4 barhole
+3185  Fence Lattice 1 x 4 x 2  cells 4x1, 6 plates tall; no top studs; also 11 pinhole
+3633  Fence Lattice 1 x 4 x 1  cells 4x1, 3 plates tall; no top studs; at rot=0 its thin side faces back; also 4 pinhole
+87552  Panel 1 x 2 x 2 Reinforced  cells 2x1, 6 plates tall; at rot=0 its thin side faces front; also 2 barhole
+59349  Panel 1 x 6 x 5  cells 6x1, 15 plates tall; at rot=0 its thin side faces back; also 6 barhole
+4865b  Panel 1 x 2 x 1 with Rounded Corners  cells 2x1, 3 plates tall; no top studs; at rot=0 its thin side faces front
+15207  Panel 1 x 4 x 1 with Rounded Corners, Thin Wall  cells 4x1, 3 plates tall; no top studs; at rot=0 its thin side faces front
+## Technic
+3700  Technic Brick 1 x 2 with Hole  cells 2x1, 3 plates tall; also 2 barhole, 1 pinhole
+3701  Technic Brick 1 x 4 with Holes  cells 4x1, 3 plates tall; also 4 barhole, 3 pinhole
+3702  Technic Brick 1 x 8 with Holes  cells 8x1, 3 plates tall; also 8 barhole, 7 pinhole
+3894  Technic Brick 1 x 6 with Holes  cells 6x1, 3 plates tall; also 6 barhole, 5 pinhole
+32000  Technic Brick 1 x 2 with Holes  cells 2x1, 3 plates tall; also 2 barhole, 2 pinhole
+2780  Technic Pin with Friction and Slots  cells 2x1, 2 plates tall; no top studs; no anti-studs underneath; also 3 pin, 1 barhole
+4274  Technic Pin 1/2  cells 1x1, 2 plates tall; no top studs; no anti-studs underneath; at rot=0 its side studs face right (1 side stud); also 1 pin, 1 barhole
+6558  Technic Pin Long with Friction and Slot  cells 3x1, 2 plates tall; no top studs; no anti-studs underneath; at rot=0 its pin faces left; also 3 pin, 1 barhole
+3673  Technic Pin  cells 2x1, 2 plates tall; no top studs; no anti-studs underneath; at rot=0 its pin faces left; also 2 pin, 1 barhole
+32062  Technic Axle 2 Notched  cells 1.95x1, 1.5 plates tall (body 1.95x0.6 studs); no top studs; no anti-studs underneath; at rot=0 its axle faces left; also 1 axle
+4519  Technic Axle 3  cells 2.95x1, 1.5 plates tall (body 2.95x0.6 studs); no top studs; no anti-studs underneath; at rot=0 its axle faces left; also 1 axle
+3705  Technic Axle 4  cells 3.95x1, 1.5 plates tall (body 3.95x0.6 studs); no top studs; no anti-studs underneath; at rot=0 its axle faces left; also 1 axle
+32073  Technic Axle 5  cells 4.95x1, 1.5 plates tall (body 4.95x0.6 studs); no top studs; no anti-studs underneath; at rot=0 its axle faces left; also 1 axle
+3713  Technic Bush with Two Flanges  cells 1x1, 2.25 plates tall; no top studs; no anti-studs underneath; also 1 axlehole
+32123a  Technic Bush 1/2 Smooth with Axle Hole Reduced  cells 1x1, 2.25 plates tall (body 0.9x0.5 studs); no top studs; no anti-studs underneath; also 1 axlehole
+32316  Technic Beam 5  cells 1x5, 2.5 plates tall; no top studs; no anti-studs underneath; also 5 pinhole
+32523  Technic Beam 3  cells 1x3, 2.5 plates tall; no top studs; no anti-studs underneath; also 3 pinhole
+32524  Technic Beam 7  cells 1x7, 2.5 plates tall; no top studs; no anti-studs underneath; also 7 pinhole
+40490  Technic Beam 9  cells 1x9, 2.5 plates tall; no top studs; no anti-studs underneath; also 9 pinhole
+6536  Technic Cross Block 1 x 2 (Axle/Pin)  cells 1x1, 4.75 plates tall; no top studs; no anti-studs underneath; also 1 axlehole, 1 pinhole
+32013  Technic Angle Connector #1  cells 1x1.95, 2.25 plates tall; no top studs; also 1 pinhole, 1 axlehole
+32034  Technic Angle Connector #2 (180 degree)  cells 1x3, 2.25 plates tall; no top studs; also 1 pinhole, 2 axlehole
+3647  Technic Gear 8 Tooth  cells 1x1, 3.11 plates tall; no top studs; no anti-studs underneath; also 1 axlehole
+3648b  Technic Gear 24 Tooth with Single Axle Hole  cells 3x0.96, 8.1 plates tall; no top studs; no anti-studs underneath; also 1 axlehole, 4 pinhole
+32184  Technic Cross Block 1 x 3 (Axle/Pin/Axle)  cells 1x1, 7.25 plates tall; no top studs; no anti-studs underneath; also 2 axlehole, 1 pinhole
+2815  Technic Wedge Belt Wheel Tyre  cells 3x1, 9.5 plates tall (body 3.8x0.4 studs); no top studs; no anti-studs underneath
+4185a  Technic Wedge Belt Wheel - Not Reinforced  cells 3x1, 7.5 plates tall (body 3x0.5 studs); no top studs; no anti-studs underneath; also 1 axlehole, 6 pinhole
+60483  Technic Beam 2 Liftarm  cells 1x1, 2.5 plates tall (body 0.9x1.9 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces back; also 1 axlehole, 1 pinhole
+43857  Technic Beam 2  cells 1x1, 2.5 plates tall (body 0.9x1.9 studs); no top studs; no anti-studs underneath; also 2 pinhole
+32140  Technic Beam 2 x 4 Liftarm Bent 90  cells 1x3, 2.5 plates tall (body 1.9x3.9 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces right; also 1 axlehole, 4 pinhole
+6629  Technic Beam 4 x 6 Liftarm Bent 53.13  cells 3x7, 2.5 plates tall (body 3.3x7.7 studs); no top studs; no anti-studs underneath; at rot=0 its thin side faces right; also 2 axlehole, 7 pinhole
+87082  Technic Pin Long with Pin Hole Type 1  cells 3x1, 2.5 plates tall; no top studs; no anti-studs underneath; also 2 pin, 1 pinhole
+61184  Technic Pin 1/2 with Bar 2L  cells 3x1, 2 plates tall; no top studs; no anti-studs underneath; at rot=0 its side studs face left (1 side stud); also 1 pin, 1 bar, 1 barhole
+3749  Technic Axle Pin  cells 1.98x1, 2 plates tall; no top studs; no anti-studs underneath; at rot=0 its pin faces left; also 1 pin, 1 axle
+6590  =Technic Bush with Two Flanges  cells 1x1, 2.25 plates tall; no top studs; no anti-studs underneath; also 1 axlehole

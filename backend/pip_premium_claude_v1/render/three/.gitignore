@@ -1,0 +1,2 @@
+# three.js ships its module files in build/, a folder name backend/.gitignore ignores everywhere else.
+!build/
