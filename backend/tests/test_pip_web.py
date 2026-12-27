@@ -1752,3 +1752,29 @@ def test_independent_version_builds_with_its_own_engine_and_is_recorded_on_the_d
     assert build.call_args.kwargs == {}
     design = json.loads(upload.await_args_list[0].kwargs["file"])
     assert (design["premium_version"], design["script"], design["model"]) == (version, "script", "claude-opus-5-6")
+
+
+@pytest.mark.parametrize("endpoint", ["glbToBricks", "objToBricks", "textToBricks", "imageToBricks", "resizeModel"])
+def test_mesh_edit_uses_photos_without_importing_voxel_geometry(monkeypatch, endpoint):
+    import base64
+    from PIL import Image
+
+    create, _ = start_recorder(monkeypatch)
+    source = {"id": "mesh", "status": "completed", "endpoint": endpoint, "ldr_url": "voxel", "glb_url": "original",
+              "user_type": "authenticated", "user_id": ACCOUNT["user_id"]}
+    monkeypatch.setattr(dispatch, "generation_storage", SimpleNamespace(get_generation=AsyncMock(return_value=source)))
+    jobs = []
+    monkeypatch.setattr(fable, "run_with_output", lambda *args, **kwargs: jobs.append(args) or AsyncMock()())
+    fields = {"prompt": "Build just the hull", "source_generation_id": "mesh"}
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dispatch.pip_model_call(dispatch.PipModelCallRequest(**fields), ACCOUNT))
+    assert exc.value.status_code == 422
+    create.assert_not_awaited()
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 12), "red").save(buffer, "PNG")
+    request = dispatch.PipModelCallRequest(**fields, image_base64=base64.b64encode(buffer.getvalue()).decode())
+    asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
+    assert create.await_args.kwargs["edit_generation_id"] == "mesh"
+    assert jobs[0][2].prompt == fields["prompt"]
+    assert jobs[0][5] is None
+    assert jobs[0][6][0].startswith(b"\xff\xd8")

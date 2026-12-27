@@ -18,7 +18,7 @@ export default function ModelToLegoPage({ format }: { format: MeshFormat }) {
     : 'Convert a GLB 3D model into a LEGO-compatible brick model with preview, building files, and a parts list. Choose voxel mode or all LEGO parts.';
   const faqs = [
     { question: `Can I convert ${format === 'obj' ? 'an' : 'a'} ${label} file to a LEGO-compatible model?`,
-      answer: `Yes. Upload a .${format} file, preview it in your browser, and choose voxel mode or all LEGO parts. Voxel mode converts the mesh into a brick model; all-parts mode uses that voxelized model as the starting point for the AI builder.` },
+      answer: `Yes. Upload a .${format} file, preview it in your browser, and choose voxel mode or all LEGO parts. Voxel mode converts the mesh into a brick model. All LEGO parts sends two views of the original 3D model and your instructions to the AI builder.` },
     { question: 'What is the difference between voxel mode and all LEGO parts?',
       answer: 'Voxel mode preserves a blocky, pixel-like look and lets you adjust the model size. All LEGO parts uses the same full-parts AI builder as our homepage, with slopes, curves, plates, and other available pieces. You can start from an image or an uploaded 3D model.' },
     { question: 'Can I resize my voxel model?',
@@ -72,7 +72,7 @@ export default function ModelToLegoPage({ format }: { format: MeshFormat }) {
               <p>{format === 'obj'
                 ? 'OBJ is a widely supported format for polygon meshes from modeling, CAD, and sculpting tools. Upload your standalone .obj file directly, inspect the shape in 3D, and choose how to turn it into a brick model—no manual GLB conversion needed.'
                 : 'GLB packages a 3D mesh and its materials into a single file. Upload your .glb model, inspect it in the browser, and convert its shape and colors into a brick design.'}</p>
-              <p>Voxel mode maps your mesh to a colored grid and optimizes it into bricks. The size slider lets you balance detail and brick count. All LEGO parts starts with that voxelized reference and asks the full-parts builder to reinterpret it using a wider range of pieces. You can also choose an image as your starting point.</p>
+              <p>Voxel mode maps your mesh to a colored grid and optimizes it into bricks. The size slider lets you balance detail and brick count. All LEGO parts captures two views of your original mesh. Add instructions to tell the AI which details to keep or change. You can also choose an image as your starting point.</p>
               <p>Have a {otherFormat.toUpperCase()} file instead? Use the <Link to={`/${otherFormat}-to-lego`} onClick={() => trackLink(`/${otherFormat}-to-lego`)} className="font-medium text-[#f44336] underline">{otherFormat.toUpperCase()} to LEGO converter</Link>. Starting from a photo? Try <Link to="/image-to-lego" onClick={() => trackLink('/image-to-lego')} className="font-medium text-[#f44336] underline">image to LEGO</Link>.</p>
             </div>
           </section>

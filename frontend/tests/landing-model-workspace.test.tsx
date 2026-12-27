@@ -2076,3 +2076,19 @@ it.each(['ready', 'sent', undefined] as const)('shows the admin email action onl
     delivery.mockRestore();
   }
 });
+
+it.each(['glbToBricks', 'objToBricks', 'imageToBricks', 'textToBricks', 'resizeModel'])('uses original mesh views for %s edits', async endpoint => {
+  const mesh = await import('../src/services/meshReference');
+  const views = ['front', 'rear'].map(imageBase64 => ({ imageBase64, imageMediaType: 'image/jpeg' }));
+  const capture = vi.spyOn(mesh, 'meshEditPhotos').mockResolvedValue(views);
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({
+    ...generation('castle', endpoint), mode: 'basic_bricks', glb_url: 'https://example.test/original.glb',
+  });
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  await act(async () => root.render(<LandingPage />));
+  type('Add a drawbridge');
+  await submit();
+  expect(capture).toHaveBeenCalledWith('https://example.test/original.glb', []);
+  expect(edit).toHaveBeenCalledWith('castle', 'Add a drawbridge', undefined, { referencePhotos: views }, expect.any(Object));
+});

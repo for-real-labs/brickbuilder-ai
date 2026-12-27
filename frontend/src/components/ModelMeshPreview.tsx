@@ -80,7 +80,12 @@ export function ModelMeshPreview({ objectUrl, format = 'glb' }: { objectUrl: str
           if (disposed) return;
           new OBJLoader().load(objectUrl, onLoad, undefined, onError);
         } else {
-          new GLTFLoader().load(objectUrl, gltf => onLoad(gltf.scene), undefined, onError);
+          const manager = new THREE.LoadingManager();
+          manager.setURLModifier(url => {
+            if (url !== objectUrl && !/^(?:blob:|data:)/i.test(url)) throw new Error('External resources are not supported.');
+            return url;
+          });
+          new GLTFLoader(manager).load(objectUrl, gltf => onLoad(gltf.scene), undefined, onError);
         }
 
         const animate = () => {
