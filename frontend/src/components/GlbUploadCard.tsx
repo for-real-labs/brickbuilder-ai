@@ -7,7 +7,9 @@ import { Upload, Loader2, Box } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { GlbToBricksApiService, type MeshFormat } from '../services/glbToBricksApi';
 import { GetGenerationApiService } from '../services/getGenerationApi';
-import { PipAgentApiService } from '../services/pipAgentApi';
+import { renderMeshViews } from '../services/meshReference';
+import { recordAnonymousGeneration } from '../utils/anonGenerations';
+import { DEFAULT_PIP_OPTIONS, PipAgentApiService } from '../services/pipAgentApi';
 
 /** Shared upload and conversion flow for the GLB and OBJ landing pages. */
 export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?: boolean; format?: MeshFormat } = {}) {
@@ -19,7 +21,7 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
   const [mode, setMode] = useState<'voxel' | 'all_parts'>('voxel');
   const [source, setSource] = useState<'model' | 'image'>('model');
   const [detailLevel, setDetailLevel] = useState(40);
-  const [voxelGenerationId, setVoxelGenerationId] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState('');
   const label = format.toUpperCase();
   const [file, setFile] = useState<File | null>(null);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
@@ -59,7 +61,6 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
     }
     setError(null);
     setStatus(null);
-    setVoxelGenerationId(null);
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     track('file_selected');
     setFile(selected);
@@ -70,9 +71,23 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
     if (!file || submitting) return;
     setSubmitting(true);
     setError(null);
-    setStatus('Uploading…');
+    setStatus(mode === 'voxel' ? 'Uploading…' : null);
     track('upload_started');
     try {
+      if (mode === 'all_parts') {
+        setStatus('Capturing two views of your model…');
+        const referencePhotos = await renderMeshViews(file, format);
+        setStatus('Designing with all LEGO parts…');
+        const { generation_id } = await PipAgentApiService.generate({
+          ...DEFAULT_PIP_OPTIONS,
+          prompt: prompt.trim() || 'Build the model shown in these two views using the full LEGO parts catalog. Preserve its proportions, colors and distinctive details.',
+          referencePhotos,
+        }, session?.access_token);
+        if (!session) recordAnonymousGeneration(generation_id);
+        posthog.capture('generation_started', { ...attribution, generation_id, mode, has_prompt: Boolean(prompt.trim()) });
+        navigate(getGeneratedModelPath(generation_id));
+        return;
+      }
       const { generation_id } = await GlbToBricksApiService.uploadGlb(
         file,
         'trimesh',
@@ -86,17 +101,7 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
         if (res.status) setStatus(`Status: ${res.status}`);
       });
       posthog.capture(`${format}_conversion_completed`, { ...attribution, generation_id });
-      setVoxelGenerationId(generation_id);
-      if (mode === 'all_parts') {
-        setStatus('Designing with all LEGO parts…');
-        const result = await PipAgentApiService.edit(generation_id,
-          'Rebuild this voxelized reference using the full LEGO parts catalog. Preserve its silhouette, proportions and colors; use suitable slopes, curves, plates and bricks with valid connections.',
-          session?.access_token);
-        posthog.capture('generation_started', { ...attribution, generation_id: result.generation_id, mode: 'all_parts', source_generation_id: generation_id });
-        navigate(getGeneratedModelPath(result.generation_id));
-      } else {
-        navigate(getGeneratedModelPath(generation_id));
-      }
+      navigate(getGeneratedModelPath(generation_id));
     } catch (err) {
       track('conversion_failed');
       console.error('Mesh conversion failed:', err);
@@ -162,7 +167,16 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
         </div>
       ) : <>
       <p className="mb-4 text-sm text-slate-500">Upload a .{format} file up to 50 MB.{format === 'obj' && ' Standalone OBJ geometry and vertex colors are supported; external MTL files and textures are not included.'}</p>
-      <label className="mb-5 block text-sm font-medium text-slate-700">
+      {mode === 'all_parts' ? (
+        <label className="mb-5 block text-sm font-medium text-slate-700">
+          Build instructions (optional)
+          <textarea className="mt-2 block min-h-20 w-full rounded-lg border border-slate-300 p-3 font-normal"
+            value={prompt} disabled={submitting} placeholder="For example, build just the hull and keep the red stripe."
+            onChange={event => setPrompt(event.target.value)}
+            onBlur={() => track('build_prompt_blurred')} />
+          <span className="mt-1 block text-xs font-normal text-slate-500">AI will use two views of your original model and your instructions.</span>
+        </label>
+      ) : <label className="mb-5 block text-sm font-medium text-slate-700">
         Model size <span className="float-right text-slate-500">{detailLevel}</span>
         <input type="range" min="10" max="60" step="1" value={detailLevel} disabled={submitting}
           aria-label="Model size" className="mt-3 w-full accent-[#f44336]"
@@ -170,7 +184,7 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
           onPointerUp={() => posthog.capture('model_converter_size_changed', { ...attribution, detail_level: detailLevel })}
           onKeyUp={() => posthog.capture('model_converter_size_changed', { ...attribution, detail_level: detailLevel })} />
         <span className="mt-1 flex justify-between text-xs font-normal text-slate-500"><span>Smaller · fewer bricks</span><span>Larger · more detail</span></span>
-      </label>
+      </label>}
       {!objectUrl ? (
         <button
           type="button"
@@ -213,10 +227,6 @@ export function GlbUploadCard({ autoOpen = false, format = 'glb' }: { autoOpen?:
 
       </>}
 
-      {error && voxelGenerationId && <button type="button" className="mt-3 text-sm text-[#f44336] underline" onClick={() => {
-        posthog.capture('model_converter_voxel_fallback_opened', { ...attribution, generation_id: voxelGenerationId });
-        navigate(getGeneratedModelPath(voxelGenerationId));
-      }}>Open voxel version</button>}
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
     </div>
   );

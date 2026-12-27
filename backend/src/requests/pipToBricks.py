@@ -217,7 +217,7 @@ async def _import_geometry(source: dict, auth_info: dict) -> Design:
     else:
         restored_pip = (source.get("endpoint") == "updateModel" and source.get("model_used_3d") in PIP_AGENTS
                         and (source.get("restored_from_id") or source.get("saved_from_id")))
-        importable = {*ALL_PARTS_AGENT_ENDPOINTS, *IMPORTED_MODEL_ENDPOINTS, "glbToBricks", "objToBricks"}
+        importable = {*ALL_PARTS_AGENT_ENDPOINTS, *IMPORTED_MODEL_ENDPOINTS}
         if not restored_pip and source.get("endpoint") not in importable:
             raise HTTPException(409, "Keep the original build mode when editing this model.")
         if not source.get("ldr_url"):
@@ -747,6 +747,11 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         design = Design(script, (), source_ldraw=geometry, name=(source.get("name") or "") if owned else "",
                         validation_prompt=findings, validation_guidance=validation_guidance,
                         preserved_sections=preserved, instruction_source=instruction_source)
+    elif source and (source.get("endpoint") in {"glbToBricks", "objToBricks"} or
+                     (source.get("glb_url") and source.get("endpoint") in {"textToBricks", "imageToBricks", "resizeModel"})):
+        # Keep revision history and limits, but never seed Pip with the voxel conversion.
+        if source.get("status") != "completed" or not request.image_inputs:
+            raise HTTPException(422, "Reopen the 3D model to include a rendered view with your edit.")
     elif source:
         if (source_agent in PIP_AGENTS and source.get("status") == "completed" and source.get("ldr_url")):
             design = await _pip_snapshot_design(source, auth_info)

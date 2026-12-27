@@ -1,3 +1,4 @@
+import { usesMeshReference, meshEditPhotos } from '../services/meshReference';
 import { FreestandingNotice } from '../components/FreestandingNotice';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { GenerationTitle } from '../components/GenerationTitle';
@@ -1666,12 +1667,11 @@ export default function GeneratedModel() {
     setEditPreviewImageUrl(null);
 
     try {
-      // Start the async edit operation
-      const response = builtBy
-        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos),
-          { ...DEFAULT_PIP_OPTIONS, buildingAgent: builtBy })
-        : hasAllPartsGeometry
-        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(referencePhotos))
+      const mesh = usesMeshReference(pendingGeneration);
+      const editPhotos = mesh ? await meshEditPhotos(pendingGeneration?.glb_url, referencePhotos) : referencePhotos;
+      const response = builtBy || hasAllPartsGeometry || mesh
+        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined,
+          buildPhotoOptions(editPhotos), builtBy ? { ...DEFAULT_PIP_OPTIONS, buildingAgent: builtBy } : undefined)
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
           prompt: editPrompt.trim(),
@@ -1682,7 +1682,7 @@ export default function GeneratedModel() {
       localStorage.setItem('lastGenerationId', newGenerationId);
       if (!currentUser) recordAnonymousGeneration(newGenerationId);
       refreshNotifications();
-      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: isAllPartsModel ? allPartsAgentEndpoint(builtBy) : 'llmToBricks' } });
+      navigate(getGeneratedModelPath(newGenerationId), { replace: true, state: { editSourceGenerationId: currentGenerationId, editSourceEndpoint: mesh || isAllPartsModel ? allPartsAgentEndpoint(builtBy) : 'llmToBricks' } });
       setEditPrompt('');
       return true;
     } catch (error) {
@@ -1693,7 +1693,7 @@ export default function GeneratedModel() {
     } finally {
       setIsPromptEditing(false);
     }
-  }, [editPrompt, accessToken, currentGenerationId, currentUser, hasAllPartsGeometry, builtBy, isAllPartsModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
+  }, [editPrompt, accessToken, currentGenerationId, currentUser, pendingGeneration, hasAllPartsGeometry, builtBy, isAllPartsModel, isModelEditing, isResizing, isSavePolling, navigate, refreshNotifications]);
 
   // Guard an action (e.g. in-app navigation) behind the unsaved-changes modal.
   // If the voxel editor has unsaved changes, prompt the user; otherwise run immediately.

@@ -81,7 +81,7 @@ export function inspectModel(scene: Object3D): { vertices: number; triangles: nu
   return { vertices, triangles };
 }
 
-function disposeModel(scene: Object3D): void {
+export function disposeModel(scene: Object3D): void {
   const textures = new Set<Texture>();
   scene.traverse(object => {
     const mesh = object as Mesh;
@@ -101,7 +101,7 @@ function disposeModel(scene: Object3D): void {
   });
 }
 
-export async function convertModelFormat(file: File, inputFormat: ModelFormat): Promise<ConvertedModel> {
+export async function loadStandaloneMesh(file: File, inputFormat: ModelFormat): Promise<Object3D> {
   validateModelFile(file, inputFormat);
   let scene: Object3D;
   if (inputFormat === 'obj') {
@@ -137,6 +137,11 @@ export async function convertModelFormat(file: File, inputFormat: ModelFormat): 
       throw new Error('Could not read this GLB. Try exporting an uncompressed, self-contained GLB 2.0 model.');
     }
   }
+  return scene;
+}
+
+export async function convertModelFormat(file: File, inputFormat: ModelFormat): Promise<ConvertedModel> {
+  const scene = await loadStandaloneMesh(file, inputFormat);
   try {
     const stats = inspectModel(scene);
     const outputFormat = inputFormat === 'obj' ? 'glb' : 'obj';

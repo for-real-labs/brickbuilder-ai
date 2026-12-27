@@ -1,3 +1,4 @@
+import { usesMeshReference, meshEditPhotos } from '../services/meshReference';
 import { inventorySources, useInventorySelection, type InventoryEntry } from '../hooks/useInventorySelection';
 import { BrickBuilderWordmark } from '../components/BrickBuilderWordmark';
 import { useBasicPartsInventory } from '../hooks/useBasicPartsInventory';
@@ -349,7 +350,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   activeViewer.current = viewerSelection;
   const sharedDraft = Boolean(generation?.is_shared_draft);
   const displayedMethod = generation
-    ? (generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'pip' : 'llm')
+    ? (usesMeshReference(generation) || generation.mode === 'all_parts' || isAllPartsAgentEndpoint(generation.endpoint) || isImportedModel(generation.endpoint) ? 'pip' : 'llm')
     : generationMethod;
   const basicInventory = useBasicPartsInventory(generationMethod === 'llm' ? partsInventory : null);
   useEffect(() => {
@@ -859,9 +860,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     posthog.capture('landing_model_ai_edit_submitted', { generation_id: sourceId, prompt_length: submittedPrompt.length, has_image: Boolean(requestedPhotos.length) });
     try {
       const referencePhotos = await Promise.all(requestedPhotos.map(encodeReferencePhoto));
-      const pip = model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
+      const mesh = usesMeshReference(model.generation);
+      const editPhotos = mesh ? await meshEditPhotos(model.generation.glb_url, referencePhotos) : referencePhotos;
+      const pip = mesh || model.generation.mode === 'all_parts' || isAllPartsAgentEndpoint(model.generation.endpoint) || isImportedModel(model.generation.endpoint);
       const response = pip
-        ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(referencePhotos), {
+        ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(editPhotos), {
           model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
           agentModel: selectedModel,

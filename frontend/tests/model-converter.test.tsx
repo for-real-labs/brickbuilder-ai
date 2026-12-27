@@ -8,6 +8,10 @@ import { GlbToBricksApiService } from '../src/services/glbToBricksApi';
 import { PipAgentApiService } from '../src/services/pipAgentApi';
 import { GetGenerationApiService } from '../src/services/getGenerationApi';
 
+import { renderMeshViews } from '../src/services/meshReference';
+vi.mock('../src/services/meshReference', () => ({ renderMeshViews: vi.fn() }));
+const views = ['front', 'back'].map(imageBase64 => ({ imageBase64, imageMediaType: 'image/jpeg' }));
+
 const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock('react-router-dom', async importActual => ({ ...(await importActual<object>()), useNavigate: () => navigate }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
@@ -35,7 +39,9 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {}); // jsdom has no WebGL renderer.
   vi.spyOn(GlbToBricksApiService, 'uploadGlb').mockResolvedValue({ generation_id: 'voxel-id', message: 'started' });
   vi.spyOn(GetGenerationApiService, 'pollUntilComplete').mockResolvedValue({ status: 'completed', generation_id: 'voxel-id' } as never);
-  vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'all-parts-id', message: 'started' });
+  vi.mocked(renderMeshViews).mockResolvedValue(views);
+  vi.spyOn(PipAgentApiService, 'edit');
+  vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'all-parts-id', message: 'started' });
 });
 afterEach(() => { if (root) act(() => root.unmount()); host?.remove(); vi.restoreAllMocks(); });
 
@@ -57,21 +63,25 @@ it.each(['glb', 'obj'] as const)('converts %s in voxel mode with the selected si
   expect(navigate).toHaveBeenCalledWith('/?id=voxel-id');
 });
 
-it.each(['glb', 'obj'] as const)('voxelizes %s before passing its model to the same all-parts editor as the landing page', async format => {
+it.each(['glb', 'obj'] as const)('sends %s views and instructions directly to Pip', async format => {
   mount(format);
   act(() => button('All LEGO parts').click());
-  expect(button('From image')).toBeTruthy();
-  expect(button(`From ${format.toUpperCase()}`).getAttribute('aria-pressed')).toBe('true');
   await select(`castle.${format}`);
-  let finish!: (result: never) => void;
-  vi.mocked(GetGenerationApiService.pollUntilComplete).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  expect(host.querySelector('input[type=range]')).toBeNull();
+  const prompt = host.querySelector('textarea')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'Keep the red roof');
+    prompt.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await act(async () => button('Convert to bricks').click());
+  expect(renderMeshViews).toHaveBeenCalledWith(expect.any(File), format);
+  expect(PipAgentApiService.generate).toHaveBeenCalledWith(expect.objectContaining({
+    prompt: 'Keep the red roof', referencePhotos: views,
+  }), 'owner-token');
+  expect(GlbToBricksApiService.uploadGlb).not.toHaveBeenCalled();
+  expect(GetGenerationApiService.pollUntilComplete).not.toHaveBeenCalled();
   expect(PipAgentApiService.edit).not.toHaveBeenCalled();
-  expect(button('All LEGO parts').disabled).toBe(true);
-  await act(async () => finish({ generation_id: 'voxel-id', status: 'completed' } as never));
-  expect(PipAgentApiService.edit).toHaveBeenCalledWith('voxel-id', expect.stringContaining('full LEGO parts catalog'), 'owner-token');
   expect(navigate).toHaveBeenCalledWith('/?id=all-parts-id');
-  expect(posthog.capture).toHaveBeenCalledWith('generation_started', expect.objectContaining({ mode: 'all_parts', input_type: format, source_generation_id: 'voxel-id' }));
 });
 
 it('opens the existing image workflow with all parts selected', () => {
@@ -85,15 +95,19 @@ it('opens the existing image workflow with all parts selected', () => {
   expect(posthog.capture).toHaveBeenCalledWith('model_converter_source_selected', expect.objectContaining({ source: 'image' }));
 });
 
-it('keeps the voxel version accessible when the all-parts editor fails', async () => {
+it('allows retry without creating a voxel job when capture fails', async () => {
   mount('glb');
   act(() => button('All LEGO parts').click());
   await select('castle.glb');
-  vi.mocked(PipAgentApiService.edit).mockRejectedValueOnce(new Error('Builder is unavailable'));
+  vi.mocked(renderMeshViews).mockRejectedValueOnce(new Error('Capture failed'));
   await act(async () => button('Convert to bricks').click());
-  expect(host.textContent).toContain('Builder is unavailable');
-  act(() => button('Open voxel version').click());
-  expect(navigate).toHaveBeenCalledWith('/?id=voxel-id');
+  expect(host.textContent).toContain('Capture failed');
+  expect(PipAgentApiService.generate).not.toHaveBeenCalled();
+  await act(async () => button('Convert to bricks').click());
+  expect(PipAgentApiService.generate).toHaveBeenCalledWith(expect.objectContaining({
+    prompt: expect.stringContaining('full LEGO parts catalog'), referencePhotos: views,
+  }), 'owner-token');
+  expect(GlbToBricksApiService.uploadGlb).not.toHaveBeenCalled();
 });
 
 it('rejects incorrect extensions and empty uploads before conversion', async () => {
