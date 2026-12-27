@@ -1,0 +1,128 @@
+{
+  "id": "21318-study-148-39",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step485.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "arch",
+  "study_note": "Inspect the local placement of arch elements and their support. Adapt only the relevant connection.",
+  "parts": 6,
+  "dimensions_ldu": [
+    80.0,
+    44.0,
+    34.03
+  ],
+  "studs": 10,
+  "inventory": {
+    "3659": 1,
+    "3024": 1,
+    "85861": 1,
+    "3023": 1,
+    "60897": 2
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-148-39.png",
+  "details": "assemblies/21318-study-148-39.json",
+  "placements": [
+    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 3659.dat",
+    "1 84 -30 24 0 1 0 0 0 1 0 0 0 1 3024.dat",
+    "1 70 30 24 0 1 0 0 0 1 0 0 0 1 85861.dat",
+    "1 84 0 -8 0 1 0 0 0 1 0 0 0 1 3023.dat",
+    "1 70 -30 -8 0 1 0 0 0 1 0 0 0 1 60897.dat",
+    "1 70 30 -8 0 1 0 0 0 1 0 0 0 1 60897.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -30.0,
+      24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      30.0,
+      24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      10.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      4,
+      -30.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      5,
+      30.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

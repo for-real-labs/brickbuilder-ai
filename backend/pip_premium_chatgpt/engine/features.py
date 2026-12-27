@@ -1,0 +1,267 @@
+"""Choose measured examples for the detected features, after inspection."""
+
+import json
+
+from . import provider as api
+from .catalog import tokens
+from .paths import REF, write_json
+from .references import index, inspect_assembly, keywords
+
+DOMAINS = {
+    "architecture": "lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
+    "car": "car sedan convertible sports coupe vehicle suv tesla mustang bmw porsche roadster crossover hatchback fastback",
+    "flight": "plane helicopter airplane aircraft jet rotor airliner",
+    "bird": "bird owl parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather",
+    "insect": "butterfly insect bug moth beetle ladybug dragonfly",
+    "rail": "train locomotive railway",
+    "fauna": "animal elephant mammal trunk tusk",
+    "marine": "boat ship sailboat yacht submarine ferry oceanliner",
+    "household": "typewriter oven espresso coffeemaker kettle candle toaster console appliance",
+}
+# Constrain ambiguous terms (wing, frame, door) while allowing cross-subject
+# matches for explicitly requested mechanisms and scenery.
+SCOPE = {
+    "10214": "architecture",
+    "5770": "architecture",
+    "21318": "architecture",
+    "30023": "architecture",
+    "30472": "bird",
+    "7270": "bird",
+    "7607": "insect",
+    "396": "rail",
+    "4904": "fauna",
+    "7613": "car",
+    "75878": "car",
+    "75892": "car",
+    "4439": "flight",
+    "7903": "flight",
+    "8841": "car",
+}
+PLANTS = keywords(
+    "tree branch plant bough frond leaf leaves maple pine conifer fir evergreen foliage woodland shrub understory greenery groundcover"
+)
+LINKS = keywords("hinge axle piston steering propeller")
+OPENINGS = keywords("window glazing sash glass mullion pane")
+LATTICE = keywords("lattice latticed diamond leaded grille")
+EXCLUDE = tokens(
+    "model setting plane long narrow dark bright red gold light right near full side outside opening framed black brown orange overall trim edge single top double raised wall frame body"
+)
+RECIPES = {
+    "gable": "gable roof eave pitch bargeboard shingle ridge skylight soffit pitched",
+    "lattice": "diamond lattice latticed leaded",
+    "woodland": "maple evergreen conifer fir pine autumn foliage tree woodland canopy shrub understory greenery groundcover",
+    "shore": "lake lakeshore lakefront shoreline shore terrain bank reeds water rock reflection ground",
+    "facade": "siding batten door shiplap window wall veranda porch balcony pier railing",
+}
+
+
+def subject(text):
+    words = tokens(text)
+    return (
+        max(DOMAINS, key=lambda d: len(tokens(DOMAINS[d]) & words))
+        if any(words & tokens(s) for s in DOMAINS.values())
+        else ""
+    )
+
+
+def feature_terms(feature):
+    primary = keywords(feature["section"])
+    detail = keywords(feature["detail"])
+    # Some planners give very short headings and put the entire observation
+    # under detail. Use a local fallback, never terms from another feature.
+    if not primary - EXCLUDE - {"surface", "feature", "detail", "material", "original", "brief"}:
+        primary |= detail - EXCLUDE
+    if primary & {"entry", "entrance", "doorway"}:
+        primary.add("door")
+    if primary & {"canopy", "crown"} and detail & PLANTS:
+        primary.add("branch")
+    if primary & PLANTS:
+        primary |= {"branch"}
+    if primary & OPENINGS:
+        primary |= {"glazing"}
+    if primary & LATTICE:
+        primary |= {"lattice"}
+    return primary, detail
+
+
+def relevant(row, domain, primary, detail):
+    local = keywords(row["section"].split(" - ")[-1].split(".")[0])
+    tag = keywords(row["techniques"])
+    if row["set"] == "5770" and "boat" in local:
+        family = "marine"
+    else:
+        family = SCOPE.get(row["set"], "")
+    if family != domain and not (primary & (PLANTS | LINKS) & tag):
+        return 0
+    if (
+        domain == "architecture"
+        and row["set"] == "10214"
+        and not primary & {"bridge", "suspension", "cable", "truss", "arch", "tower"}
+    ):
+        return 0
+    if row.get("inventory"):
+        # Tag names refer to this exact excerpt. Original named studies carry set-wide tags.
+        if row.get("fragment") and {"30046", "60607"} & row["inventory"].keys():
+            # Glazing alone is not evidence of a decorative grille.
+            if (primary | detail) & keywords("glass glazed glazing clear transparent") and not (
+                (primary | detail) & LATTICE
+            ):
+                return 0
+            if not primary & (LATTICE | {"door", "entry"}) and not (
+                detail & LATTICE and primary & OPENINGS
+            ):
+                return 0
+            if "60607" in row["inventory"] and not ((primary | detail) & LATTICE):
+                return 0
+        if "branch" in tag and not primary & PLANTS:
+            return 0
+        terms = primary & (tag - EXCLUDE)
+        if not terms:
+            return 0
+        bonus = 0
+        if row.get("fragment") and {"30046", "60607"} & row["inventory"].keys():
+            bonus = 12 if "30046" in row["inventory"] else 10
+            if primary & LATTICE and "60607" in row["inventory"]:
+                bonus += 6
+        if "branch" in tag:
+            bonus = 8 + min(8, row["inventory"].get("2417", 0))
+        return 4 * len(terms) + min(3, len(detail & tag)) + bonus
+    if domain == "architecture" and not (primary & local):
+        return 0
+    match = primary & local
+    # A generic family tag alone cannot turn a propeller into a seat reference.
+    if not match and (not primary & tag or len(local - keywords(row["title"])) > 0):
+        return 0
+    return 5 * len(match) + 2 * len(primary & tag) + min(2, len(detail & local))
+
+
+def choose_features(text, features, limit=6):
+    family = subject(text)
+    matches = []
+    for f in features:
+        primary, detail = feature_terms(f)
+        techniques = [
+            k
+            for k, terms in RECIPES.items()
+            if (family == "architecture" or (k == "woodland" and primary & PLANTS))
+            and ((primary | (detail if k == "lattice" else set())) & tokens(terms))
+        ]
+        scores = [(relevant(r, family, primary, detail), r) for r in index()]
+        scores = [(score, r) for score, r in scores if score > 0]
+        scores.sort(key=lambda pair: (-pair[0], pair[1]["parts"], pair[1]["id"]))
+        matches.append(
+            dict(
+                id=f["id"],
+                section=f["section"],
+                techniques=techniques,
+                candidates=[r["id"] for _, r in scores[:3]],
+                score=scores[0][0] if scores else 0,
+                priority=f["priority"],
+            )
+        )
+    selected = []
+
+    def add(key):
+        if key not in selected and len(selected) < limit:
+            selected.append(key)
+
+    for match in sorted(matches, key=lambda x: (x["priority"] == "optional", -x["score"])):
+        if match["candidates"]:
+            add(match["candidates"][0])
+    for match in matches:
+        if "lattice" in match["techniques"]:
+            for key in match["candidates"][1:]:
+                if next(r for r in index() if r["id"] == key).get("fragment"):
+                    add(key)
+    for m in matches:
+        m["references"] = [key for key in m["candidates"] if key in selected]
+    return dict(domain=family, features=matches, references=selected)
+
+
+def refresh(d, description):
+    if not d.lookup or d.o.strategy != "G" or not d.target:
+        return
+    path = d.path / "feature-studies.json"
+    plan = choose_features(description + " " + d.o.prompt, d.target)
+    write_json(path, plan)
+    restore(d, plan)
+    file = d.path / "request.json"
+    if file.exists():
+        request = json.loads(file.read_text())
+        request.update(references=plan["references"], sets=d.sets)
+        write_json(file, request)
+    (d.path / "system.txt").write_text(d.sys)
+
+
+def restore(d, plan):
+    from .designer import template
+
+    d.feature_plan = plan
+    table = {r["id"]: r for r in index()}
+    d.refs = [table[k] for k in plan["references"] if k in table]
+    architecture = plan["domain"] == "architecture"
+    if architecture and "function gable" not in d.sys and "gable(x,z,y,w,d," not in d.sys:
+        d.sys += "\n" + template("architecture")
+    trees = any("woodland" in f["techniques"] for f in plan["features"])
+    if (architecture or trees) and "understory(x,z,y," not in d.sys:
+        d.sys += "\n" + template("woodland")
+    # The catalog titles used for web photo discovery need not be design hints.
+    d.sets = [r for r in d.sets if any(r["number"].split("-")[0] == a["set"] for a in d.refs)]
+
+
+def blocks(d, focus=None):
+    plan = d.feature_plan
+    if not plan:
+        return []
+    rows = [f for f in plan["features"] if focus is None or f["id"] in focus]
+    lines = []
+    for row in rows:
+        options = row["techniques"] + row["references"]
+        if options:
+            lines.append(f"#{row['id']} {row['section']} → " + ", ".join(options))
+    if not lines:
+        return []
+    result = [
+        api.say(
+            "Construction options for each ID. Match the subject and its scale first. Study only the relevant connections. Never reproduce a donor model. An empty match is fine.\n"
+            + "\n".join(lines)
+        )
+    ]
+    for r in d.refs:
+        ids = [row["id"] for row in rows if r["id"] in row["references"]]
+        if not ids:
+            continue
+        a = inspect_assembly(r["id"])
+        # Keep every support in a measured local excerpt. The older index
+        # also includes entire models, which must only contribute a sample.
+        parts = a["placements"]
+        priority = {
+            "2417",
+            "2423",
+            "3937",
+            "3938",
+            "60592",
+            "60593",
+            "60601",
+            "60602",
+            "60607",
+            "30046",
+        }
+        order = (
+            list(range(len(parts)))
+            if a.get("inventory")
+            else sorted(
+                range(len(parts)), key=lambda j: (parts[j].split()[-1][:-4] not in priority, j)
+            )[:14]
+        )
+        sites = [site for site in a["studs_index_xyz_normal"] if site[0] in order][:6]
+        result += [
+            api.say(
+                f"{r['id']} for {ids} · {r['title']} / {r['section']} by {r['author']}. {r['study_note']} "
+                f"Size {r['dimensions_ldu']} LDU. 20 per stud, 8 per plate. Down is +y. "
+                f"Measured part rows with original indices and sample stud normals {sites}. Only use supported Lua commands.\n"
+                + "\n".join(f"{j} {parts[j]}" for j in order)
+            ),
+            api.image_block(REF / r["preview"], 360),
+        ]
+    return result

@@ -1,0 +1,30 @@
+{
+  "id": "5770-study-003-02",
+  "set": "5770",
+  "title": "Lighthouse Island",
+  "section": "5770 - building.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1401",
+  "author": "Takeshi Takahashi [RainbowDolphin]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "door window opening diamond lattice mullion gold entry porch",
+  "study_note": "A pearl-gold diamond pane seats inside a brown door. Preserve the reference opening shape. Use lattice for a rectangular light with thin trim.",
+  "parts": 2,
+  "dimensions_ldu": [
+    16.0,
+    136.0,
+    97.75
+  ],
+  "studs": 0,
+  "inventory": {
+    "64390": 1,
+    "30046": 1
+  },
+  "fragment": "fitted 64390 and 30046",
+  "preview": "assemblies/5770-study-003-02.png",
+  "details": "assemblies/5770-study-003-02.json",
+  "placements": [
+    "1 70 -170 -116 -40 0 0 -1 0 1 0 1 0 0 64390.dat",
+    "1 297 -165 -136.75 10 0 0 -1 0 1 0 1 0 0 30046.dat"
+  ],
+  "studs_index_xyz_normal": []
+}

@@ -1,0 +1,136 @@
+{
+  "id": "30472-02",
+  "set": "30472",
+  "title": "Parrot",
+  "section": "30472 - body.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1163",
+  "author": "Marc Giraudet [Mad_Marc]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+  "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+  "parts": 4,
+  "dimensions_ldu": [
+    76.0,
+    60.0,
+    40.0
+  ],
+  "preview": "assemblies/30472-02.png",
+  "details": "assemblies/30472-02.json",
+  "studs": 12,
+  "placements": [
+    "1 14 0 0 0 1 0 0 0 1 0 0 0 1 3003.dat",
+    "1 14 0 -24 0 1 0 0 0 1 0 0 0 1 3003.dat",
+    "1 72 10 -32 0 0 0 -1 0 1 0 1 0 0 14417.dat",
+    "1 72 -10 -32 0 0 0 1 0 1 0 -1 0 0 14417.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -10.0,
+      0.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      0.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -10.0,
+      -24.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -24.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -10.0,
+      -24.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -24.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      10.0,
+      -32.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      10.0,
+      -32.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -32.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -32.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

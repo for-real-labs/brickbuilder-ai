@@ -1,0 +1,32 @@
+{
+  "id": "21318-study-043-07",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step184.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "axle",
+  "study_note": "Inspect the local placement of axle elements and their support. Adapt only the relevant connection.",
+  "parts": 3,
+  "dimensions_ldu": [
+    76.033,
+    20.0,
+    58.26
+  ],
+  "studs": 0,
+  "inventory": {
+    "32062": 1,
+    "32015": 1,
+    "2736": 1
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-043-07.png",
+  "details": "assemblies/21318-study-043-07.json",
+  "placements": [
+    "1 0 0 0 0 1 0 0 0 1 0 0 0 1 32062.dat",
+    "1 70 30 0 0 0 0 1 1 0 0 0 1 0 32015.dat",
+    "1 71 41.481 0 -27.716 -0.383 0 -0.924 0 1 0 0.924 0 -0.383 2736.dat"
+  ],
+  "studs_index_xyz_normal": []
+}

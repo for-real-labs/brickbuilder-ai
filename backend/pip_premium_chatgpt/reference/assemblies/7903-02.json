@@ -1,0 +1,63 @@
+{
+  "id": "7903-02",
+  "set": "7903",
+  "title": "Rescue Helicopter",
+  "section": "7903 - stretcher.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1102",
+  "author": "Marc Giraudet [Mad_Marc]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "helicopter aircraft propeller float plane wing landing gear tail rotor",
+  "study_note": "Extend the tail from a strong center box. Tie skids to the fuselage at separated cross members.",
+  "parts": 3,
+  "dimensions_ldu": [
+    160.0,
+    38.0,
+    60.0
+  ],
+  "preview": "assemblies/7903-02.png",
+  "details": "assemblies/7903-02.json",
+  "studs": 4,
+  "placements": [
+    "1 15 0 0 0 1 0 0 0 1 0 0 0 1 4714.dat",
+    "1 15 -40 12 0 0 0 1 0 1 0 -1 0 0 4715.dat",
+    "1 15 40 12 0 0 0 1 0 1 0 -1 0 0 4715.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -40.0,
+      0.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -40.0,
+      0.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      40.0,
+      0.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      40.0,
+      0.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

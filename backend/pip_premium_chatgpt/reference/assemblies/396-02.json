@@ -1,0 +1,128 @@
+{
+  "id": "396-02",
+  "set": "396",
+  "title": "Thatcher Perkins Locomotive",
+  "section": "396 - lantern.ldr",
+  "source": "https://library.ldraw.org/omr/sets/703",
+  "author": "Willy Tschager [Holly-Wood]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "steam train locomotive boiler chimney tender wheels headlamp",
+  "study_note": "Contrast the chimney cap with its narrow neck. Treat lamps as independent small assemblies.",
+  "parts": 5,
+  "dimensions_ldu": [
+    40.0,
+    84.0,
+    40.0
+  ],
+  "preview": "assemblies/396-02.png",
+  "details": "assemblies/396-02.json",
+  "studs": 11,
+  "placements": [
+    "1 0 0 -24 0 1 0 0 0 1 0 0 0 1 3004.dat",
+    "1 0 0 -48 0 1 0 0 0 1 0 0 0 1 3004.dat",
+    "1 14 0 -48 -20 1 0 0 0 1 0 0 0 1 3081cc01.dat",
+    "1 0 0 -56 -10 0 0 1 0 1 0 -1 0 0 3022.dat",
+    "1 14 0 -80 -10 0 0 1 0 1 0 -1 0 0 3626a.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      10.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -48.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -10.0,
+      -48.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      -10.0,
+      -48.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      10.0,
+      -48.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      10.0,
+      -56.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      10.0,
+      -56.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -56.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -56.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      4,
+      0.0,
+      -80.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

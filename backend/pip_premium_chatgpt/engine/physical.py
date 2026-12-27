@@ -1,0 +1,991 @@
+"""Independent checks on the emitted part transforms, without a design voxel grid."""
+
+import heapq
+import math
+from collections import Counter, defaultdict
+from itertools import combinations, product
+
+import numpy as np
+
+from .ldraw import geometry
+from .oriented import Body
+from .parts import (
+    APPROVED,
+    BALLS,
+    BRACKETS,
+    CLEAR_ROWS,
+    CLIP_ROTATIONS,
+    EYE_TILES,
+    FAIRINGS,
+    HINGE_PITCHES,
+    HINGES,
+    RECESSES,
+    RECT,
+    RIMS_BY_SIZE,
+    ROAD_RIMS,
+    ROLLING,
+    ROOF_ROTATIONS,
+    SIDE,
+    SOCKET_CENTER,
+    TILT_ROTATIONS,
+    TIRES,
+    WHEEL_ARCHES,
+    clipped_leaf,
+    colors,
+    lattice_panes,
+    locking_leaf,
+    pivot_lid,
+    profile,
+    roof_lid,
+    rotation,
+    wheel_parts,
+)
+
+UP = (0, -1, 0)
+PITCHES = (
+    *HINGE_PITCHES.values(),
+    *TILT_ROTATIONS.values(),
+    *CLIP_ROTATIONS.values(),
+    *ROOF_ROTATIONS.values(),
+)
+WHEEL_ENVELOPES = TIRES | ROAD_RIMS | {"18976", "24308a"}
+
+
+def joint(v):
+    return tuple(
+        round(float(x)) if abs(x - round(float(x))) < 0.001 else round(float(x), 4) for x in v
+    )
+
+
+# Look up the few candidate poses sharing this stud normal, then verify the
+# original high-precision transform. Rounding here never authorizes a pose.
+PITCH_BY_NORMAL = {}
+for _pose in PITCHES:
+    PITCH_BY_NORMAL.setdefault(joint(_pose[:, 1]), []).append(_pose)
+
+
+def axial(R):
+    return bool(np.max(np.abs(R - R.round())) < 1.0e-7)
+
+
+def ints(v):
+    return tuple(int(round(x)) for x in v)
+
+
+def cells(lo, hi, stride=40):
+    return product(
+        *(
+            range(math.floor((s + 0.025) / stride), math.floor((t - 0.025) / stride) + 1)
+            for s, t in zip(lo, hi)
+        )
+    )
+
+
+def overlaps(a, b):
+    return (
+        a[0] < b[3] - 0.05
+        and b[0] < a[3] - 0.05
+        and a[1] < b[4] - 0.05
+        and b[1] < a[4] - 0.05
+        and a[2] < b[5] - 0.05
+        and b[2] < a[5] - 0.05
+    )
+
+
+def hull_margin(points, center):
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return -1
+
+    def half(seq):
+        r = []
+        for p in seq:
+            while len(r) > 1 and cross(r[-2], r[-1], p) <= 0:
+                r.pop()
+            r.append(p)
+        return r[:-1]
+
+    h = half(pts) + half(reversed(pts))
+    return min(cross(p, q, center) / math.dist(p, q) for p, q in zip(h, h[1:] + h[:1]))
+
+
+def components(adj):
+    todo = set(range(len(adj)))
+    groups = []
+    while todo:
+        q = [todo.pop()]
+        for i in q:
+            for j in adj[i]:
+                if j in todo:
+                    q.append(j)
+                    todo.remove(j)
+        groups.append(sorted(q))
+    return sorted(groups, key=lambda c: (-len(c), c[0]))
+
+
+def bridges(adj):
+    """Iterative low-link walk. Report heavy sections hanging off one stud."""
+    n = len(adj)
+    seq = [-1] * n
+    low = [0] * n
+    size = [1] * n
+    parent = [-1] * n
+    risks = []
+    seq[0] = 0
+    tick = 1
+    todo = [(0, iter(adj[0]))]
+    while todo:
+        i, it = todo[-1]
+        j = next(it, None)
+        if j is None:
+            todo.pop()
+            p = parent[i]
+            if p >= 0:
+                size[p] += size[i]
+                low[p] = min(low[p], low[i])
+                weight = min(size[i], n - size[i])
+                if low[i] > seq[p] and adj[i][p] == 1 and weight >= 6:
+                    risks.append([p, i, weight])
+            continue
+        if seq[j] < 0:
+            seq[j] = low[j] = tick
+            tick += 1
+            parent[j] = i
+            todo.append((j, iter(adj[j])))
+        elif j != parent[i]:
+            low[i] = min(low[i], seq[j])
+    return sorted(risks, key=lambda x: -x[2])
+
+
+def leaf_sprays(free, parts, adj, studs):
+    """Recognize small, rigid sprays on a single round stud from raw transforms."""
+    waiting = set(free)
+    sprays = []
+    while waiting:
+        group = [waiting.pop()]
+        for i in group:
+            for j in adj[i]:
+                if j in waiting:
+                    waiting.remove(j)
+                    group.append(j)
+        if len(group) > 5 or any(parts[i].part not in {"2417", "2423", "32607"} for i in group):
+            continue
+        external = [(i, j) for i in group for j in adj[i] if j not in group]
+        if len(external) != 1:
+            continue
+        root, host = external[0]
+        leaf = parts[root]
+        if (
+            leaf.part not in {"2417", "2423"}
+            or parts[host].part not in RECT["plate"]
+            or not axial(parts[host].matrix)
+            or adj[root][host] != 1
+            or any(
+                joint(-parts[i].matrix[:, 1]) != UP or not axial(leaf.matrix.T @ parts[i].matrix)
+                for i in group
+            )
+        ):
+            continue
+        socket = [0, 8, -60]
+        if studs.get((joint(leaf.xyz + leaf.matrix @ socket), UP)) == host:
+            sprays.append(group)
+    return sprays
+
+
+def wheel_clearance(wheel, arch):
+    """Minimum opening radius less the rotating envelope, in LDU.
+
+    Project each arch face onto the plane perpendicular to the axle.
+    The nearest point can lie inside an edge, even if the vertices clear.
+    The tire and hub are each bounded by a full cylinder of revolution.
+    """
+    local = wheel.matrix.T @ arch.matrix
+    offset = wheel.matrix.T @ (arch.xyz - wheel.xyz)
+    faces = geometry(arch.part).faces @ local.T + offset
+    if arch.part == "35789":
+        # The compact mudguard sits directly on the bearing. Only project
+        # triangles overlapping the axial span of the rotating part.
+        wheel_mesh = geometry(wheel.part)
+        near, far = wheel_mesh.low[2], wheel_mesh.high[2]
+        faces = faces[(faces[:, :, 2].max(1) > near) & (faces[:, :, 2].min(1) < far)]
+        if not len(faces):
+            return math.inf
+    tri = faces[:, :, :2]
+    edge = np.roll(tri, -1, axis=1) - tri
+    cross = edge[:, :, 0] * tri[:, :, 1] - edge[:, :, 1] * tri[:, :, 0]
+    if ((cross.min(1) > 0) | (cross.max(1) < 0)).any():
+        return -1.0
+    u = -(tri * edge).sum(2) / np.maximum((edge * edge).sum(2), 1e-14)
+    near = tri + edge * u.clip(0, 1)[:, :, None]
+    radius = np.linalg.norm(geometry(wheel.part).faces[:, :, :2], axis=2).max()
+    return float(np.linalg.norm(near, axis=2).min() - radius)
+
+
+def analyze(parts, *, planning=True, replay=None):
+    n = len(parts)
+    if not 1 <= n <= 8000:
+        raise ValueError("Expected 1..8000 elements")
+    boxes = []
+    bodies = []
+    turned = set()
+    grid = defaultdict(list)
+    studs = {}
+    sockets = {}
+    adj = [Counter() for _ in parts]
+    errors = []
+    normals = []
+    ids = defaultdict(list)
+
+    def issue(reason, *idx):
+        if len(errors) < 100:
+            errors.append([reason, *idx])
+
+    for i, p in enumerate(parts):
+        if p.part not in APPROVED:
+            raise ValueError("No certified physical profile for " + p.part)
+        if p.color not in colors(p.part):
+            issue("unverified_color", i)
+        R = p.matrix
+        if (
+            not np.allclose(R.T @ R, np.eye(3), atol=1e-7, rtol=0)
+            or not (
+                np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
+                or any(
+                    np.allclose(R[:, 1], pitch[:, 1], atol=1e-7, rtol=0) and axial(pitch.T @ R)
+                    for pitch in PITCH_BY_NORMAL.get(joint(R[:, 1]), ())
+                )
+            )
+            or abs(np.linalg.det(R) - 1) > 1e-6
+        ):
+            raise ValueError("Invalid rotation on part " + str(i))
+        if not axial(R):
+            if p.part in SIDE | ROLLING | {"3700", "3680"}:
+                issue("unsupported_bearing_pose", i)
+            turned.add(i)
+        if (
+            not np.isfinite(p.xyz).all()
+            or np.max(np.abs(p.xyz)) > 10000
+            or (i not in turned and np.max(np.abs(p.xyz - p.xyz.round())) > 0.001)
+        ):
+            raise ValueError("Invalid placement on part " + str(i))
+        key = joint if i in turned else ints
+        ids[(p.part, key(p.xyz))].append(i)
+        g = profile(p.part)
+        normal = key(-R[:, 1])
+        normals.append(normal)
+        if (
+            normal != UP
+            and (p.part in SIDE or p.part == "3700" or normal[1] == 1)
+            and p.part not in ROLLING
+        ):
+            issue("unsupported_orientation", i)
+        body = Body.from_profile(p, g)
+        bodies.append(body)
+        lo, hi = body.box()
+        box = tuple(np.r_[lo, hi].round(3).tolist())
+        boxes.append(box)
+        for pos in cells(lo, hi):
+            grid[pos].append(i)
+        if p.part in ROLLING:
+            continue
+        for socket in g.sockets:
+            k = key(p.xyz + R @ socket), normal
+            if k in sockets:
+                issue("double_socket", i, sockets[k])
+            sockets[k] = i
+        for stud in g.studs:
+            k = key(p.xyz + R @ stud[:3]), key(R @ stud[3:])
+            if k in studs:
+                issue("double_stud", i, studs[k])
+            studs[k] = i
+
+    def attach(i, j, count=1):
+        adj[i][j] += count
+        adj[j][i] += count
+
+    # A 10 LDU blade pin goes through the hollow 85861 and two units into
+    # the open side stud of 87087. A solid stud at either position is illegal.
+    for i, p in enumerate(parts):
+        if p.part != "87747":
+            continue
+        outward = -p.matrix[:, 1]
+        host = studs.get((joint(p.xyz - 4 * outward), normals[i]))
+        inner = studs.get((joint(p.xyz - 12 * outward), normals[i]))
+        if (
+            host is None
+            or parts[host].part != "85861"
+            or inner is None
+            or parts[inner].part != "87087"
+            or not np.allclose(-parts[inner].matrix[:, 2], outward)
+        ):
+            issue("blocked_blade_pin", i)
+    # Only the registered bearing stacks may occupy the same space.
+    wheels = {}
+    rolling = set()
+    exempt = set()
+    precedence = set()
+    turntables = {}
+    hinges = {}
+    frames = {}
+    seated = set()
+    sockets_by_center = defaultdict(list)
+    ball_joints = {}
+    for i, p in enumerate(parts):
+        if p.part == "14418":
+            sockets_by_center[joint(p.xyz + p.matrix @ SOCKET_CENTER)].append(i)
+    for i, p in enumerate(parts):
+        if p.part == "60594":
+            inserts = []
+            for expected in lattice_panes(p, 297):
+                matches = [
+                    j
+                    for j in ids.get(("60607", joint(expected.xyz)), ())
+                    if np.allclose(parts[j].matrix, expected.matrix, atol=1e-7, rtol=0)
+                    and np.allclose(parts[j].xyz, expected.xyz, atol=1e-5, rtol=0)
+                ]
+                if len(matches) != 1 or matches[0] in seated:
+                    issue("missing_or_misaligned_lattice", i)
+                    break
+                j = matches[0]
+                inserts.append(j)
+                seated.add(j)
+                attach(i, j, 2)
+                precedence.add((i, j))
+                exempt.add(tuple(sorted((i, j))))
+            if len(inserts) == 2:
+                frames[i] = inserts
+        if p.part in BALLS:
+            tip = np.array(BALLS[p.part])
+            mates = sockets_by_center[joint(p.xyz + p.matrix @ tip)]
+            stem = p.matrix @ np.sign(tip * [1, 0, 1])
+            if (
+                normals[i] != UP
+                or not axial(p.matrix)
+                or len(mates) != 1
+                or mates[0] in ball_joints
+                or not np.allclose(parts[mates[0]].matrix[:, 1], stem, atol=1e-7, rtol=0)
+            ):
+                issue("unseated_ball", i)
+                continue
+            j = mates[0]
+            ball_joints[j] = i
+            exempt.add(tuple(sorted((i, j))))
+            attach(i, j, 2)
+            precedence.add((i, j))
+        if p.part == "48336" and np.array_equal(p.matrix, rotation("F")):
+            # An ordinary exposed handle is also legal. A clip, however,
+            # must be seated on its own coincident bar at the right pitch.
+            matches = []
+            for deg in CLIP_ROTATIONS:
+                leaf = clipped_leaf(p, deg)
+                for j in ids.get(("60470b", joint(leaf.xyz)), ()):
+                    if np.allclose(parts[j].matrix, leaf.matrix, rtol=0, atol=1e-7):
+                        matches.append(j)
+            if len(matches) > 1 or (matches and matches[0] in hinges):
+                issue("duplicate_clip_hinge", i)
+            elif matches:
+                j = matches[0]
+                hinges[j] = i
+                exempt.add(tuple(sorted((i, j))))
+                attach(i, j, 2)
+                precedence.add((i, j))
+        if p.part == "3937":
+            matches = []
+            side = next((h for h in ("L", "R") if np.array_equal(p.matrix, rotation(h))), None)
+            if side:
+                lids = (roof_lid(p, hand, deg) for hand, deg in ROOF_ROTATIONS if hand == side)
+            else:
+                lids = (
+                    pivot_lid(p, deg)
+                    for deg in TILT_ROTATIONS
+                    if np.array_equal(p.matrix, rotation("B" if deg > 0 else "F"))
+                )
+            for lid in lids:
+                for j in ids.get(("3938", joint(lid.xyz)), ()):
+                    if np.allclose(parts[j].matrix, lid.matrix, rtol=0, atol=1e-7) and np.allclose(
+                        parts[j].xyz, lid.xyz, rtol=0, atol=1e-4
+                    ):
+                        matches.append(j)
+            if len(matches) != 1 or matches[0] in hinges:
+                issue("incomplete_tilt_hinge", i)
+                continue
+            j = matches[0]
+            hinges[j] = i
+            exempt.add(tuple(sorted((i, j))))
+            attach(i, j, 2)
+            precedence.add((i, j))
+        if p.part == "60471":
+            mates = []
+            for degrees in HINGE_PITCHES:
+                expected = locking_leaf(p, degrees)
+                mates.extend(
+                    j
+                    for j in ids.get(("44567b", joint(expected.xyz)), ())
+                    if np.allclose(parts[j].matrix, expected.matrix, atol=1e-7, rtol=0)
+                )
+            if not np.array_equal(p.matrix, np.eye(3)) or len(mates) != 1 or mates[0] in hinges:
+                issue("incomplete_locking_hinge", i)
+                continue
+            j = mates[0]
+            hinges[j] = i
+            exempt.add(tuple(sorted([i, j])))
+            attach(i, j, 2)
+            precedence.add((i, j))
+        if p.part == "3680":
+            tops = ids.get(("3679", joint(p.xyz)), [])
+            if len(tops) != 1 or normals[tops[0]] != normals[i]:
+                issue("incomplete_turntable", i)
+                continue
+            j = tops[0]
+            if j in turntables:
+                issue("shared_turntable", i, j)
+            turntables[j] = i
+            exempt.add(tuple(sorted([i, j])))
+            attach(i, j, 2)
+            precedence.add((i, j))
+        if p.part != "3700":
+            continue
+        if abs(p.matrix[0, 2]) < 0.99:
+            issue("bearing_axis", i)
+            continue
+        for d in ["R", "L"]:
+            for size in (0, *RIMS_BY_SIZE):
+                js = [i]
+                for expected in wheel_parts(p, d, 0, size):
+                    compatible = (
+                        RIMS_BY_SIZE[size] if expected.part in ROAD_RIMS else (expected.part,)
+                    )
+                    position = ints(expected.xyz)
+                    matches = [j for part in compatible for j in ids.get((part, position), [])]
+                    if (
+                        len(matches) != 1
+                        or not np.array_equal(parts[matches[0]].matrix, expected.matrix)
+                        or not np.allclose(parts[matches[0]].xyz, expected.xyz, rtol=0, atol=1e-5)
+                    ):
+                        break
+                    js.append(matches[0])
+                if len(js) != (6 if size == 56 else 5):
+                    continue
+                if rolling.intersection(js):
+                    issue("shared_axle", i)
+                rolling.update(js)
+                exempt.update(tuple(sorted(pair)) for pair in combinations(js, 2))
+                for j in js[1:]:
+                    normals[j] = (1, 0, 0) if d == "R" else (-1, 0, 0)
+                _, axle, hub, tire, stop, *spacers = js
+                wheels[i] = (hub, tire, stop, *spacers, axle) if size else (axle, hub, tire, stop)
+                attach(i, axle, 2)
+                attach(axle, hub, 2)
+                attach(hub, tire, 2)
+                attach(axle if size else hub, stop, 2)
+                for collar in spacers:
+                    attach(axle, collar, 2)
+                    precedence.update(((tire, collar), (collar, axle)))
+                if size:
+                    # Lower the inboard bush into the chassis pocket. The
+                    # axle stop sits outside the hub, so thread it last.
+                    normals[stop] = UP
+                    precedence.update(((i, stop), (stop, hub), (hub, tire), (tire, axle)))
+                else:
+                    precedence.update(((i, axle), (axle, hub), (hub, tire), (hub, stop)))
+    for i, p in enumerate(parts):
+        if p.part == "60607" and i not in seated:
+            issue("unseated_lattice", i)
+        if p.part in ROLLING | {"3700"} and i not in rolling:
+            issue("incomplete_wheel", i)
+        if p.part == "3679" and i not in turntables:
+            issue("missing_turntable_base", i)
+        if p.part == "60470b" and i not in hinges:
+            issue("unseated_clip", i)
+        if p.part == "3938" and i not in hinges:
+            issue("incomplete_tilt_hinge", i)
+        if p.part == "44567b" and i not in hinges:
+            issue("missing_locking_hinge", i)
+        if p.part == "14418" and i not in ball_joints:
+            issue("missing_ball", i)
+    # Only explicitly paired mechanisms can bypass the surface check.
+    mechanisms = exempt.copy()
+    # The fitted window uses full mesh checks even between the panes and frame.
+    for frame, panes in frames.items():
+        for pane in panes:
+            mechanisms.discard(tuple(sorted((frame, pane))))
+    # Allow shared bounding boxes only for concentric arcs and pupils.
+    nested = defaultdict(set)
+    for i, p in enumerate(parts):
+        if p.part == "11833":
+            for j in ids.get(("18674", joint(p.xyz)), ()):
+                if normals[i] == normals[j] and np.linalg.norm(p.xyz - parts[j].xyz) < 1e-5:
+                    nested[i].add(j)
+                    exempt.add(tuple(sorted((i, j))))
+        if p.part == "43898":
+            # A centred round plate fits inside the hollow 3x3 dish.
+            for j in ids.get(("6141", joint(p.xyz + p.matrix[:, 1] * 8)), ()):
+                if normals[i] == normals[j]:
+                    nested[i].add(j)
+                    exempt.add(tuple(sorted((i, j))))
+        if p.part not in ("27925", "79393"):
+            continue
+        origin = p.xyz
+        if p.part == "27925":
+            origin = p.xyz + p.matrix @ [-10, 0, 10]
+            for q in ids.get(("79393", joint(origin)), ()):
+                if np.allclose(p.matrix, parts[q].matrix, atol=1e-7, rtol=0) and np.allclose(
+                    origin, parts[q].xyz, atol=0.0001, rtol=0
+                ):
+                    nested[q].add(i)
+                    exempt.add(tuple(sorted((q, i))))
+        for j in (j for tile in EYE_TILES for j in ids.get((tile, joint(origin)), ())):
+            if normals[i] == normals[j] and np.allclose(origin, parts[j].xyz, atol=0.0001, rtol=0):
+                nested[i].add(j)
+                exempt.add(tuple(sorted((i, j))))
+    # Only the tips of the small leaves turn up above the stud plane.
+    # A centered five-petal flower fits within their clear central aperture.
+    for i, p in enumerate(parts):
+        if p.part != "32607":
+            continue
+        for j in ids.get(("24866", joint(p.xyz - p.matrix[:, 1] * 8)), ()):
+            if normals[i] == normals[j]:
+                exempt.add(tuple(sorted((i, j))))
+    detail = {
+        i: bodies[i].segments(p)
+        for i, p in enumerate(parts)
+        if p.part in RECESSES
+        or p.part in BALLS
+        or p.part == "14418"
+        or p.part in BRACKETS
+        or p.part in HINGES
+        or p.part in FAIRINGS
+        or p.part
+        in (
+            "6081",
+            "48336",
+            "60470b",
+            "3937",
+            "3938",
+            "6267",
+            "85984",
+            "13547",
+            "32803",
+            "24201",
+            "48092",
+            "5152",
+            "27507",
+            "35789",
+        )
+        or p.part
+        in ("3565", "4070", "6148", "27261", "32607", "30176", "6255", "47397", "47398", "87747")
+    }
+    clearances = []
+    tested = set()
+    for bucket in grid.values():
+        for i, j in combinations(bucket, 2):
+            if (i, j) in tested or (i, j) in exempt:
+                continue
+            tested.add((i, j))
+            if not overlaps(boxes[i], boxes[j]):
+                continue
+            wheel, arch = (
+                (parts[i], parts[j]) if parts[j].part in WHEEL_ARCHES else (parts[j], parts[i])
+            )
+            if arch.part in WHEEL_ARCHES and wheel.part in WHEEL_ENVELOPES:
+                gap = wheel_clearance(wheel, arch)
+                clearances.append(gap)
+                if gap > 0.05:
+                    continue
+            if i in detail or j in detail:
+                if not any(
+                    a.intersects(b)
+                    for a in detail.get(i, (bodies[i],))
+                    for b in detail.get(j, (bodies[j],))
+                ):
+                    continue
+            elif (i in turned or j in turned) and not bodies[i].intersects(bodies[j]):
+                continue
+            issue("collision", i, j)
+    studgrid = defaultdict(list)
+    for (point, d), i in studs.items():
+        j = sockets.get((point, d))
+        if j is not None:
+            attach(i, j)
+            precedence.add((i, j))
+        # Unmated studs may remain visible or project into a registered recess.
+        tilted = max(map(abs, d)) < 1
+        if tilted:
+            shape = Body(
+                np.asarray(point) + 2 * np.asarray(d), parts[i].matrix, np.array([5.9, 2.0, 5.9])
+            )
+            lo, hi = shape.box()
+            box = tuple(lo) + tuple(hi)
+        else:
+            lo = tuple(x + min(0, m * 4) if m else x - 5.9 for x, m in zip(point, d))
+            hi = tuple(x + max(0, m * 4) if m else x + 5.9 for x, m in zip(point, d))
+            box = lo + hi
+            shape = None
+        seen = set()
+        for pos in cells(lo, hi):
+            for q in grid.get(pos, ()):
+                if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
+                    continue
+                if j is not None and (turntables.get(q) == j or j in nested.get(q, ())):
+                    continue
+                seen.add(q)
+                if (tilted or q in turned or q in detail) and not any(
+                    b.intersects(shape or Body.from_bounds(lo, hi))
+                    for b in detail.get(q, (bodies[q],))
+                ):
+                    continue
+                p = parts[q]
+                # A tire's bounding box may contain the studs of the beveled arch.
+                # Test the entire rotating envelope against the mesh, including studs.
+                if (
+                    p.part in WHEEL_ENVELOPES
+                    and parts[i].part in WHEEL_ARCHES
+                    and wheel_clearance(p, parts[i]) > 0.05
+                ):
+                    continue
+                if p.part == "5906" and normals[q] == d:
+                    loc = p.matrix.T @ (np.array(point) - p.xyz)
+                    if np.allclose(loc, [0, 40, 0], atol=0.001):
+                        continue
+                if p.part in ("2423", "2417", "4728") and normals[q] == d:
+                    # Only the stem and molded tube sites extend to the bottom.
+                    # At a full stud away there is clearance under the petals.
+                    loc = p.matrix.T @ (np.array(point) - p.xyz)
+                    spec = profile(p.part)
+                    if abs(loc[1] - spec.high[1]) < 0.001 and all(
+                        max(abs(loc[0] - sx), abs(loc[2] - sz)) >= 19.99
+                        for sx, _, sz in spec.sockets
+                    ):
+                        continue
+                if p.part in CLEAR_ROWS and normals[q] == d:
+                    loc = p.matrix.T @ (np.array(point) - p.xyz)
+                    spec = profile(p.part)
+                    row = (loc[2] - spec.low[2] - 10) / 20
+                    if (
+                        abs(loc[1] - spec.high[1]) < 0.02
+                        and abs(row - round(row)) < 1e-5
+                        and round(row) in CLEAR_ROWS[p.part]
+                        and abs(loc[0]) <= spec.high[0] - 9.99
+                    ):
+                        continue
+                issue("blocked_stud", i, q)
+            for q, other, other_shape in studgrid[pos]:
+                if q != i and overlaps(box, other):
+                    if (tilted or other_shape) and not (
+                        shape or Body.from_bounds(lo, hi)
+                    ).intersects(other_shape or Body.from_bounds(other[:3], other[3:])):
+                        continue
+                    issue("stud_collision", i, q)
+            studgrid[pos].append((i, box, shape))
+    surfaces = None
+    if not errors:
+        from .contact import inspect
+
+        surfaces = inspect(parts, mechanisms, issue)
+    # Off-grid parts need a real bearing, locking hinge or a verified leaf stem.
+    free = set(turned)
+    queue = list(turned.intersection(turntables.keys() | hinges.keys() | ball_joints.keys()))
+    free.difference_update(queue)
+    for i in queue:
+        for j in adj[i]:
+            if j in free:
+                free.remove(j)
+                queue.append(j)
+    sprays = leaf_sprays(free, parts, adj, studs)
+    for spray in sprays:
+        free.difference_update(spray)
+    if free:
+        issue("missing_pivot", min(free))
+    groups = components(adj)
+    if len(groups) > 1:
+        issue("disconnected", *[g[0] for g in groups[1:9]])
+    ground = max(b[4] for b in boxes)
+    contacts = []
+    total = 0.0
+    cx = cz = 0.0
+    anchors = []
+    for i, b in enumerate(boxes):
+        x, y, z, X, Y, Z = b
+        # Rotating a long plate increases its world bounding box, not its mass.
+        # Use the local envelope, with the two-to-one taper area correction.
+        w, h, d = bodies[i].half
+        mass = float(8 * w * h * d)
+        if parts[i].part in ("47397", "47398"):
+            mass *= 2 / 3
+        if parts[i].part in ROLLING:
+            mass *= 0.48
+        total += mass
+        cx += (x + X) * 0.5 * mass
+        cz += (z + Z) * 0.5 * mass
+        if abs(Y - ground) < 0.05:
+            anchors.append(i)
+            # Slightly inset contact points avoid assuming corner contact on round stock.
+            if i in turned:
+                # A conservative support point for a rotated footprint.
+                contacts.append(((x + X) / 2, (z + Z) / 2))
+            elif parts[i].part in TIRES:
+                contacts.extend([(x + 2, (z + Z) / 2), (X - 2, (z + Z) / 2)])
+            elif parts[i].part == "27261" and normals[i] == UP:
+                # Only the three tips touch down. Use the actual bottom vertices,
+                # never the empty space under the elevated attachment strip.
+                p = parts[i]
+                pts = geometry(p.part).faces.reshape(-1, 3)
+                for pt in np.unique(pts[pts[:, 1] == 16], axis=0):
+                    tx, _, tz = p.xyz + p.matrix @ pt
+                    contacts.append((tx, tz))
+            else:
+                contacts.extend(
+                    (a, bz)
+                    for a in [x + 0.2 * (X - x), X - 0.2 * (X - x)]
+                    for bz in [z + 0.2 * (Z - z), Z - 0.2 * (Z - z)]
+                )
+    center = [cx / total, cz / total]
+    margin = hull_margin(contacts, center)
+    if margin < 0.05:
+        issue("balance")
+    weak = bridges(adj) if len(groups) == 1 else []
+    order = []
+    if (
+        planning
+        and all(e[0] in ("disconnected", "balance") for e in errors)
+        and any(m != UP for m in normals)
+    ):
+        cycle = []
+        if ball_joints and len(groups) == 1:
+            order = articulated_sequence(
+                adj, ball_joints, boxes, normals, precedence, exempt, cycle, bodies, detail, issue
+            )
+        else:
+            order = sequence(boxes, normals, precedence, exempt, cycle, bodies)
+        if len(order) != n:
+            for loop in cycle:
+                issue("insertion_cycle", *loop[:24])
+    elif planning and not errors:
+        # For all-upright parts contact dependencies strictly increase in height.
+        # Sorting by the bottom plane also places every vertical obstruction last.
+        order = sorted(
+            range(n),
+            key=lambda i: (-boxes[i][4], parts[i].part == "3679", boxes[i][2], boxes[i][0], i),
+        )
+    plan = None
+    if planning and not errors:
+        from .assembly import NoSequence, Planner, Sequence
+
+        try:
+            solver = Planner(
+                parts, adj, precedence, turntables | hinges, ball_joints, wheels, order, frames
+            )
+            operations = solver.plan() if replay is None else replay
+            plan = solver.verify(operations)
+            order = Sequence(operations)
+            if replay is not None and order != list(range(n)):
+                issue("invalid_replay_order")
+        except NoSequence as exc:
+            issue("no_connected_sequence", *exc.args)
+            order = []
+    pivots = turntables.keys() | hinges.keys() | ball_joints.keys() | seated
+    result = dict(
+        valid=not errors,
+        exportable=bool(not errors and not weak and plan and surfaces),
+        surfaces=surfaces,
+        assembly=plan,
+        parts=n,
+        types=len({(p.part, p.color) for p in parts}),
+        components=len(groups),
+        group_sizes=[len(g) for g in groups[:20]],
+        joints=sum(len(row) for row in adj) // 2,
+        stud_contacts=len(precedence)
+        - sum(1 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        clutch_points=sum(sum(row.values()) for row in adj) // 2
+        - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        locking_hinges=sum(parts[i].part == "44567b" for i in hinges),
+        clip_hinges=sum(parts[i].part == "60470b" for i in hinges),
+        tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
+        lattice_frames=len(frames),
+        ball_joints=len(ball_joints),
+        pivots=len(turntables),
+        leaf_sprays=len(sprays),
+        vertical_rotors=sum(normals[i] != UP for i in turntables),
+        min_arch_clearance_ldu=round(min(clearances), 3) if clearances else None,
+        wheel_sets=sum(p.part in TIRES for p in parts),
+        ground_y_ldu=ground,
+        support_parts=len(anchors),
+        center_xz_ldu=[round(k, 2) for k in center],
+        stability_margin_ldu=round(margin, 2),
+        weak_links=weak,
+        errors=errors,
+    )
+    return result, groups, order, adj
+
+
+def articulated_sequence(
+    adj, pins, boxes, normals, precedence, exempt, cycle, bodies, detail, issue
+):
+    """Build each socket panel off the model, then press it onto its stem.
+
+    A socket's studs point *into* the body. Following those studs when
+    attaching the socket to the stem would push the panel through its support.
+    Require an independent, unobstructed approach for the complete panel.
+    """
+    graph = [set(row) for row in adj]
+    for sock, ball in pins.items():
+        graph[sock].remove(ball)
+        graph[ball].remove(sock)
+    chunks = components(graph)
+    socket_ids = set(pins)
+    roots = [chunk for chunk in chunks if not socket_ids.intersection(chunk)]
+    if len(roots) != 1 or len(chunks) != len(pins) + 1 or not set(pins.values()) <= set(roots[0]):
+        issue("unsupported_ball_chain", min(pins))
+        return []
+    order = []
+    for group in sorted(chunks, key=lambda ids: ids != roots[0]):
+        index = {j: i for i, j in enumerate(group)}
+
+        def restrict(edges, index=index):
+            return {(index[a], index[b]) for a, b in edges if a in index and b in index}
+
+        failure = []
+        local = sequence(
+            [boxes[j] for j in group],
+            [normals[j] for j in group],
+            restrict(precedence),
+            restrict(exempt),
+            failure,
+            [bodies[j] for j in group],
+        )
+        if len(local) != len(group):
+            cycle.extend([group[k] for k in loop] for loop in failure)
+            return []
+        if order:
+            sock = next(iter(socket_ids.intersection(group)))
+            motion = np.asarray(normals[sock])
+            axis = int(np.argmax(np.abs(motion)))
+            plane = axis if motion[axis] > 0 else axis + 3
+            border = min(boxes[j][plane] * motion[axis] for j in order)
+            for i in group:
+                if normals[i] != normals[sock]:
+                    issue("unsupported_ball_panel", i)
+                    return []
+                for b in detail.get(i, (bodies[i],)):
+                    # Each moving part has a local y axis parallel to insertion.
+                    reach = max(0.0, b.center[axis] * motion[axis] - border)
+                    sweep = Body(b.center - motion * reach / 2, b.axes, b.half + [0, reach / 2, 0])
+                    lo, hi = sweep.box()
+                    box = (*lo, *hi)
+                    for j in order:
+                        if (i == sock and j == pins[sock]) or not overlaps(box, boxes[j]):
+                            continue
+                        if any(sweep.intersects(v) for v in detail.get(j, (bodies[j],))):
+                            issue("blocked_ball_panel", i, j)
+                            return []
+        order.extend(group[i] for i in local)
+    return order
+
+
+def sequence(boxes, normals, precedence, exempt, cycle=None, bodies=None):
+    """Order by attachment dependency and insertion ray clearance. No approach
+    through an already placed body. A loose subassembly may need to be held."""
+    n = len(boxes)
+    needs = [set() for _ in boxes]
+    for i, j in precedence:
+        needs[j].add(i)
+    # Upright parts withdraw upward. Horizontal accessories withdraw outward.
+    # Testing all pairs is unnecessary. Bin by the plane normal to the motion.
+    for axis, pitch in enumerate(
+        [
+            None,
+            None,
+            None,
+            *HINGE_PITCHES.values(),
+            *(m for k, m in (TILT_ROTATIONS | CLIP_ROTATIONS).items() if k not in HINGE_PITCHES),
+            *ROOF_ROTATIONS.values(),
+        ]
+    ):
+        if pitch is not None:
+            # Project into the hinge plane so insertion follows the tilted
+            # stud axis. Avoid treating its y and z components independently.
+            normal = joint(-pitch[:, 1])
+            moving = [i for i in range(n) if normals[i] == normal]
+            if not moving:
+                continue
+            frame = []
+            for body in bodies:
+                center = pitch.T @ body.center
+                ext = np.abs(pitch.T @ body.axes) @ body.half
+                frame.append(tuple(center - ext) + tuple(center + ext))
+            axis = 1
+        else:
+            frame = boxes
+            moving = [i for i in range(n) if abs(normals[i][axis]) == 1]
+        if not moving:
+            continue
+        a, b = (axis + 1) % 3, (axis + 2) % 3
+        plane = defaultdict(list)
+
+        def bins(box, a=a, b=b):
+            return product(
+                range(math.floor((box[a] + 0.05) / 40), math.floor((box[a + 3] - 0.05) / 40) + 1),
+                range(math.floor((box[b] + 0.05) / 40), math.floor((box[b + 3] - 0.05) / 40) + 1),
+            )
+
+        for j, box in enumerate(frame):
+            for key in bins(box):
+                plane[key].append(j)
+        for i in moving:
+            box = frame[i]
+            s = normals[i][axis] if frame is boxes else -1
+            for j in {m for key in bins(box) for m in plane[key]}:
+                if i == j or (min(i, j), max(i, j)) in exempt:
+                    continue
+                z = frame[j]
+                if (
+                    box[a] >= z[a + 3] - 0.05
+                    or box[b] >= z[b + 3] - 0.05
+                    or z[a] >= box[a + 3] - 0.05
+                    or z[b] >= box[b + 3] - 0.05
+                ):
+                    continue
+                if (s == 1 and z[axis] >= box[axis + 3] - 0.05) or (
+                    s == -1 and z[axis + 3] <= box[axis] + 0.05
+                ):
+                    needs[j].add(i)
+    ready = []
+
+    def offer(i):
+        if not needs[i]:
+            heapq.heappush(ready, (-boxes[i][4], normals[i] != UP, boxes[i][2], boxes[i][0], i))
+
+    consumers = [[] for _ in boxes]
+    for i, row in enumerate(needs):
+        for j in row:
+            consumers[j].append(i)
+        offer(i)
+    order = []
+    while ready:
+        i = heapq.heappop(ready)[-1]
+        order.append(i)
+        for j in consumers[i]:
+            needs[j].remove(i)
+            offer(j)
+    if len(order) < n and cycle is not None:
+        seen = set()
+        for j, row in enumerate(needs):
+            if not row or j in seen:
+                continue
+            first = j
+            trail = {}
+            while first not in trail and first not in seen:
+                trail[first] = len(trail)
+                first = min(needs[first])
+            if first in trail:
+                cycle.append(list(trail)[trail[first] :])
+            seen.update(trail)
+    return order
+
+
+def validate(parts):
+    report = analyze(parts)[0]
+    return dict(report, valid=report["exportable"])

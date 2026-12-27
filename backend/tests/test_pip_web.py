@@ -20,7 +20,7 @@ from src.requests import pipToBricks as fable
 from src.requests import getGeneration as model_read
 from src.requests import agentSource, pipModelCall as dispatch
 from src.utils.build_design_guidance import guided_build_prompt
-from src.utils.building_agents import (ADMIN_MODELS, CLAUDE_V1, PREMIUM, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS,
+from src.utils.building_agents import (ADMIN_MODELS, CHATGPT, CLAUDE_V1, PREMIUM, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS,
                                        PIP_AGENT, PIP_MODELS, in_process_agent, premium_versions)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
@@ -1684,14 +1684,15 @@ def test_premium_versions_rejected_for_edits_standard_and_unknown_version_names(
         dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version="other")
 
 
-def test_claude_v1_is_a_premium_version_offered_to_the_admin_alone(monkeypatch):
+@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
+def test_independent_version_is_a_premium_version_offered_to_the_admin_alone(monkeypatch, version):
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
-    assert asyncio.run(building_agents(None, Response(), admin))["premium_versions"] == [CLAUDE_V1]
+    assert asyncio.run(building_agents(None, Response(), admin))["premium_versions"] == [CLAUDE_V1, CHATGPT]
     assert "premium_versions" not in asyncio.run(building_agents(None, Response(), ACCOUNT))
     assert premium_versions({**admin, "auth_method": "api_key"}) == premium_versions({**admin, "is_anonymous": True}) == ()
     create, _ = start_recorder(monkeypatch)
-    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=CLAUDE_V1)
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version)
     with pytest.raises(HTTPException) as denied:
         asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
     assert denied.value.status_code == 403
@@ -1704,19 +1705,20 @@ def test_claude_v1_is_a_premium_version_offered_to_the_admin_alone(monkeypatch):
     create.assert_not_called()
     asyncio.run(dispatch.pip_model_call(request, admin))
     assert create.await_args.kwargs["pip_premium"] is True
-    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == CLAUDE_V1
+    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == version
 
 
-def test_claude_v1_refuses_parts_lists_larger_parts_and_edits(monkeypatch):
+@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
+def test_independent_version_refuses_parts_lists_larger_parts_and_edits(monkeypatch, version):
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", PIP_ADMIN_EMAIL)
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
     create, _ = start_recorder(monkeypatch)
     inventory = fable.PartsInventory(name="Castle (31168-1)", source="set",
                                      parts=[dict(part_id="3001", color_id=4, quantity=12)])
-    chosen = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=CLAUDE_V1,
+    chosen = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version,
                                           parts_inventory=inventory)
     # A parts list the prompt names is found by the service rather than sent by the page.
-    named = dispatch.PipModelCallRequest(prompt="Use set 31168", agent_model=PREMIUM, premium_version=CLAUDE_V1)
+    named = dispatch.PipModelCallRequest(prompt="Use set 31168", agent_model=PREMIUM, premium_version=version)
     monkeypatch.setattr(fable, "infer_inventory", AsyncMock(return_value=(inventory, [fable.describe(inventory)])))
     for request in (chosen, named):
         with pytest.raises(HTTPException) as refused:
@@ -1724,21 +1726,23 @@ def test_claude_v1_refuses_parts_lists_larger_parts_and_edits(monkeypatch):
         assert refused.value.status_code == 422 and "cannot build from a parts list" in refused.value.detail
     create.assert_not_called()
     with pytest.raises(ValidationError, match="Use larger parts is unavailable"):
-        dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=CLAUDE_V1, use_larger_parts=True)
+        dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version, use_larger_parts=True)
     for fields in ({}, {"agent_model": PREMIUM, "source_generation_id": str(uuid4())}):
         with pytest.raises(ValidationError, match="new Pip Premium"):
-            dispatch.PipModelCallRequest(prompt="Boat", premium_version=CLAUDE_V1, **fields)
+            dispatch.PipModelCallRequest(prompt="Boat", premium_version=version, **fields)
 
 
-def test_claude_v1_builds_with_its_own_engine_and_is_recorded_on_the_design(monkeypatch):
+@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
+def test_independent_version_builds_with_its_own_engine_and_is_recorded_on_the_design(monkeypatch, version):
     from pip_premium import generation as current
     from pip_premium_claude_v1 import generation as claude_v1
+    from pip_premium_chatgpt import generation as chatgpt
 
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", PIP_ADMIN_EMAIL)
-    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=CLAUDE_V1, max_parts=700)
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version, max_parts=700)
     _, upload = web_storage(monkeypatch)
     build = Mock(return_value=("0 Claude v1\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n", "script", b"image"))
-    monkeypatch.setattr(claude_v1, "build", build)
+    monkeypatch.setattr(chatgpt if version == CHATGPT else claude_v1, "build", build)
     monkeypatch.setattr(current, "build", Mock(side_effect=AssertionError("the current Premium engine ran")))
     error = asyncio.run(fable._build("build", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
                                      None, None, "test", on_progress=AsyncMock()))
@@ -1747,4 +1751,4 @@ def test_claude_v1_builds_with_its_own_engine_and_is_recorded_on_the_design(monk
     assert (prompt, references, key, inventory, max_parts) == ("Boat", None, "test", None, 700) and callable(on_event)
     assert build.call_args.kwargs == {}
     design = json.loads(upload.await_args_list[0].kwargs["file"])
-    assert (design["premium_version"], design["script"], design["model"]) == (CLAUDE_V1, "script", "claude-opus-5-6")
+    assert (design["premium_version"], design["script"], design["model"]) == (version, "script", "claude-opus-5-6")

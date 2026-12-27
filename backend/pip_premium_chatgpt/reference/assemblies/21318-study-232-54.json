@@ -1,0 +1,51 @@
+{
+  "id": "21318-study-232-54",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step764-3.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "plant",
+  "study_note": "Inspect the local placement of plant elements and their support. Adapt only the relevant connection.",
+  "parts": 3,
+  "dimensions_ldu": [
+    35.535,
+    30.2,
+    35.092
+  ],
+  "studs": 2,
+  "inventory": {
+    "21318 - 39262": 1,
+    "85861": 1,
+    "32606": 1
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-232-54.png",
+  "details": "assemblies/21318-study-232-54.json",
+  "placements": [
+    "1 15 0 0 0 1 0 0 0 1 0 0 0 1 21318 - 39262.dat",
+    "1 15 0 -8 0 1 0 0 0 1 0 0 0 1 85861.dat",
+    "1 191 0 -6 0 1 0 0 0 1 0 0 0 1 32606.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      0.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

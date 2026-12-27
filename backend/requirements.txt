@@ -73,6 +73,7 @@ jupyter-core==5.7.2
 kiwisolver==1.4.8
 lazy-loader==0.4
 llvmlite==0.46.0
+lupa==2.9
 markupsafe==3.0.2
 matplotlib==3.10.1
 mcp==1.30.0

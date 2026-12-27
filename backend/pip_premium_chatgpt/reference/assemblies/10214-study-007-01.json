@@ -1,0 +1,112 @@
+{
+  "id": "10214-study-007-01",
+  "set": "10214",
+  "title": "Tower Bridge",
+  "section": "10214 - tower-step35.ldr",
+  "source": "https://library.ldraw.org/omr/sets/24",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "wheel",
+  "study_note": "Inspect the local placement of wheel elements and their support. Adapt only the relevant connection.",
+  "parts": 9,
+  "dimensions_ldu": [
+    60.0,
+    52.0,
+    120.0
+  ],
+  "studs": 8,
+  "inventory": {
+    "4185a": 4,
+    "2780": 2,
+    "4274": 2,
+    "3666": 1
+  },
+  "fragment": "",
+  "preview": "assemblies/10214-study-007-01.png",
+  "details": "assemblies/10214-study-007-01.json",
+  "placements": [
+    "1 19 0 0 0 1 0 0 0 0 1 0 -1 0 4185a.dat",
+    "1 0 -17.321 -5 10 0 0 -1 1 0 0 0 -1 0 2780.dat",
+    "1 0 17.321 -5 -10 0 0 -1 1 0 0 0 -1 0 2780.dat",
+    "1 19 0 -10 0 1 0 0 0 0 1 0 -1 0 4185a.dat",
+    "1 72 0 10 0 1 0 0 0 0 1 0 -1 0 4185a.dat",
+    "1 72 0 -20 0 1 0 0 0 0 1 0 -1 0 4185a.dat",
+    "1 1 0 -25 20 0 0 1 -1 0 0 0 -1 0 4274.dat",
+    "1 1 0 -25 -20 0 0 1 -1 0 0 0 -1 0 4274.dat",
+    "1 19 0 -33 30 0 0 1 0 1 0 -1 0 0 3666.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      6,
+      0.0,
+      -25.0,
+      20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      7,
+      0.0,
+      -25.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      80.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      60.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      40.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      20.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      0.0,
+      -33.0,
+      -20.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

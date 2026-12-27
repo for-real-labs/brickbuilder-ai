@@ -1,0 +1,69 @@
+{
+  "id": "21318-study-114-28",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step383.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "axle",
+  "study_note": "Inspect the local placement of axle elements and their support. Adapt only the relevant connection.",
+  "parts": 4,
+  "dimensions_ldu": [
+    86.326,
+    44.0,
+    86.5
+  ],
+  "studs": 4,
+  "inventory": {
+    "64951": 1,
+    "98138": 3
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-114-28.png",
+  "details": "assemblies/21318-study-114-28.json",
+  "placements": [
+    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 64951.dat",
+    "1 43 -10 -15 10 1 0 0 0 1 0 0 0 1 98138.dat",
+    "1 43 10 -15 10 1 0 0 0 1 0 0 0 1 98138.dat",
+    "1 43 10 -15 -10 1 0 0 0 1 0 0 0 1 98138.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -10.0,
+      -7.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      -7.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      -7.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      -7.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

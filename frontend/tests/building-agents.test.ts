@@ -65,8 +65,8 @@ describe('building agents', () => {
     reply({ agents: ['nova', 'pip-agent'], examples: 'all' });
     expect((await PipAgentApiService.buildingAgents('token', signal)).examples).toEqual([]);
     // An extra Premium version is offered only when the server names one this app knows.
-    reply({ agents: ['pip-agent'], premium_versions: ['pip-premium-claude-v1', 'version-from-the-future', 7] });
-    expect((await PipAgentApiService.buildingAgents('token', signal)).premiumVersions).toEqual(['pip-premium-claude-v1']);
+    reply({ agents: ['pip-agent'], premium_versions: ['pip-premium-claude-v1', 'pip-premium-chatgpt', 'version-from-the-future', 7] });
+    expect((await PipAgentApiService.buildingAgents('token', signal)).premiumVersions).toEqual(['pip-premium-claude-v1', 'pip-premium-chatgpt']);
     for (const versions of [undefined, 'pip-premium-claude-v1', [], ['pip-one-by-one-subassemblies']]) {
       reply({ agents: ['pip-agent'], premium_versions: versions });
       expect('premiumVersions' in await PipAgentApiService.buildingAgents('token', signal)).toBe(false);
