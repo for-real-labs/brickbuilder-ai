@@ -249,3 +249,20 @@ def test_strict_upload_rejects_a_chain_pin_inside_a_gear_tooth():
               '1 0 1.5 24 50 -1 0 0 0 0 -1 0 -1 0 3711.dat')
     with pytest.raises(ValueError, match='occupies the same space'):
         generator.plan_instructions(source, 'Gear')
+
+
+@pytest.mark.parametrize('routed', [False, True])
+def test_instruction_upload_part_limit(monkeypatch, routed):
+    header = '0 // Final insertion vector in LDraw axes: 0 1 0\n' if routed else ''
+    model = header + '\n'.join(BRICK.replace('0 0 0', f'{i * 40} 0 0', 1) for i in range(5000)) + '\n0 STEP\n'
+    bench = Mock()
+    bench.checker.check.return_value.errors = []
+    bench.checker.check.return_value.plan.source = model
+    open_bench = Mock(return_value=bench)
+    monkeypatch.setattr(generator.Workbench, 'open', open_bench)
+    assert generator.plan_instructions(model, 'Large')[0] == model
+    assert open_bench.call_args.args[0]['max_parts'] == 5000
+    assert open_bench.call_args.args[0]['pip_recovery'] is routed
+    with pytest.raises(ValueError, match='5,000 parts'):
+        generator.plan_instructions(model + BRICK, 'Too large', allow_approximate=True)
+    open_bench.assert_called_once()
