@@ -8,7 +8,7 @@ from pydantic import Field, field_validator, model_validator
 from .llmToBricks import LlmToBricksRequest
 from .pipToBricks import pip_to_bricks
 from ..utils.authorization import require_generation_access
-from ..utils.building_agents import PIP_AGENT, PIP_AGENTS, PIP_CONFIGS
+from ..utils.building_agents import CLAUDE_V1, PIP_AGENT, PIP_AGENTS, PIP_CONFIGS
 from ..utils.generation_storage import generation_storage
 from ..utils.parts_inventory import PartsInventory
 from ..utils.pip_drafts import is_pip_draft
@@ -23,7 +23,7 @@ class PipModelCallRequest(LlmToBricksRequest):
     building_agent: str = PIP_AGENT
     agent_model: str | None = Field(default=None, max_length=64)
     use_examples: bool = False
-    premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies"] | None = None
+    premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies", "pip-premium-claude-v1"] | None = None
     use_larger_parts: bool = Field(default=False, strict=True)
     auth_mode: Literal["api_key"] = "api_key"
     parts_inventory: PartsInventory | None = None
@@ -46,6 +46,8 @@ class PipModelCallRequest(LlmToBricksRequest):
             raise ValueError("Choose a version for new Pip Premium builds only.")
         if self.use_larger_parts and (not variant.premium or self.generation_id):
             raise ValueError("Use larger parts is available for new Pip Premium builds only.")
+        if self.premium_version == CLAUDE_V1 and self.use_larger_parts:
+            raise ValueError("Use larger parts is unavailable with this Pip Premium version.")
         return self
 
     @field_validator("building_agent")

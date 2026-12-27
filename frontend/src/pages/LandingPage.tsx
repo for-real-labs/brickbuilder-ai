@@ -57,7 +57,7 @@ import { useGenerationActivity, isGenerationActive } from "../hooks/useGeneratio
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
-import { DEFAULT_PIP_OPTIONS, ONE_BY_ONE, PipAgentApiService } from "../services/pipAgentApi";
+import { CLAUDE_V1, DEFAULT_PIP_OPTIONS, ONE_BY_ONE, PipAgentApiService, type BuildingAgentChoices } from "../services/pipAgentApi";
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
@@ -172,9 +172,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const canSeeRegularIdeas = session?.user.email?.toLowerCase() === 'jakejohnson3700@gmail.com';
   const localDevelopment = isLocalDevelopment();
   const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
-    models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[] }>();
+    models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[];
+    premiumVersions?: BuildingAgentChoices['premiumVersions'] }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
   const [oneByOneOwner, setOneByOneOwner] = useState<string>();
+  const [claudeV1Owner, setClaudeV1Owner] = useState<string>();
   const [largerPartsOwner, setLargerPartsOwner] = useState<string>();
   const [premiumOwner, setPremiumOwner] = useState<string>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
@@ -184,6 +186,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const buildingAgent = DEFAULT_BUILDING_AGENT;
   const offeredModels = choices?.models[buildingAgent] ?? [];
   const offersPremium = offeredModels.includes('claude-opus-5-6-premium');
+  const offersClaudeV1 = offersPremium && !!choices?.premiumVersions?.includes(CLAUDE_V1);
   const agentModels: AgentModel[] = offeredModels.filter(model => model !== 'claude-opus-5-6-premium');
   const selectedModel = modelChoice && modelChoice.account === settingsOwner && modelChoice.agent === buildingAgent
     && agentModels.includes(modelChoice.model) ? modelChoice.model : undefined;
@@ -326,7 +329,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   // A completed build always opens in Standard. Only a deliberate test selection changes its model.
   const premium = !generation && offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
   const oneByOne = premium && oneByOneOwner === settingsOwner;
-  const useLargerParts = premium && largerPartsOwner === settingsOwner;
+  // The version dropdown keeps this and One-by-one from being chosen together.
+  const claudeV1 = premium && offersClaudeV1 && claudeV1Owner === settingsOwner;
+  const useLargerParts = premium && !claudeV1 && largerPartsOwner === settingsOwner;
   const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
@@ -334,6 +339,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
     if (generation) {
       setPremiumOwner(undefined);
       setOneByOneOwner(undefined);
+      setClaudeV1Owner(undefined);
       setLargerPartsOwner(undefined);
       setModelChoice(undefined);
     }
@@ -727,6 +733,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
           ...(oneByOne && { premiumVersion: ONE_BY_ONE }),
+          ...(claudeV1 && { premiumVersion: CLAUDE_V1 }),
           ...(useLargerParts && { useLargerParts: true }),
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
@@ -1454,6 +1461,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                             if (tier === 'Standard') {
                               setLargerPartsOwner(undefined);
                               setOneByOneOwner(undefined);
+                              setClaudeV1Owner(undefined);
                             }
                             setPremiumOwner(tier === 'Premium' ? settingsOwner : undefined);
                             posthog.capture('landing_pip_quality_selected', { quality: tier });
@@ -1469,20 +1477,22 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 {displayedMethod === "pip" && premium && (
                   <div className="mt-3 w-full min-w-0 text-sm font-medium text-slate-700">
                     <label htmlFor="landing-premium-version">Pip Premium version</label>
-                    <select id="landing-premium-version" value={oneByOne ? ONE_BY_ONE : 'pip-premium'}
+                    <select id="landing-premium-version" value={claudeV1 ? CLAUDE_V1 : oneByOne ? ONE_BY_ONE : 'pip-premium'}
                       disabled={loading || modelBusy || buddyChat.routing}
                       className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base disabled:opacity-50 sm:text-sm"
                       onChange={event => {
                         const version = event.target.value;
                         setOneByOneOwner(version === ONE_BY_ONE ? settingsOwner : undefined);
+                        setClaudeV1Owner(version === CLAUDE_V1 ? settingsOwner : undefined);
                         posthog.capture('landing_pip_premium_version_selected', { premium_version: version });
                       }}>
                       <option value="pip-premium">Current Pip Premium</option>
                       <option value={ONE_BY_ONE}>One-by-one subassemblies</option>
+                      {offersClaudeV1 && <option value={CLAUDE_V1}>Pip Premium Claude v1</option>}
                     </select>
                   </div>
                 )}
-                {displayedMethod === "pip" && premium && (
+                {displayedMethod === "pip" && premium && !claudeV1 && (
                   <label htmlFor="landing-larger-parts" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-larger-parts" type="checkbox" checked={useLargerParts}
                       disabled={loading || modelBusy || buddyChat.routing}
@@ -1519,7 +1529,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 )}
                 {displayedMethod === "pip" && premium && (
                   <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
-                    {oneByOne
+                    {claudeV1
+                      ? 'A separate engine: Pip writes the model as a build script, checks every draft for clashes and loose parts and reviews it from six angles. New builds only, without a parts list.'
+                      : oneByOne
                       ? 'Pip plans the model from references, then builds and checks each section before starting the next.'
                       : 'Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.'}
                   </p>

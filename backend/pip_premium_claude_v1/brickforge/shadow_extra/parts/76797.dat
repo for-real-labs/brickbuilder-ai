@@ -1,0 +1,15 @@
+0 Local connection info for "Brick 3 x 3 x 1 Quarter Circle with Curved Top" (76797)
+
+0 Author: this project (not part of the LDCad Shadow Library, which has no file for this part yet)
+0 Measured on the official LDraw part geometry: where a stud fits under the part and has walls around it.
+0 The high corner cell has its underside one plate up (like the tall end of the 3 x 1 curved slope 50950);
+0 the two cells next to the round edge have stud cut-outs in the wall.
+
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 9] [pos=0 16 0]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 13] [pos=20 24 0]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=40 24 0]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 13] [pos=0 24 -20]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 8] [pos=20 24 -20]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=40 24 -20]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=0 24 -40]
+0 !LDCAD SNAP_CYL [gender=F] [caps=one] [secs=S 6 4] [pos=20 24 -40]

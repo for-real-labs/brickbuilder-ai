@@ -101,6 +101,17 @@ def selectable_models(identity: dict, request: Request | None = None) -> tuple[s
     return ()
 
 
+# A Pip Premium build may name the engine version that makes it. This one is a separate engine
+# (backend/pip_premium_claude_v1) that only the administrator is offered.
+CLAUDE_V1 = "pip-premium-claude-v1"
+
+
+def premium_versions(identity: dict) -> tuple[str, ...]:
+    """Pip Premium versions this account is offered beyond the standard ones: the signed-in administrator's."""
+    admin = can_choose_building_agent(identity) and identity["user_email"].casefold() == PIP_ADMIN_EMAIL
+    return (CLAUDE_V1,) if admin else ()
+
+
 def open_to_everyone(agent: str | None, model: str | None = None) -> bool:
     """Whether an account off the allowlist may build with this agent and model: the Pip agent on its default."""
     return agent == PIP_AGENT and model in (None, PIP_CONFIGS[PIP_AGENT].model)

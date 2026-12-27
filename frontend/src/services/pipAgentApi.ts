@@ -17,8 +17,12 @@ export interface BuildingAgentChoices {
   agents: BuildingAgent[];
   models: Partial<Record<BuildingAgent, AgentModel[]>>;
   examples: BuildingAgent[];
+  /** Pip Premium versions this account is offered beyond the standard ones. */
+  premiumVersions?: Array<typeof CLAUDE_V1>;
 }
 export const ONE_BY_ONE = 'pip-one-by-one-subassemblies';
+/** A separate Premium engine. The server offers it to the administrator only. */
+export const CLAUDE_V1 = 'pip-premium-claude-v1';
 export type PipAuthMode = 'api_key' | 'native';
 
 export interface PipBuilderOptions {
@@ -30,7 +34,7 @@ export interface PipBuilderOptions {
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
   useLargerParts?: boolean;
-  premiumVersion?: typeof ONE_BY_ONE;
+  premiumVersion?: typeof ONE_BY_ONE | typeof CLAUDE_V1;
   savedPartsListId?: string;
 }
 
@@ -81,7 +85,9 @@ export class PipAgentApiService {
     }
     const examples = Array.isArray(data.examples)
       ? (data.examples as unknown[]).filter(isBuildingAgent).filter(agent => agents.includes(agent)) : [];
-    return { agents, models, examples };
+    const premiumVersions = Array.isArray(data.premium_versions)
+      ? (data.premium_versions as unknown[]).filter((version): version is typeof CLAUDE_V1 => version === CLAUDE_V1) : [];
+    return { agents, models, examples, ...(premiumVersions.length > 0 && { premiumVersions }) };
   }
   static async instructions(generationId: string, signal?: AbortSignal): Promise<string> {
     const key = getInstructionKey(generationId);
