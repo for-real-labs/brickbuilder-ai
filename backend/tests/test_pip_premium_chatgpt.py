@@ -119,3 +119,36 @@ def test_missing_geometry_stops_before_any_paid_call(monkeypatch):
     monkeypatch.setattr(provider, "_post", Mock(side_effect=AssertionError))
     assert worker.main() == 2
     provider._post.assert_not_called()
+
+
+@pytest.mark.parametrize("tool", ["contact", "raster"])
+def test_native_library_uses_packaged_binary_even_after_source_timestamp_changes(tmp_path, monkeypatch, tool):
+    from pip_premium_chatgpt.engine import paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(paths, "CACHE", tmp_path / ".cache")
+    source = tmp_path / f"{tool}.cpp"
+    source.touch()
+    packaged = tmp_path / "native" / f"{tool}.so"
+    packaged.parent.mkdir()
+    packaged.touch()
+    os.utime(packaged, (1, 1))
+    assert paths.native_library(source) == (packaged, False)
+    packaged.unlink()
+    assert paths.native_library(source) == (packaged, False)
+    assert not paths.CACHE.exists()
+
+
+def test_native_library_rebuilds_missing_or_stale_local_cache(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(paths, "CACHE", tmp_path / ".cache")
+    source = tmp_path / "contact.cpp"
+    source.touch()
+    local = paths.CACHE / "contact.so"
+    assert paths.native_library(source) == (local, True)
+    local.touch()
+    assert paths.native_library(source) == (local, False)
+    os.utime(local, (1, 1))
+    assert paths.native_library(source) == (local, True)
