@@ -11,18 +11,17 @@ import numpy as np
 
 from .ldraw import geometry
 from .parts import profile
-from .paths import CACHE
+from .paths import native_library
 
 TOL = 0.005
 
 
 @lru_cache(maxsize=1)
 def _checker():
-    CACHE.mkdir(exist_ok=True)
     src = Path(__file__).with_suffix(".cpp")
-    lib = CACHE / "contact.so"
-    if not lib.exists() or lib.stat().st_mtime_ns < src.stat().st_mtime_ns:
-        with tempfile.TemporaryDirectory(dir=CACHE) as folder:
+    lib, needs_build = native_library(src)
+    if needs_build:
+        with tempfile.TemporaryDirectory(dir=lib.parent) as folder:
             temp = Path(folder) / lib.name
             subprocess.run(
                 [

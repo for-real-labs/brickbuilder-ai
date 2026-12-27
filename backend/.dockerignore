@@ -34,3 +34,4 @@ RAILWAY_DEPLOYMENT.md
 Dockerfile.full
 Dockerfile.ubuntu
 pip_premium_chatgpt/.cache/
+pip_premium_chatgpt/native/

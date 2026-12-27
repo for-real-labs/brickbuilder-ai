@@ -50,7 +50,7 @@ ENV PIP_AGENT_CACHE=/var/cache/brickbuilder-pip
 
 # Copy project files (README.md is required for package build)
 COPY . .
-COPY --from=studwork-native /native/*.so /app/pip_premium_chatgpt/.cache/
+COPY --from=studwork-native /native/*.so /app/pip_premium_chatgpt/native/
 
 # Install Python dependencies
 RUN uv sync --frozen && uv run playwright install --with-deps --only-shell chromium

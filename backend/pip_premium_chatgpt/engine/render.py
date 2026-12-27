@@ -10,17 +10,16 @@ import numpy as np
 from PIL import Image
 
 from .ldraw import geometry, palette
-from .paths import CACHE
+from .paths import native_library
 
 VIEWS = {"front": (0, 8), "angle": (34, 23), "rear": (180, 8), "side": (90, 8), "top": (0, 90)}
 
 
 @lru_cache(maxsize=1)
 def raster():
-    CACHE.mkdir(exist_ok=True)
     src = Path(__file__).with_name("raster.cpp")
-    lib = CACHE / "raster.so"
-    if not lib.exists() or lib.stat().st_mtime_ns < src.stat().st_mtime_ns:
+    lib, needs_build = native_library(src)
+    if needs_build:
         temp = lib.with_suffix(f".{os.getpid()}.so")
         subprocess.run(
             [
