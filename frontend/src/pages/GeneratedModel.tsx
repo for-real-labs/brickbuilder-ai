@@ -1669,9 +1669,11 @@ export default function GeneratedModel() {
     try {
       const mesh = usesMeshReference(pendingGeneration);
       const editPhotos = mesh ? await meshEditPhotos(pendingGeneration?.glb_url, referencePhotos) : referencePhotos;
-      const response = builtBy || hasAllPartsGeometry || mesh
+      const response = builtBy
         ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined,
-          buildPhotoOptions(editPhotos), builtBy ? { ...DEFAULT_PIP_OPTIONS, buildingAgent: builtBy } : undefined)
+          buildPhotoOptions(editPhotos), { ...DEFAULT_PIP_OPTIONS, buildingAgent: builtBy })
+        : hasAllPartsGeometry || mesh
+        ? await PipAgentApiService.edit(currentGenerationId, editPrompt.trim(), accessToken || undefined, buildPhotoOptions(editPhotos))
         : await LlmToBricksApiService.generate({
           sourceGenerationId: currentGenerationId,
           prompt: editPrompt.trim(),
