@@ -12,15 +12,14 @@ from .generation_budget import GenerationBudget, input_token_bound
 from .llm_tool_conversation import OPENAI_URL, post_json
 from .pip_source_model import read_source_build
 
-MAX_PARTS = 1000
+MAX_PARTS = 5_000
 CAPTION_PREFIX = "0 !BRICKBUILDER DIRECTION "
 MODEL = "gpt-6.1-sol"
 
 
 def plan_instructions(model, title, *, allow_approximate=False):
     supplied = has_routes(model)
-    limit = 1500 if supplied else MAX_PARTS
-    build = read_source_build(model, limit, instruction_upload=True)
+    build = read_source_build(model, MAX_PARTS, instruction_upload=True)
     for part in build.placements:
         matrix = np.reshape(part.matrix, (3, 3))
         if max(map(abs, part.position)) > 1e6 or not np.allclose(matrix.T @ matrix, np.eye(3), atol=0.01):
@@ -28,7 +27,7 @@ def plan_instructions(model, title, *, allow_approximate=False):
         if np.linalg.det(matrix) <= 0 or np.max(np.abs(matrix.T @ matrix - np.eye(3))) > 1e-5:
             raise ValueError("invalid_transform: Use a rotation without reflection or shear.")
     bench = Workbench.open({"assembly_rules": True, "open_palette": True,
-                            "software_rendering": True, "max_parts": limit, "pip_recovery": supplied})
+                            "software_rendering": True, "max_parts": MAX_PARTS, "pip_recovery": supplied})
     report = bench.checker.check(build, instruction_upload=True)
     plan = report.plan
     approximate = not report.ok or not plan

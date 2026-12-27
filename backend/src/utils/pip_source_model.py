@@ -62,7 +62,10 @@ def read_source_build(text: str, max_parts: int | None, *, instruction_upload: b
             start = len(build.placements)
             child = None
             visited += 1
-            if visited > max_visits or (max_parts is not None and len(build.placements) >= max_parts):
+            at_limit = max_parts is not None and len(build.placements) >= max_parts
+            if instruction_upload and at_limit:
+                raise ValueError(f"Upload a model with at most {max_parts:,} parts, including all submodels.")
+            if visited > max_visits or at_limit:
                 raise ValueError("The saved model is too large for Pip to edit.")
             position = offset + rotation @ position
             matrix = rotation @ np.reshape(matrix, (3, 3))

@@ -31,6 +31,7 @@ it.each([false, true])('submits only after confirmation with approximate steps s
     const button = [...host.querySelectorAll('button')].find(node => node.textContent?.startsWith('Generate instructions'))!;
     expect(button.disabled).toBe(true);
     const file = new File(['geometry'], 'model.MPD');
+    expect(host.textContent).toContain('5,000 standard parts');
     const input = host.querySelector('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [file] });
     act(() => input.dispatchEvent(new Event('change', { bubbles: true })));
