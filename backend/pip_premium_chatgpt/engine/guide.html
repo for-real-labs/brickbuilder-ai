@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>___NAME___ · Build guide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f2;color:#18252b;font:15px/1.46 system-ui,sans-serif}button,input{font:inherit}button{border:1px solid #c6d0cc;border-radius:8px;padding:.58rem .95rem;background:white;color:inherit;cursor:pointer}button:hover,.selected{background:#e0efec}button:disabled{opacity:.4}button.major{background:#006454;color:white;border-color:#006454}button:focus-visible,input:focus-visible{outline:3px solid #d47e24}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 3vw;border-bottom:1px solid #d4dbd7;background:white;gap:14px}header small{color:#006454;font-weight:750;letter-spacing:.16em;font-size:11px}h1{font-size:clamp(17px,2vw,26px);margin:2px 0;line-height:1.24}h2{font-size:22px;letter-spacing:-.03em;margin:.6rem 0}p{margin:.4rem 0 .7rem}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,350px);min-height:70vh}aside{background:white;padding:18px;border-left:1px solid #d4dbd7;max-height:calc(100vh - 165px);overflow:auto}
+#scene{min-height:500px;position:relative;display:flex;justify-content:center;align-items:center;overflow:hidden;background:radial-gradient(white,#eff2ef)}
+canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.tools{position:absolute;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:5px}.tools button{font-size:13px;padding:7px 11px}
+#hint{position:absolute;bottom:12px;text-align:center;max-width:90%;background:#ffffffce;padding:6px 14px;border-radius:8px;color:#48595d;font-size:12px}
+label{display:inline-flex;align-items:center;gap:.4em}#rows button{display:flex;align-items:center;width:100%;font-size:13px;text-align:left;gap:10px;margin:5px 0;padding:9px}#rows i{width:19px;height:19px;border-radius:5px;border:1px solid #2224;flex-shrink:0}#rows span{display:block}small,.meta{color:#617276;font-size:13px}.note{background:#fff1d7;color:#7c4613;padding:10px;border-radius:6px;font-size:13px;margin:.8rem 0}
+.jump{white-space:nowrap}.jump input{font-size:15px;width:4.8em;font-variant-numeric:tabular-nums;padding:6px;border:1px solid #bfd0cc;border-radius:7px;color:inherit;background:white}footer{display:flex;align-items:center;gap:1em;border-top:1px solid #d4dbd7;border-bottom:1px solid #d4dbd7;background:white;padding:18px 3vw}input[type=range]{width:100%;min-width:50px;accent-color:#006454}#number{white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}footer .major{min-width:92px}
+details{padding:14px 3vw;font-size:14px;max-width:1060px}summary{cursor:pointer;font-weight:650}
+@media(max-width:820px){main{grid-template-columns:1fr;min-height:0}#scene{min-height:52vh}aside{max-height:none;padding:12px}footer{position:sticky;bottom:0;padding:10px;gap:7px}header{padding:12px}button{padding:7px 11px}header button{font-size:13px;white-space:nowrap}#rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:4px}#rows button{margin:0}h2{font-size:18px}}
+@media(max-width:520px){footer{display:grid;grid-template-columns:auto 1fr auto}.jump{justify-self:center}#range{grid-row:2;grid-column:1/4;width:100%}footer .major{min-width:70px}}
+</style>
+<header><div><small>STUDWORK &nbsp; / &nbsp; BUILD GUIDE</small><h1>___NAME___</h1></div><button id="all">Full model</button></header>
+<main><div id="scene">
+<canvas id="mesh" aria-label="Rotatable model of the current step"></canvas>
+<canvas id="grid" hidden aria-label="Stud grid of the current step"></canvas>
+<div class="tools"><button id="orbit" class="selected">3D</button><button id="above">Stud grid</button><button id="home">Reset</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Focus step</button><button id="wheel" hidden>Wheel parts</button><button id="apart">Show approach</button><button id="lid" hidden>Open hood</button></div>
+<span id="hint">Drag to orbit · Scroll to zoom · Arrow keys to step</span>
+</div><aside><div id="meta" class="meta"></div><h2 id="section"></h2><p id="action"></p><div id="warning" class="note" hidden></div><div id="rows"></div></aside></main>
+<footer><button id="prev">Back</button><label class="jump">Step <input id="go" type="number" min="1" aria-label="Go to guide step"><span id="number"></span></label><input type="range" id="range" min="1" value="1" aria-label="Assembly step"><button id="next" class="major">Next →</button></footer>
+<details><summary>Reading the guide and fit checks</summary><p>Follow the guide in order. Build each numbered section separately until its join step. Set the parent build aside while working on a section. Bright pieces are new, teal shows their anchors and older pieces fade to gray. Show approach separates the new pieces slightly along the insertion direction. Fit the pieces in numbered order. Use Wheel parts to see the pieces along the axle. Type a step number below to return later. Choose a row to isolate its color, or select it again to clear the highlight. Switch to the stud grid to check positions. Each box shows the full part footprint, including the empty space under a slope. Vertical faces use a side stud and may be easier to see after rotating the model.</p><p>X increases to the right and Z towards you. Y counts plates up from the floor. The base coordinates refer to the minimum X and Z studs. A brick is three plates high. The direction on a slope points downhill. For bearings and mounts it indicates the outside face. LDraw uses 20 units per stud and 8 per plate, with negative Y pointing up. The companion placement table gives full transformations in LDraw units.</p><p>The main LDraw file groups each separate section into its attachment step. The placement table lists both main and guide step numbers. Support the model when you turn it over. Never force a fit. The digital checks use registered connections, conservative envelopes and an estimated balance point. The model has not been tested in physical bricks. See the accompanying validation and credits files for details.</p></details>
+<script>
+'use strict';
+const data=___DATA___, packed='___GEOMETRY___';
+const $=id=>document.getElementById(id), groups=data.groups, rows=groups.flat(),steps=data.steps,total=steps.length;
+const canvas=$('mesh'), plan=$('grid'),gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+let step=0,showAll=false,hoodOpen=false,selected=-1,gridMode=!gl,az=.58,el=.42,zoom=1,focus=false,program,buffers={},loaded=false;
+let apart=false,wheel=false;
+const sub=(a,b)=>a.map((v,i)=>v-b[i]), dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+function extent(rs){const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);for(const r of rs)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],r[7][i]);hi[i]=Math.max(hi[i],r[8][i])}return [lo,hi]}
+function shader(type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+async function prepare(){
+ if(!gl||!window.DecompressionStream)throw Error('WebGL 2 unavailable');
+ const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
+ const meshes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+ program=gl.createProgram();
+ gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec3 v;
+ uniform mat3 model,cam;
+ uniform vec3 offset,scale;
+ out vec3 pos;
+ void main(){pos=cam*(model*v+offset);gl_Position=vec4(pos*scale,1.);}`));
+ gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec3 pos;out vec4 color;uniform vec3 ink;uniform int glazing;
+ void main(){vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));if(n.z<0.)n=-n;
+ float l=.62+.39*max(dot(n,normalize(vec3(-.5,.8,.54))),0.)+.18*max(dot(n,normalize(vec3(1.,.4,.1))),0.);
+ float s=.14*pow(max(dot(n,normalize(vec3(-.38,.44,1.))),0.),34.);
+ color=vec4(ink*l+vec3(s+.016),1.);
+ if(glazing!=0){
+  float sky=clamp(.52+.5*n.y,0.,1.);
+  float a=clamp(.19+.19*sky+.54*pow(1.-min(1.,n.z),3.)+2.*s,.16,.92);
+  vec3 reflected=vec3(.40,.49,.58)+sky*.33+2.*s;
+  if(glazing==40){
+   float opacity=1.-(1.-a)*.74;
+   color=vec4(reflected*.82*a/opacity,opacity);
+  }else color=vec4(reflected,a);
+ }}`));
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Shader failed');
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+ for(const [name,[points,indices,spans]] of Object.entries(meshes)){
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  const xyz=gl.createBuffer(),ix=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,xyz);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
+  buffers[name]=[vao,spans];
+ }
+ for(const name of ['model','cam','offset','scale','ink','glazing'])buffers[name]=gl.getUniformLocation(program,name);
+ loaded=true;
+}
+function draw(){
+ const target=gridMode?plan:canvas;
+ const lid=showAll&&hoodOpen&&!gridMode?data.lid:null;
+ $('lid').hidden=!data.lid||gridMode||!loaded;
+ $('lid').textContent=lid?'Close hood':'Open hood';
+ $('lid').classList.toggle('selected',!!lid);
+ $('lid').setAttribute('aria-pressed',String(!!lid));
+ plan.hidden=!gridMode;canvas.hidden=gridMode;
+ $('orbit').classList.toggle('selected',!gridMode);$('above').classList.toggle('selected',gridMode);
+ $('fit').classList.toggle('selected',focus);
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ let w=Math.max(1,Math.round(target.clientWidth*dpr)),h=Math.max(1,Math.round(target.clientHeight*dpr));
+ if(target.width!==w||target.height!==h){target.width=w;target.height=h}
+ const move=steps[step],anchors=new Set(showAll?[]:move.anchors);
+ const exploded=wheel&&!showAll&&!gridMode&&move.kind==='wheel';
+ $('wheel').hidden=showAll||gridMode||move.kind!=='wheel';
+ $('wheel').classList.toggle('selected',exploded);
+ $('wheel').textContent=exploded?'Return to build':'Wheel parts';
+ const start=showAll?0:exploded?move.begin:move.start,end=showAll?rows.length:move.end,begin=showAll?0:move.begin;
+ const detached=!showAll&&apart&&move.pull.length>0&&!gridMode;
+ $('apart').hidden=showAll||!move.pull.length||gridMode||exploded;
+ $('apart').textContent=detached?'Seat pieces':'Show approach';
+ $('apart').classList.toggle('selected',detached);
+ const shift=detached?move.pull.map(x=>x*32):[0,0,0];
+ const wheelGap={3700:0,42716:96,54087:96,56145:96,15413:2,87083:192,56908:96,41896:96,41897:2,15462:225,'32123b':-32,3749:28,18976:122,18977:63,'24308a':173};
+ function spread(r){
+  if(!exploded)return 0;
+  const outer=Math.sign(rows[begin+1][3][0]-rows[begin][3][0]);
+  if (r[1]==='32123b' && r[2]===71) return outer*160;
+  return outer*(wheelGap[r[1]]||0);
+ }
+ const spaced=exploded?rows.slice(begin,end).map(r=>{
+  const a=r.slice(); for(const k of [7,8])a[k]=r[k].map((v,i)=>i?v:v+spread(r));return a
+ }):null;
+ const bounds=exploded?extent(spaced):showAll?(lid?lid.box:data.box):extent(rows.slice(focus?begin:start,end).filter(r=>!focus||selected<0||r[0]===selected));
+ let [lo,hi]=bounds.map(a=>a.slice());
+ if(detached)shift.forEach((v,k)=>{lo[k]+=Math.min(0,v);hi[k]+=Math.max(0,v)});
+ if(focus&&!showAll)for(let k=0;k<3;k++){lo[k]-=22;hi[k]+=22}
+ const mid=lo.map((v,i)=>(v+hi[i])/2),dims=sub(hi,lo);
+ if(gridMode){
+  const ctx=plan.getContext('2d');ctx.clearRect(0,0,w,h);
+  const f=zoom*.82*Math.min(w/Math.max(60,dims[0]),h/Math.max(60,dims[2]));
+  const px=x=>w/2+(x-mid[0])*f,pz=z=>h/2+(z-mid[2])*f;
+  ctx.font=(12*dpr)+'px system-ui';ctx.textAlign='center';
+  const stride=20*f>27*dpr?1:20*f>9*dpr?4:10;
+  ctx.strokeStyle='#dae2df';ctx.fillStyle='#42635d';ctx.lineWidth=1;
+  for(let i=-122;i<=122;i+=stride){
+   let x=px(20*i-10),z=pz(20*i-10);
+   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.moveTo(0,z);ctx.lineTo(w,z);ctx.stroke();
+   ctx.fillText(''+i,x+10*f,70*dpr);ctx.fillText(''+i,22*dpr,z+10*f);
+  }
+  for(let j=start;j<end;j++){
+   const r=rows[j],t=r[7],u=r[8],x=px(t[0]),z=pz(t[2]),dw=(u[0]-t[0])*f,dh=(u[2]-t[2])*f;
+   ctx.fillStyle=anchors.has(j)?'#168674':j<begin?'#d1d9db':data.colors[r[2]][1];ctx.strokeStyle=selected===r[0]?'#eb570d':'#25363d88';
+   ctx.lineWidth=selected===r[0]?4*dpr:1;ctx.fillRect(x,z,dw,dh);ctx.strokeRect(x,z,dw,dh);
+   if(!showAll&&move.kind!=='join'&&j>=begin){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+dw/2,z+dh/2,9*dpr,0,Math.PI*2);ctx.fill();ctx.fillStyle='#142530';ctx.fillText(''+(j-begin+1),x+dw/2,z+dh/2+4*dpr)}
+  }
+  return;
+ }
+ if(!loaded)return;
+ let c=Math.cos(az),s=Math.sin(az),a=Math.sin(el),b=Math.cos(el);
+ const M=[-c,-s*a,s*b,0,-b,-a,s,-c*a,c*b];
+ const size=Math.max(90,Math.hypot(...dims)),f=1.80*zoom*Math.min(w,h)/size;
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniformMatrix3fv(buffers.cam,false,M);gl.uniform3f(buffers.scale,f/w,f/h,-.00009);
+ function drawPart(j){
+  const r=rows[j],pose=lid?.parts[r[0]],a=pose?pose[1]:r[4],rgb=data.colors[r[2]][1].slice(1).match(/../g).map(v=>parseInt(v,16)/255);
+  const dim=j<begin||(selected>=0&&r[0]!==selected);
+  const position=sub(pose?pose[0]:r[3],mid);position[0]+=spread(r);
+  gl.uniform3fv(buffers.offset,detached&&j>=begin?position.map((v,k)=>v+shift[k]):position);
+  gl.uniformMatrix3fv(buffers.model,false,[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]]);
+  const [vao,spans]=buffers[r[1]];gl.bindVertexArray(vao);
+  let offset=0;
+  for(const [len,ink] of spans){
+   const paint=ink===null?rgb:[16,8,0].map(s=>((ink>>s)&255)/255);
+   gl.uniform3fv(buffers.ink,anchors.has(j)?[.075,.54,.48]:dim?paint.map(v=>v*.16+.68):paint);
+   gl.drawElements(gl.TRIANGLES,len,gl.UNSIGNED_INT,offset);offset+=len*4;
+  }
+ }
+ const panes=[];
+ gl.uniform1i(buffers.glazing,0);
+ for(let j=start;j<end;j++){
+  if(showAll&&(rows[j][2]===47||rows[j][2]===40))panes.push(j);
+  else drawPart(j);
+ }
+ if(panes.length){
+  // Draw only the nearest surface of transparent panes, regardless of build order.
+  gl.colorMask(false,false,false,false);
+  panes.forEach(drawPart);
+  gl.colorMask(true,true,true,true);
+  gl.depthFunc(gl.EQUAL);
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  for(const j of panes){gl.uniform1i(buffers.glazing,rows[j][2]);drawPart(j)}
+  gl.disable(gl.BLEND);
+  gl.depthFunc(gl.LESS);
+ }
+}
+function update(){
+ if(!showAll||gridMode)hoodOpen=false;
+ const move=steps[step], start=move.begin, end=move.end, block=rows.slice(start,end);
+ const join=move.kind==='join';
+ $('range').max=total;$('range').value=step+1;
+ $('go').max=total;$('go').value=step+1;$('number').textContent='/ '+total;
+ $('prev').disabled=step===0;$('next').disabled=step===total-1;
+ $('all').textContent=showAll?'Resume steps':'Full model';
+ $('meta').textContent=showAll?rows.length+' pieces':('Step '+(step+1)+' · LDraw '+move.main_step+' · '+(join?'Join '+block.length+' pieces':'Pieces '+(start+1)+'–'+end));
+ $('section').textContent=showAll?'Finished assembly':move.heading;
+ $('action').textContent=showAll?(hoodOpen?'Support the hood when testing it in real bricks.':'Rotate to inspect every side.'):move.action+(join?'':block.length>1&&move.kind==='part'?' Fit the pieces in the order below.':'');
+ const weak=data.marks.weak.some(e=>e.slice(0,2).some(i=>i>start&&i<=end));
+ $('warning').hidden=showAll||!weak;$('warning').textContent='Single-stud join. Support this section and check its grip.';
+ $('rows').replaceChildren();
+ if(!showAll&&!join)block.forEach((r,i)=>{
+  let el=document.createElement('button'),dot=document.createElement('i'),line=document.createElement('div'),sub=document.createElement('small');
+  dot.style.background=data.colors[r[2]][1];line.textContent=(i+1)+'. '+data.colors[r[2]][0]+' · '+r[1];
+  sub.textContent=data.parts[r[1]]+' — '+r[5];line.append(document.createElement('br'),sub);
+  el.append(dot,line);el.classList.toggle('selected',r[0]===selected);
+  el.onclick=()=>{selected=selected===r[0]?-1:r[0];update()};$('rows').append(el)
+ });
+ $('hint').textContent=gridMode?'X →   ·   Z ↓   ·   Numbers match the parts list':'Drag to orbit · Scroll to zoom · Arrow keys to step';
+ draw();
+}
+function jump(i){
+ step=Math.max(0,Math.min(total-1,Math.trunc(i)||0));selected=-1;showAll=false;apart=false;wheel=false;
+ const [x,y,z]=steps[step].pull;
+ if(y!==undefined){
+  az=Math.abs(y)>.99 ? .58 : Math.atan2(x,z)+.37;
+  el=Math.abs(y)>.99?-Math.sign(y)*.82:Math.abs(y)<.06 ? .29 : -Math.asin(y)*.74;
+ }else{az=.58;el=.42}
+ zoom=1;document.querySelector('aside').scrollTop=0;update()
+}
+$('wheel').onclick=()=>{wheel=!wheel;apart=false;zoom=1;focus=false;selected=-1;az=wheel ? .38 : .58;el=wheel ? .29 : .42;update()};
+$('go').onchange=e=>jump(+e.target.value-1);
+$('apart').onclick=()=>{apart=!apart;draw()};
+$('prev').onclick=()=>jump(step-1);$('next').onclick=()=>jump(step+1);$('range').oninput=e=>jump(+e.target.value-1);
+$('lid').onclick=()=>{showAll=true;selected=-1;hoodOpen=!hoodOpen;update()};
+ $('all').onclick=()=>{wheel=false;showAll=!showAll;selected=-1;update()};
+$('fit').onclick=()=>{focus=!focus;zoom=1;update()};$('home').onclick=()=>{focus=false;apart=false;wheel=false;zoom=1;az=.58;el=.42;selected=-1;update()};
+$('above').onclick=()=>{gridMode=true;update()};$('orbit').onclick=()=>{if(loaded)gridMode=false;update()};
+const magnify=z=>{zoom=Math.min(10,Math.max(.25,zoom*z));draw()};
+$('plus').onclick=()=>magnify(1.24);$('minus').onclick=()=>magnify(.8);
+for(let t of [plan,canvas])t.addEventListener('wheel',ev=>{ev.preventDefault();magnify(Math.exp(-ev.deltaY*.0015))},{passive:false});
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){az+=e.movementX*.012;el=Math.min(1.565,Math.max(-1.565,el+e.movementY*.01));draw()}};
+window.onkeydown=e=>{if(e.target.tagName!=='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key))jump(step+(e.key==='ArrowRight'?1:-1))};
+window.onresize=draw;
+prepare().catch(()=>{gridMode=true;$('orbit').disabled=true}).finally(update);
+</script></html>

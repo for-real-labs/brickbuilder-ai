@@ -1,0 +1,73 @@
+{
+  "id": "4439-study-006-01",
+  "set": "4439",
+  "title": "Heavy-Duty Helicopter",
+  "section": "4439 - minifig 1.ldr",
+  "source": "https://library.ldraw.org/omr/sets/726",
+  "author": "[juraj3579]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "handle",
+  "study_note": "Inspect the local placement of handle elements and their support. Adapt only the relevant connection.",
+  "parts": 10,
+  "dimensions_ldu": [
+    64.147,
+    100.0,
+    93.448
+  ],
+  "studs": 3,
+  "inventory": {
+    "3626a": 1,
+    "3815": 1,
+    "3819": 1,
+    "3818": 1,
+    "3820": 2,
+    "3817": 1,
+    "3816": 1,
+    "973": 1,
+    "3962b": 1
+  },
+  "fragment": "",
+  "preview": "assemblies/4439-study-006-01.png",
+  "details": "assemblies/4439-study-006-01.json",
+  "placements": [
+    "1 14 0 -96 1.818 1 0 0 0 1 0 0 0 1 3626a.dat",
+    "1 272 0 -40 1.818 1 0 0 0 1 0 0 0 1 3815.dat",
+    "1 28 15.5 -64 1.818 1 0.17 0 -0.17 1 0 0 0 1 3819.dat",
+    "1 28 -15.5 -64 1.818 1 -0.17 0 0.17 1 0 0 0 1 3818.dat",
+    "1 14 23.658 -46.149 -8.182 1 0.12 -0.12 -0.17 0.697 -0.697 0 0.707 0.707 3820.dat",
+    "1 14 -23.658 -46.149 -8.182 1 -0.12 0.12 0.17 0.697 -0.697 0 0.707 0.707 3820.dat",
+    "1 272 0 -28 1.818 1 0 0 0 1 0 0 0 1 3817.dat",
+    "1 272 0 -28 1.818 1 0 0 0 1 0 0 0 1 3816.dat",
+    "1 28 0 -72 1.818 1 0 0 0 1 0 0 0 1 973.dat",
+    "1 0 24 -41.732 -19 0 0 -1 -0.866 0.5 0 0.5 0.866 0 3962b.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      0.0,
+      -96.0,
+      1.818,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      9,
+      28.0,
+      -23.742,
+      -17.84,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      9,
+      28.0,
+      -33.742,
+      -35.16,
+      1.0,
+      0.0,
+      0.0
+    ]
+  ]
+}

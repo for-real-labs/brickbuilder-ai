@@ -1,0 +1,50 @@
+{
+  "id": "21318-study-097-24",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step325.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "handle",
+  "study_note": "Inspect the local placement of handle elements and their support. Adapt only the relevant connection.",
+  "parts": 3,
+  "dimensions_ldu": [
+    20.0,
+    108.5,
+    40.0
+  ],
+  "studs": 2,
+  "inventory": {
+    "87618": 1,
+    "85861": 2
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-097-24.png",
+  "details": "assemblies/21318-study-097-24.json",
+  "placements": [
+    "1 70 0 0 0 -1 0 0 0 -1 0 0 0 1 87618.dat",
+    "1 70 0 0 -18 -1 0 0 0 0 1 0 1 0 85861.dat",
+    "1 70 0 0 -26 -1 0 0 0 0 1 0 1 0 85861.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      1,
+      0.0,
+      0.0,
+      -18.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    [
+      2,
+      0.0,
+      0.0,
+      -26.0,
+      0.0,
+      0.0,
+      -1.0
+    ]
+  ]
+}

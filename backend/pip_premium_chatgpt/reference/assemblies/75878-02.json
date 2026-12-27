@@ -1,0 +1,45 @@
+{
+  "id": "75878-02",
+  "set": "75878",
+  "title": "Bugatti Chiron",
+  "section": "75878 - windscreen-1.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1296",
+  "author": "Magnus Forsberg [MagFors]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "car sports vehicle curved body windshield wheel interior tire rim cone",
+  "study_note": "Build wheels as symmetric modules. Separate the roof line from the belt line with a dark glass strip.",
+  "parts": 3,
+  "dimensions_ldu": [
+    80.5,
+    36.0,
+    120.0
+  ],
+  "preview": "assemblies/75878-02.png",
+  "details": "assemblies/75878-02.json",
+  "studs": 2,
+  "placements": [
+    "1 40 0 0 0 1 0 0 0 1 0 0 0 1 18973p06.dat",
+    "1 10047 -40 0 0 0 1 0 -1 0 0 0 0 1 6177949c.dat",
+    "1 10047 40 0 0 0 -1 0 1 0 0 0 0 1 6177949d.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

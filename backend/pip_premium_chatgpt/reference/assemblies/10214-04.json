@@ -1,0 +1,125 @@
+{
+  "id": "10214-04",
+  "set": "10214",
+  "title": "Tower Bridge",
+  "section": "10214 - tower-step27.ldr",
+  "source": "https://library.ldraw.org/omr/sets/24",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+  "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+  "parts": 11,
+  "dimensions_ldu": [
+    200.0,
+    23.6,
+    20.0
+  ],
+  "preview": "assemblies/10214-04.png",
+  "details": "assemblies/10214-04.json",
+  "studs": 10,
+  "placements": [
+    "1 19 0 0 0 1 0 0 0 1 0 0 0 1 4477.dat",
+    "1 19 -90 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 -70 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 -30 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 -50 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 50 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 30 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 10 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 -10 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 90 0 0 1 0 0 0 1 0 0 0 1 54200.dat",
+    "1 19 70 0 0 1 0 0 0 1 0 0 0 1 54200.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      90.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      70.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      50.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -50.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -70.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -90.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

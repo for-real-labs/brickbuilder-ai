@@ -1,0 +1,86 @@
+{
+  "id": "21318-study-086-21",
+  "set": "21318",
+  "title": "Tree House",
+  "section": "21318 - step303.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1286",
+  "author": "Orion Pobursky [OrionP]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "arch",
+  "study_note": "Inspect the local placement of arch elements and their support. Adapt only the relevant connection.",
+  "parts": 3,
+  "dimensions_ldu": [
+    80.0,
+    36.0,
+    34.03
+  ],
+  "studs": 6,
+  "inventory": {
+    "3659": 1,
+    "60897": 2
+  },
+  "fragment": "",
+  "preview": "assemblies/21318-study-086-21.png",
+  "details": "assemblies/21318-study-086-21.json",
+  "placements": [
+    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 3659.dat",
+    "1 70 -30 -8 0 1 0 0 0 1 0 0 0 1 60897.dat",
+    "1 70 30 -8 0 1 0 0 0 1 0 0 0 1 60897.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      10.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      30.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -30.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      30.0,
+      -8.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

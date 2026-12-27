@@ -1,3 +1,12 @@
+# Build the geometry checker and renderer separately. No compiler is needed at runtime.
+FROM python:3.12-slim AS studwork-native
+RUN apt-get update && apt-get install -y --no-install-recommends g++
+WORKDIR /native
+COPY pip_premium_chatgpt/engine/*.cpp ./
+RUN for tool in contact raster; do \
+        g++ -std=c++17 -O3 -pthread -fPIC -shared "$tool.cpp" -o "$tool.so" || exit 1; \
+    done
+
 # Minimal Dockerfile for Railway deployment
 FROM python:3.12-slim
 
@@ -41,11 +50,14 @@ ENV PIP_AGENT_CACHE=/var/cache/brickbuilder-pip
 
 # Copy project files (README.md is required for package build)
 COPY . .
+COPY --from=studwork-native /native/*.so /app/pip_premium_chatgpt/.cache/
 
 # Install Python dependencies
 RUN uv sync --frozen && uv run playwright install --with-deps --only-shell chromium
 
 ENV LDRAW_DIR=/root/ldraw
+# Reject a broken native build, old parts library or inaccessible script account before deployment.
+RUN .venv/bin/python -B -c "from pip_premium_chatgpt.worker import preflight; preflight()"
 ENV APPLE_ROOT_CERTIFICATES_DIR=/app/certificates/apple
 
 # Note: Background removal now uses fal.ai BiRefNet v2 (GPU) instead of local rembg.

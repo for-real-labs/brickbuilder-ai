@@ -1,0 +1,50 @@
+{
+  "id": "5770-study-003-01",
+  "set": "5770",
+  "title": "Lighthouse Island",
+  "section": "5770 - building.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1401",
+  "author": "Takeshi Takahashi [RainbowDolphin]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "rectangular door window diamond lattice pane leaded gold glazing",
+  "study_note": "Two pearl-gold inserts sit in one rectangular frame. Use lattice(x,z,y,frameColor,297,\"F\") as the glazed part of a door, with dark brickwork below.",
+  "parts": 3,
+  "dimensions_ldu": [
+    80.0,
+    76.0,
+    20.0
+  ],
+  "studs": 2,
+  "inventory": {
+    "60594": 1,
+    "60607": 2
+  },
+  "fragment": "paired diamond lattice",
+  "preview": "assemblies/5770-study-003-01.png",
+  "details": "assemblies/5770-study-003-01.json",
+  "placements": [
+    "1 70 -80 -152 -50 -1 0 0 0 1 0 0 0 -1 60594.dat",
+    "1 297 -112 -148 -54 0 0 -1 0 1 0 1 0 0 60607.dat",
+    "1 297 -48 -148 -54 0 0 1 0 1 0 -1 0 0 60607.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      -90.0,
+      -152.0,
+      -50.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      0,
+      -70.0,
+      -152.0,
+      -50.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

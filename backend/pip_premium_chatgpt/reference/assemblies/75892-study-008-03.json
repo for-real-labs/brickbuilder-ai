@@ -1,0 +1,42 @@
+{
+  "id": "75892-study-008-03",
+  "set": "75892",
+  "title": "McLaren Senna",
+  "section": "75892 - wheel.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1117",
+  "author": "Adrien Pennamen [AdrienPennamen]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "wheel",
+  "study_note": "Inspect the local placement of wheel elements and their support. Adapt only the relevant connection.",
+  "parts": 3,
+  "dimensions_ldu": [
+    60.0,
+    60.0,
+    50.5
+  ],
+  "studs": 1,
+  "inventory": {
+    "75892 - 18976c01": 1,
+    "18978a": 1,
+    "6562": 1
+  },
+  "fragment": "",
+  "preview": "assemblies/75892-study-008-03.png",
+  "details": "assemblies/75892-study-008-03.json",
+  "placements": [
+    "1 462 48 -30 -26 1 0 0 0 1 0 0 0 1 75892 - 18976c01.dat",
+    "1 0 48 -30 -37 1 0 0 0 1 0 0 0 1 18978a.dat",
+    "1 18 48 -30 -10 0 0 1 0 1 0 -1 0 0 6562.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      0,
+      48.0,
+      -30.0,
+      -32.0,
+      0.0,
+      0.0,
+      -1.0
+    ]
+  ]
+}

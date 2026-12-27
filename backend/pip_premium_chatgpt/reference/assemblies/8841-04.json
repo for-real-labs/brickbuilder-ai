@@ -1,0 +1,72 @@
+{
+  "id": "8841-04",
+  "set": "8841",
+  "title": "Desert Racer",
+  "section": "8841 - steering wheel.ldr",
+  "source": "https://library.ldraw.org/omr/sets/856",
+  "author": "Ignacio Fernandez Galvan [jellby]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "technic steering wheel axle reinforcement gear engine joint piston seat mechanical machine",
+  "study_note": "Keep shafts parallel and leave swept volume around a rotating component. Cross-brace at both ends.",
+  "parts": 12,
+  "dimensions_ldu": [
+    80.0,
+    99.729,
+    236.436
+  ],
+  "preview": "assemblies/8841-04.png",
+  "details": "assemblies/8841-04.json",
+  "studs": 4,
+  "placements": [
+    "1 0 0 -14 8 0 0 1 0 1 0 -1 0 0 3706.dat",
+    "1 7 0 -14 58 -1 0 0 0 1 0 0 0 -1 3712.dat",
+    "1 0 0 -51.3509 134.9565 0 0 1 0.6225 0.7826 0 -0.7826 0.6225 0 3705.dat",
+    "1 7 0 -14 88 -1 0 0 0 0.7826 0.6225 0 0.6225 -0.7826 3326a.dat",
+    "1 7 0 -32.6754 111.4782 0 1 0 -0.7826 0 -0.6225 -0.6225 0 0.7826 3712.dat",
+    "1 7 0 -14 38 -1 0 0 0 1 0 0 0 -1 3647.dat",
+    "1 7 0 -14 18 -1 0 0 0 1 0 0 0 -1 3647.dat",
+    "1 7 0 -14 -20 1 0 0 0 1 0 0 0 1 3713.dat",
+    "1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3701.dat",
+    "1 7 0 -57.576 142.7826 1 0 0 0 -0.7826 0.6225 0 -0.6225 -0.7826 3713.dat",
+    "1 7 0 -29.4736 139.5807 0 1 0 -0.6225 0 0.7826 0.7826 0 0.6225 3651.dat",
+    "1 7 0 -73.1389 162.3478 1 0 0 0 -0.7826 0.6225 0 -0.6225 -0.7826 4185.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      8,
+      30.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      10.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      -10.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      8,
+      -30.0,
+      -24.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

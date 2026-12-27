@@ -1,0 +1,119 @@
+{
+  "id": "30472-03",
+  "set": "30472",
+  "title": "Parrot",
+  "section": "30472 - tail.ldr",
+  "source": "https://library.ldraw.org/omr/sets/1163",
+  "author": "Marc Giraudet [Mad_Marc]",
+  "license": "https://creativecommons.org/licenses/by/2.0/",
+  "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+  "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+  "parts": 5,
+  "dimensions_ldu": [
+    80.0,
+    32.0,
+    96.0
+  ],
+  "preview": "assemblies/30472-03.png",
+  "details": "assemblies/30472-03.json",
+  "studs": 10,
+  "placements": [
+    "1 4 0 0 0 1 0 0 0 1 0 0 0 1 2654.dat",
+    "1 4 20 -8 20 1 0 0 0 1 0 0 0 1 41770.dat",
+    "1 4 -20 -8 20 1 0 0 0 1 0 0 0 1 41769.dat",
+    "1 1 0 -16 -10 1 0 0 0 1 0 0 0 1 48336.dat",
+    "1 272 0 -8 0 -1 0 0 0 1 0 0 0 -1 15068.dat"
+  ],
+  "studs_index_xyz_normal": [
+    [
+      1,
+      10.0,
+      -8.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -8.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -8.0,
+      30.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      10.0,
+      -8.0,
+      50.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      -10.0,
+      -8.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      -10.0,
+      -8.0,
+      10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      -10.0,
+      -8.0,
+      30.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      2,
+      -10.0,
+      -8.0,
+      50.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      -10.0,
+      -16.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
+      10.0,
+      -16.0,
+      -10.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ]
+}

@@ -1,0 +1,1022 @@
+[
+  {
+    "id": "30472-01",
+    "set": "30472",
+    "title": "Parrot",
+    "section": "30472 - parrot.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1163",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+    "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+    "parts": 43,
+    "dimensions_ldu": [
+      181.616,
+      159.6,
+      191.533
+    ],
+    "preview": "assemblies/30472-01.png",
+    "details": "assemblies/30472-01.json",
+    "studs": 102
+  },
+  {
+    "id": "30472-02",
+    "set": "30472",
+    "title": "Parrot",
+    "section": "30472 - body.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1163",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+    "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+    "parts": 4,
+    "dimensions_ldu": [
+      76.0,
+      60.0,
+      40.0
+    ],
+    "preview": "assemblies/30472-02.png",
+    "details": "assemblies/30472-02.json",
+    "studs": 12
+  },
+  {
+    "id": "30472-03",
+    "set": "30472",
+    "title": "Parrot",
+    "section": "30472 - tail.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1163",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+    "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+    "parts": 5,
+    "dimensions_ldu": [
+      80.0,
+      32.0,
+      96.0
+    ],
+    "preview": "assemblies/30472-03.png",
+    "details": "assemblies/30472-03.json",
+    "studs": 10
+  },
+  {
+    "id": "30472-04",
+    "set": "30472",
+    "title": "Parrot",
+    "section": "30472 - wing right.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1163",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+    "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+    "parts": 5,
+    "dimensions_ldu": [
+      75.001,
+      28.0,
+      100.001
+    ],
+    "preview": "assemblies/30472-04.png",
+    "details": "assemblies/30472-04.json",
+    "studs": 13
+  },
+  {
+    "id": "30472-05",
+    "set": "30472",
+    "title": "Parrot",
+    "section": "30472 - wing left.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1163",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird parrot owl toucan perched wing feathers tail beak animal",
+    "study_note": "Overlap the wing root with the body. Use short contrasting plates at the tail and a distinct beak tip.",
+    "parts": 5,
+    "dimensions_ldu": [
+      75.001,
+      28.0,
+      100.001
+    ],
+    "preview": "assemblies/30472-05.png",
+    "details": "assemblies/30472-05.json",
+    "studs": 13
+  },
+  {
+    "id": "7270-01",
+    "set": "7270",
+    "title": "Bird",
+    "section": "7270 - bird.mpd",
+    "source": "https://library.ldraw.org/omr/sets/178",
+    "author": "Merlijn Wissink [legolijntje]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "bird wings talons head eyes beak animal toucan owl",
+    "study_note": "Use compact transitions at the neck and reserve a contrasting part for each eye.",
+    "parts": 28,
+    "dimensions_ldu": [
+      120.0,
+      140.0,
+      227.965
+    ],
+    "preview": "assemblies/7270-01.png",
+    "details": "assemblies/7270-01.json",
+    "studs": 86
+  },
+  {
+    "id": "4904-01",
+    "set": "4904",
+    "title": "Elephant",
+    "section": "4904 - elephant.mpd",
+    "source": "https://library.ldraw.org/omr/sets/157",
+    "author": "Merlijn Wissink [legolijntje]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "elephant trunk legs animal head ears back skeleton",
+    "study_note": "Separate legs with open air and bridge across them at the belly. Project the trunk from the head.",
+    "parts": 32,
+    "dimensions_ldu": [
+      120.547,
+      132.0,
+      160.0
+    ],
+    "preview": "assemblies/4904-01.png",
+    "details": "assemblies/4904-01.json",
+    "studs": 98
+  },
+  {
+    "id": "7607-01",
+    "set": "7607",
+    "title": "Butterfly",
+    "section": "7607 - butterfly.ldr",
+    "source": "https://library.ldraw.org/omr/sets/138",
+    "author": "Merlijn Wissink [legolijntje]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "butterfly insect bug wings antennae ladybug shell plant",
+    "study_note": "Repeat a mirrored wing pair around a narrower spine. Color patches can describe the wing edges.",
+    "parts": 33,
+    "dimensions_ldu": [
+      246.36,
+      76.0,
+      175.28
+    ],
+    "preview": "assemblies/7607-01.png",
+    "details": "assemblies/7607-01.json",
+    "studs": 126
+  },
+  {
+    "id": "7607-02",
+    "set": "7607",
+    "title": "Butterfly",
+    "section": "7607 - wing left.ldr",
+    "source": "https://library.ldraw.org/omr/sets/138",
+    "author": "Merlijn Wissink [legolijntje]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "butterfly insect bug wings antennae ladybug shell plant",
+    "study_note": "Repeat a mirrored wing pair around a narrower spine. Color patches can describe the wing edges.",
+    "parts": 11,
+    "dimensions_ldu": [
+      88.0,
+      44.0,
+      160.0
+    ],
+    "preview": "assemblies/7607-02.png",
+    "details": "assemblies/7607-02.json",
+    "studs": 53
+  },
+  {
+    "id": "7607-03",
+    "set": "7607",
+    "title": "Butterfly",
+    "section": "7607 - wing right.ldr",
+    "source": "https://library.ldraw.org/omr/sets/138",
+    "author": "Merlijn Wissink [legolijntje]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "butterfly insect bug wings antennae ladybug shell plant",
+    "study_note": "Repeat a mirrored wing pair around a narrower spine. Color patches can describe the wing edges.",
+    "parts": 11,
+    "dimensions_ldu": [
+      88.0,
+      44.0,
+      160.0
+    ],
+    "preview": "assemblies/7607-03.png",
+    "details": "assemblies/7607-03.json",
+    "studs": 53
+  },
+  {
+    "id": "10214-01",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - center-road-deck-half.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 44,
+    "dimensions_ldu": [
+      200.0,
+      92.0,
+      320.0
+    ],
+    "preview": "assemblies/10214-01.png",
+    "details": "assemblies/10214-01.json",
+    "studs": 196
+  },
+  {
+    "id": "10214-02",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - cables-step4.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 3,
+    "dimensions_ldu": [
+      108.06,
+      21.448,
+      20.0
+    ],
+    "preview": "assemblies/10214-02.png",
+    "details": "assemblies/10214-02.json",
+    "studs": 8
+  },
+  {
+    "id": "10214-03",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - cables-step5.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 4,
+    "dimensions_ldu": [
+      150.03,
+      21.448,
+      20.0
+    ],
+    "preview": "assemblies/10214-03.png",
+    "details": "assemblies/10214-03.json",
+    "studs": 12
+  },
+  {
+    "id": "10214-04",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - tower-step27.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 11,
+    "dimensions_ldu": [
+      200.0,
+      23.6,
+      20.0
+    ],
+    "preview": "assemblies/10214-04.png",
+    "details": "assemblies/10214-04.json",
+    "studs": 10
+  },
+  {
+    "id": "10214-05",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - tower-step76.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 14,
+    "dimensions_ldu": [
+      120.0,
+      84.0,
+      40.0
+    ],
+    "preview": "assemblies/10214-05.png",
+    "details": "assemblies/10214-05.json",
+    "studs": 26
+  },
+  {
+    "id": "10214-06",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - top-beam.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 78,
+    "dimensions_ldu": [
+      800.0,
+      140.0,
+      91.0
+    ],
+    "preview": "assemblies/10214-06.png",
+    "details": "assemblies/10214-06.json",
+    "studs": 421
+  },
+  {
+    "id": "10214-07",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - tower-roof.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 134,
+    "dimensions_ldu": [
+      204.0,
+      324.0,
+      280.0
+    ],
+    "preview": "assemblies/10214-07.png",
+    "details": "assemblies/10214-07.json",
+    "studs": 370
+  },
+  {
+    "id": "10214-08",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - taxi.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 17,
+    "dimensions_ldu": [
+      56.0,
+      60.0,
+      80.0
+    ],
+    "preview": "assemblies/10214-08.png",
+    "details": "assemblies/10214-08.json",
+    "studs": 23
+  },
+  {
+    "id": "10214-09",
+    "set": "10214",
+    "title": "Tower Bridge",
+    "section": "10214 - double-decker-bus.ldr",
+    "source": "https://library.ldraw.org/omr/sets/24",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "suspension bridge cable hangers road architecture tower arch truss facade",
+    "study_note": "A long deck needs a continuous core. Cross seams with broad plates and space the piers before placing decorative suspension details.",
+    "parts": 51,
+    "dimensions_ldu": [
+      56.0,
+      100.0,
+      160.0
+    ],
+    "preview": "assemblies/10214-09.png",
+    "details": "assemblies/10214-09.json",
+    "studs": 146
+  },
+  {
+    "id": "5770-01",
+    "set": "5770",
+    "title": "Lighthouse Island",
+    "section": "5770 - lighthouse top.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1401",
+    "author": "Takeshi Takahashi [RainbowDolphin]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "lighthouse lantern glass railing roof tower cottage cliff island balcony windmill",
+    "study_note": "Let a balcony project past the narrower shaft and keep the glazed band visually separate from its roof.",
+    "parts": 49,
+    "dimensions_ldu": [
+      160.0,
+      223.5,
+      160.0
+    ],
+    "preview": "assemblies/5770-01.png",
+    "details": "assemblies/5770-01.json",
+    "studs": 142
+  },
+  {
+    "id": "5770-02",
+    "set": "5770",
+    "title": "Lighthouse Island",
+    "section": "5770 - boat.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1401",
+    "author": "Takeshi Takahashi [RainbowDolphin]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "lighthouse lantern glass railing roof tower cottage cliff island balcony windmill",
+    "study_note": "Let a balcony project past the narrower shaft and keep the glazed band visually separate from its roof.",
+    "parts": 38,
+    "dimensions_ldu": [
+      262.0,
+      94.527,
+      120.0
+    ],
+    "preview": "assemblies/5770-02.png",
+    "details": "assemblies/5770-02.json",
+    "studs": 93
+  },
+  {
+    "id": "30023-01",
+    "set": "30023",
+    "title": "Lighthouse",
+    "section": "30023 - building.ldr",
+    "source": "https://library.ldraw.org/omr/sets/144",
+    "author": "Takeshi Takahashi [RainbowDolphin]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "lighthouse tower building architecture rocks island sea water",
+    "study_note": "Compress the number of stripes when scaling down. Reserve a full step for the lantern.",
+    "parts": 25,
+    "dimensions_ldu": [
+      120.0,
+      252.0,
+      120.0
+    ],
+    "preview": "assemblies/30023-01.png",
+    "details": "assemblies/30023-01.json",
+    "studs": 128
+  },
+  {
+    "id": "21318-01",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step43-49.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 35,
+    "dimensions_ldu": [
+      180.0,
+      44.0,
+      480.0
+    ],
+    "preview": "assemblies/21318-01.png",
+    "details": "assemblies/21318-01.json",
+    "studs": 308
+  },
+  {
+    "id": "21318-02",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step73-80.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 24,
+    "dimensions_ldu": [
+      288.0,
+      116.0,
+      80.0
+    ],
+    "preview": "assemblies/21318-02.png",
+    "details": "assemblies/21318-02.json",
+    "studs": 101
+  },
+  {
+    "id": "21318-03",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step147-156.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 73,
+    "dimensions_ldu": [
+      200.0,
+      282.024,
+      328.0
+    ],
+    "preview": "assemblies/21318-03.png",
+    "details": "assemblies/21318-03.json",
+    "studs": 182
+  },
+  {
+    "id": "21318-04",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step189-205.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 65,
+    "dimensions_ldu": [
+      116.56,
+      212.0,
+      116.56
+    ],
+    "preview": "assemblies/21318-04.png",
+    "details": "assemblies/21318-04.json",
+    "studs": 172
+  },
+  {
+    "id": "21318-05",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step259-274.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 38,
+    "dimensions_ldu": [
+      113.203,
+      112.0,
+      240.0
+    ],
+    "preview": "assemblies/21318-05.png",
+    "details": "assemblies/21318-05.json",
+    "studs": 63
+  },
+  {
+    "id": "21318-06",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step346-367.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 43,
+    "dimensions_ldu": [
+      113.203,
+      80.0,
+      240.0
+    ],
+    "preview": "assemblies/21318-06.png",
+    "details": "assemblies/21318-06.json",
+    "studs": 74
+  },
+  {
+    "id": "21318-07",
+    "set": "21318",
+    "title": "Tree House",
+    "section": "21318 - step446-453.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1286",
+    "author": "Orion Pobursky [OrionP]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "tree plant branch trunk foliage leaves support flowers roots cottage house",
+    "study_note": "Layer branch forks with alternating plates. Offset the outside foliage from the trunk to expose negative space.",
+    "parts": 24,
+    "dimensions_ldu": [
+      113.203,
+      72.0,
+      240.0
+    ],
+    "preview": "assemblies/21318-07.png",
+    "details": "assemblies/21318-07.json",
+    "studs": 50
+  },
+  {
+    "id": "396-01",
+    "set": "396",
+    "title": "Thatcher Perkins Locomotive",
+    "section": "396 - chimney.ldr",
+    "source": "https://library.ldraw.org/omr/sets/703",
+    "author": "Willy Tschager [Holly-Wood]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "steam train locomotive boiler chimney tender wheels headlamp",
+    "study_note": "Contrast the chimney cap with its narrow neck. Treat lamps as independent small assemblies.",
+    "parts": 25,
+    "dimensions_ldu": [
+      120.0,
+      140.0,
+      120.0
+    ],
+    "preview": "assemblies/396-01.png",
+    "details": "assemblies/396-01.json",
+    "studs": 122
+  },
+  {
+    "id": "396-02",
+    "set": "396",
+    "title": "Thatcher Perkins Locomotive",
+    "section": "396 - lantern.ldr",
+    "source": "https://library.ldraw.org/omr/sets/703",
+    "author": "Willy Tschager [Holly-Wood]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "steam train locomotive boiler chimney tender wheels headlamp",
+    "study_note": "Contrast the chimney cap with its narrow neck. Treat lamps as independent small assemblies.",
+    "parts": 5,
+    "dimensions_ldu": [
+      40.0,
+      84.0,
+      40.0
+    ],
+    "preview": "assemblies/396-02.png",
+    "details": "assemblies/396-02.json",
+    "studs": 11
+  },
+  {
+    "id": "396-03",
+    "set": "396",
+    "title": "Thatcher Perkins Locomotive",
+    "section": "396 - cowcatcher.ldr",
+    "source": "https://library.ldraw.org/omr/sets/703",
+    "author": "Willy Tschager [Holly-Wood]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "steam train locomotive boiler chimney tender wheels headlamp",
+    "study_note": "Contrast the chimney cap with its narrow neck. Treat lamps as independent small assemblies.",
+    "parts": 8,
+    "dimensions_ldu": [
+      160.0,
+      68.0,
+      80.0
+    ],
+    "preview": "assemblies/396-03.png",
+    "details": "assemblies/396-03.json",
+    "studs": 34
+  },
+  {
+    "id": "396-04",
+    "set": "396",
+    "title": "Thatcher Perkins Locomotive",
+    "section": "396 - front.ldr",
+    "source": "https://library.ldraw.org/omr/sets/703",
+    "author": "Willy Tschager [Holly-Wood]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "steam train locomotive boiler chimney tender wheels headlamp",
+    "study_note": "Contrast the chimney cap with its narrow neck. Treat lamps as independent small assemblies.",
+    "parts": 11,
+    "dimensions_ldu": [
+      120.0,
+      60.0,
+      240.0
+    ],
+    "preview": "assemblies/396-04.png",
+    "details": "assemblies/396-04.json",
+    "studs": 144
+  },
+  {
+    "id": "7613-01",
+    "set": "7613",
+    "title": "Track Racer",
+    "section": "7613 - track racer.ldr",
+    "source": "https://library.ldraw.org/omr/sets/761",
+    "author": "Massimo Maso",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "racer sports car vehicle chassis wheel windshield cockpit",
+    "study_note": "Set the wheelbase before shaping. Keep the roof lower than one third of the length.",
+    "parts": 34,
+    "dimensions_ldu": [
+      104.0,
+      63.0,
+      180.0
+    ],
+    "preview": "assemblies/7613-01.png",
+    "details": "assemblies/7613-01.json",
+    "studs": 67
+  },
+  {
+    "id": "75892-01",
+    "set": "75892",
+    "title": "McLaren Senna",
+    "section": "75892 - chassis front.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1117",
+    "author": "Adrien Pennamen [AdrienPennamen]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "sports car vehicle spoiler rear bumper aero vents curved wheel chassis propeller fan",
+    "study_note": "Stagger front and rear frame seams. Mount a distinct spoiler above the rear surface with a short riser.",
+    "parts": 23,
+    "dimensions_ldu": [
+      128.0,
+      39.6,
+      120.0
+    ],
+    "preview": "assemblies/75892-01.png",
+    "details": "assemblies/75892-01.json",
+    "studs": 56
+  },
+  {
+    "id": "75892-02",
+    "set": "75892",
+    "title": "McLaren Senna",
+    "section": "75892 - chassis rear.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1117",
+    "author": "Adrien Pennamen [AdrienPennamen]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "sports car vehicle spoiler rear bumper aero vents curved wheel chassis propeller fan",
+    "study_note": "Stagger front and rear frame seams. Mount a distinct spoiler above the rear surface with a short riser.",
+    "parts": 53,
+    "dimensions_ldu": [
+      139.699,
+      78.0,
+      280.0
+    ],
+    "preview": "assemblies/75892-02.png",
+    "details": "assemblies/75892-02.json",
+    "studs": 206
+  },
+  {
+    "id": "75892-04",
+    "set": "75892",
+    "title": "McLaren Senna",
+    "section": "75892 - rear bumper.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1117",
+    "author": "Adrien Pennamen [AdrienPennamen]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "sports car vehicle spoiler rear bumper aero vents curved wheel chassis propeller fan",
+    "study_note": "Stagger front and rear frame seams. Mount a distinct spoiler above the rear surface with a short riser.",
+    "parts": 24,
+    "dimensions_ldu": [
+      136.0,
+      57.0,
+      56.0
+    ],
+    "preview": "assemblies/75892-04.png",
+    "details": "assemblies/75892-04.json",
+    "studs": 38
+  },
+  {
+    "id": "75892-05",
+    "set": "75892",
+    "title": "McLaren Senna",
+    "section": "75892 - rotating fan.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1117",
+    "author": "Adrien Pennamen [AdrienPennamen]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "sports car vehicle spoiler rear bumper aero vents curved wheel chassis propeller fan",
+    "study_note": "Stagger front and rear frame seams. Mount a distinct spoiler above the rear surface with a short riser.",
+    "parts": 8,
+    "dimensions_ldu": [
+      113.913,
+      61.5,
+      160.0
+    ],
+    "preview": "assemblies/75892-05.png",
+    "details": "assemblies/75892-05.json",
+    "studs": 20
+  },
+  {
+    "id": "75878-01",
+    "set": "75878",
+    "title": "Bugatti Chiron",
+    "section": "75878 - wheel.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1296",
+    "author": "Magnus Forsberg [MagFors]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "car sports vehicle curved body windshield wheel interior tire rim cone",
+    "study_note": "Build wheels as symmetric modules. Separate the roof line from the belt line with a dark glass strip.",
+    "parts": 4,
+    "dimensions_ldu": [
+      50.0,
+      60.0,
+      60.0
+    ],
+    "preview": "assemblies/75878-01.png",
+    "details": "assemblies/75878-01.json",
+    "studs": 1
+  },
+  {
+    "id": "75878-02",
+    "set": "75878",
+    "title": "Bugatti Chiron",
+    "section": "75878 - windscreen-1.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1296",
+    "author": "Magnus Forsberg [MagFors]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "car sports vehicle curved body windshield wheel interior tire rim cone",
+    "study_note": "Build wheels as symmetric modules. Separate the roof line from the belt line with a dark glass strip.",
+    "parts": 3,
+    "dimensions_ldu": [
+      80.5,
+      36.0,
+      120.0
+    ],
+    "preview": "assemblies/75878-02.png",
+    "details": "assemblies/75878-02.json",
+    "studs": 2
+  },
+  {
+    "id": "75878-03",
+    "set": "75878",
+    "title": "Bugatti Chiron",
+    "section": "75878 - cone-1.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1296",
+    "author": "Magnus Forsberg [MagFors]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "car sports vehicle curved body windshield wheel interior tire rim cone",
+    "study_note": "Build wheels as symmetric modules. Separate the roof line from the belt line with a dark glass strip.",
+    "parts": 2,
+    "dimensions_ldu": [
+      20.0,
+      36.0,
+      20.0
+    ],
+    "preview": "assemblies/75878-03.png",
+    "details": "assemblies/75878-03.json",
+    "studs": 2
+  },
+  {
+    "id": "8841-01",
+    "set": "8841",
+    "title": "Desert Racer",
+    "section": "8841 - piston.ldr",
+    "source": "https://library.ldraw.org/omr/sets/856",
+    "author": "Ignacio Fernandez Galvan [jellby]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "technic steering wheel axle reinforcement gear engine joint piston seat mechanical machine",
+    "study_note": "Keep shafts parallel and leave swept volume around a rotating component. Cross-brace at both ends.",
+    "parts": 6,
+    "dimensions_ldu": [
+      59.625,
+      122.256,
+      72.39
+    ],
+    "preview": "assemblies/8841-01.png",
+    "details": "assemblies/8841-01.json",
+    "studs": 4
+  },
+  {
+    "id": "8841-02",
+    "set": "8841",
+    "title": "Desert Racer",
+    "section": "8841 - engine.ldr",
+    "source": "https://library.ldraw.org/omr/sets/856",
+    "author": "Ignacio Fernandez Galvan [jellby]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "technic steering wheel axle reinforcement gear engine joint piston seat mechanical machine",
+    "study_note": "Keep shafts parallel and leave swept volume around a rotating component. Cross-brace at both ends.",
+    "parts": 23,
+    "dimensions_ldu": [
+      120.0,
+      60.0,
+      80.0
+    ],
+    "preview": "assemblies/8841-02.png",
+    "details": "assemblies/8841-02.json",
+    "studs": 94
+  },
+  {
+    "id": "8841-03",
+    "set": "8841",
+    "title": "Desert Racer",
+    "section": "8841 - seat.ldr",
+    "source": "https://library.ldraw.org/omr/sets/856",
+    "author": "Ignacio Fernandez Galvan [jellby]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "technic steering wheel axle reinforcement gear engine joint piston seat mechanical machine",
+    "study_note": "Keep shafts parallel and leave swept volume around a rotating component. Cross-brace at both ends.",
+    "parts": 28,
+    "dimensions_ldu": [
+      160.0,
+      163.934,
+      141.236
+    ],
+    "preview": "assemblies/8841-03.png",
+    "details": "assemblies/8841-03.json",
+    "studs": 82
+  },
+  {
+    "id": "8841-04",
+    "set": "8841",
+    "title": "Desert Racer",
+    "section": "8841 - steering wheel.ldr",
+    "source": "https://library.ldraw.org/omr/sets/856",
+    "author": "Ignacio Fernandez Galvan [jellby]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "technic steering wheel axle reinforcement gear engine joint piston seat mechanical machine",
+    "study_note": "Keep shafts parallel and leave swept volume around a rotating component. Cross-brace at both ends.",
+    "parts": 12,
+    "dimensions_ldu": [
+      80.0,
+      99.729,
+      236.436
+    ],
+    "preview": "assemblies/8841-04.png",
+    "details": "assemblies/8841-04.json",
+    "studs": 4
+  },
+  {
+    "id": "4439-01",
+    "set": "4439",
+    "title": "Heavy-Duty Helicopter",
+    "section": "4439 - ground vehicle.ldr",
+    "source": "https://library.ldraw.org/omr/sets/726",
+    "author": "[juraj3579]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "aircraft helicopter plane bush tail cockpit window door hinge interior",
+    "study_note": "Surround window inserts with a narrow upright frame. Span the cabin before loading the wing.",
+    "parts": 36,
+    "dimensions_ldu": [
+      107.0,
+      110.0,
+      192.0
+    ],
+    "preview": "assemblies/4439-01.png",
+    "details": "assemblies/4439-01.json",
+    "studs": 63
+  },
+  {
+    "id": "4439-02",
+    "set": "4439",
+    "title": "Heavy-Duty Helicopter",
+    "section": "4439 - helicopter - door 1.ldr",
+    "source": "https://library.ldraw.org/omr/sets/726",
+    "author": "[juraj3579]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "aircraft helicopter plane bush tail cockpit window door hinge interior",
+    "study_note": "Surround window inserts with a narrow upright frame. Span the cabin before loading the wing.",
+    "parts": 12,
+    "dimensions_ldu": [
+      88.0,
+      156.0,
+      160.0
+    ],
+    "preview": "assemblies/4439-02.png",
+    "details": "assemblies/4439-02.json",
+    "studs": 64
+  },
+  {
+    "id": "4439-03",
+    "set": "4439",
+    "title": "Heavy-Duty Helicopter",
+    "section": "4439 - helicopter - door 2.ldr",
+    "source": "https://library.ldraw.org/omr/sets/726",
+    "author": "[juraj3579]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "aircraft helicopter plane bush tail cockpit window door hinge interior",
+    "study_note": "Surround window inserts with a narrow upright frame. Span the cabin before loading the wing.",
+    "parts": 9,
+    "dimensions_ldu": [
+      88.0,
+      132.0,
+      80.0
+    ],
+    "preview": "assemblies/4439-03.png",
+    "details": "assemblies/4439-03.json",
+    "studs": 28
+  },
+  {
+    "id": "4439-04",
+    "set": "4439",
+    "title": "Heavy-Duty Helicopter",
+    "section": "4439 - helicopter - door 3.ldr",
+    "source": "https://library.ldraw.org/omr/sets/726",
+    "author": "[juraj3579]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "aircraft helicopter plane bush tail cockpit window door hinge interior",
+    "study_note": "Surround window inserts with a narrow upright frame. Span the cabin before loading the wing.",
+    "parts": 14,
+    "dimensions_ldu": [
+      160.0,
+      141.779,
+      130.825
+    ],
+    "preview": "assemblies/4439-04.png",
+    "details": "assemblies/4439-04.json",
+    "studs": 54
+  },
+  {
+    "id": "7903-01",
+    "set": "7903",
+    "title": "Rescue Helicopter",
+    "section": "7903 - helicopter.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1102",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "helicopter aircraft propeller float plane wing landing gear tail rotor",
+    "study_note": "Extend the tail from a strong center box. Tie skids to the fuselage at separated cross members.",
+    "parts": 230,
+    "dimensions_ldu": [
+      579.829,
+      266.92,
+      769.914
+    ],
+    "preview": "assemblies/7903-01.png",
+    "details": "assemblies/7903-01.json",
+    "studs": 745
+  },
+  {
+    "id": "7903-02",
+    "set": "7903",
+    "title": "Rescue Helicopter",
+    "section": "7903 - stretcher.ldr",
+    "source": "https://library.ldraw.org/omr/sets/1102",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "techniques": "helicopter aircraft propeller float plane wing landing gear tail rotor",
+    "study_note": "Extend the tail from a strong center box. Tie skids to the fuselage at separated cross members.",
+    "parts": 3,
+    "dimensions_ldu": [
+      160.0,
+      38.0,
+      60.0
+    ],
+    "preview": "assemblies/7903-02.png",
+    "details": "assemblies/7903-02.json",
+    "studs": 4
+  }
+]
