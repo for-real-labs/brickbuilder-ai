@@ -2,7 +2,7 @@
 
 The signed-in administrator can choose **Pip Premium ChatGPT** under **Generation settings → Premium → Pip Premium version**. The version identifier is `pip-premium-chatgpt`. The name identifies the saved Studwork experiment. Its model calls use Anthropic Opus for planning, construction and visual refinement, and Sonnet for selection. It uses the normal Premium credit policy.
 
-This snapshot supports new builds from text and up to four reference images. Selected inventories, edits and the separate larger-parts switch are unavailable. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
+This snapshot supports builds and edits from text and up to four reference images. For edits, the adapter adds the current model to the prompt. Selected inventories and the separate larger-parts switch are unavailable. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
 
 ## Runtime
 

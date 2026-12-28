@@ -36,7 +36,7 @@ placement script the editor reopens it with, and the studio preview.
 
 - Approved on one subject: a large display car of about 650 parts. Other subjects and sizes run, but are
   untested.
-- New builds only, from a prompt and optional photos. It refuses a selected parts list and "Use larger parts".
+- Builds and edits use a prompt and optional photos. For edits, the adapter adds the current model to the prompt. It refuses a selected parts list and "Use larger parts".
 - A build spends at most $2.00 on model calls and normally $1.30 to $1.75, and takes about nine minutes.
 - Without a maximum part count it builds to a 900-part budget. A maximum is honoured, and budgets above 1,500
   parts are capped there.
