@@ -552,6 +552,26 @@ def lua_fixture(parts):
     return [f"{call}({','.join(map(json.dumps, params))})" for call, *params in commands]
 
 
+def style_mount(helper, style, domain, how):
+    # A single Standard helper can mix doors for houses, trains and cars.
+    if helper == "door" and style.split("_")[0] == "car":
+        return (
+            "car",
+            "Fit the handed door to the sill between the wheel arches. Check clearance at the pillar.",
+        )
+    if helper in ("door", "window") and style == "train":
+        return (
+            "rail",
+            "Fit the opening to the railcar side and bridge the frame with a continuous header.",
+        )
+    if helper == "window" and style == "plane":
+        return (
+            "flight",
+            "Fit the pane into its frame and maintain the fuselage curvature on both sides.",
+        )
+    return domain, how
+
+
 def add_styles(book):
     for name, helper in HELPERS.items():
         domain, feature, how = STYLES[name]
@@ -566,13 +586,14 @@ def add_styles(book):
             label = style.replace("_", " ")
             note = (helper.notes or {}).get(style, "")
             title = f"{name.replace('_', ' ')} / {label}"
+            mount, instructions = style_mount(name, style, domain, how)
             book.add(
                 f"style-{slug(name)}-{slug(style)}",
                 "style",
-                domain,
+                mount,
                 f"{name.replace('_', ' ')} {common} {label}",
                 f"{title} {note}".strip(),
-                how,
+                instructions,
                 f"Use the {label} profile for this {name.replace('_', ' ')}.",
                 parts=parts,
                 family=f"standard-{name}",

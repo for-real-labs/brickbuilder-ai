@@ -307,3 +307,22 @@ def test_all_learned_part_ids_come_from_their_supporting_section():
     for row in measured:
         assert set(row["parts_list"]) <= set(catalog[row["source"]]["parts"])
         assert techniques.choices()[row["id"]]["advisory"]
+
+
+def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(tmp_path):
+    for key, scope in [
+        ("style-door-car-tall", "car"),
+        ("style-window-plane", "flight"),
+        ("style-door-train", "rail"),
+    ]:
+        row = techniques.choices()[key]
+        assert not hybrid.compatible(row, {"study-architecture"}, {})
+        assert hybrid.compatible(row, {"study-" + scope}, {})
+    d = design(tmp_path, "lakehouse", "front door", "tall glazed door below a shallow roof")
+    offered = str(techniques.suggestions(d))
+    assert "style-door-car" not in offered and "style-window-plane" not in offered
+    assert "roof" not in d.feature_plan["studies"]["sections"][0]["id"]
+    other = design(
+        tmp_path / "other", "glass mountain cabin", "conifers", "Fir trees behind the roof"
+    )
+    assert "frame-roof" not in str(other.feature_plan["studies"])

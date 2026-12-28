@@ -113,7 +113,24 @@ def select(domain, targets, search, issues=None):
         if f.get("source") in ("inference", "set"):
             continue
         hits = search.hits.get(f["id"], {})
-        heading = terms(f["section"])
+        heading = terms(f["section"]) - {
+            "front",
+            "rear",
+            "left",
+            "right",
+            "upper",
+            "lower",
+            "overall",
+            "section",
+            "main",
+            "detail",
+            "side",
+            "central",
+        }
+        if "powerplant" in heading:
+            heading.update({"motor", "engine"})
+        if "glazed" in heading:
+            heading.add("glass")
         cues = heading | terms(f["detail"])
         issue = (issues or {}).get(f["id"], {})
         repair = terms(issue.get("observed", "")) | terms(issue.get("action", ""))
@@ -133,12 +150,18 @@ def select(domain, targets, search, issues=None):
             }
             anchors = (cues | set(hit["matches"])) & labels
             # The whole model's title and generic prose cannot justify a section.
-            if not anchors and not hit.get("parts") and hit.get("similarity", 0) < 0.55:
+            if (
+                not hit.get("parts")
+                and hit.get("similarity", 0) < 0.55
+                and (not anchors or (heading and not (heading | repair) & labels))
+            ):
+                continue
+            if "roof" in labels and "steep" in labels and cues & {"low", "shallow", "flat"}:
                 continue
             # Prefer a related donor for comparable local matches, even when
             # a different build was chosen for its overall proportions.
             family = subject & terms(row["shape"]) if row.get("parent") else set()
-            score = hit["score"] + 0.12 * len(anchors) + 0.18 * len(heading & labels)
+            score = hit["score"] + 0.12 * len(anchors) + 0.25 * len(heading & labels)
             score += min(0.4, 0.25 * len(family)) + min(0.9, 0.7 * len(repair & labels))
             if parent and parent == row.get("parent"):
                 score += 0.1
@@ -155,7 +178,7 @@ def select(domain, targets, search, issues=None):
             choices.append((f.get("priority") == "optional", -score, key, f["id"], hit))
     picked = {}
     for _, _, key, target, hit in sorted(choices):
-        if key not in picked and len(picked) == 3:
+        if key not in picked and len(picked) == (4 if len(targets) >= 15 else 3):
             continue
         row = library[key]
         item = picked.setdefault(
