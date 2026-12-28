@@ -34,32 +34,41 @@ The setup prompt also accepts an optional Jev API key. Jev helps Pip find more r
 
 See the [backend setup guide](backend/README.md) for local API details.
 
-## Fix Model and Update Learnings
+## BrickBuilder Fix Model or Add Example
 
-In Codex, say **“fix model”** and share a BrickBuilder generation link or ID, an LDraw file, a local run or a screenshot. For example, “Fix model. The hood has a step above the headlights. Keep the wheel arches.” You can also select `$fix-model-and-update-learnings` directly.
+In a BrickBuilder chat, say **“fix model”** or start directly with **“add as example”** or **“add this as an example.”** You can also select `$brickbuilder-fix-model-or-add-example` in Codex. No earlier generation or edit is required.
 
-The [skill](.agents/skills/fix-model-and-update-learnings/SKILL.md) keeps each revision separate, shows comparable angles and checks parts, connections and assembly order. For an accessible generation it requests the owner's stored build notes from BrickBuilder and checks what Pip considered, chose and actually used. If notes are unavailable it works from the model and identifies inferred details. Before each edit it looks up relevant sections and techniques in Pip and revisits what worked in earlier revisions. It tracks which ideas it used, adapted or rejected and why. Screenshots can guide a critique. An exact build check needs the model file or a generation that Codex can access.
+- **“Fix model. Smooth the hood and keep the wheel arches.”** Share a generation link or ID, a model file, a local run or a screenshot. The [skill](.agents/skills/brickbuilder-fix-model-or-add-example/SKILL.md) reads available generation notes, checks what Pip chose and actually used, and shows comparable views as you iterate. It flags missing evidence and preserves what worked.
+- **“Add this as an example.”** Share a model page, LDraw file, instructions or image. Codex looks for a buildable 3D file first. It briefly reports which existing examples, sections and techniques are similar, what differs and what could be reused or added.
+- **When only instructions are available**, Codex works through the steps to reconstruct a private model. It checks part IDs, colors, quantities, repeated subassemblies and attachment points against the checked export. It uses the subassembly boundaries and installation order to identify techniques. [How the skill handles sources and steps](.agents/skills/brickbuilder-fix-model-or-add-example/references/add-example.md) explains the evidence and checks.
+- **When only images are available**, Codex explains what it could access and asks before starting a reconstruction. A yes authorizes a draft. Codex identifies inferred details and shows you the result for review.
 
 | What you say | What Codex does |
 | --- | --- |
+| “Add as example” with a new source | Checks the source and library, shows the proposed model and asks you to approve and save the exact revision. |
 | “Looks good except for the roof.” | Revises the model and shows it again. |
-| “Looks good.” | Lists what it would add and asks whether to update learnings. Nothing is saved to Pip yet. |
-| “Looks good, update learnings.” | Saves the approved revision and its reusable lessons. “Add learnings” and “add example” also work after approval. A yes to the specific proposal confirms it. |
+| “Looks good.” | Lists the proposed additions and asks whether to update learnings. Nothing is saved yet. |
+| “It’s good, add as example.” | Saves the approved build, sections, parts, techniques and lessons. “Update learnings” or “add learnings” after approval also works. |
+| “Yes” to a specific approval and save proposal | Saves the revision and scope in that proposal. |
 
-**“It’s good, add as example”** saves the whole approved build and its useful sections, parts, techniques and lessons. Codex tracks successful fixes as you iterate. It extracts the sections and their connections, checks the pieces against the exported geometry and tests whether Pip can find the new knowledge. If a proven design needs a different fit, the skill can test both versions privately and save the approved alternative with its own name, a link to the original and a rule for when to use it. Pip ranks them independently and can reconsider a close alternative during visual review. You can narrow the request to one section or just the example. Changes to the model need fresh approval. Codex summarizes the examples, sections and techniques it added or reused, reports verification results and says where the changes are available. The [Pip Premium library](backend/pip_premium_chatgpt/README.md#construction-studies) supplies these records to future searches after deployment. The default Premium engine uses this library for new builds and edits.
+Both paths use the same checks for parts, connections and assembly order. Changes to the reviewed model need fresh approval. You can limit a save to one section or just the example. Codex checks for duplicates, preserves a proven method when a linked alternative fits a different shape, and tests retrieval for the approved changes. It reports what it added or reused, remaining limitations and where the changes are available. The [Pip Premium library](backend/pip_premium_chatgpt/README.md#construction-studies) supplies the records to future builds and edits after deployment.
 
-Codex discovers the skill in this checkout. To use it across projects, run the following once from the repository root in a stable checkout.
+Codex discovers the skill in this checkout. To use it across projects, run the following once from the repository root in a stable checkout. This also removes the old skill link if it points to this checkout.
 
 ```sh
 mkdir -p "$HOME/.agents/skills"
-skill=fix-model-and-update-learnings
+skill=brickbuilder-fix-model-or-add-example
 dest="$HOME/.agents/skills/$skill"
 if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
   ln -s "$PWD/.agents/skills/$skill" "$dest"
 fi
+old="$HOME/.agents/skills/fix-model-and-update-learnings"
+if [ -f "$dest/SKILL.md" ] && [ -L "$old" ] && [ "$(readlink "$old")" = "$PWD/.agents/skills/fix-model-and-update-learnings" ]; then
+  unlink "$old"
+fi
 ```
 
-The link follows local edits and Git updates in that checkout. Open a new Codex chat and check the skills menu for **Fix Model and Update Learnings**. If discovery is stale, restart Codex. Maintainers update this section whenever the skill, its scripts, metadata or registration guide changes.
+The link follows local edits and Git updates in that checkout. Open a new Codex chat and check the skills menu for **BrickBuilder Fix Model or Add Example**. If discovery is stale, restart Codex. Maintainers update this section whenever the skill, its scripts, metadata or guides change.
 
 ## License
 

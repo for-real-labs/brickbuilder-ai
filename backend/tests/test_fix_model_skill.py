@@ -6,26 +6,29 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from pip_premium_chatgpt.engine.paths import LIB
 from scripts.register_workshop_study import register
 
-SKILL = Path(__file__).resolve().parents[2] / ".agents/skills/fix-model-and-update-learnings"
+SKILL = (
+    Path(__file__).resolve().parents[2] / ".agents/skills/brickbuilder-fix-model-or-add-example"
+)
 HAS_LIBRARY = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
 BRICK = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
 PAIR = BRICK + BRICK.replace("4 0 0", "4 0 -24")
 
 
-@pytest.fixture
-def checker(monkeypatch):
+def load_tool(monkeypatch, name):
     before = list(sys.path)
-    spec = importlib.util.spec_from_file_location(
-        "check_revision", SKILL / "scripts/review_build.py"
-    )
+    spec = importlib.util.spec_from_file_location(name, SKILL / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setattr(sys, "path", before.copy())
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def checker(monkeypatch):
+    return load_tool(monkeypatch, "review_build")
 
 
 def test_only_expected_model_formats_and_new_directories(checker, tmp_path):
@@ -141,3 +144,91 @@ def test_extracts_sections_parts_contacts_and_verified_changes(checker, tmp_path
 def test_flat_model_groups_do_not_invent_contacts(checker):
     graph = [{1: 2}, {0: 2, 2: 1}, {1: 1}, {}]
     assert list(checker.clusters(graph, limit=2)) == [[0, 1], [2], [3]]
+
+
+def test_direct_example_checks_existing_builds_sections_methods_and_exact_matches(monkeypatch):
+    lookup = load_tool(monkeypatch, "find_similar")
+    digest = lookup.portfolio.catalog()["reviewed-autumn-lakehouse"]["placement_sha256"]
+    detail = "timber siding battens 30136"
+    result = lookup.compare(
+        "brown lakehouse with raised porch", [detail, "gable roof"], digest=digest
+    )
+    assert result["matching_reviewed_placements"] == ["reviewed-autumn-lakehouse"]
+    assert result["examples"][0]["id"] == "body:study/reviewed-autumn-lakehouse"
+    hits = result["features"][detail]
+    assert hits["sections"][0]["id"] == "section:study/reviewed-autumn-lakehouse-walls"
+    assert hits["techniques"][0]["id"] == "technique:lesson-autumn-lakehouse-board-siding"
+    assert hits["techniques"][0]["parts"] == ["30136"]
+    assert any("roof" in r["id"] for r in result["features"]["gable roof"]["sections"])
+    assert not any("mustang" in r["id"] for r in result["examples"])
+    car = lookup.compare("2020 Ford Mustang", ["hood bonnet"], domain="car")
+    assert car["examples"][0]["id"] == "body:mustang-2020.lua"
+    assert not car["matching_reviewed_placements"]
+    assert "section:mustang-2020.lua/hood" in {
+        r["id"] for r in car["features"]["hood bonnet"]["sections"]
+    }
+
+
+def ledger():
+    return [
+        {"ref": "p4 step 1", "section": "base", "placements": [1], "parts": {"3001/4": 1}},
+        {"ref": "p5 step 2", "section": "wall", "placements": [2], "parts": {"3001/4": 1}},
+    ]
+
+
+def test_instruction_steps_map_repeated_mpd_units_to_reordered_placements(monkeypatch, tmp_path):
+    steps = load_tool(monkeypatch, "trace_steps")
+    source = tmp_path / "steps.mpd"
+    source.write_text(
+        "0 FILE assembly.ldr\n"
+        + PAIR.replace("3001.dat", "unit.ldr")
+        + "0 FILE unit.ldr\n"
+        + BRICK.replace("1 4 ", "1 16 ")
+    )
+    parts = steps.ldraw.load(source)
+    result = steps.reconcile(parts, parts[::-1], [{1: 1}, {0: 1}], ledger())
+    assert result["sections"] == {"base": [2], "wall": [1]}
+    assert result["steps"][0]["contacts_to_other_steps"] == [[2, 1]]
+    assert result["steps"][1]["contacts_to_other_steps"] == [[1, 2]]
+    assert result["steps"][0]["parts"] == {"3001/4": 1}
+
+
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ({"ref": "p4 step 1"}, "distinct reference"),
+        ({"placements": [1]}, "repeated source"),
+        ({"placements": [2, 2]}, "repeated source"),
+        ({"placements": [0]}, "invalid"),
+        ({"parts": {"3001/4": 2}}, "inventory"),
+        ({"parts": {"3001/1": 1}}, "inventory"),
+    ],
+)
+def test_instruction_trace_rejects_inaccurate_step_counts(monkeypatch, tmp_path, change, reason):
+    steps = load_tool(monkeypatch, "trace_steps")
+    source = tmp_path / "steps.ldr"
+    source.write_text(PAIR)
+    parts = steps.ldraw.load(source)
+    records = ledger()
+    records[1].update(change)
+    with pytest.raises(ValueError, match=reason):
+        steps.reconcile(parts, parts, [{1: 1}, {0: 1}], records)
+
+
+@HAS_LIBRARY
+def test_instructions_checked_against_real_review_and_order(checker, monkeypatch, tmp_path):
+    steps = load_tool(monkeypatch, "trace_steps")
+    source, revision = tmp_path / "parts.ldr", tmp_path / "checked"
+    source.write_text(PAIR)
+    review = checker.review(source, revision)
+    traced = steps.trace(source, revision, ledger())
+    assert traced["ordered_sha256"] == review["ordered_sha256"]
+    with pytest.raises(ValueError, match="Missing source"):
+        steps.trace(source, revision, ledger()[:1])
+    source.write_text(PAIR.replace("1 4 ", "1 1 "))
+    with pytest.raises(ValueError, match="differs"):
+        steps.trace(source, revision, ledger())
+    source.write_text(PAIR)
+    (revision / "review.json").write_text(json.dumps(dict(review, ordered_sha256="stale")))
+    with pytest.raises(ValueError, match="different placement orders"):
+        steps.trace(source, revision, ledger())

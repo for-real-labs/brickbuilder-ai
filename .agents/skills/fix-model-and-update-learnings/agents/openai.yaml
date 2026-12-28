@@ -1,4 +1,0 @@
-interface:
-  display_name: "Fix Model and Update Learnings"
-  short_description: "Refine a Pip build and save approved lessons"
-  default_prompt: "Use $fix-model-and-update-learnings to fix this BrickBuilder model with me. Show revisions and wait for my approval and a request to save before updating Pip."

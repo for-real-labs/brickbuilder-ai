@@ -1,0 +1,4 @@
+interface:
+  display_name: "BrickBuilder Fix Model or Add Example"
+  short_description: "Fix a build or add an example and its techniques to Pip"
+  default_prompt: "Use $brickbuilder-fix-model-or-add-example to review this build, compare it with Pip’s library and help me fix it or add it as an approved example."
