@@ -11,7 +11,7 @@ from .physical import analyze, components
 
 def has_closed_lid(parts):
     """Recognize a level or downward-pitched double-clip hood."""
-    clips = [p for p in parts if p.part == "60470b"]
+    clips = [p for p in parts if p.part == "60470a"]
     return len(clips) == 2 and all(p.matrix[2, 1] <= 0 for p in clips)
 
 
@@ -19,7 +19,7 @@ def _boxes(p):
     # Include the studs, which are usually omitted from body envelopes.
     spec = profile(p.part)
     body = Body.from_profile(p, spec)
-    bodies = body.segments(p) if p.part in ("60470b", "48336") else [body]
+    bodies = body.segments(p) if p.part in ("60470a", "48336") else [body]
     yield from bodies
     for stud in spec.studs:
         center = p.xyz + p.matrix @ (stud[:3] + 2 * stud[3:])
@@ -91,7 +91,7 @@ def open_lid(parts, adj, angle=None):
     links = [set(row) for row in adj]
     pairs = {}
     for i, p in enumerate(parts):
-        if p.part == "60470b":
+        if p.part == "60470a":
             hosts = [
                 j
                 for j in links[i]

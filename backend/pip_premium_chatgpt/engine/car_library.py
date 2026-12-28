@@ -86,7 +86,7 @@ DESCRIPTIONS = {
         "profile": "Long hood American muscle fastback with front engine, short deck and two front seats.",
         "sections": {
             "hood": "Two clips hinge a broad level lid. Long 42918 bows continue onto both stationary fenders.",
-            "nose": "Slanted headlamp mounts beneath bevelled corners flank an inset pony grille.",
+            "nose": "Slanted headlamp mounts beneath bevelled corners flank an inset grille with a centered badge.",
             "roof": "Sloping fastback behind an angled windshield with a short high rear deck.",
             "wheels": "Molded projecting lips over four wheels supported by paired axle bearings.",
             "side": "Side-facing plates hold the long door skins and returned sills between flared arches.",
@@ -127,7 +127,9 @@ def registered(defaults):
 
 
 def library_version():
-    digest = hashlib.sha256()
+    from src.utils.supplier_catalog import catalog_path
+
+    digest = hashlib.sha256(catalog_path().read_bytes())
     engine = Path(__file__).parent
     for suffix in ("*.lua", "*.py", "*.cpp"):
         for file in sorted(engine.glob(suffix)):

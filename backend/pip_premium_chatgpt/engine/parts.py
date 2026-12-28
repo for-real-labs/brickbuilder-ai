@@ -9,13 +9,14 @@ from functools import lru_cache
 
 import numpy as np
 
+from .brickwith import COMPONENTS, MODULES, RIM_COMPAT
 from .catalog import db
 from .ldraw import IDENTITY, Instance, geometry, palette
 
 RECT = {
     "plate": [
         "3024",
-        "3023",
+        "3023b",
         "3623",
         "3710",
         "78329",
@@ -62,12 +63,16 @@ RECT = {
     "tile": ["3070b", "3069b", "63864", "2431", "6636", "4162", "3068b", "26603", "87079", "69729"],
 }
 NAMED = dict(
+    # Structural ties in a joint must remain one part, even in a fallback finish.
+    tie2="3023b",
+    tie4="3710",
+    tieBlock="3003",
     studPost="32952",
-    ponyEmblem="63864p02",
-    ponyRoundel="98138p09",
-    nyPlate="87079pt6",
-    crest911="42918p02",
-    turboBadge="15068pt2",
+    ponyEmblem="63864",
+    ponyRoundel="98138",
+    nyPlate="87079",
+    crest911="42918",
+    turboBadge="15068",
     rocker="13547",
     trimBack="35459",
     sideGlass="87552",
@@ -81,13 +86,13 @@ NAMED = dict(
     arcTile="27507",
     raisedArch="16577",
     mudguard="35789",
-    inverted45="3660b",
+    inverted45="3660",
     undercurve1="24201",
     cornerWall="85080",
     cornerPlate="79491",
     windscreen="6267",
     glazing="65735",
-    round="6141",
+    round="4073",
     post="3062b",
     flower="24866",
     bar="35480",
@@ -119,12 +124,12 @@ NAMED = dict(
     masonry="98283",
 )
 NAMED.update(
-    cone="4589",
+    cone="59900",
     dome="30367c",
     taper="98100",
     tooth="49668",
     leaf="2423",
-    fence="30055",
+    fence="15332",
     window="60592",
     wideMasonry="15533",
     arch="3659",
@@ -132,7 +137,7 @@ NAMED.update(
     scoop="37352",
     ridge="93273",
     steep="28192",
-    inverse="4287b",
+    inverse="4287",
     inverse2="3747b",
     ingot="99563",
     platter="60474",
@@ -158,7 +163,7 @@ NAMED.update(
     point="66956",
     domeEdge="5907",
     domeCorner="5906",
-    cornerCap="5848",
+    cornerCap="7126",
     bevelLeft="80177",
     bevelRight="80178",
     rim="27925",
@@ -187,16 +192,16 @@ NAMED.update(
 # Ball and socket centres relative to the LDraw origins.
 BALLS = {"14417": (0, 4, -20), "22890": (30, 4, 0)}
 SOCKET_CENTER = (30, 4, 0)
-EYE_TILES = {"14769", "14769p0k", "14769p0p", "18674", "98138p0y", "98138px6"}
+EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p0b", "98138pz0"}
 PLANTS = {"32607": 1, "6148": 1, "3565": 1, "30176": 3, "35473": 2, "6255": 2}
-BRACKETS = {"99207", "44728", "99781"}
+BRACKETS = {"99207", "44728", "99781", "73825", "36841"}
 SIDE = {"4070", "87087", "11211", "32952", "47905"} | BRACKETS
 TIRES = {"18977", "15413", "41897"}
 # Same 20 x 30 rim envelope and through axle socket at z=-20..0.
-RIMS_BY_SIZE = {48: ("42716", "54087", "56145"), 56: ("56908", "41896")}
+RIMS_BY_SIZE = {48: ("56145",), 56: ("56908",)}
 ROAD_RIMS = frozenset(r for rims in RIMS_BY_SIZE.values() for r in rims)
-ROLLING = TIRES | ROAD_RIMS | {"3749", "18976", "24308a", "87083", "15462", "32073", "32123b"}
-WHEEL_ARCHES = {"27507", "76795", "16577", "3660b", "35789", "80015"}
+ROLLING = TIRES | ROAD_RIMS | {"3749", "18976", "24308a", "87083", "15462", "32073", "32123"}
+WHEEL_ARCHES = {"27507", "76795", "16577", "3660", "35789", "80015"}
 HINGES = {"60471", "44567b"}
 TILTS = {"3937", "3938"}
 # The hinge brick has a common transverse pin 10 LDU below the top plane.
@@ -237,7 +242,7 @@ ROOF_ANGLES = (
 )
 
 
-# A 48336 handle and 60470b twin clips use a 3.18 mm bar two LDU
+# A 48336 handle and 60470a twin clips use a 3.18 mm bar two LDU
 # below the plate top. Both end connectors lie along the X axis.
 CLIP_AXIS = np.array([0, 2, -20])
 CLIP_ROTATIONS = {
@@ -249,7 +254,7 @@ def clipped_leaf(handle, degrees):
     pitch = CLIP_ROTATIONS[degrees]
     pivot = handle.xyz + handle.matrix @ CLIP_AXIS
     return Instance(
-        "60470b", match("60470b", handle.color), pivot - pitch @ CLIP_AXIS, pitch, handle.section
+        "60470a", match("60470a", handle.color), pivot - pitch @ CLIP_AXIS, pitch, handle.section
     )
 
 
@@ -280,8 +285,8 @@ def locking_leaf(fixed, degrees=45):
     return Instance("44567b", match("44567b", fixed.color), origin, matrix, fixed.section)
 
 
-APPROVED = (
-    set(sum(RECT.values(), []))
+LAYOUT = (
+    set().union(*RECT.values())
     | set(NAMED.values())
     | SIDE
     | HINGES
@@ -290,11 +295,13 @@ APPROVED = (
     | set(BALLS)
     | ROLLING
     | WHEEL_ARCHES
-    | {"2431pt6", "4162pt3", "6081", "43898", "60470b", "34103"}
+    | {"6081", "43898", "60470a", "34103"}
     | EYE_TILES
-    | {"98138px6", "98138p0y", "85861", "87747"}
+    | {"87747"}
     | {"3700", "11833", "60474", "4740", "27925", "3679", "3680"}
 )
+# Layout envelopes are expanded into the actual stocked elements before analysis.
+APPROVED = ((LAYOUT - MODULES.keys()) | COMPONENTS) & db("available").keys()
 DIRS = {"F": (0, 0, 1), "R": (1, 0, 0), "B": (0, 0, -1), "L": (-1, 0, 0)}
 COLOR_CODES = set(
     map(
@@ -370,6 +377,9 @@ RECESSES = {
     "66956": (0, 1),
     "42918": (0, 0, 0, 0, 0, 0, 1, 2),
     "93606": (0, 0, 1, 2),
+    "61678": (0, 0, 1, 2),
+    "29119": (0, 1),
+    "29120": (0, 1),
     "11477": (0, 1),
     "15068": (0, 1),
     "3573": (0, 0, 0, 3),
@@ -378,13 +388,10 @@ RECESSES = {
     "24309": (0, 0, 1),
     "50950": (0, 0, 1),
 }
-RECESSES["42918p02"] = RECESSES["42918"]
-RECESSES["15068pt2"] = RECESSES["15068"]
 # Bottom rows with clearance for adjacent studs, but no clutch. Index from -Z.
 CLEAR_ROWS = {
     "22385": (0,),
     "66956": (0,),
-    "61678": (2, 3),
     "42918": (6, 7),
     "24309": (2,),
     "3573": (3,),
@@ -392,18 +399,24 @@ CLEAR_ROWS = {
     "50950": (2,),
     "93273": (1, 2),
     "28192": (1,),
-    "4287b": (0, 1),
+    "4287": (0, 1),
     "3747b": (0, 1),
     "5907": (1,),
 }
 
 
-CLEAR_ROWS["42918p02"] = CLEAR_ROWS["42918"]
 
 
 @lru_cache(maxsize=256)
 def colors(part):
     return {int(c) for c in db("available").get(part, {})} & COLOR_CODES & palette().keys()
+
+
+def layout_colors(part):
+    """Available finishes for a design footprint, before expanding its components."""
+    if part == "11477":
+        return colors("29119") & colors("29120")
+    return colors(MODULES.get(part, part))
 
 
 @lru_cache(maxsize=512)
@@ -414,7 +427,7 @@ def rgb(c):
 
 @lru_cache(maxsize=8192)
 def match(part, c):
-    options = colors(part)
+    options = layout_colors(part)
     if not options:
         raise ValueError(f"No colors for {part}")
     if c in options:
@@ -497,10 +510,29 @@ class Profile:
 
 @lru_cache(maxsize=256)
 def profile(part):
-    if part not in APPROVED:
+    if part not in APPROVED and part not in MODULES:
         raise ValueError("Unregistered " + part)
     g = geometry(part)
     low, high = g.low.astype(float), g.high.astype(float)
+    if part in ("73825", "36841"):
+        up = part == "73825"
+        return Profile(
+            np.array([-10, -32 if up else 0, -14]),
+            np.array([10, 8 if up else 20, 10]),
+            np.array([[0, 8, 0]]),
+            g.studs,
+            1,
+            1,
+            5 if up else 1,
+        )
+    if part in ("29119", "29120"):
+        return Profile(
+            np.array([-10, -16, -20]), high, np.array([[0, 0, -10], [0, -8, 10]]), g.studs, 1, 2, 2
+        )
+    if part == "67810":
+        return Profile(
+            low, high, np.array([[-20, 32, 0], [0, 32, -20], [0, 32, 0]]), g.studs, 2, 2, 4
+        )
     if part == "35787":
         # The right-angle corner is the only full stud socket. The other
         # two corners of the 2x2 square sit directly on the diagonal.
@@ -540,7 +572,7 @@ def profile(part):
         )
     if part in HINGES:
         return Profile(low, high, np.array([[-10, 8, 0], [10, 8, 0]]), g.studs, 2, 1, 1)
-    if part == "60470b":
+    if part == "60470a":
         return Profile(low, high, np.array([[-10, 8, 0], [10, 8, 0]]), g.studs, 2, 1, 1)
     if part == "48336":
         return Profile(
@@ -590,7 +622,7 @@ def profile(part):
         # Reserve the mounting brick, leaving the rounded apron over the tire.
         feet = np.array([[-10, 32, 10], [10, 32, 10]])
         return Profile(np.array([-40, 0, -30]), high, feet, g.studs, 2, 1, 4)
-    if part == "3660b":
+    if part == "3660":
         # All four studs point up. Only the rear row has clutch underneath.
         feet = np.array([[-10, 24, 0], [10, 24, 0]])
         return Profile(np.array([-20, 0, -30]), np.array([20, 24, 10]), feet, g.studs, 2, 2, 3)
@@ -749,7 +781,7 @@ def profile(part):
                     round(low[2] / 10) * 10 + 10 + 20 * z,
                 ]
             )
-    if part in ("18674", "14769", "14769p0k", "14769p0p"):
+    if part in ("18674", "14769", "14769p01", "14769p0d"):
         # Open underside tube (stud4) accepts a single centered stud as well.
         sockets.append([0, 8, 0])
     return Profile(low, high, np.array(sockets), g.studs, w, d, h)
@@ -923,7 +955,7 @@ def flush_eye(x, z, y, direction, base, cheek, rim, iris, section, framed=False)
         out.append(Instance(n, match(n, color), pos, frame @ rotation(turn), section))
 
     span = 40 if framed else 30
-    support = "3022" if framed else "3023"
+    support = "3022" if framed else "3023b"
     for i in (-span, span):
         put(support, base, 1, 0, i)
         put(support, base, 1, i, 0, "R")
@@ -936,7 +968,7 @@ def flush_eye(x, z, y, direction, base, cheek, rim, iris, section, framed=False)
                 j,
             )
     # White selects the full two-stud printed eye. A colored iris uses a
-    # round jumper with a smaller highlighted pupil on the face plane.
+    # round jumper with a smaller round pupil on the face plane.
     put("3022" if iris == 15 else "18674", iris, 1)
     for turn in DIRS:
         u, _, v = rotation(turn) @ [10, 0, -10]
@@ -944,9 +976,9 @@ def flush_eye(x, z, y, direction, base, cheek, rim, iris, section, framed=False)
         if framed:
             put("79393", cheek if u * side[2] > 0 and v > 0 else base, 2, turn=turn)
     if iris == 15:
-        put("14769p0k", 15, 2, turn="R" if direction == "L" else "B")
+        put("14769p01", 15, 2, turn="R" if direction == "L" else "B")
     else:
-        put("98138p0y", 0, 2)
+        put("98138pz0", 0, 2)
     return out
 
 
@@ -962,7 +994,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         eye = facade(x, z, y + 4, direction, base, "brightEye", a, b, c, section)
         eye.append(standard("3004", x, z, y + 1, base, "R", section))
         for h in (9, 10):
-            eye.append(standard("3023", x, z, y + h, base, "R", section))
+            eye.append(standard("3023b", x, z, y + h, base, "R", section))
         eye.append(standard("3069b", x, z, y + 11, base, "R", section))
         for piece in eye:
             piece.xyz = piece.xyz + [10, 0, 0]
@@ -1014,7 +1046,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
                 )
             )
         out.append(Instance("3710", match("3710", a), seat + 32 * u, sideways, section))
-        plaque = "2431pt6" if kind == "printedValance" else "2431"
+        plaque = "2431"
         out.append(
             Instance(plaque, match(plaque, b), seat + 40 * u, sideways @ rotation("F"), section)
         )
@@ -1026,9 +1058,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         return [
             post,
             Instance("3623", match("3623", a), seat + 8 * u + [0, 10, 0], down, section),
-            Instance("3070b", match("3070b", a), seat + 16 * u + [0, -10, 0], down, section),
-            Instance("98138", match("98138", a), seat + 16 * u + [0, 10, 0], down, section),
-            Instance("3070b", match("3070b", a), seat + 16 * u + [0, 30, 0], down, section),
+            Instance("63864", match("63864", a), seat + 16 * u + [0, 10, 0], down, section),
         ]
     if kind == "outlet":
         post = standard("87087", x, z, y, base, direction, section)
@@ -1036,9 +1066,9 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         return [
             post,
             Instance("3062b", match("3062b", a), seat + 24 * u, sideways, section),
-            Instance("6141", match("6141", a), seat + 32 * u, sideways, section),
-            Instance("6141", match("6141", b), seat + 40 * u, sideways, section),
-            Instance("85861", match("85861", b), seat + 48 * u, sideways, section),
+            Instance("4073", match("4073", a), seat + 32 * u, sideways, section),
+            Instance("4073", match("4073", b), seat + 40 * u, sideways, section),
+            Instance("4073", match("4073", b), seat + 48 * u, sideways, section),
         ]
     if kind in ("lampBar", "letteredBar"):
         if direction not in ("F", "B"):
@@ -1047,7 +1077,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         band = np.mean([p.xyz for p in posts], 0) + [0, 10, 0] + 18 * u
         if kind == "letteredBar":
             return posts + [
-                Instance("4162pt3", match("4162pt3", a), band, sideways @ rotation("F"), section),
+                Instance("4162", match("4162", a), band, sideways @ rotation("F"), section),
                 *[
                     Instance("3070b", match("3070b", b), band + sgn * 90 * along, sideways, section)
                     for sgn in (-1, 1)
@@ -1158,7 +1188,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
             bearing,
             lid,
             lens_layer("15573", base, 8),
-            lens_layer("6141", b, 16),
+            lens_layer("4073", b, 16),
             lens_layer("43898", a, 24),
         ]
     if kind == "lens":
@@ -1166,7 +1196,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         anchor = base_part.xyz + [0, 10, 0] + 10 * u
         return [
             base_part,
-            Instance("6141", match("6141", b), anchor + 8 * u, sideways, section),
+            Instance("4073", match("4073", b), anchor + 8 * u, sideways, section),
             Instance("43898", match("43898", a), anchor + 16 * u, sideways, section),
         ]
     if kind == "offsetFlare":
@@ -1196,8 +1226,8 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
             )
         mounts.append(
             Instance(
-                "3023",
-                match("3023", a),
+                "3023b",
+                match("3023b", a),
                 center + [0, 20, 0] + 26 * u,
                 sideways @ rotation("R"),
                 section,
@@ -1274,7 +1304,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         pad = 8 if part == "27507" else 24
         # A pair of 1x2 side-stud bricks carries both quarter circles.
         # Keep the 1x1 mounts for older chassis and less common colors.
-        paired = kind in ("archPair", "wheelFlare") and base in colors("11211")
+        paired = kind in ("archPair", "wheelFlare") and base in colors("87087")
         mount = "11211" if paired else "87087" if slim else "32952"
         sites = (0, 2) if paired else range(4 if slim else 2)
         mounts = [standard(mount, x, z + k, y, base, direction, section) for k in sites]
@@ -1304,7 +1334,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         # A headlight brick sets the mounting plane four LDU inside
         # the side of the head. The eye tile rests just above the sill.
         head = standard("4070", x, z, y, base, direction, section)
-        eye = Instance("98138p0y", 0, head.xyz + [0, 10, 0] + 14 * u, sideways, section)
+        eye = Instance("98138pz0", 0, head.xyz + [0, 10, 0] + 14 * u, sideways, section)
         return [head, eye]
     if kind == "pupils":
         head = standard("47905", x, z, y, base, direction, section)
@@ -1312,7 +1342,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
             head,
             *[
                 Instance(
-                    "98138p0y",
+                    "98138pz0",
                     0,
                     head.xyz + [0, 10, 0] + sign * 18 * u,
                     sideways @ (np.diag([-1.0, -1.0, 1.0]) if sign < 0 else IDENTITY),
@@ -1373,14 +1403,14 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
     if kind in ("dot", "square"):
         layer("98138" if kind == "dot" else "3070b", 1, a)
     if kind == "claw":
-        layer("85861", 1, a)
+        layer("24866", 1, a, turn="F")
         layer("87747", 2, b)
     if kind in ("lamp", "flower"):
-        layer("6141" if kind == "lamp" else "24866", 1, a)
+        layer("4073" if kind == "lamp" else "24866", 1, a)
         layer("98138", 2, b)
     if kind == "iris":
         layer("4740", 1, a)
-        layer("6141", 2, b)
+        layer("4073", 2, b)
         layer("98138", 3, c)
     if kind == "orchid":
         layer("35473", 1, a)
@@ -1414,7 +1444,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         aim = "R" if direction == "L" else "B"
         if kind in ("songbird", "brightEye"):
             layer(
-                "98138px6" if kind == "songbird" else "98138p0y",
+                "98138pz0",
                 3,
                 0,
                 turn=aim if kind == "songbird" else "B",
@@ -1422,7 +1452,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         elif kind == "ring":
             layer("14769", 3, c)
         else:
-            layer("14769p0k" if kind == "glint" else "14769p0p", 3, 15, turn=aim)
+            layer("14769p01" if kind == "glint" else "14769p0d", 3, 15, turn=aim)
     if kind == "shield":
         layer("60474", 1, a)
         layer("4032a", 2, b)
@@ -1463,8 +1493,8 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         layer("60474", 1, a)
         for sign in (-1, 1):
             for dist in (-10, 10):
-                layer("3023", 2, b, sign * 40, dist)
-                layer("3023", 2, b, dist, sign * 40, "R")
+                layer("3023b", 2, b, sign * 40, dist)
+                layer("3023b", 2, b, dist, sign * 40, "R")
             layer("3069b", 3, c, sign * 50, 0, "R")
             layer("3069b", 3, c, 0, sign * 50)
         layer("4032a", 2, b)
@@ -1518,9 +1548,10 @@ def wheel(x, z, y, direction, rim, section="", size=0, offset=0, hub_part=None, 
 def wheel_parts(base, direction, rim, size=0, hub_part=None, plain_axle=False):
     if plain_axle and size != 56:
         raise ValueError("The plain 5L axle needs two half bushes on the 56 mm wheel")
+    hub_part = RIM_COMPAT.get(hub_part, hub_part)
     if hub_part is not None and hub_part not in RIMS_BY_SIZE.get(size, ()):
         raise ValueError(
-            "Choose rim 42716, 54087 or 56145 for 48 mm tires, 56908 or 41896 for 56 mm tires"
+            "Choose rim 56145 for 48 mm tires or 56908 for 56 mm tires"
         )
     # 75878 wheel standard. Axle pin engages the bearing from its outer face.
     u = np.array(DIRS[direction])
@@ -1540,21 +1571,21 @@ def wheel_parts(base, direction, rim, size=0, hub_part=None, plain_axle=False):
             Instance(shaft, color, o + 19 * u, flip, base.section),
             Instance(hub_part, match(hub_part, rim), hub, axis, base.section),
             Instance("41897", 0, hub, axis, base.section),
-            Instance("32123b", 0, o - 25 * u, axis, base.section),
-            Instance("32123b", 0 if plain_axle else 71, o + 62 * u, axis, base.section),
+            Instance("32123", 0, o - 25 * u, axis, base.section),
+            Instance("32123", 0 if plain_axle else 71, o + 62 * u, axis, base.section),
         ]
     if size == 48:
         # 4L axle, integral stop outside the spoked hub. The half bush
         # retains it inboard of the bearing. The tyre clears the bearing
         # by 1.75 LDU at the widest point of the sidewall.
-        hub_part = hub_part or "42716"
+        hub_part = hub_part or "56145"
         hub = o + 27 * u
         axis = flip @ np.array([[0, 0, -1], [1, 0, 0], [0, -1, 0]], float)
         return [
             Instance("87083", 72, o + 9 * u, flip, base.section),
             Instance(hub_part, match(hub_part, rim), hub, axis, base.section),
             Instance("15413", 0, hub, axis, base.section),
-            Instance("32123b", 0, o - 25 * u, axis, base.section),
+            Instance("32123", 0, o - 25 * u, axis, base.section),
         ]
     rot = flip @ rotation("R")
     return [

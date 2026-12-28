@@ -287,7 +287,7 @@ def blocks(d, focus=None, *, studies=None):
             "3937",
             "3938",
             "60592",
-            "60593",
+            "38320",
             "60601",
             "60602",
             "60607",
@@ -301,10 +301,11 @@ def blocks(d, focus=None, *, studies=None):
             )[:14]
         )
         sites = [site for site in a["studs_index_xyz_normal"] if site[0] in order][:6]
+        adaptation = "Brickwith adaptation. Some original details may be omitted. " if a.get("stocked_excerpt") else ""
         result += [
             api.say(
                 f"{r['id']} for {ids} · {r['title']} / {r['section']} by {r['author']}. {r['study_note']} "
-                f"Size {r['dimensions_ldu']} LDU. 20 per stud, 8 per plate. Down is +y. "
+                f"{adaptation}Size {r['dimensions_ldu']} LDU. 20 per stud, 8 per plate. Down is +y. "
                 f"Measured part rows with original indices and sample stud normals {sites}. Only use supported Lua commands.\n"
                 + "\n".join(f"{j} {parts[j]}" for j in order)
             ),

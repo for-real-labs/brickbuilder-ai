@@ -9,7 +9,7 @@ from pathlib import Path
 from . import body_study, features, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
 from .designer import extract
-from .parts import NAMED, RECT, ROAD_RIMS, colors, profile
+from .parts import NAMED, RECT, ROAD_RIMS, layout_colors, profile
 from .paths import write_json
 from .provider import USD, BudgetError, ProviderError, complete, image_block, say, spend
 from .render import render, views
@@ -424,7 +424,7 @@ def shape_options(parts):
     )
     lines = []
     for color, _ in by_color.most_common(3):
-        options = [k for k in kinds if color in colors(NAMED[k])]
+        options = [k for k in kinds if color in layout_colors(NAMED[k])]
         if options:
             lines.append(f"Color {color} can use " + ", ".join(options))
     return "\n".join(lines)

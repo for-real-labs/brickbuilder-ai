@@ -21,10 +21,12 @@ from pip_premium_chatgpt.engine import (
     notes,
     physical,
     portfolio,
+    references,
     sandbox,
     search_catalog,
     techniques,
 )
+from pip_premium_chatgpt.engine import catalog as stock
 from pip_premium_chatgpt.engine.paths import LIB, REF, write_json
 from scripts.build_pip_portfolio import slug
 from scripts.register_workshop_study import fingerprint, register
@@ -52,7 +54,10 @@ def test_standard_registries_are_complete_and_independently_retrievable():
         "recipe-" + slug(k.removesuffix(" recipe")) for k in CATALOG
     }
     for v in (*EXAMPLES, BRACED_SIAN):
-        assert catalog["car-" + v.set_id]["count"] == v.pieces
+        donor = catalog["car-" + v.set_id]
+        assert donor["source_count"] == v.pieces
+        if donor["count"] != v.pieces:
+            assert "Brickwith adaptation" in donor["how"]
     for starter in vehicle_models.MODELS:
         assert catalog["ship-" + starter.id]["count"] == starter.piece_count
     for entry in examples.entries():
@@ -76,6 +81,38 @@ def test_standard_registries_are_complete_and_independently_retrievable():
         else:
             assert portfolio.document(row) in hit
     assert not misses
+
+
+def test_all_searchable_studies_use_the_canonical_brickwith_inventory():
+    available = stock.db("available")
+    for row in search_catalog.registered_records():
+        assert set(row.parts) <= available.keys(), row.id
+
+    def check(key, lines):
+        counts = Counter()
+        for line in lines:
+            color, _, _, filename = ldraw.read1(line)
+            number = filename.removesuffix(".dat")
+            assert str(color) in available.get(number, {}), (key, number, color)
+            counts[number] += 1
+        return counts
+
+    for row in references.index():
+        data = references.inspect_assembly(row["id"])
+        counts = check(row["id"], data["placements"])
+        assert sum(counts.values()) == data["parts"] == row["parts"] > 0
+        if "inventory" in row:
+            assert counts == row["inventory"] == data["inventory"]
+        assert all(0 <= s[0] < row["parts"] for s in data["studs_index_xyz_normal"])
+
+    for path in (REF / "portfolio").glob("*.zip"):
+        with ZipFile(path) as book:
+            for key, row in json.loads(book.read("index.json")).items():
+                assert set(row.get("parts_list", ())) <= available.keys()
+                if "count" in row:
+                    data = json.loads(book.read(key + ".json"))
+                    counts = check(key, data["placements"])
+                    assert counts.keys() == set(row["parts"]), key
 
 
 def test_archive_images_and_subassemblies_refer_to_real_placements():
@@ -266,6 +303,38 @@ def test_each_reviewed_build_replays_and_sections_are_exact(path):
     report, _, order, _ = physical.analyze(parts)
     assert report["valid"] and report["exportable"] and not report["weak_links"]
     assert report["assembly"]["replay_verified"] and len(order) == len(parts)
+
+
+@HAS_LIBRARY
+def test_small_bird_crown_is_level_and_keeps_the_requested_green():
+    plan = build.Plan(sandbox.interpret("roundedHead(0,0,0,288,4,28,15,484,false)"))
+    parts, sources = plan.compile()
+    assert len(parts) == len(sources)
+    cap = [p for p in parts if p.part == "7126"]
+    assert len(cap) == 6 and {(p.color, p.xyz[1]) for p in cap} == {(288, -112)}
+    assert sum(p.part == "98138pz0" and p.color == 0 for p in parts) == 2
+
+
+@HAS_LIBRARY
+def test_teal_peacock_supports_stay_connected_when_a_finish_is_missing():
+    from pip_premium_chatgpt.engine import repair
+
+    draft = repair.construct("""
+        local neck = keelFrame(0,0,10,1,321,272,3,321)
+        section("feet")
+        talons(-2,1,0,14,14)
+        talons(1,1,0,14,14)
+        section("body")
+        mantle(-1,4,15,"L",321,3,272)
+        mantle(0,4,15,"R",321,3,272)
+        bib(0,8,15,1)
+        crown(0,7,neck,1,15,14,3,1,272)
+        plumes(0,0,10,5,3,22,27,5,27,321)
+    """, repair=False)
+    assert draft.ready() and draft.report["assembly"]["replay_verified"]
+    assert not draft.report["weak_links"]
+    assert all(str(p.color) in stock.db("available")[p.part] for p in draft.parts)
+    assert sum(p.part == "87747" and p.section == "feet" for p in draft.parts) == 4
 
 
 def test_study_refuses_wrong_build_or_unsafe_id(tmp_path):

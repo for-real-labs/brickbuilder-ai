@@ -44,14 +44,15 @@ def verify(folder, *, checked=None):
     with (folder / "parts.csv").open() as stream:
         inventory = list(csv.DictReader(stream))
     counts = Counter((p.part, p.color) for p in parts)
+    if any(str(c) not in db("available").get(part, {}) for part, c in counts):
+        raise ValueError("Inventory outside the Brickwith palette")
     if len(inventory) != len(counts):
         raise ValueError("Inventory length mismatch")
     for row in inventory:
         key = (row["Part"], int(row["LDraw color"]))
         if (
             counts.pop(key, None) != int(row["Qty"])
-            or not row["Example set"]
-            or row["Example set"] != db("evidence")[key[0]][str(key[1])]
+            or row["Example set"] != db("evidence").get(key[0], {}).get(str(key[1]), "")
         ):
             raise ValueError("Inventory mismatch")
     page = (folder / "instructions.html").read_text()

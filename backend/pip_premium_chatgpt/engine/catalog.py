@@ -10,7 +10,19 @@ from .paths import DATA
 
 @lru_cache(maxsize=4)
 def db(key):
-    if key not in ("sets", "pictures", "available", "evidence"):
+    if key == "available":
+        from src.utils.parts_catalog import PartsCatalog
+        from src.utils.supplier_catalog import catalog_path
+
+        # Match Pip Standard's canonical LDraw inventory. Studio aliases and
+        # inherited/edge colors are not valid kit placements.
+        catalog = PartsCatalog.load(catalog_path(), id_column="part_id")
+        stock = {}
+        for part, color in catalog.parts:
+            if color not in (16, 24):
+                stock.setdefault(part, {})[str(color)] = 1
+        return stock
+    if key not in ("sets", "pictures", "evidence"):
         raise ValueError("Unknown catalog")
     with gzip.open(DATA / (key + ".json.gz"), "rt", encoding="utf-8") as source:
         return json.load(source)

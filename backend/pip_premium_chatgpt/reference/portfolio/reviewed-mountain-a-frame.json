@@ -6,7 +6,7 @@
   "lesson": "Set the two roof planes and ridge before fitting the glass. Keep the porch low so the triangle stays legible.",
   "author": "BrickBuilder",
   "license": "MIT",
-  "placement_sha256": "148c4a6eca90c4ef49dd054cc7f6fbecd1577318f1c65928add8b5d640a5999a",
+  "placement_sha256": "fea66f8e002c586192b9dfee2287e497ffe2c5f89ec830bc600b3d17e9c62f65",
   "sections": [
     {
       "id": "roof",
@@ -53,5 +53,5 @@
       ]
     }
   ],
-  "ordered_sha256": "244d9fb9c4fa6bfa8189502a9f5d55df2bb4ca3f992d62cd4a0b5d6152c21f27"
+  "ordered_sha256": "ce84e854780a8e187b3846ab402444d1edbf17682d605cf0ccf223b85a99ecbf"
 }

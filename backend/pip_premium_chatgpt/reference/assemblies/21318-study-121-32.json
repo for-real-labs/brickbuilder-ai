@@ -8,24 +8,26 @@
   "license": "https://creativecommons.org/licenses/by/2.0/",
   "techniques": "window glazing framed pane mullion sash facade",
   "study_note": "Keep the pane behind its narrow frame. Keep jambs distinct and bridge over the opening.",
-  "parts": 4,
+  "parts": 5,
   "dimensions_ldu": [
     40.0,
     84.0,
     20.0
   ],
-  "studs": 4,
+  "studs": 6,
   "inventory": {
-    "60593": 1,
-    "60602": 1,
-    "3024": 2
+    "3024": 2,
+    "60592": 1,
+    "3004": 1,
+    "60601": 1
   },
   "fragment": "",
   "preview": "assemblies/21318-study-121-32.png",
   "details": "assemblies/21318-study-121-32.json",
   "placements": [
-    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 60593.dat",
-    "1 47 0 0 0 1 0 0 0 1 0 0 0 1 60602.dat",
+    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 60592.dat",
+    "1 70 0 48 0 1 0 0 0 1 0 0 0 1 3004.dat",
+    "1 47 0 0 0 1 0 0 0 1 0 0 0 1 60601.dat",
     "1 84 -10 -8 0 -1 0 0 0 1 0 0 0 -1 3024.dat",
     "1 84 10 -8 0 -1 0 0 0 1 0 0 0 -1 3024.dat"
   ],
@@ -49,7 +51,25 @@
       0.0
     ],
     [
-      2,
+      1,
+      10.0,
+      48.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1,
+      -10.0,
+      48.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ],
+    [
+      3,
       -10.0,
       -8.0,
       0.0,
@@ -58,7 +78,7 @@
       0.0
     ],
     [
-      3,
+      4,
       10.0,
       -8.0,
       0.0,
@@ -66,5 +86,6 @@
       -1.0,
       0.0
     ]
-  ]
+  ],
+  "stocked_excerpt": true
 }

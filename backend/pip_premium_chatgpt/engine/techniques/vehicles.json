@@ -26,14 +26,14 @@
   },
   {
     "id": "compact-wheel",
-    "parts": ["56145", "42716", "54087"],
+    "parts": ["56145"],
     "mounts": [
       "coupe",
       "passenger"
     ],
     "feature": "wheel rim tire spoke",
     "shape": "thick smaller rubber sidewall thin twin spoke",
-    "how": "For 48 mm wheels use 56145 for split spokes, 42716 for five spokes or 54087 for six. For dark rims use black 0. Charcoal 72 is unavailable. Light grey 71 fits 56145.",
+    "how": "For 48 mm wheels use 56145 with six pairs of thin spokes. Use black 0, charcoal 72, grey 71 or silver 179.",
     "benefit": "These rims leave room for a deeper tire sidewall.",
     "requires": {
       "diameter": [
@@ -43,14 +43,14 @@
   },
   {
     "id": "large-wheel",
-    "parts": ["56908", "41896"],
+    "parts": ["56908"],
     "mounts": [
       "coupe",
       "passenger"
     ],
     "feature": "wheel rim tire spoke",
     "shape": "thin low profile large narrow multi spoke slender",
-    "how": "Use 56 mm tires on matching bearings with hub 56908 or 41896. For dark rims use black 0. Charcoal 72 is unavailable. Light grey 71 fits either rim.",
+    "how": "Use 56 mm tires on matching bearings with six-spoke hub 56908. Use black 0, charcoal 72, grey 71 or silver 179.",
     "benefit": "A larger rim exposes more spoke area and reduces visible rubber.",
     "requires": {
       "diameter": [
