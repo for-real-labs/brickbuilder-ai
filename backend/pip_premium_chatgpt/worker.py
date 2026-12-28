@@ -11,9 +11,11 @@ def preflight():
     from .engine.catalog import db
     from .engine.ldraw import geometry, lookup
     from .engine.parts import APPROVED
+    from .engine.portfolio import catalog
     from .engine.references import index
 
-    if not (db("available") and index() and len(geometry("3001").faces)):
+    standard = any(row["book"] == "standard.zip" for row in catalog().values())
+    if not (db("available") and index() and standard and len(geometry("3001").faces)):
         raise RuntimeError("Missing construction data")
     for part in APPROVED:
         lookup(part + ".dat")

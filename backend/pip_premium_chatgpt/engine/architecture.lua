@@ -3,6 +3,7 @@
 function gable(x,z,y,w,d,pitch,roof,trim,wall,options)
   technique("hinged-gable")
   local o=options or {}
+  if o.glass then technique("glazed-gable") end
   assert(w%2==0 and w>=12 and w<=52 and d>=6 and d<=48,"gable needs even width 12..52 and depth 6..48")
   local a=29
   for _,q in ipairs({18,22,25,27,29,30,32,35,38,40,42,45,48,50,52,55,58,60,62,65,68,70}) do
@@ -247,6 +248,7 @@ function woodland(x,z,y,height,kind,palette,seed,wood,style)
   seed=seed or 0
   palette=palette or (pine and {288,288,2,288} or {484,25,191,320,25})
   if style=="layered" or style=="slender" then
+    technique(style=="slender" and "slender-canopy" or "layered-canopy")
     return layered(x,z,y,height,pine,palette,seed,wood,style=="slender")
   end
   local top=y+height

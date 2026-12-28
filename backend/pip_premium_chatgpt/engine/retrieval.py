@@ -121,6 +121,8 @@ class Search:
                 (r["detail"] for r in tasks.values() if "silhouette" in r["section"].lower()), ""
             )
             tasks[0] = {"section": "Car body", "detail": self.subject + " " + shape}
+        elif phase == "draft" and self.subject and self.scope:
+            tasks[0] = {"section": self.subject, "detail": self.scope}
         changed = {}
         for i, feature in tasks.items():
             text = search_queries.describe(feature, issues.get(i))

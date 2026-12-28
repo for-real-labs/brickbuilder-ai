@@ -621,9 +621,15 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
             report = json.loads((design.path / f"critique-{index}.json").read_text())
             if report.get("checks"):
                 focus = {row["id"] for row in report["checks"] if row["status"] != "match"}
+    methods = techniques.suggestions(design, study, review, label)
     if design.feature_plan:
-        ask.extend(features.blocks(design, set(review["focus"]) if review else focus))
-    ask.extend(techniques.suggestions(design, study, review, label))
+        # Look up the focused studies again after including the actual critique.
+        file = design.path / "techniques" / (label + ".json")
+        studies = json.loads(file.read_text()).get("studies") if file.is_file() else None
+        ask.extend(
+            features.blocks(design, set(review["focus"]) if review else focus, studies=studies)
+        )
+    ask.extend(methods)
     if d and design.o.workshop and design.o.strategy == "G":
         choices = materials.shortlist(d.parts, design.o.prompt, design.surfaces)
         if choices:

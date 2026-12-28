@@ -26,7 +26,7 @@ def terms(s):
 
 
 def part_numbers(text):
-    return set(re.findall(r"(?i)\b\d{4,7}(?:p[a-z0-9]+)?\b", text.lower()))
+    return set(re.findall(r"(?i)\b\d{4,7}(?:[a-z][a-z0-9]*)?\b", text.lower()))
 
 
 def compatible(item, mounts, config):
@@ -152,7 +152,7 @@ def methods(hits, catalog, mounts, config, history, limit=3):
     rows = []
     for doc, hit in hits.items():
         kind, _, key = doc.partition(":")
-        if kind != "technique":
+        if kind != "technique" or key not in catalog:
             continue
         item = catalog[key]
         if not compatible(item, mounts, config):
@@ -160,6 +160,13 @@ def methods(hits, catalog, mounts, config, history, limit=3):
         support = set(hit["matches"])
         shape = support & terms(item["shape"])
         anchored = support & terms(item["feature"])
+        if (
+            item.get("advisory")
+            and not anchored
+            and not hit.get("parts")
+            and hit.get("similarity", 0) < 0.55
+        ):
+            continue
         if not hit.get("parts") and hit.get("similarity", 0) < 0.43:
             if not (anchored or (shape and len(support) >= 2)):
                 continue

@@ -63,6 +63,7 @@ end
 -- An asymmetric branch balanced on a hollow-free fork. The two-stud-wide
 -- saddle remains uninterrupted through the middle for wrapping toes.
 function bough(x,z,y,h,hand,wood,leaf,bloom,accent)
+  technique("flowering-bough")
   assert(hand=="L" or hand=="R","bough requires tall end L or R")
   assert(h>=16 and h<=36,"bough height 16..36 plates")
   local t=y+h

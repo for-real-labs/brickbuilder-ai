@@ -142,6 +142,19 @@ class Index:
 
 
 @lru_cache(maxsize=1)
+def choices():
+    """Advisory cards participate in selection but cannot attest execution."""
+    from .portfolio import methods
+
+    result = library().copy()
+    for key, item in methods():
+        if key in result:
+            raise ValueError(f"Duplicate method {key}")
+        result[key] = item
+    return result
+
+
+@lru_cache(maxsize=1)
 def index():
     return Index(library())
 
@@ -149,7 +162,7 @@ def index():
 def suggestions(d, study=None, review=None, phase="draft"):
     if not d.lookup or not d.target or not d.o.workshop or d.o.strategy != "G":
         return []
-    from . import hybrid, retrieval
+    from . import hybrid, portfolio, retrieval
 
     root = d.path
     decision = (study or root / "body-study") / "decision.json"
@@ -176,8 +189,13 @@ def suggestions(d, study=None, review=None, phase="draft"):
         mounts.add("architecture")
     if "woodland(" in d.sys:
         mounts.add("woodland")
+    if domain:
+        mounts.add("study-" + domain)
+    if "woodland" in mounts:
+        mounts.add("study-woodland")
     if not mounts:
         return []
+    catalog = choices()
     file = root / "techniques" / (phase + ".json")
     if phase == "draft" and not review and file.is_file():
         # A reconstructed chat history must not pay for the draft shortlist twice.
@@ -187,8 +205,10 @@ def suggestions(d, study=None, review=None, phase="draft"):
                 {
                     key: ids
                     for key, ids in cached["shown"].items()
-                    if key in library() and hybrid.compatible(library()[key], mounts, config)
-                }
+                    if key in catalog and hybrid.compatible(catalog[key], mounts, config)
+                },
+                d,
+                (d.feature_plan or {}).get("studies", {}),
             )
     retrieval.begin(d, domain, resume=True)
     search = getattr(d, "retrieval", None)
@@ -196,21 +216,26 @@ def suggestions(d, study=None, review=None, phase="draft"):
         search.prepare(phase, review)
     issues = {r["id"]: r for r in (review or {}).get("checks", [])}
     focus = set((review or {}).get("focus", []))
+    studies = (d.feature_plan or {}).get("studies", {})
+    if search and phase != "draft" and focus:
+        targets = [f for f in d.target if f["id"] in focus]
+        studies = portfolio.select(domain, targets, search, issues)
+        studies.pop("model", None)
     options = []
     for f in d.target:
         if f.get("source") in ("inference", "set") or (focus and f["id"] not in focus):
             continue
         if search:
             ranked = hybrid.methods(
-                search.hits.get(f["id"], {}), library(), mounts, config, search.history
+                search.hits.get(f["id"], {}), catalog, mounts, config, search.history
             )
         else:
             ranked = index().rank(f, mounts, config, issues.get(f["id"]))
         if ranked:
             options.append({"target": f["id"], "section": f["section"], "ranked": ranked})
-    if not options:
+    if not options and not studies:
         return []
-    decisions = search.pick(phase, options, library()) if search else {}
+    decisions = search.pick(phase, options, catalog) if search and options else {}
     # Only an explicit pick reaches the builder when the selector returned a
     # decision. Preserve round-robin coverage on a budget or provider fallback.
     shown = {}
@@ -235,21 +260,25 @@ def suggestions(d, study=None, review=None, phase="draft"):
             "options": options,
             "shown": shown,
             "decisions": decisions,
+            "studies": studies,
         },
     )
-    return _prompt(shown)
+    return _prompt(shown, d, studies)
 
 
-def _prompt(shown):
+def _prompt(shown, design, studies):
     if not shown:
         return []
     lines = [
-        "Construction choices matched to the current geometry and feature IDs. Use only methods that help this subject. Alternatives for one surface are exclusive. Keep the measured mounts. For each choice add a brief Lua comment inside its section: -- @technique METHOD-ID | visible reason for choosing it here. Describe only a concrete design decision. Recheck your reasons when editing."
+        "Construction choices matched to the current geometry and feature IDs. Use only methods that help this subject. Alternatives for one surface are exclusive. Keep the measured mounts. For each native choice you use add a brief Lua comment inside its section: -- @technique METHOD-ID | visible reason for choosing it here. Describe only a concrete design decision. Recheck your reasons when editing."
     ]
     for key, ids in shown.items():
-        row = library()[key]
-        lines.append(f"{key} for {ids}: {row['how']} {row['benefit']}")
-    return [say("\n".join(lines))]
+        row = choices()[key]
+        kind = "Reference only, adapt using supported Lua" if row.get("advisory") else "Native"
+        lines.append(f"{kind} {key} for {ids}: {row['how']} {row['benefit']}")
+    from .portfolio import method_examples
+
+    return [say("\n".join(lines)), *method_examples(design, shown, studies)]
 
 
 CHOICE = re.compile(

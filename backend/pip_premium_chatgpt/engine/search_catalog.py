@@ -73,10 +73,10 @@ def records(methods, cars, references):
 
 
 def registered_records():
-    from . import car_library, coupe_examples, references, techniques
+    from . import car_library, coupe_examples, portfolio, references, techniques
 
     return list(
         records(
-            techniques.library(), car_library.registered(coupe_examples.LIBRARY), references.index()
+            techniques.choices(), car_library.registered(coupe_examples.LIBRARY), references.index()
         )
-    )
+    ) + list(portfolio.documents())

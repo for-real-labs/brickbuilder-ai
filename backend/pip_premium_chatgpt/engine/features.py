@@ -2,21 +2,24 @@
 
 import json
 
-from . import provider as api
+from . import portfolio, provider as api
 from .catalog import tokens
 from .paths import REF, write_json
 from .references import index, inspect_assembly, keywords
 
 DOMAINS = {
     "architecture": "lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
-    "car": "car sedan convertible sports coupe vehicle suv tesla mustang bmw porsche roadster crossover hatchback fastback",
-    "flight": "plane helicopter airplane aircraft jet rotor airliner",
-    "bird": "bird owl parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather",
+    "car": "car sedan convertible sports coupe vehicle suv tesla mustang bmw porsche roadster crossover hatchback fastback lamborghini ferrari sian mclaren corvette volkswagen campervan truck",
+    "flight": "plane helicopter airplane aircraft jet rotor airliner seaplane floatplane airfoil biplane",
+    "bird": "bird owl parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
     "insect": "butterfly insect bug moth beetle ladybug dragonfly",
     "rail": "train locomotive railway",
-    "fauna": "animal elephant mammal trunk tusk",
-    "marine": "boat ship sailboat yacht submarine ferry oceanliner",
-    "household": "typewriter oven espresso coffeemaker kettle candle toaster console appliance",
+    "fauna": "animal elephant mammal trunk tusk dragon bat wyvern",
+    "marine": "boat ship sailboat yacht submarine ferry oceanliner waterline cutter arizona battleship icebreaker tugboat tug vessel destroyer",
+    "bridge": "bridge suspension viaduct pylon",
+    "figure": "sculpture figure diorama figurine statue character",
+    "woodland": "tree woodland canopy foliage maple fir spruce evergreen pine shrub garden forest",
+    "household": "typewriter oven espresso coffeemaker kettle candle toaster console appliance furniture table chair sofa couch armchair desk lamp bed",
 }
 # Constrain ambiguous terms (wing, frame, door) while allowing cross-subject
 # matches for explicitly requested mechanisms and scenery.
@@ -57,11 +60,13 @@ RECIPES = {
 
 def subject(text):
     words = tokens(text)
-    return (
-        max(DOMAINS, key=lambda d: len(tokens(DOMAINS[d]) & words))
-        if any(words & tokens(s) for s in DOMAINS.values())
-        else ""
-    )
+    if "beetle" in words and words & {"volkswagen", "vw", "car"}:
+        return "car"
+    # Foliage is often secondary scenery, even when many species are named.
+    main = [d for d in DOMAINS if d != "woodland" and words & tokens(DOMAINS[d])]
+    if main:
+        return max(main, key=lambda d: len(tokens(DOMAINS[d]) & words))
+    return "woodland" if words & tokens(DOMAINS["woodland"]) else ""
 
 
 def feature_terms(feature):
@@ -203,6 +208,13 @@ def refresh(d, description):
     text = description + " " + d.o.prompt
     retrieval.begin(d, subject(text))
     plan = choose_features(text, d.target, search=getattr(d, "retrieval", None))
+    studies = portfolio.select(plan["domain"], d.target, getattr(d, "retrieval", None))
+    if plan["domain"] == "bird":
+        from .designer import standing_bird
+
+        plan["standing"] = standing_bird(text)
+    if studies:
+        plan["studies"] = studies
     write_json(path, plan)
     restore(d, plan)
     file = d.path / "request.json"
@@ -222,14 +234,20 @@ def restore(d, plan):
     architecture = plan["domain"] == "architecture"
     if architecture and "function gable" not in d.sys and "gable(x,z,y,w,d," not in d.sys:
         d.sys += "\n" + template("architecture")
-    trees = any("woodland" in f["techniques"] for f in plan["features"])
+    if plan["domain"] == "bird":
+        if "walkingFeet(" not in d.sys and "grip(" not in d.sys:
+            bird = "plumage" if plan.get("standing") else "nature"
+            d.sys += "\n" + template(bird)
+    trees = plan["domain"] == "woodland" or any(
+        "woodland" in f["techniques"] for f in plan["features"]
+    )
     if (architecture or trees) and "understory(x,z,y," not in d.sys:
         d.sys += "\n" + template("woodland")
     # The catalog titles used for web photo discovery need not be design hints.
     d.sets = [r for r in d.sets if any(r["number"].split("-")[0] == a["set"] for a in d.refs)]
 
 
-def blocks(d, focus=None):
+def blocks(d, focus=None, *, studies=None):
     plan = d.feature_plan
     if not plan:
         return []
@@ -246,8 +264,9 @@ def blocks(d, focus=None):
         options = row["techniques"] + row["references"]
         if options:
             lines.append(f"#{row['id']} {row['section']} → " + ", ".join(options))
+    extra = portfolio.blocks(d, focus, studies)
     if not lines:
-        return []
+        return extra
     result = [
         api.say(
             "Construction options for each ID. Match the subject and its scale first. Study only the relevant connections. Never reproduce a donor model. An empty match is fine.\n"
@@ -291,4 +310,4 @@ def blocks(d, focus=None):
             ),
             api.image_block(REF / r["preview"], 360),
         ]
-    return result
+    return result + extra
