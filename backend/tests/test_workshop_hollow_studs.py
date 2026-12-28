@@ -51,3 +51,17 @@ def test_inserts_require_depth_clocking_and_exclusive_seats():
         [pad, replace(base, xyz=np.array([0, -8, 10]))],
     ]:
         assert not physical.analyze([base, plate, *extra], planning=False)[0]["valid"]
+
+
+@pytest.mark.parametrize("facing", "BFLR")
+def test_turned_palette_replays_but_cannot_share_space_with_brush(facing):
+    base, plate = pond(facing)
+    pad = hollow_studs.place(plate, "93551", 10)
+    turned = replace(pad, matrix=parts.rotation("L") @ pad.matrix)
+    model = [turned, plate, base]
+    report, _, order, _ = physical.analyze(model)
+    assert report["exportable"], report["errors"]
+    ops = remap(order.operations, {old: new for new, old in enumerate(order)})
+    assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
+    brush = hollow_studs.place(plate, "93552", 19)
+    assert not physical.analyze([*model, brush], planning=False)[0]["valid"]
