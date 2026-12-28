@@ -78,8 +78,9 @@ def tilted_hip(degrees=11):
     return [base, bracket, socket, replace(ball, matrix=frame, xyz=center + 12 * frame[:, 0])]
 
 
-def test_tilted_axle_seats_and_replays_in_reverse_input_order():
-    model = tilted_hip()[::-1]
+@pytest.mark.parametrize("degrees", [11, 15])
+def test_tilted_axle_seats_and_replays_in_reverse_input_order(degrees):
+    model = tilted_hip(degrees)[::-1]
     report, _, order, _ = physical.analyze(model)
     assert report["exportable"], report["errors"]
     assert report["mechanical_connections"] == {"stud_socket": 1, "ball": 1}
@@ -87,10 +88,11 @@ def test_tilted_axle_seats_and_replays_in_reverse_input_order():
     assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
 
 
-def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket():
-    base, bracket, socket, ball = tilted_hip()
+@pytest.mark.parametrize("degrees", [11, 15])
+def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket(degrees):
+    base, bracket, socket, ball = tilted_hip(degrees)
     for invalid in (
-        [base, bracket, socket, tilted_hip(12)[-1]],
+        [base, bracket, socket, tilted_hip(degrees + 1)[-1]],
         [base, bracket, socket, replace(ball, xyz=ball.xyz + [0, 0.1, 0])],
         [base, bracket, socket, ball, hip()[-1]],
         [base, socket, ball],
@@ -99,10 +101,11 @@ def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket():
         assert not physical.analyze(invalid, planning=False)[0]["valid"]
 
 
-def test_tilted_shaft_and_collar_clear_socket():
+@pytest.mark.parametrize("entry", [mechanical.TILTED_AXLE_BALL, mechanical.SEATED_AXLE_BALL])
+def test_tilted_shaft_and_collar_clear_socket(entry):
     # Rotating the faceted sphere against a matching shell creates false
     # intersections. Use its seated orientation and rotate only the rigid stem.
-    entry = mechanical.TILTED_AXLE_BALL
+    assert mechanical.signature("2736", entry) == entry["signature"]
     faces = ldraw.geometry("2736").faces
     radius = np.linalg.norm(faces + [12, 0, 0], axis=2)
     sphere = np.all(abs(radius - 8) < 0.005, axis=1)

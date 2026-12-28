@@ -156,7 +156,7 @@ AXLE_BALL = {
 }
 
 
-# Step 120. The axle follows the torso 11 degrees about socket X.
+# Step 120. The axle follows the torso about socket X.
 # The sphere keeps its center, so offset = [0, 4, -20] + 12 * rotation[:, 0].
 # Release through the socket opening, independent of the axle direction.
 TILTED_AXLE_BALL = {
@@ -171,10 +171,30 @@ TILTED_AXLE_BALL = {
 }
 
 
+SEATED_AXLE_BALL = {
+    **AXLE_BALL,
+    "signature": "9bdb0c582e870815f356cc7b881d3fbd262a03a99d7bd7da3e0be7e465980c32",
+    "rotation": [
+        0, -1, 0,
+        -0.258819045103, 0, 0.965925826289,
+        -0.965925826289, 0, -0.258819045103,
+    ],
+    "offset": [0, 0.89417145877, -31.591109915469],
+}
+
+
+def _axle_mount(matrix):
+    """Match only the measured 11° and 15° tilts in an axial socket frame."""
+    for entry in (TILTED_AXLE_BALL, SEATED_AXLE_BALL):
+        socket = matrix @ np.reshape(entry["rotation"], (3, 3)).T
+        if np.max(abs(socket - socket.round())) < 1e-7:
+            return entry
+    return AXLE_BALL
+
+
 def tilted_axle(matrix):
     """Only a candidate frame. Connections still requires the mounted socket."""
-    socket = matrix @ np.reshape(TILTED_AXLE_BALL["rotation"], (3, 3)).T
-    return bool(np.max(abs(socket - socket.round())) < 1e-7)
+    return _axle_mount(matrix) is not AXLE_BALL
 
 
 def bracket_mounts(model, moving, buckets):
@@ -183,7 +203,7 @@ def bracket_mounts(model, moving, buckets):
     for i in moving:
         p = model[i]
         if p.part == "2736":
-            mounts[i] = TILTED_AXLE_BALL if tilted_axle(p.matrix) else AXLE_BALL
+            mounts[i] = _axle_mount(p.matrix)
         elif p.part == "14704":
             frame = p.matrix @ np.reshape(BRACKET_SOCKET["rotation"], (3, 3)).T
             origin = p.xyz - frame @ BRACKET_SOCKET["offset"]
