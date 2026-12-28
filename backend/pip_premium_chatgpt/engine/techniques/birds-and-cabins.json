@@ -1,0 +1,167 @@
+[
+  {
+    "id": "opposed-perch",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "talon foot claw toe perch",
+    "shape": "grip curved wrap branch opposed",
+    "how": "Wrap grip around a horizontal bough two studs deep and exactly three plates high. Check clearance below the toes.",
+    "benefit": "Opposing toes seat the foot around the branch.",
+    "example": "reviewed-toco-toucan-feet"
+  },
+  {
+    "id": "folded-wing",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "wing feather shoulder",
+    "shape": "compact folded gap shadow",
+    "how": "Set folded on the side strip. Mirror the angle and leave a narrow reveal at the body.",
+    "benefit": "A separate wing edge follows the body without merging with it.",
+    "example": "reviewed-toco-toucan-wing"
+  },
+  {
+    "id": "faired-breast",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "breast chest belly throat",
+    "shape": "round blend fair underside",
+    "how": "Use breast at the middle of the chest with width four or six. Align its curved ends with the throat.",
+    "benefit": "Rounded corners smooth the transition down to the belly.",
+    "example": "reviewed-perched-toucan-torso"
+  },
+  {
+    "id": "balanced-fan",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "tail feather tip midline",
+    "shape": "centered symmetric downward tapered",
+    "how": "Fit tailFan under the rump at the center seam. Check the drop and taper from behind.",
+    "benefit": "The matched wedge tips keep the hanging tail centered.",
+    "example": "reviewed-toco-toucan-tail"
+  },
+  {
+    "id": "flowering-bough",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "bough branch flower foliage blossom leaves",
+    "shape": "buds varied levels sprig botanical",
+    "how": "Use bough for a supported flowering perch. Keep blooms clear of the claws and preserve gaps between sprigs.",
+    "benefit": "The leaves and buds vary in height while the branch carries the bird.",
+    "example": "reviewed-toco-toucan-flowers"
+  },
+  {
+    "id": "display-plumes",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "tail fan feather eyespot flower peacock",
+    "shape": "spread radial hinged ornamental",
+    "how": "Fit plumes at the keelFrame origin. Check all eight feather tips and the spacing of the flower eyespots.",
+    "benefit": "Paired angled mounts carry an open fan with deliberate gaps.",
+    "example": "reviewed-display-peacock-fan"
+  },
+  {
+    "id": "crested-head",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "head crest beak neck crown",
+    "shape": "tuft narrow swept upright",
+    "how": "Seat crestedHead on the display keel neck and check the nape and crest from behind.",
+    "benefit": "The compact crest follows the neck line without widening the cheeks.",
+    "example": "reviewed-display-peacock-crest"
+  },
+  {
+    "id": "display-talons",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "toe feet talon leg pad",
+    "shape": "splayed balance fan opposed",
+    "how": "Use two talons under keelFrame, three studs apart, with the feet on one ground plane.",
+    "benefit": "The round pads and hind toes support a standing display bird.",
+    "example": "reviewed-display-peacock-feet"
+  },
+  {
+    "id": "arched-keel",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "body belly keel torso shoulder",
+    "shape": "slim narrow arched underside",
+    "how": "Seat archedKeel on walkingFeet at hip height. Preserve the forward shoulder ports.",
+    "benefit": "The belly rises into a narrow neck without a rectangular block.",
+    "example": "reviewed-ring-necked-pheasant-body"
+  },
+  {
+    "id": "oval-breast",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "chest breast throat belly",
+    "shape": "oval rounded corners smooth",
+    "how": "Use ovalBreast at z+10 and hip height plus seven plates on archedKeel.",
+    "benefit": "Four curved corners soften the chest under the throat.",
+    "example": "reviewed-ring-necked-pheasant-body"
+  },
+  {
+    "id": "trailing-tail",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "tail shaft feather",
+    "shape": "long barred shallow trailing tapered",
+    "how": "Use trailingTail at hip height plus nine plates. Choose length 10, 14 or 18 and leave room below the tip.",
+    "benefit": "Paired detents carry the long feather shaft without a stepped stripe.",
+    "example": "reviewed-ring-necked-pheasant-tail"
+  },
+  {
+    "id": "glazed-gable",
+    "mounts": [
+      "architecture"
+    ],
+    "feature": "glazed gable window triangular glazing facade",
+    "shape": "glass front pitched mullion steep",
+    "how": "Set glass=true in the gable options. Use the paired hinge rails and let the glazing step down under both slopes.",
+    "benefit": "The pane heights follow the triangle while the roof keeps its pitch.",
+    "example": "reviewed-mountain-a-frame-glass"
+  },
+  {
+    "id": "layered-canopy",
+    "mounts": [
+      "woodland"
+    ],
+    "feature": "fir conifer pine bough evergreen canopy",
+    "shape": "layered tiered dense taper",
+    "how": "Use woodland with style \"layered\" and a supported 2x2 trunk. Vary the seeds and branch heights across the grove.",
+    "benefit": "Overlapping leaf tiers narrow toward the crown and leave openings around the lower trunk.",
+    "example": "reviewed-fir-layered-crown"
+  },
+  {
+    "id": "slender-canopy",
+    "mounts": [
+      "woodland"
+    ],
+    "feature": "maple tree foliage branches crown",
+    "shape": "slender narrow autumn open compact",
+    "how": "Use woodland with style \"slender\" for a narrow crown. Put warm sprays at different heights and check the sightline past the trunk.",
+    "benefit": "A smaller spread keeps adjacent buildings and paths visible.",
+    "example": "reviewed-maple-slender-crown"
+  },
+  {
+    "id": "flush-eye",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "eye pupil iris cheek brow",
+    "shape": "flush natural gaps socket inset protruding",
+    "how": "Use face with framedEye. Return the cheek up to the eye rim and inspect it head-on before rounding the brow.",
+    "benefit": "The supporting strip seats the pupil without a hollow surround.",
+    "example": "reviewed-toco-toucan-eyes"
+  }
+]

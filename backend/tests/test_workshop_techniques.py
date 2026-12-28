@@ -14,7 +14,7 @@ from pip_premium_chatgpt.engine.sandbox import interpret
 
 def test_every_registered_method_can_be_found_and_traced():
     catalog = techniques.library()
-    hooks = {"diamond-lattice"}  # Reported directly by the sandbox's lattice command.
+    hooks = {"diamond-lattice", "flush-eye"}  # Reported by direct sandbox commands.
     for helper in (ROOT / "engine").glob("*.lua"):
         for call in re.findall(r"\btechnique\(([^)]*)\)", helper.read_text()):
             # Some branches select an ID conditionally. Ignore comparison values.

@@ -34,6 +34,33 @@ The setup prompt also accepts an optional Jev API key. Jev helps Pip find more r
 
 See the [backend setup guide](backend/README.md) for local API details.
 
+## Fix Model and Update Learnings
+
+In Codex, say **“fix model”** and share a BrickBuilder generation link or ID, an LDraw file, a local run or a screenshot. For example, “Fix model. The hood has a step above the headlights. Keep the wheel arches.” You can also select `$fix-model-and-update-learnings` directly.
+
+The [skill](.agents/skills/fix-model-and-update-learnings/SKILL.md) keeps each revision separate, shows comparable angles and checks parts, connections and assembly order. For an accessible generation it requests the owner's stored build notes from BrickBuilder and checks what Pip considered, chose and actually used. If notes are unavailable it works from the model and identifies inferred details. Before each edit it looks up relevant sections and techniques in Pip and revisits what worked in earlier revisions. It tracks which ideas it used, adapted or rejected and why. Screenshots can guide a critique. An exact build check needs the model file or a generation that Codex can access.
+
+| What you say | What Codex does |
+| --- | --- |
+| “Looks good except for the roof.” | Revises the model and shows it again. |
+| “Looks good.” | Lists what it would add and asks whether to update learnings. Nothing is saved to Pip yet. |
+| “Looks good, update learnings.” | Saves the approved revision and its reusable lessons. “Add learnings” and “add example” also work after approval. A yes to the specific proposal confirms it. |
+
+**“It’s good, add as example”** saves the whole approved build and its useful sections, parts, techniques and lessons. Codex tracks successful fixes as you iterate. It extracts the sections and their connections, checks the pieces against the exported geometry and tests whether Pip can find the new knowledge. If a proven design needs a different fit, the skill can test both versions privately and save the approved alternative with its own name, a link to the original and a rule for when to use it. Pip ranks them independently and can reconsider a close alternative during visual review. You can narrow the request to one section or just the example. Changes to the model need fresh approval. Codex summarizes the examples, sections and techniques it added or reused, reports verification results and says where the changes are available. The [Pip Premium ChatGPT library](backend/pip_premium_chatgpt/README.md#construction-studies) supplies these records to future searches after deployment.
+
+Codex discovers the skill in this checkout. To use it across projects, run the following once from the repository root in a stable checkout.
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+skill=fix-model-and-update-learnings
+dest="$HOME/.agents/skills/$skill"
+if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+  ln -s "$PWD/.agents/skills/$skill" "$dest"
+fi
+```
+
+The link follows local edits and Git updates in that checkout. Open a new Codex chat and check the skills menu for **Fix Model and Update Learnings**. If discovery is stale, restart Codex. Maintainers update this section whenever the skill, its scripts, metadata or registration guide changes.
+
 ## License
 
 BrickBuilder is released under the [MIT License](LICENSE). Third-party models, assets and dependencies retain their own licenses and attribution. The [Premium example archive](backend/pip_agent/examples/archive/README.md) carries separate CC BY-SA 4.0 terms and per-model credits.

@@ -58,6 +58,7 @@ class ModelResult(BaseModel):
     ldr_url: str | None = None
     parts_list_csv_url: str | None = None
     preview_image_url: str | None = None
+    build_notes: dict | None = None
 
 
 class AccountResult(BaseModel):
@@ -184,6 +185,29 @@ def _result(data: dict) -> CallToolResult:
     return CallToolResult(content=[TextContent(type="text", text=json.dumps(data))], structuredContent=data)
 
 
+def _build_notes(row: dict) -> dict:
+    """Only the saved workshop review. Never expose the selection envelope or provider logs."""
+    selection = row.get("example_selection")
+    notes = selection.get("visual_review") if isinstance(selection, dict) else None
+    if not isinstance(notes, dict):
+        return {}
+    fields = (
+        "version", "subject", "selected", "targets", "example", "sections", "catalog_by_target",
+        "construction_studies", "revision_studies", "geometry", "techniques", "offered",
+        "checks", "candidates", "reviews", "final_review", "verified_applications", "stop",
+        "images", "missing_images",
+    )
+    result = {key: notes[key] for key in fields if key in notes}
+    retrieval = notes.get("retrieval")
+    stages = retrieval.get("stages") if isinstance(retrieval, dict) else None
+    if isinstance(stages, dict):
+        picks = {phase: stage["opus"] for phase, stage in stages.items()
+                 if isinstance(stage, dict) and stage.get("opus")}
+        if picks:
+            result["technique_choices"] = picks
+    return result
+
+
 def _generation_status(row: dict) -> str:
     status = row.get("status", "started")
     timestamp = row.get("updated_at") or row.get("created_at")
@@ -293,10 +317,12 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         ), photos)
 
     @server.tool(title="Get LEGO model progress and files", annotations=read, meta=security)
-    async def get_lego_model(generation_id: UUID) -> CallToolResult:
+    async def get_lego_model(generation_id: UUID, include_build_notes: bool = False) -> CallToolResult:
         """Check a BrickBuilder generation for this account. Returns status; once completed, returns
         the preview image, brick count, LDraw download and parts-list CSV. No generation or credit charge.
         The model URL links to the interactive 3D viewer, editing and instructions.
+        Optional include_build_notes returns the owner's saved examples, sections, techniques,
+        review decisions and evidence links when available.
         """
         try:
             row = await generation_storage.get_generation(str(generation_id))
@@ -308,6 +334,8 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
                 "generation_id": str(generation_id), "status": status,
                 "model_url": f"{settings.website_url}/?id={generation_id}&exact=1",
             }
+            if include_build_notes and (status == "completed" or is_pip_draft(row)):
+                result["build_notes"] = _build_notes(row)
             if status == "completed":
                 result.update({key: row.get(key) for key in (
                     "name", "brick_count", "ldr_url", "parts_list_csv_url", "preview_image_url",

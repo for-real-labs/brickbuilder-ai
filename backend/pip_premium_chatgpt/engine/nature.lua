@@ -1,6 +1,7 @@
 -- Reusable small assemblies for the design sandbox. All coordinates x, z, y.
 -- An opposed pair of toes on each side of a two-stud-wide horizontal bough.
 function grip(x,z,y,blue,claw)
+  technique("opposed-perch")
   blue=blue or 321
   claw=claw or 0
   -- A bare tooth tip cannot accept a stud rising through it.
@@ -131,6 +132,7 @@ end
 
 -- Crosswise bows form a slim, convex folded wing on a single turntable.
 function folded(x,z,y,side,c,accent,angle)
+  technique("folded-wing")
   assert(side=="L" or side=="R","folded needs a side wall")
   local sign=side=="R" and 1 or -1
   panel(x,z,y,side,c,sign*(angle or 19),function()
@@ -160,6 +162,7 @@ end
 -- A curved, six-stud-tall vertical panel. The variable width and strip
 -- lengths round off the four corners. Mount the middle row at height y.
 function breast(x,z,y,color,width)
+  technique("faired-breast")
   width=width or 6
   assert(width==4 or width==6,"breast width must be 4 or 6")
   local first=1-width//2
@@ -224,6 +227,7 @@ end
 
 -- Symmetrical hinged tail with a four-wide root and a tapered, rounded tip.
 function tailFan(x,z,y,n,color,accent)
+  technique("balanced-fan")
   assert(n==8 or n==10 or n==12,"tail length 8, 10, or 12")
   local span=n-4
   panel(x-2,z,y,"D",color,45,function()

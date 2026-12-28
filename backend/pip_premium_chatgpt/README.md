@@ -18,6 +18,19 @@ The adapter saves `generations.example_selection.visual_review` before disposing
 
 The review record includes why the selector chose or declined techniques, separate lookup costs, the rationale for each chosen section, the construction methods executed by the winning program and the scope of visual gains. See [technique discovery and evidence](engine/visual-review.md#independent-reference-and-technique-search) for the index format.
 
+## Construction studies
+
+The [Fix Model and Update Learnings skill](../../.agents/skills/fix-model-and-update-learnings/SKILL.md) turns an approved chat revision into reusable, searchable construction knowledge. [Usage and approval rules](../../README.md#fix-model-and-update-learnings) cover when the skill can save.
+
+The workshop searches for a body, individual sections and construction techniques separately. For example, a perched bird can use the silhouette of one toucan and the eye assembly of another. A visual critique can change the section match during a revision. The generation review records the study IDs, feature matches and images. Suggestions and verified helper execution are recorded separately.
+
+- [Reviewed studies](reference/portfolio/) contain full placements, selected sections, insertion checks on the complete build, previews and measured examples. The JSON brief names the selected placements and any new techniques. A section can rely on the surrounding model for support.
+- [The Standard importer](../scripts/build_pip_portfolio.py) rebuilds `standard.zip` from the public Standard catalogs, recipes, helper styles and checked-in construction examples. Run `PYTHONPATH=. .venv/bin/python scripts/build_pip_portfolio.py` from `backend/` after running `python setup_ldraw.py` with the same LDraw directory. Set `LDRAW_DIR` to that directory. The importer does not read customer generations. The worker reads the resulting data without executing donor Python.
+- Each archive contains `index.json` with source credits and searchable metadata. The measured entries also have a placement file and a WebP render. A section refers to its parent for provenance. [Vehicle credits](../pip_agent/examples/vehicles/README.md), [example sources](../pip_agent/examples/library/SOURCES.md) and the LDraw licenses below apply to the corresponding studies. The representative skull geometry is documented in [the supplier part](../supplier_parts/gds-90596.dat).
+- Standard studies offer design guidance. A translated Lua example is included only when it reproduces all the sampled placements in workshop coordinates. Every new build still goes through the workshop’s part, connection, clearance and assembly checks. The importer never expands the approved parts list.
+
+Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_fix_model_skill.py` from `backend/` with LDraw installed to check retrieval, placement identity, extracted contacts and replay.
+
 ## Sources
 
 - The [OMR index](reference/index.json) and [section index](reference/studies.json) identify the source model, author, section and licence for each derived placement record and preview. The excerpts and renders use the attributed [LDraw Official Model Repository](https://library.ldraw.org/omr) models under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).

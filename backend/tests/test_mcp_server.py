@@ -216,6 +216,32 @@ def test_reads_only_expose_owner_artifacts_when_completed(client):
     assert "not found" in str(denied)
 
 
+def test_workshop_notes_are_owner_only_opt_in_and_scoped_to_the_review(client):
+    http, _, storage = client
+    request = {"generation_id": GENERATION_ID, "include_build_notes": True}
+    row = storage.get_generation.return_value
+    row.update(status="completed")
+    assert call(http, "get_lego_model", request)["structuredContent"]["build_notes"] == {}
+    chosen = {"2": {"id": "bucket-seats", "reason": "low cabin"}}
+    review = {
+        "example": {"source": "cars/example.lua"}, "sections": [{"region": "roof"}],
+        "techniques": [{"id": "clip-hood"}], "offered": {"draft": {"bucket-seats": [2]}},
+        "retrieval": {"stages": {"draft": {"opus": chosen, "internal": "SECRET"}}},
+        "unexpected": "SECRET",
+    }
+    row.update(example_selection={"visual_review": review, "debug": "SECRET"})
+    default = call(http, "get_lego_model", {"generation_id": GENERATION_ID})
+    assert "build_notes" not in default["structuredContent"]
+    notes = call(http, "get_lego_model", request)["structuredContent"]["build_notes"]
+    assert notes["technique_choices"]["draft"] == chosen
+    for key in ("example", "sections", "techniques", "offered"):
+        assert notes[key] == review[key]
+    assert "SECRET" not in str(notes)
+    row.update(user_id=str(uuid4()), is_community=True)
+    denied = call(http, "get_lego_model", request)
+    assert denied["isError"] and "clip-hood" not in str(denied)
+
+
 def test_failed_missing_models_and_invalid_id(client):
     http, _, storage = client
     storage.get_generation.return_value.update(status="failed", error_message="SECRET")

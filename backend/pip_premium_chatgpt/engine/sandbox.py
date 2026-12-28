@@ -40,4 +40,6 @@ def interpret(source, *, methods=None):
         methods.extend(data.get("methods", []))
         if any(c[0] == "lattice" for c in data["commands"]):
             methods.append("diamond-lattice")
+        if any(c[0] == "face" and c[6:7] == ["framedEye"] for c in data["commands"]):
+            methods.append("flush-eye")
     return data["commands"]

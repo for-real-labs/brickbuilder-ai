@@ -44,6 +44,7 @@ end
 
 -- Rounded toe pad and opposed, curved claws on open side studs.
 function talons(x,z,y,color,tip)
+  technique("display-talons")
   piece("pad",x,z,y,color,"R")
   face(x,z+1,y+1,"F",color,"claw",color,tip)
   face(x,z,y+1,"B",color,"claw",color,tip)
@@ -151,6 +152,7 @@ end
 -- Offset, seat height, inclination, and mounting plate for each pair.
 -- Keep the shoulder mounts low so the neck appears against the open fan.
 function plumes(x,z,y,spot,blade,rim,accent,heart,leaf,root)
+  technique("display-plumes")
   for i,r in ipairs({{1,15,8,"S"},{1.5,11,38,"E"},{2,7,62,"S"},{2,0,90,"F"}}) do
     local offset,h,tilt,mount=table.unpack(r)
     for _,s in ipairs({-1,1}) do
@@ -249,6 +251,7 @@ end
 
 -- A half-stud offset puts the narrow throat on the centre seam.
 function crestedHead(x,z,y,c,mask,bill,crest,throat,nape)
+  technique("crested-head")
   panel(x-1,z,y,"J",c,0,function()
     face(0,1,0,"F",c,"throat",throat,0)
     face(0,0,0,"B",nape,"throat",nape,0)
@@ -404,6 +407,7 @@ end
 -- A common hinge axis takes the load. Two overlapping spars carry
 -- the feather pattern, so the bands add no steps to the shaft.
 function trailingTail(x,z,y,root,blade,stripe,length)
+  technique("trailing-tail")
   length=length or 18
   assert(length==10 or length==14 or length==18,"tail length must be 10, 14 or 18")
   stripe=stripe or blade
@@ -434,6 +438,7 @@ end
 -- ahead of the legs. The two inverted curves hang from the spinal
 -- plate, with the middle bridge one plate lower than its ends.
 function archedKeel(x,z,y,breast,belly,back)
+  technique("arched-keel")
   plate(x-2,z+2,y,4,2,belly)
   plate(x-1,z+1,y+1,2,10,belly)
   piece("undercurve",x-1,z+4,y-1,belly,"B")
@@ -515,6 +520,7 @@ end
 -- The corner elements wrap a four-wide frame. Keep the two outer
 -- rows narrow so no stud sticks out past the arc.
 function ovalBreast(x,z,y,c,throat)
+  technique("oval-breast")
   throat=throat or c
   panel(x-1,z,y,"F",c,0,function()
     plate(-1,-1,0,4,4,c)

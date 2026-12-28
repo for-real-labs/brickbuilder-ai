@@ -1,0 +1,375 @@
+"""Exercise real registries, prompts, archived evidence and physical replay offline."""
+
+import json
+from collections import Counter
+from io import BytesIO
+from zipfile import ZipFile
+
+import pytest
+from PIL import Image
+
+from pip_agent import examples, vehicle_models
+from pip_agent.examples.full_vehicle import BRACED_SIAN, EXAMPLES
+from pip_agent.helpers import HELPERS
+from pip_agent.recipes import CATALOG
+from pip_premium_chatgpt.engine import (
+    build,
+    designer,
+    features,
+    hybrid,
+    ldraw,
+    notes,
+    physical,
+    portfolio,
+    sandbox,
+    search_catalog,
+    techniques,
+)
+from pip_premium_chatgpt.engine.paths import LIB, REF, write_json
+from scripts.build_pip_portfolio import slug
+from scripts.register_workshop_study import fingerprint, register
+
+HAS_LIBRARY = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+
+
+def design(tmp_path, subject, heading, detail):
+    d = designer.Design(designer.Options("portfolio", subject, workshop=True, retrieval="keywords"))
+    d.path = tmp_path
+    d.target = [
+        {"id": 1, "section": heading, "detail": detail, "source": "photo", "priority": "essential"}
+    ]
+    write_json(tmp_path / "target.json", {"subject": subject, "features": d.target})
+    features.refresh(d, subject)
+    return d
+
+
+def test_standard_registries_are_complete_and_independently_retrievable():
+    catalog = portfolio.catalog()
+    assert {(v["helper"], v["style"]) for v in catalog.values() if v["kind"] == "style"} == {
+        (k, style) for k, h in HELPERS.items() for style in h.styles
+    }
+    assert {k for k, v in catalog.items() if v["kind"] == "recipe"} == {
+        "recipe-" + slug(k.removesuffix(" recipe")) for k in CATALOG
+    }
+    for v in (*EXAMPLES, BRACED_SIAN):
+        assert catalog["car-" + v.set_id]["count"] == v.pieces
+    for starter in vehicle_models.MODELS:
+        assert catalog["ship-" + starter.id]["count"] == starter.piece_count
+    for entry in examples.entries():
+        assert catalog["sample-" + slug(entry.id)]["count"] == entry.parts
+    rows = search_catalog.registered_records()
+    assert len(rows) == len({r.id for r in rows})
+    ranker = hybrid.Ranker(rows)
+    choices = techniques.choices()
+    misses = []
+    for key, row in catalog.items():
+        assert row["author"] and row["license"] and row["source"] and row["how"].strip()
+        hit = ranker.query({"section": row["feature"], "detail": row["shape"]})
+        if row["kind"] in ("style", "recipe", "lesson"):
+            item = choices[key]
+            assert item["advisory"] and key not in techniques.library()
+            found = hybrid.methods(hit, choices, set(item["mounts"]), {}, {})
+            if key not in {v["id"] for v in found}:
+                misses.append(key)
+            if row["kind"] in ("recipe", "lesson"):
+                assert row["studies"] and all(catalog[j]["count"] for j in row["studies"])
+        else:
+            assert portfolio.document(row) in hit
+    assert not misses
+
+
+def test_archive_images_and_subassemblies_refer_to_real_placements():
+    for path in sorted((REF / "portfolio").glob("*.zip")):
+        with ZipFile(path) as book:
+            rows = json.loads(book.read("index.json"))
+            for key, row in rows.items():
+                if row["kind"] in ("recipe", "lesson"):
+                    continue
+                sample = json.loads(book.read(key + ".json"))
+                assert len(sample["placements"]) == row["count"] > 0
+                assert sample["sample"] and max(sample["sample"]) < row["count"]
+                assert {x[0] for x in sample["studs_index_xyz_normal"]} <= set(sample["sample"])
+                with Image.open(BytesIO(book.read(key + ".webp"))) as image:
+                    image.verify()
+                if "parent" in row:
+                    assert row["parent"] in rows
+
+
+@pytest.mark.parametrize(
+    "subject,heading,detail,section,expected",
+    [
+        (
+            "brown lakehouse",
+            "front door",
+            "gold diamond lattice",
+            "reviewed-autumn-lakehouse-door",
+            "diamond-lattice",
+        ),
+        (
+            "A-frame mountain cabin",
+            "glazed gable",
+            "triangular glass facade",
+            "reviewed-mountain-a-frame-glass",
+            "glazed-gable",
+        ),
+        (
+            "layered fir tree",
+            "branches",
+            "dense evergreen leaf tiers",
+            "reviewed-fir-layered-crown",
+            "layered-canopy",
+        ),
+        (
+            "perched toucan",
+            "eyes",
+            "natural flush pupils without a gap",
+            "reviewed-toco-toucan-eyes",
+            "flush-eye",
+        ),
+        (
+            "peacock",
+            "fan",
+            "radial flower eyespots",
+            "reviewed-display-peacock-fan",
+            "display-plumes",
+        ),
+        (
+            "ring-necked pheasant",
+            "tail",
+            "long barred trailing feather",
+            "reviewed-ring-necked-pheasant-tail",
+            "trailing-tail",
+        ),
+        (
+            "floatplane",
+            "high wing",
+            "tied to the cabin above the floats",
+            "worked-high-wing",
+            "recipe-light-aircraft",
+        ),
+        (
+            "seaplane",
+            "radial motor",
+            "propeller hub",
+            "worked-radial-motor",
+            "recipe-light-aircraft",
+        ),
+        (
+            "suspension bridge",
+            "vertical hangers",
+            "connect main cable and roadway",
+            "worked-deck-hanger",
+            "recipe-pinned-hanger",
+        ),
+    ],
+)
+def test_sections_and_techniques_reach_designer_and_notes(
+    tmp_path, subject, heading, detail, section, expected
+):
+    d = design(tmp_path, subject, heading, detail)
+    methods = techniques.suggestions(d)
+    plan = d.feature_plan["studies"]
+    assert section in {s["id"] for s in plan["sections"]}
+    content = features.blocks(d) + methods
+    text = "\n".join(b.get("text", "") for b in content)
+    assert expected in text and section in text
+    assert any(b.get("type") == "image" and b.path.name == section + ".webp" for b in content)
+    record = notes.describe(tmp_path)
+    assert record["construction_studies"] == plan
+    assert expected in record["offered"]["draft"]
+    assert not record.get("techniques")
+
+
+def test_generic_and_wrong_family_matches_cannot_take_over(tmp_path):
+    d = design(tmp_path, "bird", "wing", "folded feathers")
+    assert not d.feature_plan["studies"].get("model")
+    assert "driver" not in str(d.feature_plan["studies"])
+    other = design(tmp_path / "other", "lakehouse", "front", "front wall and porch")
+    assert not any("car-" in s["id"] for s in other.feature_plan["studies"]["sections"])
+    assert not any("car-" in str(v) for v in other.feature_plan["studies"].values())
+    assert "style-wheels" not in str(techniques.suggestions(other))
+    assert techniques.applied(["style-roof-gable"], "-- @technique style-roof-gable | Listed") == []
+
+
+def test_review_can_find_a_different_study_and_preserve_its_reason(tmp_path):
+    d = design(tmp_path, "seaplane", "powerplant", "radial motor")
+    techniques.suggestions(d)
+    review = {
+        "focus": [1],
+        "checks": [
+            {
+                "id": 1,
+                "observed": "Missing floats",
+                "action": "Fit the pontoons directly beneath the cabin",
+            }
+        ],
+    }
+    techniques.suggestions(d, review=review, phase="vision-1")
+    record = notes.describe(tmp_path)
+    assert "worked-radial-motor" in str(record["construction_studies"])
+    assert "worked-pontoons" in str(record["revision_studies"]["vision-1"])
+
+
+def test_executed_methods_are_reported_by_the_real_sandbox():
+    methods = []
+    sandbox.interpret(
+        'face(0,0,0,"R",0,"framedEye",0,191,322)\n'
+        'woodland(0,0,0,60,"fir",nil,19,70,"layered")\n'
+        "gable(-13,-14,8,26,28,58,72,19,28,{glass=true})",
+        methods=methods,
+    )
+    assert set(methods) >= {
+        "flush-eye",
+        "layered-canopy",
+        "glazed-gable",
+        "hinged-gable",
+        "branch-canopy",
+    }
+    assert "slender-canopy" not in methods
+
+
+@HAS_LIBRARY
+def test_lua_fixtures_round_trip_exact_geometry():
+    checked = 0
+    with ZipFile(REF / "portfolio/standard.zip") as book:
+        for key, row in json.loads(book.read("index.json")).items():
+            if not row.get("lua"):
+                continue
+            data = json.loads(book.read(key + ".json"))
+            expected = []
+            for line in data["placements"]:
+                color, pos, rot, part = ldraw.read1(line)
+                expected.append(ldraw.Instance(part[:-4], color, pos - [10, 0, 10], rot).line())
+            actual, _ = build.Plan(sandbox.interpret("\n".join(row["lua"]))).compile()
+            assert Counter(p.line() for p in actual) == Counter(expected), key
+            checked += 1
+    assert checked >= 76
+
+
+@HAS_LIBRARY
+@pytest.mark.parametrize(
+    "path", sorted((REF / "portfolio").glob("reviewed-*.json")), ids=lambda p: p.stem
+)
+def test_each_reviewed_build_replays_and_sections_are_exact(path):
+    brief = json.loads(path.read_text())
+    with ZipFile(path.with_suffix(".zip")) as book:
+        lines = json.loads(book.read(path.stem + ".json"))["placements"]
+        for section in brief["sections"]:
+            selected = json.loads(book.read(path.stem + "-" + section["id"] + ".json"))
+            assert selected["placements"] == [lines[i - 1] for i in section["placements"]]
+    parts = []
+    for line in lines:
+        color, xyz, matrix, key = ldraw.read1(line)
+        parts.append(ldraw.Instance(key[:-4], color, xyz, matrix))
+    assert fingerprint(parts) == brief["placement_sha256"]
+    assert fingerprint(parts, ordered=True) == brief["ordered_sha256"]
+    report, _, order, _ = physical.analyze(parts)
+    assert report["valid"] and report["exportable"] and not report["weak_links"]
+    assert report["assembly"]["replay_verified"] and len(order) == len(parts)
+
+
+def test_study_refuses_wrong_build_or_unsafe_id(tmp_path):
+    brief = {
+        "id": "test",
+        "domain": "bird",
+        "title": "Bird",
+        "shape": "Round",
+        "lesson": "Check",
+        "author": "Test",
+        "license": "MIT",
+        "placement_sha256": "different",
+    }
+    with pytest.raises(ValueError, match="differs"):
+        register([], brief, directory=tmp_path)
+    with pytest.raises(ValueError, match="slug"):
+        register([], {**brief, "id": "../other"}, directory=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_part_numbers_find_the_studied_section_and_measured_method(tmp_path):
+    d = design(
+        tmp_path, "brown lakehouse", "wood cladding", "Use 30136 to suggest horizontal boards"
+    )
+    plan = d.feature_plan["studies"]
+    assert "reviewed-autumn-lakehouse-walls" in str(plan)
+    prompts = techniques.suggestions(d)
+    assert "lesson-autumn-lakehouse-board-siding" in str(prompts)
+    assert "30136" in d.retrieval.hits[1]["technique:lesson-autumn-lakehouse-board-siding"]["parts"]
+    assert hybrid.part_numbers("98138p0y, 3069b, 30136") == {"98138p0y", "3069b", "30136"}
+    assert features.subject("A colorful beetle") == "insect"
+    assert features.subject("Volkswagen Beetle") == "car"
+
+
+def test_all_learned_part_ids_come_from_their_supporting_section():
+    catalog = portfolio.catalog()
+    measured = [r for r in catalog.values() if r["kind"] == "lesson"]
+    assert len(measured) >= 8
+    for row in measured:
+        assert set(row["parts_list"]) <= set(catalog[row["source"]]["parts"])
+        assert techniques.choices()[row["id"]]["advisory"]
+
+
+def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(tmp_path):
+    for key, scope in [
+        ("style-door-car-tall", "car"),
+        ("style-window-plane", "flight"),
+        ("style-door-train", "rail"),
+    ]:
+        row = techniques.choices()[key]
+        assert not hybrid.compatible(row, {"study-architecture"}, {})
+        assert hybrid.compatible(row, {"study-" + scope}, {})
+    d = design(tmp_path, "lakehouse", "front door", "tall glazed door below a shallow roof")
+    offered = str(techniques.suggestions(d))
+    assert "style-door-car" not in offered and "style-window-plane" not in offered
+    assert "roof" not in d.feature_plan["studies"]["sections"][0]["id"]
+    other = design(
+        tmp_path / "other", "glass mountain cabin", "conifers", "Fir trees behind the roof"
+    )
+    assert "frame-roof" not in str(other.feature_plan["studies"])
+
+
+def test_linked_methods_compare_close_fits_only_for_review():
+    base, alt = "curved-bill", "lesson-perched-toucan-wedge-bill"
+    catalog = techniques.choices()
+    assert catalog[alt]["variant_of"] == base
+    assert "four-stud-wide" in catalog[alt]["how"]
+    hits = {
+        "technique:" + k: {"score": s, "matches": ["bill", "tapered"]}
+        for k, s in ((base, 0.9), (alt, 0.85))
+    }
+    mounts = {"nature", "study-bird"}
+    assert [r["id"] for r in hybrid.methods(hits, catalog, mounts, {}, {})] == [base]
+    pair = hybrid.methods(hits, catalog, mounts, {}, {}, compare=True)
+    assert [r["id"] for r in pair] == [base, alt] and pair[1]["alternative_to"] == base
+    assert len(hybrid.methods(hits, catalog, {"nature"}, {}, {}, compare=True)) == 1
+    hits["technique:" + alt]["score"] = 0.2
+    assert len(hybrid.methods(hits, catalog, mounts, {}, {}, compare=True)) == 1
+
+
+def test_linked_sections_reach_the_designer_and_notes_only_on_a_relevant_review(tmp_path):
+    from types import SimpleNamespace
+
+    base, alt = "reviewed-toco-toucan-bill", "reviewed-perched-toucan-bill"
+    target = [{"id": 1, "section": "bill", "detail": "beak"}]
+    hits = {
+        "section:study/" + key: {"score": 0.92, "matches": ["bill", "beak"]} for key in (base, alt)
+    }
+    search = SimpleNamespace(subject="bird", hits={1: hits})
+    first = portfolio.select("bird", target, search)
+    assert len(first["sections"]) == 1
+    review = portfolio.select("bird", target, search, {1: {"observed": "blunt beak"}})
+    assert {r["id"] for r in review["sections"]} == {base, alt}
+    assert review["sections"][1]["search"]["alternative_to"] == review["sections"][0]["id"]
+    blocks = portfolio.blocks(SimpleNamespace(path=tmp_path), {1}, review)
+    assert len([b for b in blocks if b.get("type") == "image"]) == 2
+    assert "Compare fit and choose one" in str(blocks)
+
+
+def test_reject_unknown_and_recursive_variants():
+    from scripts.register_workshop_study import variant
+
+    for original in ("missing-original", "reviewed-perched-toucan-bill", "reviewed-toco-toucan"):
+        with pytest.raises(ValueError):
+            variant(
+                {"variant_of": original, "use_when": "a taper is needed"}, "section", "bird", "new"
+            )

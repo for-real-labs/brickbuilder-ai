@@ -117,13 +117,16 @@ def describe(root):
         for f in plan.get("features", [])
         if f["id"] not in covered and f.get("references")
     }
+    revisions = {p.stem: read(p) for p in sorted((root / "techniques").glob("vision-*.json"))}
     notes = {
         "version": 1,
+        "revision_studies": {k: v["studies"] for k, v in revisions.items() if v.get("studies")},
         **keep(attempt, "selected", "finished", "cost_usd"),
         "subject": target.get("subject", ""),
         "example": for_image,
         "sections": sections,
         "catalog_by_target": studies,
+        "construction_studies": plan.get("studies", {}),
         "targets": {str(f["id"]): f["section"] for f in target.get("features", [])},
         "geometry": keep(body, "config", "reason", "tested"),
         "techniques": reason_rows(root, final.get("techniques", [])),

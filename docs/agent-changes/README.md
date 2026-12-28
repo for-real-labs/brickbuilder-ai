@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-28 | Pip Premium ChatGPT | [Searchable construction studies and approved chat fixes](2026-12-28-pip-premium-chatgpt-construction-studies.md) |
 | 2026-12-27 | Pip | [Rounded hulls and USS Arizona](2026-12-27-pip-agent-rounded-hulls.md) |
 | 2026-12-25 | Pip Premium | [Independent construction systems, wheel fits and visual approval](2026-12-25-pip-agent-system-design.md) |
 | 2026-12-24 | Pip Premium | [Reusable Python assemblies and the Opus output allowance](2026-12-24-pip-agent-parametric-builders.md) |
