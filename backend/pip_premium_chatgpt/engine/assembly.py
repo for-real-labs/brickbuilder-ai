@@ -39,7 +39,9 @@ class NoSequence(ValueError):
 
 
 class Planner:
-    def __init__(self, parts, adj, precedence, drivers, panels, wheels, preferred, frames=None):
+    def __init__(
+        self, parts, adj, precedence, drivers, panels, wheels, preferred, frames=None, *, pulls=None
+    ):
         self.parts = parts
         self.adj = adj
         self.lo, self.hi = envelopes(parts)
@@ -64,7 +66,10 @@ class Planner:
             i, j = self.owner[a], self.owner[b]
             if i == j:
                 continue
-            d = direction(parts[b].matrix[:, 1] if b in panels else -parts[b].matrix[:, 1])
+            if pulls and (a, b) in pulls:
+                d = direction(pulls[a, b])
+            else:
+                d = direction(parts[b].matrix[:, 1] if b in panels else -parts[b].matrix[:, 1])
             if i in self.graph[j] and self.graph[j][i] != d:
                 raise NoSequence(a, b)
             self.graph[j][i] = d

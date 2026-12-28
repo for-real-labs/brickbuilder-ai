@@ -310,6 +310,8 @@ def test_each_reviewed_build_replays_and_sections_are_exact(path):
     report, _, order, _ = physical.analyze(parts)
     assert report["valid"] and report["exportable"] and not report["weak_links"]
     assert report["assembly"]["replay_verified"] and len(order) == len(parts)
+    experimental, _, sequence, _ = physical.analyze(parts, backfill=True)
+    assert experimental == report and sequence == order
 
 
 @HAS_LIBRARY

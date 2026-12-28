@@ -244,6 +244,30 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if not any(cmd[0] in ("preferPart", "flagMount") for cmd in cmds):
+        return _core(cmds, repair)
+    from .stock_choices import apply
+
+    section = "Main"
+    requests, core = [], []
+    inside = False
+    for cmd in cmds:
+        if cmd[0] == "mount":
+            inside = True
+        elif cmd[0] == "endpanel":
+            inside = False
+        elif cmd[0] == "section" and not inside:
+            section = " ".join(str(cmd[1]).split())[:65]
+        elif cmd[0] in ("preferPart", "flagMount"):
+            if inside or len(requests) >= 8:
+                raise ValueError("Use up to eight preferred details outside panels")
+            requests.append((section, cmd[0], cmd[1:]))
+            continue
+        core.append(cmd)
+    return apply(_core(core, repair), requests)
+
+
+def _core(cmds, repair):
     edit = cmds.pop()[1:] if cmds and cmds[-1][0] == "fitStock" else None
     draft = _build(Plan(cmds), repair)
     if edit is None:

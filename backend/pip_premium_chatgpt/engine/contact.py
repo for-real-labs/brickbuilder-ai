@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from .ldraw import geometry
-from .parts import profile
+from .parts import APPROVED, MODULES, profile
 from .paths import native_library
 
 TOL = 0.005
@@ -47,7 +47,17 @@ def _checker():
 def _seats(a, b, r, z):
     # Only a stud with a coincident, aligned socket is allowed. Never exempt
     # the whole pair just because they share at least one stud.
-    sa, sb = profile(a), profile(b)
+    from .backfill import supported
+    from .mechanical import registry
+
+    if any(part not in APPROVED and part not in MODULES and part in registry() for part in (a,b)):
+        # Non-mates of a fixed connector cannot use generic stud exemptions.
+        return
+
+    sa, sb = (
+        profile(part) if part in APPROVED or part in MODULES else supported(part)
+        for part in (a, b)
+    )
     for reverse, (p, q, rot, pos) in enumerate(((sa, sb, r, z), (sb, sa, r.T, -r.T @ z))):
         if not len(q.sockets) or not len(p.studs):
             continue

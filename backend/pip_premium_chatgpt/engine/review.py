@@ -396,6 +396,10 @@ def feedback(d, info):
                 + json.dumps(options)
             )
     for action in d.changes:
+        if action.get("action") == "part preference":
+            lines.insert(1, f"Preferred {action['part']} for {action['intent']}, used "
+                         f"{action['used'] or 'none'}, issues {action['failures']}")
+            continue
         lines.append(
             str({k: v for k, v in action.items() if k not in ("examples", "removed")})[:120]
         )

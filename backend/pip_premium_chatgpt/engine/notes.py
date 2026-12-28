@@ -144,6 +144,18 @@ def describe(root):
         "stop": iterations.get("stop", ""),
     }
     for k, row in rows.items():
+        for change in row.get("changes", []):
+            requested = change.get("action") == "mount request"
+            failed = change.get("action") == "part preference" and change.get("failures")
+            if requested or failed:
+                gap = keep(
+                    change, "part", "intent", "section", "color", "xzy", "direction",
+                    "seat", "requested_host", "failures", "used", "used_color", "supports",
+                    "proposed_alternative",
+                )
+                gap.update(candidate=k, selected=k == selected,
+                           source="agent request" if requested else "placement check")
+                notes.setdefault("part_gaps", []).append(gap)
         summary = keep(row, "valid", "parts", "completion", "rims")
         if row.get("errors"):
             summary["problem"] = str(row["errors"][0])[:200]

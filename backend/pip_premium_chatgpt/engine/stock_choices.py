@@ -1,0 +1,231 @@
+"""Search by design intent first. Resolve the selected mount only during construction."""
+
+import csv
+import math
+import re
+from collections import Counter
+from functools import cache
+
+import numpy as np
+
+from src.utils.supplier_catalog import catalog_path
+
+from . import backfill, ldraw, mechanical, parts, physical
+from .build import direction, integer
+from .catalog import db, tokens
+
+ALIASES = {
+    "human": "figure",
+    "humanoid": "figure",
+    "minifigure": "figure",
+    "minifig": "figure",
+    "person": "figure",
+    "technic": "technical",
+    "tyre": "tire",
+    "windshield": "windscreen",
+    "hairpiece": "hair",
+    "fishing": "fish",
+    "fisherman": "fish",
+    "glazing": "glas",
+    "feet": "leg",
+    "foot": "leg",
+    "shoe": "leg",
+    "boot": "leg",
+}
+
+
+def terms(text):
+    return {ALIASES.get(t, t) for t in tokens(text)}
+
+
+@cache
+def index():
+    stock = db("available")
+    with catalog_path().open(encoding="utf-8-sig") as stream:
+        names = {r["part_id"]: r["name"] for r in csv.DictReader(stream)}
+    rows = {n: (names[n], terms(names[n])) for n in stock}
+    counts = Counter(t for _, words in rows.values() for t in words)
+    return rows, {t: math.log1p(len(rows) / count) for t, count in counts.items()}
+
+
+def search(query, limit=3):
+    rows, weights = index()
+    words = terms(query)
+    exact = set(re.findall(r"[a-z0-9-]+", query.lower()))
+    ranks = []
+    for n, (_, tags) in rows.items():
+        common = tags & words
+        if n in exact:
+            score = 1000
+        elif common:
+            score = math.fsum(weights[t] for t in common) / (3 + len(tags)) ** 0.5
+        else:
+            continue
+        ranks.append((-score, n))
+    return [n for _, n in sorted(ranks)[:limit]]
+
+
+def chain(number):
+    path = [number]
+    while path[-1] in mechanical.registry():
+        host = mechanical.registry()[path[-1]]["host"]
+        if host in path:
+            raise ValueError("Cyclic mount")
+        path.append(host)
+    return path
+
+
+def guidance(prompt, features):
+    queries = [prompt] + [
+        f.get("section", "") + " " + f.get("action", "") + " " + f.get("detail", "")
+        for f in features[:24]
+    ]
+    groups = [search(q) for q in queries if q]
+    # Preserve short result sets, including exact part numbers.
+    ids = list(
+        dict.fromkeys(
+            n for rank in range(3) for group in groups for n in group[rank : rank + 1]
+        )
+    )
+    if not ids:
+        return ""
+    lines = []
+    for n in ids[:24]:
+        colors = (
+            sorted(parts.colors(n)) if (ldraw.LIB / "LDConfig.ldr").is_file() else []
+        )
+        row = backfill.measurements().get(n)
+        shape = ""
+        if row:
+            lo, hi = np.array(row["bounds"])
+            shape = " xyz LDU " + "x".join(f"{v:.0f}" for v in hi - lo)
+        adapters = chain(n)[1:]
+        if adapters:
+            shape += " via " + " then ".join(adapters)
+        lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors[:10]}")
+    return (
+        "Brickwith candidates ranked by feature, independent of mounting support. "
+        "Consider the best shape for each detail even if its mount is missing. "
+        "Use preferPart for your first choice and specify a fallback when useful. "
+        "Sizes are local bounding boxes before mounting. Sample colors only.\n"
+        + "\n".join(lines)
+    )
+
+
+def mount(number, xyz, color, facing, section, seat=1):
+    path = chain(number)
+    root = path[-1]
+    if number not in db("available"):
+        raise ValueError("Unknown supplier ID")
+    if root not in parts.APPROVED and root not in backfill.tested():
+        row = backfill.measurements()[root]
+        if row["source"] != "ldraw":
+            raise ValueError("Missing production geometry")
+        if not parts.colors(root):
+            raise ValueError("No supported color")
+        raise ValueError("Missing mount rule")
+    if color not in parts.colors(number):
+        raise ValueError("Unavailable color")
+    spec = parts.profile(root)
+    if not 1 <= seat <= len(spec.sockets):
+        raise ValueError("No such upright seat")
+    rot = parts.rotation(facing)
+    pos = xyz - rot @ spec.sockets[seat - 1]
+
+    def paint(n):
+        return (
+            color if n == number or color in parts.colors(n) else min(parts.colors(n))
+        )
+
+    model = [ldraw.Instance(root, paint(root), pos, rot, section)]
+    for n in reversed(path[:-1]):
+        model.append(mechanical.place(model[-1], n, paint(n)))
+    return model
+
+
+def apply(draft, requests):
+    """Optional details never unlock, recolor or replace any part of the core."""
+    for section, op, args in requests:
+        if op == "flagMount":
+            if len(args) != 4:
+                raise ValueError("Expected flagMount(id,host,intent,alternative)")
+            n, host, intent, alternative = map(str, args)
+            if n not in db("available"):
+                raise ValueError("Unknown supplier ID for flagMount")
+            draft.changes.append(
+                {
+                    "action": "mount request",
+                    "part": n,
+                    "requested_host": host,
+                    "section": section,
+                    "intent": intent,
+                    "proposed_alternative": alternative,
+                }
+            )
+            continue
+        if not 7 <= len(args) <= 11:
+            raise ValueError(
+                "Expected preferPart(id,x,z,y,color,dir,intent[,fallback,color,seat,host])"
+            )
+        number, x, z, y, c, face, intent, *extra = args
+        x, z, y, c = map(integer, (x, z, y, c))
+        if max(abs(x), abs(z)) > 120 or not 0 <= y <= 220:
+            raise ValueError("Invalid detail location")
+        face = direction(face)
+        xyz = np.array([20 * x, -8 * y, 20 * z])
+        seat = integer(extra[2]) if len(extra) > 2 else 1
+        desired = str(extra[3]) if len(extra) > 3 else ""
+        choices = [(str(number), c, seat)]
+        if extra and extra[0]:
+            choices.append(
+                (str(extra[0]), integer(extra[1]) if len(extra) > 1 else c, 1)
+            )
+        record = {
+            "action": "part preference",
+            "part": str(number),
+            "section": section,
+            "intent": str(intent)[:100],
+            "xzy": [x, z, y],
+            "direction": face,
+            "color": c,
+            "seat": seat,
+            "requested_host": desired,
+            "used": None,
+            "failures": [],
+        }
+        draft.changes.append(record)
+        for rank, (n, paint, site) in enumerate(choices):
+            try:
+                additions = mount(n, xyz, paint, face, section, site)
+                actual = additions[-2].part if len(additions) > 1 else "stud"
+                if rank == 0 and desired and actual != desired:
+                    raise ValueError(
+                        f"Missing mount on {desired}. Known mount on {actual}"
+                    )
+                if not draft.ready():
+                    raise ValueError("Core failed validation")
+                trial = draft.parts + additions
+                report, _, order, _ = physical.analyze(trial)
+                if not report["exportable"] or len(order) != len(trial):
+                    errors = report.get("errors") or [
+                        [
+                            "weak link"
+                            if report.get("weak_links")
+                            else "assembly or stability"
+                        ]
+                    ]
+                    raise ValueError(str(errors[:2])[:150])
+            except (ValueError, FileNotFoundError) as exc:
+                reason = (
+                    "Missing production geometry"
+                    if isinstance(exc, FileNotFoundError)
+                    else str(exc)
+                )
+                record["failures"].append({"part": n, "reason": reason[:150]})
+                continue
+            draft.parts, draft.report, draft.order = trial, report, order
+            record.update(
+                used=n, used_color=paint, supports=[p.part for p in additions[:-1]]
+            )
+            break
+    return draft

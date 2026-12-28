@@ -194,7 +194,7 @@ def _build_notes(row: dict) -> dict:
     fields = (
         "version", "subject", "selected", "targets", "example", "sections", "catalog_by_target",
         "construction_studies", "revision_studies", "geometry", "techniques", "offered",
-        "checks", "candidates", "reviews", "final_review", "verified_applications", "stop",
+        "checks", "part_gaps", "candidates", "reviews", "final_review", "verified_applications", "stop",
         "images", "missing_images",
     )
     result = {key: notes[key] for key in fields if key in notes}

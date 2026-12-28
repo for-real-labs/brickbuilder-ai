@@ -224,13 +224,15 @@ def wheel_clearance(wheel, arch):
     return float(np.linalg.norm(near, axis=2).min() - radius)
 
 
-def analyze(parts, *, planning=True, replay=None):
+def analyze(parts, *, planning=True, replay=None, backfill=True):
+    """The catalog extension accepts tested upright mounts and fixed connector poses."""
     n = len(parts)
     if not 1 <= n <= 8000:
         raise ValueError("Expected 1..8000 elements")
     boxes = []
     bodies = []
     turned = set()
+    mechanical_parts = set()
     grid = defaultdict(list)
     studs = {}
     sockets = {}
@@ -244,8 +246,20 @@ def analyze(parts, *, planning=True, replay=None):
             errors.append([reason, *idx])
 
     for i, p in enumerate(parts):
-        if p.part not in APPROVED:
-            raise ValueError("No certified physical profile for " + p.part)
+        extended = p.part not in APPROVED
+        if extended:
+            if backfill is not True:
+                raise ValueError("No certified physical profile for " + p.part)
+            from . import mechanical
+            from .backfill import supported
+
+            if p.part in mechanical.registry():
+                mechanical_parts.add(i)
+                g = mechanical.profile(p.part)
+            else:
+                g = supported(p.part)
+        else:
+            g = profile(p.part)
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
@@ -273,11 +287,13 @@ def analyze(parts, *, planning=True, replay=None):
             raise ValueError("Invalid placement on part " + str(i))
         key = joint if i in turned else ints
         ids[(p.part, key(p.xyz))].append(i)
-        g = profile(p.part)
         normal = key(-R[:, 1])
+        if extended and (not axial(R) or (i not in mechanical_parts and normal != UP)):
+            issue("unsupported_orientation", i)
         normals.append(normal)
         if (
-            normal != UP
+            i not in mechanical_parts
+            and normal != UP
             and (p.part in SIDE or p.part == "3700" or normal[1] == 1)
             and p.part not in ROLLING
         ):
@@ -510,6 +526,13 @@ def analyze(parts, *, planning=True, replay=None):
             issue("missing_locking_hinge", i)
         if p.part == "14418" and i not in ball_joints:
             issue("missing_ball", i)
+    pulls = {}
+    if mechanical_parts:
+        pulls = mechanical.connections(parts, mechanical_parts, ids, issue)
+        for a, b in pulls:
+            attach(a, b)
+            precedence.add((a, b))
+            exempt.add(tuple(sorted((a, b))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
     # The fitted window uses full mesh checks even between the panes and frame.
@@ -635,6 +658,9 @@ def analyze(parts, *, planning=True, replay=None):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
+                if (i, q) in pulls and parts[i].part == "3024" and j is None:
+                    # The single stud is already paired to the pinned round socket.
+                    continue
                 if j is not None and (turntables.get(q) == j or j in nested.get(q, ())):
                     continue
                 seen.add(q)
@@ -686,6 +712,13 @@ def analyze(parts, *, planning=True, replay=None):
                         continue
                     issue("stud_collision", i, q)
             studgrid[pos].append((i, box, shape))
+    if backfill:
+        # Upright fixtures still need their own real supporting stud.
+        # Fixed connector poses are checked separately against their one allowed host.
+        mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
+        for i, p in enumerate(parts):
+            if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
+                issue("missing_backfill_support", i)
     surfaces = None
     if not errors:
         from .contact import inspect
@@ -727,6 +760,9 @@ def analyze(parts, *, planning=True, replay=None):
         cx += (x + X) * 0.5 * mass
         cz += (z + Z) * 0.5 * mass
         if abs(Y - ground) < 0.05:
+            if i in mechanical_parts:
+                issue("unsupported_mechanical_ground", i)
+                continue
             anchors.append(i)
             # Slightly inset contact points avoid assuming corner contact on round stock.
             if i in turned:
@@ -757,7 +793,7 @@ def analyze(parts, *, planning=True, replay=None):
     if (
         planning
         and all(e[0] in ("disconnected", "balance") for e in errors)
-        and any(m != UP for m in normals)
+        and any(m != UP for i, m in enumerate(normals) if i not in mechanical_parts)
     ):
         cycle = []
         if ball_joints and len(groups) == 1:
@@ -782,7 +818,15 @@ def analyze(parts, *, planning=True, replay=None):
 
         try:
             solver = Planner(
-                parts, adj, precedence, turntables | hinges, ball_joints, wheels, order, frames
+                parts,
+                adj,
+                precedence,
+                turntables | hinges,
+                ball_joints,
+                wheels,
+                order,
+                frames,
+                pulls=pulls,
             )
             operations = solver.plan() if replay is None else replay
             plan = solver.verify(operations)
@@ -804,6 +848,7 @@ def analyze(parts, *, planning=True, replay=None):
         group_sizes=[len(g) for g in groups[:20]],
         joints=sum(len(row) for row in adj) // 2,
         stud_contacts=len(precedence)
+        - len(pulls)
         - sum(1 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
         clutch_points=sum(sum(row.values()) for row in adj) // 2
         - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
@@ -824,6 +869,8 @@ def analyze(parts, *, planning=True, replay=None):
         weak_links=weak,
         errors=errors,
     )
+    if mechanical_parts:
+        result["mechanical_connections"] = dict(Counter(mechanical.registry()[parts[i].part]["kind"] for _,i in pulls))
     return result, groups, order, adj
 
 
