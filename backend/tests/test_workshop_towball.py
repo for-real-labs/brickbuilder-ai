@@ -78,7 +78,7 @@ def tilted_hip(degrees=11):
     return [base, bracket, socket, replace(ball, matrix=frame, xyz=center + 12 * frame[:, 0])]
 
 
-@pytest.mark.parametrize("degrees", [11, 15])
+@pytest.mark.parametrize("degrees", [11, 15, -15])
 def test_tilted_axle_seats_and_replays_in_reverse_input_order(degrees):
     model = tilted_hip(degrees)[::-1]
     report, _, order, _ = physical.analyze(model)
@@ -88,7 +88,7 @@ def test_tilted_axle_seats_and_replays_in_reverse_input_order(degrees):
     assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
 
 
-@pytest.mark.parametrize("degrees", [11, 15])
+@pytest.mark.parametrize("degrees", [11, 15, -15])
 def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket(degrees):
     base, bracket, socket, ball = tilted_hip(degrees)
     for invalid in (
@@ -101,7 +101,10 @@ def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket(degrees
         assert not physical.analyze(invalid, planning=False)[0]["valid"]
 
 
-@pytest.mark.parametrize("entry", [mechanical.TILTED_AXLE_BALL, mechanical.SEATED_AXLE_BALL])
+@pytest.mark.parametrize(
+    "entry",
+    [mechanical.TILTED_AXLE_BALL, mechanical.SEATED_AXLE_BALL, mechanical.REVERSED_AXLE_BALL],
+)
 def test_tilted_shaft_and_collar_clear_socket(entry):
     # Rotating the faceted sphere against a matching shell creates false
     # intersections. Use its seated orientation and rotate only the rigid stem.

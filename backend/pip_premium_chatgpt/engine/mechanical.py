@@ -183,9 +183,22 @@ SEATED_AXLE_BALL = {
 }
 
 
+# The rear-facing bracket reverses the lean in the socket's frame.
+REVERSED_AXLE_BALL = {
+    **AXLE_BALL,
+    "signature": "db056f3f938a8f58fa48de9ed6bcc10cfa0b99ef975cb41468df5e99173cbaa6",
+    "rotation": [
+        0, -1, 0,
+        0.258819045103, 0, 0.965925826289,
+        -0.965925826289, 0, 0.258819045103,
+    ],
+    "offset": [0, 7.10582854123, -31.591109915469],
+}
+
+
 def _axle_mount(matrix):
-    """Match only the measured 11° and 15° tilts in an axial socket frame."""
-    for entry in (TILTED_AXLE_BALL, SEATED_AXLE_BALL):
+    """Match only the measured 11° and ±15° tilts in an axial socket frame."""
+    for entry in (TILTED_AXLE_BALL, SEATED_AXLE_BALL, REVERSED_AXLE_BALL):
         socket = matrix @ np.reshape(entry["rotation"], (3, 3)).T
         if np.max(abs(socket - socket.round())) < 1e-7:
             return entry
