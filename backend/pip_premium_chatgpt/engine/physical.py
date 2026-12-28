@@ -607,6 +607,21 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         or p.part
         in ("3565", "4070", "6148", "27261", "32607", "30176", "6255", "47397", "47398", "87747")
     }
+    withdrawal = {child: vector for (_, child), vector in pulls.items()}
+
+    def clears_neighbor(i, j):
+        # A curved shell can surround the support below its host. Require
+        # separation at rest AND along the full withdrawal ray for non-mates.
+        from .contact import contact
+
+        if i not in withdrawal:
+            i, j = j, i
+        return (
+            i in withdrawal
+            and not contact(parts[i], parts[j])
+            and not contact(parts[i], parts[j], withdrawal[i])
+        )
+
     clearances = []
     tested = set()
     for bucket in grid.values():
@@ -633,6 +648,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                     continue
             elif (i in turned or j in turned) and not bodies[i].intersects(bodies[j]):
                 continue
+            if mechanical_parts and clears_neighbor(i, j):
+                continue
             issue("collision", i, j)
     studgrid = defaultdict(list)
     for (point, d), i in studs.items():
@@ -658,8 +675,12 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
-                if (i, q) in pulls and parts[i].part == "3024" and j is None:
-                    # The single stud is already paired to the pinned round socket.
+                if (i, q) in pulls and parts[i].part in {"3024", "3626b", "3062b"}:
+                    # These hosts have one stud. The pinned attachment consumes it.
+                    if j is not None:
+                        issue("occupied_connector", i, q, j)
+                    continue
+                if q in mechanical_parts and clears_neighbor(q, i):
                     continue
                 if j is not None and (turntables.get(q) == j or j in nested.get(q, ())):
                     continue

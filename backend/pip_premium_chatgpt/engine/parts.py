@@ -409,7 +409,9 @@ CLEAR_ROWS = {
 
 @lru_cache(maxsize=256)
 def colors(part):
-    return {int(c) for c in db("available").get(part, {})} & COLOR_CODES & palette().keys()
+    # The only stocked finish for this windscreen is Medium Nougat.
+    allowed = COLOR_CODES | {84} if part == "22483" else COLOR_CODES
+    return {int(c) for c in db("available").get(part, {})} & allowed & palette().keys()
 
 
 def layout_colors(part):

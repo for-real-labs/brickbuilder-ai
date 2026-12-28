@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-28 | Pip Premium ChatGPT | [Part search tags and accessory mounts](2026-12-28-pip-premium-chatgpt-part-tags.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [One-time Brickwith profile backfill](2026-12-28-pip-premium-chatgpt-profile-backfill.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Visual examples and the seated fisherman](2026-12-28-pip-premium-chatgpt-visual-examples.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Figure recognition and searchable study keywords](2026-12-28-pip-premium-chatgpt-figure-search.md) |
