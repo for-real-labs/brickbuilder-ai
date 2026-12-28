@@ -24,7 +24,8 @@ Pip Standard, Current Pip Premium and the separate Claude version retain their e
 - All 60,029 placements in the searchable archives passed the Pip Standard part and color check. All 1,082 search IDs remain, including 73 models, 386 sections, 481 techniques and 142 catalog studies. The changed text of 114 records will use new embedding cache keys.
 - Three offline searches with saved feature lists for a lakehouse, A-frame and coupe returned the same model, section, technique and catalog reference IDs as the prior version. The two workshop coupe programs each won their own geometry-only comparison.
 - Twenty local exports passed assembly replay and had no reported weak links. These included the ten workshop examples, five additional vehicle studies and five local exercises. The parts CSVs and supplier import files matched the 16,105 exported placements. The seven car builds also passed the opening hood checks. The Mustang retains its projecting arches and has plain trim in place of the printed badge. Its part count rose from 934 to 980.
-- Local tests with the geometry library passed 361 checks. The Linux-only system call filter test skipped on macOS. No model calls or AI credits were used.
+- Across front, side, rear, top and oblique projections of the fifteen main builds, a taller substitute for the pheasant crown stood out. A lower green assembly raised its side-view silhouette overlap with the original from 85.35% to 98.74%. A stocked printed round tile preserves the eye highlights.
+- The first full run with the geometry library passed 361 checks. A follow-up test protects the height and color of the small bird crown. The Linux-only system call filter test skipped on macOS. No model calls or AI credits were used.
 
 ## Not verified
 

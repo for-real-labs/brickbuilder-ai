@@ -6,7 +6,7 @@
   "lesson": "Align both feet, head, beak and dropped tail about one midline. Curve the cheeks around the eyes before closing the crown.",
   "author": "BrickBuilder",
   "license": "MIT",
-  "placement_sha256": "072da362b3d10a03641dd51348c77a5f4ccb13a67e6ebc229298603e5e46048d",
+  "placement_sha256": "44e12277e8b2bb39744b0fc3e314fde5c01706afde2202c14739066979e1b9d3",
   "sections": [
     {
       "id": "eyes",
@@ -17,11 +17,11 @@
         {
           "id": "return-cheek",
           "feature": "eye cheek brow iris pupil socket",
-          "shape": "natural round close fit inset hollow",
+          "shape": "natural highlight close fit inset hollow",
           "how": "Bring a curved return around the outer edge of the iris. Check the contact plane behind the pupil and the gap below the brow from straight ahead.",
-          "benefit": "A contrasting pupil sits within the cheek line without a hollow rim.",
+          "benefit": "A highlighted pupil sits within the cheek line without a hollow rim.",
           "parts": [
-            "98138",
+            "98138pz0",
             "27925",
             "73825"
           ]
@@ -80,5 +80,5 @@
       ]
     }
   ],
-  "ordered_sha256": "fafbab497c5618f492e2eeb0fa8eee7f01f3a3a21a6694bdb312e7cd2dd17447"
+  "ordered_sha256": "bc22805cd16a3bbd5ad090565fded9ca64e6b88ce1ba10e8dc451bebaccfbfd2"
 }

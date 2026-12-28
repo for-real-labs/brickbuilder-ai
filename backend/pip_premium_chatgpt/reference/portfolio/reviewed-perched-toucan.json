@@ -6,7 +6,7 @@
   "lesson": "Use a continuous shoulder line, then shape the underside and the bill as separate curves. Inspect the width from the front.",
   "author": "BrickBuilder",
   "license": "MIT",
-  "placement_sha256": "edd75baae11d63119bb110e027f8ba9295d6434755438c5df445e6aec9590ff7",
+  "placement_sha256": "6d5a4075f663680e0348b1b0650af62e33cc9ce4eabe9c76c40663ea18e60662",
   "sections": [
     {
       "id": "torso",
@@ -45,5 +45,5 @@
       ]
     }
   ],
-  "ordered_sha256": "729febfded3dfbd3199fb46ff7cfa319dd194476a8f52d582c71f15dec65092c"
+  "ordered_sha256": "ca913974e0ee217a30470d857069b7cf1375e9ad25e643685cb8065b3b1c7fd1"
 }

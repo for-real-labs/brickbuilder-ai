@@ -163,7 +163,7 @@ NAMED.update(
     point="66956",
     domeEdge="5907",
     domeCorner="5906",
-    cornerCap="5848",
+    cornerCap="7126",
     bevelLeft="80177",
     bevelRight="80178",
     rim="27925",
@@ -192,7 +192,7 @@ NAMED.update(
 # Ball and socket centres relative to the LDraw origins.
 BALLS = {"14417": (0, 4, -20), "22890": (30, 4, 0)}
 SOCKET_CENTER = (30, 4, 0)
-EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p0b"}
+EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p0b", "98138pz0"}
 PLANTS = {"32607": 1, "6148": 1, "3565": 1, "30176": 3, "35473": 2, "6255": 2}
 BRACKETS = {"99207", "44728", "99781", "73825", "36841"}
 SIDE = {"4070", "87087", "11211", "32952", "47905"} | BRACKETS
@@ -533,8 +533,6 @@ def profile(part):
         return Profile(
             low, high, np.array([[-20, 32, 0], [0, 32, -20], [0, 32, 0]]), g.studs, 2, 2, 4
         )
-    if part == "1871":
-        return Profile(low, high, np.array([[10, 32, -10]]), g.studs, 1, 1, 4)
     if part == "35787":
         # The right-angle corner is the only full stud socket. The other
         # two corners of the 2x2 square sit directly on the diagonal.
@@ -980,7 +978,7 @@ def flush_eye(x, z, y, direction, base, cheek, rim, iris, section, framed=False)
     if iris == 15:
         put("14769p01", 15, 2, turn="R" if direction == "L" else "B")
     else:
-        put("98138", 0, 2)
+        put("98138pz0", 0, 2)
     return out
 
 
@@ -1336,7 +1334,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         # A headlight brick sets the mounting plane four LDU inside
         # the side of the head. The eye tile rests just above the sill.
         head = standard("4070", x, z, y, base, direction, section)
-        eye = Instance("98138", 0, head.xyz + [0, 10, 0] + 14 * u, sideways, section)
+        eye = Instance("98138pz0", 0, head.xyz + [0, 10, 0] + 14 * u, sideways, section)
         return [head, eye]
     if kind == "pupils":
         head = standard("47905", x, z, y, base, direction, section)
@@ -1344,7 +1342,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
             head,
             *[
                 Instance(
-                    "98138",
+                    "98138pz0",
                     0,
                     head.xyz + [0, 10, 0] + sign * 18 * u,
                     sideways @ (np.diag([-1.0, -1.0, 1.0]) if sign < 0 else IDENTITY),
@@ -1446,7 +1444,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
         aim = "R" if direction == "L" else "B"
         if kind in ("songbird", "brightEye"):
             layer(
-                "98138",
+                "98138pz0",
                 3,
                 0,
                 turn=aim if kind == "songbird" else "B",

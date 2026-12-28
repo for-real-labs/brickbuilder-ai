@@ -306,6 +306,16 @@ def test_each_reviewed_build_replays_and_sections_are_exact(path):
 
 
 @HAS_LIBRARY
+def test_small_bird_crown_is_level_and_keeps_the_requested_green():
+    plan = build.Plan(sandbox.interpret("roundedHead(0,0,0,288,4,28,15,484,false)"))
+    parts, sources = plan.compile()
+    assert len(parts) == len(sources)
+    cap = [p for p in parts if p.part == "7126"]
+    assert len(cap) == 6 and {(p.color, p.xyz[1]) for p in cap} == {(288, -112)}
+    assert sum(p.part == "98138pz0" and p.color == 0 for p in parts) == 2
+
+
+@HAS_LIBRARY
 def test_teal_peacock_supports_stay_connected_when_a_finish_is_missing():
     from pip_premium_chatgpt.engine import repair
 

@@ -6,7 +6,7 @@
   "lesson": "Build from walkingFeet and archedKeel. Match the chest and head to that keel before fitting the long tail.",
   "author": "BrickBuilder",
   "license": "MIT",
-  "placement_sha256": "f6af0a6100f2041efa4d8cd5232b44a64f7b4390bc46d1d2b05e3e3517c1c840",
+  "placement_sha256": "67b98ea986d0c49cd2880244ddacafce6981ad6c200d21d018f4d4e06dc4d89e",
   "sections": [
     {
       "id": "feet",
@@ -39,5 +39,5 @@
       "placements": [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125]
     }
   ],
-  "ordered_sha256": "8bc01dcaf4a3dd10248dbc3cc62f38a930870748b03df38ce0cb76684dae042d"
+  "ordered_sha256": "a1e511b4591704f2a389df8984ce9654cb2e9c34311e8c75fa9d2b9b1fc66952"
 }

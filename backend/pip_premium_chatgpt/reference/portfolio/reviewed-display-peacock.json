@@ -6,7 +6,7 @@
   "lesson": "Repaired 363-piece replay. Build the keel and shoulder supports before mounting the articulated fan. Recheck each pair for contact at the final angles.",
   "author": "BrickBuilder",
   "license": "MIT",
-  "placement_sha256": "f8ee9c4c56497eedef142147150ff0579704e55e1aa15fbf990a781c5c1bbd72",
+  "placement_sha256": "aca3157535299dffca370ea3d463cbbfe850bcb9d0442e19c44b247431dd9ba6",
   "sections": [
     {
       "id": "fan",
@@ -47,5 +47,5 @@
       "placements": [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]
     }
   ],
-  "ordered_sha256": "4e6b718c4bf8693bcaa68cf117576622a86160aebc74c531bd39ec16ee90b82a"
+  "ordered_sha256": "e97169a744ee9b6e3e98cde1e14371e90ccec1aa8cbeff288b81a8e8177aba4a"
 }

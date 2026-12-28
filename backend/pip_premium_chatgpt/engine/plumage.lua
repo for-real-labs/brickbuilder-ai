@@ -488,12 +488,12 @@ function roundedHead(x,z,y,cap,mask,bill,ring,throat,compact)
   plate(x-1,z+3,y+8,2,1,bill)
   piece("point",x-1,z+3,y+8,bill,"F")
   brick(x-1,z,y+8,2,1,cap)
-  piece("cornerCap",x-1,z,y+11,cap,"L")
+  piece("cornerCap",x-1,z,y+11,cap,"B")
   piece("cornerCap",x,z,y+11,cap,"B")
   piece("archCap",x-1,z+1,y+11,cap,"L")
   piece("archCap",x,z+1,y+11,cap,"R")
   piece("cornerCap",x-1,z+2,y+11,cap,"F")
-  piece("cornerCap",x,z+2,y+11,cap,"R")
+  piece("cornerCap",x,z+2,y+11,cap,"F")
 end
 
 -- The lateral 3x2 bricks bridge the rounded leading edge and the
