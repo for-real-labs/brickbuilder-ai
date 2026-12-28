@@ -95,9 +95,9 @@ def select(domain, targets, search, issues=None):
     library = catalog()
     bodies, sections = [], []
     for row in library.values():
-        if domain not in row["domains"]:
-            continue
         if row["kind"] == "model" and not row.get("component"):
+            if domain not in row["domains"]:
+                continue
             hit = search.hits.get(0, {}).get(document(row))
             if not hit or not subject:
                 continue
@@ -138,8 +138,11 @@ def select(domain, targets, search, issues=None):
         cues = heading | terms(f["detail"])
         issue = (issues or {}).get(f["id"], {})
         repair = terms(issue.get("observed", "")) | terms(issue.get("action", ""))
+        via = terms(" ".join([*f.get("parents", []), f.get("action", "")]))
         ranked = []
         for row in sections:
+            if f.get("family", domain) not in row["domains"]:
+                continue
             hit = hits.get(document(row))
             if not hit:
                 continue
@@ -157,7 +160,7 @@ def select(domain, targets, search, issues=None):
             if (
                 not hit.get("parts")
                 and hit.get("similarity", 0) < 0.55
-                and (not anchors or (heading and not (heading | repair) & labels))
+                and (not anchors or (heading and not (heading | repair | via) & labels))
             ):
                 continue
             if "roof" in labels and "steep" in labels and cues & {"low", "shallow", "flat"}:

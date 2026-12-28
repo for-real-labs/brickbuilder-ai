@@ -51,6 +51,8 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 | “It’s good, add as example.” | Saves the approved build, sections, parts, techniques and lessons. “Update learnings” or “add learnings” after approval also works. |
 | “Yes” to a specific approval and save proposal | Saves the revision and scope in that proposal. |
 
+Before saving, Codex [expands search terms](.agents/skills/brickbuilder-fix-model-or-add-example/references/add-example.md#expand-and-test-search-terms) separately for the example, sections, parts and techniques. It tests alternate wording, exact part IDs and incompatible requests. A guitarist’s hand can find a compatible grip from a seated angler without searching for fishing.
+
 Both paths use the same checks for parts, connections and assembly order. Changes to the reviewed model need fresh approval. You can limit a save to one section or just the example. Codex checks for duplicates, preserves a proven method when a linked alternative fits a different shape, and tests retrieval for the approved changes. It reports what it added or reused, remaining limitations and where the changes are available. The [Pip Premium library](backend/pip_premium_chatgpt/README.md#construction-studies) supplies the records to future builds and edits after deployment.
 
 Codex discovers the skill in this checkout. To use it across projects, run the following once from the repository root in a stable checkout. This also removes the old skill link if it points to this checkout.

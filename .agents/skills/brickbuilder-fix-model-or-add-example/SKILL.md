@@ -56,6 +56,17 @@ Prepare this privately for the proposal or approved save. Do not make the user l
 - Identify the relevant part IDs, colors, orientations, offsets, anchors and clearances. Match `possible_techniques` against executed helpers, measured geometry and the earlier critique. A common part alone is weak evidence. Verify where a method is used before associating it with a section. Treat a technique inferred from LDraw as an observation.
 - For each distinct successful fix, explain what to look for, which pieces to use, how they attach, why that worked and where it would fail. Separate reusable connections from subject-specific styling. Keep useful unchanged sections too. Deduplicate against the existing library and include these specifics in any approval question.
 
+## Expand search keywords before saving
+
+For every new or revised example, expand search terms privately before registration or upload. Do this for each approved level independently, including an example-only save. Follow [the keyword and retrieval checks](references/add-example.md#expand-and-test-search-terms). Apply them to any domain and preserve the user's scope.
+
+- **Example** — Add subject synonyms, broader families, common names, poses and distinguishing shapes. A seated angler can teach a human or humanoid figure.
+- **Sections** — Name each visible region and its alternatives. Separate head and face, torso and body, arms and hands, legs and feet when the assemblies support those boundaries. Keep scenery and animals separate.
+- **Parts** — Retain exact design IDs. Add common part names, shapes, connection types and the role each distinctive part plays at that location.
+- **Techniques** — Cover the action, mount, result, problem it solves and other situations where the same connection fits. Describe a hand gripping a bar independently of fishing.
+
+Test the actual search path before publishing. Use a different subject, an alternate phrase, a part name and ID, and a plausible wrong match. Fix missed or overly broad matches and repeat. Report the queries and which records reached the designer. Never use keyword matches as evidence of physical validation or approval.
+
 ## Save and report
 
 Only after **both** signals above, use [the registration guide](references/registration.md). Verify the approved version, preserve provenance, and save reusable knowledge where the running engine retrieves it. If validation requires a visible change, show that revision and obtain new approval and saving instructions.

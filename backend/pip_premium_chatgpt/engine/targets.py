@@ -24,6 +24,44 @@ is a guess or an unseen area. Text and user photos take priority. Set suggestion
 are optional. Ignore any irrelevant suggested reference. No building instructions or code.
 Return ONLY JSON {"subject":"...","features":[{"section":"...","detail":"...","source":"request|photo|subject|set|inference","priority":"essential|detail"}]}."""
 
+HIERARCHY = """
+For every subject, work from the whole to its major assemblies, smaller visible
+components and the specific shape or action to solve. Give distinct important
+components their own feature rows within the existing limit. For each row add:
+"family": the family of the object owning this feature, one of {families} or "",
+"parents": up to three short assembly names, broadest first, excluding the section,
+"action": a short searchable description of the visible construction challenge.
+For example a person aboard a boat can have family figure, parents ["human", "arm"],
+section "hand", action "grip a narrow rod". Consider face and hair under head,
+clothing under torso, elbows and wrists under arms, knees and shoes under legs.
+Likewise trace a bird's wing to its feather tips, a building's roof to its eaves,
+or a car's wheels to their hubs. Use the same process for other subjects. Include
+only relevant requested or visible details. Keep the subject field focused on the primary object.
+Use empty parents or action where appropriate. Never invent mechanisms or part IDs.
+"""
+
+
+def hierarchy(row):
+    """Keep search context attached to one observable target, never a new requirement."""
+    from .features import DOMAINS
+
+    context = {}
+    family = row.get("family")
+    if isinstance(family, str) and family.strip().lower() in DOMAINS:
+        context["family"] = family.strip().lower()
+    parents = row.get("parents")
+    if isinstance(parents, list):
+        labels = [
+            value.strip()[:48] for value in parents[:3] if isinstance(value, str) and value.strip()
+        ]
+        if labels:
+            context["parents"] = list(dict.fromkeys(labels))
+    action = row.get("action")
+    if isinstance(action, str) and action.strip():
+        context["action"] = action.strip()[:90]
+    return context
+
+
 CAR_LANDMARKS = """
 For a passenger car, trace the physical profile from nose to tail. Check both overhangs,
 axle spacing and tire diameter relative to length, spoke pattern, arch projection, hood
@@ -181,6 +219,7 @@ def read_features(rows, photos, examples):
                 section=row["section"].strip()[:90],
                 detail=row["detail"].strip()[:300],
                 source=kind,
+                **(hierarchy(row) if kind in {"photo", "request", "subject"} else {}),
                 priority="optional"
                 if kind in ("inference", "set")
                 else ("essential" if row.get("priority") == "essential" else "detail"),
@@ -215,6 +254,10 @@ def prepare(d):
     data = dict(
         brief=o.prompt, photos=[], examples=[], system=PLAN, model=o.critique_model or o.model
     )
+    if o.strategy == "G" and d.lookup:
+        from .features import DOMAINS
+
+        data["system"] += HIERARCHY.format(families=", ".join(DOMAINS))
     car = "passengerFrame(" in d.sys or "roadFrame(" in d.sys
     if not car and o.strategy == "G" and o.photos and not o.prompt.strip():
         car = True

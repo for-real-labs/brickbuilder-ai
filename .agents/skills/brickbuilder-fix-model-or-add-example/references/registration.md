@@ -10,6 +10,19 @@ For a direct addition, use the same checks as a repaired build. Review the [sour
 2. Review the original feedback against the accepted views. For each useful difference identify the symptom, what changed, the required mount or dimensions, why it works and when to avoid it. Search existing entries for the same method or example. Amend a matching record once. Do not invent a new technique, successful application or approval to fill a category.
 3. Keep private inputs, customer identifiers, URLs with tokens, original conversation, paid reference images and untrusted code out of Git. Use only shareable geometry and preserve author, source and license. For a limited request keep the work within that scope. If only a section is approved for sharing, use a standalone checked subassembly or document its method without storing the rest of the model.
 
+## Prepare the search terms
+
+Complete the [keyword expansion and search checks](add-example.md#expand-and-test-search-terms) before publishing. Keep the original title. Each measured model, section and technique can include up to 32 short phrases in `keywords` and a mapping of verified part IDs to local phrases in `part_keywords`. Keep each phrase within 80 characters and the expanded field within 1200 bytes. For example, a hand section using a 15712 clip might include the following fields.
+
+```json
+{
+  "keywords": ["hand", "grip", "holding a handle"],
+  "part_keywords": {"15712": ["clip tile", "bar holder"]}
+}
+```
+
+Name the clip separately in a grip technique only if that method uses it. Review figure synonyms added by the registration script. Keep aliases out of placement numbers, inventories, titles and approval digests. Use `register(parts, brief, directory=...)` in a temporary portfolio to check the candidate before saving to the real library.
+
 ## Choose the representation the engine reads
 
 - **A replayable coupe or passenger car.** Put the checked workshop program in `examples/cars/<slug>.lua` and its matching `.json` beside it. Use `title`, `layout` (`coupe` or `passenger`), `profile` and `technique`. Add `sections` as a map of relevant `hood`, `nose`, `roof`, `wheels`, `side`, `tail` and `cabin` names to precise reusable advice. Narrow eligibility with `requires` and `section_fit` only for measured constraints. Use typed arrays of allowed values, for example `"section_fit": {"roof":{"mounts":["coupe"],"requires":{"rake":[48]}}}`. Verify `engine.car_library.registered`, `validated` and independent region ranking. A renamed MPD or an editor script cannot substitute for the Lua program.

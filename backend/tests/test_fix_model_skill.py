@@ -169,6 +169,12 @@ def test_direct_example_checks_existing_builds_sections_methods_and_exact_matche
     }
 
 
+def test_shape_keywords_find_model_without_matching_its_title(monkeypatch):
+    lookup = load_tool(monkeypatch, "find_similar")
+    result = lookup.compare("autumn maples", domain="architecture")
+    assert "body:study/reviewed-autumn-lakehouse" in {r["id"] for r in result["examples"]}
+
+
 def ledger():
     return [
         {"ref": "p4 step 1", "section": "base", "placements": [1], "parts": {"3001/4": 1}},

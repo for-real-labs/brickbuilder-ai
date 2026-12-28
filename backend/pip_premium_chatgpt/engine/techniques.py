@@ -197,7 +197,12 @@ def suggestions(d, study=None, review=None, phase="draft"):
         mounts.add("study-" + domain)
     if "woodland" in mounts:
         mounts.add("study-woodland")
-    if not mounts:
+    # Nested objects can borrow measured examples, never native helper mounts.
+    by_target = {
+        f["id"]: {"study-" + f["family"]} if f.get("family", domain) != domain else mounts
+        for f in d.target
+    }
+    if not any(by_target.values()):
         return []
     catalog = choices()
     file = root / "techniques" / (phase + ".json")
@@ -209,7 +214,10 @@ def suggestions(d, study=None, review=None, phase="draft"):
                 {
                     key: ids
                     for key, ids in cached["shown"].items()
-                    if key in catalog and hybrid.compatible(catalog[key], mounts, config)
+                    if key in catalog and all(
+                        hybrid.compatible(catalog[key], by_target.get(i, set()), config)
+                        for i in ids
+                    )
                 },
                 d,
                 (d.feature_plan or {}).get("studies", {}),
@@ -229,17 +237,18 @@ def suggestions(d, study=None, review=None, phase="draft"):
     for f in d.target:
         if f.get("source") in ("inference", "set") or (focus and f["id"] not in focus):
             continue
+        local_mounts = by_target[f["id"]]
         if search:
             ranked = hybrid.methods(
                 search.hits.get(f["id"], {}),
                 catalog,
-                mounts,
+                local_mounts,
                 config,
                 search.history,
                 compare=f["id"] in focus and bool(issues.get(f["id"])),
             )
         else:
-            ranked = index().rank(f, mounts, config, issues.get(f["id"]))
+            ranked = index().rank(f, local_mounts, config, issues.get(f["id"]))
         if ranked:
             options.append({"target": f["id"], "section": f["section"], "ranked": ranked})
     if not options and not studies:

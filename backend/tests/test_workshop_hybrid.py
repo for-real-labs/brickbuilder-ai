@@ -391,3 +391,117 @@ def test_previously_successful_use_only_breaks_a_close_tie():
     winners = hybrid.references(rows, {}, "body", {"body:b": 1, "body:c": 5000})
     assert [r["file"] for r in winners] == ["b", "a", "c"]
     assert winners[0]["search"]["successes"] == 1
+
+
+@pytest.mark.parametrize("source", ["photo", "request"])
+def test_inspection_searches_each_assembly_and_action_in_mixed_scene(tmp_path, monkeypatch, source):
+    from PIL import Image
+
+    from pip_premium_chatgpt.engine import targets
+    from pip_premium_chatgpt.engine.designer import Design
+
+    photo = tmp_path / "scene.png"
+    Image.new("RGB", (16, 16)).save(photo)
+    options = Options(
+        "scene",
+        "" if source == "photo" else "A boat passing a cabin",
+        photos=(str(photo),) if source == "photo" else (),
+        workshop=True,
+        reference_search=False,
+        retrieval="keywords",
+    )
+    d = Design(options)
+    d.path = tmp_path
+
+    def inspect(run, phase, system, messages, **kwargs):
+        assert phase == "target" and '"parents"' in system and '"action"' in system
+        return json.dumps(
+            {
+                "subject": "boat",
+                "features": [
+                    {
+                        "section": "slats",
+                        "detail": "Thin parallel bands",
+                        "family": "architecture",
+                        "parents": ["cabin", "siding"],
+                        "action": "horizontal boards",
+                        "source": source,
+                        "priority": "essential",
+                    },
+                    {"section": "hull", "detail": "Blue", "family": "marine", "source": source},
+                ],
+            }
+        ), "ok"
+
+    monkeypatch.setattr(provider, "complete", inspect)
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    targets.prepare(d)
+    assert d.feature_plan["domain"] == "marine"
+    assert d.retrieval.log["stages"]["draft"]["hierarchy"] == {"1": 3}
+    assert "cabin siding horizontal boards" in d.retrieval.texts[1]
+    assert "boards" not in d.retrieval.texts[2]
+    key = "reviewed-autumn-lakehouse-walls"
+    assert d.retrieval.hits[1]["section:study/" + key]["level"] == 2
+    assert key in str(features.blocks(d))
+    assert "lesson-autumn-lakehouse-board-siding" in str(techniques.suggestions(d))
+    cached = techniques.suggestions(d)
+    assert "lesson-autumn-lakehouse-board-siding" in str(cached)
+    assert json.loads((tmp_path / "techniques/draft.json").read_text())["shown"][
+        "lesson-autumn-lakehouse-board-siding"
+    ] == [1]
+
+
+def test_hierarchy_is_bounded_and_requires_evidence():
+    from pip_premium_chatgpt.engine.targets import read_features
+
+    row = {
+        "section": "hand",
+        "detail": "wrapped around bar",
+        "source": "request",
+        "family": "Figure",
+        "parents": ["human", "arm", "arm", "hidden"],
+        "action": "x" * 300,
+    }
+    valid, guessed, malformed = read_features(
+        [row, {**row, "source": "photo"}, {**row, "family": [], "parents": "arm", "action": {}}],
+        [],
+        [],
+    )
+    assert valid["parents"] == ["human", "arm"] and len(valid["action"]) == 90
+    assert features.plan_domain("unrecognized", [valid]) == "figure"
+    for other in (guessed, malformed):
+        assert not {"action", "family", "parents"}.intersection(other)
+    assert guessed["source"] == "inference"
+
+
+def test_nested_grip_searches_hand_arm_and_action_without_changing_the_subject(
+    tmp_path, monkeypatch
+):
+    d = job(tmp_path, "keywords")
+    d.o.prompt = "Boat with a passenger"
+    d.target = [
+        {
+            "id": 1,
+            "section": "hand",
+            "detail": "wrapped around a pole",
+            "source": "request",
+            "family": "figure",
+            "parents": ["human", "arm"],
+            "action": "gripping",
+        },
+    ]
+    write_json(tmp_path / "target.json", {"subject": "boat", "features": d.target})
+    records = [
+        search_catalog.Record("section", key, key, "") for key in ("human", "arm", "hand")
+    ] + [search_catalog.Record("technique", "hold", "gripping", "")]
+    monkeypatch.setattr(search_catalog, "registered_records", lambda: records)
+    retrieval.begin(d, "marine")
+    hits = d.retrieval.hits[1]
+    assert (
+        hits["section:hand"]["score"]
+        > hits["section:arm"]["score"]
+        > hits["section:human"]["score"]
+    )
+    assert "technique:hold" in hits
+    assert d.retrieval.subject == "boat"
+    assert d.retrieval.hits[0] == {}

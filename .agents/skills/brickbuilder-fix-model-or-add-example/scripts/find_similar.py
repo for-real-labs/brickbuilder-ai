@@ -68,6 +68,7 @@ def compare(subject, queries=(), *, domain=None, digest=None):
             if row.kind not in kinds:
                 continue
             info = {}
+            anchors = hybrid.terms(row.feature)
             if row.kind == "technique":
                 item = methods[row.key]
                 if domain and not mounts.intersection(item["mounts"]):
@@ -82,10 +83,13 @@ def compare(subject, queries=(), *, domain=None, digest=None):
                 item = studies[row.key.removeprefix("study/")]
                 if domain and domain not in item["domains"]:
                     continue
+                if row.kind == "body":
+                    # Model aliases live in shape so the credited title stays intact.
+                    anchors.update(hybrid.terms(item["shape"]))
                 info = {"source": item["source"], "pieces": item.get("count")}
             elif domain and domain != "car":
                 continue  # The other replayable programs are car bodies and regions.
-            if not hit.get("parts") and not (hybrid.terms(row.feature) & set(hit["matches"])):
+            if not hit.get("parts") and not anchors.intersection(hit["matches"]):
                 continue
             results.append(
                 {

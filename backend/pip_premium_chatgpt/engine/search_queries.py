@@ -21,6 +21,8 @@ def describe(feature, issue=None):
     fields = [
         str(feature.get("section", ""))[:90],
         str(feature.get("detail", ""))[:340],
+        *feature.get("parents", []),
+        feature.get("action", ""),
         str(issue.get("observed", ""))[:200],
         str(issue.get("action", ""))[:200],
     ]
