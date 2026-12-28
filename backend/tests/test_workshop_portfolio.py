@@ -77,7 +77,9 @@ def test_standard_registries_are_complete_and_independently_retrievable():
             if key not in {v["id"] for v in found}:
                 misses.append(key)
             if row["kind"] in ("recipe", "lesson"):
-                assert row["studies"] and all(catalog[j]["count"] for j in row["studies"])
+                assert row["studies"] and all(
+                    catalog[j].get("count") or catalog[j].get("source_count") for j in row["studies"]
+                )
         else:
             assert portfolio.document(row) in hit
     assert not misses
@@ -121,6 +123,11 @@ def test_archive_images_and_subassemblies_refer_to_real_placements():
             rows = json.loads(book.read("index.json"))
             for key, row in rows.items():
                 if row["kind"] in ("recipe", "lesson"):
+                    continue
+                if row.get("visual_only"):
+                    assert row["source_count"] > 0 and key + ".json" not in book.namelist()
+                    with Image.open(BytesIO(book.read(key + ".webp"))) as image:
+                        image.verify()
                     continue
                 sample = json.loads(book.read(key + ".json"))
                 assert len(sample["placements"]) == row["count"] > 0
@@ -528,7 +535,8 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
     directory = tmp_path / "portfolio"
     register(parts, brief, directory=directory)
     for archive in (REF / "portfolio").glob("*.zip"):
-        (directory / archive.name).symlink_to(archive)
+        if not archive.name.startswith("visual-"):
+            (directory / archive.name).symlink_to(archive)
     monkeypatch.setattr(portfolio, "REF", tmp_path)
     portfolio.catalog.cache_clear()
     techniques.choices.cache_clear()
@@ -569,3 +577,82 @@ def test_part_aliases_are_scoped_and_bounded():
     ]:
         with pytest.raises(ValueError):
             expanded("figure", invalid, "hand", ["3001"])
+
+
+def test_visual_fisherman_preserves_source_and_only_indexes_stock(tmp_path, monkeypatch):
+    path = REF / "portfolio/visual-waters-edge.json"
+    brief = json.loads(path.read_text())
+    parts = ldraw.load(path.with_suffix(".ldr"))
+    assert len(parts) == 518
+    assert fingerprint(parts) == brief["placement_sha256"]
+    assert fingerprint(parts, ordered=True) == brief["ordered_sha256"]
+    catalog = portfolio.catalog()
+    available = stock.db("available")
+    assert len(brief["sections"]) == 12
+    for section in [None, *brief["sections"]]:
+        key = path.stem + ("-" + section["id"] if section else "")
+        row = catalog[key]
+        selected = [parts[i - 1] for i in section["placements"]] if section else parts
+        assert row["source_count"] == len(selected)
+        assert row["visual_only"] and not row["replay_verified"]
+        assert set(row["parts"]) == {
+            p.part for p in selected if str(p.color) in available.get(p.part, {})
+        }
+        if section:
+            for method in section["techniques"]:
+                entry = techniques.choices()["lesson-waters-edge-" + method["id"]]
+                assert entry["advisory"] and entry["studies"] == [key]
+                assert "assembly unverified" in entry["how"]
+    monkeypatch.setattr(physical, "analyze", lambda _: pytest.fail("unexpected replay"))
+    with pytest.raises(ValueError, match="ordering"):
+        register(parts[::-1], brief, directory=tmp_path)
+
+
+@HAS_LIBRARY
+def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch):
+    path = REF / "portfolio/visual-waters-edge.json"
+    brief = json.loads(path.read_text())
+    parts = ldraw.load(path.with_suffix(".ldr"))
+    monkeypatch.setattr(physical, "analyze", lambda _: pytest.fail("unexpected replay"))
+    register(parts, brief, directory=tmp_path)
+    assert (tmp_path / path.with_suffix(".ldr").name).read_bytes() == path.with_suffix(
+        ".ldr"
+    ).read_bytes()
+    with ZipFile(tmp_path / path.with_suffix(".zip").name) as book:
+        assert len(json.loads(book.read("index.json"))) == 25
+
+
+@pytest.mark.parametrize(
+    "subject,query,section,method",
+    [
+        ("human", "head", "head", "layered-face"),
+        ("humanoid", "body", "torso", "jacket-shell"),
+        ("guitarist", "grasping", "hand", "rod-grip"),
+        ("basketball player", "hands", "hand", "rod-grip"),
+        ("person", "26047", "hand", "rod-grip"),
+        ("person", "horizontal handle plate", "hand", "rod-grip"),
+        ("astronaut", "feet", "feet", "shoe-shaping"),
+        ("fisherman", "elbow", "forearm", "bent-arms"),
+        ("human", "sleeve", "shoulder", "sleeve-cap"),
+        ("human", "pelvis", "hips", "seated-hips"),
+        ("human", "knee", "legs", "bent-knee"),
+        ("fisherman", "clear water", "water", "water-layers"),
+        ("fisherman", "shoreline", "bank", "bank-edge"),
+        ("fisherman", "shaft", "rod", "shaft-segments"),
+        ("fisherman", "terrier", "dog", "raised-ears"),
+    ],
+)
+def test_visual_studies_reach_designer(tmp_path, subject, query, section, method):
+    d = design(tmp_path, subject, query, "")
+    blocks = str(features.blocks(d))
+    assert "visual-waters-edge-" + section in blocks
+    assert "assembly unverified" in blocks and "Stud sites" not in blocks
+    assert "lesson-waters-edge-" + method in str(techniques.suggestions(d))
+    if subject in {"human", "humanoid", "fisherman"}:
+        assert d.feature_plan["studies"]["model"]["id"] == "visual-waters-edge"
+
+
+@pytest.mark.parametrize("subject,query", [("bird", "feet"), ("car", "body")])
+def test_visual_figure_stays_out_of_other_domains(tmp_path, subject, query):
+    d = design(tmp_path, subject, query, "")
+    assert "waters-edge" not in str(features.blocks(d) + techniques.suggestions(d))

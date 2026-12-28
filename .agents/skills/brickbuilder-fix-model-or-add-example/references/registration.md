@@ -2,7 +2,15 @@
 
 Read this after both approval of the exact model and a request to save. Work from the app repo root. Target `backend/pip_premium_chatgpt`. The standalone experiment and other Pip variants have separate loaders.
 
-## Establish the scope
+## Visual examples
+
+Physical assembly validation is optional. When saving without replay, use the following path in place of the assembly checks and step trace below. Keep the approval, source rights, duplicate search, keyword expansion and retrieval checks.
+
+1. Inspect the LDraw model and views. Use the [fisherman brief](../../../../backend/pip_premium_chatgpt/reference/portfolio/visual-waters-edge.json) as a template. Set `"mode": "visual"`. In the backend environment, load the approved file with `parts = ldraw.load(path)` from `pip_premium_chatgpt.engine`. Use `portfolio.fingerprint(parts)` and `portfolio.fingerprint(parts, ordered=True)` for the placement and ordered digests. Number sections from one in that same order.
+2. Document substitutions, approximate steps and unresolved joints. Preserve author, source and license. Describe pose, form, color and visible details in the lessons. Do not assert a secure attachment from an image. Keep part aliases tied to actual placements.
+3. Run the same registration command below. The `visual-<id>` files include an LDR, brief and archive of images and advisory lessons. Verify all three. Search for `body:study/visual-<id>`, `section:study/visual-<id>-<section>` and `technique:lesson-<id>-<method>`. Only stocked parts enter the available inventory. Leave replay marked unverified.
+
+## Establish the scope for replay-verified builds
 
 For a direct addition, use the same checks as a repaired build. Review the [source and comparison evidence](add-example.md) again. For instruction-based work, compare the trace's ordered digest and placement numbers to this export before grouping sections. Keep only the verified parts, attachment procedure and useful lessons. Preserve shareable source and step attribution. Never include private page captures or unverified placements in the public record. Reuse existing entries when nothing differs.
 
@@ -30,13 +38,13 @@ Name the clip separately in a grip technique only if that method uses it. Review
 - **Measured techniques.** Extract any new transferable solutions into the appropriate section’s `techniques` array. Follow the [lakehouse example](../../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-autumn-lakehouse.json). Each record has `id`, `feature` terms, `shape` cues, `how`, `benefit` and the key `parts` IDs from that section. These become independently searchable as `technique:lesson-<build>-<id>` and link to the worked assembly. Reuse existing methods when applicable. For an approved car, put the replayable body in the car library and add any new measured methods with their own supporting study, avoiding duplicate whole-body suggestions.
 - **New technique or learning.** Put transferable guidance directly in the searchable section lesson or the matching method. Native methods live in `engine/techniques/*.json` arrays. Each needs a unique lowercase hyphenated `id`, `mounts`, `feature`, `shape`, `how`, `benefit` and relevant `parts`, `requires` and `example`. Confirm that `techniques.suggestions` supplies the mount for the intended subject. If a new construction is needed, implement and document the supported helper and instrument only its successful branch using `technique("id")` in the trusted Lua library or an equivalent verified command. Exercise the real sandbox and replay. Comments do not prove use. Keep observational techniques in the measured study when they have no executable implementation.
 
-From `backend/` with `LDRAW_DIR` set, run the registration command only for an approved measured study.
+From `backend/` with `LDRAW_DIR` set, run the registration command for an approved visual or measured study.
 
 ```sh
 PYTHONPATH=. .venv/bin/python scripts/register_workshop_study.py "$revision/model.ldr" "$private_brief"
 ```
 
-This produces one inspectable JSON brief and one measured archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. The Standard importer rebuilds a different archive and is unnecessary for a chat save.
+This produces one inspectable JSON brief and one archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. The Standard importer rebuilds a different archive and is unnecessary for a chat save.
 
 ## Correct a record or link an alternative
 
