@@ -7,7 +7,7 @@ from itertools import combinations, product
 
 import numpy as np
 
-from . import handle_clip
+from . import handle_clip, hollow_studs
 from .ldraw import geometry
 from .oriented import Body
 from .parts import (
@@ -247,6 +247,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             errors.append([reason, *idx])
 
     handles = handle_clip.joints(parts, issue) if backfill else {}
+    stem_hosts = hollow_studs.joints(parts, issue) if backfill else {}
     clip_hosts = set(handles.values())
     handle_frames = defaultdict(list)
     for j in handles:
@@ -313,8 +314,13 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             np.max(abs(R - ROOF_ROTATIONS[hand, 30])) < 1e-7 for hand in ("L", "R")
         ):
             clip_hosts.add(i)
-        if extended and i not in handles and i not in clip_hosts and i not in rod_parts and (
-            not axial(R) or (i not in mechanical_parts and normal != UP)
+        if (
+            extended
+            and i not in stem_hosts
+            and i not in handles
+            and i not in clip_hosts
+            and i not in rod_parts
+            and (not axial(R) or (i not in mechanical_parts and normal != UP))
         ):
             issue("unsupported_orientation", i)
         normals.append(normal)
@@ -559,7 +565,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             issue("missing_ball", i)
     pulls = {}
     if mechanical_parts:
-        pulls = mechanical.connections(parts, mechanical_parts, issue)
+        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys(), issue)
+        for child, host in stem_hosts.items():
+            pulls[host, child] = (0, -1, 0)
         for a, b in pulls:
             if a in handles.values():
                 issue("occupied_connector", a, b)
@@ -568,6 +576,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             exempt.add(tuple(sorted((a, b))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
+    for child, host in stem_hosts.items():
+        mechanisms.discard(tuple(sorted((host, child))))
     # Keep the native surface test for the single clip, including its bar.
     for child, host in handles.items():
         mechanisms.discard(tuple(sorted((host, child))))
@@ -784,7 +794,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
 
         surfaces = inspect(parts, mechanisms, issue)
     # Off-grid parts need a real bearing, locking hinge or a verified leaf stem.
-    free = set(turned)
+    free = turned.difference(stem_hosts)
     # A clip on a tilted subassembly must trace back to a real pivot.
     # Its handle cannot certify the supporting assembly's own rotation.
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
@@ -938,7 +948,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     if mechanical_parts:
         result["mechanical_connections"] = dict(
             Counter(
-                mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
+                hollow_studs.kind(parts[host].part)
+                if i in stem_hosts
+                else mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
                 for host, i in pulls
             )
         )
