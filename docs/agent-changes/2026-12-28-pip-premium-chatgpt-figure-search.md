@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-28
 - **Agent** Pip Premium ChatGPT (`pip-premium-chatgpt`)
-- **Pull request** Pending
+- **Pull request** [#657](https://github.com/for-real-labs/brickbuilder-ai/pull/657)
 
 ## What changed
 
@@ -20,7 +20,7 @@ The agent keeps its ID. The change affects retrieval within the existing engine.
 
 ## Results
 
-An offline registration fixture exercised body, section and technique retrieval for human, humanoid, person, astronaut, basketball player and guitarist prompts. A bird query excluded the figure example. No paid generations or cost measurements were made.
+All 152 backend tests in the workshop, skill and Pip Premium ChatGPT suites passed. An offline registration fixture exercised body, section and technique retrieval for human, humanoid, person, astronaut, basketball player and guitarist prompts. A bird query excluded the figure example. No paid generations or cost measurements were made.
 
 ## Not verified
 
