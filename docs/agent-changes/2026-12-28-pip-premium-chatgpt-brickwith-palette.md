@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-28
 - **Agent** Pip Premium ChatGPT (`pip-premium-chatgpt`)
+- **Pull request** [#654](https://github.com/for-real-labs/brickbuilder-ai/pull/654)
 
 ## What changed
 
