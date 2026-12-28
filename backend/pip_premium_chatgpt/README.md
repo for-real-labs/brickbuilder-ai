@@ -4,6 +4,14 @@ The signed-in administrator can choose **Pip Premium ChatGPT** under **Generatio
 
 This snapshot supports builds and edits from text and up to four reference images. For edits, the adapter adds the current model to the prompt. Selected inventories and the separate larger-parts switch are unavailable. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
 
+## Brickwith parts and colors
+
+Pip Premium ChatGPT reads the same [Brickwith inventory](../src/data/brickwith_parts.csv) as Pip Standard. The workshop uses the canonical LDraw part ID and color together. A part also needs a supported physical profile to enter a generated build. `BRICKBUILDER_PARTS_CATALOG` selects the same alternative snapshot for both processes.
+
+[Assembly templates](engine/brickwith.py) preserve the footprints expected by existing Lua commands. For instance, three panes and a header form the front windshield. The physical checks, renders, instructions and parts lists use the expanded pieces. The site checks the final model against the supplier catalog again before saving it.
+
+[Imported studies](../scripts/build_pip_portfolio.py) can be partial adaptations when the source includes unavailable molds, prints or custom geometry. Their recorded count and previews describe the adapted placements. Reviewed builds require an exact placement fingerprint and assembly replay. The importer rejects unstocked parts and colors in new studies.
+
 ## Runtime
 
 When `OPENAI_API_KEY` is available, the workshop uses OpenAI embeddings alongside literal and part-number matching. Sonnet expands initial feature descriptions. Opus can select or decline a technique for each requirement. Detailed review findings go directly into search. Keys travel to the job on stdin and never enter the Lua environment or saved request. The [retrieval settings](engine/visual-review.md#independent-reference-and-technique-search) cover local keyword lookup, alternative search modes, compatibility checks and cache lifetime.
@@ -34,4 +42,4 @@ Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_f
 ## Sources
 
 - The [OMR index](reference/index.json) and [section index](reference/studies.json) identify the source model, author, section and licence for each derived placement record and preview. The excerpts and renders use the attributed [LDraw Official Model Repository](https://library.ldraw.org/omr) models under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).
-- The compressed search indexes are derived from [Rebrickable inventory and set data](https://rebrickable.com/downloads/). They record observed colors and example set IDs for the 219 supported designs, searchable set metadata and image links. No catalog photos, private prompts, customer files or benchmark outputs are distributed here.
+- The compressed search indexes are derived from [Rebrickable inventory and set data](https://rebrickable.com/downloads/). They provide searchable set metadata, image links and optional example set IDs. A missing example set leaves the corresponding export field blank. Brickwith determines availability. No catalog photos, private prompts, customer files or benchmark outputs are distributed here.

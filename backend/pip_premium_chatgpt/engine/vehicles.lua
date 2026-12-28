@@ -2846,7 +2846,7 @@ function passengerFrame(x,z,span,w,b,rim,opts)
   if opts.rake then opts.tall=true end
   if opts.diameter==56 then
     opts.hub=opts.hub or 56908
-    assert(opts.hub==56908 or opts.hub==41896,"56 mm tires need rim 56908 or 41896")
+    assert(opts.hub==56908 or opts.hub==41896,"56 mm tires need rim 56908")
   else assert(not opts.diameter or opts.diameter==48,"Choose a 48 or 56 mm wheel") end
   if opts.loft then opts.hatch=true opts.glazed=true end
   if opts.hatch then opts.tall=true end

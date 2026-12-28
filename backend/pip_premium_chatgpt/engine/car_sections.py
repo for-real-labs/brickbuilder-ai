@@ -1,6 +1,7 @@
 """Measure end views, plan view, and actual transverse cuts through a passenger cabin."""
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
@@ -126,6 +127,43 @@ def _roof_samples(parts, at, xs, cutoff):
     return heights
 
 
+@dataclass
+class Glass:
+    xyz: np.ndarray
+    matrix: np.ndarray
+    panels: list
+
+
+def glass(parts, *, rear=False):
+    """Find a full row of adjacent, equally inclined panes in assembly coordinates.
+
+    Measure from the center of the top crossbar. A single matching part or a
+    row of upright side windows cannot mark the rake of a windshield.
+    """
+    direction = -1 if rear else 1
+    bank = [p for p in parts if p.part == "60581" and p.matrix[2, 1] * direction > 0]
+    count = 2 if rear else 3
+    for first in bank:
+        panels = []
+        for i in range(count):
+            target = first.xyz + first.matrix @ [80 * i, 0, 0]
+            pane = next(
+                (
+                    p
+                    for p in bank
+                    if np.allclose(p.xyz, target, atol=0.01) and np.allclose(p.matrix, first.matrix)
+                ),
+                None,
+            )
+            if pane is None:
+                break
+            panels.append(pane)
+        if len(panels) == count:
+            top = first.xyz + first.matrix @ [40 * (count - 1), -24, 0 if rear else 10]
+            return Glass(top, first.matrix, panels)
+    return None
+
+
 def windshield_extension(parts, screen):
     """Identify a complete bank of flush 1x2x2 panes continuing the main glass."""
     bank = {}
@@ -142,12 +180,12 @@ def windshield_extension(parts, screen):
 
 def cuts(parts):
     """Roof drop in plates across both sides, independent of the exterior silhouette."""
-    front = next((p for p in parts if p.part == NAMED["windscreen"]), None)
-    rear = next((p for p in parts if p.part == NAMED["glazing"]), None)
+    front = glass(parts)
+    rear = glass(parts, rear=True)
     if front is None or rear is None:
         return []
-    start = bounds([rear])[1, 2]
-    end = bounds([front, *windshield_extension(parts, front)])[0, 2]
+    start = bounds(rear.panels)[1, 2]
+    end = bounds([*front.panels, *windshield_extension(parts, front)])[0, 2]
     if not end > start:
         return []
     # Deliberately sample off the LEGO grid to avoid sectioning a panel seam.

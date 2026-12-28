@@ -56,7 +56,7 @@ def options(parts, groups, ordinal):
                 if pi.color != pj.color and not (left or right):
                     continue
                 c = pj.color if left else pi.color
-                if c not in colors("3023"):
+                if c not in colors("3023b"):
                     continue
                 # Prefer brick bonds. Replacing a 1x1 plate keeps its complete footprint too.
                 strength = (h == 3 or len(pts) == 1) + (v == 3 or len(cells[j]) == 1)
@@ -146,7 +146,7 @@ def widen(parts, weak):
     existing cells and the height of each course. Revalidate before use.
     """
     kinds = {n: kind for kind, numbers in RECT.items() for n in numbers}
-    kinds.update({"3062b": "brick", "6141": "plate", "98138": "tile"})
+    kinds.update({"3062b": "brick", "4073": "plate", "98138": "tile"})
     filled = set()
     blocks = {}
     for i, p in enumerate(parts):
@@ -225,7 +225,7 @@ def _separated_courses(p, v, adj, rounds):
     at = {}
     kinds = {n: k for k, nums in RECT.items() for n in nums}
     if rounds:
-        kinds.update({"6141": "plate", "98138": "tile", "3062b": "brick"})
+        kinds.update({"4073": "plate", "98138": "tile", "3062b": "brick"})
     for i, part in enumerate(p):
         if part.part not in kinds or not axial(part.matrix) or ints(-part.matrix[:, 1]) != UP:
             continue
@@ -368,7 +368,7 @@ def seam(p, r, adj):
                         u, v = min(sites)
                         repl.append(
                             standard(
-                                "3023" if len(sites) == 2 else "3024",
+                                "3023b" if len(sites) == 2 else "3024",
                                 u,
                                 v,
                                 h,

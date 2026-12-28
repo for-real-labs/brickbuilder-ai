@@ -50,7 +50,7 @@ def label(p):
     if p.part == "35789" and norm == UP:
         x, y, z = (spec.sockets @ p.matrix.T + p.xyz).min(axis=0)
         return f"X {x / 20:g} · Z {z / 20:g} · Y {-y / 8:g} · fit rounded lip over tire"
-    if p.part == "60470b":
+    if p.part == "60470a":
         angle = np.degrees(np.arctan2(p.matrix[2, 1], p.matrix[1, 1]))
         if angle == 0:
             return "Snap both clips onto the handle · set the lid level"
@@ -98,7 +98,7 @@ def label(p):
         return f"{face.title()} · turned {angle:.0f}° · follow the 3D view"
     if p.part == "4728":
         return f"Flower center · X {p.xyz[0] / 20:g} · Z {p.xyz[2] / 20:g} · Y {-hi[1] / 8:g}"
-    if p.part == "32123b":
+    if p.part == "32123":
         if p.color == 71:
             return "Slide the outer half bush against the axle stop before inserting the axle"
         return "Align the half bush on the indicated end of the axle, next to the bearing or rim"
@@ -113,8 +113,6 @@ def label(p):
     if norm != UP:
         if p.part == "76795":
             return f"Press onto {face} studs · keep the bevel facing out over the tire"
-        if p.part in ("63864p02", "98138p09"):
-            return "Press onto " + face + " studs · keep the horse upright"
         if p.part.startswith(("98138p", "14769p")):
             return "Press onto " + face + " studs · align the highlight as shown"
         return "Press onto " + face + " studs"
@@ -139,16 +137,14 @@ def label(p):
         "3937",
         "13547",
         "87552",
-        "15068pt2",
-        "42918p02",
-        "6267",
+        "60581",
         "5852",
         "32803",
         "24201",
         "48092",
         "5152",
         "27507",
-        "3660b",
+        "3660",
         "16577",
         "76797",
         "79491",
@@ -156,18 +152,18 @@ def label(p):
         "41749",
         "41750",
         "22385",
-        "5906",
+        "67810",
         "5907",
-        "5848",
+        "1871",
         "79393",
         "30357",
         "6003",
         "27925",
         "54200",
         "85984",
-        "11477",
+        "29119",
+        "29120",
         "15068",
-        "93606",
         "50950",
         "3039",
         "3037",
@@ -177,9 +173,7 @@ def label(p):
         "4286",
         "3298",
         "87087",
-        "11211",
         "4070",
-        "32952",
         "3700",
         "2417",
         "2423",
@@ -200,7 +194,7 @@ def label(p):
         "66956",
         "43722",
         "43723",
-        "4287b",
+        "4287",
         "3747b",
         "49668",
         "60592",
@@ -366,7 +360,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             from .catalog import db
 
             for (n, c), qty in sorted(inventory.items(), key=lambda x: (x[0][1], x[0][0])):
-                w.writerow([n, title(n), c, color_name(c), qty, db("evidence")[n][str(c)]])
+                w.writerow([n, title(n), c, color_name(c), qty, db("evidence").get(n, {}).get(str(c), "")])
         with (path / "placements.csv").open("w", newline="") as f:
             w = csv.writer(f)
             w.writerow(
@@ -444,7 +438,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
         )
         verify(path, checked=checked)
         views(replay, path, size=size, yaw=yaw)
-        credits = "Geometry from the LDraw Parts Library. Rendered and triangulated locally.\nhttps://library.ldraw.org/updates\nCC BY 2.0 https://creativecommons.org/licenses/by/2.0/ and CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ per file.\nInventory evidence from Rebrickable https://rebrickable.com/downloads/\n\n"
+        credits = "Geometry from the LDraw Parts Library. Rendered and triangulated locally.\nhttps://library.ldraw.org/updates\nCC BY 2.0 https://creativecommons.org/licenses/by/2.0/ and CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ per file.\nPart and color availability from Brickwith. Example set IDs from Rebrickable https://rebrickable.com/downloads/\n\n"
         for n in sorted({p.part for p in parts}):
             credit = [
                 line[2:].strip()

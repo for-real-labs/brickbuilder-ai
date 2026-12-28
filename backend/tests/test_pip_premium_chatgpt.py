@@ -12,7 +12,9 @@ import pytest
 
 from pip_premium_chatgpt import generation, worker
 from pip_premium_chatgpt.engine import catalog, provider, references, sandbox
-from pip_premium_chatgpt.engine.parts import APPROVED
+from pip_premium_chatgpt.engine.parts import APPROVED, COMPONENTS, LAYOUT, MODULES
+from src.utils.parts_catalog import PartsCatalog, PartsUnavailable
+from src.utils.supplier_catalog import catalog_path
 
 BRICK = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
 MODEL = "0 Test\n" + BRICK + "0 STEP\n" + BRICK.replace("4 0 0", "4 0 -24")
@@ -99,12 +101,38 @@ def test_job_cancellation_terminates_process(tmp_path, monkeypatch):
 
 
 def test_saved_public_data_is_complete():
-    assert APPROVED == set(catalog.db("available")) == set(catalog.db("evidence"))
+    stock = catalog.db("available")
+    expected = PartsCatalog.load(catalog_path(), id_column="part_id")
+    assert {(n, int(c)) for n, cs in stock.items() for c in cs} == set(expected.parts)
+    assert APPROVED == (LAYOUT - MODULES.keys()) | COMPONENTS
+    assert APPROVED <= stock.keys()
+    assert APPROVED.isdisjoint(MODULES)
+    evidence = catalog.db("evidence")
+    assert evidence and evidence.keys() <= APPROVED
+    assert all(cs and cs.keys() <= stock[n].keys() for n, cs in evidence.items())
     assert catalog.find_sets("cabin")
     for row in references.index():
         assert row["author"] and row["license"]
         assert (references.REF / row["preview"]).is_file()
         assert references.inspect_assembly(row["id"])
+
+
+@pytest.mark.parametrize("number, color", [("3001", 1), ("alias", 4), ("6267", 40)])
+def test_worker_cannot_return_an_unstocked_part_finish_or_studio_alias(
+    tmp_path, monkeypatch, number, color
+):
+    source = tmp_path / "limited.csv"
+    source.write_text("part_id,color_id,studio_part_id\n3001,4,alias\n")
+    monkeypatch.setenv("BRICKBUILDER_PARTS_CATALOG", str(source))
+
+    def run(work, job, on_event):
+        assert generation._environment(work)["BRICKBUILDER_PARTS_CATALOG"] == str(source.resolve())
+        save_model(work, BRICK.replace("1 4 ", f"1 {color} ").replace("3001.dat", number + ".dat"))
+
+    monkeypatch.setattr(generation, "_work", run)
+    monkeypatch.setattr(generation.premium, "_preview", Mock(side_effect=AssertionError))
+    with pytest.raises(PartsUnavailable):
+        generation.build(tmp_path, "Brick", [], "key", None)
 
 
 def test_lua_script_cannot_read_files_or_use_python():

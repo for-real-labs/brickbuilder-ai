@@ -19,6 +19,9 @@ from .paths import write_json
 # Profile groups share cross-section and connection planes. Rectangular runs
 # are packed only in their original layer, never vertically through a bond.
 PROFILE_GROUPS = {family[0]: tuple(NAMED[k] for k in family) for family in COURSES}
+# The finishing pass runs after compilation. A slim curved slope may have
+# either handedness. Keep its real ID when applying a new surface finish.
+PROFILE_GROUPS["curve"] = ("29119", "29120", NAMED["curve2"])
 GROUPS = {part: group for group, ids in {**PROFILE_GROUPS, **RECT}.items() for part in ids}
 ALIASES = {
     "brown": (6, 70, 308),

@@ -8,62 +8,24 @@
   "license": "https://creativecommons.org/licenses/by/2.0/",
   "techniques": "axle",
   "study_note": "Inspect the local placement of axle elements and their support. Adapt only the relevant connection.",
-  "parts": 4,
+  "parts": 3,
   "dimensions_ldu": [
-    86.326,
-    44.0,
-    86.5
+    40.0,
+    8.0,
+    40.0
   ],
-  "studs": 4,
+  "studs": 0,
   "inventory": {
-    "64951": 1,
     "98138": 3
   },
   "fragment": "",
   "preview": "assemblies/21318-study-114-28.png",
   "details": "assemblies/21318-study-114-28.json",
   "placements": [
-    "1 70 0 0 0 1 0 0 0 1 0 0 0 1 64951.dat",
     "1 43 -10 -15 10 1 0 0 0 1 0 0 0 1 98138.dat",
     "1 43 10 -15 10 1 0 0 0 1 0 0 0 1 98138.dat",
     "1 43 10 -15 -10 1 0 0 0 1 0 0 0 1 98138.dat"
   ],
-  "studs_index_xyz_normal": [
-    [
-      0,
-      -10.0,
-      -7.0,
-      -10.0,
-      0.0,
-      -1.0,
-      0.0
-    ],
-    [
-      0,
-      10.0,
-      -7.0,
-      -10.0,
-      0.0,
-      -1.0,
-      0.0
-    ],
-    [
-      0,
-      -10.0,
-      -7.0,
-      10.0,
-      0.0,
-      -1.0,
-      0.0
-    ],
-    [
-      0,
-      10.0,
-      -7.0,
-      10.0,
-      0.0,
-      -1.0,
-      0.0
-    ]
-  ]
+  "studs_index_xyz_normal": [],
+  "stocked_excerpt": true
 }

@@ -17,7 +17,7 @@ from PIL import Image
 from . import car_sections, provider, silhouette
 from .build import Plan
 from .ldraw import bounds, geometry
-from .parts import NAMED, TIRES, colors
+from .parts import NAMED, TIRES, layout_colors
 from .paths import ROOT, write_json
 from .render import camera, render
 from .sandbox import interpret
@@ -198,7 +198,9 @@ def projections(parts, trace):
     tires = sorted([p for p in parts if p.part in TIRES], key=lambda p: p.xyz[2])
     if len(tires) != 4:
         raise ValueError("Study needs two axles")
-    screen = next(p for p in parts if p.part == NAMED["windscreen"])
+    screen = car_sections.glass(parts)
+    if screen is None:
+        raise ValueError("Study needs a complete windshield")
     lo, hi = bounds(parts)
     # Project individual part bounds instead of a single rectangular car box.
     low = np.array([geometry(p.part).low for p in parts])
@@ -226,10 +228,9 @@ def projections(parts, trace):
     crest = pos[roof < lo[1] + 3].mean(axis=0)
     crest[1] = lo[1]
     marks["peak"] = pixel(crest)
-    rear = next((p for p in parts if p.part == NAMED["glazing"]), None)
+    rear = car_sections.glass(parts, rear=True)
     if rear is not None:
-        mesh = geometry(rear.part)
-        ends = [rear.xyz + rear.matrix @ [0, y, 0] for y in (mesh.low[1], mesh.high[1])]
+        ends = [rear.xyz, rear.xyz + rear.matrix @ [0, 96, 0]]
         marks["deck"] = pixel(max(ends, key=lambda v: v[1]) + [side * 100, 0, 0])
     tire = geometry(tires[0].part)
     diameter = tire.high[1] - tire.low[1]
@@ -718,7 +719,7 @@ def paint_options(config):
         parts.extend(["76795", "15573", "32952", "16577", "5852"])
     if config.get("arch") == "slender":
         parts.extend(["80015", "27507", "99781", "16577", "5852"])
-    stock = [colors(n) for n in parts]
+    stock = [layout_colors(n) for n in parts]
     return {c: sum(c in row for row in stock) for c in sorted(set.union(*stock))}, len(stock)
 
 
@@ -827,7 +828,7 @@ Chosen layout and residual corrections\n""" + json.dumps(choice)
             "\nUse coupePanels after roadFrame for the chosen glass angles. The selected "
             "crown, haunch and pillar describe a starting point. Shape these independently "
             "and select a compatible hub. The 48 mm tire has more rubber around the rim. "
-            "The larger 56 mm wheel carries a low-profile tire on 56908 or 41896. Adapt "
+            "The larger 56 mm wheel carries a low-profile tire on 56908. Adapt "
             "to meet the actual image. A reopened vote supersedes earlier dimensions. "
             "The study has placeholder doors, lamps, wheel arch trim and bumpers. "
             "Design these from the photo, including whether the grille is straight or swept. "
@@ -910,7 +911,7 @@ def check_build(path, parts, outline, study=None):
     }
     main = silhouette.subject(parts)
     wheels = [p for p in main if p.part in TIRES]
-    if len(wheels) == 4 and any(p.part == NAMED["windscreen"] for p in main):
+    if len(wheels) == 4 and car_sections.glass(main) is not None:
         actual = projections(main, obs["view"])
         spread = np.ptp([p.xyz[2] for p in wheels])
         report["built"] = {

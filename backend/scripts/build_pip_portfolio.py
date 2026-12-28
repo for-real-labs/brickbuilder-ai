@@ -19,13 +19,15 @@ from pip_agent import examples, vehicle_models
 from pip_agent.app import Workbench
 from pip_agent.examples.full_vehicle import BRACED_SIAN, EXAMPLES, load_vehicle
 from pip_agent.examples.vehicle_accessories import workshop_options
-from pip_agent.examples.vehicle_parts import definition
 from pip_agent.helpers import HELPERS
 from pip_agent.kit import Kit, KitError
+from pip_agent.palette import nearest_color
 from pip_agent.recipes import CATALOG, script_with_recipes
 from pip_agent.recipes.memory import KEYWORDS
 from pip_agent.sandbox import execute_script
-from pip_premium_chatgpt.engine import build, ldraw, render
+from pip_agent.stock import StockedParts
+from pip_premium_chatgpt.engine import brickwith, build, ldraw, render
+from pip_premium_chatgpt.engine.catalog import db
 from pip_premium_chatgpt.engine.parts import APPROVED, NAMED, rectangles, standard
 from pip_premium_chatgpt.engine.paths import REF
 
@@ -95,22 +97,43 @@ def from_public_script(script):
 
 
 @cache
-def drawing_part(name):
-    # Standard also ships licensed render-only subparts. Never add them to
-    # Premium's approved physical profiles to make an import pass.
-    path = definition(name + ".dat")
-    if path is None:
-        return name
-
-    def child(filename):
-        return ldraw.geometry(drawing_part(filename.removesuffix(".dat")))
-
-    mesh = ldraw._triangulate(path.read_text().splitlines(), child)
-    return ldraw.EmbeddedPart(name, mesh)
+def replacement(number):
+    stock = donor_stock()
+    # These decorative round tiles have embedded artwork. Only the unprinted
+    # base is orderable. Other stickers and custom meshes are never placed.
+    if number in {"bbv-10252-1-89", "bbv-10252-1-90"}:
+        return "98138"
+    if number == "87580":
+        return "18674"  # center stud at the same height, round corners
+    return stock.find(number) or stock.similar(number)
 
 
-def drawable(parts):
-    return [replace(p, part=drawing_part(p.part)) for p in parts]
+@cache
+def donor_stock():
+    b = bench()
+    return StockedParts(b.library, b.shapes, b.palette)
+
+
+def stocked_excerpt(parts):
+    """Adapt public, advisory geometry only. Reviewed builds must pass as submitted."""
+    b = bench()
+    for p in parts:
+        if b.palette.allows(p.part, p.color):
+            yield p
+        elif p.part in {"11211", "99207", "99781", "93606", "11477"}:
+            yield from brickwith.expand(p)
+        elif p.part == "99780":
+            for x in (-10, 10):
+                yield replace(
+                    p,
+                    part="36840",
+                    xyz=p.xyz + p.matrix @ [x, 0, 0],
+                    color=nearest_color(b.library, b.palette, "36840", p.color),
+                )
+        elif number := replacement(p.part):
+            color = nearest_color(b.library, b.palette, number, p.color)
+            if color is not None:
+                yield replace(p, part=number, color=color)
 
 
 # Describe the interface to the host, including dimensions or clearance
@@ -373,7 +396,7 @@ def inventory(parts):
 def excerpt(parts):
     # A dispersed sample of a large assembly often contains no connection at
     # all. Prefer the neighborhood of a distinctive part, keeping original IDs.
-    geometry = drawable(parts)
+    geometry = parts
     sizes = np.ptp(ldraw.bounds(geometry), axis=0)
     center = ldraw.bounds(geometry).sum(axis=0) * 0.5
     ranks = sorted(
@@ -381,7 +404,7 @@ def excerpt(parts):
         key=lambda i: (
             parts[i].part not in APPROVED,
             parts[i].part
-            in {"3001", "3002", "3003", "3004", "3005", "3020", "3021", "3022", "3023", "3024"},
+            in {"3001", "3002", "3003", "3004", "3005", "3020", "3021", "3022", "3023b", "3024"},
             np.linalg.norm(parts[i].xyz - center),
         ),
     )
@@ -443,6 +466,11 @@ class Book:
             license=license,
             **attributes,
         )
+        stock = db("available")
+        if any(str(p.color) not in stock.get(p.part, {}) for p in parts):
+            raise ValueError(f"Unstocked part or finish in {key}")
+        if set(row.get("parts_list", [])) - stock.keys():
+            raise ValueError(f"Unknown part in {key}")
         if parts:
             info, geometry = excerpt(parts)
             picture = render.render(geometry, "angle", 360 if kind == "model" else 256, threads=1)
@@ -633,6 +661,7 @@ def add_recipes(book):
                 recipe=slug_id,
             )
         ids = sorted(set(re.findall(r"""["'](\d{3,6}[a-z]?)["']""", recipe.code)))
+        ids = [number for number in ids if bench().palette.colors_for(number)]
         book.add(
             slug_id,
             "recipe",
@@ -653,13 +682,19 @@ def add_examples(book):
         donor = load_vehicle(vehicle)
         title = vehicle.title
         tags = " ".join((*vehicle.aliases, *vehicle.description_aliases, vehicle.description))
+        original = instances(donor.rows)
+        parts = list(stocked_excerpt(original))
+        note = vehicle.description or title
+        if any(not bench().palette.allows(p.part, p.color) for p in original):
+            note += " Brickwith adaptation. Study the stocked portions only. Some details are omitted."
         book.assembly(
             "car-" + vehicle.set_id,
             "car",
             title,
             tags,
-            vehicle.description or title,
-            instances(donor.rows),
+            note,
+            parts,
+            source_count=len(original),
             source=f"pip_agent/examples/vehicles/{vehicle.set_id}.mpd",
             author=donor.credit or "See the source MPD",
             license="CC BY 4.0" if donor.cc_by_4 else "See the source MPD and vehicles/README.md",

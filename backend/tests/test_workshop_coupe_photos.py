@@ -115,7 +115,13 @@ def test_independent_coupe_panels(tmp_path, lights, span, shift, rake, back, doo
     assert d.report["wheel_sets"] == 4
     assert all(p.color not in (10, 14) for p in d.parts)
     assert sum(p.part == "27507" and p.color == 27 for p in d.parts) == 8
-    assert sum(p.part == "80015" and p.color == 27 for p in d.parts) == 8
+    # Two stocked backing tabs hold the ends of each projecting quarter.
+    for q in (p for p in d.parts if p.part == "27507"):
+        for offset in ((0, 8, -70), (70, 8, 0)):
+            assert any(
+                p.part == "3023b" and p.color == 27 and np.allclose(p.xyz, q.xyz + q.matrix @ offset)
+                for p in d.parts
+            )
     assert sum(p.part == NAMED["sideGlass"] and p.color == 40 for p in d.parts) == 8
     optics = [p for p in d.parts if p.part == NAMED["dot"] and p.section.startswith("front")]
     assert len(optics) == count
@@ -158,7 +164,9 @@ def test_shared_bearings_clear_independent_quarters_and_roofs(hub, rake, back):
     model = construct(source, repair=False)
     assert model.ready() and model.report["assembly"]["replay_verified"]
     assert model.report["wheel_sets"] == 4 and not model.report["weak_links"]
-    assert sum(p.part == str(hub) for p in model.parts) == 4
+    # Saved scripts can request earlier hub IDs. The tire and rim must stay a matched pair.
+    rim = "56908" if hub in (56908, 41896) else "56145"
+    assert sum(p.part == rim for p in model.parts) == 4
     assert sum(p.part == ("41897" if hub in (56908, 41896) else "15413") for p in model.parts) == 4
     assert not any(p.color == 14 for p in model.parts)
 

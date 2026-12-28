@@ -8,17 +8,16 @@
   "license": "https://creativecommons.org/licenses/by/2.0/",
   "techniques": "hinge",
   "study_note": "Inspect the local placement of hinge elements and their support. Adapt only the relevant connection.",
-  "parts": 4,
+  "parts": 3,
   "dimensions_ldu": [
-    111.35,
+    96.0,
     28.0,
     20.0
   ],
-  "studs": 12,
+  "studs": 10,
   "inventory": {
     "3710": 2,
-    "44302a": 1,
-    "21318 - 44301b": 1
+    "44302a": 1
   },
   "fragment": "",
   "preview": "assemblies/21318-study-252-72.png",
@@ -26,7 +25,6 @@
   "placements": [
     "1 70 -50 6 0 1 0 0 0 1 0 0 0 1 3710.dat",
     "1 0 -30 -2 0 1 0 0 0 1 0 0 0 1 44302a.dat",
-    "1 0 -70 -2 0 -1 0 0 0 1 0 0 0 -1 21318 - 44301b.dat",
     "1 70 -50 -10 0 1 0 0 0 1 0 0 0 1 3710.dat"
   ],
   "studs_index_xyz_normal": [
@@ -87,7 +85,7 @@
     [
       2,
       -80.0,
-      -2.0,
+      -10.0,
       0.0,
       0.0,
       -1.0,
@@ -96,15 +94,6 @@
     [
       2,
       -60.0,
-      -2.0,
-      0.0,
-      0.0,
-      -1.0,
-      0.0
-    ],
-    [
-      3,
-      -80.0,
       -10.0,
       0.0,
       0.0,
@@ -112,16 +101,7 @@
       0.0
     ],
     [
-      3,
-      -60.0,
-      -10.0,
-      0.0,
-      0.0,
-      -1.0,
-      0.0
-    ],
-    [
-      3,
+      2,
       -40.0,
       -10.0,
       0.0,
@@ -130,7 +110,7 @@
       0.0
     ],
     [
-      3,
+      2,
       -20.0,
       -10.0,
       0.0,
@@ -138,5 +118,6 @@
       -1.0,
       0.0
     ]
-  ]
+  ],
+  "stocked_excerpt": true
 }

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from .parts import NAMED, colors, match, profile
+from .parts import NAMED, layout_colors, match, profile
 
 FAMILIES = {
     "pitch": "slope4 slope3 slope2 slope ramp2 ramp ramp4 steep cheese2 cheese ridge",
@@ -81,7 +81,7 @@ def course(name, length, color):
     family = next((group for group in COURSES if name in group), None)
     if not family or not 1 <= length <= 240:
         raise ValueError("Unknown course profile or invalid span")
-    options = [(k, profile(NAMED[k]).width, color in colors(NAMED[k])) for k in family]
+    options = [(k, profile(NAMED[k]).width, color in layout_colors(NAMED[k])) for k in family]
     # One color for the entire row when a substitution is unavoidable.
     possible = [((0, 0), ())]
     for width in range(1, length + 1):
@@ -106,7 +106,7 @@ def guidance(requests, prompt=""):
         choices = []
         for name in FAMILIES[r["family"]].split():
             num = NAMED[name]
-            if c in colors(num):
+            if c in layout_colors(num):
                 p = profile(num)
                 choices.append(f"{name} {p.width}x{p.depth}x{p.height}")
         family_names = set(FAMILIES[r["family"]].split())
@@ -116,7 +116,7 @@ def guidance(requests, prompt=""):
                 if not family_names.intersection(group):
                     continue
                 exact = max(
-                    (profile(NAMED[k]).width for k in group if c in colors(NAMED[k])), default=0
+                    (profile(NAMED[k]).width for k in group if c in layout_colors(NAMED[k])), default=0
                 )
                 if not exact:
                     continue
@@ -124,7 +124,7 @@ def guidance(requests, prompt=""):
                 for dist, tint in nearby(c):
                     for k in group:
                         width = profile(NAMED[k]).width
-                        if width > exact and tint in colors(NAMED[k]):
+                        if width > exact and tint in layout_colors(NAMED[k]):
                             alternatives.append(
                                 (-width, tint not in r.get("alternatives", ()), dist, tint, k)
                             )
@@ -170,7 +170,7 @@ def adjacent_options(parts):
                 w = p.width * (2 if axis == 0 else 1)
                 d = p.depth * (2 if axis == 2 else 1)
                 option = rectangles().get((kind, w, d))
-                if option and c in colors(option[0]):
+                if option and c in layout_colors(option[0]):
                     result.append((axis, f"{kind} {w}x{d}"))
             return result
         for family in COURSES:
@@ -178,7 +178,7 @@ def adjacent_options(parts):
                 return [
                     (0, k)
                     for k in family
-                    if profile(NAMED[k]).width == 2 * p.width and c in colors(NAMED[k])
+                    if profile(NAMED[k]).width == 2 * p.width and c in layout_colors(NAMED[k])
                 ]
         return []
 

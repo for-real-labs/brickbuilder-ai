@@ -17,10 +17,10 @@ from .parts import (
     centered_lens,
     centered_slot,
     centered_trim,
-    colors,
     diagonal_pair,
     dims,
     facade,
+    layout_colors,
     match,
     profile,
     rectangles,
@@ -179,7 +179,7 @@ class Plan:
             x, z, y, w, d, c = map(integer, args)
             h = 3 if kind == "brick" else 1
             c = color(c)
-            if (choice := rectangles().get((kind, w, d))) and c in colors(choice[0]):
+            if (choice := rectangles().get((kind, w, d))) and c in layout_colors(choice[0]):
                 parts = [standard(choice[0], x, z, y, c, choice[1], self.section)]
             else:
                 self.events["split_rectangles"] += 1
@@ -190,7 +190,7 @@ class Plan:
             if name == "seatCurve":
                 # The entire cushion rests on one plate, so two 2x2 curves
                 # can replace a 4x2 without changing its load path or color.
-                if c not in colors(NAMED["hood"]) and c in colors(NAMED["curve2"]):
+                if c not in layout_colors(NAMED["hood"]) and c in layout_colors(NAMED["curve2"]):
                     dx, dz = (2, 0) if dr in ("F", "B") else (0, 2)
                     self.command("piece", "curve2", x, z, y, c, dr)
                     self.command("piece", "curve2", x + dx, z + dz, y, c, dr)
@@ -424,6 +424,9 @@ class Plan:
         packed = pack(remaining, material, smooth, mode)
         parts.extend(packed)
         sources.extend([None] * len(packed))
+        from .brickwith import assemble
+
+        parts, sources = assemble(parts, sources)
         if len(parts) > 8000:
             raise ValueError("Part count exceeds 8000. Reduce scale.")
         return parts, sources
@@ -435,7 +438,7 @@ def choices(c, tiling):
     for (k, w, d), (number, dr) in rectangles().items():
         if k == "tile" and not tiling:
             continue
-        if c not in colors(number):
+        if c not in layout_colors(number):
             continue
         h = profile(number).height
         result.append((w, d, h, k, number, dr))
@@ -468,7 +471,7 @@ def pack(remaining, grid, smooth, mode):
         # 1x1 plate. Try the requested stock before falling back for a gap.
         options = choices(c, exposed)
         exact = len(options)
-        if c not in colors("3024"):
+        if c not in layout_colors("3024"):
             options = options + choices(match("3024", c), exposed)
         for index, (w, d, h, k, number, dr) in enumerate(options):
             if index == exact:

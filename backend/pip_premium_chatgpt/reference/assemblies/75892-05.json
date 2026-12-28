@@ -8,24 +8,23 @@
   "license": "https://creativecommons.org/licenses/by/2.0/",
   "techniques": "sports car vehicle spoiler rear bumper aero vents curved wheel chassis propeller fan",
   "study_note": "Stagger front and rear frame seams. Mount a distinct spoiler above the rear surface with a short riser.",
-  "parts": 8,
+  "parts": 7,
   "dimensions_ldu": [
-    113.913,
-    61.5,
+    80.001,
+    59.5,
     160.0
   ],
   "preview": "assemblies/75892-05.png",
   "details": "assemblies/75892-05.json",
   "studs": 20,
   "placements": [
-    "1 8 10 -8 0 1 0 0 0 1 0 0 0 1 3709b.dat",
-    "1 8 -20 -16 0 0 0 -1 0 1 0 1 0 0 3460.dat",
-    "1 8 30 -16 0 1 0 0 0 1 0 0 0 1 15535.dat",
+    "1 72 10 -8 0 1 0 0 0 1 0 0 0 1 3709b.dat",
+    "1 72 -20 -16 0 0 0 -1 0 1 0 1 0 0 3460.dat",
+    "1 72 30 -16 0 1 0 0 0 1 0 0 0 1 15535.dat",
     "1 0 -20 -8 -30 1 0 0 0 1 0 0 0 1 24201.dat",
     "1 0 -20 -8 30 -1 0 0 0 1 0 0 0 -1 24201.dat",
     "1 0 30 -6 0 0 1 0 1 0 0 0 0 -1 18651.dat",
-    "1 0 30 10 0 1 0 0 0 0 -1 0 1 0 32270.dat",
-    "1 0 30 -28 0 1 0 0 0 0 -1 0 1 0 92842.dat"
+    "1 0 30 10 0 1 0 0 0 0 -1 0 1 0 32270.dat"
   ],
   "studs_index_xyz_normal": [
     [
@@ -208,5 +207,6 @@
       -1.0,
       0.0
     ]
-  ]
+  ],
+  "stocked_excerpt": true
 }

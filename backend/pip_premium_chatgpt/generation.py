@@ -7,10 +7,14 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 from pip_premium import generation as premium
 from pip_premium.geometry import expand, sections
+from pip_premium.refinement import _catalog
+from src.utils.parts_catalog import reject_custom_parts
+from src.utils.supplier_catalog import catalog_path
 
 BACKEND = Path(__file__).resolve().parent.parent
 WORKER = (sys.executable, "-B", "-m", f"{__package__}.worker")
@@ -22,6 +26,8 @@ UNFINISHED = "Pip could not finish a checked model. Try a simpler request."
 def _environment(work):
     allowed = ("PATH", "LANG", "TMPDIR", "PIP_SANDBOX_USER", "FABLE_SANDBOX_USER", "SSL_CERT_FILE")
     env = {k: os.environ[k] for k in allowed if k in os.environ}
+    if "BRICKBUILDER_PARTS_CATALOG" in os.environ:
+        env["BRICKBUILDER_PARTS_CATALOG"] = str(catalog_path().resolve())
     library = os.getenv("LDRAW_DIR") or os.getenv("LDRAWDIR") or str(Path.home() / "ldraw")
     return dict(env, PIP_STUDWORK_JOB=str(work), LDRAW_DIR=library, PYTHONNOUSERSITE="1",
                 OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -124,9 +130,14 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
     if not model.is_file() or not model.resolve().is_relative_to(work) or model.stat().st_size > 16 * 1024**2:
         raise ValueError(UNFINISHED)
     ldraw = model.read_text(encoding="utf-8")
+    reject_custom_parts(ldraw)
     parts = expand(sections(ldraw))
     if not parts or any(p.color in (16, 24) or not 0 <= p.color <= 65535 for p in parts):
         raise ValueError(UNFINISHED)
+    # Verify the expanded worker output independently, including the exact LDraw color.
+    path = catalog_path()
+    inventory = _catalog(path, path.stat().st_mtime_ns)
+    inventory.validate(Counter((p.name.removesuffix(".dat"), p.color) for p in parts))
     if max_parts is not None and len(parts) > max_parts:
         raise ValueError(f"Reduce the model to {max_parts} pieces or fewer.")
     script, _ = premium._editable(parts)

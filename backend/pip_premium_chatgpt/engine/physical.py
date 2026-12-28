@@ -306,7 +306,7 @@ def analyze(parts, *, planning=True, replay=None):
         adj[i][j] += count
         adj[j][i] += count
 
-    # A 10 LDU blade pin goes through the hollow 85861 and two units into
+    # A 10 LDU blade pin goes through the hollow 24866 and two units into
     # the open side stud of 87087. A solid stud at either position is illegal.
     for i, p in enumerate(parts):
         if p.part != "87747":
@@ -316,7 +316,7 @@ def analyze(parts, *, planning=True, replay=None):
         inner = studs.get((joint(p.xyz - 12 * outward), normals[i]))
         if (
             host is None
-            or parts[host].part != "85861"
+            or parts[host].part != "24866"
             or inner is None
             or parts[inner].part != "87087"
             or not np.allclose(-parts[inner].matrix[:, 2], outward)
@@ -381,7 +381,7 @@ def analyze(parts, *, planning=True, replay=None):
             matches = []
             for deg in CLIP_ROTATIONS:
                 leaf = clipped_leaf(p, deg)
-                for j in ids.get(("60470b", joint(leaf.xyz)), ()):
+                for j in ids.get(("60470a", joint(leaf.xyz)), ()):
                     if np.allclose(parts[j].matrix, leaf.matrix, rtol=0, atol=1e-7):
                         matches.append(j)
             if len(matches) > 1 or (matches and matches[0] in hinges):
@@ -502,7 +502,7 @@ def analyze(parts, *, planning=True, replay=None):
             issue("incomplete_wheel", i)
         if p.part == "3679" and i not in turntables:
             issue("missing_turntable_base", i)
-        if p.part == "60470b" and i not in hinges:
+        if p.part == "60470a" and i not in hinges:
             issue("unseated_clip", i)
         if p.part == "3938" and i not in hinges:
             issue("incomplete_tilt_hinge", i)
@@ -526,7 +526,7 @@ def analyze(parts, *, planning=True, replay=None):
                     exempt.add(tuple(sorted((i, j))))
         if p.part == "43898":
             # A centred round plate fits inside the hollow 3x3 dish.
-            for j in ids.get(("6141", joint(p.xyz + p.matrix[:, 1] * 8)), ()):
+            for j in ids.get(("4073", joint(p.xyz + p.matrix[:, 1] * 8)), ()):
                 if normals[i] == normals[j]:
                     nested[i].add(j)
                     exempt.add(tuple(sorted((i, j))))
@@ -566,7 +566,7 @@ def analyze(parts, *, planning=True, replay=None):
         in (
             "6081",
             "48336",
-            "60470b",
+            "60470a",
             "3937",
             "3938",
             "6267",
@@ -808,7 +808,7 @@ def analyze(parts, *, planning=True, replay=None):
         clutch_points=sum(sum(row.values()) for row in adj) // 2
         - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
         locking_hinges=sum(parts[i].part == "44567b" for i in hinges),
-        clip_hinges=sum(parts[i].part == "60470b" for i in hinges),
+        clip_hinges=sum(parts[i].part == "60470a" for i in hinges),
         tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
         lattice_frames=len(frames),
         ball_joints=len(ball_joints),
