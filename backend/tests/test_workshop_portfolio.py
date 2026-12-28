@@ -442,3 +442,130 @@ def test_reject_unknown_and_recursive_variants():
             variant(
                 {"variant_of": original, "use_when": "a taper is needed"}, "section", "bird", "new"
             )
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "human",
+        "humanoid robot",
+        "person",
+        "people",
+        "seated fisherman",
+        "angler",
+        "basketball player",
+        "astronaut",
+        "guitarist",
+        "head",
+        "body",
+        "feet",
+        "hand",
+    ],
+)
+def test_figure_prompts_and_isolated_anatomy(subject):
+    assert features.subject(subject) == "figure"
+
+
+@pytest.mark.parametrize(
+    "subject, domain",
+    [
+        ("car body", "car"),
+        ("bird feet", "bird"),
+        ("chair arm", "household"),
+        ("clock hands", ""),
+        ("foot bridge", "bridge"),
+        ("boat with a fisherman", "marine"),
+    ],
+)
+def test_ambiguous_anatomy_keeps_the_host_domain(subject, domain):
+    assert features.subject(subject) == domain
+
+
+@HAS_LIBRARY
+def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypatch):
+    # A small registration fixture exercises indexing, not the shape of a real figure.
+    source = tmp_path / "fixture.ldr"
+    source.write_text("1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
+    parts = ldraw.load(source)
+    brief = {
+        "id": "test-angler",
+        "domain": "figure",
+        "title": "Fisherman",
+        "shape": "seated",
+        "keywords": ["human"],
+        "author": "Test",
+        "license": "MIT",
+        "lesson": "Test fixture",
+        "placement_sha256": fingerprint(parts),
+        "ordered_sha256": fingerprint(parts, ordered=True),
+        "sections": [],
+    }
+    for name in ("head", "torso", "foot", "hand"):
+        aliases = {"3001": ["handle support"]} if name == "hand" else {}
+        cues = ["grip"] if name == "hand" else []
+        brief["sections"].append(
+            {
+                "id": name,
+                "feature": name,
+                "keywords": cues,
+                "lesson": "Placement fixture",
+                "placements": [1],
+                "part_keywords": aliases,
+                "techniques": [
+                    {
+                        "id": name,
+                        "feature": name,
+                        "shape": "compact",
+                        "how": "Test placement",
+                        "benefit": name + " fixture",
+                        "parts": ["3001"],
+                        "keywords": cues,
+                        "part_keywords": aliases,
+                    }
+                ],
+            }
+        )
+    directory = tmp_path / "portfolio"
+    register(parts, brief, directory=directory)
+    for archive in (REF / "portfolio").glob("*.zip"):
+        (directory / archive.name).symlink_to(archive)
+    monkeypatch.setattr(portfolio, "REF", tmp_path)
+    portfolio.catalog.cache_clear()
+    techniques.choices.cache_clear()
+    try:
+        for subject, query, section in [
+            ("humanoid", "face", "head"),
+            ("human", "body", "torso"),
+            ("astronaut", "feet", "foot"),
+            ("basketball player", "hands", "hand"),
+            ("guitarist", "grasping", "hand"),
+            ("person", "handle support", "hand"),
+        ]:
+            d = design(tmp_path / subject, subject, query, "")
+            plan = d.feature_plan["studies"]
+            if subject in {"humanoid", "human", "person"}:
+                assert plan["model"]["title"] == "Fisherman"
+            assert [s["id"] for s in plan["sections"]] == ["reviewed-test-angler-" + section]
+            assert "reviewed-test-angler-" + section in str(features.blocks(d))
+            assert "lesson-test-angler-" + section in str(techniques.suggestions(d))
+        other = design(tmp_path / "other", "bird", "feet", "")
+        assert "test-angler" not in str(features.blocks(other) + techniques.suggestions(other))
+    finally:
+        portfolio.catalog.cache_clear()
+        techniques.choices.cache_clear()
+
+
+def test_part_aliases_are_scoped_and_bounded():
+    from pip_premium_chatgpt.engine.study_keywords import expanded
+
+    assert expanded("car", {}, "body", []) == "body"
+    assert expanded("figure", {"keywords": ["foot", "Foot"]}, "foot", []) == "foot feet"
+    for invalid in [
+        {"keywords": "grip"},
+        {"keywords": [""]},
+        {"part_keywords": {"9999": ["handle"]}},
+        {"keywords": ["x" * 81]},
+        {"part_keywords": {"3001": [True]}},
+    ]:
+        with pytest.raises(ValueError):
+            expanded("figure", invalid, "hand", ["3001"])

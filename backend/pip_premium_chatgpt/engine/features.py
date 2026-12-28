@@ -17,7 +17,10 @@ DOMAINS = {
     "fauna": "animal elephant mammal trunk tusk dragon bat wyvern",
     "marine": "boat ship sailboat yacht submarine ferry oceanliner waterline cutter arizona battleship icebreaker tugboat tug vessel destroyer",
     "bridge": "bridge suspension viaduct pylon",
-    "figure": "sculpture figure diorama figurine statue character",
+    "figure": (
+        "sculpture figure diorama figurine statue character human humanoid person people "
+        "man men woman women fisherman fishermen fisherwoman angler fisher astronaut guitarist"
+    ),
     "woodland": "tree woodland canopy foliage maple fir spruce evergreen pine shrub garden forest",
     "household": "typewriter oven espresso coffeemaker kettle candle toaster console appliance furniture table chair sofa couch armchair desk lamp bed",
 }
@@ -66,7 +69,16 @@ def subject(text):
     main = [d for d in DOMAINS if d != "woodland" and words & tokens(DOMAINS[d])]
     if main:
         return max(main, key=lambda d: len(tokens(DOMAINS[d]) & words))
-    return "woodland" if words & tokens(DOMAINS["woodland"]) else ""
+    if words & tokens(DOMAINS["woodland"]):
+        return "woodland"
+    # A hand or foot alone is useful in a figure request. Preserve more specific
+    # subjects such as a bird's feet, a car body or the hands of a clock.
+    anatomy = tokens("torso forearm elbow wrist ankle")
+    if {"basketball", "player"} <= words or words & anatomy:
+        return "figure"
+    if words and words <= tokens("head face body arm leg hand foot feet shoe"):
+        return "figure"
+    return ""
 
 
 def feature_terms(feature):

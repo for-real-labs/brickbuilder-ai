@@ -8,6 +8,7 @@ from pathlib import Path
 from pip_premium_chatgpt.engine import features, ldraw, physical
 from pip_premium_chatgpt.engine.paths import REF
 from pip_premium_chatgpt.engine.portfolio import fingerprint
+from pip_premium_chatgpt.engine.study_keywords import expanded
 from scripts.build_pip_portfolio import Book
 
 
@@ -81,7 +82,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         "model",
         brief["domain"],
         brief["title"],
-        brief["shape"],
+        expanded(
+            brief["domain"], brief, brief["shape"], {p.part for p in parts}, title=brief["title"]
+        ),
         brief["lesson"],
         "Reuse the mounting principles at the subject's proportions.",
         parts=parts,
@@ -98,15 +101,16 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         ):
             raise ValueError("A section needs an exact placement selection and a lesson")
         source = name + "-" + section["id"]
+        selected = [parts[i - 1] for i in indices]
         book.add(
             source,
             "section",
             brief["domain"],
-            section["feature"],
+            expanded(brief["domain"], section, section["feature"], {p.part for p in selected}),
             brief["title"],
             section["lesson"],
             "Study the connection to the host.",
-            parts=[parts[i - 1] for i in indices],
+            parts=selected,
             section=section["id"],
             parent=name,
             source=name,
@@ -131,7 +135,7 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 method,
                 "lesson",
                 brief["domain"],
-                technique["feature"],
+                expanded(brief["domain"], technique, technique["feature"], used),
                 technique["shape"],
                 technique["how"],
                 technique["benefit"],
