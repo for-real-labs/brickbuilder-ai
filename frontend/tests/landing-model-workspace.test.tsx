@@ -742,7 +742,7 @@ it('opens in Standard and applies an explicit Premium selection to the existing 
   type('Add a drawbridge');
   await submit();
   expect(edit).toHaveBeenCalledWith('castle', 'Add a drawbridge', 'token', undefined,
-    expect.objectContaining({ agentModel: 'claude-opus-5-6-premium' }));
+    expect.objectContaining({ agentModel: 'claude-opus-5-6-premium', premiumVersion: 'pip-premium' }));
   expect(activity.track).toHaveBeenCalledWith(expect.objectContaining({ id: 'edited', isPremium: true }));
 });
 

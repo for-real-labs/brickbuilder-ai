@@ -382,12 +382,10 @@ def test_linux_rejects_shared_account(monkeypatch):
         Workspace({}).run("pass")
 
 
-def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_path, monkeypatch, library):
+def test_legacy_studio_honors_limits_and_exports_only_physical_parts(tmp_path, monkeypatch, library):
     from contextlib import nullcontext
 
     from pip_premium import generation
-    from src.requests import pipToBricks
-    from src.utils.building_agents import PIP_AGENT, PIP_CONFIGS, PREMIUM
     from src.utils.parts_inventory import PartsInventory
 
     events = []
@@ -395,7 +393,6 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
     monkeypatch.setattr(Workspace, "run", lambda self, code: "OK")
     monkeypatch.setattr(generation, "_library", lambda: library)
     monkeypatch.setattr(generation, "studio_preview", lambda root, **kwargs: None)
-    monkeypatch.setattr(pipToBricks, "start_build", lambda *a, **k: pytest.fail("Legacy Premium path"))
     inventory = PartsInventory(name="selected", parts=[{"part_id": "123", "color_id": 4, "quantity": 1}])
 
     @contextmanager
@@ -442,21 +439,14 @@ def test_production_studio_honors_limits_and_exports_only_physical_parts(tmp_pat
         return nullcontext(SimpleNamespace(messages=messages))
 
     monkeypatch.setattr(generation, "Anthropic", client)
-    built = pipToBricks._run(
-        "build",
-        PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
-        1,
-        [b"jpeg"],
-        None,
-        "test",
-        lambda kind, data: events.append((kind, data)),
-        inventory=inventory,
-        pip_run=True,
+    ldraw, script, preview = generation.build(
+        tmp_path, "build", [b"jpeg"], "test", lambda kind, data: events.append((kind, data)),
+        inventory=inventory, max_parts=1,
     )
-    assert built.ldraw.splitlines()[-2:] == ["1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat", "0 STEP"]
-    assert "private note" not in built.ldraw
-    assert "place_ldu('123'" in built.script and "private note" not in built.script
-    assert built.preview.startswith(b"\x89PNG")
+    assert ldraw.splitlines()[-2:] == ["1 4 10 30 0 0 -1 0 1 0 0 0 0 1 123.dat", "0 STEP"]
+    assert "private note" not in ldraw
+    assert "place_ldu('123'" in script and "private note" not in script
+    assert preview.startswith(b"\x89PNG")
     assert [data["usage"] for kind, data in events if kind == "turn"] == [
         {
             "model": agent.MODEL,

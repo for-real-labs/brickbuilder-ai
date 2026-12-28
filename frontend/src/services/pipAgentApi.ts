@@ -17,14 +17,16 @@ export interface BuildingAgentChoices {
   agents: BuildingAgent[];
   models: Partial<Record<BuildingAgent, AgentModel[]>>;
   examples: BuildingAgent[];
-  /** Pip Premium versions this account is offered beyond the standard ones. */
-  premiumVersions?: IndependentVersion[];
+  /** Extra engines available to this account. */
+  premiumVersions?: (typeof CLAUDE_V1)[];
+  /** Use the workshop's previous identifier during a rolling API deployment. */
+  legacyPremiumDefault?: typeof LEGACY_WORKSHOP;
 }
+export const DEFAULT_PREMIUM_VERSION = 'pip-premium';
+const LEGACY_WORKSHOP = 'pip-premium-chatgpt';
 export const ONE_BY_ONE = 'pip-one-by-one-subassemblies';
 /** A separate Premium engine. The server offers it to the administrator only. */
 export const CLAUDE_V1 = 'pip-premium-claude-v1';
-export const CHATGPT = 'pip-premium-chatgpt';
-export type IndependentVersion = typeof CLAUDE_V1 | typeof CHATGPT;
 export type PipAuthMode = 'api_key' | 'native';
 
 export interface PipBuilderOptions {
@@ -36,7 +38,7 @@ export interface PipBuilderOptions {
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
   useLargerParts?: boolean;
-  premiumVersion?: typeof ONE_BY_ONE | IndependentVersion;
+  premiumVersion?: typeof DEFAULT_PREMIUM_VERSION | typeof LEGACY_WORKSHOP | typeof ONE_BY_ONE | typeof CLAUDE_V1;
   savedPartsListId?: string;
 }
 
@@ -87,9 +89,12 @@ export class PipAgentApiService {
     }
     const examples = Array.isArray(data.examples)
       ? (data.examples as unknown[]).filter(isBuildingAgent).filter(agent => agents.includes(agent)) : [];
-    const premiumVersions = Array.isArray(data.premium_versions)
-      ? (data.premium_versions as unknown[]).filter((version): version is IndependentVersion => version === CLAUDE_V1 || version === CHATGPT) : [];
-    return { agents, models, examples, ...(premiumVersions.length > 0 && { premiumVersions }) };
+    const versions = Array.isArray(data.premium_versions) ? data.premium_versions : [];
+    return {
+      agents, models, examples,
+      ...(versions.includes(CLAUDE_V1) && { premiumVersions: [CLAUDE_V1] }),
+      ...(versions.includes(LEGACY_WORKSHOP) && { legacyPremiumDefault: LEGACY_WORKSHOP }),
+    };
   }
   static async instructions(generationId: string, signal?: AbortSignal): Promise<string> {
     const key = getInstructionKey(generationId);
@@ -148,7 +153,8 @@ export class PipAgentApiService {
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const endpoint = 'pipModelCall';
     const inventory = request.partsInventory;
-    const premium = request.agentModel === 'claude-opus-5-6-premium';
+    const premiumVersion = request.agentModel === 'claude-opus-5-6-premium'
+      ? request.premiumVersion ?? DEFAULT_PREMIUM_VERSION : undefined;
     const response = await (authToken ? apiFetch : authenticatedApiFetch)(`${BUILDER_API_BASE_URL}/${endpoint}`, {
       method: 'POST', headers,
       body: JSON.stringify({
@@ -165,8 +171,8 @@ export class PipAgentApiService {
         building_agent: DEFAULT_BUILDING_AGENT,
         agent_model: request.agentModel,
         use_examples: request.useExamples || undefined,
-        premium_version: premium ? request.premiumVersion : undefined,
-        use_larger_parts: premium && request.useLargerParts ? true : undefined,
+        premium_version: premiumVersion,
+        use_larger_parts: premiumVersion === ONE_BY_ONE && request.useLargerParts ? true : undefined,
       }),
     });
     if (!response.ok) {

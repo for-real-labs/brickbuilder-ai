@@ -15,7 +15,6 @@ import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -43,9 +42,9 @@ from ..utils.authorization import owns_generation, require_generation_access
 from ..utils.build_design_guidance import guided_build_prompt
 from ..utils.building_agents import (
     ADMIN_MODELS,
-    CHATGPT,
     CLAUDE_V1,
-    INDEPENDENT_VERSIONS,
+    DEFAULT_PREMIUM_VERSION,
+    ONE_BY_ONE,
     PIP_AGENT,
     PIP_AGENTS,
     PIP_CONFIGS,
@@ -345,8 +344,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, one_by_one: bool = False, recipe_dir: Path | None = None,
-         independent_version: str | None = None) -> Built:
+         use_larger_parts: bool = False, premium_version: str = DEFAULT_PREMIUM_VERSION) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -360,32 +358,25 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                       "Return the complete revised model.\n" + prompt)
             if edit_source:
                 geometry = flat_view(edit_source)
-                if independent_version:
+                if premium_version != ONE_BY_ONE:
                     prompt += "\nExisting model (LDraw data):\n" + geometry
             else:
                 prompt += "\nExisting construction script (reference only):\n" + script
-        if variant.premium and independent_version:
-            if independent_version == CHATGPT:
-                from pip_premium_chatgpt.generation import build as independent_build
-            elif independent_version == CLAUDE_V1:
-                from pip_premium_claude_v1.generation import build as independent_build
+        if variant.premium and premium_version != ONE_BY_ONE:
+            if premium_version == DEFAULT_PREMIUM_VERSION:
+                from pip_premium_chatgpt.generation import build
+            elif premium_version == CLAUDE_V1:
+                from pip_premium_claude_v1.generation import build
             else:
                 raise ValueError("Unknown Premium version")
-            return Built(*independent_build(root, prompt, references, key, on_event, inventory, max_parts))
+            return Built(*build(root, prompt, references, key, on_event, inventory, max_parts))
         if variant.premium:
             from pip_premium.generation import UnpublishedDraft, build
 
             try:
-                options = {"recipe_dir": recipe_dir} if recipe_dir else {}
-                if edit_source:
-                    options["edit_source"] = geometry
-                if one_by_one:
-                    options.update(one_by_one=True, use_larger_parts=use_larger_parts)
-                elif use_larger_parts:
-                    from pip_premium.large_parts import SYSTEM_BRIEF
-
-                    options["system_brief"] = SYSTEM_BRIEF
-                return Built(*build(root, prompt, references, key, on_event, inventory, max_parts, **options))
+                return Built(*build(root, prompt, references, key, on_event, inventory, max_parts,
+                                    one_by_one=True, use_larger_parts=use_larger_parts,
+                                    edit_source=geometry if edit_source else None))
             except UnpublishedDraft as exc:
                 raise RejectedDraft(_draft_archive(root), str(exc)) from exc
         pictures = []
@@ -470,7 +461,7 @@ def _change_request(prompt: str, design: Design | None) -> str:
 
 
 async def _build(generation_id, request, agent_id, variant, design, references, key, jev_key=None, _on_thinking=None, *,
-                 on_progress, recipe_dir=None):
+                 on_progress):
     selection_metadata = {}
     saved_selection = None
     selection_lock = asyncio.Lock()
@@ -525,7 +516,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                 ledger.replace_source(f"pip-{generation_id}", calls)
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"pip-example-query-{generation_id}", [data["usage"]])
-        elif kind == "visual_review" and request.premium_version == CHATGPT:
+        elif kind == "visual_review" and request.premium_version == DEFAULT_PREMIUM_VERSION:
             from ..utils.visual_review import archive_review
 
             # This callback runs on the build thread. Complete transfers before
@@ -572,11 +563,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
-                    **({"recipe_dir": recipe_dir} if recipe_dir else {}),
-                    **({"one_by_one": True} if variant.premium and request.premium_version == "pip-one-by-one-subassemblies" else {}),
+                    **({"premium_version": request.premium_version} if variant.premium else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
-                    **({"independent_version": request.premium_version}
-                       if variant.premium and request.premium_version in INDEPENDENT_VERSIONS else {}),
                     **({"validation_sections": design.preserved_sections,
                         "validation_guidance": design.validation_guidance,
                         "instruction_source": design.instruction_source} if design and design.validation_prompt else {}))
@@ -602,7 +590,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
         saved = {"agent": agent_id, "model": variant.provider_model, "script": built.script,
                  "requests": [*(design.requests if design else ()), prompt]}
         if variant.premium:
-            saved["premium_version"] = request.premium_version or "pip-premium"
+            saved["premium_version"] = request.premium_version
         if built.vehicle_edit:
             saved["vehicle_edit"] = built.vehicle_edit
         await upload_artifact(bucket, path=f"{generation_id}/{DESIGN_FILE}", file=json.dumps(saved).encode(),
@@ -807,12 +795,11 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if validate or personal:
             raise HTTPException(422, "Premium is available for builds and edits using BrickBuilder credits.")
         request.use_examples = True
-        if request.premium_version in INDEPENDENT_VERSIONS:
-            if request.premium_version not in premium_versions(auth_info):
-                raise HTTPException(403, "That Pip Premium version is unavailable for this account.")
-            if request.parts_inventory:
-                raise HTTPException(422, "This Pip Premium version cannot build from a parts list yet. "
-                                    "Choose Current Pip Premium.")
+        if request.premium_version == CLAUDE_V1 and CLAUDE_V1 not in premium_versions(auth_info):
+            raise HTTPException(403, "That Pip Premium version is unavailable for this account.")
+        if request.parts_inventory and request.premium_version != ONE_BY_ONE:
+            raise HTTPException(422, "This Pip Premium version cannot build from a parts list yet. "
+                                "Choose Standard or One-by-one subassemblies.")
     if personal and variant.key_env != "OPENAI_API_KEY":
         raise HTTPException(422, "Choose an OpenAI model to use your own API keys.")
     key, jev_key = await pip_keys(auth_info) if personal else (os.getenv(variant.key_env), None)
@@ -829,7 +816,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
     handle_auth_and_tracking(auth_info, f"/{endpoint}", {
         "building_agent": agent_id, "agent_model": variant.model, "has_image": bool(references),
         "use_examples": request.use_examples and variant.method in EXAMPLE_METHODS,
-        **({"premium_version": request.premium_version or "pip-premium"} if variant.premium else {}),
+        **({"premium_version": request.premium_version} if variant.premium else {}),
         "is_edit": bool(source)})
     try:
         job_id = await generation_storage.create_generation(
@@ -863,12 +850,7 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         if validate:
             return ImageToBricksResponse(generation_id=job_id, message="Validation could not start.")
         raise
-    generate = _build
-    recipe_root = os.getenv("PIP_PREMIUM_RECIPE_DIR")
-    if variant.premium and recipe_root and user_type == "authenticated" and auth_info.get("user_id"):
-        owner = uuid5(NAMESPACE_URL, "premium-builders/" + str(auth_info["user_id"]))
-        generate = partial(_build, recipe_dir=Path(recipe_root) / owner.hex)
-    start_generation_task(job_id, run_with_output(job_id, generate, request, agent_id, variant, design, references,
+    start_generation_task(job_id, run_with_output(job_id, _build, request, agent_id, variant, design, references,
                                                   key, jev_key, native_progress=True))
     return ImageToBricksResponse(generation_id=job_id, message="Pip generation started.")
 
