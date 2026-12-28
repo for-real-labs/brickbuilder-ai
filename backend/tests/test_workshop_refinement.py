@@ -143,3 +143,27 @@ def test_perfect_target_skips_all_paid_revisions(monkeypatch, tmp_path):
     assert out["selected"] == "v1" and list(out["variants"]) == ["v1"]
     assert json.loads((tmp_path / "done/critique-1.json").read_text())["model"] == "opus"
     assert not (tmp_path / "done/vision-1.lua").exists()
+
+
+def test_identical_second_edit_reuses_latest_review_without_stale_scores(monkeypatch, tmp_path):
+    def fake(run, phase, system, messages, **kw):
+        if phase == "target":
+            return json.dumps({"features": PLAN}), "ok"
+        if phase == "draft":
+            return "brick(0,0,0,2,2,1)", "ok"
+        if phase.startswith("vision-"):
+            return "brick(0,0,0,2,3,1)", "ok"
+        assert phase in {"critique-1", "selection"}
+        grades = [grade(1)] if phase == "critique-1" else [grade(1), grade(2)]
+        return json.dumps({"models": grades}), "ok"
+
+    monkeypatch.setattr(provider, "complete", fake)
+    monkeypatch.setattr(review, "complete", fake)
+    result = pipeline.run(
+        Options("repeat", "a roof", workshop=True, revisions=2, reference_search=False)
+    )
+    assert result["selected"] == "v2"
+    vote = tmp_path / "repeat/rounds/2"
+    record = json.loads((vote / "ranking.json").read_text())
+    assert record == {"selected": "v2", "scores": {}, "reused": "critique-2.json"}
+    assert json.loads((vote / "selection-prompt.json").read_text()) == {"reused": record["reused"]}

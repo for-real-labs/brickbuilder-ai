@@ -327,12 +327,17 @@ def refine(design, records, drafts, first, errors):
             # The ballot already inspects each target and recommends actions.
             # Pass its findings forward without billing for the same images again.
             rejected = None if winner == key else rejected
+            inputs = ballot.get("selection-inputs", {})
+            inspected = dict(
+                zip(inputs.get("candidates", []), inputs.get("digests", []), strict=True)
+            )
             write_json(
                 root / f"critique-{i + 1}.json",
                 dict(
                     grade,
                     model=opts.selection_model,
                     source=f"rounds/{i}/selection.json",
+                    reviewed_views=inspected.get(base),
                     candidate=base,
                 ),
             )

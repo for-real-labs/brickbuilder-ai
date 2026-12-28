@@ -804,6 +804,13 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
             ):
                 write_json(key, {distinct[0]: grade})
                 write_json(evidence, dict(**meta, reused=file.name))
+                # The previous ballot may have compared different candidates.
+                # Never attach its scores or prompt to an identical-view reuse.
+                write_json(design.path / "selection-prompt.json", {"reused": file.name})
+                write_json(
+                    design.path / "ranking.json",
+                    {"selected": distinct[0], "scores": {}, "reused": file.name},
+                )
                 return distinct[0]
     stats = {}
     if key.exists() and evidence.exists() and json.loads(evidence.read_text()) == meta:

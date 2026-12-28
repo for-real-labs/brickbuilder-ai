@@ -191,9 +191,16 @@ def test_fixing_a_complete_section_twice_in_one_response():
     assert regions.corrected_edit(first + " instead " + block("tail", 2), "both") == "both"
 
 
-def test_unavailable_charcoal_keeps_dark_rims():
-    from pip_premium_chatgpt.engine.parts import ROAD_RIMS, colors, match
+def test_unavailable_charcoal_keeps_dark_rims(monkeypatch):
+    from pip_premium_chatgpt.engine import parts
+    from pip_premium_chatgpt.engine.paths import LIB
 
-    for rim in ROAD_RIMS:
-        assert match(rim, 72) == (72 if 72 in colors(rim) else 0)
-        assert all(match(rim, c) == c for c in colors(rim))
+    if not (LIB / "LDConfig.ldr").is_file():
+        # The lightweight CI job has the real inventory but no LDraw RGB data.
+        # This match should resolve from available color codes before RGB lookup.
+        monkeypatch.setattr(parts, "palette", lambda: dict.fromkeys(parts.COLOR_CODES))
+        monkeypatch.setattr(parts, "colors", parts.colors.__wrapped__)
+        monkeypatch.setattr(parts, "match", parts.match.__wrapped__)
+    for rim in parts.ROAD_RIMS:
+        assert parts.match(rim, 72) == (72 if 72 in parts.colors(rim) else 0)
+        assert all(parts.match(rim, c) == c for c in parts.colors(rim))
