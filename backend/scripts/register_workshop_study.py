@@ -23,6 +23,27 @@ def manifest(brief):
     )
 
 
+def variant(entry, kind, domain, key):
+    """Link to a stable original. Distinct examples keep independent geometry and history."""
+    if "variant_of" not in entry and "use_when" not in entry:
+        return {}
+    from pip_premium_chatgpt.engine import portfolio, techniques
+
+    parent = entry.get("variant_of")
+    condition = entry.get("use_when")
+    if not isinstance(condition, str) or not condition.strip() or not isinstance(parent, str):
+        raise ValueError("A variant needs an original ID and a fit condition")
+    library = portfolio.catalog() if kind == "section" else techniques.choices()
+    base = library.get(parent)
+    if not base or parent == key or base.get("variant_of"):
+        raise ValueError("Link a variant directly to an existing original")
+    if kind == "section" and base["kind"] != "section":
+        raise ValueError("A section needs an original section")
+    if base.get("domains") and domain not in base["domains"]:
+        raise ValueError("Variant and original must have compatible domains")
+    return {"variant_of": parent, "use_when": condition.strip()}
+
+
 def register(parts, brief, *, directory=REF / "portfolio"):
     key = brief["id"]
     if not re.fullmatch("[a-z][a-z0-9-]{1,55}", key) or brief["domain"] not in features.DOMAINS:
@@ -76,8 +97,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             or not section["feature"].strip()
         ):
             raise ValueError("A section needs an exact placement selection and a lesson")
+        source = name + "-" + section["id"]
         book.add(
-            name + "-" + section["id"],
+            source,
             "section",
             brief["domain"],
             section["feature"],
@@ -90,10 +112,10 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             source=name,
             author=brief["author"],
             license=brief["license"],
+            **variant(section, "section", brief["domain"], source),
         )
         # Reusable, measured assembly lessons are independently searchable
         # even when they need no new Lua command. Never report them as executed.
-        source = name + "-" + section["id"]
         inventory = book.records[source]["parts"]
         for technique in section.get("techniques", []):
             if not all(
@@ -104,8 +126,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             used = technique.get("parts", inventory)
             if not used or not isinstance(used, list) or set(used) - set(inventory):
                 raise ValueError("Technique cites parts outside its section")
+            method = f"lesson-{key}-{technique['id']}"
             book.add(
-                f"lesson-{key}-{technique['id']}",
+                method,
                 "lesson",
                 brief["domain"],
                 technique["feature"],
@@ -114,6 +137,7 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 technique["benefit"],
                 parts_list=used,
                 studies=[source],
+                **variant(technique, "technique", brief["domain"], method),
                 source=source,
                 author=brief["author"],
                 license=brief["license"],

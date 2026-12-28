@@ -24,7 +24,25 @@
       "id": "bill",
       "feature": "tapered upper and lower bill beak",
       "lesson": "Use bill on the corresponding head. Vary its reach according to the head length and end in a centered hook.",
-      "placements": [400, 401, 402, 403, 409, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 428, 429, 430, 431, 541, 542, 543, 544, 558, 559, 585]
+      "placements": [400, 401, 402, 403, 409, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 428, 429, 430, 431, 541, 542, 543, 544, 558, 559, 585],
+      "variant_of": "reviewed-toco-toucan-bill",
+      "use_when": "the head needs a four-stud-wide bill with a pronounced taper and a centered hook",
+      "techniques": [
+        {
+          "id": "wedge-bill",
+          "feature": "tapered beak bill mandible mirrored wedges",
+          "shape": "four studs wide slim shoulders hooked centered taper",
+          "how": "On the 3832 plate spine, build the two sides in pairs. Turn the handed 41768 and 41767 wedges inward at the same height. Keep the contrasting tip on the middle axis and check the cheek clearance from above.",
+          "benefit": "A paired taper narrows the outline without a staircase of tiny plates.",
+          "parts": [
+            "3832",
+            "41767",
+            "41768"
+          ],
+          "variant_of": "curved-bill",
+          "use_when": "a broad stepped beak needs smooth narrowing on a four-stud-wide mount"
+        }
+      ]
     }
   ],
   "ordered_sha256": "6a8079ad68054908e39ed9d3f413e61ac2206b4dcec320bfdf618e268ff23ec7"

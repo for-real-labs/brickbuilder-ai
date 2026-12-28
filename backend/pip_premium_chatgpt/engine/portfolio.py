@@ -30,6 +30,10 @@ def catalog():
             for key, row in json.loads(book.read("index.json")).items():
                 if key != row["id"] or key in records or not re.fullmatch("[a-z0-9-]+", key):
                     raise ValueError(f"Duplicate or invalid study {key}")
+                if row.get("variant_of"):
+                    row["how"] = (
+                        f"Alternative to {row['variant_of']}. Use when {row['use_when']}. {row['how']}"
+                    )
                 records[key] = dict(row, book=path.name)
     return records
 
@@ -176,6 +180,20 @@ def select(domain, targets, search, issues=None):
         if ranked:
             score, key, hit = max(ranked)
             choices.append((f.get("priority") == "optional", -score, key, f["id"], hit))
+            # A specific visual defect may justify one close alternative within
+            # the existing section budget. Cover the other targets first.
+            if repair:
+                origin = library[key].get("variant_of", key)
+                for alt_score, alt, evidence in sorted(ranked, reverse=True):
+                    if (
+                        alt != key
+                        and alt_score >= 0.7 * score
+                        and library[alt].get("variant_of", alt) == origin
+                    ):
+                        choices.append(
+                            (2, -alt_score, alt, f["id"], dict(evidence, alternative_to=key))
+                        )
+                        break
     picked = {}
     for _, _, key, target, hit in sorted(choices):
         if key not in picked and len(picked) == (4 if len(targets) >= 15 else 3):
@@ -242,7 +260,13 @@ def blocks(design, focus, plan=None):
     for item in plan.get("sections", []):
         ids = [i for i in item["targets"] if focus is None or i in focus]
         if ids:
-            result.extend(example(design.path, item["id"], f"Section for {ids}"))
+            other = item.get("search", {}).get("alternative_to")
+            label = (
+                f"Alternative to {other} for {ids}. Compare fit and choose one"
+                if other
+                else f"Section for {ids}"
+            )
+            result.extend(example(design.path, item["id"], label))
     return result
 
 

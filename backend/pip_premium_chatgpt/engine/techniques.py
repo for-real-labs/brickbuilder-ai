@@ -67,6 +67,10 @@ def library():
             key = item["id"]
             if not re.fullmatch("[a-z][a-z0-9-]{1,48}", key) or key in entries:
                 raise ValueError(f"Invalid or duplicate technique in {file.name}")
+            if item.get("variant_of"):
+                item["how"] = (
+                    f"Alternative to {item['variant_of']}. Use when {item['use_when']}. {item['how']}"
+                )
             entries[key] = item
     return entries
 
@@ -227,7 +231,12 @@ def suggestions(d, study=None, review=None, phase="draft"):
             continue
         if search:
             ranked = hybrid.methods(
-                search.hits.get(f["id"], {}), catalog, mounts, config, search.history
+                search.hits.get(f["id"], {}),
+                catalog,
+                mounts,
+                config,
+                search.history,
+                compare=f["id"] in focus and bool(issues.get(f["id"])),
             )
         else:
             ranked = index().rank(f, mounts, config, issues.get(f["id"]))

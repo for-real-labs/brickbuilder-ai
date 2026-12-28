@@ -23,6 +23,14 @@ PYTHONPATH=. .venv/bin/python scripts/register_workshop_study.py "$revision/mode
 
 This produces one inspectable JSON brief and one measured archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. The Standard importer rebuilds a different archive and is unnecessary for a chat save.
 
+## Correct a record or link an alternative
+
+Correct an incorrect rule at its source and rerun its original examples. Improve search cues when the method was right but missed. Keep a proven original intact when the new solution fits different geometry. Use a descriptive new ID and give it its own mounting constraints, evidence and retrieval tests. Do not transfer success counts. Group no more than one hop from the original.
+
+For a measured section or technique add `variant_of` (existing original section or technique ID) and `use_when` (specific distinguishing fit) to its brief entry. See [the two toucan bill designs](../../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-perched-toucan.json). Native techniques can use the same fields and must specify their real `mounts` and any hard `requires`. For a replayable car keep a separate checked program and its own `section_fit`, and link any measured alternatives in its study. For an imported record, add an overlay study so the next Standard rebuild preserves it.
+
+Verify the old case, the new case and an incompatible case. Simulate an unresolved critique for that feature. A close linked choice can reappear in the existing review shortlist. Confirm which options were shown and what was actually tested. Never claim a second build from a shortlist alone.
+
 ## Verify and report
 
 - Use a fresh process. Inspect `engine.search_catalog.registered_records()` for `body:cars/<slug>.lua`, `section:cars/<slug>.lua/roof`, `body:study/reviewed-<id>`, `section:study/reviewed-<id>-<section>` or `technique:<id>` as applicable. Exercise `features.refresh`, `features.blocks` and `techniques.suggestions` with real feature wording, a related paraphrase and an incompatible target. Confirm the right image, section and instructions actually reach the designer. Check one distinctive part ID and a plain-language critique against the new section and technique. Follow `tests/test_workshop_portfolio.py`. Offline keyword tests need no provider calls. The existing embedding cache refreshes changed descriptions on later semantic searches.

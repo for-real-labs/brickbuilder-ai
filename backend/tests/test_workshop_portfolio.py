@@ -326,3 +326,50 @@ def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(
         tmp_path / "other", "glass mountain cabin", "conifers", "Fir trees behind the roof"
     )
     assert "frame-roof" not in str(other.feature_plan["studies"])
+
+
+def test_linked_methods_compare_close_fits_only_for_review():
+    base, alt = "curved-bill", "lesson-perched-toucan-wedge-bill"
+    catalog = techniques.choices()
+    assert catalog[alt]["variant_of"] == base
+    assert "four-stud-wide" in catalog[alt]["how"]
+    hits = {
+        "technique:" + k: {"score": s, "matches": ["bill", "tapered"]}
+        for k, s in ((base, 0.9), (alt, 0.85))
+    }
+    mounts = {"nature", "study-bird"}
+    assert [r["id"] for r in hybrid.methods(hits, catalog, mounts, {}, {})] == [base]
+    pair = hybrid.methods(hits, catalog, mounts, {}, {}, compare=True)
+    assert [r["id"] for r in pair] == [base, alt] and pair[1]["alternative_to"] == base
+    assert len(hybrid.methods(hits, catalog, {"nature"}, {}, {}, compare=True)) == 1
+    hits["technique:" + alt]["score"] = 0.2
+    assert len(hybrid.methods(hits, catalog, mounts, {}, {}, compare=True)) == 1
+
+
+def test_linked_sections_reach_the_designer_and_notes_only_on_a_relevant_review(tmp_path):
+    from types import SimpleNamespace
+
+    base, alt = "reviewed-toco-toucan-bill", "reviewed-perched-toucan-bill"
+    target = [{"id": 1, "section": "bill", "detail": "beak"}]
+    hits = {
+        "section:study/" + key: {"score": 0.92, "matches": ["bill", "beak"]} for key in (base, alt)
+    }
+    search = SimpleNamespace(subject="bird", hits={1: hits})
+    first = portfolio.select("bird", target, search)
+    assert len(first["sections"]) == 1
+    review = portfolio.select("bird", target, search, {1: {"observed": "blunt beak"}})
+    assert {r["id"] for r in review["sections"]} == {base, alt}
+    assert review["sections"][1]["search"]["alternative_to"] == review["sections"][0]["id"]
+    blocks = portfolio.blocks(SimpleNamespace(path=tmp_path), {1}, review)
+    assert len([b for b in blocks if b.get("type") == "image"]) == 2
+    assert "Compare fit and choose one" in str(blocks)
+
+
+def test_reject_unknown_and_recursive_variants():
+    from scripts.register_workshop_study import variant
+
+    for original in ("missing-original", "reviewed-perched-toucan-bill", "reviewed-toco-toucan"):
+        with pytest.raises(ValueError):
+            variant(
+                {"variant_of": original, "use_when": "a taper is needed"}, "section", "bird", "new"
+            )

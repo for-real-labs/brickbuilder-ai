@@ -8,8 +8,8 @@
 
 - Pip can retrieve Pip Standard examples, component studies, helper styles and recipe guidance through its existing search. It ranks whole models and sections separately and uses new observations from visual review to revisit a choice.
 - The designer sees selected renders, local placements, supporting studs and relevant part names. Some Standard samples also have equivalent workshop Lua commands. The runtime never loads Standard scripts from the example archives.
-- The library includes a brown lakehouse, a glass A-frame, two tree studies, two toucans, a pheasant and a repaired display peacock. Fifteen additional native construction choices report execution. Eight measured lessons are searchable without adding new commands.
-- The Codex skill records parts, contacts, changes and sections privately while editing. Saving requires approval of the exact build and a request to add it. The resulting studies join the same search after release.
+- The library includes a brown lakehouse, a glass A-frame, two tree studies, two toucans, a pheasant and a repaired display peacock. Fifteen additional native construction choices report execution. Nine measured lessons are searchable without adding new commands.
+- The Codex skill requests the owner's saved review with the opt-in BrickBuilder model lookup. It records parts, contacts, changes and sections privately while editing. Linked variants retain independent fit conditions. Visual review may surface one close alternative for a flagged feature within the existing shortlist. The two toucan bills demonstrate this choice. Saving requires approval of the exact build and a request to add it. The resulting studies join the same search after release.
 
 ## Why
 

@@ -148,7 +148,7 @@ class Ranker:
         return hits
 
 
-def methods(hits, catalog, mounts, config, history, limit=3):
+def methods(hits, catalog, mounts, config, history, limit=3, *, compare=False):
     rows = []
     for doc, hit in hits.items():
         kind, _, key = doc.partition(":")
@@ -182,12 +182,28 @@ def methods(hits, catalog, mounts, config, history, limit=3):
         rows.append(record)
     # Ten variants of the same fix should not fill the entire shortlist.
     result, seen = [], set()
+    primary = None
+    paired = False
     for row in sorted(rows, key=lambda r: (-r["score"], r["id"])):
         item = catalog[row["id"]]
-        purpose = item.get("family") or item["benefit"].casefold().strip()
+        origin = item.get("variant_of", row["id"])
+        base = catalog.get(origin, item)
+        purpose = base.get("family") or base["benefit"].casefold().strip()
+        if not result:
+            primary = origin
         if purpose not in seen:
             seen.add(purpose)
             result.append(row)
+        elif (
+            compare
+            and not paired
+            and origin == primary
+            and row["score"] >= 0.7 * result[0]["score"]
+        ):
+            # Only for an unresolved feature. Opus can pick either compatible
+            # construction or decline both, within the usual shortlist.
+            result.append(dict(row, alternative_to=result[0]["id"]))
+            paired = True
         if len(result) >= limit:
             break
     return result
