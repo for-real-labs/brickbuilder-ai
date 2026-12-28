@@ -99,7 +99,7 @@ Use `course("slope", 0, 0, 1, 8, 72, "F")` for an eight-stud line of matching sl
 
 ## Matching construction examples to sections
 
-After the initial inspection, strategy G looks up techniques separately for each numbered feature. The subject limits which families of assemblies can contribute. Directional words like “front” carry no weight. A glass facade can use a window study and a tree can use a branch from another set. Unmatched features remain on the checklist without a donor. The feature-to-example mapping, including unselected candidates, is in `feature-studies.json`. Possible parts still have to be supported by the construction language.
+After the initial inspection, strategy G looks up techniques separately for each numbered feature. For photos and prompts, inspection can identify up to three enclosing assemblies and a construction task for each observed or requested detail. For example, a hand can lead to separate local searches for an arm, a human and a grip. The feature’s family guides section selection so a passenger can use figure studies while the boat remains the main subject. Directional words like “front” carry no weight. A glass facade can use a window study and a tree can use a branch from another set. Unmatched features remain on the checklist without a donor. The feature-to-example mapping, including unselected candidates, is in `feature-studies.json`. Possible parts still have to be supported by the construction language.
 
 The packaged assembly index covers named submodels and excerpts from root-level placements. Each study includes its source, author, reuse terms, dimensions, part rows and available stud data.
 

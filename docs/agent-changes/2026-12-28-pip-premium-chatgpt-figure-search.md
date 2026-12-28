@@ -20,7 +20,7 @@ The agent keeps its ID. The change affects retrieval within the existing engine.
 
 ## Results
 
-All 152 backend tests in the workshop, skill and Pip Premium ChatGPT suites passed. An offline registration fixture exercised body, section and technique retrieval for human, humanoid, person, astronaut, basketball player and guitarist prompts. A bird query excluded the figure example. No paid generations or cost measurements were made.
+Simulated photo and text inspections checked assembly and action searches in mixed scenes. All 156 backend tests in the workshop, skill and Pip Premium ChatGPT suites passed. An offline registration fixture exercised body, section and technique retrieval for human, humanoid, person, astronaut, basketball player and guitarist prompts. A bird query excluded the figure example. No paid generations or cost measurements were made.
 
 ## Not verified
 

@@ -160,9 +160,27 @@ class Search:
         vectors = self._vectors(queries, stage)
         for i, feature in changed.items():
             q = self.texts[i]
-            self.hits[i] = self.ranker.query(
+            hits = self.ranker.query(
                 feature, issues.get(i), vector=vectors.get(q), expansion=self.rewrites.get(q, ())
             )
+            # Search each assembly and task independently without extra provider calls.
+            # A broad ancestor is fallback evidence, not a stronger match than the leaf.
+            parents = feature.get("parents", [])
+            levels = [(name, 0.55 / depth) for depth, name in enumerate(reversed(parents), 1)]
+            if feature.get("action"):
+                levels.append((feature["action"], 0.85))
+            for level, (label, weight) in enumerate(levels):
+                local = self.ranker.query({"section": label, "detail": ""})
+                for key, match in local.items():
+                    if not key.startswith(("section:", "technique:", "catalog:")):
+                        continue
+                    score = round(match["score"] * weight, 5)
+                    original = hits.get(key, {})
+                    if not original.get("parts") and score > original.get("score", 0):
+                        hits[key] = dict(match, score=score, level=level)
+            if levels:
+                stage.setdefault("hierarchy", {})[str(i)] = len(levels)
+            self.hits[i] = hits
         self._save()
 
     def combined(self, ids):

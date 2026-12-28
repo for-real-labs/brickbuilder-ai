@@ -163,22 +163,31 @@ def relevant(row, domain, primary, detail, hit=None):
     return 5 * len(match) + 2 * len(primary & tag) + min(2, len(detail & local))
 
 
+def plan_domain(text, features):
+    # An unfamiliar subject name can still have one unambiguous inspected family.
+    families = {f["family"] for f in features if f.get("family") in DOMAINS}
+    return subject(text) or (next(iter(families)) if len(families) == 1 else "")
+
+
 def choose_features(text, features, limit=6, *, search=None):
-    family = subject(text)
+    family = plan_domain(text, features)
     matches = []
     for f in features:
         primary, detail = feature_terms(f)
+        local = f.get("family", family)
         techniques = [
             k
             for k, terms in RECIPES.items()
-            if (family == "architecture" or (k == "woodland" and primary & PLANTS))
+            if (local == "architecture" or (k == "woodland" and primary & PLANTS))
             and ((primary | (detail if k == "lattice" else set())) & tokens(terms))
         ]
         hits = search.hits.get(f["id"], {}) if search else {}
         scores = []
         for r in index():
             hit = hits.get("catalog:" + r["id"], {})
-            score = relevant(r, family, primary, detail, hit)
+            score = relevant(r, local, primary, detail, hit)
+            if not score and "level" in hit:
+                score = relevant(r, local, set(hit["matches"]), detail, hit)
             if score > 0:
                 scores.append((round(score + 8 * hit.get("score", 0), 4), r))
         scores.sort(key=lambda pair: (-pair[0], pair[1]["parts"], pair[1]["id"]))
@@ -217,9 +226,11 @@ def refresh(d, description):
     path = d.path / "feature-studies.json"
     from . import retrieval
 
+    # A secondary object in the prompt must not override a clear primary subject.
     text = description + " " + d.o.prompt
-    retrieval.begin(d, subject(text))
-    plan = choose_features(text, d.target, search=getattr(d, "retrieval", None))
+    primary = description if subject(description) else text
+    retrieval.begin(d, plan_domain(primary, d.target))
+    plan = choose_features(primary, d.target, search=getattr(d, "retrieval", None))
     studies = portfolio.select(plan["domain"], d.target, getattr(d, "retrieval", None))
     if plan["domain"] == "bird":
         from .designer import standing_bird
