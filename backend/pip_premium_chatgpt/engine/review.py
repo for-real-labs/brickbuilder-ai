@@ -543,6 +543,8 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
             ),
             dict(role="assistant", content=src),
         ]
+    if review and getattr(design, "retrieval", None):
+        design.retrieval.prepare(label, review)
     ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
     focus = None
     if d:

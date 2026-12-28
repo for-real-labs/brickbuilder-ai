@@ -111,14 +111,19 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
         # Replaying the actual response avoids billing the draft twice when
         # the process stops between provider completion and local compilation.
         history = calls(opts.run)
-        if [row["phase"] for row in history] not in (
+        phases = [
+            row["phase"]
+            for row in history
+            if not row["phase"].startswith(("search-", "embeddings-"))
+        ]
+        if phases not in (
             ["target", "body-selection", "draft"],
             ["target", "body-selection", "example-selection", "draft"],
             ["target", "draft"],
             ["draft"],
         ):
             raise ValueError("No single draft to resume")
-        if history[-1]["status"] not in {"ok", "max_tokens"}:
+        if history[-1]["phase"] != "draft" or history[-1]["status"] not in {"ok", "max_tokens"}:
             raise ValueError("Draft response not available")
         saved = ((design.path / "draft.txt").read_text(), history[-1]["status"])
         prior_seconds = max(prior_seconds, sum(row["seconds"] for row in history))

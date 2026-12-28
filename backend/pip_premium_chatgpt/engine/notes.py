@@ -55,6 +55,7 @@ def pictures(root):
 def reason_rows(root, applied):
     sources = {}
     cues = {}
+    evidence = {}
     for path in sorted((root / "techniques").glob("*.json")):
         if not re.fullmatch(r"(draft|vision-\d+)", path.stem):
             continue
@@ -67,6 +68,15 @@ def reason_rows(root, applied):
                 key = match["id"]
                 if option["target"] in shown.get(key, ()):
                     cues.setdefault(key, set()).update(match["matches"])
+                    if (
+                        match.get("similarity") is not None
+                        or "parts" in match
+                        or "successes" in match
+                    ):
+                        evidence[key] = dict(
+                            target=option["target"],
+                            **keep(match, "similarity", "parts", "successes"),
+                        )
     used = []
     for raw in applied:
         row = keep(raw, "id", "why", "basis", "verified_by")
@@ -75,6 +85,8 @@ def reason_rows(root, applied):
             row["suggested_for"] = sorted(sources[key])
         if key in cues:
             row["matched_cues"] = sorted(cues[key])
+        if key in evidence:
+            row["retrieval"] = evidence[key]
         if example := library().get(key, {}).get("example"):
             row["example"] = example
         used.append(row)
@@ -94,9 +106,9 @@ def describe(root):
     rows = {k: read(root / k / "validation.json") for k in attempt.get("variants", {})}
     final = rows.get(selected, {})
     body = read(root / final.get("body_study", {}).get("basis", "body-study") / "decision.json")
-    for_image = keep(refs, "title", "source", "reason", "assembly_replayed")
+    for_image = keep(refs, "title", "source", "reason", "assembly_replayed", "search")
     sections = [
-        keep(r, "region", "file", "ids", "lesson", "technique", "image")
+        keep(r, "region", "file", "ids", "lesson", "technique", "image", "search")
         for r in refs.get("sections", [])
     ]
     covered = {i for r in sections for i in r.get("ids", [])}
@@ -206,6 +218,25 @@ def describe(root):
     if not winner and selected:
         winner = read(root / f"critique-{selected.lstrip('v')}.json")
     notes["final_review"] = keep(winner, "note", "repair_ids", "error")
+    if retrieval := read(root / "retrieval.json"):
+        from .experience import verified
+
+        notes["retrieval"] = retrieval
+        groups = {
+            "index": "embeddings-indexed-",
+            "queries": "embeddings-queries-",
+            "expansion": "search-expand-",
+            "technique_selection": "search-pick-",
+            "visual_references": "example-selection",
+        }
+        if usage := attempt.get("usage"):
+            retrieval["cost_usd"] = {
+                name: round(
+                    sum(row["usd"] for phase, row in usage.items() if phase.startswith(prefix)), 9
+                )
+                for name, prefix in groups.items()
+            }
+        notes["verified_applications"] = verified(notes, final, winner, target, refs)
     return {k: v for k, v in notes.items() if v not in ("", {}, [], None)}
 
 
@@ -220,4 +251,8 @@ def save(root):
     if missing:
         notes["missing_images"] = missing
     write_json(root / "build-notes.json", notes)
+    if used := notes.get("verified_applications"):
+        from .experience import remember
+
+        remember(notes["retrieval"]["scope"], used, read(root / "request.json"))
     return notes

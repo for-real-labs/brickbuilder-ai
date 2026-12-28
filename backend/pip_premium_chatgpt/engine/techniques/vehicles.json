@@ -1,6 +1,7 @@
 [
   {
     "id": "matched-bows",
+    "parts": ["42918"],
     "mounts": [
       "coupe",
       "passenger"
@@ -25,6 +26,7 @@
   },
   {
     "id": "compact-wheel",
+    "parts": ["56145", "42716", "54087"],
     "mounts": [
       "coupe",
       "passenger"
@@ -41,6 +43,7 @@
   },
   {
     "id": "large-wheel",
+    "parts": ["56908", "41896"],
     "mounts": [
       "coupe",
       "passenger"

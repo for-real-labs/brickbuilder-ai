@@ -53,7 +53,8 @@ def _progress(work, on_event, last, *, final=False):
             "cache_read_tokens": raw.get("cache_read_input_tokens", 0),
             "cache_write_tokens": raw.get("cache_creation_input_tokens", 0),
         }})
-        stage = "build" if phase in ("target", "body-selection") else "render"
+        searching = phase.startswith(("search-", "embeddings-")) or phase == "example-selection"
+        stage = "find_refs" if searching else "build" if phase in ("target", "body-selection") else "render"
         on_event("tool_call", {"name": stage})
         last = index
     return last
@@ -111,7 +112,10 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
     if on_event:
         on_event("tool_call", {"name": "find_refs"})
     try:
-        _work(work, {"prompt": prompt, "photos": paths, "key": key}, on_event)
+        job = {"prompt": prompt, "photos": paths, "key": key,
+               "retrieval": os.getenv("PIP_RETRIEVAL", "auto"),
+               "embedding_key": os.getenv("OPENAI_API_KEY")}
+        _work(work, job, on_event)
     finally:
         report = work / "runs" / "build" / "build-notes.json"
         if on_event and report.is_file() and report.resolve().is_relative_to(work):

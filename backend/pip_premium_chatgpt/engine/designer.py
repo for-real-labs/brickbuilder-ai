@@ -80,8 +80,13 @@ class Options:
     selection_model: str = "opus"
     critique_model: str = "opus"
     reference_search: bool = True
+    retrieval: str = "auto"
 
     def check(self):
+        from .retrieval import MODES
+
+        if self.retrieval not in MODES:
+            raise ValueError("Retrieval mode")
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,70}", self.run):
             raise ValueError("Invalid run ID")
         if self.strategy not in list("ABCDEFG"):
@@ -122,6 +127,7 @@ class Design:
         self.examples = []
         self.lookup = lookup
         self.feature_plan = None
+        self.retrieval = None
         self.prepared = False
         self.sys = template("design") + "\n"
         if opts.strategy in ("F", "G"):

@@ -12,8 +12,8 @@ from .paths import ROOT, write_json
 from .render import render
 from .repair import construct
 
-# Only local, reviewed construction programs. The ranker takes no model name,
-# prompt terms, paint colors, or desired winner.
+# Only local, reviewed construction programs. Compare geometry before combining
+# the measured fit with the search evidence for a body or individual section.
 LIBRARY = {
     "classic-turbo.lua": (
         "Porsche 911 Turbo",
@@ -161,8 +161,13 @@ def retrieve(folder, obs, design):
     specs = car_library.registered(LIBRARY)
     library = {k: (v["title"], v["technique"]) for k, v in specs.items()}
     ranking, builds = compare(obs, library, cache=True)
-    finalists = car_library.shortlist(ranking, specs, obs["layout"])
-    region_scores = car_library.regional_rank(obs, design.target if design else [], ranking, specs)
+    search = getattr(design, "retrieval", None)
+    decision = folder / "decision.json"
+    config = json.loads(decision.read_text()).get("config", {}) if decision.is_file() else {}
+    finalists = car_library.shortlist(ranking, specs, obs["layout"], search, config)
+    region_scores = car_library.regional_rank(
+        obs, design.target if design else [], ranking, specs, search, config
+    )
     side = 1 if obs["view"]["yaw"] >= 0 else -1
     for i, row in enumerate(finalists, 1):
         _preview(folder, row, builds[row["file"]], side, f"reference-{i}.png")
@@ -211,6 +216,8 @@ def retrieve(folder, obs, design):
     if result["body"]:
         best = finalists[result["body"] - 1]
         name = best["file"]
+        if "search" in best:
+            record["search"] = best["search"]
         shutil.copyfile(folder / f"reference-{result['body']}.png", folder / "coupe-example.png")
         record["images"].append("coupe-example.png")
         if design is None and joint_view(builds[name], folder / "coupe-joint.png"):

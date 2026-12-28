@@ -1,6 +1,7 @@
 [
   {
     "id": "hinged-gable",
+    "parts": ["3937", "3938"],
     "mounts": [
       "architecture"
     ],
@@ -11,6 +12,7 @@
   },
   {
     "id": "diamond-lattice",
+    "parts": ["60607", "30046"],
     "mounts": [
       "architecture"
     ],
@@ -22,6 +24,7 @@
   },
   {
     "id": "branch-canopy",
+    "parts": ["2417", "2423"],
     "mounts": [
       "woodland"
     ],
