@@ -20,7 +20,7 @@ from src.requests import pipToBricks as fable
 from src.requests import getGeneration as model_read
 from src.requests import agentSource, pipModelCall as dispatch
 from src.utils.build_design_guidance import guided_build_prompt
-from src.utils.building_agents import (ADMIN_MODELS, CHATGPT, CLAUDE_V1, PREMIUM, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS,
+from src.utils.building_agents import (ADMIN_MODELS, ONE_BY_ONE, CLAUDE_V1, PREMIUM, PIP_ADMIN_EMAIL, FIRST_PIP_AGENT, PIP_CONFIGS,
                                        PIP_AGENT, PIP_MODELS, in_process_agent, premium_versions)
 from src.utils.generation_budget import GenerationUsage, current_generation_usage
 from src.utils.pip_drafts import DRAFT_ERROR
@@ -1623,23 +1623,24 @@ def test_inferred_inventory_reaches_pip_and_records_original_choice(monkeypatch)
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_optional_larger_parts_is_scoped_to_premium_jobs(monkeypatch, enabled):
+def test_optional_larger_parts_is_scoped_to_one_by_one_jobs(monkeypatch, enabled):
     from pip_premium import agent, generation, large_parts
 
-    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, use_larger_parts=enabled)
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=ONE_BY_ONE,
+                                           use_larger_parts=enabled)
     build = Mock(return_value=("guide", "script", b"preview"))
     monkeypatch.setattr(generation, "build", build)
     fable._run(request.prompt, PIP_CONFIGS[PIP_AGENT].using(PREMIUM), 50, None, None, "test", None,
-               use_larger_parts=request.use_larger_parts)
+               premium_version=request.premium_version, use_larger_parts=request.use_larger_parts)
     assert build.call_args.args[-1] == 50
-    assert build.call_args.kwargs == ({"system_brief": large_parts.SYSTEM_BRIEF} if enabled else {})
+    assert build.call_args.kwargs == {"one_by_one": True, "use_larger_parts": enabled, "edit_source": None}
     assert "visual benchmarks" not in agent.BRIEF and "largest well-fitting part" not in agent.BRIEF
     assert "1000–2000 pieces" not in large_parts.SYSTEM_BRIEF
     assert "largest well-fitting part" in large_parts.SYSTEM_BRIEF
     assert "measure_joints" in large_parts.SYSTEM_BRIEF and "check_model" in large_parts.SYSTEM_BRIEF
 
 
-@pytest.mark.parametrize("version", [None, "pip-one-by-one-subassemblies", CLAUDE_V1, CHATGPT])
+@pytest.mark.parametrize("version", [None, "pip-premium", ONE_BY_ONE, CLAUDE_V1, "pip-premium-chatgpt"])
 def test_explicit_premium_edit_uses_existing_geometry_and_premium_billing(monkeypatch, version):
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", PIP_ADMIN_EMAIL)
     create, _ = start_recorder(monkeypatch)
@@ -1649,13 +1650,13 @@ def test_explicit_premium_edit_uses_existing_geometry_and_premium_billing(monkey
     design = fable.Design(CABIN, ("A cabin",), source_ldraw=geometry)
     monkeypatch.setattr(fable, "_source_design", AsyncMock(return_value=design))
     request = dispatch.PipModelCallRequest(prompt="Paint it blue", generation_id="previous", agent_model=PREMIUM,
-                                           premium_version=version, use_larger_parts=version is None)
+                                           premium_version=version, use_larger_parts=version == ONE_BY_ONE)
     asyncio.run(fable.pip_to_bricks(request, {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}, source))
     assert create.await_args.kwargs["pip_premium"] is True
     assert create.await_args.kwargs["edit_generation_id"] == source["id"]
 
     web_storage(monkeypatch)
-    engine = {CLAUDE_V1: "pip_premium_claude_v1", CHATGPT: "pip_premium_chatgpt"}.get(version, "pip_premium")
+    engine = {CLAUDE_V1: "pip_premium_claude_v1", ONE_BY_ONE: "pip_premium"}.get(version, "pip_premium_chatgpt")
     build = Mock(return_value=(geometry, "script", b"image"))
     monkeypatch.setattr(f"{engine}.generation.build", build)
     asyncio.run(fable._build("edit", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
@@ -1664,6 +1665,7 @@ def test_explicit_premium_edit_uses_existing_geometry_and_premium_billing(monkey
     assert "Paint it blue" in prompt and "A cabin" in prompt
     if engine == "pip_premium":
         assert build.call_args.kwargs["edit_source"] == geometry
+        assert build.call_args.kwargs["one_by_one"] is True
     else:
         assert geometry in prompt
 
@@ -1673,35 +1675,39 @@ def test_larger_parts_rejected_for_standard():
         dispatch.PipModelCallRequest(prompt="Boat", use_larger_parts=True)
 
 
-@pytest.mark.parametrize("version", [None, "pip-premium", "pip-one-by-one-subassemblies"])
+@pytest.mark.parametrize("version", [None, "pip-premium", "pip-premium-chatgpt", ONE_BY_ONE])
 def test_premium_version_reaches_the_worker_without_changing_credit_or_access_rules(monkeypatch, version):
-    from pip_premium import generation, large_parts
+    from pip_premium import generation as studio
+    from pip_premium_chatgpt import generation as workshop
 
     create, _ = start_recorder(monkeypatch)
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
     request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version,
-                                           use_larger_parts=True)
+                                           use_larger_parts=version == ONE_BY_ONE)
     with pytest.raises(HTTPException) as denied:
         asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
     assert denied.value.status_code == 403
     create.assert_not_called()
     asyncio.run(dispatch.pip_model_call(request, {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}))
     assert create.await_args.kwargs["pip_premium"] is True
-    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == (version or "pip-premium")
+    canonical = ONE_BY_ONE if version == ONE_BY_ONE else "pip-premium"
+    assert request.premium_version == canonical
+    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == canonical
 
     _, upload = web_storage(monkeypatch)
     build = Mock(return_value=("0 Pip Premium\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n", "script", b"image"))
-    monkeypatch.setattr(generation, "build", build)
+    monkeypatch.setattr(studio if version == ONE_BY_ONE else workshop, "build", build)
+    monkeypatch.setattr(workshop if version == ONE_BY_ONE else studio, "build", Mock(side_effect=AssertionError("wrong engine")))
     error = asyncio.run(fable._build("build", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
                                      None, None, "test", on_progress=AsyncMock()))
     assert error is None
-    assert build.call_args.kwargs.get("one_by_one", False) is (version == "pip-one-by-one-subassemblies")
+    assert build.call_args.kwargs.get("one_by_one", False) is (version == ONE_BY_ONE)
     design = json.loads(upload.await_args_list[0].kwargs["file"])
-    assert design["premium_version"] == (version or "pip-premium")
-    if version == "pip-one-by-one-subassemblies":
+    assert design["premium_version"] == canonical
+    if version == ONE_BY_ONE:
         assert build.call_args.kwargs["use_larger_parts"] is True
     else:
-        assert build.call_args.kwargs["system_brief"] == large_parts.SYSTEM_BRIEF
+        assert build.call_args.kwargs == {}
 
 
 def test_premium_versions_rejected_for_standard_and_unknown_version_names():
@@ -1711,15 +1717,14 @@ def test_premium_versions_rejected_for_standard_and_unknown_version_names():
         dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version="other")
 
 
-@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
-def test_independent_version_is_a_premium_version_offered_to_the_admin_alone(monkeypatch, version):
+def test_claude_is_the_only_additional_version_offered_to_the_admin(monkeypatch):
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", f"{PIP_ADMIN_EMAIL},{ACCOUNT['user_email']}")
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
-    assert asyncio.run(building_agents(None, Response(), admin))["premium_versions"] == [CLAUDE_V1, CHATGPT]
+    assert asyncio.run(building_agents(None, Response(), admin))["premium_versions"] == [CLAUDE_V1]
     assert "premium_versions" not in asyncio.run(building_agents(None, Response(), ACCOUNT))
     assert premium_versions({**admin, "auth_method": "api_key"}) == premium_versions({**admin, "is_anonymous": True}) == ()
     create, _ = start_recorder(monkeypatch)
-    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version)
+    request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=CLAUDE_V1)
     with pytest.raises(HTTPException) as denied:
         asyncio.run(dispatch.pip_model_call(request, ACCOUNT))
     assert denied.value.status_code == 403
@@ -1732,11 +1737,11 @@ def test_independent_version_is_a_premium_version_offered_to_the_admin_alone(mon
     create.assert_not_called()
     asyncio.run(dispatch.pip_model_call(request, admin))
     assert create.await_args.kwargs["pip_premium"] is True
-    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == version
+    assert fable.handle_auth_and_tracking.call_args.args[2]["premium_version"] == CLAUDE_V1
 
 
-@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
-def test_independent_version_refuses_parts_lists_larger_parts_and_standard(monkeypatch, version):
+@pytest.mark.parametrize("version", [None, "pip-premium", "pip-premium-chatgpt", CLAUDE_V1])
+def test_premium_and_claude_refuse_parts_lists_larger_parts_and_standard(monkeypatch, version):
     monkeypatch.setenv("PIP_ALLOWED_EMAILS", PIP_ADMIN_EMAIL)
     admin = {**ACCOUNT, "user_email": PIP_ADMIN_EMAIL}
     create, _ = start_recorder(monkeypatch)
@@ -1751,14 +1756,16 @@ def test_independent_version_refuses_parts_lists_larger_parts_and_standard(monke
         with pytest.raises(HTTPException) as refused:
             asyncio.run(dispatch.pip_model_call(request, admin))
         assert refused.value.status_code == 422 and "cannot build from a parts list" in refused.value.detail
+        assert "Standard or One-by-one subassemblies" in refused.value.detail
     create.assert_not_called()
     with pytest.raises(ValidationError, match="Use larger parts is unavailable"):
         dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version, use_larger_parts=True)
-    with pytest.raises(ValidationError, match="Pip Premium"):
-        dispatch.PipModelCallRequest(prompt="Boat", premium_version=version)
+    if version is not None:
+        with pytest.raises(ValidationError, match="Pip Premium"):
+            dispatch.PipModelCallRequest(prompt="Boat", premium_version=version)
 
 
-@pytest.mark.parametrize("version", [CLAUDE_V1, CHATGPT])
+@pytest.mark.parametrize("version", [CLAUDE_V1, "pip-premium"])
 def test_independent_version_builds_with_its_own_engine_and_is_recorded_on_the_design(monkeypatch, version):
     from pip_premium import generation as current
     from pip_premium_claude_v1 import generation as claude_v1
@@ -1768,8 +1775,8 @@ def test_independent_version_builds_with_its_own_engine_and_is_recorded_on_the_d
     request = dispatch.PipModelCallRequest(prompt="Boat", agent_model=PREMIUM, premium_version=version, max_parts=700)
     _, upload = web_storage(monkeypatch)
     build = Mock(return_value=("0 Claude v1\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n", "script", b"image"))
-    monkeypatch.setattr(chatgpt if version == CHATGPT else claude_v1, "build", build)
-    monkeypatch.setattr(current, "build", Mock(side_effect=AssertionError("the current Premium engine ran")))
+    monkeypatch.setattr(claude_v1 if version == CLAUDE_V1 else chatgpt, "build", build)
+    monkeypatch.setattr(current, "build", Mock(side_effect=AssertionError("the legacy Premium engine ran")))
     error = asyncio.run(fable._build("build", request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
                                      None, None, "test", on_progress=AsyncMock()))
     assert error is None
@@ -1806,7 +1813,8 @@ def test_mesh_edit_uses_photos_without_importing_voxel_geometry(monkeypatch, end
     assert jobs[0][6][0].startswith(b"\xff\xd8")
 
 
-def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeypatch):
+@pytest.mark.parametrize("version", [None, "pip-premium", "pip-premium-chatgpt"])
+def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeypatch, version):
     from pip_premium_chatgpt import generation
 
     storage, _ = web_storage(monkeypatch)
@@ -1829,7 +1837,7 @@ def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeyp
     monkeypatch.setattr(generation, "_work", finish)
     monkeypatch.setattr(generation.premium, "_library", lambda: None)
     monkeypatch.setattr(generation.premium, "_preview", lambda *args, **kw: b"image")
-    request = dispatch.PipModelCallRequest(prompt="Coupe", agent_model=PREMIUM, premium_version=CHATGPT)
+    request = dispatch.PipModelCallRequest(prompt="Coupe", agent_model=PREMIUM, premium_version=version)
     error = asyncio.run(fable._build(job_id, request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
                                      None, None, "test", on_progress=AsyncMock()))
     assert error is None and not visited[0].exists()

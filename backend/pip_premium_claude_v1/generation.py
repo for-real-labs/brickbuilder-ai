@@ -53,7 +53,7 @@ WORKER_ENVIRONMENT = (
     "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
 )
 UNFINISHED = "Pip could not finish this Premium build. Try a simpler request."
-NO_PARTS_LIST = "This Pip Premium version cannot build from a parts list yet. Choose Current Pip Premium."
+NO_PARTS_LIST = "This Pip Premium version cannot build from a parts list yet. Choose Standard or One-by-one subassemblies."
 _KEY = re.compile(r"sk-ant-[A-Za-z0-9_\-]+")
 
 

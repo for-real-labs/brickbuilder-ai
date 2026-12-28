@@ -66,7 +66,13 @@ describe('building agents', () => {
     expect((await PipAgentApiService.buildingAgents('token', signal)).examples).toEqual([]);
     // An extra Premium version is offered only when the server names one this app knows.
     reply({ agents: ['pip-agent'], premium_versions: ['pip-premium-claude-v1', 'pip-premium-chatgpt', 'version-from-the-future', 7] });
-    expect((await PipAgentApiService.buildingAgents('token', signal)).premiumVersions).toEqual(['pip-premium-claude-v1', 'pip-premium-chatgpt']);
+    const oldServer = await PipAgentApiService.buildingAgents('token', signal);
+    expect(oldServer.premiumVersions).toEqual(['pip-premium-claude-v1']);
+    expect(oldServer.legacyPremiumDefault).toBe('pip-premium-chatgpt');
+    reply({ agents: ['pip-agent'], premium_versions: ['pip-premium-claude-v1'] });
+    expect(await PipAgentApiService.buildingAgents('token', signal)).toEqual({
+      agents: ['pip-agent'], models: {}, examples: [], premiumVersions: ['pip-premium-claude-v1'],
+    });
     for (const versions of [undefined, 'pip-premium-claude-v1', [], ['pip-one-by-one-subassemblies']]) {
       reply({ agents: ['pip-agent'], premium_versions: versions });
       expect('premiumVersions' in await PipAgentApiService.buildingAgents('token', signal)).toBe(false);
@@ -78,14 +84,14 @@ describe('building agents', () => {
     vi.stubGlobal('fetch', sent);
     const request = { prompt: 'Boat', model: 'claude-opus-5-5', agentModel: 'claude-opus-5-6-premium' as const,
       authMode: 'api_key' as const, buildingAgent: 'pip-agent' as const };
-    await PipAgentApiService.generate(request, 'token');
+    await PipAgentApiService.generate({ ...request, useLargerParts: true }, 'token');
     const focused = { ...request, premiumVersion: 'pip-one-by-one-subassemblies' as const, useLargerParts: true };
     await PipAgentApiService.generate(focused, 'token');
     await PipAgentApiService.generate({ ...focused, agentModel: 'gpt-6.2-sol' }, 'token');
     await PipAgentApiService.generate({ ...focused, sourceGenerationId: 'source' }, 'token');
     const bodies = sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
     expect(bodies.map(body => body.use_larger_parts)).toEqual([undefined, true, undefined, true]);
-    expect(bodies.map(body => body.premium_version)).toEqual([undefined, 'pip-one-by-one-subassemblies', undefined, 'pip-one-by-one-subassemblies']);
+    expect(bodies.map(body => body.premium_version)).toEqual(['pip-premium', 'pip-one-by-one-subassemblies', undefined, 'pip-one-by-one-subassemblies']);
     const claudeV1 = { ...request, premiumVersion: 'pip-premium-claude-v1' as const };
     await PipAgentApiService.generate(claudeV1, 'token');
     await PipAgentApiService.generate({ ...claudeV1, sourceGenerationId: 'source' }, 'token');

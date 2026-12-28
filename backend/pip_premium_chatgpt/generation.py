@@ -1,4 +1,4 @@
-"""Pip's job interface to the saved independent engine."""
+"""Pip Premium builds and edits for the site."""
 
 import json
 import os

@@ -1,12 +1,12 @@
-# Pip Premium design engine
+# Pip Premium shared tools and One-by-one subassemblies
 
-Pip Premium uses Claude Opus 5.6 for every model call. All new web builds and local CLI builds require explicit visual approval. In the default version, planning, design, repair and review use high reasoning effort. The designer can inspect set references, organize scripts, construct assemblies and revisit previews. Premium costs 100 credits per build or edit. It retains its account restrictions and refund policy. Each model opens in Standard. To edit with Premium, select **Tools → Generation settings → Premium**. The studio receives the current geometry in `refs/original.ldr` when available. [The web adapter](generation.py) passes uploaded photos, explicit limits and selected inventories to the studio. It saves ordered LDraw steps and nested assemblies for the viewer, a parts list, a studio preview and a new Standard edit script derived from physical placements. The design workspace is temporary. A private recipe directory can retain verified builder functions separately.
+The site runs [Pip Premium](../pip_premium_chatgpt/README.md) by default when you select Premium. This package provides its geometry, preview and editing tools. It also powers the separate One-by-one subassemblies option. The original studio workflow remains available for local CLI work only.
 
 The production [reference archive](../pip_agent/examples/archive/README.md) contains complete sets and their subassemblies. The CLI can use that catalog with `--refine --omr`, or a personal library with `--refine --library DIRECTORY`.
 
 ## One-by-one subassemblies
 
-For a Premium build or edit, select **Generation settings → Premium → Pip Premium version → One-by-one subassemblies**. The API uses the existing `claude-opus-5-6-premium` agent model with `premium_version` set to `pip-one-by-one-subassemblies`. Omitting the field or choosing `pip-premium` keeps the default workflow. Both use the same access and credit rules.
+For a Premium build or edit, select **Generation settings → Premium → Pip Premium version → One-by-one subassemblies**. The API uses the existing `claude-opus-5-6-premium` agent model with `premium_version` set to `pip-one-by-one-subassemblies`. Omitting the field or choosing `pip-premium` runs the [default engine](../pip_premium_chatgpt/README.md). Both use the same access and credit rules.
 
 [The section builder](subassemblies.py) shares a $1.50 model usage ceiling across planning, construction, retries and reviews. Opus studies the request and uploaded photos, chooses a relevant set from the packaged archive when available, then plans from renders and part counts. High effort is used for planning and visual review. Each Python builder runs at medium effort in a new context with the plan, the relevant reference detail and the measured bounds and render of the accepted sections.
 
@@ -30,7 +30,7 @@ uv run python -m pip_premium \
 
 ## Visual refinement
 
-The web adapter and CLI always run visual review. The legacy environment switch cannot bypass review. The CLI accepts `--refine` for compatibility. Premium jobs use `claude-opus-5-6` with a $4.00 default model budget. Local refinement accepts budgets from $0.35. Add `--trial` to specify a larger finite local budget. Estimates include rejected work and exclude rendering and infrastructure.
+The web adapter and CLI always run visual review. The legacy environment switch cannot bypass review. The CLI accepts `--refine` for compatibility. Local studio jobs use `claude-opus-5-6` with a $4.00 default model budget. Local refinement accepts budgets from $0.35. Add `--trial` to specify a larger finite local budget. Estimates include rejected work and exclude rendering and infrastructure.
 
 ### Research before construction
 
@@ -66,7 +66,7 @@ For a disconnected source, `use_blueprint` can try moving whole groups to align 
 - After approval, the host retests each system script in a fresh guest. It records whether the default part IDs, colors, coordinates and rotations all appear in the final build. Only matching modules can enter private storage. Future jobs can adapt matching scripts and must test them again. This recording step never blocks visual redesign.
 - Local multi-system trials save the study notes in `studies.json` and the individual prototypes, test models and previews in `systems/`. The prototypes describe the pre-integration stage. Refer to the final LDraw files for the approved design.
 
-- Use the same `--recipe-library` directory on future local runs. For the web worker set `PIP_PREMIUM_RECIPE_DIR` to a private persistent filesystem that supports SQLite locking. The server derives a directory per authenticated account. There is no shared or anonymous collection. Jobs with explicit inventory or part limits bypass the private library.
+- Use the same `--recipe-library` directory on future local runs. The default web engine uses the [Pip Premium construction library](../pip_premium_chatgpt/README.md#construction-studies).
 - On a new request, Opus sees short catalog descriptions before any search. It may choose a tested size and a requested color, use the assembly as part of another model, or specialize the saved Python with targeted edits. New colors are checked against the original geometry. A rejected reuse can also be repaired using the visual feedback. Successful edits get a new record. A missing or incompatible record allows normal research.
 - Storage is opt-in. The database contains generated Python, measured reference data, credit lines and test results. Treat it as private, including any details of a request reflected in the function. No stored Python is imported by the service. The studio rechecks every instantiation. A function enters the library only when the accepted model retains its complete geometry.
 - Local outputs include `research.json` on a search, `builder.json` for a tested function and its source, `recipes.json` for the chosen assembly, `recipe-1.ldr`, and `recipe-1.png`. The final `model.ldr` has ordered instructions. Events distinguish exact geometry retention, edits and partial reference matches. Geometric matching permits rotation, translation and recoloring. A matching common joint can occur by coincidence.

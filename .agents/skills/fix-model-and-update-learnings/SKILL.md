@@ -1,7 +1,7 @@
 ---
 name: fix-model-and-update-learnings
 description: >-
-  Use when the user says "fix model" or "fix this model" about a BrickBuilder or Pip LEGO build, or continues a model review with feedback, approval, "update learnings", "add learnings", "add example" or "add as example". Refine the generation with the user. Only save to Pip Premium ChatGPT after both approval of the exact revision and a request to save.
+  Use when the user says "fix model" or "fix this model" about a BrickBuilder or Pip LEGO build, or continues a model review with feedback, approval, "update learnings", "add learnings", "add example" or "add as example". Refine the generation with the user. Only save to Pip Premium after both approval of the exact revision and a request to save.
 ---
 
 # Fix Model and Update Learnings

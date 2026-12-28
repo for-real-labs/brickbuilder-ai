@@ -58,7 +58,7 @@ import { useGenerationActivity, isGenerationActive } from "../hooks/useGeneratio
 import { LocalPipKeySettings } from "../components/LocalPipKeySettings";
 import { LocalOpenAiSetup } from "../components/LocalOpenAiSetup";
 import { isAllPartsAgentEndpoint, isImportedModel } from "../utils/agentGeneration";
-import { CHATGPT, CLAUDE_V1, type IndependentVersion, DEFAULT_PIP_OPTIONS, ONE_BY_ONE, PipAgentApiService, type BuildingAgentChoices } from "../services/pipAgentApi";
+import { CLAUDE_V1, DEFAULT_PREMIUM_VERSION, DEFAULT_PIP_OPTIONS, ONE_BY_ONE, PipAgentApiService, type BuildingAgentChoices } from "../services/pipAgentApi";
 import { AGENT_MODEL_LABELS, BUILDING_AGENT_LABELS, inProcessAgent, isAgentModel,
   allPartsAgentEndpoint, type AgentModel, type BuildingAgent, DEFAULT_BUILDING_AGENT } from "../utils/buildingAgents";
 import { isLocalDevelopment, LocalProvidersApiService } from "../services/localProvidersApi";
@@ -172,12 +172,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const { session, userProfile, loading: authLoading, isSupabaseConfigured } = useAuth();
   const canSeeRegularIdeas = session?.user.email?.toLowerCase() === 'jakejohnson3700@gmail.com';
   const localDevelopment = isLocalDevelopment();
-  const [agentChoices, setAgentChoices] = useState<{ account: string; agents: BuildingAgent[];
-    models: Partial<Record<BuildingAgent, AgentModel[]>>; examples: BuildingAgent[];
-    premiumVersions?: BuildingAgentChoices['premiumVersions'] }>();
+  const [agentChoices, setAgentChoices] = useState<BuildingAgentChoices & { account: string }>();
   const [examplesChoice, setExamplesChoice] = useState<{ account: string; on: boolean }>();
-  const [oneByOneOwner, setOneByOneOwner] = useState<string>();
-  const [engineChoice, setEngineChoice] = useState<{ account: string; version: IndependentVersion }>();
+  const [engineChoice, setEngineChoice] = useState<{ account: string; version: typeof ONE_BY_ONE | typeof CLAUDE_V1 }>();
   const [largerPartsOwner, setLargerPartsOwner] = useState<string>();
   const [premiumOwner, setPremiumOwner] = useState<string>();
   const [modelChoice, setModelChoice] = useState<{ account: string; agent: BuildingAgent; model: AgentModel }>();
@@ -329,21 +326,19 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const generation = landingModel.model?.generation;
   // A completed build always opens in Standard. Only a deliberate test selection changes its model.
   const premium = offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
-  const oneByOne = premium && oneByOneOwner === settingsOwner;
   const engineVersion = premium && engineChoice && engineChoice.account === settingsOwner
-    && offeredVersions.includes(engineChoice.version) ? engineChoice.version : undefined;
-  const useLargerParts = premium && !engineVersion && largerPartsOwner === settingsOwner;
-  const premiumOptions = {
-    ...(oneByOne && { premiumVersion: ONE_BY_ONE } as const),
-    ...(engineVersion && { premiumVersion: engineVersion }),
+    && (engineChoice.version === ONE_BY_ONE || offeredVersions.includes(engineChoice.version))
+    ? engineChoice.version : DEFAULT_PREMIUM_VERSION;
+  const useLargerParts = engineVersion === ONE_BY_ONE && largerPartsOwner === settingsOwner;
+  const premiumOptions = premium ? {
+    premiumVersion: engineVersion === DEFAULT_PREMIUM_VERSION ? choices?.legacyPremiumDefault ?? engineVersion : engineVersion,
     ...(useLargerParts && { useLargerParts: true }),
-  };
+  } as const : {};
   const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
   useEffect(() => {
     setPremiumOwner(undefined);
-    setOneByOneOwner(undefined);
     setEngineChoice(undefined);
     setLargerPartsOwner(undefined);
     if (generation) setModelChoice(undefined);
@@ -1464,7 +1459,6 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                             setModelChoice(undefined);
                             if (tier === 'Standard') {
                               setLargerPartsOwner(undefined);
-                              setOneByOneOwner(undefined);
                               setEngineChoice(undefined);
                             }
                             setPremiumOwner(tier === 'Premium' ? settingsOwner : undefined);
@@ -1481,24 +1475,23 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 {displayedMethod === "pip" && premium && (
                   <div className="mt-3 w-full min-w-0 text-sm font-medium text-slate-700">
                     <label htmlFor="landing-premium-version">Pip Premium version</label>
-                    <select id="landing-premium-version" value={engineVersion ?? (oneByOne ? ONE_BY_ONE : 'pip-premium')}
+                    <select id="landing-premium-version" value={engineVersion}
                       disabled={loading || modelBusy || buddyChat.routing}
                       className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base disabled:opacity-50 sm:text-sm"
                       onChange={event => {
                         const version = event.target.value;
-                        setOneByOneOwner(version === ONE_BY_ONE ? settingsOwner : undefined);
-                        setEngineChoice(settingsOwner && (version === CLAUDE_V1 || version === CHATGPT)
-                          && offeredVersions.includes(version) ? { account: settingsOwner, version } : undefined);
+                        if (version !== ONE_BY_ONE) setLargerPartsOwner(undefined);
+                        setEngineChoice(settingsOwner && (version === ONE_BY_ONE ||
+                          (version === CLAUDE_V1 && offeredVersions.includes(version))) ? { account: settingsOwner, version } : undefined);
                         posthog.capture('landing_pip_premium_version_selected', { premium_version: version });
                       }}>
-                      <option value="pip-premium">Current Pip Premium</option>
+                      <option value={DEFAULT_PREMIUM_VERSION}>Pip Premium</option>
                       <option value={ONE_BY_ONE}>One-by-one subassemblies</option>
                       {offeredVersions.includes(CLAUDE_V1) && <option value={CLAUDE_V1}>Pip Premium Claude v1</option>}
-                      {offeredVersions.includes(CHATGPT) && <option value={CHATGPT}>Pip Premium ChatGPT</option>}
                     </select>
                   </div>
                 )}
-                {displayedMethod === "pip" && premium && !engineVersion && (
+                {displayedMethod === "pip" && engineVersion === ONE_BY_ONE && (
                   <label htmlFor="landing-larger-parts" className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
                     <input id="landing-larger-parts" type="checkbox" checked={useLargerParts}
                       disabled={loading || modelBusy || buddyChat.routing}
@@ -1535,13 +1528,11 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 )}
                 {displayedMethod === "pip" && premium && (
                   <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
-                    {engineVersion === CHATGPT
-                      ? 'This experimental engine uses Opus and Sonnet to match proportions, refine the shape and check how pieces connect. This version cannot use a parts list.'
-                      : engineVersion === CLAUDE_V1
-                      ? 'A separate engine: Pip writes the model as a build script, checks every draft for clashes and loose parts and reviews it from six angles. This version cannot use a parts list.'
-                      : oneByOne
+                    {engineVersion === CLAUDE_V1
+                      ? 'Pip writes a build script, checks each draft for clashes and loose parts and reviews it from six angles. This version cannot use a parts list.'
+                      : engineVersion === ONE_BY_ONE
                       ? 'Pip plans the model from references, then builds and checks each section before starting the next.'
-                      : 'Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.'}
+                      : 'Pip matches proportions, refines the shape from multiple angles and checks how the pieces connect. To build from a parts list, choose Standard or One-by-one subassemblies.'}
                   </p>
                 )}
                 {displayedMethod === "pip" && !generation && !premium && (localDevelopment || agentModels.length > 1) && offersExamples && (

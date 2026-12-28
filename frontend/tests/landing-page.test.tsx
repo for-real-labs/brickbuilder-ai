@@ -300,14 +300,19 @@ describe('LandingPage', () => {
     }
   });
 
-  it.each(['pip-premium-claude-v1', 'pip-premium-chatgpt', undefined])('sends only an offered Premium engine %s', async selected => {
-    const offered = !!selected;
+  it.each([
+    { selected: 'pip-premium', offered: true, oldServer: false },
+    { selected: 'pip-premium', offered: false, oldServer: false },
+    { selected: 'pip-premium', offered: true, oldServer: true },
+    { selected: 'pip-premium-claude-v1', offered: true, oldServer: false },
+  ])('defaults to the workshop and sends $selected (extra engine $offered, legacy server $oldServer)', async ({ selected, offered, oldServer }) => {
     vi.stubEnv('VITE_API_MODE', 'production');
     authSettings.user = { id: 'approved' };
     authSettings.session = { user: authSettings.user, access_token: 'approved-token' };
     const access = vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({
       agents: ['pip-agent'], models: { 'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-6-premium'] }, examples: ['pip-agent'],
-      ...(offered && { premiumVersions: ['pip-premium-claude-v1' as const, 'pip-premium-chatgpt' as const] }),
+      ...(offered && { premiumVersions: ['pip-premium-claude-v1' as const] }),
+      ...(oldServer && { legacyPremiumDefault: 'pip-premium-chatgpt' as const }),
     });
     const generate = vi.spyOn(PipAgentApiService, 'generate').mockResolvedValue({ generation_id: 'pip-build', message: 'Started' });
     vi.spyOn(GetUserGenerationsApiService, 'getProcessingGenerations').mockResolvedValue([]);
@@ -326,26 +331,29 @@ describe('LandingPage', () => {
       const version = () => container.querySelector<HTMLSelectElement>('#landing-premium-version')!;
       const larger = () => container.querySelector<HTMLInputElement>('#landing-larger-parts');
       expect(Array.from(version().options).map(option => [option.value, option.text])).toEqual([
-        ['pip-premium', 'Current Pip Premium'], ['pip-one-by-one-subassemblies', 'One-by-one subassemblies'],
-        ...(offered ? [['pip-premium-claude-v1', 'Pip Premium Claude v1'], ['pip-premium-chatgpt', 'Pip Premium ChatGPT']] : []),
+        ['pip-premium', 'Pip Premium'], ['pip-one-by-one-subassemblies', 'One-by-one subassemblies'],
+        ...(offered ? [['pip-premium-claude-v1', 'Pip Premium Claude v1']] : []),
       ]);
-      if (selected) {
-        act(() => larger()!.click());
+      expect(version().value).toBe('pip-premium');
+      expect(larger()).toBeNull();
+      expect(container.textContent).toContain('matches proportions');
+      choose(version(), 'pip-one-by-one-subassemblies');
+      act(() => larger()!.click());
+      choose(version(), 'pip-premium');
+      expect(larger()).toBeNull();
+      choose(version(), 'pip-one-by-one-subassemblies');
+      expect(larger()?.checked).toBe(false);
+      act(() => standard.click());
+      act(() => premium.click());
+      expect(version().value).toBe('pip-premium');
+      if (selected !== 'pip-premium') {
         choose(version(), selected);
         expect(version().value).toBe(selected);
-        // This version has no larger-parts mode, so the choice is neither shown nor sent.
-        expect(larger()).toBeNull();
-        expect(container.textContent).toContain(selected === 'pip-premium-chatgpt' ? 'Opus and Sonnet' : 'A separate engine');
-        expect(container.textContent).not.toContain('checks each section');
+        expect(container.textContent).toContain('six angles');
         expect((await import('posthog-js')).default.capture).toHaveBeenCalledWith(
           'landing_pip_premium_version_selected', { premium_version: selected });
-        // Leaving Premium forgets the version, as it forgets the other Premium choices.
-        act(() => standard.click());
-        act(() => premium.click());
-        expect(version().value).toBe('pip-premium');
-        expect(larger()?.checked).toBe(false);
-        choose(version(), selected);
       }
+      expect(larger()).toBeNull();
       const input = container.querySelector<HTMLInputElement>('input[aria-label="Describe your model"]')!;
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'A red boat');
@@ -354,7 +362,7 @@ describe('LandingPage', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ agentModel: 'claude-opus-5-6-premium', prompt: 'A red boat' }),
         'approved-token');
-      expect(generate.mock.calls.at(-1)![0].premiumVersion).toBe(selected);
+      expect(generate.mock.calls.at(-1)![0].premiumVersion).toBe(oldServer ? 'pip-premium-chatgpt' : selected);
       expect(generate.mock.calls.at(-1)![0].useLargerParts).toBeUndefined();
     } finally {
       act(() => root.unmount());

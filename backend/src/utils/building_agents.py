@@ -101,16 +101,15 @@ def selectable_models(identity: dict, request: Request | None = None) -> tuple[s
     return ()
 
 
-# Saved independent engines are offered only to the signed-in administrator.
+DEFAULT_PREMIUM_VERSION = "pip-premium"
+ONE_BY_ONE = "pip-one-by-one-subassemblies"
 CLAUDE_V1 = "pip-premium-claude-v1"
-CHATGPT = "pip-premium-chatgpt"
-INDEPENDENT_VERSIONS = (CLAUDE_V1, CHATGPT)
 
 
 def premium_versions(identity: dict) -> tuple[str, ...]:
-    """Pip Premium versions this account is offered beyond the standard ones: the signed-in administrator's."""
+    """Optional engines beyond Pip Premium and One-by-one subassemblies."""
     admin = can_choose_building_agent(identity) and identity["user_email"].casefold() == PIP_ADMIN_EMAIL
-    return INDEPENDENT_VERSIONS if admin else ()
+    return (CLAUDE_V1,) if admin else ()
 
 
 def open_to_everyone(agent: str | None, model: str | None = None) -> bool:

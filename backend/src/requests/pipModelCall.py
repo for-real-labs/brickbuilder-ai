@@ -8,7 +8,7 @@ from pydantic import Field, field_validator, model_validator
 from .llmToBricks import LlmToBricksRequest
 from .pipToBricks import pip_to_bricks
 from ..utils.authorization import require_generation_access
-from ..utils.building_agents import INDEPENDENT_VERSIONS, PIP_AGENT, PIP_AGENTS, PIP_CONFIGS
+from ..utils.building_agents import DEFAULT_PREMIUM_VERSION, ONE_BY_ONE, PIP_AGENT, PIP_AGENTS, PIP_CONFIGS
 from ..utils.generation_storage import generation_storage
 from ..utils.parts_inventory import PartsInventory
 from ..utils.pip_drafts import is_pip_draft
@@ -23,7 +23,7 @@ class PipModelCallRequest(LlmToBricksRequest):
     building_agent: str = PIP_AGENT
     agent_model: str | None = Field(default=None, max_length=64)
     use_examples: bool = False
-    premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies", "pip-premium-claude-v1", "pip-premium-chatgpt"] | None = None
+    premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies", "pip-premium-claude-v1"] | None = None
     use_larger_parts: bool = Field(default=False, strict=True)
     auth_mode: Literal["api_key"] = "api_key"
     parts_inventory: PartsInventory | None = None
@@ -35,6 +35,12 @@ class PipModelCallRequest(LlmToBricksRequest):
     def validate_model(cls, value: str) -> str:
         return PIP_CONFIGS[PIP_AGENT].using(value.strip()).model
 
+    @field_validator("premium_version", mode="before")
+    @classmethod
+    def normalize_premium_version(cls, value):
+        # Older clients can still select the workshop by its previous identifier.
+        return DEFAULT_PREMIUM_VERSION if value == "pip-premium-chatgpt" else value
+
     @model_validator(mode="after")
     def resolve_model_choice(self):
         if "model" in self.model_fields_set:
@@ -44,10 +50,12 @@ class PipModelCallRequest(LlmToBricksRequest):
         variant = PIP_CONFIGS[self.building_agent].using(self.agent_model)
         if self.premium_version and not variant.premium:
             raise ValueError("Choose a version for Pip Premium builds and edits only.")
+        if variant.premium and self.premium_version is None:
+            self.premium_version = DEFAULT_PREMIUM_VERSION
         if self.use_larger_parts and not variant.premium:
             raise ValueError("Use larger parts is available for Pip Premium builds and edits only.")
-        if self.premium_version in INDEPENDENT_VERSIONS and self.use_larger_parts:
-            raise ValueError("Use larger parts is unavailable with this Pip Premium version.")
+        if self.use_larger_parts and self.premium_version != ONE_BY_ONE:
+            raise ValueError("Use larger parts is unavailable with this Pip Premium version. Choose One-by-one subassemblies.")
         return self
 
     @field_validator("building_agent")

@@ -1,12 +1,12 @@
-# Pip Premium ChatGPT
+# Pip Premium
 
-The signed-in administrator can choose **Pip Premium ChatGPT** under **Generation settings → Premium → Pip Premium version**. The version identifier is `pip-premium-chatgpt`. The name identifies the saved Studwork experiment. Its model calls use Anthropic Opus for planning, construction, visual refinement and candidate selection. Sonnet can extract a short public search query for a text-only request. It uses the normal Premium credit policy.
+Selecting **Generation settings → Premium** uses this engine for both builds and edits. The API records `pip-premium` whether the version is omitted, selected explicitly or sent by an older client as `pip-premium-chatgpt`. Existing builds keep their original records. The internal package name stays the same for the worker, tools and saved studies.
 
-This snapshot supports builds and edits from text and up to four reference images. For edits, the adapter adds the current model to the prompt. Selected inventories and the separate larger-parts switch are unavailable. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
+Opus plans the model, constructs it, reviews the geometry and selects a candidate. Sonnet can extract a short public search query for a text-only request. Premium costs 100 credits per build or edit. Pip Premium supports builds and edits from text and up to four reference images. For edits, the adapter adds the current model to the prompt. For a selected parts list, choose Standard or One-by-one subassemblies. Only One-by-one offers the larger-parts switch. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
 
 ## Brickwith parts and colors
 
-Pip Premium ChatGPT reads the same [Brickwith inventory](../src/data/brickwith_parts.csv) as Pip Standard. The workshop uses the canonical LDraw part ID and color together. A part also needs a supported physical profile to enter a generated build. `BRICKBUILDER_PARTS_CATALOG` selects the same alternative snapshot for both processes.
+Pip Premium reads the same [Brickwith inventory](../src/data/brickwith_parts.csv) as Pip Standard. The workshop uses the canonical LDraw part ID and color together. A part also needs a supported physical profile to enter a generated build. `BRICKBUILDER_PARTS_CATALOG` selects the same alternative snapshot for both processes.
 
 [Assembly templates](engine/brickwith.py) preserve the footprints expected by existing Lua commands. For instance, three panes and a header form the front windshield. The physical checks, renders, instructions and parts lists use the expanded pieces. The site checks the final model against the supplier catalog again before saving it.
 

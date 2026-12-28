@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-28 | Pip Premium | [Default engine for builds and edits](2026-12-28-pip-premium-default-engine.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Brickwith parts and colors](2026-12-28-pip-premium-chatgpt-brickwith-palette.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Searchable construction studies and approved chat fixes](2026-12-28-pip-premium-chatgpt-construction-studies.md) |
 | 2026-12-27 | Pip | [Rounded hulls and USS Arizona](2026-12-27-pip-agent-rounded-hulls.md) |

@@ -1,4 +1,4 @@
-# Register approved knowledge in Pip Premium ChatGPT
+# Register approved knowledge in Pip Premium
 
 Read this after both approval of the exact model and a request to save. Work from the app repo root. Target `backend/pip_premium_chatgpt`. The standalone experiment and other Pip variants have separate loaders.
 

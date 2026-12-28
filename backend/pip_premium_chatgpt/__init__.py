@@ -1,1 +1,1 @@
-"""The independent Studwork engine saved as pip-premium-chatgpt."""
+"""The default Pip Premium construction engine."""
