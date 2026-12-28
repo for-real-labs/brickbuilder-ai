@@ -322,3 +322,95 @@ def test_new_accessory_supports_and_occupied_stud():
     report = physical.analyze([*model, extra])[0]
     assert ["occupied_connector", 0, 1, len(model)] in report["errors"]
     assert not report["exportable"]
+
+
+def check_replay(model):
+    report, _, order, _ = physical.analyze(model)
+    assert report["valid"] and report["assembly"]["replay_verified"], report["errors"]
+    saved = remap(order.operations, {old: new for new, old in enumerate(order)})
+    replay = physical.analyze([model[i] for i in order], replay=saved)[0]
+    assert replay["valid"] and replay["assembly"]["replay_verified"]
+    return replay
+
+
+@LIBRARY
+@pytest.mark.parametrize("direction", "BLRF")
+@pytest.mark.parametrize("angle", [-45, -22.5, 0, 22.5, 45])
+def test_single_handle_joint_carries_a_plate(direction, angle):
+    from pip_premium_chatgpt.engine import handle_clip
+
+    base = ldraw.Instance("3031", 0, np.array([10., 0, 10]), np.eye(3))
+    clip = ldraw.Instance("15712", 4, np.array([0., -8, 0]), parts.rotation(direction))
+    handle = handle_clip.mounted(clip, angle, 15)
+    plate = replace(handle, part="3024", xyz=handle.xyz - 8 * handle.matrix[:, 1])
+    report = check_replay([base, clip, handle, plate])
+    assert report["exportable"] and report["clip_hinges"] == 1
+
+
+@LIBRARY
+def test_handle_requires_one_unoccupied_aligned_clip():
+    from pip_premium_chatgpt.engine import handle_clip
+
+    clip = ldraw.Instance("15712", 4, np.array([0., -8, 0]), np.eye(3))
+    handle = handle_clip.mounted(clip, 0, 15)
+    for bad in [replace(handle, xyz=handle.xyz + [0, 0, 1]),
+                replace(handle, matrix=handle.matrix @ parts.rotation("F"))]:
+        report = physical.analyze([clip, bad])[0]
+        assert not report["valid"] and not report["clip_hinges"]
+    for extra, reason in [(handle, "duplicate_clip_hinge"),
+                          (mechanical.place(clip, "30374", 0), "occupied_connector")]:
+        report = physical.analyze([clip, handle, extra])[0]
+        assert reason in {e[0] for e in report["errors"]}
+
+
+@LIBRARY
+def test_segmented_rod_requires_seated_root_and_exact_depth():
+    from pip_premium_chatgpt.engine.contact import contact
+
+    model = fits.fixture("37762")
+    tip = next(p for p in model if p.part == "37762")
+    for _ in range(15):
+        child = mechanical.extend_rod(tip, 308)
+        assert not contact(child, tip)
+        assert not contact(child, tip, child.matrix[:, 1])
+        model.append(child)
+        tip = child
+    report = check_replay(model)
+    assert report["mechanical_connections"]["bar_socket"] == 16
+    assert report["weak_links"] and not report["exportable"]
+    for broken in [model[-15:], model + [tip], model[:-1] + [replace(tip, xyz=tip.xyz + [0, 0, 1])]]:
+        assert not physical.analyze(broken)[0]["valid"]
+
+
+@LIBRARY
+def test_angled_collar_needs_independent_support():
+    from pip_premium_chatgpt.engine import handle_clip
+
+    base = ldraw.Instance("3031", 0, np.array([10., 0, 10]), np.eye(3))
+    hinge = ldraw.Instance("3937", 4, np.array([0., -24, 10]), parts.rotation("R"))
+    lid = parts.roof_lid(hinge, "R", 22)
+    clip = ldraw.Instance(
+        "15712", 4, lid.xyz + lid.matrix @ [10, -8, 0], lid.matrix @ parts.rotation("L")
+    )
+    handle = handle_clip.mounted(clip, -45, 15)
+    plate = replace(handle, part="3024", xyz=handle.xyz - 8 * handle.matrix[:, 1])
+    report = check_replay([base, hinge, lid, clip, handle, plate])
+    assert report["exportable"] and report["clip_hinges"] == 1
+    floating = physical.analyze([clip, handle, plate])[0]
+    assert "missing_pivot" in {e[0] for e in floating["errors"]}
+
+
+@LIBRARY
+@pytest.mark.parametrize("hand,offset", [("L", 110.), ("R", -110.)])
+def test_long_angled_rod_replays_in_both_directions(hand, offset):
+    base = ldraw.Instance("92438", 0, np.array([offset, 0, 10]), np.eye(3))
+    hinge = ldraw.Instance("3937", 4, np.array([0., -24, 10]), parts.rotation(hand))
+    lid = parts.roof_lid(hinge, hand, 30)
+    clip = ldraw.Instance("15712", 4, lid.xyz + lid.matrix @ [10, -8, 0], lid.matrix)
+    bar = mechanical.place(clip, "30374", 308)
+    model = [base, hinge, lid, clip, bar, mechanical.place(bar, "37762", 308)]
+    for _ in range(15):
+        model.append(mechanical.extend_rod(model[-1], 308))
+    report = check_replay(model)
+    assert report["mechanical_connections"] == {"clip": 1, "bar_socket": 16}
+    assert not physical.analyze(model[:4] + model[5:])[0]["valid"]

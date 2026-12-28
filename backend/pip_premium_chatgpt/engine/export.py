@@ -38,6 +38,10 @@ def color_name(c):
 def label(p):
     from .mechanical import registry
 
+    if p.part == "37762":
+        return "Slide the socket onto the exposed bar or previous rod segment shown"
+    if p.part == "26047" and not np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+        return "Snap the handle into the clip at the angle shown"
     if entry := registry().get(p.part):
         return f"Fit to {entry['host']} using the {entry['kind'].replace('_', ' ')} shown in the view"
     spec = profile(p.part)

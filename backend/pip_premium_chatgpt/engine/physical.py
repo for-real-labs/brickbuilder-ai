@@ -7,6 +7,7 @@ from itertools import combinations, product
 
 import numpy as np
 
+from . import handle_clip
 from .ldraw import geometry
 from .oriented import Body
 from .parts import (
@@ -245,6 +246,20 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if len(errors) < 100:
             errors.append([reason, *idx])
 
+    handles = handle_clip.joints(parts, issue) if backfill else {}
+    clip_hosts = set(handles.values())
+    handle_frames = defaultdict(list)
+    for j in handles:
+        frame = parts[j].matrix
+        handle_frames[joint(frame[:, 1])].append(frame)
+
+    # Only this measured bar/segment chain can use the inclined rod frame.
+    # The host, seating depth and root support are checked below.
+    rod_frames = tuple(
+        ROOF_ROTATIONS[hand, 30] @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+        for hand in ("L", "R")
+    )
+    rod_parts = set()
     for i, p in enumerate(parts):
         extended = p.part not in APPROVED
         if extended:
@@ -263,13 +278,19 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
+        if i in mechanical_parts and p.part in ("30374", "37762") and any(
+            np.max(abs(R - frame)) < 1e-7 for frame in rod_frames
+        ):
+            rod_parts.add(i)
         if (
             not np.allclose(R.T @ R, np.eye(3), atol=1e-7, rtol=0)
             or not (
-                np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
+                i in rod_parts
+                or np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
                 or any(
                     np.allclose(R[:, 1], pitch[:, 1], atol=1e-7, rtol=0) and axial(pitch.T @ R)
-                    for pitch in PITCH_BY_NORMAL.get(joint(R[:, 1]), ())
+                    for frames in (PITCH_BY_NORMAL, handle_frames)
+                    for pitch in frames.get(joint(R[:, 1]), ())
                 )
             )
             or abs(np.linalg.det(R) - 1) > 1e-6
@@ -288,7 +309,13 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         key = joint if i in turned else ints
         ids[(p.part, key(p.xyz))].append(i)
         normal = key(-R[:, 1])
-        if extended and (not axial(R) or (i not in mechanical_parts and normal != UP)):
+        if p.part == "15712" and any(
+            np.max(abs(R - ROOF_ROTATIONS[hand, 30])) < 1e-7 for hand in ("L", "R")
+        ):
+            clip_hosts.add(i)
+        if extended and i not in handles and i not in clip_hosts and i not in rod_parts and (
+            not axial(R) or (i not in mechanical_parts and normal != UP)
+        ):
             issue("unsupported_orientation", i)
         normals.append(normal)
         if (
@@ -344,7 +371,11 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     exempt = set()
     precedence = set()
     turntables = {}
-    hinges = {}
+    hinges = handles.copy()
+    for child, host in handles.items():
+        attach(host, child, 2)
+        precedence.add((host, child))
+        exempt.add(tuple(sorted((host, child))))
     frames = {}
     seated = set()
     sockets_by_center = defaultdict(list)
@@ -528,13 +559,18 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             issue("missing_ball", i)
     pulls = {}
     if mechanical_parts:
-        pulls = mechanical.connections(parts, mechanical_parts, ids, issue)
+        pulls = mechanical.connections(parts, mechanical_parts, issue)
         for a, b in pulls:
+            if a in handles.values():
+                issue("occupied_connector", a, b)
             attach(a, b)
             precedence.add((a, b))
             exempt.add(tuple(sorted((a, b))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
+    # Keep the native surface test for the single clip, including its bar.
+    for child, host in handles.items():
+        mechanisms.discard(tuple(sorted((host, child))))
     # The fitted window uses full mesh checks even between the panes and frame.
     for frame, panes in frames.items():
         for pane in panes:
@@ -588,6 +624,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         or p.part
         in (
             "6081",
+            "26047",
             "48336",
             "60470a",
             "3937",
@@ -737,6 +774,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Upright fixtures still need their own real supporting stud.
         # Fixed connector poses are checked separately against their one allowed host.
         mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
+        mounted.update(handles)
         for i, p in enumerate(parts):
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
                 issue("missing_backfill_support", i)
@@ -747,7 +785,11 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         surfaces = inspect(parts, mechanisms, issue)
     # Off-grid parts need a real bearing, locking hinge or a verified leaf stem.
     free = set(turned)
-    queue = list(turned.intersection(turntables.keys() | hinges.keys() | ball_joints.keys()))
+    # A clip on a tilted subassembly must trace back to a real pivot.
+    # Its handle cannot certify the supporting assembly's own rotation.
+    roots = turntables.keys() | hinges.keys() | ball_joints.keys()
+    roots.difference_update(child for child, host in handles.items() if host in turned)
+    queue = list(turned.intersection(roots))
     free.difference_update(queue)
     for i in queue:
         for j in adj[i]:
@@ -817,6 +859,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         and any(m != UP for i, m in enumerate(normals) if i not in mechanical_parts)
     ):
         cycle = []
+        # The socket withdraws along the positive bar axis, opposite the
+        # usual plate removal direction. Use the measured pull for planning.
+        normals = [joint(withdrawal[i]) if i in rod_parts else d for i, d in enumerate(normals)]
         if ball_joints and len(groups) == 1:
             order = articulated_sequence(
                 adj, ball_joints, boxes, normals, precedence, exempt, cycle, bodies, detail, issue
@@ -874,7 +919,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         clutch_points=sum(sum(row.values()) for row in adj) // 2
         - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
         locking_hinges=sum(parts[i].part == "44567b" for i in hinges),
-        clip_hinges=sum(parts[i].part == "60470a" for i in hinges),
+        clip_hinges=len(handles) + sum(parts[i].part == "60470a" for i in hinges),
         tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
         lattice_frames=len(frames),
         ball_joints=len(ball_joints),
@@ -968,6 +1013,15 @@ def sequence(boxes, normals, precedence, exempt, cycle=None, bodies=None):
         needs[j].add(i)
     # Upright parts withdraw upward. Horizontal accessories withdraw outward.
     # Testing all pairs is unnecessary. Bin by the plane normal to the motion.
+    # A single clip can introduce an insertion direction absent from the
+    # fixed hinge tables. Use its actual orthonormal local frame.
+    extra = {}
+    for normal, body in zip(normals, bodies or ()):
+        if max(map(abs, normal)) < 1 and joint(-np.asarray(normal)) not in PITCH_BY_NORMAL:
+            pitch = body.axes
+            if joint(pitch[:, 1]) == normal:
+                pitch = pitch @ np.diag([1, -1, -1])
+            extra.setdefault(normal, pitch)
     for axis, pitch in enumerate(
         [
             None,
@@ -976,6 +1030,7 @@ def sequence(boxes, normals, precedence, exempt, cycle=None, bodies=None):
             *HINGE_PITCHES.values(),
             *(m for k, m in (TILT_ROTATIONS | CLIP_ROTATIONS).items() if k not in HINGE_PITCHES),
             *ROOF_ROTATIONS.values(),
+            *extra.values(),
         ]
     ):
         if pitch is not None:

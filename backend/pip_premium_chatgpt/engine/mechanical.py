@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections import defaultdict
 from functools import cache
 
 import numpy as np
@@ -40,6 +41,15 @@ def profile(number):
     return parts.Profile(low, high, np.empty((0, 3)), np.empty((0, 6)), w, d, h)
 
 
+def extend_rod(host, color):
+    """Step 145. The 7.5 LDU stem seats in the next 10 LDU bore."""
+    if host.part != "37762":
+        raise ValueError("Expected a 37762 segment")
+    return ldraw.Instance(
+        host.part, color, host.xyz + 32 * host.matrix[:, 1], host.matrix.copy(), host.section
+    )
+
+
 def place(host, number, color):
     entry = registry()[number]
     if host.part != entry["host"]:
@@ -53,8 +63,13 @@ def place(host, number, color):
     )
 
 
-def connections(model, moving, ids, issue):
+def connections(model, moving, issue):
     """Resolve each receiver once, including its clocking and insertion depth."""
+    # Physical analysis indexes pitched stud sites at fractional precision.
+    # Use the same integer buckets for every connector, then verify exact poses.
+    buckets = defaultdict(list)
+    for i, p in enumerate(model):
+        buckets[p.part, tuple(np.rint(p.xyz).astype(int))].append(i)
     occupied = set()
     links = {}
     for i in sorted(moving):
@@ -62,13 +77,23 @@ def connections(model, moving, ids, issue):
         entry = registry()[p.part]
         frame = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
         origin = p.xyz - frame @ entry["offset"]
-        candidates = ids.get((entry["host"], tuple(np.rint(origin).astype(int))), ())
+        candidates = buckets.get((entry["host"], tuple(np.rint(origin).astype(int))), ())
         matches = [
             j
             for j in candidates
             if np.max(abs(model[j].xyz - origin)) < 1e-6
             and np.max(abs(model[j].matrix - frame)) < 1e-7
         ]
+        if p.part == "37762":
+            # Either a registered bar or another segment, never both. Each
+            # segment must itself have a host. Equal frames imply a strictly
+            # increasing axial position, so a chain cannot support itself.
+            start = p.xyz - 32 * p.matrix[:, 1]
+            for j in buckets.get((p.part, tuple(np.rint(start).astype(int))), ()):
+                if np.max(abs(model[j].xyz - start)) < 1e-6 and np.max(
+                    abs(model[j].matrix - p.matrix)
+                ) < 1e-7:
+                    matches.append(j)
         if len(matches) != 1:
             issue("unseated_" + entry["kind"], i)
             continue
