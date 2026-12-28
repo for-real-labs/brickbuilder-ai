@@ -25,6 +25,12 @@ def unit_text(unit, parts):
     if kind == "window":
         return "Snap one lattice pane into each side of the frame. Close both leaves and fit the complete window."
     if kind == "wheel":
+        if any(parts[i].part == "32073" for i in unit["ids"]):
+            return (
+                "Fit the tire to the rim. Thread the black 5L axle through the hub and bearing "
+                "with the spokes facing out. Fit one half bush to each end. Leave the inner "
+                "end nearly flush, then check that the wheel turns freely before fitting the brick."
+            )
         if any(parts[i].part == "15462" for i in unit["ids"]):
             return (
                 "Fit the tire to the rim. Slide the light gray half bush to the stop on the 5L axle. "

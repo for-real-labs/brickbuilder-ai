@@ -1,0 +1,405 @@
+[
+  {
+    "id": "matched-bows",
+    "mounts": [
+      "coupe",
+      "passenger"
+    ],
+    "feature": "hood wing",
+    "shape": "smooth long blend roll continuous seam level",
+    "how": "Use matching longitudinal bows on roadHood and the fixed roadSides wings.",
+    "benefit": "The edge of the opening hood follows the fixed fender curve.",
+    "example": "mustang-2020.lua"
+  },
+  {
+    "id": "clip-hood",
+    "mounts": [
+      "coupe",
+      "passenger"
+    ],
+    "feature": "hood engine hinge",
+    "shape": "open hinged working swing access",
+    "how": "Keep the roadHood clip bridge and its two clear hinge pockets.",
+    "benefit": "Two clips let the hood lift without detaching the surrounding panels.",
+    "example": "mustang-2020.lua"
+  },
+  {
+    "id": "compact-wheel",
+    "mounts": [
+      "coupe",
+      "passenger"
+    ],
+    "feature": "wheel rim tire spoke",
+    "shape": "thick smaller rubber sidewall thin twin spoke",
+    "how": "For 48 mm wheels use 56145 for split spokes, 42716 for five spokes or 54087 for six. For dark rims use black 0. Charcoal 72 is unavailable. Light grey 71 fits 56145.",
+    "benefit": "These rims leave room for a deeper tire sidewall.",
+    "requires": {
+      "diameter": [
+        48
+      ]
+    }
+  },
+  {
+    "id": "large-wheel",
+    "mounts": [
+      "coupe",
+      "passenger"
+    ],
+    "feature": "wheel rim tire spoke",
+    "shape": "thin low profile large narrow multi spoke slender",
+    "how": "Use 56 mm tires on matching bearings with hub 56908 or 41896. For dark rims use black 0. Charcoal 72 is unavailable. Light grey 71 fits either rim.",
+    "benefit": "A larger rim exposes more spoke area and reduces visible rubber.",
+    "requires": {
+      "diameter": [
+        56
+      ]
+    }
+  },
+  {
+    "id": "swept-lamps",
+    "mounts": [
+      "coupe",
+      "passenger"
+    ],
+    "feature": "headlight lamp nose grille",
+    "shape": "swept slanted inclined corner",
+    "how": "Choose roadNose with 8 or 10 degree lamp mounts where the grille accepts angled lamps.",
+    "benefit": "Angled mounts turn the lamp faces into the front corners.",
+    "specific": true,
+    "example": "mustang-2020.lua"
+  },
+  {
+    "id": "wrap-pillar",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "pillar quarter roof rearwindow fastback",
+    "shape": "broad continuous painted sloped sweep taper gap notch descending roof deck",
+    "how": "Set pillar=\"wrap\". Omit pillarSkin. Use tapered slopes on the 1x12 ledge outside the glass.",
+    "benefit": "An independent ledge supports a continuous sloping rear post without loading the pane."
+  },
+  {
+    "id": "custom-pillar",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "pillar quarter",
+    "shape": "custom abrupt step notch uneven",
+    "how": "Use pillarSkin on the 1x12 ledge at y=22. Remove pillar=\"wrap\". Keep the glass clear.",
+    "benefit": "The separate ledge permits a new profile without moving the glass.",
+    "specific": true
+  },
+  {
+    "id": "raised-haunch",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "haunch shoulder wing quarter",
+    "shape": "muscular high rising volume broad wheel full",
+    "how": "Use haunch=\"high\" on the 2x12 rear wing beside the pillar.",
+    "benefit": "An extra plate builds up the shoulder above the rear wheel."
+  },
+  {
+    "id": "low-haunch",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "haunch wing shoulder",
+    "shape": "low flat narrow straight slim shallow",
+    "how": "Use haunch=\"low\" and return the shoulder to the door with a falling bow.",
+    "benefit": "A low outer shelf reduces the step at the beltline."
+  },
+  {
+    "id": "arched-crown",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "roof crown",
+    "shape": "rounded curved center raised edge fall",
+    "how": "Use crown=\"raised\", without roofSkin, on the 12x9 roof deck.",
+    "benefit": "Raised central bows roll into the lower roof edges."
+  },
+  {
+    "id": "lower-crown",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "roof crown",
+    "shape": "lower flat low height smooth shallow",
+    "how": "Keep crown=\"low\" without roofSkin. Preserve the front cross ties.",
+    "benefit": "A shallow arc avoids a raised step over the screen."
+  },
+  {
+    "id": "deep-header",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "windshield header pillar",
+    "shape": "high gap tall front extend",
+    "how": "Use header=\"deep\" at rake 40 or 42 only.",
+    "benefit": "Longer front posts bridge the gap under the roof.",
+    "requires": {
+      "rake": [
+        40,
+        42
+      ]
+    }
+  },
+  {
+    "id": "slim-arch",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "arch wheel fender",
+    "shape": "round slim close protruding thin curved flare lip",
+    "how": "Use arch=\"slim\" with two molded layers on hidden brackets.",
+    "benefit": "The lip projects over the tire while reducing the thickness of the flare."
+  },
+  {
+    "id": "creased-door",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "door sill beltline",
+    "shape": "crease sculpted lower tuck rocker fold",
+    "how": "Set doors=\"crease\" on the side-facing plates.",
+    "benefit": "A turned-in lower edge blends the door into the sill."
+  },
+  {
+    "id": "flat-door",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "door",
+    "shape": "flush planar smooth clean slab uninterrupted",
+    "how": "Set doors=\"flush\" and omit vents.",
+    "benefit": "A continuous panel preserves a straight door surface."
+  },
+  {
+    "id": "quarter-glass",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "glass window",
+    "shape": "dark tint smoke transparent narrow",
+    "how": "Use glass=40 or 47 on the side sill with the fitted quarter return.",
+    "benefit": "A glazed side opening meets the rear post and avoids a hollow cabin."
+  },
+  {
+    "id": "straight-grille",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "headlamp grille nose lamp bumper intake",
+    "shape": "broad horizontal blunt flat quad round recessed band",
+    "how": "Set face=\"straight\". Use lights=\"quad\" OR a custom skin tying both halves of the 16x4 backing.",
+    "benefit": "A common carrier keeps the grille and lamps in one horizontal recess."
+  },
+  {
+    "id": "hood-duct",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "scoop vent hood inlet sculpting",
+    "shape": "intake scoop raised twin vent",
+    "how": "Set duct=\"center\" or \"twin\" and call roadHood(c,false).",
+    "benefit": "Shorter inner slopes make space for a raised inlet while the outer lanes stay smooth.",
+    "specific": true
+  },
+  {
+    "id": "bucket-seats",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "seat cabin interior cockpit",
+    "shape": "two bolster reclined headrest steering",
+    "how": "Use sport roadCabin with contrasting bolsters and seat color.",
+    "benefit": "Separate backs and headrests give two seats a readable outline.",
+    "example": "mustang-2020.lua"
+  },
+  {
+    "id": "compact-mirror",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "mirror",
+    "shape": "small rounded compact cap",
+    "how": "Keep the default compact roadSides mirror on a dark stem.",
+    "benefit": "Curved caps keep the mirrors narrower than a rectangular block."
+  },
+  {
+    "id": "deck-shelf",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "deck trunk tail",
+    "shape": "raised high short lip shelf",
+    "how": "Set deck=\"raised\" without deckSkin.",
+    "benefit": "A higher shelf brings the trailing edge closer to the rear glass.",
+    "specific": true
+  },
+  {
+    "id": "rounded-canopy",
+    "mounts": [
+      "passenger"
+    ],
+    "feature": "roof crown pillar",
+    "shape": "smooth rounded compound transition sides curve glass",
+    "how": "Use crown=\"rounded\" on the lofted cabin with wrap posts.",
+    "benefit": "Transverse shoulder curves flank longitudinal bows so the roof rounds in two directions.",
+    "requires": {
+      "loft": [
+        true
+      ]
+    }
+  },
+  {
+    "id": "continuous-panels",
+    "mounts": [
+      "passenger"
+    ],
+    "feature": "hood fender door wing",
+    "shape": "smooth flowing curved transition seam line",
+    "how": "Keep flow with forward cowl, aero glazing and slender or offset arches. Carry the bow past the hood.",
+    "benefit": "The matching front panels continue the shoulder into the doors.",
+    "requires": {
+      "flow": [
+        true
+      ]
+    }
+  },
+  {
+    "id": "wrapped-nose",
+    "mounts": [
+      "passenger"
+    ],
+    "feature": "grille nose lamp front",
+    "shape": "smooth corner wrap kidney narrow closed",
+    "how": "Use fascia on the passenger carrier with the fitted corner lamps.",
+    "benefit": "Wrapped corners align the lamp band with the wings."
+  },
+  {
+    "id": "rear-bench",
+    "mounts": [
+      "passenger"
+    ],
+    "feature": "seat cabin interior",
+    "shape": "row rear bench family four",
+    "how": "Use roadCabin on the passenger frame with separate front buckets and rear bench.",
+    "benefit": "Two seating rows fit beneath the longer roof."
+  },
+  {
+    "id": "screen-seal",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "windshield header pillar",
+    "shape": "sloped long steep smooth front joint",
+    "requires": {
+      "rake": [
+        48
+      ]
+    },
+    "how": "Keep the automatic seal at rake=48. Bridge the last row of the roof from z+7.",
+    "benefit": "The angled upper seal closes the gap below the roof edge."
+  },
+  {
+    "id": "shaped-mirror",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "mirror",
+    "shape": "smaller bracket bulky compact closed",
+    "how": "Draw mirrored caps on the existing mirrorSkin mount.",
+    "benefit": "A fitted cap reduces bracket bulk without shifting the door support.",
+    "specific": true
+  },
+  {
+    "id": "tapered-window",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "window glass",
+    "shape": "slim taper sloped rear edge",
+    "how": "Use windowSkin along the 1x8 sill under the roof rail.",
+    "benefit": "A separate upper edge can taper toward the rear pillar.",
+    "specific": true
+  },
+  {
+    "id": "sculpted-crown",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "roof crown",
+    "shape": "steps overhang dome discontinuity slope",
+    "how": "Use roofSkin on the 12x9 deck. Remove crown. Bridge the front edge of the deck.",
+    "benefit": "The molded top can change profile while retaining the glass rails.",
+    "specific": true
+  },
+  {
+    "id": "sculpted-shoulder",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "haunch shoulder quarter wing",
+    "shape": "transition step abrupt continuous swell",
+    "how": "Shape the 2x12 shoulderSkin lane next to the pillar.",
+    "benefit": "An independent shoulder profile can blend the quarter into the door.",
+    "specific": true
+  },
+  {
+    "id": "contoured-wing",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "wing fender arch",
+    "shape": "seam alignment step smooth joint",
+    "how": "Use wingSkin on four fixed columns and align both bows to the lid.",
+    "benefit": "Matching two outer lanes reduce the ridge at the hood edge.",
+    "specific": true
+  },
+  {
+    "id": "contoured-hood",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "hood scoop vent",
+    "shape": "alignment smooth sculpted contour gap",
+    "how": "Use hoodSkin on the moving panel and match its outside bow to the wing.",
+    "benefit": "The hood profile can vary without moving clips or supports.",
+    "specific": true
+  },
+  {
+    "id": "custom-lamp-band",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "headlamp grille nose",
+    "shape": "lamp band split quad recess",
+    "how": "Use skin on the straight 16x4 face and bridge the center and lower panel seams.",
+    "benefit": "One tied plate supports the lamp spacing and grille independently of the corners.",
+    "specific": true
+  },
+  {
+    "id": "rear-lamp-panel",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "tail taillight",
+    "shape": "light bar narrow custom strip",
+    "how": "Use a roadTail lamp callback on the existing x=-7..8 carrier.",
+    "benefit": "The lamp panel can change independently of deck height.",
+    "specific": true
+  },
+  {
+    "id": "individual-seating",
+    "mounts": [
+      "coupe"
+    ],
+    "feature": "seat interior",
+    "shape": "console bucket bolster custom",
+    "how": "Use the seating callback on the roadCabin floor at y=10.",
+    "benefit": "The seating layout can change without disturbing the dashboard or steering column.",
+    "specific": true
+  }
+]

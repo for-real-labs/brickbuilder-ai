@@ -110,7 +110,12 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         prompt += f"\nUse at most {max_parts} physical pieces including all repeated parts."
     if on_event:
         on_event("tool_call", {"name": "find_refs"})
-    _work(work, {"prompt": prompt, "photos": paths, "key": key}, on_event)
+    try:
+        _work(work, {"prompt": prompt, "photos": paths, "key": key}, on_event)
+    finally:
+        report = work / "runs" / "build" / "build-notes.json"
+        if on_event and report.is_file() and report.resolve().is_relative_to(work):
+            on_event("visual_review", {"root": report.parent})
     model = work / "runs" / "build" / "final" / "model.ldr"
     if not model.is_file() or not model.resolve().is_relative_to(work) or model.stat().st_size > 16 * 1024**2:
         raise ValueError(UNFINISHED)

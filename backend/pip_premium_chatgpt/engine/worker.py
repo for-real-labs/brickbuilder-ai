@@ -9,7 +9,7 @@ from pathlib import Path
 from lupa.lua54 import LuaRuntime
 
 
-def run(code):
+def run(code, methods=None):
     if os.geteuid() == 0:
         raise RuntimeError("Unprivileged account required")
     resource.setrlimit(resource.RLIMIT_CPU, (3, 3))
@@ -61,17 +61,24 @@ def run(code):
           if #output>24000 then error('too many design commands',2) end
       end
       local install=assert(load(helpers,'nature','t',env))
-      install()
+      -- Only the installed helper closures can mark a branch as used.
+      local executed={}
+      install(function(id) executed[id]=true end)
       local f,err=load(source,'design','t',env)
       if not f then error(err) end
       local ticks=0
       debug.sethook(function() ticks=ticks+1 if ticks>16000 then error('instruction budget') end end,'',10000)
       f()
       debug.sethook()
-      return output
+      return output,executed
     end""")
     helpers = ("nature.lua", "flora.lua", "plumage.lua", "vehicles.lua", "architecture.lua")
-    out = program(code, "\n".join(Path(__file__).with_name(f).read_text() for f in helpers))
+    library = "local technique=...\n" + "\n".join(
+        Path(__file__).with_name(f).read_text() for f in helpers
+    )
+    out, executed = program(code, library)
+    if methods is not None:
+        methods.extend(sorted(executed.keys()))
     return [
         [row[j] for j in range(1, len(row) + 1)] for row in (out[i] for i in range(1, len(out) + 1))
     ]
@@ -79,7 +86,9 @@ def run(code):
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(dict(commands=run(sys.stdin.read(160001))), allow_nan=False))
+        methods = []
+        commands = run(sys.stdin.read(160001), methods)
+        print(json.dumps({"commands": commands, "methods": methods}, allow_nan=False))
     except BaseException as e:
         print(
             json.dumps(

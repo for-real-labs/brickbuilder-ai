@@ -214,6 +214,13 @@ def blocks(d, focus=None):
     if not plan:
         return []
     rows = [f for f in plan["features"] if focus is None or f["id"] in focus]
+    reference = d.path / "body-study" / "coupe-example.json"
+    if reference.is_file():
+        # Prefer the validated region chosen for this exact target over an
+        # unrelated catalog fragment with the same broad topic.
+        sections = json.loads(reference.read_text()).get("sections", [])
+        covered = {i for section in sections for i in section["ids"]}
+        rows = [f for f in rows if f["id"] not in covered]
     lines = []
     for row in rows:
         options = row["techniques"] + row["references"]

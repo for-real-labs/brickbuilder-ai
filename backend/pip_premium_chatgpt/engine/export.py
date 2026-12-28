@@ -101,12 +101,12 @@ def label(p):
     if p.part == "32123b":
         if p.color == 71:
             return "Slide the outer half bush against the axle stop before inserting the axle"
-        return "Hold the half bush inside the chassis, aligned with the bearing hole"
+        return "Align the half bush on the indicated end of the axle, next to the bearing or rim"
     if p.part in ROAD_RIMS:
         return "Hold the spoked hub outside the bearing, spokes facing out"
     if p.part in ("15413", "41897"):
         return "Seat the tire evenly on the rim before inserting the axle"
-    if p.part in ("15462", "87083"):
+    if p.part in ("15462", "87083", "32073"):
         return "Push the axle through the rim, bearing and half bush from outside. Leave the wheel free to turn"
     if p.part in ROLLING:
         return f"Wheel module · {int(p.xyz[0])}, {int(p.xyz[1])}, {int(p.xyz[2])} LDU"
@@ -412,7 +412,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             note += " Turntables are shown in the target pose. Verify friction, torque and swept clearance manually."
         if compare["tilt_hinges"]:
             note += " Hold the angled panels during assembly. Test hinge friction and clearances by hand."
-        if any(p.part in ("15462", "87083") for p in parts):
+        if any(p.part in ("15462", "87083", "32073") for p in parts):
             note += " Assemble each tire and hub before threading the axle. Hold the inboard bush against its bearing while pressing the axle in from outside."
         if compare["ball_joints"]:
             note += " Assemble the socket panels off the model, then snap them onto the rear-facing balls. Check that each joint holds its pose under load."

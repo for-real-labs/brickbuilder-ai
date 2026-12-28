@@ -1,6 +1,7 @@
 -- Dimensional tools for roofs and their end walls. x,z is the minimum wall corner,
 -- y the top stud plane of the two rails. Plate heights use the real 8:20 ratio.
 function gable(x,z,y,w,d,pitch,roof,trim,wall,options)
+  technique("hinged-gable")
   local o=options or {}
   assert(w%2==0 and w>=12 and w<=52 and d>=6 and d<=48,"gable needs even width 12..52 and depth 6..48")
   local a=29
@@ -227,6 +228,7 @@ end
 -- Ground cover. A sloping three-leaf plant and a small flowering sprig
 -- share the two molded sockets of a leaf anchored at both ends.
 function understory(x,z,y,green,bloom)
+  technique("understory")
   green=green or 288
   piece("leaf",x+1,z+2,y,green,"B")
   piece("canopy",x+2,z+2,y+1,2,"F")
@@ -237,6 +239,7 @@ end
 -- Trunk is on the 2x2 patch x..x+1,z..z+1. Grow a staggered crown from
 -- alternating cross-ties. Small upper forks keep the center of gravity low.
 function woodland(x,z,y,height,kind,palette,seed,wood,style)
+  technique("branch-canopy")
   local pine=kind=="fir"
   assert(pine or kind=="maple","woodland kind fir or maple")
   assert(height>=28 and height<=125,"tree height 28..125")

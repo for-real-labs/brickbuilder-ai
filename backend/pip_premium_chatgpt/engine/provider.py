@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import requests
 from PIL import Image, ImageOps
 
+from . import evidence
 from .paths import RUNS
 
 LEDGER = RUNS.parent / "spend.sqlite"
@@ -168,7 +169,8 @@ def image_block(path, side=900):
         im.save(raw, "PNG")
         if raw.tell() > 4_500_000:
             raise ValueError("Compressed image over limit")
-    return dict(
+    return evidence.ImageBlock(
+        path,
         type="image",
         source=dict(
             type="base64", media_type="image/png", data=base64.b64encode(raw.getvalue()).decode()
@@ -248,6 +250,13 @@ def complete(
                 if not re.fullmatch("[a-z_]{2,60}", str(err)):
                     err = "request_failed"
                 raise ProviderError(f"Claude {status} {err}")
+            try:
+                evidence.capture(run, phase, cid, messages)
+            except (OSError, ValueError, KeyError, TypeError):
+                # An archive failure must never replay a paid generation.
+                import logging
+
+                logging.getLogger(__name__).warning("Image capture incomplete on call %s", cid)
             for line in resp.iter_lines():
                 if not line.startswith(b"data: "):
                     continue

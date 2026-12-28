@@ -1,0 +1,93 @@
+[
+  {
+    "id": "hinged-gable",
+    "mounts": [
+      "architecture"
+    ],
+    "feature": "roof gable eave ridge",
+    "shape": "slope steep broad pitch shallow overhang",
+    "how": "Use gable with even width 12-52 and depth 6-48 on paired wall rails.",
+    "benefit": "Pitched planes cover the span with fewer stepped tile courses."
+  },
+  {
+    "id": "diamond-lattice",
+    "mounts": [
+      "architecture"
+    ],
+    "feature": "door window lattice",
+    "shape": "diamond lattice leaded grille",
+    "how": "Fit the lattice insert to the matching door or frame.",
+    "benefit": "A molded grille gives the opening a diamond pattern.",
+    "specific": true
+  },
+  {
+    "id": "branch-canopy",
+    "mounts": [
+      "woodland"
+    ],
+    "feature": "tree leaf foliage branch maple fir pine",
+    "shape": "autumn dense layered tier full crown",
+    "how": "Use woodland on a level 2x2 studded pad. Vary height and seed.",
+    "benefit": "Supported forks place leaf sprays at different heights."
+  },
+  {
+    "id": "understory",
+    "mounts": [
+      "woodland"
+    ],
+    "feature": "shrub greenery foliage groundcover",
+    "shape": "low plant flower undergrowth",
+    "how": "Use understory on clear studs under the taller canopy.",
+    "benefit": "Molded leaves and flowers fill low gaps without a tiled surface."
+  },
+  {
+    "id": "rounded-head",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "head eye forehead",
+    "shape": "round tapered curved natural crown",
+    "how": "Use roundedHead with the archedKeel family.",
+    "benefit": "The crown curves around the eyes and narrows toward the bill."
+  },
+  {
+    "id": "swept-wing",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "wing feather",
+    "shape": "separate sweep side curved",
+    "how": "Use sweptWing on the corresponding archedKeel sockets.",
+    "benefit": "A separate curved wing keeps a visible boundary at the body."
+  },
+  {
+    "id": "walking-feet",
+    "mounts": [
+      "plumage"
+    ],
+    "feature": "leg foot feet toe",
+    "shape": "standing walking claw spread",
+    "how": "Fit walkingFeet to the supported walking frame.",
+    "benefit": "Separate toes spread the contact area below each leg."
+  },
+  {
+    "id": "curved-bill",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "beak bill",
+    "shape": "long pouch tapered curved",
+    "how": "Use bill with the matched head and choose its reach.",
+    "benefit": "The upper and lower bill are shaped independently."
+  },
+  {
+    "id": "layered-flight",
+    "mounts": [
+      "nature"
+    ],
+    "feature": "wing feather",
+    "shape": "separate extended layered spread",
+    "how": "Use flight on the matching wing mount.",
+    "benefit": "Overlapping feathers leave a gap beside the body."
+  }
+]

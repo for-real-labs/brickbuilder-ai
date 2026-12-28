@@ -1,4 +1,4 @@
-// Orthographic software renderer. Object id is used only for the molded seam.
+// Orthographic and pinhole renderer. Object id is used only for the molded seam.
 #include <cmath>
 #include <vector>
 #include <thread>
@@ -17,11 +17,21 @@ struct V {
 struct Pixel { float z; V n; int part,ink; };
 struct Frame {
     int w,h;
-    float scale;
+    float scale, focal = 0, cx = 0, cy = 0;
     vector<Pixel> buf,window;
     static constexpr Pixel empty={-1.e15f,{0,0,0},0,0};
     Frame(int a,int b,float s):w(a),h(b),scale(s),buf(w*h,empty){}
     void triangle(V a,V b,V c,int id,int ink){
+        // Preserve normals in 3D. Interpolate projected depth, which is
+        // linear on the image plane, to resolve overlapping surfaces.
+        V normal=(b-a).cross(c-a);
+        if(focal>0) {
+            auto project=[this](V p) {
+                float f=focal/(focal-p.z);
+                return V{cx+p.x*f,cy+p.y*f,p.z*f};
+            };
+            a=project(a); b=project(b); c=project(c);
+        }
         V u=b-a, v=c-a, n=u.cross(v);
         if(fabs(n.z)<1.e-6f)return;
         int x0=max(0,(int)ceilf(min({a.x,b.x,c.x})));
@@ -34,7 +44,7 @@ struct Frame {
         auto &surface=(ink&0x4000000)?window:buf;
         if(surface.empty())surface.resize(w*h,empty);
         float inv=1.f/n.z;
-        n=n.unit()*(n.z<0?-1.f:1.f);
+        n=normal.unit()*(normal.z<0?-1.f:1.f);
         for(int y=y0;y<=y1;y++){
             float t1=(y-a.y)*u.x, t2=(y-a.y)*v.x;
             for(int x=x0;x<=x1;x++){
@@ -121,6 +131,9 @@ struct Frame {
 };
 extern "C" {
 Frame* frame_new(int w,int h,float scale){return new Frame(w,h,scale);}
+void set_perspective(Frame* f,float focal,float cx,float cy){
+    f->focal=focal; f->cx=cx; f->cy=cy;
+}
 void place(Frame *f,int n,const V* v,const int* colors,int id,int ink,const V *matrix,const V *origin){
     for(int i=0;i<n;i++){
         V tri[3];

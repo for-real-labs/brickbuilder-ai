@@ -39,7 +39,23 @@ subject image. Use its same source and image number as in outlines. Include the 
  "landmarks":{"front_axle":[x,y],"rear_axle":[x,y],"cowl":[x,y],"header":[x,y],
  "peak":[x,y],"deck":[x,y]},"wheel_height":number,
  "ratios":{"wheelbase":number,"tire":number,"height":number,"rake":number},
+ "roof_edge":"rounded|square|unknown",
+ "transition":"low_wedge|high_fastback|other|unknown",
+ "profiles":{"front":[...],"side":[...],"top":[...],"rear":[...]},
  "shape":"short description of main volumes, transitions, intended stance and open spaces"}
+For a passenger car estimate four orthographic profiles from this ONE photo. Each array
+contains 11 whole percentages from 0 to 100. At 2,10,20,30,40,50,60,70,80,90,98% of length
+from the nose, side is upper contour height above ground as % of overall height, top is
+width as % of maximum width. Front and rear are the visible height of the near half of the
+car from ground as % of overall height at 0,15,30,40,50,55,60,65,70,80,95% of the half width
+moving out from the center. Include the taper from roof to side glass and shoulders.
+These are approximate. Extrapolate hidden views conservatively. Do not describe them as seen.
+roof_edge describes side-to-side curvature across the top, independent of front-to-back rake.
+Judge the transition from the hood through the windshield and roof to the deck.
+low_wedge has a low nose and a rising hood flowing almost straight into a long, shallow
+windshield. high_fastback has a taller nose, a distinct break at the cowl and a curved
+roof descending into a short rear deck. Use other for upright or stepped cabins.
+Use unknown when obscured. Judge geometry independently of brand, paint and trim.
 Use passenger for two rows with four doors, coupe for low sports cars and other for
 unusual layouts. For the outline and landmarks use the SAME tightly cropped image
 coordinates, x=0..100 left to right, y=0 at top and increasing down in units of width.
@@ -79,9 +95,27 @@ def selected_images(candidates, ids):
     return list(picked.values())
 
 
+def brief(d):
+    return d.o.prompt if d.o.prompt.strip() else (
+        "Build a detailed LEGO model of the main subject in the supplied photo."
+    )
+
+
+def display_name(d):
+    """Name the drawing and instructions without changing an image-only request."""
+    if d.o.prompt.strip():
+        return d.o.prompt
+    path = d.path / "target.json"
+    if path.is_file():
+        subject = json.loads(path.read_text()).get("subject")
+        if isinstance(subject, str) and subject.strip():
+            return subject.strip()
+    return "Photo model"
+
+
 def original(d):
     return (
-        [api.say("Original request\n" + d.o.prompt)]
+        [api.say("Original request\n" + brief(d))]
         + [api.image_block(p, 1200) for p in d.o.photos]
         + examples(d)
     )
@@ -108,7 +142,7 @@ def examples(d):
     return blocks
 
 
-def checklist(d):
+def checklist(d, study=None, focus=None):
     if not d.target:
         return []
     items = [api.say(GUIDANCE + "\n" + json.dumps(d.target, ensure_ascii=False))]
@@ -124,7 +158,7 @@ def checklist(d):
         )
     if d.o.strategy == "G" and (advice := part_advisor.guidance(d.surfaces, d.o.prompt)):
         items.append(api.say(advice))
-    items.extend(body_study.evidence(d))
+    items.extend(body_study.evidence(d, study, focus))
     return items
 
 
@@ -182,6 +216,11 @@ def prepare(d):
         brief=o.prompt, photos=[], examples=[], system=PLAN, model=o.critique_model or o.model
     )
     car = "passengerFrame(" in d.sys or "roadFrame(" in d.sys
+    if not car and o.strategy == "G" and o.photos and not o.prompt.strip():
+        car = True
+        data["system"] += (
+            "\nUse the road vehicle fields below ONLY when the photograph shows a road car.\n"
+        )
     if car:
         data["system"] += CAR_LANDMARKS
     data["system"] += silhouette.PLAN + part_advisor.PLAN
@@ -227,6 +266,7 @@ def prepare(d):
         d.outlines = silhouette.parse(raw.get("outlines"), data["photos"], candidates, d.examples)
         if car and isinstance(raw.get("vehicle"), dict):
             data["vehicle"] = raw["vehicle"]
+            d.photo_vehicle(raw["vehicle"])
             idx = raw["vehicle"].get("image")
             if type(idx) is int and 1 <= idx <= len(candidates):
                 photo = candidates[idx - 1]
@@ -241,7 +281,7 @@ def prepare(d):
             dict(
                 id=1,
                 section="Original brief",
-                detail=o.prompt,
+                detail=brief(d),
                 source="request",
                 priority="essential",
             )

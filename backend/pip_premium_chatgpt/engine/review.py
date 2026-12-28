@@ -6,10 +6,10 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from . import body_study, features, materials, part_advisor, regions, silhouette
+from . import body_study, features, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
 from .designer import extract
-from .parts import NAMED, RECT, colors, profile
+from .parts import NAMED, RECT, ROAD_RIMS, colors, profile
 from .paths import write_json
 from .provider import USD, BudgetError, ProviderError, complete, image_block, say, spend
 from .render import render, views
@@ -75,10 +75,21 @@ In the note prioritize the two most important visible differences."""
 DIAGNOSE = """For each ID give {"id":1,"status":"partial","observed":"specific visible result",
 "action":"physical change to geometry, part choice or attachment, or preserve"}.
 Keep each string under 20 words. Check the large forms and the small details separately."""
-RANK = """Each checks entry is {"id":1,"status":"partial"} with the actual ID and verdict.
+RANK = """Each checks entry is {"id":1,"status":"partial","fit":2} with the actual ID and verdict.
 Compare to the same targets independently for each display. Prioritize fidelity of the essential
 features, especially the silhouette and characteristic details. Neither order nor similarity
-to another display is evidence. Do not use prior grades."""
+to another display is evidence. Do not use prior grades. Compare the same region across displays.
+Use the same fit for visually identical details. Include observed and action (under 16 words each)
+for priority repairs. If all displays share a significant defect, request another edit of the
+same ID on EACH affected display. Do not settle for the least flawed one."""
+REFINE = """For PARTIAL checks include integer fit 1 (major mismatch), 2 (moderate), or
+3 (small residual error). Missing means 0. Match means 4. Never score hidden details.
+In EACH model include "repair_ids":[...] for the most important visible issues that
+justify another construction pass. Include the ID even if the requested change is hard.
+Use [] once faithful. Include "reopen":[...] for IDs that need a different underlying
+silhouette, stance or proportions. Only reopen on visible evidence in the original.
+Use [] for local trim or surface issues. Explain the directional correction on those IDs.
+Evaluate the full shape and continuity between parts, not just their presence."""
 
 
 def audit_items(rows, plan):
@@ -93,6 +104,8 @@ def audit_items(rows, plan):
             for k in ("status", "observed", "action")
             if isinstance(item.get(k), str)
         }
+        if item["status"] == "partial" and type(item.get("fit")) is int and 1 <= item["fit"] <= 3:
+            checks[item["id"]]["fit"] = item["fit"]
     return [dict(id=goal["id"], **checks.get(goal["id"], {"status": "unrated"})) for goal in plan]
 
 
@@ -137,7 +150,7 @@ def assess(
     folders,
     *,
     cap=0.8,
-    model="sonnet",
+    model="opus",
     side=560,
     targets=(),
     plan=(),
@@ -174,7 +187,7 @@ def assess(
     )
     diagnostic = phase.startswith("critique-")
     if plan:
-        rows.append(say(AUDIT + "\n" + (DIAGNOSE if diagnostic else RANK)))
+        rows.append(say(AUDIT + "\n" + (DIAGNOSE if diagnostic else RANK) + "\n" + REFINE))
         rows.append(
             say(
                 f"Expected {len(folders)} models, each with {len(plan)} checks. "
@@ -209,7 +222,10 @@ def assess(
         [dict(role="user", content=rows)],
         model=model,
         effort="low",
-        max_tokens=4200,
+        # Each display requires a separate verdict for every target. Allow
+        # observations and actions for shared issues on all displays. The
+        # provider still caps this reservation by the remaining dollar budget.
+        max_tokens=max(4200, len(folders) * (600 + 120 * len(plan))) if plan else 4200,
         cap=cap,
     )
     if status != "ok":
@@ -237,6 +253,9 @@ def assess(
             row["note"] = str(row["note"])[:550]
             if plan:
                 row["checks"] = audit_items(row.get("checks"), plan)
+                for field in ("repair_ids", "reopen"):
+                    ids = row.get(field, [])
+                    row[field] = [i for i in ids if type(i) is int] if isinstance(ids, list) else []
             elif diagnostic:
                 row["features"] = inspection_items(row.get("features"), photos)
         return models
@@ -273,13 +292,15 @@ def part_use(parts):
     }
 
 
-def stage(path, name, src, size=768, *, status="ok"):
+def stage(path, name, src, size=768, *, status="ok", study=None):
     out = path / name
     out.mkdir(exist_ok=True)
     (out / "design.lua").write_text(src)
     try:
-        d = construct(src)
+        methods = []
+        d = construct(src, methods=methods)
         info = dict(
+            techniques=techniques.applied(methods, src),
             **d.report,
             changes=d.changes,
             initial=d.before,
@@ -287,11 +308,25 @@ def stage(path, name, src, size=768, *, status="ok"):
             completion=status,
         )
         info["valid"] = d.ready()
+        rims = Counter((p.part, p.color) for p in d.parts if p.part in ROAD_RIMS)
+        if rims:
+            info["rims"] = [
+                {"part": p, "color": c, "count": n} for (p, c), n in sorted(rims.items())
+            ]
         target = path / "target.json"
         if target.is_file() and (traces := json.loads(target.read_text()).get("outlines")):
             info["outline"] = silhouette.measure(d.parts, traces, out)
-            if actual := body_study.check_build(path, d.parts, info["outline"]):
+            if actual := body_study.check_build(path, d.parts, info["outline"], study):
                 info["body_study"] = actual
+                # An additional pose for judging front details. Keep the
+                # measured orthographic views independent of the lens.
+                if "preserved" in actual:
+                    pose = info["outline"]["views"][0]["angle"]
+                    render(d.parts, pose, size=size, aspect=1.8, distance=3).save(
+                        out / "photo-angle.png"
+                    )
+                if actual.get("preserved") is False:
+                    info["errors"] = [*info["errors"], ["body_outline", *actual["violations"]]]
         write_json(out / "validation.json", info)
         views(d.parts, out, size=size)
         render(d.parts, (90, 0), size=size).save(out / "side.png")
@@ -402,6 +437,14 @@ def critique(design, folder, index):
     if not o.critique_model or not o.workshop or remaining < 0.20:
         return ""
     name = f"critique-{index}"
+    # Retry a failed edit of this same frozen run without billing for a new
+    # critique if the exact same draft and reviewer were already inspected.
+    report = design.path / (name + ".json")
+    fingerprints = list(view_hashes(folder, view_names([folder])))
+    if report.is_file():
+        saved = json.loads(report.read_text())
+        if saved.get("model") == o.critique_model and saved.get("reviewed_views") == fingerprints:
+            return review_comment(saved, design.target)
     try:
         (grade,) = assess(
             o.run,
@@ -419,9 +462,13 @@ def critique(design, folder, index):
     except (ProviderError, BudgetError) as error:
         write_json(design.path / (name + ".json"), dict(skipped=str(error)))
         return ""
-    grade["reviewed_views"] = list(view_hashes(folder, view_names([folder])))
-    write_json(design.path / (name + ".json"), dict(model=o.critique_model, **grade))
-    if design.target:
+    grade["reviewed_views"] = fingerprints
+    write_json(report, dict(grade, model=o.critique_model))
+    return review_comment(grade, design.target)
+
+
+def review_comment(grade, target):
+    if target:
         return (
             "Inspection of the current draft against the original IDs. Check for regressions. "
             + grade["note"]
@@ -436,7 +483,10 @@ def critique(design, folder, index):
     )
 
 
-CAR_REVISION = """Keep the working floor, wheel bearings, steering and lid connections. You can
+CAR_REVISION = """When a measured body study specifies preserve=true, a change to the wheelbase, tire
+size, rake or excessive outline drift is ineligible. Check body_study.violations and restore
+the selected controls before refining visible details. Preserve the chosen silhouette even
+if the separately drafted alternate is unsuccessful. Keep the working floor, wheel bearings, steering and lid connections. You can
 redraw each section on its own support. Compare the actual tires, front and rear roof junctions,
 hatch slope, door treatment and interior with the subject. Choose a separate adjustment for
 each mismatch. Preserve the identity of the silhouette. A 56 mm tire has a raised body and
@@ -457,9 +507,20 @@ def view_hashes(folder, names):
         yield hashlib.sha256((folder / (name + ".png")).read_bytes()).hexdigest()
     for item in regions.details(folder):
         yield hashlib.sha256((folder / item["file"]).read_bytes()).hexdigest()
+    # A moved camera or a different trace can reveal a different defect
+    # even when the standard views and feature close-ups match.
+    outlines = folder / "outlines.json"
+    if outlines.is_file():
+        raw = outlines.read_bytes()
+        yield hashlib.sha256(raw).hexdigest()
+        pose = folder / "photo-angle.png"
+        if pose.is_file():
+            yield hashlib.sha256(pose.read_bytes()).hexdigest()
+        for view in json.loads(raw)["views"]:
+            yield hashlib.sha256((folder / view["overlay"]).read_bytes()).hexdigest()
 
 
-def revise(design, src, d, info, folder, index=1, *, rejected=None):
+def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None, study=None):
     # A resumed run may have a draft from before target extraction was introduced.
     if not design.prepared:
         target_plan.prepare(design)
@@ -476,13 +537,13 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None):
         prev = [
             dict(
                 role="user",
-                content=[say(design.o.prompt)]
+                content=[say(target_plan.brief(design))]
                 + [image_block(p, 1200) for p in design.o.photos]
                 + target_plan.examples(design),
             ),
             dict(role="assistant", content=src),
         ]
-    ask = target_plan.checklist(design)
+    ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
     focus = None
     if d:
         names = view_names([folder])
@@ -490,6 +551,19 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None):
         ask.extend(image_block(folder / (k + ".png"), 720) for k in names)
         ask.extend(silhouette.evidence(folder))
         if actual := info.get("body_study"):
+            joint = folder / "hood-joint.png"
+            if actual.get("study", {}).get("flow") and body_study.joint_view(d.parts, joint):
+                ask.extend(
+                    [
+                        say(
+                            "This draft at the example's camera. Follow the hood across the "
+                            "wing to the side. Check the top of the arch, the change of radius "
+                            "above the light, the cowl and any exposed studs or steps. Preserve "
+                            "the measured curves while fitting the original subject's face."
+                        ),
+                        image_block(joint, 620),
+                    ]
+                )
             ask.append(
                 say(
                     "Measured on the detailed build after construction. Compare with the bare "
@@ -514,13 +588,40 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None):
                         )
                     )
                     ask.append(image_block(rejected / "angle.png", 640))
-        if comment := critique(design, folder, index):
+        if review is not None:
+            focus = set(review["focus"])
+            ask.append(
+                say(
+                    "The reviewer inspected the current construction against the original checks. "
+                    "Work directly on these failed IDs. A revision can only replace the current "
+                    "build if an independent comparison finds a visible gain on a failed check, "
+                    "without losing essential details. Preserve working mounts and clearances. "
+                    "Redesign the visible pieces on those mounts. Choose fitting parts in the "
+                    "target color. Use the latest body decision if the silhouette was reopened. "
+                    "When an earlier change fell short, try a different approach. "
+                    + json.dumps(review, ensure_ascii=False)
+                )
+            )
+            if "coupePanels(" in src:
+                ask.append(
+                    say(
+                        "Check the actual option values before editing. The pillar join, outer "
+                        "shoulder, roof, header, windows, doors, fender, hood, lamps, rim and "
+                        "deck can change separately. Use the car's photo, not a donor silhouette. "
+                        "Choose the relevant control or design the exposed parts yourself. "
+                        "A change in the lip or grille cannot alter the roof. Keep rim and hub "
+                        "choices compatible. Explain each physical fix with a brief Lua comment "
+                        "next to the edited parts, citing the affected check IDs."
+                    )
+                )
+        elif comment := critique(design, folder, index):
             ask.append(say(comment))
             report = json.loads((design.path / f"critique-{index}.json").read_text())
             if report.get("checks"):
                 focus = {row["id"] for row in report["checks"] if row["status"] != "match"}
     if design.feature_plan:
-        ask.extend(features.blocks(design, focus))
+        ask.extend(features.blocks(design, set(review["focus"]) if review else focus))
+    ask.extend(techniques.suggestions(design, study, review, label))
     if d and design.o.workshop and design.o.strategy == "G":
         choices = materials.shortlist(d.parts, design.o.prompt, design.surfaces)
         if choices:
@@ -564,7 +665,11 @@ Check the outline first. Compare the relative positions of three defining landma
         else design.o.effort
     )
     # Only a finished, eligible earlier candidate can require a paid comparison.
-    comparison = min(0.07 if patch else 0.025, budget * 0.20) if eligible(info) else 0
+    comparison = (
+        min(0.16 if design.o.selection_model == "opus" else 0.08, budget * 0.43)
+        if eligible(info)
+        else 0
+    )
     write_json(
         design.path / (label + "-input.json"),
         dict(
@@ -577,6 +682,7 @@ Check the outline first. Compare the relative positions of three defining landma
             outlines=info.get("outline"),
             surfaces=design.surfaces,
             construction_code=folder.name + "/design.lua",
+            review=review,
             rejected_alternative=rejected.name if rejected else None,
             render_order=names if d else [],
             closeups=regions.details(folder) if d else [],
@@ -597,8 +703,8 @@ Check the outline first. Compare the relative positions of three defining landma
     if patch:
         if status != "ok":
             raise ValueError("Incomplete section edit, kept the original. Stop status " + status)
-        code, changed = regions.apply(src, code)
-        write_json(design.path / (label + "-patch.json"), dict(base=folder.name, changed=changed))
+        code, changed = regions.apply(src, regions.corrected_edit(text, code))
+        write_json(design.path / (label + "-patch.json"), {"base": folder.name, "changed": changed})
     design.ctx = prev + [
         dict(role="user", content=ask),
         dict(role="assistant", content=code if patch else text),
@@ -612,10 +718,11 @@ def eligible(info):
         info.get("completion", "ok") == "ok"
         and info.get("valid", False)
         and info.get("exportable", False)
+        and info.get("body_study", {}).get("preserved", True)
     )
 
 
-def choose(design, names, info):
+def choose(design, names, info, *, challenge=None, phase="selection"):
     """Rank finished physical builds, charging at most once per distinct set of views."""
     valid = [k for k in names if eligible(info[k])]
     if not valid:
@@ -644,6 +751,11 @@ def choose(design, names, info):
         )
         for group in groups.values()
     ]
+    if challenge:
+        # A change invisible from all views cannot prove a visual fix.
+        for i, group in enumerate(groups.values()):
+            if challenge["base"] in group:
+                distinct[i] = challenge["base"]
     representatives = {
         k: rep for group, rep in zip(groups.values(), distinct, strict=True) for k in group
     }
@@ -693,13 +805,14 @@ def choose(design, names, info):
                 write_json(key, {distinct[0]: grade})
                 write_json(evidence, dict(**meta, reused=file.name))
                 return distinct[0]
+    stats = {}
     if key.exists() and evidence.exists() and json.loads(evidence.read_text()) == meta:
         stats = json.loads(key.read_text())
-    else:
+    if set(stats) != set(distinct) or any(g.get("error") for g in stats.values()):
         try:
             grades = assess(
                 o.run,
-                "assessment" if final_only else "selection",
+                "assessment" if final_only else phase,
                 o.prompt,
                 o.photos,
                 [design.path / k for k in distinct],
@@ -734,14 +847,14 @@ def choose(design, names, info):
         )
         # Only compare IDs all candidates were able to assess. A hidden interior
         # cannot earn a perfect grade or be penalized as if it were missing.
-        value = {"match": 1, "partial": 0.5, "missing": 0}
-        marks = {
-            name: {c["id"]: c["status"] for c in g.get("checks", [])} for name, g in stats.items()
-        }
+        from .refinement import fit
+
+        marks = {name: {c["id"]: fit(c) for c in g.get("checks", [])} for name, g in stats.items()}
         comparable = [
             f
             for f in design.target
-            if f["priority"] != "optional" and all(m.get(f["id"]) in value for m in marks.values())
+            if f["priority"] != "optional"
+            and all(m.get(f["id"]) is not None for m in marks.values())
         ]
 
         def weight(f):
@@ -749,7 +862,7 @@ def choose(design, names, info):
 
         score = grade["mean"]
         if comparable:
-            coverage = sum(weight(f) * value[marks[k][f["id"]]] for f in comparable) / sum(
+            coverage = sum(weight(f) * marks[k][f["id"]] / 4 for f in comparable) / sum(
                 map(weight, comparable)
             )
             score = 0.8 * score + 2 * coverage
@@ -787,6 +900,18 @@ def choose(design, names, info):
                         "Lost color or reference fidelity without a visual gain"
                     )
                     del decisions["stock"]
+    if challenge:
+        from .refinement import improvement
+
+        base = challenge["base"]
+        for k in list(decisions):
+            if k == base:
+                continue
+            change = improvement(design.target, challenge["focus"], stats[base], stats[k])
+            ranking[k]["progress"] = change
+            if not change["proven"]:
+                ranking[k]["excluded"] = change["reason"]
+                del decisions[k]
     winner = max(decisions, key=decisions.get)
     write_json(design.path / "ranking.json", dict(selected=winner, scores=ranking))
     return winner

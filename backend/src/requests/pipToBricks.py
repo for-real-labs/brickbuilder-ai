@@ -525,6 +525,17 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                 ledger.replace_source(f"pip-{generation_id}", calls)
         elif kind == "example_query" and ledger is not None:
             ledger.replace_source(f"pip-example-query-{generation_id}", [data["usage"]])
+        elif kind == "visual_review" and request.premium_version == CHATGPT:
+            from ..utils.visual_review import archive_review
+
+            # This callback runs on the build thread. Complete transfers before
+            # leaving its private directory. The event loop can still heartbeat.
+            try:
+                task = archive_review(generation_storage, generation_id, data["root"])
+                notes = asyncio.run_coroutine_threadsafe(task, loop).result()
+                selection_metadata = {**selection_metadata, "visual_review": notes}
+            except Exception:
+                logger.warning("Review archive failed for %s", generation_id, exc_info=True)
         elif kind == "example_selection":
             selection_metadata = {**selection_metadata, **data}
         elif kind in ("recipe_suggestions", "recipe_usage"):

@@ -169,6 +169,16 @@ def _envelope(mask, axis):
     return rows
 
 
+def body_mask(parts, angle, size=448):
+    """Filled CAD projection in the same units used for the traced subject."""
+    import numpy as np
+
+    from .render import render
+
+    img = render(parts, angle, size=size, aa=1, bg=None)
+    return _normalize(np.asarray(img.getchannel("A")) > 0, size)[0]
+
+
 def compare(parts, trace, output=None, *, size=448):
     """Rasterize CAD at the frozen camera angle. Measure against the original trace."""
     import numpy as np
@@ -231,6 +241,17 @@ def evidence(folder):
     if not path.exists():
         return []
     result = []
+    pose = folder / "photo-angle.png"
+    if pose.is_file():
+        result.extend(
+            [
+                say(
+                    "Same build from the estimated photo direction with a perspective lens. "
+                    "Check visible junctions and feature proportions against the original."
+                ),
+                image_block(pose, 820),
+            ]
+        )
     for row in json.loads(path.read_text())["views"]:
         y, x = row["angle"]
         result.append(

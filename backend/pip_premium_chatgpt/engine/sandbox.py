@@ -8,7 +8,7 @@ from pathlib import Path
 from pip_agent.sandbox_account import script_account
 
 
-def interpret(source):
+def interpret(source, *, methods=None):
     if len(source) > 160000:
         raise ValueError("Program too long")
     account = script_account()
@@ -36,4 +36,8 @@ def interpret(source):
         raise ValueError(data["error"])
     if not data.get("commands"):
         raise ValueError("No construction commands or sandbox limit reached")
+    if methods is not None:
+        methods.extend(data.get("methods", []))
+        if any(c[0] == "lattice" for c in data["commands"]):
+            methods.append("diamond-lattice")
     return data["commands"]
