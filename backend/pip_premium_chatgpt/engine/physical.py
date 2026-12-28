@@ -224,7 +224,8 @@ def wheel_clearance(wheel, arch):
     return float(np.linalg.norm(near, axis=2).min() - radius)
 
 
-def analyze(parts, *, planning=True, replay=None):
+def analyze(parts, *, planning=True, replay=None, backfill=False):
+    """The optional backfill accepts only tested, upright stud-mounted pieces."""
     n = len(parts)
     if not 1 <= n <= 8000:
         raise ValueError("Expected 1..8000 elements")
@@ -244,8 +245,15 @@ def analyze(parts, *, planning=True, replay=None):
             errors.append([reason, *idx])
 
     for i, p in enumerate(parts):
-        if p.part not in APPROVED:
-            raise ValueError("No certified physical profile for " + p.part)
+        extended = p.part not in APPROVED
+        if extended:
+            if backfill is not True:
+                raise ValueError("No certified physical profile for " + p.part)
+            from .backfill import supported
+
+            g = supported(p.part)
+        else:
+            g = profile(p.part)
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
@@ -273,8 +281,9 @@ def analyze(parts, *, planning=True, replay=None):
             raise ValueError("Invalid placement on part " + str(i))
         key = joint if i in turned else ints
         ids[(p.part, key(p.xyz))].append(i)
-        g = profile(p.part)
         normal = key(-R[:, 1])
+        if extended and (normal != UP or not axial(R)):
+            issue("unsupported_orientation", i)
         normals.append(normal)
         if (
             normal != UP
@@ -686,6 +695,13 @@ def analyze(parts, *, planning=True, replay=None):
                         continue
                     issue("stud_collision", i, q)
             studgrid[pos].append((i, box, shape))
+    if backfill:
+        # These fixtures only establish upright clutch, never a ground footprint,
+        # hanging mount, or a substitute for a hinge, pin or axle connection.
+        mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
+        for i, p in enumerate(parts):
+            if p.part not in APPROVED and i not in mounted:
+                issue("missing_backfill_support", i)
     surfaces = None
     if not errors:
         from .contact import inspect
