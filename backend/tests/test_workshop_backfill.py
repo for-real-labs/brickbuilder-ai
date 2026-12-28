@@ -335,7 +335,7 @@ def check_replay(model):
 
 @LIBRARY
 @pytest.mark.parametrize("direction", "BLRF")
-@pytest.mark.parametrize("angle", [-45, -22.5, 0, 22.5, 45])
+@pytest.mark.parametrize("angle", [-45, -22.5, 0, 22.5, 45, 60])
 def test_single_handle_joint_carries_a_plate(direction, angle):
     from pip_premium_chatgpt.engine import handle_clip
 
@@ -414,3 +414,37 @@ def test_long_angled_rod_replays_in_both_directions(hand, offset):
     report = check_replay(model)
     assert report["mechanical_connections"] == {"clip": 1, "bar_socket": 16}
     assert not physical.analyze(model[:4] + model[5:])[0]["valid"]
+
+
+@LIBRARY
+def test_terrier_collar_clears_clip_at_sixty_degrees():
+    """Check the arms at the real angle, with the cylindrical bar facets aligned."""
+    from pip_premium_chatgpt.engine import handle_clip
+
+    clip = ldraw.Instance("15712", 4, np.zeros(3), np.eye(3))
+    handle = handle_clip.mounted(clip, 60, 15)
+    assert handle_clip.seated_bar_clear(clip, handle)
+    assert not handle_clip.seated_bar_clear(clip, handle_clip.mounted(clip, 45, 15))
+    assert np.allclose(handle.xyz + handle.matrix @ handle_clip.BAR, handle_clip.CLIP)
+    with pytest.raises(ValueError):
+        handle_clip.mounted(clip, 61, 15)
+    displaced = replace(handle, xyz=handle.xyz + [0, 0, 0.1])
+    assert not physical.analyze([clip, displaced])[0]["clip_hinges"]
+    assert not handle_clip.seated_bar_clear(clip, displaced)
+
+
+@LIBRARY
+def test_collar_recheck_keeps_non_bar_geometry(monkeypatch):
+    from types import SimpleNamespace
+    from pip_premium_chatgpt.engine import handle_clip
+
+    clip = ldraw.Instance("15712", 4, np.zeros(3), np.eye(3))
+    handle = handle_clip.mounted(clip, 60, 15)
+    # A non-bar triangle cuts through the clip's base in world coordinates.
+    extra = (np.array([[0, -2, 0], [0, 3, 5], [0, 3, -5]]) - handle.xyz) @ handle.matrix
+    modified = np.concatenate([ldraw.geometry("26047").faces, extra[None]])
+    monkeypatch.setattr(
+        handle_clip, "geometry",
+        lambda part: SimpleNamespace(faces=modified) if part == "26047" else ldraw.geometry(part),
+    )
+    assert not handle_clip.seated_bar_clear(clip, handle)

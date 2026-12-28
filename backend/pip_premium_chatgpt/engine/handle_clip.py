@@ -4,14 +4,14 @@ from collections import defaultdict
 
 import numpy as np
 
-from .ldraw import Instance
+from .ldraw import Instance, geometry
 from .parts import ROOF_ROTATIONS, rotation
 
 # 15712 grips along Z. The 26047 handle runs along local X, 2 LDU below
 # the stud plane. Restrict clocking to mesh-verified positions.
 CLIP = np.array([0, -6, 0])
 BAR = np.array([0, 2, -20])
-ANGLES = (-45, -22.5, 0, 22.5, 45)
+ANGLES = (-45, -22.5, 0, 22.5, 45, 60)
 
 
 def mounted(clip, degrees, color):
@@ -62,3 +62,28 @@ def joints(model, issue):
             occupied.add(i)
             pairs[j] = i
     return pairs
+
+
+def seated_bar_clear(clip, handle):
+    """Recheck the 60° collar with aligned facets on the round handle only."""
+    from .contact import _checker
+
+    if clip.part != "15712" or handle.part != "26047":
+        return False
+    expected = mounted(clip, 60, handle.color)
+    if not np.allclose(handle.matrix, expected.matrix, atol=1e-7, rtol=0):
+        return False
+    if not np.allclose(handle.xyz, expected.xyz, atol=1e-6, rtol=0):
+        return False
+    faces = geometry(handle.part).faces
+    radius = np.linalg.norm(faces[:, :, 1:] - BAR[1:], axis=2)
+    bar = np.all((np.abs(faces[:, :, 0]) <= 4.0001) & (np.abs(radius - 4) < 0.002), axis=1)
+    if bar.sum() != 32:
+        return False
+    # Keep both arms and the plate in the actual pose for the full mesh test.
+    mesh = faces @ handle.matrix.T + handle.xyz
+    neutral = mounted(clip, 0, handle.color)
+    mesh[bar] = faces[bar] @ neutral.matrix.T + neutral.xyz
+    mesh = np.ascontiguousarray((mesh - clip.xyz) @ clip.matrix, dtype=float)
+    host = np.ascontiguousarray(geometry(clip.part).faces, dtype=float)
+    return not _checker()(mesh.ctypes.data, len(mesh), host.ctypes.data, len(host), 0, 0, None)

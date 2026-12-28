@@ -581,9 +581,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     mechanisms = exempt.copy()
     for child, host in stem_hosts.items():
         mechanisms.discard(tuple(sorted((host, child))))
-    # Keep the native surface test for the single clip, including its bar.
+    # Use the ordinary test unless the full collar mesh passed with aligned bar facets.
     for child, host in handles.items():
-        mechanisms.discard(tuple(sorted((host, child))))
+        if not handle_clip.seated_bar_clear(parts[host], parts[child]):
+            mechanisms.discard(tuple(sorted((host, child))))
     # The fitted window uses full mesh checks even between the panes and frame.
     for frame, panes in frames.items():
         for pane in panes:
