@@ -53,7 +53,8 @@ def _progress(work, on_event, last, *, final=False):
             "cache_read_tokens": raw.get("cache_read_input_tokens", 0),
             "cache_write_tokens": raw.get("cache_creation_input_tokens", 0),
         }})
-        stage = "build" if phase in ("target", "body-selection") else "render"
+        searching = phase.startswith(("search-", "embeddings-")) or phase == "example-selection"
+        stage = "find_refs" if searching else "build" if phase in ("target", "body-selection") else "render"
         on_event("tool_call", {"name": stage})
         last = index
     return last
@@ -110,7 +111,15 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         prompt += f"\nUse at most {max_parts} physical pieces including all repeated parts."
     if on_event:
         on_event("tool_call", {"name": "find_refs"})
-    _work(work, {"prompt": prompt, "photos": paths, "key": key}, on_event)
+    try:
+        job = {"prompt": prompt, "photos": paths, "key": key,
+               "retrieval": os.getenv("PIP_RETRIEVAL", "auto"),
+               "embedding_key": os.getenv("OPENAI_API_KEY")}
+        _work(work, job, on_event)
+    finally:
+        report = work / "runs" / "build" / "build-notes.json"
+        if on_event and report.is_file() and report.resolve().is_relative_to(work):
+            on_event("visual_review", {"root": report.parent})
     model = work / "runs" / "build" / "final" / "model.ldr"
     if not model.is_file() or not model.resolve().is_relative_to(work) or model.stat().st_size > 16 * 1024**2:
         raise ValueError(UNFINISHED)

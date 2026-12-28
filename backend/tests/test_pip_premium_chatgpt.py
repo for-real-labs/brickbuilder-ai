@@ -26,12 +26,16 @@ def save_model(work, model):
 
 def test_site_passes_input_to_its_own_worker_and_keeps_editable_steps(tmp_path, monkeypatch):
     monkeypatch.setenv("UNRELATED_TOKEN", "never inherit this")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-vector-key")
+    monkeypatch.setenv("PIP_RETRIEVAL", "hybrid+sonnet")
     key = "fake-test-credential"
     def run(work, job, on_event):
         assert job["prompt"].startswith("Red house") and "at most 4" in job["prompt"]
         assert job["key"] == key
+        assert job["embedding_key"] == "test-vector-key" and job["retrieval"] == "hybrid+sonnet"
         assert Path(job["photos"][0]).read_bytes() == b"photo"
         env = generation._environment(work)
+        assert "OPENAI_API_KEY" not in env and "test-vector-key" not in str(env)
         assert key not in str(env) and "UNRELATED_TOKEN" not in env and str(work) == env["PIP_STUDWORK_JOB"]
         assert "pip_premium_chatgpt.worker" in generation.WORKER
         save_model(work, MODEL)

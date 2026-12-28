@@ -341,7 +341,9 @@ def trial(design, records, drafts):
         for k in ("section", "kind", "color", "tint", "axis")
     )
     code = src + "\nfitStock(" + args + ")\n"
-    draft, info = stage(design.path, "stock", code)
+    basis = records[base].get("body_study", {}).get("basis")
+    kwargs = {"study": design.path / basis} if basis else {}
+    draft, info = stage(design.path, "stock", code, **kwargs)
     records["stock"] = info
     drafts["stock"] = draft
     write_json(design.path / "stock-trial.json", dict(base=base, eligible=eligible(info), **option))

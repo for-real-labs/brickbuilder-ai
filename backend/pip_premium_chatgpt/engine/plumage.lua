@@ -299,6 +299,7 @@ end
 -- Two shins straddle the keel. Each foot has three molded toes, the
 -- projecting end of the pad behind the ankle, and a short hind toe.
 function walkingFeet(x,z,y,leg,tip)
+  technique("walking-feet")
   tip=tip or leg
   -- Keep the narrow post, cone, ankle and heel in a common catalog color.
   if leg==28 then leg=19 elseif leg==484 or leg==308 then leg=70 end
@@ -463,6 +464,7 @@ end
 -- The short bill projects beyond the throat. The inverted slope
 -- fills the step below it. The crown curves across both axes.
 function roundedHead(x,z,y,cap,mask,bill,ring,throat,compact)
+  technique("rounded-head")
   if bill==19 then bill=28 end
   if compact then
     piece("disk",x-1,z,y,throat)
@@ -492,6 +494,7 @@ end
 -- The lateral 3x2 bricks bridge the rounded leading edge and the
 -- mirrored eight-stud curves. The lowest row clears the hips.
 function sweptWing(x,z,y,side,shoulder,cover,tip)
+  technique("swept-wing")
   local r=side=="R"
   assert(r or side=="L","Use L or R")
   local function u(d,n) return r and d or 2-d-n end

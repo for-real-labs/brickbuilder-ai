@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import requests
 from PIL import Image, ImageOps
 
+from . import evidence
 from .paths import RUNS
 
 LEDGER = RUNS.parent / "spend.sqlite"
@@ -34,6 +35,8 @@ RATES = {
 }
 MODELS = {k.split("-")[1]: k for k in RATES}
 API = "https://api.anthropic.com/v1/messages"
+EMBED_MODEL = "text-embedding-3-small"
+EMBED_RATE = 20  # nanodollars per input token
 
 
 class BudgetError(Exception):
@@ -128,9 +131,30 @@ def reserve(run, phase, model, effort, cache, estimate, wanted, limit, path=None
         return row.lastrowid, maximum
 
 
+def reserve_embeddings(run, phase, upper, cap):
+    """Reserve an upper bound on input tokens in the same generation ledger."""
+    if not run or not 0 < upper <= 300_000 or not 0 < cap <= 2:
+        raise BudgetError("Invalid embedding budget")
+    ceiling = upper * EMBED_RATE
+    with transaction(LEDGER) as db:
+        total, used = db.execute(
+            "SELECT COALESCE(SUM(charged),0), COALESCE(SUM(CASE WHEN run=? THEN charged ELSE 0 END),0) FROM calls",
+            (run,),
+        ).fetchone()
+        if ceiling > min(TOTAL - total, math.floor(cap * USD) - used):
+            raise BudgetError("No remaining budget for embeddings")
+        return db.execute(
+            "INSERT INTO calls(run,phase,model,effort,cache,started,preflight,max_tokens,reserved,charged,status) "
+            "VALUES(?,?,?,'',0,?,?,0,?,?,'pending')",
+            (run, phase, EMBED_MODEL, _time(), upper, ceiling, ceiling),
+        ).lastrowid
+
+
 def price(model, usage):
     if "input_tokens" not in usage or "output_tokens" not in usage:
         raise ProviderError("Missing billable token counts")
+    if model == EMBED_MODEL:
+        return int(usage["input_tokens"]) * EMBED_RATE
     fields = (
         "input_tokens",
         "output_tokens",
@@ -168,7 +192,8 @@ def image_block(path, side=900):
         im.save(raw, "PNG")
         if raw.tell() > 4_500_000:
             raise ValueError("Compressed image over limit")
-    return dict(
+    return evidence.ImageBlock(
+        path,
         type="image",
         source=dict(
             type="base64", media_type="image/png", data=base64.b64encode(raw.getvalue()).decode()
@@ -248,6 +273,13 @@ def complete(
                 if not re.fullmatch("[a-z_]{2,60}", str(err)):
                     err = "request_failed"
                 raise ProviderError(f"Claude {status} {err}")
+            try:
+                evidence.capture(run, phase, cid, messages)
+            except (OSError, ValueError, KeyError, TypeError):
+                # An archive failure must never replay a paid generation.
+                import logging
+
+                logging.getLogger(__name__).warning("Image capture incomplete on call %s", cid)
             for line in resp.iter_lines():
                 if not line.startswith(b"data: "):
                     continue

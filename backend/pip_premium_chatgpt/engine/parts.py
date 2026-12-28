@@ -62,6 +62,7 @@ RECT = {
     "tile": ["3070b", "3069b", "63864", "2431", "6636", "4162", "3068b", "26603", "87079", "69729"],
 }
 NAMED = dict(
+    studPost="32952",
     ponyEmblem="63864p02",
     ponyRoundel="98138p09",
     nyPlate="87079pt6",
@@ -188,19 +189,19 @@ BALLS = {"14417": (0, 4, -20), "22890": (30, 4, 0)}
 SOCKET_CENTER = (30, 4, 0)
 EYE_TILES = {"14769", "14769p0k", "14769p0p", "18674", "98138p0y", "98138px6"}
 PLANTS = {"32607": 1, "6148": 1, "3565": 1, "30176": 3, "35473": 2, "6255": 2}
-BRACKETS = {"99207", "44728"}
+BRACKETS = {"99207", "44728", "99781"}
 SIDE = {"4070", "87087", "11211", "32952", "47905"} | BRACKETS
 TIRES = {"18977", "15413", "41897"}
 # Same 20 x 30 rim envelope and through axle socket at z=-20..0.
 RIMS_BY_SIZE = {48: ("42716", "54087", "56145"), 56: ("56908", "41896")}
 ROAD_RIMS = frozenset(r for rims in RIMS_BY_SIZE.values() for r in rims)
-ROLLING = TIRES | ROAD_RIMS | {"3749", "18976", "24308a", "87083", "15462", "32123b"}
-WHEEL_ARCHES = {"27507", "76795", "16577", "3660b", "35789"}
+ROLLING = TIRES | ROAD_RIMS | {"3749", "18976", "24308a", "87083", "15462", "32073", "32123b"}
+WHEEL_ARCHES = {"27507", "76795", "16577", "3660b", "35789", "80015"}
 HINGES = {"60471", "44567b"}
 TILTS = {"3937", "3938"}
 # The hinge brick has a common transverse pin 10 LDU below the top plane.
 TILT_AXIS = np.array([0, 10, 0])
-TILT_ANGLES = (12, 15, 30, 35, 40, 42, 44, 45, 55, 60, 65, 70, 72, 73, 76)
+TILT_ANGLES = (12, 15, 30, 35, 40, 42, 44, 45, 48, 50, 55, 60, 65, 68, 70, 72, 73, 76)
 
 
 def tilt_rotation(degrees):
@@ -285,7 +286,7 @@ APPROVED = (
     | SIDE
     | HINGES
     | TILTS
-    | {"60594", "60607"}
+    | {"60594", "60607", "35787"}
     | set(BALLS)
     | ROLLING
     | WHEEL_ARCHES
@@ -420,6 +421,10 @@ def match(part, c):
         return c
     if c not in palette():
         raise ValueError(f"Unknown color {c}")
+    # Dark grey is unavailable on several road rims. A nearest RGB match
+    # could produce a bright metallic (or a green hub) on a dark wheel.
+    if part in ROAD_RIMS and c == 72 and 0 in options:
+        return 0
     preferred = {
         297: [191, 484, 19, 14],
         134: [484, 70, 25],
@@ -496,6 +501,10 @@ def profile(part):
         raise ValueError("Unregistered " + part)
     g = geometry(part)
     low, high = g.low.astype(float), g.high.astype(float)
+    if part == "35787":
+        # The right-angle corner is the only full stud socket. The other
+        # two corners of the 2x2 square sit directly on the diagonal.
+        return Profile(low, high, np.array([[-10, 8, -10]]), g.studs, 2, 2, 1)
     if part == "60607":
         return Profile(low, high, np.empty((0, 3)), g.studs, 1, 2, 8)
     if part in BALLS or part == "14418":
@@ -507,6 +516,17 @@ def profile(part):
         # Only the portion outside the socket is exposed. The pin is checked separately.
         high[1] = 4
         return Profile(low, high, np.array([[0, 4, 0]]), g.studs, 1, 2, 6)
+    if part == "99781":
+        # One plate on top, one side-facing row hanging over its edge.
+        return Profile(
+            np.array([-20, 0, -14]),
+            np.array([20, 20, 10]),
+            np.array([[-10, 8, 0], [10, 8, 0]]),
+            g.studs,
+            2,
+            1,
+            1,
+        )
     if part in BRACKETS:
         # The upright lip is half a plate thick, beyond the 1x2 foot.
         return Profile(
@@ -578,6 +598,14 @@ def profile(part):
         # Only the two ends of the eight-stud arch have clutch underneath.
         feet = np.array([[-70, 48, 0], [70, 48, 0]])
         return Profile(np.array([-80, 0, -10]), np.array([80, 48, 10]), feet, g.studs, 8, 1, 6)
+    if part == "80015":
+        # The underside has paired sockets on the two straight tabs and
+        # a fifth socket on the diagonal (6 LDU stud radius at 50, -50).
+        sockets = [[a, 8, -b] for x in (-10, 10) for a, b in ((x, 70), (70, x))]
+        sockets.append([50, 8, -50])
+        return Profile(
+            np.array([-20, 0, -80]), np.array([80, 8, 20]), np.array(sockets), g.studs, 5, 5, 1
+        )
     if part in WHEEL_ARCHES:
         # Verified sockets at the ends of the quarter circles, not in
         # the wheel opening. 76795 has a two stud wide mounting strip.
@@ -744,8 +772,16 @@ def dims(n, direction):
     return (s.depth, s.width, s.height) if direction in ("R", "L") else (s.width, s.depth, s.height)
 
 
-def centered_trim(name, x, z, y, base, direction, section):
-    """Attach a one- or three-wide printed tile to an even-width row of jumpers."""
+def centered_lens(x, z, y, base, direction, section, accent):
+    """Mount a circular lens concentrically on a round 2x2 jumper."""
+    carrier = standard("18674", x, z, y, base, direction, section)
+    dot = NAMED["dot"]
+    lens = Instance(dot, match(dot, accent), carrier.xyz - [0, 8, 0], carrier.matrix, section)
+    return [carrier, lens], 2, 2, 2
+
+
+def centered_trim(name, x, z, y, base, direction, section, accent=71):
+    """Attach a one- or three-wide tile to an even-width row of jumpers."""
     tile = NAMED[name]
     width = profile(tile).width
     count = (width + 1) // 2
@@ -755,8 +791,51 @@ def centered_trim(name, x, z, y, base, direction, section):
         for i in range(count)
     ]
     center = (jumpers[0].xyz + jumpers[-1].xyz) * 0.5 - [0, 8, 0]
-    emblem = Instance(tile, match(tile, 71), center, rotation(direction), section)
+    emblem = Instance(tile, match(tile, accent), center, rotation(direction), section)
     return jumpers + [emblem], 1 + width * step[0], 1 + width * step[2], 2
+
+
+def diagonal_pair(x, z, y, ink, direction, section, fill):
+    """Two opposing triangular tiles. Lift both clear of the unused studs."""
+    center = np.array([20 * x + 10, -8 * (y + 2), 20 * z + 10])
+    opposite = {"F": "B", "B": "F", "L": "R", "R": "L"}
+    mounts, tiles = [], []
+    for dr, c in ((direction, ink), (opposite[direction], fill)):
+        rot = rotation(dr)
+        socket = center + rot @ profile("35787").sockets[0]
+        mounts.append(
+            standard("3024", round(socket[0] / 20), round(socket[2] / 20), y, c, "B", section)
+        )
+        tiles.append(Instance("35787", match("35787", c), center, rot, section))
+    return [*mounts, *tiles], 2, 2, 2
+
+
+def broad_slot(x, z, y, base, direction, section, accent):
+    """Center a two-stud oval on three 1x3 jumpers, leaving a half-stud reveal."""
+    middle = np.array([20 * (x + 1), -8 * (y + 1), 20 * (z + 1)])
+    turn = rotation(direction)
+    plates, face = [], []
+    for part, row, dr in [("1748", -1, "B"), ("3069b", 0, "B"), ("1748", 1, "F")]:
+        at = middle + turn @ [0, 0, 20 * row]
+        plates.append(Instance("34103", match("34103", base), at, turn, section))
+        face.append(
+            Instance(part, match(part, accent), at - [0, 8, 0], turn @ rotation(dr), section)
+        )
+    return [*plates, *face], 3, 3, 2
+
+
+def centered_slot(x, z, y, base, direction, section, accent):
+    """Center a round-ended 1x2 tile on two parallel jumper plates."""
+    along_z = direction in ("F", "B")
+    row = (0, 1) if along_z else (1, 0)
+    anchors = [
+        standard("15573", x + row[0] * i, z + row[1] * i, y, base, direction, section)
+        for i in range(2)
+    ]
+    center = (anchors[0].xyz + anchors[1].xyz) * 0.5 - [0, 8, 0]
+    tile = NAMED["ovalTile"]
+    insert = Instance(tile, match(tile, accent), center, rotation("R" if along_z else "F"), section)
+    return [*anchors, insert], 2, 2, 2
 
 
 def standard(n, x, z, y, c, direction="B", section=""):
@@ -784,6 +863,8 @@ def standard(n, x, z, y, c, direction="B", section=""):
     w, d, h = dims(n, direction)
     center = np.array([20 * x + 10 * (w - 1), -8 * y - 4 * h, 20 * z + 10 * (d - 1)])
     if n in BALLS or n in ("14418", "27261"):
+        return Instance(n, match(n, c), center - [0, 4, 0], R, section)
+    if n == "99781":
         return Instance(n, match(n, c), center - [0, 4, 0], R, section)
     if n in BRACKETS:
         # Use the foot's studs for registration rather than the wall's overhang.
@@ -1004,6 +1085,25 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
                 section,
             ),
         ]
+    if kind == "coupeMirror":
+        if direction not in ("L", "R"):
+            raise ValueError("Wing mirrors need a side")
+        # The round end of the carrier provides one stud of overhang.
+        # Use the matching curved slope as a tapered body-color shell.
+        post = standard("87087", x, z, y, base, "F", section)
+        center = post.xyz + [0, 10, 18] + 10 * u
+        frame = tilt_rotation(-90).round()
+        return [
+            post,
+            Instance("35480", match("35480", b), center, frame, section),
+            Instance(
+                "11477",
+                match("11477", a),
+                center,
+                frame @ rotation("L" if direction == "R" else "R"),
+                section,
+            ),
+        ]
     if kind == "sportMirror":
         if direction not in ("L", "R"):
             raise ValueError("Wing mirrors need a side")
@@ -1069,6 +1169,99 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
             Instance("6141", match("6141", b), anchor + 8 * u, sideways, section),
             Instance("43898", match("43898", a), anchor + 16 * u, sideways, section),
         ]
+    if kind == "offsetFlare":
+        if direction not in ("L", "R"):
+            raise ValueError("Wheel arches attach to a side wall")
+        # Half-stud offsets at the crown leave a single stud for the bridge.
+        # Each curved wing grips two jumpers backed by separate side posts.
+        mounts = [standard("32952", x, z + i, y, base, direction, section) for i in range(6)]
+        center = (mounts[2].xyz + mounts[3].xyz) / 2
+        for i in (-40, 0, 40):
+            for dy in [10, 30]:
+                mounts.append(
+                    Instance(
+                        "15573",
+                        match("15573", a),
+                        center + along * i + [0, dy, 0] + u * 18,
+                        sideways,
+                        section,
+                    )
+                )
+        for dr, sign in (("L", -1), ("B", 1)):
+            pivot = center + [0, 100, 0] + along * sign * 10
+            mounts.append(
+                Instance(
+                    "76795", match("76795", a), pivot + 42 * u, sideways @ rotation(dr), section
+                )
+            )
+        mounts.append(
+            Instance(
+                "3023",
+                match("3023", a),
+                center + [0, 20, 0] + 26 * u,
+                sideways @ rotation("R"),
+                section,
+            )
+        )
+        mounts.append(
+            Instance("3024", match("3024", a), center + [0, 30, 0] + 34 * u, sideways, section)
+        )
+        mounts.append(
+            Instance(
+                "11477",
+                match("11477", a),
+                center + [0, 20, 0] + 26 * u,
+                sideways @ rotation("B"),
+                section,
+            )
+        )
+        return mounts
+    if kind in ("slenderFlare", "layeredFlare"):
+        if direction not in ("L", "R"):
+            raise ValueError("Wheel arches attach to a side wall")
+        # Lower the lip using a half-plate-thick down bracket.
+        # The smaller tire sits one plate higher in the wheel well.
+        large = kind == "layeredFlare"
+        mounts = [standard("99781", x, z + i, y, base, direction, section) for i in (0, 2)]
+        pivot = (mounts[0].xyz + mounts[1].xyz) / 2
+        depth = 38 if large else 30
+        for dr, sign in (("L", -1), ("B", 1)):
+            center = pivot + [0, 80, 0] + sign * along * 20
+            turn = sideways @ rotation(dr)
+            for offset in range(22, depth, 8):
+                mounts.append(
+                    Instance("80015", match("80015", a), center + offset * u, turn, section)
+                )
+            mounts.append(Instance("27507", match("27507", a), center + depth * u, turn, section))
+            foot = center + depth * u + sign * along * 70 + [0, 10, 0]
+            mounts.append(Instance("3070b", match("3070b", a), foot, sideways, section))
+        middle = pivot + [0, 10, 0] + depth * u
+        return mounts + [Instance("3069b", match("3069b", a), middle, sideways, section)]
+    if kind == "closeFlare":
+        if direction not in ("L", "R"):
+            raise ValueError("Wheel arches attach to a side wall")
+        # Use the outer pair of sockets on each molded arch. Moving the two
+        # quadrants a stud apart on each side lets them sit lower and still
+        # clear the entire rolling cylinder. The center closes on a third mount.
+        mounts = [standard("11211", x, z + k, y, base, direction, section) for k in (0, 2, 4)]
+        pivot = mounts[1].xyz
+        center = pivot + [0, 100, 0] + 34 * u
+        # A single molded slope meets the two curved shoulders.
+        for part, pad in (("3022", 18), ("15068", 18)):
+            mounts.append(
+                Instance(part, match(part, a), pivot + [0, 20, 0] + pad * u, sideways, section)
+            )
+        for quadrant, sign in (("L", -1), ("B", 1)):
+            mounts.append(
+                Instance(
+                    "76795",
+                    match("76795", a),
+                    center + sign * along * 20,
+                    sideways @ rotation(quadrant),
+                    section,
+                )
+            )
+        return mounts
     if kind in ("archLip", "archPair", "wheelFlare", "archFlare", "archCurve"):
         if direction not in ("L", "R"):
             raise ValueError("Wheel arches attach to a side wall")
@@ -1298,7 +1491,7 @@ def facade(x, z, y, direction, base, kind, a, b, c, section=""):
     return out
 
 
-def wheel(x, z, y, direction, rim, section="", size=0, offset=0, hub_part=None):
+def wheel(x, z, y, direction, rim, section="", size=0, offset=0, hub_part=None, plain_axle=False):
     if direction not in ("L", "R"):
         raise ValueError("Wheel direction must be L or R")
     if size not in (0, *RIMS_BY_SIZE):
@@ -1319,10 +1512,12 @@ def wheel(x, z, y, direction, rim, section="", size=0, offset=0, hub_part=None):
     base = standard("3700", x, z, y, 0, direction, section)
     if offset:
         base.xyz += 10 * np.array(DIRS[direction])
-    return [*supports, base, *wheel_parts(base, direction, rim, size, hub_part)]
+    return [*supports, base, *wheel_parts(base, direction, rim, size, hub_part, plain_axle)]
 
 
-def wheel_parts(base, direction, rim, size=0, hub_part=None):
+def wheel_parts(base, direction, rim, size=0, hub_part=None, plain_axle=False):
+    if plain_axle and size != 56:
+        raise ValueError("The plain 5L axle needs two half bushes on the 56 mm wheel")
     if hub_part is not None and hub_part not in RIMS_BY_SIZE.get(size, ()):
         raise ValueError(
             "Choose rim 42716, 54087 or 56145 for 48 mm tires, 56908 or 41896 for 56 mm tires"
@@ -1338,12 +1533,15 @@ def wheel_parts(base, direction, rim, size=0, hub_part=None):
         hub_part = hub_part or "56908"
         hub = o + 37 * u
         axis = flip @ np.array([[0, 0, -1], [1, 0, 0], [0, -1, 0]], float)
+        # A straight black 5L axle spans -30.5..68.5 LDU in this same pose.
+        # Both half bushes grip the shaft fully, with a small end exposed.
+        shaft, color = ("32073", 0) if plain_axle else ("15462", 70)
         return [
-            Instance("15462", 70, o + 19 * u, flip, base.section),
+            Instance(shaft, color, o + 19 * u, flip, base.section),
             Instance(hub_part, match(hub_part, rim), hub, axis, base.section),
             Instance("41897", 0, hub, axis, base.section),
             Instance("32123b", 0, o - 25 * u, axis, base.section),
-            Instance("32123b", 71, o + 62 * u, axis, base.section),
+            Instance("32123b", 0 if plain_axle else 71, o + 62 * u, axis, base.section),
         ]
     if size == 48:
         # 4L axle, integral stop outside the spoked hub. The half bush

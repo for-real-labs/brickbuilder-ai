@@ -1,3 +1,4 @@
+import ReviewImagePage from './pages/ReviewImagePage';
 import { VOXEL_TOOLS } from './voxelTools';
 import VoxelToolPage from './pages/VoxelToolPage';
 import PhotoScannerPage from './pages/PhotoScannerPage';
@@ -146,6 +147,7 @@ export default function App() {
       <MaintenanceNavigation>
         <Routes>
           <Route path="/video" element={<VideoPage />} />
+          <Route path="/review-image/:generationId/:image" element={<ReviewImagePage />} />
           <Route path="*" element={<MainApp />} />
         </Routes>
       </MaintenanceNavigation>

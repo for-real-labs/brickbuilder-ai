@@ -13,8 +13,12 @@ from .parts import (
     NAMED,
     RECESSES,
     RECT,
+    broad_slot,
+    centered_lens,
+    centered_slot,
     centered_trim,
     colors,
+    diagonal_pair,
     dims,
     facade,
     match,
@@ -164,8 +168,11 @@ class Plan:
             self.check(x, z, y, w, d, h)
             c = None if kind == "erase" else color(args[6])
             for key in volume(x, z, y, w, d, h):
-                if kind != "paint" or key in self.cells:
-                    self.setcell(key, c)
+                # Repainting an already matching sill must not unlock its
+                # molded parts and reduce them to ordinary rectangular cells.
+                if kind == "paint" and (key not in self.cells or self.cells[key][0] == c):
+                    continue
+                self.setcell(key, c)
             return
         parts = []
         if kind in RECT:
@@ -190,7 +197,26 @@ class Plan:
                     self.events["paired_seat_curves"] += 1
                     return
                 name = "hood"
-            if name in ("grilleBadge", "deckBadge"):
+            if name == "diagonal":
+                number = "35787"
+                parts, w, d, h = diagonal_pair(x, z, y, color(c), dr, self.section, color(args[6]))
+            elif name == "centerLens":
+                number = NAMED["dot"]
+                base = color(args[6]) if len(args) > 6 else 0
+                parts, w, d, h = centered_lens(x, z, y, base, dr, self.section, color(c))
+            elif name == "broadSlot":
+                number = NAMED["halfRoundTile"]
+                base = color(args[6]) if len(args) > 6 else 71
+                parts, w, d, h = broad_slot(x, z, y, base, dr, self.section, color(c))
+            elif name in ("centerDot", "centerSlot"):
+                base = color(args[6]) if len(args) > 6 else 0
+                if name == "centerSlot":
+                    number = NAMED["ovalTile"]
+                    parts, w, d, h = centered_slot(x, z, y, base, dr, self.section, color(c))
+                else:
+                    number = NAMED["dot"]
+                    parts, w, d, h = centered_trim("dot", x, z, y, base, dr, self.section, color(c))
+            elif name in ("grilleBadge", "deckBadge"):
                 printed = "ponyEmblem" if name == "grilleBadge" else "ponyRoundel"
                 number = NAMED[printed]
                 parts, w, d, h = centered_trim(printed, x, z, y, color(c), dr, self.section)
@@ -242,6 +268,12 @@ class Plan:
             if style in ("pull", "plaque", "mirror"):
                 width = 4 if style == "plaque" else 2
                 w, d = (width, 1) if dr in ("F", "B") else (1, width)
+            elif style in ("slenderFlare", "layeredFlare"):
+                w, d, h = 1, 4, 1
+            elif style == "offsetFlare":
+                w, d, h = 1, 6, 5
+            elif style == "closeFlare":
+                w, d, h = 1, 6, 3
             elif style in ("archLip", "archPair", "wheelFlare", "archFlare", "archCurve"):
                 w, d, h = (1, 4, 3) if style in ("archLip", "archPair", "wheelFlare") else (1, 2, 5)
             elif style in ("valance", "printedValance"):
@@ -298,6 +330,7 @@ class Plan:
                 integer(args[5]) if len(args) > 5 else 0,
                 offset,
                 str(integer(args[7])) if len(args) > 7 else None,
+                plain_axle=len(args) > 8 and args[8] == "plain",
             )
         else:
             raise ValueError("Unknown operation")
@@ -335,7 +368,14 @@ class Plan:
                 self.where[key] = stamp
         if parts:
             self.fixed[stamp] = (parts, keys, kind)
-            if parts[0].color != c:
+            # A jumper has its own requested base color, distinct from
+            # the insert. Compare like for like on two-color mounts.
+            anchor = (
+                base
+                if kind == "piece" and name in ("centerDot", "centerSlot", "broadSlot", "centerLens")
+                else c
+            )
+            if parts[0].color != anchor:
                 self.events["recolored_anchors"] += 1
 
     def compile(self, mode=0, drop=None):

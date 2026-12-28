@@ -84,7 +84,10 @@ def feature_terms(feature):
     return primary, detail
 
 
-def relevant(row, domain, primary, detail):
+def relevant(row, domain, primary, detail, hit=None):
+    hit = hit or {}
+    precise = bool(hit.get("parts"))
+    related = hit.get("similarity", 0) >= 0.52
     local = keywords(row["section"].split(" - ")[-1].split(".")[0])
     tag = keywords(row["techniques"])
     if row["set"] == "5770" and "boat" in local:
@@ -107,16 +110,18 @@ def relevant(row, domain, primary, detail):
                 (primary | detail) & LATTICE
             ):
                 return 0
-            if not primary & (LATTICE | {"door", "entry"}) and not (
-                detail & LATTICE and primary & OPENINGS
+            if (
+                not precise
+                and not primary & (LATTICE | {"door", "entry"})
+                and not (detail & LATTICE and primary & OPENINGS)
             ):
                 return 0
-            if "60607" in row["inventory"] and not ((primary | detail) & LATTICE):
+            if "60607" in row["inventory"] and not precise and not ((primary | detail) & LATTICE):
                 return 0
-        if "branch" in tag and not primary & PLANTS:
+        if "branch" in tag and not primary & PLANTS and not (precise or related):
             return 0
         terms = primary & (tag - EXCLUDE)
-        if not terms:
+        if not terms and not (precise or related):
             return 0
         bonus = 0
         if row.get("fragment") and {"30046", "60607"} & row["inventory"].keys():
@@ -125,7 +130,13 @@ def relevant(row, domain, primary, detail):
                 bonus += 6
         if "branch" in tag:
             bonus = 8 + min(8, row["inventory"].get("2417", 0))
-        return 4 * len(terms) + min(3, len(detail & tag)) + bonus
+        return 4 * max(1, len(terms)) + min(3, len(detail & tag)) + bonus
+    if related and local - keywords(row["title"]):
+        # A named excerpt with a strong semantic match can be retrieved even
+        # when the planner and local inventory use different terminology.
+        return (
+            5 * max(1, len(primary & local)) + 2 * len(primary & tag) + min(2, len(detail & local))
+        )
     if domain == "architecture" and not (primary & local):
         return 0
     match = primary & local
@@ -135,7 +146,7 @@ def relevant(row, domain, primary, detail):
     return 5 * len(match) + 2 * len(primary & tag) + min(2, len(detail & local))
 
 
-def choose_features(text, features, limit=6):
+def choose_features(text, features, limit=6, *, search=None):
     family = subject(text)
     matches = []
     for f in features:
@@ -146,8 +157,13 @@ def choose_features(text, features, limit=6):
             if (family == "architecture" or (k == "woodland" and primary & PLANTS))
             and ((primary | (detail if k == "lattice" else set())) & tokens(terms))
         ]
-        scores = [(relevant(r, family, primary, detail), r) for r in index()]
-        scores = [(score, r) for score, r in scores if score > 0]
+        hits = search.hits.get(f["id"], {}) if search else {}
+        scores = []
+        for r in index():
+            hit = hits.get("catalog:" + r["id"], {})
+            score = relevant(r, family, primary, detail, hit)
+            if score > 0:
+                scores.append((round(score + 8 * hit.get("score", 0), 4), r))
         scores.sort(key=lambda pair: (-pair[0], pair[1]["parts"], pair[1]["id"]))
         matches.append(
             dict(
@@ -182,7 +198,11 @@ def refresh(d, description):
     if not d.lookup or d.o.strategy != "G" or not d.target:
         return
     path = d.path / "feature-studies.json"
-    plan = choose_features(description + " " + d.o.prompt, d.target)
+    from . import retrieval
+
+    text = description + " " + d.o.prompt
+    retrieval.begin(d, subject(text))
+    plan = choose_features(text, d.target, search=getattr(d, "retrieval", None))
     write_json(path, plan)
     restore(d, plan)
     file = d.path / "request.json"
@@ -214,6 +234,13 @@ def blocks(d, focus=None):
     if not plan:
         return []
     rows = [f for f in plan["features"] if focus is None or f["id"] in focus]
+    reference = d.path / "body-study" / "coupe-example.json"
+    if reference.is_file():
+        # Prefer the validated region chosen for this exact target over an
+        # unrelated catalog fragment with the same broad topic.
+        sections = json.loads(reference.read_text()).get("sections", [])
+        covered = {i for section in sections for i in section["ids"]}
+        rows = [f for f in rows if f["id"] not in covered]
     lines = []
     for row in rows:
         options = row["techniques"] + row["references"]

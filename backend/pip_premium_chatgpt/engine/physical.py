@@ -455,9 +455,13 @@ def analyze(parts, *, planning=True, replay=None):
             for size in (0, *RIMS_BY_SIZE):
                 js = [i]
                 for expected in wheel_parts(p, d, 0, size):
-                    compatible = (
-                        RIMS_BY_SIZE[size] if expected.part in ROAD_RIMS else (expected.part,)
-                    )
+                    compatible = (expected.part,)
+                    if expected.part in ROAD_RIMS:
+                        compatible = RIMS_BY_SIZE[size]
+                    elif expected.part == "15462":
+                        # Either 5L shaft must engage both collars in the
+                        # same position, with the same axis and wheel stack.
+                        compatible = ("15462", "32073")
                     position = ints(expected.xyz)
                     matches = [j for part in compatible for j in ids.get((part, position), [])]
                     if (
@@ -486,7 +490,7 @@ def analyze(parts, *, planning=True, replay=None):
                     precedence.update(((tire, collar), (collar, axle)))
                 if size:
                     # Lower the inboard bush into the chassis pocket. The
-                    # axle stop sits outside the hub, so thread it last.
+                    # axle slides through the outer collar and hub last.
                     normals[stop] = UP
                     precedence.update(((i, stop), (stop, hub), (hub, tire), (tire, axle)))
                 else:
@@ -573,6 +577,8 @@ def analyze(parts, *, planning=True, replay=None):
             "48092",
             "5152",
             "27507",
+            "80015",
+            "35787",
             "35789",
         )
         or p.part

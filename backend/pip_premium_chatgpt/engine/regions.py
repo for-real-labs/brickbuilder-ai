@@ -30,6 +30,21 @@ def sections(code):
     return offsets
 
 
+def corrected_edit(response, combined):
+    """Use an explicit full correction, never guess at overlapping partial patches."""
+    blocks = list(re.finditer(r"```(?:lua|Lua)?[ \t]*\n([\s\S]*?)\n```", response))
+    if len(blocks) != 2 or response[blocks[-1].end() :].strip():
+        return combined
+    first, second = blocks
+    bridge = response[first.end() : second.start()]
+    if not re.search(r"\b(corrected|replacement|instead|supersedes)\b", bridge, re.IGNORECASE):
+        return combined
+    original = sections(first[1])
+    if original and original.keys() == sections(second[1]).keys():
+        return second[1].strip()
+    return combined
+
+
 def apply(code, response, *, limit=3):
     """Do not accept a partial rewrite, a truncated file, or edits outside named blocks."""
     old = sections(code)

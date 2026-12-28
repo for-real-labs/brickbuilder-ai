@@ -35,13 +35,16 @@ class Body:
         its length so the lower blades miss the supporting brick. The small
         three-leaf plate also has tips above the stud plane.
         """
-        if p.part in ("48092", "5152", "27507"):
+        if p.part in ("48092", "5152", "27507", "80015"):
             # Bound the annulus in transverse strips. The innermost arc
             # uses chords of 7.5 degrees, so bound it by its apothem.
             outer = 60 if p.part == "5152" else 80
-            height = 8 if p.part == "27507" else 24
+            height = 8 if p.part in ("27507", "80015") else 24
             inner = (outer - 20) * np.cos(np.pi / 24)
-            return [
+            tabs = []
+            if p.part == "80015":
+                tabs = [((-20, 0, -80), (0, 8, -60)), ((60, 0, 0), (80, 8, 20))]
+            return tabs + [
                 (
                     (x, 0, -np.sqrt(outer**2 - x**2)),
                     (x + 2, height, -np.sqrt(max(0, inner**2 - (x + 2) ** 2))),
@@ -115,6 +118,7 @@ class Body:
             "27261": [((-20, 0, -10), (20, 8, 10)), ((-20, 0, -41.08), (20, 16, -10))],
             "87747": [((-7.5, -19, -10), (7.5, 4, 10)), ((-7.5, -40, -10), (7.5, -19, 20))],
             "99207": [((-20, 0, -10), (20, 8, 10)), ((-20, -32, -14), (20, 8, -10))],
+            "99781": [((-20, 0, -10), (20, 8, 10)), ((-20, 0, -14), (20, 20, -10))],
             "44728": [((-20, 0, -10), (20, 8, 10)), ((-20, 0, -14), (20, 40, -10))],
             # Stud row is recessed one plate behind the round lip.
             "6081": [((-40, 0, -30), (40, 32, -10)), ((-40, 8, -10), (40, 32, 10))],
@@ -135,6 +139,14 @@ class Body:
         }[p.part]
 
     def segments(self, p):
+        if p.part == "35787":
+            # The mesh lies entirely inside x + z <= 0, x,z >= -20.
+            # Use a box along that diagonal after the ordinary bounds test.
+            # Its outer face is the separating plane of two opposed tiles.
+            q = np.sqrt(0.5)
+            axes = np.array([[q, 0, -q], [0, 1, 0], [q, 0, q]])
+            center = p.xyz + self.axes @ [-10, 4, -10]
+            return [Body(center, self.axes @ axes, np.array([20 * q, 4, 40 * q]))]
         result = []
         for lo, hi in self.regions(p):
             box = Body.from_bounds(lo, hi)

@@ -1804,3 +1804,39 @@ def test_mesh_edit_uses_photos_without_importing_voxel_geometry(monkeypatch, end
     assert jobs[0][2].prompt == fields["prompt"]
     assert jobs[0][5] is None
     assert jobs[0][6][0].startswith(b"\xff\xd8")
+
+
+def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeypatch):
+    from pip_premium_chatgpt import generation
+
+    storage, _ = web_storage(monkeypatch)
+    storage.save_example_selection = AsyncMock()
+    job_id = str(uuid4())
+    visited = []
+
+    def finish(work, job, on_event):
+        root = work / "runs" / "build"
+        (root / "final").mkdir(parents=True)
+        (root / "final/model.ldr").write_text("0 House\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
+        (root / "front.png").write_bytes(b"\x89PNG\r\n\x1a\nrender")
+        (root / "build-notes.json").write_text(json.dumps({
+            "example": {"title": "Existing design"}, "techniques": [{"id": "slim-arch", "why": "Thin lip"}],
+            "images": [{"link": "front.png", "seen_in": ["draft", "selection"]}],
+        }))
+        on_event("example_selection", {"existing": True})
+        visited.append(root)
+
+    monkeypatch.setattr(generation, "_work", finish)
+    monkeypatch.setattr(generation.premium, "_library", lambda: None)
+    monkeypatch.setattr(generation.premium, "_preview", lambda *args, **kw: b"image")
+    request = dispatch.PipModelCallRequest(prompt="Coupe", agent_model=PREMIUM, premium_version=CHATGPT)
+    error = asyncio.run(fable._build(job_id, request, PIP_AGENT, PIP_CONFIGS[PIP_AGENT].using(PREMIUM),
+                                     None, None, "test", on_progress=AsyncMock()))
+    assert error is None and not visited[0].exists()
+    generation_id, metadata = storage.save_example_selection.await_args.args
+    assert generation_id == job_id and metadata["existing"]
+    review = metadata["visual_review"]
+    assert review["techniques"][0]["why"] == "Thin lip"
+    assert review["images"][0]["seen_in"] == ["draft", "selection"]
+    assert f"/review-image/{job_id}/" in review["images"][0]["link"]
+    assert "test-credential" not in str(metadata)

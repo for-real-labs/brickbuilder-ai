@@ -98,6 +98,7 @@ end
 
 -- Folded, overlapping flight feathers. Balance the panel close to its mount.
 function flight(x,z,y,side,c,accent,angle)
+  technique("layered-flight")
   assert(side=="L" or side=="R","flight needs a side wall")
   local sign=side=="R" and 1 or -1
   panel(x,z,y,side,c,sign*(angle or 0),function()
@@ -181,6 +182,7 @@ end
 -- Long tapered upper mandible. Two parallel plates lap the lower jaw and
 -- a central tongue enters the skull. The black tip is centered by offset studs.
 function bill(x,z,y,reach,shell,tip,lower)
+  technique("curved-bill")
   reach=reach or 12
   assert(reach==10 or reach==12 or reach==14,"bill reach 10, 12 or 14")
   lower=lower or shell

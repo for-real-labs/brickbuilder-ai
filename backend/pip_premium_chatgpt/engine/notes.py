@@ -1,0 +1,258 @@
+"""Compact, factual build records. Never copy raw provider messages or private paths."""
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from .paths import write_json
+from .refinement import fit
+from .techniques import library
+
+
+def read(file):
+    return json.loads(file.read_text()) if file.is_file() else {}
+
+
+def keep(row, *keys):
+    return {
+        k: row[k] for k in keys if k in row and row[k] is not None and row[k] not in ("", [], {})
+    }
+
+
+def pictures(root):
+    """Map many views/phases to each exact image. Keep the final views and source originals too."""
+    files, index = {}, {}
+    root = root.resolve()
+    missing = 0
+
+    def add(file, name, phase):
+        nonlocal missing
+        if not file.is_file() or not file.resolve().is_relative_to(root):
+            missing += 1
+            return
+        key = hashlib.sha256(file.read_bytes()).hexdigest()
+        files[key] = file
+        record = index.setdefault(key, {"views": [], "seen_in": []})
+        if name not in record["views"]:
+            record["views"].append(name)
+        if phase and phase not in record["seen_in"]:
+            record["seen_in"].append(phase)
+
+    calls = sorted((root / "evidence").glob("*.json"), key=lambda f: int(f.stem))
+    for call in calls:
+        row = read(call)
+        for item in row["images"]:
+            if re.fullmatch("[0-9a-f]{64}", item["key"]):
+                add(call.parent / (item["key"] + ".png"), item["view"], row["phase"])
+    for folder in ("inputs", "final"):
+        for file in sorted((root / folder).glob("*")):
+            if file.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+                add(file, file.relative_to(root).as_posix(), None)
+    return index, files, missing
+
+
+def reason_rows(root, applied):
+    sources = {}
+    cues = {}
+    evidence = {}
+    for path in sorted((root / "techniques").glob("*.json")):
+        if not re.fullmatch(r"(draft|vision-\d+)", path.stem):
+            continue
+        plan = read(path)
+        shown = plan.get("shown", {})
+        for k, ids in shown.items():
+            sources.setdefault(k, set()).update(ids)
+        for option in plan.get("options", []):
+            for match in option["ranked"]:
+                key = match["id"]
+                if option["target"] in shown.get(key, ()):
+                    cues.setdefault(key, set()).update(match["matches"])
+                    if (
+                        match.get("similarity") is not None
+                        or "parts" in match
+                        or "successes" in match
+                    ):
+                        evidence[key] = dict(
+                            target=option["target"],
+                            **keep(match, "similarity", "parts", "successes"),
+                        )
+    used = []
+    for raw in applied:
+        row = keep(raw, "id", "why", "basis", "verified_by")
+        key = row["id"]
+        if key in sources:
+            row["suggested_for"] = sorted(sources[key])
+        if key in cues:
+            row["matched_cues"] = sorted(cues[key])
+        if key in evidence:
+            row["retrieval"] = evidence[key]
+        if example := library().get(key, {}).get("example"):
+            row["example"] = example
+        used.append(row)
+    return used
+
+
+def describe(root):
+    """Keep requested changes, decisions and verified improvements separate."""
+    attempt = read(root / "attempt.json")
+    target = read(root / "target.json")
+    refs = read(root / "body-study/coupe-example.json") or read(
+        root / "body-study/coupe-skipped.json"
+    )
+    plan = read(root / "feature-studies.json")
+    iterations = read(root / "refinement.json")
+    selected = attempt.get("selected")
+    rows = {k: read(root / k / "validation.json") for k in attempt.get("variants", {})}
+    final = rows.get(selected, {})
+    body = read(root / final.get("body_study", {}).get("basis", "body-study") / "decision.json")
+    for_image = keep(refs, "title", "source", "reason", "assembly_replayed", "search")
+    sections = [
+        keep(r, "region", "file", "ids", "lesson", "technique", "image", "search")
+        for r in refs.get("sections", [])
+    ]
+    covered = {i for r in sections for i in r.get("ids", [])}
+    studies = {
+        str(f["id"]): f["references"]
+        for f in plan.get("features", [])
+        if f["id"] not in covered and f.get("references")
+    }
+    notes = {
+        "version": 1,
+        **keep(attempt, "selected", "finished", "cost_usd"),
+        "subject": target.get("subject", ""),
+        "example": for_image,
+        "sections": sections,
+        "catalog_by_target": studies,
+        "targets": {str(f["id"]): f["section"] for f in target.get("features", [])},
+        "geometry": keep(body, "config", "reason", "tested"),
+        "techniques": reason_rows(root, final.get("techniques", [])),
+        "offered": {
+            f.stem: read(f).get("shown", {})
+            for f in sorted((root / "techniques").glob("*.json"))
+            if re.fullmatch(r"(draft|vision-\d+)", f.stem)
+        },
+        "checks": {
+            **keep(final, "parts", "components", "wheel_sets", "rims", "clip_hinges", "changes"),
+            **keep(final.get("assembly", {}), "replay_verified", "verified_connections"),
+        },
+        "candidates": {},
+        "reviews": [],
+        "stop": iterations.get("stop", ""),
+    }
+    for k, row in rows.items():
+        summary = keep(row, "valid", "parts", "completion", "rims")
+        if row.get("errors"):
+            summary["problem"] = str(row["errors"][0])[:200]
+        if row.get("body_study", {}).get("preserved") is False:
+            summary["outline_rejected"] = True
+        if row.get("weak_links"):
+            summary["weak_links"] = len(row["weak_links"])
+        notes["candidates"][k] = summary
+    grades = {}
+    for step in iterations.get("rounds", []):
+        n, base, request = step["index"], step["base"], step["request"]
+        chosen = step.get("selected", base)
+        folder = root / "rounds" / str(n)
+        ballot = read(folder / "selection.json")
+        ranking = read(folder / "ranking.json").get("scores", {})
+        decision = keep(
+            step,
+            "index",
+            "base",
+            "selected",
+            "sections",
+            "reason",
+            "retry",
+            "error",
+            "remaining",
+            "shared",
+        )
+        decision["observed"] = request.get("note", "")
+        decision["requested"] = [
+            keep(c, "id", "observed", "action") for c in request.get("checks", [])
+        ]
+        if request.get("reopen"):
+            decision["reopened"] = request["reopen"]
+        if step.get("study"):
+            decision["body_choice"] = read(root / step["study"] / "decision.json").get("config", {})
+        options = {}
+        previous = {r["id"] for r in rows[base].get("techniques", [])}
+        for key in step.get("candidates", []):
+            if key == base:
+                continue
+            current = {r["id"] for r in rows[key].get("techniques", [])}
+            change = ranking.get(key, {})
+            result = keep(change, "excluded")
+            if key in ballot:
+                result.update(keep(ballot[key], "note", "error"))
+            if current - previous:
+                result["technique_reasons"] = [
+                    keep(r, "id", "why", "basis")
+                    for r in rows[key].get("techniques", [])
+                    if r["id"] in current - previous
+                ]
+            if rows[key].get("valid"):
+                if current - previous:
+                    result["added"] = sorted(current - previous)
+                if previous - current:
+                    result["removed"] = sorted(previous - current)
+            verdict = change.get("progress", {})
+            result.update(keep(verdict, "improved", "regressed", "obscured"))
+            if key == "stock":
+                result["packing"] = keep(
+                    read(root / "stock-trial.json"), "section", "saved", "tint"
+                )
+            options[key] = result
+        decision["edits"] = options
+        if chosen != base and chosen in ballot:
+            # An improvement may still be partial. Only label full visible matches fixed.
+            ids = set(options.get(chosen, {}).get("improved", []))
+            decision["fixed"] = [
+                c["id"] for c in ballot[chosen].get("checks", []) if c["id"] in ids and fit(c) == 4
+            ]
+        if ballot and not ballot.get(chosen, {}).get("error"):
+            grades = ballot
+        notes["reviews"].append(decision)
+    winner = (grades or read(root / "selection.json")).get(selected, {})
+    if not winner and selected:
+        winner = read(root / f"critique-{selected.lstrip('v')}.json")
+    notes["final_review"] = keep(winner, "note", "repair_ids", "error")
+    if retrieval := read(root / "retrieval.json"):
+        from .experience import verified
+
+        notes["retrieval"] = retrieval
+        groups = {
+            "index": "embeddings-indexed-",
+            "queries": "embeddings-queries-",
+            "expansion": "search-expand-",
+            "technique_selection": "search-pick-",
+            "visual_references": "example-selection",
+        }
+        if usage := attempt.get("usage"):
+            retrieval["cost_usd"] = {
+                name: round(
+                    sum(row["usd"] for phase, row in usage.items() if phase.startswith(prefix)), 9
+                )
+                for name, prefix in groups.items()
+            }
+        notes["verified_applications"] = verified(notes, final, winner, target, refs)
+    return {k: v for k, v in notes.items() if v not in ("", {}, [], None)}
+
+
+def save(root):
+    root = Path(root)
+    notes = describe(root)
+    index, files, missing = pictures(root)
+    notes["images"] = [
+        {**record, "link": files[key].relative_to(root.resolve()).as_posix()}
+        for key, record in index.items()
+    ]
+    if missing:
+        notes["missing_images"] = missing
+    write_json(root / "build-notes.json", notes)
+    if used := notes.get("verified_applications"):
+        from .experience import remember
+
+        remember(notes["retrieval"]["scope"], used, read(root / "request.json"))
+    return notes

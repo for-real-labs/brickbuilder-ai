@@ -35,12 +35,14 @@ def main():
         preflight()
     except Exception:
         return 2
-    from .engine import pipeline, provider
+    from .engine import embeddings, pipeline, provider
     from .engine.designer import Options
 
     provider.api_key = job.pop("key")
+    embeddings.api_key = job.pop("embedding_key", None)
     options = Options(run="build", prompt=job["prompt"], photos=tuple(job["photos"]),
-                      workshop=True, cache=True, revisions=2, cap=2.0)
+                      workshop=True, cache=True, revisions=2, cap=2.0,
+                      retrieval=job.get("retrieval", "auto"))
     return 0 if pipeline.run(options)["finished"] else 1
 
 

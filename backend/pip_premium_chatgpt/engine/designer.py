@@ -77,11 +77,16 @@ class Options:
     workshop: bool = False
     revise_model: str = "opus"
     nature: bool = False
-    selection_model: str = "sonnet"
+    selection_model: str = "opus"
     critique_model: str = "opus"
     reference_search: bool = True
+    retrieval: str = "auto"
 
     def check(self):
+        from .retrieval import MODES
+
+        if self.retrieval not in MODES:
+            raise ValueError("Retrieval mode")
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,70}", self.run):
             raise ValueError("Invalid run ID")
         if self.strategy not in list("ABCDEFG"):
@@ -100,7 +105,13 @@ class Options:
                 raise ValueError("Unpriced model")
         if self.history not in ("compact", "full"):
             raise ValueError("History mode")
-        if not self.prompt or len(self.prompt) > 12000 or len(self.photos) > 5:
+        if (
+            not isinstance(self.prompt, str)
+            or not self.prompt.strip()
+            and not self.photos
+            or len(self.prompt) > 12000
+            or len(self.photos) > 5
+        ):
             raise ValueError("Bad inputs")
 
 
@@ -116,6 +127,7 @@ class Design:
         self.examples = []
         self.lookup = lookup
         self.feature_plan = None
+        self.retrieval = None
         self.prepared = False
         self.sys = template("design") + "\n"
         if opts.strategy in ("F", "G"):
@@ -145,8 +157,27 @@ class Design:
                 self.refs = find_references(opts.prompt, 3, unique=True, road_car=road)
             self.sets = find_sets(opts.prompt, 4, road_car=road)
 
+    def photo_vehicle(self, vehicle):
+        """Enable car tools after the existing vision stage identifies a road car."""
+        if not self.o.photos or self.o.strategy != "G" or not self.o.workshop:
+            return
+        group = vehicle.get("layout")
+        tool = (
+            {"passenger": "passenger", "coupe": "vehicles"}.get(group)
+            if isinstance(group, str)
+            else None
+        )
+        if not tool or template(tool) in self.sys:
+            return
+        end = template("end")
+        library = "" if template("road") in self.sys else template("road") + "\n"
+        self.sys = self.sys.removesuffix(end) + library + template(tool) + "\n" + end
+        (self.path / "system.txt").write_text(self.sys)
+
     def input(self):
-        items = targets.original(self) + targets.checklist(self)
+        from .techniques import suggestions
+
+        items = targets.original(self) + targets.checklist(self) + suggestions(self)
         if self.feature_plan:
             from .features import blocks
 

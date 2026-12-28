@@ -4,14 +4,14 @@ import json
 import time
 from dataclasses import fields
 
-from . import materials, regions, targets
+from . import body_study, materials, refinement, regions, targets
 from .designer import Design, Options, extract
 from .export import export
 from .paths import RUNS, write_json
 from .proportions import alternatives
 from .provider import USD, BudgetError, ProviderError, calls, spend
 from .repair import construct
-from .review import choose, eligible, revise, stage
+from .review import choose, critique, eligible, revise, stage
 
 
 def load_design(run, *, lookup=True):
@@ -29,7 +29,7 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
     out = design.path
     t = time.monotonic()
     if chosen and draft and draft.ready() and eligible(records[chosen]):
-        export(draft, out / "final", design.o.prompt, size=size)
+        export(draft, out / "final", targets.display_name(design), size=size)
         (out / "final" / "design.lua").write_text((out / str(chosen) / "design.lua").read_text())
     else:
         chosen = None
@@ -83,6 +83,15 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
         errors=errors,
     )
     write_json(out / "attempt.json", result)
+    if design.o.workshop:
+        from . import notes
+
+        try:
+            notes.save(out)
+        except (OSError, ValueError, KeyError, TypeError):
+            import logging
+
+            logging.getLogger(__name__).exception("Unable to archive build notes")
     return result
 
 
@@ -102,13 +111,19 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
         # Replaying the actual response avoids billing the draft twice when
         # the process stops between provider completion and local compilation.
         history = calls(opts.run)
-        if [row["phase"] for row in history] not in (
+        phases = [
+            row["phase"]
+            for row in history
+            if not row["phase"].startswith(("search-", "embeddings-"))
+        ]
+        if phases not in (
             ["target", "body-selection", "draft"],
+            ["target", "body-selection", "example-selection", "draft"],
             ["target", "draft"],
             ["draft"],
         ):
             raise ValueError("No single draft to resume")
-        if history[-1]["status"] not in {"ok", "max_tokens"}:
+        if history[-1]["phase"] != "draft" or history[-1]["status"] not in {"ok", "max_tokens"}:
             raise ValueError("Draft response not available")
         saved = ((design.path / "draft.txt").read_text(), history[-1]["status"])
         prior_seconds = max(prior_seconds, sum(row["seconds"] for row in history))
@@ -143,7 +158,17 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
                 if not code:
                     break
                 if opts.workshop and eligible(info):
-                    if j > 2 or spend(opts.run) / USD > opts.cap - 0.085:
+                    if design.target and opts.critique_model:
+                        chosen = refine(design, records, drafts, j - 1, errors)
+                        return summary(
+                            design,
+                            records,
+                            chosen,
+                            drafts.get(chosen),
+                            time.monotonic() - start,
+                            errors,
+                        )
+                    if spend(opts.run) / USD > opts.cap - 0.085:
                         break
                 prior = design.path / f"v{j - 1}"
                 # Revert an unsuccessful edit to the last mechanically valid program.
@@ -176,7 +201,155 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
     return summary(design, records, chosen, drafts.get(chosen), time.monotonic() - start, errors)
 
 
-def salvage(path, key, index, records, drafts):
+def refine(design, records, drafts, first, errors):
+    """Keep the best verified program until a targeted revision visibly beats it."""
+    opts, root = design.o, design.path
+    base = f"v{first}"
+    trace = {"limit": opts.revisions, "start": base, "rounds": []}
+    plan = design.target
+    prior = None
+    retry_study = None
+    rejected = None
+
+    def finish(reason):
+        trace.update(selected=base, stop=reason)
+        write_json(root / "refinement.json", trace)
+        return base
+
+    if not critique(design, root / base, first):
+        # The independent reviewer may be unavailable. Keep the already valid
+        # model instead of spending the last comparison budget on a blind edit.
+        return finish("No independent diagnosis available")
+    grade = json.loads((root / f"critique-{first}.json").read_text())
+    request = refinement.request(plan, grade)
+    for i in range(first, opts.revisions + 1):
+        if not request["focus"] and refinement.diagnosed(plan, grade):
+            if not trace["rounds"]:
+                choose(design, [base], records)
+            return finish("No significant visible defects requested")
+        if opts.cap - spend(opts.run) / USD < (0.27 if "opus" in opts.selection_model else 0.17):
+            return finish("Remaining budget reserved for a verified result")
+        study = retry_study or root / records[base].get("body_study", {}).get("basis", "body-study")
+        retry_study = None
+        step = {"index": i, "base": base, "request": request}
+        trace["rounds"].append(step)
+        if request["reopen"] and (study / "decision.json").exists():
+            study = body_study.reopen(
+                design,
+                study,
+                {
+                    "round": i,
+                    "base": base,
+                    "note": request["note"],
+                    "issues": [r for r in request["checks"] if r["id"] in request["reopen"]],
+                },
+            )
+            step["study"] = str(study.relative_to(root))
+        key = f"v{i + 1}"
+        earlier = set(records)
+        code = (root / base / "design.lua").read_text()
+        review = dict(request, prior_attempt=prior)
+        write_json(root / "refinement.json", trace)
+        try:
+            src, status = revise(
+                design,
+                code,
+                drafts[base],
+                records[base],
+                root / base,
+                i,
+                rejected=rejected,
+                review=review,
+                study=study,
+            )
+            drafts[key], records[key] = stage(root, key, src, status=status, study=study)
+        except (ProviderError, BudgetError, ValueError) as exc:
+            step["error"] = str(exc)[:300]
+            errors.append({"phase": key, "error": step["error"]})
+            if isinstance(exc, ValueError):
+                prior = {"failed": step["error"]}
+                step.update(selected=base, reason="Edit rejected before construction")
+                retry_study = study
+                request = dict(request, reopen=[])
+                continue
+            return finish("Revision unavailable")
+        if status != "ok":
+            errors.append({"phase": key, "status": status})
+        rejected = None
+        if not eligible(records[key]):
+            salvage(root, key, i, records, drafts, study=study)
+            rejected = root / key
+        if i == first:
+            alternatives(design, records, drafts)
+        if i == opts.revisions:
+            # Only pack an active design. A failed edit cannot re-enter the
+            # contest later under a different name through stock consolidation.
+            active = {k: v for k, v in records.items() if k == base or k not in earlier}
+            materials.trial(design, active, drafts)
+            records.update(active)
+        edits = [k for k in records if k not in earlier]
+        step["candidates"] = [base, *edits]
+        patch = root / f"vision-{i}-patch.json"
+        if patch.exists():
+            step["sections"] = json.loads(patch.read_text())["changed"]
+        prior = {
+            "candidate": key,
+            "sections": step.get("sections", []),
+            "problems": records[key].get("errors", [])[:3],
+        }
+        if not any(eligible(records[k]) for k in edits):
+            step.update(selected=base, reason="No eligible alternative")
+            # Retry the failed construction on the same basis. There is no new
+            # visual evidence to justify charging for the same silhouette vote.
+            retry_study = study
+            request = dict(request, reopen=[])
+            continue
+        task = {"base": base, "focus": request["focus"]} if request["focus"] else None
+        winner = choose(
+            design,
+            step["candidates"],
+            records,
+            challenge=task,
+            phase="selection" if i == first else f"selection-{i}",
+        )
+        ballot = refinement.save_vote(design, i)
+        grades = ballot.get("selection", {})
+        if not winner or winner not in grades or grades[winner].get("error"):
+            step.update(selected=base, reason="No comparison available")
+            return finish("No verified visual improvement")
+        grade = grades[winner]
+        others = [g for k, g in grades.items() if k != winner]
+        prior["note"] = grades.get(key, {}).get("note", "")
+        prior["verdict"] = ballot.get("ranking", {}).get("scores", {}).get(key, {}).get("progress")
+        step.update(selected=winner, result=prior)
+        base = winner
+        request = refinement.request(plan, grade, others)
+        step["remaining"] = request["focus"]
+        step["shared"] = request["shared"]
+        if not request["focus"]:
+            return finish("No further significant repairs identified")
+        if i < opts.revisions:
+            # The ballot already inspects each target and recommends actions.
+            # Pass its findings forward without billing for the same images again.
+            rejected = None if winner == key else rejected
+            inputs = ballot.get("selection-inputs", {})
+            inspected = dict(
+                zip(inputs.get("candidates", []), inputs.get("digests", []), strict=True)
+            )
+            write_json(
+                root / f"critique-{i + 1}.json",
+                dict(
+                    grade,
+                    model=opts.selection_model,
+                    source=f"rounds/{i}/selection.json",
+                    reviewed_views=inspected.get(base),
+                    candidate=base,
+                ),
+            )
+    return finish("Configured revision limit reached")
+
+
+def salvage(path, key, index, records, drafts, *, study=None):
     """Try independent edits locally when a combined patch breaks the build."""
     file = path / f"vision-{index}-patch.json"
     if not file.is_file():
@@ -188,11 +361,12 @@ def salvage(path, key, index, records, drafts):
     revised = (path / key / "design.lua").read_text()
     offsets = regions.sections(revised)
     accepted = []
+    settings = {"study": study} if study else {}
     for n, name in enumerate(patch["changed"], 1):
         start, _, end = offsets[name]
         trial, _ = regions.apply(original, revised[start:end])
         label = f"{key}-edit{n}"
-        drafts[label], records[label] = stage(path, label, trial)
+        drafts[label], records[label] = stage(path, label, trial, **settings)
         if eligible(records[label]):
             accepted.append(revised[start:end].rstrip())
     # Two safe edits can interfere, e.g. an eave reaching a new tree.
@@ -200,7 +374,7 @@ def salvage(path, key, index, records, drafts):
     if 1 < len(accepted) < len(patch["changed"]):
         trial, _ = regions.apply(original, "\n".join(accepted))
         label = f"{key}-combined"
-        drafts[label], records[label] = stage(path, label, trial)
+        drafts[label], records[label] = stage(path, label, trial, **settings)
 
 
 def finalize_initial(name):

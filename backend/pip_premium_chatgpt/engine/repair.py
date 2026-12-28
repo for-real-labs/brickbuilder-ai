@@ -169,6 +169,18 @@ def remedy(parts, changes, prior=None):
     return parts, result, order
 
 
+ARCH_FIXTURES = {
+    "archLip",
+    "archPair",
+    "wheelFlare",
+    "archFlare",
+    "archCurve",
+    "closeFlare",
+    "offsetFlare",
+    "slenderFlare",
+    "layeredFlare",
+}
+
 # Preserve eye assemblies even when another part obstructs their outward face.
 # An unresolved conflict must reach the revision step, never turn into a blank wall.
 EYES = {
@@ -230,8 +242,8 @@ def clear_eye_studs(plan, ids, errors):
     return count
 
 
-def construct(source, repair=True):
-    cmds = interpret(source)
+def construct(source, repair=True, *, methods=None):
+    cmds = interpret(source, methods=methods)
     edit = cmds.pop()[1:] if cmds and cmds[-1][0] == "fitStock" else None
     draft = _build(Plan(cmds), repair)
     if edit is None:
@@ -281,6 +293,12 @@ def _build(plan, repair):
     }
     marked = {id(plan.fixed[i][0][-1]) for i in protected}
     tiled = clear_eye_studs(plan, firstids, before["errors"]) if protected else 0
+    # A conflict with the edge of a door must not silently turn a pair
+    # of projecting wheel arches into flat wall fill. Keep both quarters.
+    for i, (op, args) in enumerate(plan.requests):
+        if op == "face" and i in plan.fixed and args[5] in ARCH_FIXTURES:
+            protected.add(i)
+            marked.update(id(p) for p in plan.fixed[i][0] if p.part in {"76795", "27507"})
     if tiled:
         events.append(dict(action="tile ledge below flush eyes", count=tiled))
     # First keep exact placements. Only progressively release conflicting stamps.

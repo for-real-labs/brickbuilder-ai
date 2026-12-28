@@ -40,10 +40,11 @@ def raster():
     integer, scalar, ptr = ct.c_int, ct.c_float, ct.c_void_p
     d.frame_new.restype = ptr
     d.frame_new.argtypes = [integer, integer, scalar]
+    d.set_perspective.argtypes = [ptr, scalar, scalar, scalar]
     d.place.argtypes = [ptr, integer, ptr, ptr, integer, integer, ptr, ptr]
     d.finish.argtypes = [ptr, ptr, integer]
     d.frame_free.argtypes = [ptr]
-    for f in [d.place, d.finish, d.frame_free]:
+    for f in [d.set_perspective, d.place, d.finish, d.frame_free]:
         f.restype = None
     return d
 
@@ -85,7 +86,17 @@ def camera(az, el):
 
 
 def render(
-    parts, view="angle", size=960, *, yaw=0, aa=2, bg="#f3f5f7", framing=None, threads=5, aspect=1.0
+    parts,
+    view="angle",
+    size=960,
+    *,
+    yaw=0,
+    aa=2,
+    bg="#f3f5f7",
+    framing=None,
+    threads=5,
+    aspect=1.0,
+    distance=None,
 ):
     az, el = VIEWS[view] if isinstance(view, str) else view
     cam = camera(az + yaw, el)
@@ -101,11 +112,30 @@ def render(
     mids = (xyz + np.einsum("ijk,ik->ij", r, (lo + hi) * 0.5)) @ cam.T
     half = np.einsum("ijk,ik->ij", np.abs(cam @ r), (hi - lo) * 0.5)
     mn, mx = (mids - half).min(0), (mids + half).max(0)
+    if distance is not None:
+        # Pinhole projection for photo review. Distance is in body lengths.
+        # Frame the projected part bounds without distorting any dimension.
+        if not np.isfinite(distance) or distance < 1:
+            raise ValueError("Camera distance must be at least one body length")
+        center = (mn + mx) * 0.5
+        focal = float(max(mx - mn) * distance)
+        low, high = (mids - center - half), (mids - center + half)
+        uv = np.concatenate(
+            [
+                corners[:, :2] * focal / (focal - z[:, 2:3])
+                for corners in (low, high)
+                for z in (low, high)
+            ]
+        )
+        mn, mx = np.r_[uv.min(0), 0], np.r_[uv.max(0), 0]
     w, h = aa * size, aa * round(size / aspect)
     scale = 0.924 * min(w / max(mx[0] - mn[0], 1), h / max(mx[1] - mn[1], 1))
     offset = np.array([w / 2, h / 2, 0]) - scale * (mn + mx) * 0.5
     lib = raster()
     f = lib.frame_new(w, h, scale)
+    if distance is not None:
+        lib.set_perspective(f, focal * scale, *offset[:2])
+        offset = -scale * center
     frame = np.empty((h, w, 4), np.uint8)
     try:
         for i, p in enumerate(parts, 1):

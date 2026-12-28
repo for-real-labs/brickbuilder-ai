@@ -270,6 +270,13 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
     return await pip.pip_to_bricks(request, auth_info, source, validate=True, validation_guidance=body.guidance.strip())
 
 
+@app.get("/generation/{generation_id}/review-images/{image}")
+async def review_image_endpoint(generation_id: UUID, image: str, auth_info: dict = Depends(get_optional_identity)):
+    from .utils.visual_review import review_image
+
+    return await review_image(generation_storage, str(generation_id), image, auth_info)
+
+
 @app.get("/generation/{generation_id}/draft-archive")
 async def draft_archive_endpoint(generation_id: UUID, auth_info: dict = Depends(get_optional_identity)):
     return await get_draft_archive(str(generation_id), auth_info)

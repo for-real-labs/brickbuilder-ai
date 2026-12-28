@@ -68,7 +68,7 @@ def _terms(d):
         "reference-query",
         BRIEF,
         [dict(role="user", content=[api.say(json.dumps(dict(brief=o.prompt, sets=d.sets)))])],
-        model=o.selection_model,
+        model="sonnet",  # Only for the public search query.
         effort="low",
         max_tokens=512,
         cap=min(0.02, o.cap / 8),
