@@ -156,13 +156,34 @@ AXLE_BALL = {
 }
 
 
+# Step 120. The axle follows the torso 11 degrees about socket X.
+# The sphere keeps its center, so offset = [0, 4, -20] + 12 * rotation[:, 0].
+# Release through the socket opening, independent of the axle direction.
+TILTED_AXLE_BALL = {
+    **AXLE_BALL,
+    "signature": "fac0aa3e52db39593abd13ae7892b3f2c88f3a604de3bc0134365fa2c25d0e44",
+    "rotation": [
+        0, -1, 0,
+        -0.190808995377, 0, 0.981627183448,
+        -0.981627183448, 0, -0.190808995377,
+    ],
+    "offset": [0, 1.710292055476, -31.779526201376],
+}
+
+
+def tilted_axle(matrix):
+    """Only a candidate frame. Connections still requires the mounted socket."""
+    socket = matrix @ np.reshape(TILTED_AXLE_BALL["rotation"], (3, 3)).T
+    return bool(np.max(abs(socket - socket.round())) < 1e-7)
+
+
 def bracket_mounts(model, moving, buckets):
     """Select the alternate socket only on its measured bracket, in either input order."""
     mounts = {}
     for i in moving:
         p = model[i]
         if p.part == "2736":
-            mounts[i] = AXLE_BALL
+            mounts[i] = TILTED_AXLE_BALL if tilted_axle(p.matrix) else AXLE_BALL
         elif p.part == "14704":
             frame = p.matrix @ np.reshape(BRACKET_SOCKET["rotation"], (3, 3)).T
             origin = p.xyz - frame @ BRACKET_SOCKET["offset"]

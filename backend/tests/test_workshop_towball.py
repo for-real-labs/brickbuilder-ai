@@ -66,3 +66,53 @@ def test_axle_cannot_pass_through_overhead_plate():
         pulls={(2, 3): (0, -1, 0)},
     )
     assert planner.blocker(3, set(range(5)), (0, -1, 0)) == 4
+
+
+def tilted_hip(degrees=11):
+    base, bracket, socket, ball = hip()
+    angle = np.radians(degrees)
+    c, s = np.cos(angle), np.sin(angle)
+    turn = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    frame = turn @ ball.matrix
+    center = socket.xyz + socket.matrix @ [0, 4, -20]
+    return [base, bracket, socket, replace(ball, matrix=frame, xyz=center + 12 * frame[:, 0])]
+
+
+def test_tilted_axle_seats_and_replays_in_reverse_input_order():
+    model = tilted_hip()[::-1]
+    report, _, order, _ = physical.analyze(model)
+    assert report["exportable"], report["errors"]
+    assert report["mechanical_connections"] == {"stud_socket": 1, "ball": 1}
+    ops = remap(order.operations, {old: new for new, old in enumerate(order)})
+    assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
+
+
+def test_tilted_axle_requires_clocking_depth_and_unique_supported_socket():
+    base, bracket, socket, ball = tilted_hip()
+    for invalid in (
+        [base, bracket, socket, tilted_hip(12)[-1]],
+        [base, bracket, socket, replace(ball, xyz=ball.xyz + [0, 0.1, 0])],
+        [base, bracket, socket, ball, hip()[-1]],
+        [base, socket, ball],
+        [base, bracket, socket, ball, replace(base, xyz=np.array([0, -51, -10]))],
+    ):
+        assert not physical.analyze(invalid, planning=False)[0]["valid"]
+
+
+def test_tilted_shaft_and_collar_clear_socket():
+    # Rotating the faceted sphere against a matching shell creates false
+    # intersections. Use its seated orientation and rotate only the rigid stem.
+    entry = mechanical.TILTED_AXLE_BALL
+    faces = ldraw.geometry("2736").faces
+    radius = np.linalg.norm(faces + [12, 0, 0], axis=2)
+    sphere = np.all(abs(radius - 8) < 0.005, axis=1)
+    assert sphere.sum() == 128
+    mesh = faces @ np.reshape(entry["rotation"], (3, 3)).T + entry["offset"]
+    neutral = mechanical.AXLE_BALL
+    mesh[sphere] = faces[sphere] @ np.reshape(neutral["rotation"], (3, 3)).T + neutral["offset"]
+    mesh = np.ascontiguousarray(mesh, dtype=float)
+    host = np.ascontiguousarray(ldraw.geometry("14704").faces, dtype=float)
+    assert not fits.contact._checker()(
+        mesh.ctypes.data, len(mesh), host.ctypes.data, len(host), 0, 0, None
+    )
+    assert fits.engaged("2736", entry)

@@ -279,6 +279,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
+        tilted_ball = i in mechanical_parts and p.part == "2736" and mechanical.tilted_axle(R)
         if i in mechanical_parts and p.part in ("30374", "37762") and any(
             np.max(abs(R - frame)) < 1e-7 for frame in rod_frames
         ):
@@ -287,6 +288,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             not np.allclose(R.T @ R, np.eye(3), atol=1e-7, rtol=0)
             or not (
                 i in rod_parts
+                or tilted_ball
                 or np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
                 or any(
                     np.allclose(R[:, 1], pitch[:, 1], atol=1e-7, rtol=0) and axial(pitch.T @ R)
@@ -320,6 +322,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in handles
             and i not in clip_hosts
             and i not in rod_parts
+            and not tilted_ball
             and (not axial(R) or (i not in mechanical_parts and normal != UP))
         ):
             issue("unsupported_orientation", i)
@@ -799,6 +802,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     # Its handle cannot certify the supporting assembly's own rotation.
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
     roots.difference_update(child for child, host in handles.items() if host in turned)
+    roots.update(child for host, child in pulls if parts[child].part == "2736")
     queue = list(turned.intersection(roots))
     free.difference_update(queue)
     for i in queue:
