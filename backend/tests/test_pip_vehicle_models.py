@@ -98,3 +98,43 @@ def test_selected_inventory_can_build_two_different_widths_with_replay(tmp_path)
     outcome = bench.runner.run(frame.script)
     assert outcome.error is None
     assert next(p.color for p in outcome.build.placements if p.part == "6014b") == 71
+
+
+def test_arizona_requires_a_named_match_and_room_for_the_whole_ship():
+    select = vehicle_models.select_model
+    assert select("USS Arizona", 1705, None).id == "uss-arizona-v1"
+    assert select("build BB-39", 2000, "boat").id == "uss-arizona-v1"
+    assert select("USS Arizona", 1704, "boat") is None
+    assert select("a battleship", 2000, "boat") is None
+    assert select("an Arizona tugboat", 2000, "boat").id == "harbor-tug-v1"
+
+
+@pytest.mark.parametrize("query", ["Build the USS Arizona", "Build the USS Arizona with under 1800 pieces"])
+def test_arizona_publishes_the_checked_ship_unchanged(tmp_path, query):
+    from collections import Counter
+
+    from pip_agent.app import Options, Workbench, start_build
+    from pip_agent.ldraw import default_library_dir
+    from pip_agent.pip_routing import SOL
+    from pip_agent.session import Session
+    from pip_agent_support import FakeClient, FakeRenderer, reply, tool_use
+    from src.utils.pip_source_model import read_source_build
+
+    if not (default_library_dir() / "LDConfig.ldr").is_file():
+        pytest.skip("requires official LDraw geometry")
+    client = FakeClient([reply(tool_use("finish", title="USS Arizona", summary="Four triple turrets."))])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=2000, jev_key="")
+    bench = Workbench.open(dict(max_parts=2000, assembly_rules=True, pip_recovery=True, vehicle="boat"),
+                           renderer=FakeRenderer())
+    result = start_build(query, tmp_path, options, client=client, workbench=bench)
+    assert Session.load(tmp_path).meta["vehicle_start"] == "uss-arizona-v1"
+    assert result.status == "published"
+    text = (tmp_path / result.published["path"] / "model.ldr").read_text()
+    assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text
+    output = read_source_build(text, 1705, instruction_upload=True)
+
+    def geometry(rows):
+        return Counter((p.part, p.color, p.position, p.matrix) for p in rows)
+
+    assert geometry(output.placements) == geometry(vehicle_models.parts("uss-arizona-v1"))

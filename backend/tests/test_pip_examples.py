@@ -47,7 +47,10 @@ def test_the_index_lists_every_script_and_every_script_carries_its_credit(librar
         facts = {line[2:].partition(":")[0].strip(): line[2:].partition(":")[2].strip() for line in header}
         assert {"title", "source", "author", "licence", "changes"} <= set(facts), entry.id
         # Only files whose own licence allows commercial reuse with credit are adapted.
-        assert REUSABLE.search(facts["licence"]) and "non-commercial" not in facts["licence"].lower(), entry.id
+        if facts["author"] == "BrickBuilder" and facts["source"] == "Original BrickBuilder construction example":
+            assert facts["licence"] == "MIT (repository LICENSE)"
+        else:
+            assert REUSABLE.search(facts["licence"]) and "non-commercial" not in facts["licence"].lower(), entry.id
         assert f"`{entry.id}.py`" in credited, entry.id
         assert entry.title and entry.kind in ("model", "submodel") and entry.parts >= 3
     assert "non-commercial" not in credited.lower()
@@ -525,3 +528,42 @@ def test_a_file_without_licence_lines_takes_the_licence_of_its_collection_and_on
     atlas = flatten(read_file(bare, licence="CC BY-SA 4.0 (examples by their author)"))
     assert atlas.licence.startswith("CC BY-SA 4.0") and atlas.title == "Willow Porch Cottage" and len(atlas.parts) == 8
     assert flatten(read_file(bare, licence="Free for non-commercial use.")) is None
+
+
+def test_rounded_hull_is_discoverable_for_other_ships(tmp_path):
+    finder = ExampleFinder(tmp_path, api_key="", budget=app.PIP_EXAMPLE_CHARS)
+    result = finder.find("Build a ferry with a smooth hull and a rounded stern")
+    hull = result.examples[0]
+    assert hull.entry.id == "ships/rounded-hull"
+    assert hull.entry.chars == len(hull.script) <= app.PIP_EXAMPLE_CHARS
+
+
+@real_parts
+def test_rounded_hull_example_has_a_checked_boat_assembly():
+    from pip_agent.kit import Kit
+    from pip_agent.sandbox import execute_script
+
+    example = load("ships/rounded-hull")
+    bench = Workbench.open(dict(max_parts=99, assembly_rules=True, pip_recovery=True, vehicle="boat"))
+    kit = Kit(bench.library, bench.shapes, bench.palette, bench.finder)
+    execute_script(example.script, kit)
+    report = bench.checker.check(kit.build)
+    assert report.ok and not report.warnings, report.to_text()
+    assert report.parts == example.entry.parts == 99
+    assert report.plan and report.vehicle_instruction_pairs
+
+
+@real_parts
+def test_smaller_arizona_uses_hull_guidance_without_loading_the_full_ship(tmp_path):
+    from pip_agent.pip_routing import SOL
+
+    query = "Build a USS Arizona battleship with a smooth hull under 500 pieces"
+    example = load("ships/rounded-hull")
+    client = FakeClient([reply(tool_use("build", code=example.script, notes="Hull study."))])
+    client.model = SOL
+    options = Options(model=SOL, method="lean-v2", pip_recovery=True, examples=True, max_parts=2000, jev_key="", max_steps=1)
+    bench = Workbench.open(dict(max_parts=2000, assembly_rules=True, pip_recovery=True, vehicle="boat"),
+                           renderer=FakeRenderer())
+    start_build(query, tmp_path, options, client=client, workbench=bench)
+    assert not Session.load(tmp_path).meta.get("vehicle_start")
+    assert example.script in client.requests[0]["system"]
