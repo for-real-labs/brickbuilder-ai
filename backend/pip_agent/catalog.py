@@ -16,6 +16,7 @@ _STOP = frozenset({"with", "and", "the", "for", "of", "a", "an", "lego", "piece"
 _NEUTRAL = frozenset({"groove", "brick", "without", "type"})  # words that do not make a part a variant
 _SUPPLIER_NOISE = re.compile(r"\s*-\s*\(Undetermined Version\)")
 _SYNONYMS = {
+    "human": ("figure", "minifigure"), "humanoid": ("figure", "minifigure"), "puppy": ("dog",),
     "roof": ("slope",), "roofing": ("slope",), "railing": ("fence", "bar"), "rail": ("fence", "bar"),
     "balustrade": ("fence",), "picket": ("fence", "paled"), "smooth": ("tile",), "tree": ("plant", "tree"),
     "leaf": ("leaves", "plant"), "bush": ("plant", "leaves"), "shrub": ("plant", "leaves"),
@@ -93,8 +94,14 @@ class PartFinder:
     def _build_index(self) -> None:
         index = []
         frequency: dict[str, int] = {}
-        for entry in self.entries():
-            text = f"{entry.part_id} {entry.label} {entry.description}"
+        # Keep suggestions outside the starter sheet and placement APIs.
+        suggestions = [
+            PartEntry(key, "Design only, missing geometry. Choose a buildable alternative.", name, len(colors))
+            for key, (name, colors) in getattr(self._palette, "design_only", {}).items()
+        ]
+        for entry in [*self.entries(), *suggestions]:
+            description = entry.description if entry.part_id not in getattr(self._palette, "design_only", {}) else ""
+            text = f"{entry.part_id} {entry.label} {description}"
             tokens = frozenset(_singular(token) for token in _tokens(text))
             for token in tokens:
                 frequency[token] = frequency.get(token, 0) + 1
@@ -112,7 +119,9 @@ class PartFinder:
         scored = []
         for entry, tokens, text in self._index:
             if color is not None and not self._palette.allows(entry.part_id, color):
-                continue
+                suggestion = getattr(self._palette, "design_only", {}).get(entry.part_id)
+                if not suggestion or color not in suggestion[1]:
+                    continue
             score = 0.0
             matched = 0
             for token in wanted:

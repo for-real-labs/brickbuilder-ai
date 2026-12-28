@@ -312,6 +312,9 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             "0 !LDRAW_ORG Unofficial_Model",
             "0 // Coordinates in LDraw units. The step guide uses X Z and height Y.",
         ]
+        from src.utils.supplier_colors import definitions
+
+        lines.extend(definitions(p.color for p in parts))
         placements = []
         record = remap(order.operations, {i: k + 1 for i, k in index.items()})
         write_json(

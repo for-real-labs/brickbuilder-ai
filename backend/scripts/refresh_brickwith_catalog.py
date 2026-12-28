@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.utils.supplier_colors import color_reference
 from src.utils.parts_catalog import PartsCatalog, nonnegative_decimal, normalize_part_id
 
 BASE = "https://server.brickwith.com/medusa_api/store_v2/part_main/"
@@ -109,8 +110,17 @@ def studio_pairs(content: str) -> set[tuple[str, int]]:
 STUDIO_IDS = {"GDS-615": "6141", "GDS-618": "60481"}
 
 
-# Separate steering molds and the supplier-specific skull shipped with our parts library.
-LOCAL_PART_IDS = {"GDS-1314": "3829a", "GDS-1315": "3828", "GDS-90596": "gds-90596"}
+# The earlier GDS palette lists 2780 for the short-ridge pin. Brickwith
+# splits the notched axle and 3L bar into non-overlapping finish groups.
+# The Studio catalog and mapped groups GDS-580 and GDS-884 agree on the molds.
+LOCAL_PART_IDS = {
+    "GDS-889": "2780",
+    "GDS-1314": "3829a",
+    "GDS-1315": "3828",
+    "GDS-90569": "32062",
+    "GDS-90571": "87994",
+    "GDS-90596": "gds-90596",
+}
 
 
 def flight_chunks(html: str):
@@ -121,7 +131,7 @@ def flight_chunks(html: str):
 
 
 def catalog_csv(products: list[dict], colors: list[dict], palette: set[tuple[str, int]]) -> tuple[str, dict]:
-    color_map = {row["color_id"]: row["ldraw_color_id"] for row in colors}
+    color_map = {row["color_id"]: color_reference(row) for row in colors}
     if len(color_map) != len(colors):
         raise ValueError("Duplicate Brickwith color references")
     output = io.StringIO()

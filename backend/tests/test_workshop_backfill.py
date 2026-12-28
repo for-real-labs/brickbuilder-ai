@@ -81,7 +81,7 @@ def test_catalog_enabled_by_default_and_legacy_analysis_is_identical():
     with pytest.raises(ValueError, match="No certified"):
         physical.analyze(model, backfill=False)
     with pytest.raises(ValueError, match="No tested"):
-        physical.analyze([replace(model[0], part="19482")], backfill=True)
+        physical.analyze([replace(model[0], part="11269")], backfill=True)
     for p, reason in [
         (model[0], "missing_backfill_support"),
         (replace(model[0], color=9999), "unverified_color"),
@@ -199,7 +199,7 @@ def test_joint_pose_and_withdrawal_are_bound_to_the_measured_mesh(monkeypatch):
 def test_designer_search_includes_unmounted_details_from_image_and_text():
     from pip_premium_chatgpt.engine import stock_choices as stock
 
-    assert set(stock.index()[0]) == set(db("available"))
+    assert set(stock.index()[0]) == set(db("available")) | stock.unmapped().keys()
     assert stock.search("human tousled hair")[0] == "10048"
     assert stock.search("19482")[0] == "19482"
     assert stock.search("gds-90596")[0] == "gds-90596"

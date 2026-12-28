@@ -192,7 +192,7 @@ NAMED.update(
 # Ball and socket centres relative to the LDraw origins.
 BALLS = {"14417": (0, 4, -20), "22890": (30, 4, 0)}
 SOCKET_CENTER = (30, 4, 0)
-EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p0b", "98138pz0"}
+EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p07", "98138p0b", "98138pz0"}
 PLANTS = {"32607": 1, "6148": 1, "3565": 1, "30176": 3, "35473": 2, "6255": 2}
 BRACKETS = {"99207", "44728", "99781", "73825", "36841"}
 SIDE = {"4070", "87087", "11211", "32952", "47905"} | BRACKETS
@@ -303,72 +303,7 @@ LAYOUT = (
 # Layout envelopes are expanded into the actual stocked elements before analysis.
 APPROVED = ((LAYOUT - MODULES.keys()) | COMPONENTS) & db("available").keys()
 DIRS = {"F": (0, 0, 1), "R": (1, 0, 0), "B": (0, 0, -1), "L": (-1, 0, 0)}
-COLOR_CODES = set(
-    map(
-        int,
-        [
-            "0",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "9",
-            "10",
-            "11",
-            "12",
-            "13",
-            "14",
-            "15",
-            "19",
-            "22",
-            "25",
-            "26",
-            "27",
-            "28",
-            "30",
-            "33",
-            "34",
-            "36",
-            "40",
-            "43",
-            "46",
-            "47",
-            "68",
-            "70",
-            "71",
-            "72",
-            "73",
-            "74",
-            "78",
-            "80",
-            "85",
-            "92",
-            "134",
-            "151",
-            "179",
-            "191",
-            "212",
-            "226",
-            "272",
-            "288",
-            "297",
-            "308",
-            "320",
-            "321",
-            "322",
-            "323",
-            "330",
-            "335",
-            "378",
-            "379",
-            "462",
-            "484",
-            "503",
-        ],
-    )
-)
+COLOR_CODES = {int(c) for variants in db("available").values() for c in variants}
 # LDraw underside steps in plates, starting at local -Z. The socket above
 # a recess can accept the stud on a second, higher mounting plane.
 RECESSES = {
@@ -409,9 +344,7 @@ CLEAR_ROWS = {
 
 @lru_cache(maxsize=256)
 def colors(part):
-    # The only stocked finish for this windscreen is Medium Nougat.
-    allowed = COLOR_CODES | {84} if part == "22483" else COLOR_CODES
-    return {int(c) for c in db("available").get(part, {})} & allowed & palette().keys()
+    return {int(c) for c in db("available").get(part, {})} & palette().keys()
 
 
 def layout_colors(part):

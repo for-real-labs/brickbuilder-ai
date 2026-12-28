@@ -294,14 +294,16 @@ def clear(number, entry):
     d = np.array(entry["pull"], float)
     kind = entry["kind"]
     if kind == "top_stud":
-        # The tip must be the only material above the plate's bottom at Y=8.
+        # All material entering the underside must fit a real socket.
+        # Additional studs outside the plate may overhang its far end.
+        host = parts.profile(entry["host"])
         pts = a.reshape(-1, 3)
-        tips = pts[pts[:, 1] < 7.995]
-        if (
-            not len(tips)
-            or tips[:, 1].min() < 3.995
-            or np.linalg.norm(tips[:, ::2] - [30, 0], axis=1).max() > 6.01
-        ):
+        within = np.all((pts[:, ::2] >= host.low[::2]) & (pts[:, ::2] <= host.high[::2]), axis=1)
+        tips = pts[(pts[:, 1] < 7.995) & within]
+        if not len(tips) or tips[:, 1].min() < 3.995:
+            return False
+        offsets = tips[:, None, ::2] - host.sockets[:, ::2]
+        if np.linalg.norm(offsets, axis=2).min(axis=1).max() > 6.01:
             return False
     if kind in ("stud_socket", "bar_socket", "clip", "bar_stem"):
         # A lone decorative arc cannot establish clutch. Require distributed

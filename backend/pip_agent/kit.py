@@ -590,6 +590,9 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
     safe_title = " ".join(re.sub(r"[^\w .,'()&+-]", " ", title).split())[:80] or "BrickBuilder model"
     lines = [f"0 {safe_title}", "0 Name: model.ldr", "0 Author: BrickBuilder Pip agent",
              "0 !LDRAW_ORG Unofficial_Model", ""]
+    from src.utils.supplier_colors import definitions
+
+    lines.extend(definitions(p.color for p in build.placements))
     if build.credits:
         lines[2:3] = ["0 Author: " + credit for credit in sorted(build.credits)] + [
             "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt" if build.cc_by_4 else

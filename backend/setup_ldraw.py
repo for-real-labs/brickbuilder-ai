@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
+
+from src.utils.supplier_colors import FINISHES, definitions
 
 ARCHIVE_URL = "https://library.ldraw.org/library/updates/complete.zip"
 
@@ -17,9 +20,29 @@ def library_installed(directory: Path) -> bool:
 
 
 def install_supplier_parts(directory: Path) -> None:
-    for part in Path(__file__).with_name("supplier_parts").glob("*.dat"):
-        target = directory / "parts" / part.name
-        if target.is_file() and target.read_bytes() == part.read_bytes():
+    config = directory / "LDConfig.ldr"
+    content = config.read_text(encoding="utf-8-sig")
+    installed = {int(match.group(1)): line for line in content.splitlines()
+                 if (match := re.search(r"^0 !COLOUR .*? CODE\s+(\d+)\b", line))}
+    additions = []
+    for code, *_ in FINISHES.values():
+        line, = definitions([code])
+        if code not in installed:
+            additions.append(line)
+        elif installed[code] != line:
+            raise ValueError(f"Supplier color conflicts with library code {code}")
+    if additions:
+        with TemporaryDirectory(dir=directory) as scratch:
+            updated = Path(scratch) / config.name
+            updated.write_text(content.rstrip() + "\n" + "\n".join(additions) + "\n", encoding="utf-8")
+            updated.replace(config)
+
+    extras = Path(__file__).with_name("supplier_parts")
+    for part in extras.rglob("*.dat"):
+        target = directory / "parts" / part.relative_to(extras)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Never overwrite an official part when a future release adds it.
+        if target.is_file() and (part.stem != "gds-90596" or target.read_bytes() == part.read_bytes()):
             continue
         with TemporaryDirectory(dir=target.parent) as scratch:
             staged = Path(scratch) / part.name

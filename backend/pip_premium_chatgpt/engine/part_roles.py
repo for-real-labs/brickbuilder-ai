@@ -1,6 +1,13 @@
 """Broad design vocabulary for recall. These describe possible uses, never certified joints."""
 
 VOCABULARY = (
+    ("squirrel monkey bunny duckling teddy", "wildlife forest pet critter nature companion woodland park fauna garden miniature animal toy"),
+    ("hair lower", "person figure character clothes costume silhouette human humanoid styling body outfit fashion doll garment dress skirt"),
+    ("pie cake", "food bakery dessert snack meal kitchen pastry restaurant sweet treat celebration cake cooking"),
+    ("electric", "power light lighting glow lamp energy electronics illuminated circuit glow decoration effect signal"),
+    ("utensil", "accessory equipment handheld office workstation tool prop interior object desk device detail"),
+    ("baseplate", "foundation base floor landscape terrain platform ground scene backing support pavement footprint"),
+
     (
         "plate",
         "base floor deck foundation platform support layering reinforcement sandwich patch bridge cap backing",
@@ -183,7 +190,7 @@ VOCABULARY = (
     ),
     (
         "figure",
-        "minifigure character person human humanoid costume miniature roleplay scene outfit accessory detail figurine",
+        "minifigure character person human humanoid costume miniature roleplay scene outfit accessory detail figurine portrait anatomy",
     ),
     (
         "hero arm leg shoulder torso appendage",
@@ -252,6 +259,8 @@ def family(name):
     words = name.lower().replace(",", " ").split()
     if not words:
         return ""
+    if "cake" in words:
+        return "cake"
     if words[0] == "1":
         return "wheel" if "wheel" in words else "barb"
     if (
