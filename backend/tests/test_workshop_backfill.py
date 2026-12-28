@@ -251,7 +251,7 @@ def test_part_gap_survives_rejected_draft_and_has_real_fallback(tmp_path):
 
     src = """plate(0,0,0,4,4,0)
     section("head")
-    preferPart("10048",1,1,1,0,"B","tousled hair on head","3024",0)
+    preferPart("10048",1,1,1,0,"B","tousled hair on head","3024",0,1,"3626b")
     preferPart("64648",2,2,1,4,"R","fish held by hand","",4,1,"stud")
     preferPart("6179",1,1,1,0,"B","cover")"""
     draft, info = review.stage(tmp_path, "v1", src, size=160)
@@ -286,3 +286,39 @@ def test_structural_request_is_distinct_from_tested_failure(tmp_path):
         gap["requested_host"] == "axle" and "used" not in gap and "failures" not in gap
     )
     assert gap["proposed_alternative"] == "plate frame"
+
+
+def test_part_search_uses_design_roles_and_scoped_example_tags():
+    from pip_premium_chatgpt.engine import part_tags
+    from pip_premium_chatgpt.engine import stock_choices as stock
+
+    for query, number in [
+        ("palm fingers", "983"),
+        ("trout", "64648"),
+        ("chest robot", "30375"),
+        ("angled incline", "15068"),
+        ("pole tackle", "93222"),
+        ("eye pupil", "98138"),
+    ]:
+        assert stock.search(query)[0] == number
+    assert "27261" in stock.search("feet")
+    assert "side stud brick" in part_tags.keywords("22885", "")
+    assert "side stud brick" not in part_tags.keywords("983", "Hand")
+    assert set(part_tags.USES) <= db("available").keys()
+    assert all(part_tags.keywords(n, row[0]) for n, row in stock.index()[0].items())
+    for n, (_, tags, label, _) in stock.index()[0].items():
+        assert len(tags - label) >= 10, n
+    assert all(stock.search(n)[0] == n for n in db("available"))
+
+
+@LIBRARY
+def test_new_accessory_supports_and_occupied_stud():
+    assert parts.colors("22483") == {84}
+    assert mechanical.registry()["10164"]["host"] == "3626b"
+    assert mechanical.registry()["11618"]["kind"] == "small_pin"
+    model = fits.fixture("11089")
+    assert model[0].part == "3062b"
+    extra = ldraw.Instance("3024", 0, np.array([0, -8, 0]), ldraw.IDENTITY)
+    report = physical.analyze([*model, extra])[0]
+    assert ["occupied_connector", 0, 1, len(model)] in report["errors"]
+    assert not report["exportable"]

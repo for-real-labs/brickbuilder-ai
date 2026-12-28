@@ -13,6 +13,8 @@ from src.utils.supplier_catalog import catalog_path
 from . import backfill, ldraw, mechanical, parts, physical
 from .build import direction, integer
 from .catalog import db, tokens
+from .part_roles import ROLES, family
+from .part_tags import keywords
 
 ALIASES = {
     "human": "figure",
@@ -27,10 +29,9 @@ ALIASES = {
     "fishing": "fish",
     "fisherman": "fish",
     "glazing": "glas",
-    "feet": "leg",
-    "foot": "leg",
-    "shoe": "leg",
-    "boot": "leg",
+    "feet": "foot",
+    "shoe": "foot",
+    "boot": "foot",
 }
 
 
@@ -43,8 +44,13 @@ def index():
     stock = db("available")
     with catalog_path().open(encoding="utf-8-sig") as stream:
         names = {r["part_id"]: r["name"] for r in csv.DictReader(stream)}
-    rows = {n: (names[n], terms(names[n])) for n in stock}
-    counts = Counter(t for _, words in rows.values() for t in words)
+    rows = {}
+    for n in stock:
+        label = terms(names[n])
+        hints = terms(keywords(n, names[n]))
+        broad = terms(ROLES.get(family(names[n]), ""))
+        rows[n] = (names[n], label | hints | broad, label, hints)
+    counts = Counter(t for _, words, _, _ in rows.values() for t in words)
     return rows, {t: math.log1p(len(rows) / count) for t, count in counts.items()}
 
 
@@ -53,12 +59,18 @@ def search(query, limit=3):
     words = terms(query)
     exact = set(re.findall(r"[a-z0-9-]+", query.lower()))
     ranks = []
-    for n, (_, tags) in rows.items():
+    for n, (_, tags, label, hints) in rows.items():
         common = tags & words
         if n in exact:
             score = 1000
         elif common:
-            score = math.fsum(weights[t] for t in common) / (3 + len(tags)) ** 0.5
+            score = (
+                math.fsum(
+                    weights[t] * (1 if t in label else 0.78 if t in hints else 0.28)
+                    for t in common
+                )
+                / (3 + len(label)) ** 0.5
+            )
         else:
             continue
         ranks.append((-score, n))
