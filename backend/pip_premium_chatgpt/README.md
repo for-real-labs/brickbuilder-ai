@@ -10,7 +10,7 @@ Pip Premium reads the same [Brickwith inventory](../src/data/brickwith_parts.csv
 
 [Assembly templates](engine/brickwith.py) preserve the footprints expected by existing Lua commands. For instance, three panes and a header form the front windshield. The physical checks, renders, instructions and parts lists use the expanded pieces. The site checks the final model against the supplier catalog again before saving it.
 
-[Imported studies](../scripts/build_pip_portfolio.py) can be partial adaptations when the source includes unavailable molds, prints or custom geometry. Their recorded count and previews describe the adapted placements. Reviewed builds require an exact placement fingerprint and assembly replay. The importer rejects unstocked parts and colors in new studies.
+[Imported studies](../scripts/build_pip_portfolio.py) can be partial adaptations when the source includes unavailable molds, prints or custom geometry. Their recorded count and previews describe the adapted placements. Replay-verified studies require an exact placement fingerprint and assembly replay. Visual studies such as [Together by the Water’s Edge](reference/portfolio/visual-waters-edge.ldr) preserve the full source reconstruction separately. Pip receives images and advisory descriptions with an explicit assembly disclaimer. Only stocked part and color combinations contribute to searchable inventory.
 
 ## Runtime
 

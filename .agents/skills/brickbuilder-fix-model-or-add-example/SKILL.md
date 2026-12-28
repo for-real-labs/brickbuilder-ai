@@ -8,6 +8,10 @@ description: >-
 
 Help the user fix one model or add a build directly to Pip Premium. Keep the original, each revision and its evidence separate. Work in the BrickBuilder app repository containing `backend/pip_premium_chatgpt`. Outside that checkout, resolve this skill's symlink to find the repository. Check its branch and local changes before editing.
 
+## Physical assembly validation is optional for examples
+
+An approved example can be saved without a physical build, assembly replay, collision clearance or full part profiles. Use [visual registration](references/registration.md#visual-examples) for that path. Keep the exact source geometry, inspect the renders, record substitutions and uncertainty, and label all lessons as visual observations. Unsupported parts and failed assembly checks do not block this path. Never claim a verified connection or a buildable model without evidence. Preserve the normal checks for generated builds and replay-verified examples.
+
 ## Choose the starting point
 
 - **Add an example directly.** Read [the source and instruction guide](references/add-example.md) even in a new chat. No earlier edit or generation ID is needed. A supplied build can be reviewed as it stands. If an already approved revision is in context, reuse its checks and approval for that exact revision.
@@ -38,7 +42,7 @@ Track the current revision, what the user liked, open issues and any proposed ad
    For each affected example, section and technique decide whether to keep it, correct a bad instruction, improve how it is found, add a linked variant or introduce a genuinely different method. Check whether a sound example was misapplied by the builder. If the original works in other situations, preserve it. For a close alternative, test both in private copies on the same host, hold other sections and camera angles constant, compare fit and assembly checks, and explain when each wins. Keep the alternatives private until the user approves the exact revision and asks to save. No automatic extra paid builds.
 
    Compare the subject and build from multiple angles. Prioritize the user's concerns, silhouette, proportions, transitions across panels, appropriate larger or specialized parts, colors, interior and small identifying details. Preserve successful sections and working mounts. Change the construction itself in a copy. Keep the previous revision for comparison.
-5. From the repo root, run the offline checker with the backend Python environment, a configured LDraw library and a fresh private output directory. It accepts workshop Lua, LDR and MPD. Match a reconstructed program to the approved LDraw export before registering it.
+5. For a visual example, follow the visual registration instructions above and proceed to the views. For assembly verification, from the repo root, run the offline checker with the backend Python environment, a configured LDraw library and a fresh private output directory. It accepts workshop Lua, LDR and MPD. Match a reconstructed program to the approved LDraw export before registering it.
 
    ```sh
    backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/review_build.py "$source" --out "$revision"
@@ -52,7 +56,7 @@ Track the current revision, what the user liked, open issues and any proposed ad
 Prepare this privately for the proposal or approved save. Do not make the user label the model.
 
 - When instructions exist, use their steps, subassemblies and insets as evidence. Follow [the step reconciliation procedure](references/add-example.md#verify-step-evidence) and map page references to the approved export. Record which step installs each attachment and which later pieces reinforce or conceal it. Check these groups before using automatic clusters.
-- Open `extraction.json`, the section renders, assembly and part list. Use source sections or MPD submodels first. For a flat export, the checker proposes connected groups. Inspect them in the whole model, split or merge them at meaningful joints, and name them after visible functions. Group paired elements when their symmetry matters. Keep their exact placement numbers and supporting contacts.
+- For a visual study, use the expanded LDraw order and available views to select regions. Record only observed details. For a checked assembly, open `extraction.json`, the section renders, assembly and part list. Use source sections or MPD submodels first. For a flat export, the checker proposes connected groups. Inspect them in the whole model, split or merge them at meaningful joints, and name them after visible functions. Group paired elements when their symmetry matters. Keep their exact placement numbers and supporting contacts.
 - Identify the relevant part IDs, colors, orientations, offsets, anchors and clearances. Match `possible_techniques` against executed helpers, measured geometry and the earlier critique. A common part alone is weak evidence. Verify where a method is used before associating it with a section. Treat a technique inferred from LDraw as an observation.
 - For each distinct successful fix, explain what to look for, which pieces to use, how they attach, why that worked and where it would fail. Separate reusable connections from subject-specific styling. Keep useful unchanged sections too. Deduplicate against the existing library and include these specifics in any approval question.
 
@@ -71,7 +75,7 @@ Test the actual search path before publishing. Use a different subject, an alter
 
 Only after **both** signals above, use [the registration guide](references/registration.md). Verify the approved version, preserve provenance, and save reusable knowledge where the running engine retrieves it. If validation requires a visible change, show that revision and obtain new approval and saving instructions.
 
-Finish with a concise summary of **what was actually added or updated**. Name the original examples, sections and techniques reviewed, any corrections and linked alternatives, explain the lesson and when it applies, link the changed files, and report replay and retrieval results. Distinguish existing items reused, exclusions, failures and anything still pending. State whether the changes are local, in a PR or live. If the user declines saving, say nothing was added.
+Finish with a concise summary of **what was actually added or updated**. Name the original examples, sections and techniques reviewed, any corrections and linked alternatives, explain the lesson and when it applies, link the changed files, and report retrieval results and whether replay was checked. Distinguish existing items reused, exclusions, failures and anything still pending. State whether the changes are local, in a PR or live. If the user declines saving, say nothing was added.
 
 ## Maintain this skill
 

@@ -467,16 +467,23 @@ class Book:
             **attributes,
         )
         stock = db("available")
-        if any(str(p.color) not in stock.get(p.part, {}) for p in parts):
+        visual = row.get("visual_only")
+        stocked = [p for p in parts if str(p.color) in stock.get(p.part, {})]
+        if not visual and len(stocked) != len(parts):
             raise ValueError(f"Unstocked part or finish in {key}")
         if set(row.get("parts_list", [])) - stock.keys():
             raise ValueError(f"Unknown part in {key}")
         if parts:
-            info, geometry = excerpt(parts)
-            picture = render.render(geometry, "angle", 360 if kind == "model" else 256, threads=1)
+            picture = render.render(parts, "angle", 360 if kind == "model" else 256, threads=1)
             buffer = BytesIO()
             picture.save(buffer, "WEBP", quality=84)
             self.files[key + ".webp"] = buffer.getvalue()
+            if visual:
+                # Only images and stocked search IDs reach the designer. The LDR stays separate.
+                row.update(parts=list(inventory(stocked)), source_count=len(parts))
+                self.records[key] = row
+                return
+            info, _ = excerpt(parts)
             self.files[key + ".json"] = json.dumps(info, separators=(",", ":")).encode()
             row.update(
                 count=len(parts),

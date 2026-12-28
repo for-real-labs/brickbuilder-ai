@@ -86,7 +86,11 @@ def compare(subject, queries=(), *, domain=None, digest=None):
                 if row.kind == "body":
                     # Model aliases live in shape so the credited title stays intact.
                     anchors.update(hybrid.terms(item["shape"]))
-                info = {"source": item["source"], "pieces": item.get("count")}
+                info = {
+                    "source": item["source"],
+                    "pieces": item.get("count", item.get("source_count")),
+                    "visual_only": item.get("visual_only", False),
+                }
             elif domain and domain != "car":
                 continue  # The other replayable programs are car bodies and regions.
             if not hit.get("parts") and not anchors.intersection(hit["matches"]):

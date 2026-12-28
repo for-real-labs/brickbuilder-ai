@@ -170,6 +170,8 @@ def select(domain, targets, search, issues=None):
             family = subject & terms(row["shape"]) if row.get("parent") else set()
             score = hit["score"] + 0.12 * len(anchors) + 0.25 * len(heading & labels)
             score += min(0.4, 0.25 * len(family)) + min(0.9, 0.7 * len(repair & labels))
+            if set(hit.get("parts", ())).intersection(row.get("key_parts", ())):
+                score += 0.25
             if parent and parent == row.get("parent"):
                 score += 0.1
             evidence = dict(
@@ -225,8 +227,13 @@ def example(root, key, label):
     path = root / "studies" / (key + ".webp")
     path.parent.mkdir(exist_ok=True)
     with ZipFile(REF / "portfolio" / row["book"]) as book:
-        data = json.loads(book.read(key + ".json"))
         path.write_bytes(book.read(key + ".webp"))
+        if row.get("visual_only"):
+            return [
+                provider.say(f"{label} · {key} · {row['feature']} by {row['author']}. {row['how']}"),
+                provider.image_block(path, 360),
+            ]
+        data = json.loads(book.read(key + ".json"))
     lines = [f"{i} {data['placements'][i]}" for i in data["sample"]]
     text = (
         f"{label} · {key} · {row['feature']} by {row['author']}. {row['how']} "

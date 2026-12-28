@@ -25,6 +25,8 @@ Give the user a short comparison before work proceeds. Name the closest one or t
 
 ## Reconstruct and learn from instructions
 
+**Visual examples need no physical assembly validation.** For a visual save, compare the visible parts, grouping and pose against the source. Note any differences and approximate step ranges. Use [visual registration](registration.md#visual-examples) even when support, collisions, insertion order or exact step reconciliation remain unknown. The assembly and trace procedure below applies when documenting an exact build.
+
 - Preserve the original privately. Inspect every booklet in build order. Render PDF pages at a readable scale and zoom into step insets, part trays, rotation arrows and connection points. For webpage instructions follow the numbered steps and nested subassemblies. Record missing or unreadable pages and resolve gaps using the actual source before claiming an exact recreation. Do not guess critical connections.
 - Keep a private ledger by booklet, page, printed step, substep and instance. Record the newly introduced design IDs, colors and quantities from the callout and the before/after view. Resolve element numbers to LDraw IDs and colors using verified inventory and part geometry. Keep printed elements, variants and substitutions explicit. A view rotation adds no parts. Track repeated units, mirrors and left/right assemblies separately. Count a prebuilt module's parts at construction, never a second time when it docks. Distinguish spares and alternate builds from used inventory.
 - Recreate the actual model incrementally in LDraw with submodels or checked workshop commands. Keep consistent local axes, attach each unit to its host at the shown position and transform, and inspect the rendered result from the page's angle. Save checkpoints at each module and verify inventory totals, orientation, symmetry, support, collision and insertion order. Compare the complete model against the cover and end views. A replayed solution can differ from the booklet's order. Report that distinction.
@@ -33,7 +35,7 @@ Give the user a short comparison before work proceeds. Name the closest one or t
 
 ## Verify step evidence
 
-Use `scripts/trace_steps.py` for instruction-led examples. Prepare the private JSON below yourself. Use one entry per installation step or repeated instance with a unique reference. Numbers in `placements` refer to the **one-based expanded source order** of your reconstructed LDR or MPD. `parts` is the independently counted callout inventory for this instance, keyed by LDraw part and color. Track rotation-only steps in your private notes. This example shows two steps for a two-brick wall.
+Use `scripts/trace_steps.py` when claiming exact instruction alignment. Prepare the private JSON below yourself. Use one entry per installation step or repeated instance with a unique reference. Numbers in `placements` refer to the **one-based expanded source order** of your reconstructed LDR or MPD. `parts` is the independently counted callout inventory for this instance, keyed by LDraw part and color. Track rotation-only steps in your private notes. This example shows two steps for a two-brick wall.
 
 ```json
 [

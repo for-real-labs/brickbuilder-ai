@@ -59,23 +59,30 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         raise ValueError("Geometry differs from the reviewed build")
     if fingerprint(parts, ordered=True) != brief.get("ordered_sha256"):
         raise ValueError("Section numbers refer to another ordering of these parts")
-    report, _, order, _ = physical.analyze(parts)
-    if not (
-        report["valid"]
-        and report["exportable"]
-        and not report["weak_links"]
-        and len(order) == len(parts)
-        and report["assembly"]["replay_verified"]
-    ):
-        raise ValueError("This build does not pass workshop assembly checks")
-    name = "reviewed-" + key
+    mode = brief.get("mode", "reviewed")
+    if mode not in ("visual", "reviewed") or not parts:
+        raise ValueError("Use visual or reviewed mode and a nonempty model")
+    visual = mode == "visual"
+    if not visual:
+        report, _, order, _ = physical.analyze(parts)
+        if not (
+            report["valid"]
+            and report["exportable"]
+            and not report["weak_links"]
+            and len(order) == len(parts)
+            and report["assembly"]["replay_verified"]
+        ):
+            raise ValueError("This build does not pass workshop assembly checks")
+    name = mode + "-" + key
+    advisory = "Visual reference only. Connections and assembly unverified. " if visual else ""
+    flags = {"visual_only": True, "replay_verified": False} if visual else {}
     book = Book(name)
     credit = {
         "author": brief["author"],
         "license": brief["license"],
-        "source": "Workshop assembly",
+        "source": "Visual study" if visual else "Workshop assembly",
         "placement_sha256": identity,
-        "replay_verified": True,
+        "replay_verified": not visual,
     }
     book.add(
         name,
@@ -85,9 +92,12 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         expanded(
             brief["domain"], brief, brief["shape"], {p.part for p in parts}, title=brief["title"]
         ),
-        brief["lesson"],
-        "Reuse the mounting principles at the subject's proportions.",
+        advisory + brief["lesson"],
+        "Study the silhouette."
+        if visual
+        else "Reuse the mounting principles at the subject's proportions.",
         parts=parts,
+        visual_only=visual,
         **credit,
     )
     for section in brief["sections"]:
@@ -108,9 +118,11 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             brief["domain"],
             expanded(brief["domain"], section, section["feature"], {p.part for p in selected}),
             brief["title"],
-            section["lesson"],
-            "Study the connection to the host.",
+            advisory + section["lesson"],
+            "Study proportions." if visual else "Study the connection to the host.",
             parts=selected,
+            **flags,
+            key_parts=list(section.get("part_keywords", {})),
             section=section["id"],
             parent=name,
             source=name,
@@ -120,7 +132,7 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         )
         # Reusable, measured assembly lessons are independently searchable
         # even when they need no new Lua command. Never report them as executed.
-        inventory = book.records[source]["parts"]
+        inventory = list(dict.fromkeys(p.part for p in selected))
         for technique in section.get("techniques", []):
             if not all(
                 isinstance(technique.get(field), str) and technique[field].strip()
@@ -137,9 +149,10 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 brief["domain"],
                 expanded(brief["domain"], technique, technique["feature"], used),
                 technique["shape"],
-                technique["how"],
+                advisory + technique["how"],
                 technique["benefit"],
-                parts_list=used,
+                parts_list=[part for part in used if part in book.records[source]["parts"]],
+                **flags,
                 studies=[source],
                 **variant(technique, "technique", brief["domain"], method),
                 source=source,
@@ -150,6 +163,13 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         raise FileExistsError(
             "Use a new revision ID or explicitly compare the replacement in a separate directory"
         )
+    if visual:
+        directory.mkdir(parents=True, exist_ok=True)
+        with (directory / f"{name}.ldr").open("x") as model:
+            for label in (brief["title"], "Author: " + brief["author"], brief["license"]):
+                model.write("0 " + " ".join(label.split()) + "\n")
+            model.write("0 Visual reconstruction. Assembly unverified.\n")
+            model.writelines(p.line() + "\n" for p in parts)
     book.save(directory)
     (directory / f"{name}.json").write_text(manifest(brief))
 
