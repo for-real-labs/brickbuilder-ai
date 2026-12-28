@@ -19,19 +19,29 @@ def registry():
 @cache
 def mesh_digest(number):
     mesh = ldraw.geometry(number)
-    return backfill.signature(mesh, backfill.measurements().get(number, {"socket_candidates": []}))
+    return backfill.signature(
+        mesh, backfill.measurements().get(number, {"socket_candidates": []})
+    )
 
 
 def signature(number, entry):
     """Pin the exact pose, withdrawal direction and both meshes to the replayed case."""
     pose = {key: entry[key] for key in ("kind", "host", "offset", "rotation", "pull")}
-    payload = mesh_digest(number) + mesh_digest(entry["host"]) + json.dumps(pose, sort_keys=True)
+    payload = (
+        mesh_digest(number)
+        + mesh_digest(entry["host"])
+        + json.dumps(pose, sort_keys=True)
+    )
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def has_profile(number):
+    return number == "2736" or number in registry()
 
 
 @cache
 def profile(number):
-    entry = registry()[number]
+    entry = AXLE_BALL if number == "2736" else registry()[number]
     mesh = ldraw.geometry(number)
     if signature(number, entry) != entry["signature"]:
         raise ValueError("Mechanical geometry changed for " + number)
@@ -46,12 +56,24 @@ def extend_rod(host, color):
     if host.part != "37762":
         raise ValueError("Expected a 37762 segment")
     return ldraw.Instance(
-        host.part, color, host.xyz + 32 * host.matrix[:, 1], host.matrix.copy(), host.section
+        host.part,
+        color,
+        host.xyz + 32 * host.matrix[:, 1],
+        host.matrix.copy(),
+        host.section,
     )
 
 
+def mount_entry(host, number):
+    if (host, number) == ("41682", "14704"):
+        return BRACKET_SOCKET
+    if (host, number) == ("14704", "2736"):
+        return AXLE_BALL
+    return registry()[number]
+
+
 def place(host, number, color):
-    entry = registry()[number]
+    entry = mount_entry(host.part, number)
     if host.part != entry["host"]:
         raise ValueError("Incorrect mechanical host")
     return ldraw.Instance(
@@ -70,29 +92,37 @@ def connections(model, moving, issue):
     buckets = defaultdict(list)
     for i, p in enumerate(model):
         buckets[p.part, tuple(np.rint(p.xyz).astype(int))].append(i)
+    alternate = bracket_mounts(model, moving, buckets)
     occupied = set()
     links = {}
     for i in sorted(moving):
         p = model[i]
-        entry = registry()[p.part]
+        entry = alternate.get(i) or registry()[p.part]
+        if i in alternate and signature(p.part, entry) != entry["signature"]:
+            raise ValueError("Mechanical geometry changed for " + p.part)
         frame = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
         origin = p.xyz - frame @ entry["offset"]
-        candidates = buckets.get((entry["host"], tuple(np.rint(origin).astype(int))), ())
+        candidates = buckets.get(
+            (entry["host"], tuple(np.rint(origin).astype(int))), ()
+        )
         matches = [
             j
             for j in candidates
             if np.max(abs(model[j].xyz - origin)) < 1e-6
             and np.max(abs(model[j].matrix - frame)) < 1e-7
         ]
+        if p.part == "2736":
+            matches = [j for j in matches if alternate.get(j) is BRACKET_SOCKET]
         if p.part == "37762":
             # Either a registered bar or another segment, never both. Each
             # segment must itself have a host. Equal frames imply a strictly
             # increasing axial position, so a chain cannot support itself.
             start = p.xyz - 32 * p.matrix[:, 1]
             for j in buckets.get((p.part, tuple(np.rint(start).astype(int))), ()):
-                if np.max(abs(model[j].xyz - start)) < 1e-6 and np.max(
-                    abs(model[j].matrix - p.matrix)
-                ) < 1e-7:
+                if (
+                    np.max(abs(model[j].xyz - start)) < 1e-6
+                    and np.max(abs(model[j].matrix - p.matrix)) < 1e-7
+                ):
                     matches.append(j)
         if len(matches) != 1:
             issue("unseated_" + entry["kind"], i)
@@ -104,3 +134,43 @@ def connections(model, moving, issue):
         occupied.add(j)
         links[j, i] = tuple(frame @ entry["pull"])
     return links
+
+
+# Water's Edge 72 and 77. The bracket's two side studs carry the socket.
+# Local socket center (0,4,-20) meets the axle ball center (-12,0,0).
+BRACKET_SOCKET = {
+    "signature": "a6e8c2d0c9a5f284a0be9f03172aed45389652bd9d911f573b2c0d539dd10b97",
+    "host": "41682",
+    "kind": "stud_socket",
+    "rotation": [-1, 0, 0, 0, 0, 1, 0, 1, 0],
+    "offset": [0, -10, -12],
+    "pull": [0, 0, -1],
+}
+AXLE_BALL = {
+    "signature": "c8b6754f641a8aebff6034cffaf84ae38daa0a8ac5cf5d942f45d4b3e38a993f",
+    "host": "14704",
+    "kind": "ball",
+    "rotation": [0, -1, 0, 0, 0, 1, -1, 0, 0],
+    "offset": [0, 4, -32],
+    "pull": [0, 0, -1],
+}
+
+
+def bracket_mounts(model, moving, buckets):
+    """Select the alternate socket only on its measured bracket, in either input order."""
+    mounts = {}
+    for i in moving:
+        p = model[i]
+        if p.part == "2736":
+            mounts[i] = AXLE_BALL
+        elif p.part == "14704":
+            frame = p.matrix @ np.reshape(BRACKET_SOCKET["rotation"], (3, 3)).T
+            origin = p.xyz - frame @ BRACKET_SOCKET["offset"]
+            for j in buckets.get(("41682", tuple(np.rint(origin).astype(int))), ()):
+                if (
+                    np.max(abs(model[j].xyz - origin)) < 1e-6
+                    and np.max(abs(model[j].matrix - frame)) < 1e-7
+                ):
+                    mounts[i] = BRACKET_SOCKET
+                    break
+    return mounts

@@ -407,10 +407,22 @@ CLEAR_ROWS = {
 
 
 
+# Additional verified finishes outside the default generation palette.
+# The current supplier inventory and LDraw palette must still agree.
+EXTRA_FINISHES = {
+    "22483": {84},
+    "37762": {84},
+    "93552": {84},
+    "5520": {84},
+    "3023b": {29},
+    "11609": {29},
+    "4032a": {18},
+}
+
+
 @lru_cache(maxsize=256)
 def colors(part):
-    # The only stocked finish for this windscreen is Medium Nougat.
-    allowed = COLOR_CODES | {84} if part == "22483" else COLOR_CODES
+    allowed = COLOR_CODES | EXTRA_FINISHES.get(part, set())
     return {int(c) for c in db("available").get(part, {})} & allowed & palette().keys()
 
 
@@ -515,7 +527,7 @@ def profile(part):
     if part not in APPROVED and part not in MODULES:
         from . import backfill, mechanical
 
-        if part in mechanical.registry():
+        if mechanical.has_profile(part):
             return mechanical.profile(part)
         if part in backfill.tested():
             return backfill.supported(part)

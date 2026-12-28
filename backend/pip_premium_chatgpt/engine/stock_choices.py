@@ -7,7 +7,6 @@ from collections import Counter
 from functools import cache
 
 import numpy as np
-
 from src.utils.supplier_catalog import catalog_path
 
 from . import backfill, ldraw, mechanical, parts, physical
@@ -54,15 +53,55 @@ def index():
     return rows, {t: math.log1p(len(rows) / count) for t, count in counts.items()}
 
 
+# Source designs can guide a redesign, but these suggestions never grant
+# placement permission or change an imported instance.
+REFERENCE_OPTIONS = {
+    "11211": (("87087",), "Pair two bricks with their side studs aligned."),
+    "99780": (("36840",), "Pair two inverted brackets at the original offset."),
+    "99781": (("36841",), "Pair two upright brackets at the original offset."),
+    "11477": (
+        ("29119", "29120", "15068"),
+        "Check wedge handedness or span two adjacent curves.",
+    ),
+    "6143": (
+        ("3941",),
+        "Check the round brick's internal reinforcement and axle clearance.",
+    ),
+    "60474": (("79491",), "Four corners form a ring only if the center is unused."),
+    "15064": (
+        ("40379", "55236"),
+        "Match the silhouette and redesign the bar attachment.",
+    ),
+    "22885": (
+        ("79389",),
+        "Rebuild the support behind paired brackets and check stud height.",
+    ),
+}
+
+
+def reference_options(query):
+    stock = index()[0]
+    for number in dict.fromkeys(re.findall(r"[a-z0-9-]+", query.lower())):
+        if number in stock or number not in REFERENCE_OPTIONS:
+            continue
+        options, note = REFERENCE_OPTIONS[number]
+        candidates = [n for n in options if n in stock]
+        if candidates:
+            yield number, candidates, note
+
+
 def search(query, limit=3):
     rows, weights = index()
     words = terms(query)
     exact = set(re.findall(r"[a-z0-9-]+", query.lower()))
+    alternatives = [n for _, options, _ in reference_options(query) for n in options]
     ranks = []
     for n, (_, tags, label, hints) in rows.items():
         common = tags & words
         if n in exact:
             score = 1000
+        elif n in alternatives:
+            score = 900 - alternatives.index(n)
         elif common:
             score = (
                 math.fsum(
@@ -78,6 +117,8 @@ def search(query, limit=3):
 
 
 def chain(number):
+    if number == "2736":
+        return [number, "14704", "41682"]
     path = [number]
     while path[-1] in mechanical.registry():
         host = mechanical.registry()[path[-1]]["host"]
@@ -101,7 +142,13 @@ def guidance(prompt, features):
     )
     if not ids:
         return ""
-    lines = []
+    lines = list(
+        dict.fromkeys(
+            f"{source} is reference only. Consider {', '.join(options)}. {note} Verify fit before editing."
+            for query in queries
+            for source, options, note in reference_options(query)
+        )
+    )
     for n in ids[:24]:
         colors = (
             sorted(parts.colors(n)) if (ldraw.LIB / "LDConfig.ldr").is_file() else []

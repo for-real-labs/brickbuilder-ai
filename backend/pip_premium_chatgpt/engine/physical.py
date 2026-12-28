@@ -268,7 +268,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             from . import mechanical
             from .backfill import supported
 
-            if p.part in mechanical.registry():
+            if mechanical.has_profile(p.part):
                 mechanical_parts.add(i)
                 g = mechanical.profile(p.part)
             else:
@@ -936,7 +936,12 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         errors=errors,
     )
     if mechanical_parts:
-        result["mechanical_connections"] = dict(Counter(mechanical.registry()[parts[i].part]["kind"] for _,i in pulls))
+        result["mechanical_connections"] = dict(
+            Counter(
+                mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
+                for host, i in pulls
+            )
+        )
     return result, groups, order, adj
 
 

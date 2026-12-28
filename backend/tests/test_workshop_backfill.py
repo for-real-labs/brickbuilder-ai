@@ -217,7 +217,7 @@ def test_every_catalog_extension_can_be_requested_and_only_verified_mounts_place
 
     for n in backfill.measurements():
         color = min(parts.colors(n), default=0)
-        if n in backfill.tested() or n in mechanical.registry():
+        if n in backfill.tested() or mechanical.has_profile(n):
             additions = stock.mount(n, ldraw.ZERO, color, "R", "test")
             assert additions[-1].part == n
             assert all(p.color in parts.colors(p.part) for p in additions)
