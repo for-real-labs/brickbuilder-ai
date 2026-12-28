@@ -16,6 +16,7 @@ from pip_premium_chatgpt.engine import (  # noqa: E402
     audit,
     build,
     export,
+    import_review,
     ldraw,
     physical,
     render,
@@ -43,7 +44,7 @@ def load_draft(source, methods):
         if source.stat().st_size > 640000:
             raise ValueError("Oversized Lua input")
         return repair.construct(source.read_text(encoding="utf-8"), repair=False, methods=methods)
-    parts = read_model(source)
+    parts = import_review.canonicalize(read_model(source))
     report, _, order, _ = physical.analyze(parts)
     return build.Draft(parts, report, order, [], report, parts)
 
@@ -135,7 +136,16 @@ def review(source, out, match=None, before=None):
     if out.exists():
         raise FileExistsError("Use a new output directory for each revision")
     methods = []
-    draft = load_draft(source, methods)
+    try:
+        draft = load_draft(source, methods)
+    except ValueError as exc:
+        if source.suffix.lower() not in {".ldr", ".mpd"}:
+            raise
+        details = import_review.diagnose(read_model(source))
+        details["assembly_error"] = str(exc)
+        out.mkdir(mode=0o700, parents=True)
+        (out / "diagnostics.json").write_text(json.dumps(details, indent=2) + "\n")
+        raise
     rows = placements(draft.parts)
     report = draft.report
     summary = {

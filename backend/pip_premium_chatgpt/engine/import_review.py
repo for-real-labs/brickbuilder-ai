@@ -1,0 +1,83 @@
+"""Read-only diagnostics for CAD studies that cannot yet enter assembly planning."""
+
+from dataclasses import replace
+from functools import cache
+
+import numpy as np
+
+from . import contact, ldraw, parts, physical
+
+
+@cache
+def catalog_id(number):
+    """Only accept official identity redirects backed by identical LDraw geometry."""
+    target = {"3023": "3023b", "6141": "4073"}.get(number)
+    if not target or parts.colors(number) or not parts.colors(target):
+        return number
+    a, b = ldraw.geometry(number), ldraw.geometry(target)
+    if all(np.array_equal(getattr(a, key), getattr(b, key)) for key in ("faces", "colors", "studs")):
+        return target
+    return number
+
+
+def canonicalize(model):
+    """Build a review copy without modifying source instances or changing poses."""
+    return [replace(p, part=catalog_id(p.part)) for p in model]
+
+
+def diagnose(model):
+    """Collect independent issues with 1-based references. Never authorize export."""
+    if not 1 <= len(model) <= 8000:
+        raise ValueError("Expected 1..8000 elements")
+    changes, issues, selected, indices = [], [], [], []
+    for i, p in enumerate(model, 1):
+        number = catalog_id(p.part)
+        if number != p.part:
+            changes.append([i, p.part, number])
+            p = replace(p, part=number)
+        colors = parts.colors(number)
+        if not colors:
+            issues.append([i, "unmapped_part", number])
+            continue
+        if p.color not in colors:
+            issues.append([i, "unverified_color", p.color])
+        if not np.isfinite(p.xyz).all() or np.max(abs(p.xyz)) > 10000:
+            issues.append([i, "out_of_bounds"])
+            continue
+        # CAD rounding and an unsupported assembly angle are different problems.
+        r = p.matrix
+        if not np.allclose(r.T @ r, np.eye(3), atol=1e-6, rtol=0) or not np.isclose(
+            np.linalg.det(r), 1, atol=1e-6, rtol=0
+        ):
+            issues.append([i, "non_rigid_transform"])
+            continue
+        try:
+            physical.analyze([p], planning=False)
+        except ValueError as exc:
+            reason = str(exc).removesuffix(" on part 0")
+            issues.append([i, "isolated_input", reason])
+            if reason not in ("Invalid rotation", "Invalid placement"):
+                continue
+        indices.append(i)
+        selected.append(p)
+
+    # A screen of surface intersections does not establish a legal joint.
+    # Flexible or preassembled mates can appear here, so report candidates only.
+    candidates = []
+    stats = {}
+    if selected:
+        def record(_, i, j):
+            if len(candidates) < 10000:
+                candidates.append([indices[i], indices[j]])
+
+        stats = contact.inspect(selected, set(), record)
+    return {
+        "assembly_verified": False,
+        "parts": len(model),
+        "identity_aliases": changes,
+        "issues": issues,
+        "screened_parts": len(selected),
+        "surface_screen": stats,
+        "intersection_list_limit": 10000,
+        "intersections_before_joint_review": candidates,
+    }

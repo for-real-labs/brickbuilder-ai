@@ -248,3 +248,43 @@ def test_visual_example_search_reports_placement_count_and_status(monkeypatch):
     assert example["visual_only"] and example["pieces"] == 518
     hand = result["features"]["grasping"]["sections"][0]
     assert hand["visual_only"] and hand["id"] == "section:study/visual-waters-edge-hand"
+
+
+@HAS_LIBRARY
+def test_failed_cad_review_reports_all_inputs_without_export(checker, tmp_path):
+    source = tmp_path / "study.ldr"
+    text = (
+        BRICK.replace("3001", "3023")
+        + BRICK.replace("3001", "6141")
+        + BRICK.replace("3001", "11477")
+        + BRICK.replace("1 4 ", "1 9999 ")
+        + BRICK.replace("4 0 0", "4 0.25 0")
+        + BRICK.replace("1 0 0 0 1 0 0 0 1", "-1 0 0 0 1 0 0 0 1")
+    )
+    source.write_text(text)
+    out = tmp_path / "report"
+    with pytest.raises(ValueError):
+        checker.review(source, out)
+    report = json.loads((out / "diagnostics.json").read_text())
+    assert not report["assembly_verified"] and not (out / "model.ldr").exists()
+    assert report["identity_aliases"] == [[1, "3023", "3023b"], [2, "6141", "4073"]]
+    assert [3, "unmapped_part", "11477"] in report["issues"]
+    assert [4, "unverified_color", 9999] in report["issues"]
+    assert [5, "isolated_input", "Invalid placement"] in report["issues"]
+    assert [6, "non_rigid_transform"] in report["issues"]
+    assert [4, 5] in report["intersections_before_joint_review"]
+    assert source.read_text() == text
+
+
+@HAS_LIBRARY
+def test_exact_plate_aliases_replay_without_changing_source(checker, tmp_path):
+    source = tmp_path / "plates.ldr"
+    text = BRICK.replace("3001", "3023") + BRICK.replace("4 0 0", "4 10 -8").replace(
+        "3001", "6141"
+    )
+    source.write_text(text)
+    draft = checker.load_draft(source, [])
+    assert draft.report["exportable"] and draft.report["assembly"]["replay_verified"]
+    assert [v.part for v in draft.parts] == ["3023b", "4073"]
+    assert source.read_text() == text
+    assert [v.part for v in checker.read_model(source)] == ["3023", "6141"]
