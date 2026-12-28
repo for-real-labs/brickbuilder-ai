@@ -73,7 +73,7 @@ describe('building agents', () => {
     }
   });
 
-  it('only sends the selected version and larger parts for an opted-in new Premium build', async () => {
+  it('only sends the selected version and larger parts for an opted-in Premium build or edit', async () => {
     const sent = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ generation_id: 'g' }), headers: new Headers() }));
     vi.stubGlobal('fetch', sent);
     const request = { prompt: 'Boat', model: 'claude-opus-5-5', agentModel: 'claude-opus-5-6-premium' as const,
@@ -84,13 +84,13 @@ describe('building agents', () => {
     await PipAgentApiService.generate({ ...focused, agentModel: 'gpt-6.2-sol' }, 'token');
     await PipAgentApiService.generate({ ...focused, sourceGenerationId: 'source' }, 'token');
     const bodies = sent.mock.calls.map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
-    expect(bodies.map(body => body.use_larger_parts)).toEqual([undefined, true, undefined, undefined]);
-    expect(bodies.map(body => body.premium_version)).toEqual([undefined, 'pip-one-by-one-subassemblies', undefined, undefined]);
+    expect(bodies.map(body => body.use_larger_parts)).toEqual([undefined, true, undefined, true]);
+    expect(bodies.map(body => body.premium_version)).toEqual([undefined, 'pip-one-by-one-subassemblies', undefined, 'pip-one-by-one-subassemblies']);
     const claudeV1 = { ...request, premiumVersion: 'pip-premium-claude-v1' as const };
     await PipAgentApiService.generate(claudeV1, 'token');
     await PipAgentApiService.generate({ ...claudeV1, sourceGenerationId: 'source' }, 'token');
     expect(sent.mock.calls.slice(4).map(call => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)).premium_version))
-      .toEqual(['pip-premium-claude-v1', undefined]);
+      .toEqual(['pip-premium-claude-v1', 'pip-premium-claude-v1']);
   });
 
   it('sends the examples setting only when it is on', async () => {

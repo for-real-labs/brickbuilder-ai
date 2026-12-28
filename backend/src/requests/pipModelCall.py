@@ -42,10 +42,10 @@ class PipModelCallRequest(LlmToBricksRequest):
                 raise ValueError("Choose one model for Pip")
             self.agent_model = self.model
         variant = PIP_CONFIGS[self.building_agent].using(self.agent_model)
-        if self.premium_version and (not variant.premium or self.generation_id):
-            raise ValueError("Choose a version for new Pip Premium builds only.")
-        if self.use_larger_parts and (not variant.premium or self.generation_id):
-            raise ValueError("Use larger parts is available for new Pip Premium builds only.")
+        if self.premium_version and not variant.premium:
+            raise ValueError("Choose a version for Pip Premium builds and edits only.")
+        if self.use_larger_parts and not variant.premium:
+            raise ValueError("Use larger parts is available for Pip Premium builds and edits only.")
         if self.premium_version in INDEPENDENT_VERSIONS and self.use_larger_parts:
             raise ValueError("Use larger parts is unavailable with this Pip Premium version.")
         return self

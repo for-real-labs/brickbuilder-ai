@@ -33,7 +33,7 @@ const viewer = vi.hoisted(() => ({ loaded: undefined as undefined | (() => void)
 const inbox = vi.hoisted(() => ({ notifications: [] as import('../src/services/generationNotificationsApi').ModelNotification[] }));
 vi.mock('../src/contexts/GenerationNotificationsContext', () => ({ useGenerationNotifications: () => ({ notifications: inbox.notifications, unread_count: inbox.notifications.length, markViewed: viewer.markViewed }) }));
 vi.mock('posthog-js', () => ({ default: { capture: vi.fn() } }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate, useLocation: () => ({ state: query.state }), useSearchParams: () => {
+vi.mock('react-router-dom', () => ({ Link: "a", useNavigate: () => navigate, useLocation: () => ({ state: query.state }), useSearchParams: () => {
   const [, rerender] = React.useReducer(value => value + 1, 0);
   return [new URLSearchParams(query.value), (...args: unknown[]) => { query.set(...args); rerender(); }];
 } }));
@@ -720,6 +720,30 @@ it.each(['success', 'insufficient credits'])('handles the one-credit viewer repl
   expect(edit).not.toHaveBeenCalled();
   expect(activity.track).not.toHaveBeenCalled();
   expect(query.value).toBe('id=castle&exact=1');
+});
+
+it('opens in Standard and applies an explicit Premium selection to the existing model', async () => {
+  auth.session = { access_token: 'token', user: { id: 'owner' } };
+  query.value = 'id=castle&exact=1';
+  vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({
+    agents: ['pip-agent'], models: { 'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-6-premium'] }, examples: [],
+  });
+  vi.spyOn(GetGenerationApiService, 'getGeneration').mockResolvedValue({ ...generation('castle'), pip_premium: true });
+  const edit = vi.spyOn(PipAgentApiService, 'edit').mockResolvedValue({ generation_id: 'edited', message: 'Started' });
+  await act(async () => root.render(<LandingPage />));
+  act(() => container.querySelector<HTMLButtonElement>('header nav button[aria-controls]')!.click());
+  act(() => container.querySelector<HTMLButtonElement>('ul[aria-label="Tools"] [aria-label="Generation settings"]')!.click());
+  const [standard, premium] = container.querySelectorAll<HTMLButtonElement>('[aria-label="Generation quality"] button');
+  expect(standard.getAttribute('aria-pressed')).toBe('true');
+  act(() => premium.click());
+  expect(container.querySelector<HTMLSelectElement>('#landing-premium-version')!.value).toBe('pip-premium');
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Dismiss generation settings"]')!.click());
+  expect(container.textContent).toContain('Premium · 100 credits');
+  type('Add a drawbridge');
+  await submit();
+  expect(edit).toHaveBeenCalledWith('castle', 'Add a drawbridge', 'token', undefined,
+    expect.objectContaining({ agentModel: 'claude-opus-5-6-premium' }));
+  expect(activity.track).toHaveBeenCalledWith(expect.objectContaining({ id: 'edited', isPremium: true }));
 });
 
 it('submits a focused model edit on the first touch before the order banner returns', async () => {

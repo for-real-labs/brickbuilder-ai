@@ -328,22 +328,25 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   const landingModel = useLandingModel(session?.user.id || 'guest', session?.access_token, requestedModelId);
   const generation = landingModel.model?.generation;
   // A completed build always opens in Standard. Only a deliberate test selection changes its model.
-  const premium = !generation && offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
+  const premium = offersPremium && !!settingsOwner && premiumOwner === settingsOwner;
   const oneByOne = premium && oneByOneOwner === settingsOwner;
   const engineVersion = premium && engineChoice && engineChoice.account === settingsOwner
     && offeredVersions.includes(engineChoice.version) ? engineChoice.version : undefined;
   const useLargerParts = premium && !engineVersion && largerPartsOwner === settingsOwner;
+  const premiumOptions = {
+    ...(oneByOne && { premiumVersion: ONE_BY_ONE } as const),
+    ...(engineVersion && { premiumVersion: engineVersion }),
+    ...(useLargerParts && { useLargerParts: true }),
+  };
   const agentModel = premium ? 'claude-opus-5-6-premium' : selectedModel ?? (agentModels.length ? 'gpt-6.2-sol' : undefined);
   const pipUsesOpenAi = buildingAgent === DEFAULT_BUILDING_AGENT && !agentModel?.startsWith('claude-');
   const useExamples = premium || (offersExamples && (examplesChoice && examplesChoice.account === settingsOwner ? examplesChoice.on : true));
   useEffect(() => {
-    if (generation) {
-      setPremiumOwner(undefined);
-      setOneByOneOwner(undefined);
-      setEngineChoice(undefined);
-      setLargerPartsOwner(undefined);
-      setModelChoice(undefined);
-    }
+    setPremiumOwner(undefined);
+    setOneByOneOwner(undefined);
+    setEngineChoice(undefined);
+    setLargerPartsOwner(undefined);
+    if (generation) setModelChoice(undefined);
   }, [generation?.generation_id]);
   const viewerSelection = `${session?.user.id || 'guest'}:${generation?.generation_id || ''}`;
   const activeViewer = useRef(viewerSelection);
@@ -733,9 +736,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           buildingAgent,
           agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
-          ...(oneByOne && { premiumVersion: ONE_BY_ONE }),
-          ...(engineVersion && { premiumVersion: engineVersion }),
-          ...(useLargerParts && { useLargerParts: true }),
+          ...premiumOptions,
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
           detailLevel: getVoxelSize(size),
@@ -867,7 +868,8 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
         ? await PipAgentApiService.edit(sourceId, submittedPrompt, session?.access_token, buildPhotoOptions(editPhotos), {
           model: llmModel, maxParts, authMode: 'api_key',
           buildingAgent: editAgent,
-          agentModel: selectedModel,
+          agentModel: premium ? agentModel : selectedModel,
+          ...premiumOptions,
         })
         : await LlmToBricksApiService.generate({ sourceGenerationId: sourceId, prompt: submittedPrompt, model: llmModel, maxParts, ...buildPhotoOptions(referencePhotos) }, session?.access_token);
       const id = response.generation_id;
@@ -875,7 +877,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       if (!session) recordAnonymousGeneration(id);
       buddyChat.updateTurn(turnId, { generationId: id, method: pip ? 'pip' : 'llm' });
       trackGeneration({ id, prompt: submittedPrompt, status: 'started', endpoint: pip ? allPartsAgentEndpoint(editAgent) : 'llmToBricks',
-        buildingAgent: inProcessAgent(editAgent), createdAt: new Date().toISOString() });
+        isPremium: pip && premium, buildingAgent: inProcessAgent(editAgent), createdAt: new Date().toISOString() });
       openModel(id, true);
       clearPhotos();
       setNotificationPromptId(id);
@@ -1298,7 +1300,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               </BuildBuddyDialogue>}
             {(pendingEdit || pendingGeneration) ? <PendingEditActions key={pendingGenerationId || 'starting'} generationId={pendingGenerationId}
               startedAt={pendingActivity?.createdAt} isEdit={pendingEdit} isValidation={landingModel.pendingValidation}
-              premium={!pendingEdit && (pendingActivity?.isPremium ?? landingModel.pendingPremium)}
+              premium={pendingActivity?.isPremium ?? landingModel.pendingPremium}
               onCancelled={() => {
                 const row = generations.find(generation => generation.id === pendingGenerationId);
                 if (row) trackGeneration({ ...row, status: 'cancelled', previewWaitUntil: undefined });
@@ -1391,7 +1393,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
               </div>
               {suggestions && <div className="mt-3">{suggestions}</div>}</>}
 
-              {premium && displayedMethod === 'pip' && !landingModel.model && !settingsOpen && !loading && (
+              {premium && displayedMethod === 'pip' && !modelBusy && !settingsOpen && !loading && (
                 <p role="status" className="mt-2 text-center text-sm font-medium text-slate-700">
                   Premium · {PREMIUM_CREDITS} credits
                 </p>
@@ -1441,7 +1443,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       </button>
                     ))}
                   </div>
-                  <label className="min-w-0 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
+                  <label className="min-w-28 flex-1 text-sm font-medium text-slate-700" htmlFor="generation-max-parts">
                     Maximum parts
                     <input id="generation-max-parts" type="number" inputMode="numeric" min="1"
                       max={100000} step="1"
@@ -1449,11 +1451,10 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                       value={maxPartsInput} onChange={event => setMaxPartsInput(event.target.value)}
                       onBlur={() => posthog.capture('landing_max_parts_changed', { max_parts: Number.isInteger(maxParts) ? maxParts : null })}
                       disabled={Boolean(landingModel.model) || loading || modelBusy || buddyChat.routing || displayedMethod === '3d'}
-                      className="mt-1 min-h-11 w-full min-w-28 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
+                      className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
                   </label>
                 </div>
                 {displayedMethod === "pip" && offersPremium && (
-                  generation ? <p className="mt-3 text-sm font-medium text-slate-700">Standard edit · 20 credits</p> :
                   <div role="group" aria-label="Generation quality" className="mt-3 flex gap-2">
                     {(['Standard', 'Premium'] as const).map(tier => {
                       const active = premium === (tier === 'Premium');
@@ -1535,9 +1536,9 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
                 {displayedMethod === "pip" && premium && (
                   <p role="status" className="mt-3 text-sm leading-5 text-slate-700">
                     {engineVersion === CHATGPT
-                      ? 'This experimental engine uses Opus and Sonnet to match proportions, refine the shape and check how pieces connect. New builds only, without a parts list.'
+                      ? 'This experimental engine uses Opus and Sonnet to match proportions, refine the shape and check how pieces connect. This version cannot use a parts list.'
                       : engineVersion === CLAUDE_V1
-                      ? 'A separate engine: Pip writes the model as a build script, checks every draft for clashes and loose parts and reviews it from six angles. New builds only, without a parts list.'
+                      ? 'A separate engine: Pip writes the model as a build script, checks every draft for clashes and loose parts and reviews it from six angles. This version cannot use a parts list.'
                       : oneByOne
                       ? 'Pip plans the model from references, then builds and checks each section before starting the next.'
                       : 'Opus uses matching sets and assemblies, reviews the build from multiple angles and renders a studio preview.'}

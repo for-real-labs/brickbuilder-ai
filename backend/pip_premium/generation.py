@@ -113,8 +113,12 @@ def _save_draft(root, studio):
 
 
 def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *,
-          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False):
+          system_brief=agent.BRIEF, recipe_dir=None, one_by_one=False, use_larger_parts=False,
+          edit_source=None):
     files = {}
+    if edit_source:
+        files["refs/original.ldr"] = edit_source
+        prompt += "\nRead refs/original.ldr for the existing model in world-space LDraw coordinates."
     brief = _brief(prompt, photos, inventory, max_parts, files)
     catalog = inventory.catalog() if inventory else None
 

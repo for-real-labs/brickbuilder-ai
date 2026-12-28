@@ -355,6 +355,15 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
     validation = validation_sections is not None
     with tempfile.TemporaryDirectory(prefix="pip-generation-") as scratch:
         root = Path(scratch)
+        if variant.premium and (edit_source or script):
+            prompt = ("Edit the existing model. Preserve its scale, colors and unchanged assemblies. "
+                      "Return the complete revised model.\n" + prompt)
+            if edit_source:
+                geometry = flat_view(edit_source)
+                if independent_version:
+                    prompt += "\nExisting model (LDraw data):\n" + geometry
+            else:
+                prompt += "\nExisting construction script (reference only):\n" + script
         if variant.premium and independent_version:
             if independent_version == CHATGPT:
                 from pip_premium_chatgpt.generation import build as independent_build
@@ -368,6 +377,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
 
             try:
                 options = {"recipe_dir": recipe_dir} if recipe_dir else {}
+                if edit_source:
+                    options["edit_source"] = geometry
                 if one_by_one:
                     options.update(one_by_one=True, use_larger_parts=use_larger_parts)
                 elif use_larger_parts:
@@ -533,7 +544,7 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     def work() -> Built:
         """Runs on a build thread once one is free; time spent waiting for it does not count."""
         clock["hard_stop"] = time.monotonic() + HARD_STOP_SECONDS
-        build_prompt = prompt if variant.premium else _change_request(guided_build_prompt(prompt), design)
+        build_prompt = _change_request(prompt if variant.premium else guided_build_prompt(prompt), design)
         if design and design.validation_prompt:
             build_prompt = design.validation_prompt
         if request.saved_parts_list_id and request.parts_inventory and design and design.source_ldraw and not design.validation_prompt:
@@ -782,8 +793,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
         request.parts_inventory, used = await infer_inventory(generation_storage, request.prompt, auth_info)
     variant = variant.using(chosen_model)
     if variant.premium:
-        if source or personal:
-            raise HTTPException(422, "Premium is available for new builds using BrickBuilder credits.")
+        if validate or personal:
+            raise HTTPException(422, "Premium is available for builds and edits using BrickBuilder credits.")
         request.use_examples = True
         if request.premium_version in INDEPENDENT_VERSIONS:
             if request.premium_version not in premium_versions(auth_info):
