@@ -2,7 +2,7 @@
 
 - **Date** 2026-12-27
 - **Agent** Pip (`pip-agent`)
-- **Pull request** Pending
+- **Pull request** [#650](https://github.com/for-real-labs/brickbuilder-ai/pull/650)
 
 ## What changed
 
