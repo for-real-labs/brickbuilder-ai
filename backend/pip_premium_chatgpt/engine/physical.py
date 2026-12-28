@@ -224,8 +224,8 @@ def wheel_clearance(wheel, arch):
     return float(np.linalg.norm(near, axis=2).min() - radius)
 
 
-def analyze(parts, *, planning=True, replay=None, backfill=False):
-    """The optional backfill accepts tested upright mounts and fixed connector poses."""
+def analyze(parts, *, planning=True, replay=None, backfill=True):
+    """The catalog extension accepts tested upright mounts and fixed connector poses."""
     n = len(parts)
     if not 1 <= n <= 8000:
         raise ValueError("Expected 1..8000 elements")

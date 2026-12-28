@@ -196,6 +196,11 @@ def checklist(d, study=None, focus=None):
         )
     if d.o.strategy == "G" and (advice := part_advisor.guidance(d.surfaces, d.o.prompt)):
         items.append(api.say(advice))
+    if d.o.strategy == "G":
+        from .stock_choices import guidance
+
+        if stock := guidance(d.o.prompt, d.target):
+            items.append(api.say(stock))
     items.extend(body_study.evidence(d, study, focus))
     return items
 

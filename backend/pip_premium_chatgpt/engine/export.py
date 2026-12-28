@@ -36,6 +36,10 @@ def color_name(c):
 
 
 def label(p):
+    from .mechanical import registry
+
+    if entry := registry().get(p.part):
+        return f"Fit to {entry['host']} using the {entry['kind'].replace('_', ' ')} shown in the view"
     spec = profile(p.part)
     a = p.xyz + p.matrix @ spec.low
     b = p.xyz + p.matrix @ spec.high

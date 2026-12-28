@@ -11,7 +11,9 @@ from pip_premium_chatgpt.engine.catalog import db
 from scripts import check_mechanical_fits as fits
 from scripts.backfill_workshop_profiles import fixture, reader, surrounds
 
-LIBRARY = pytest.mark.skipif(not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+LIBRARY = pytest.mark.skipif(
+    not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 
 
 def test_catalog_is_fully_accounted_for_and_extensions_are_disjoint():
@@ -67,15 +69,17 @@ def test_check_every_registered_fixture_and_reject_overlaps():
 
 
 @LIBRARY
-def test_default_rejects_backfill_and_existing_analysis_is_identical():
+def test_catalog_enabled_by_default_and_legacy_analysis_is_identical():
     model = fixture("26047")
     with pytest.raises(ValueError, match="No certified"):
-        physical.analyze(model)
-    original = [ldraw.Instance("3024", 0, np.array([0, y, 0]), ldraw.IDENTITY) for y in (8, 0)]
-    assert physical.analyze(original) == physical.analyze(original, backfill=True)
-    assert physical.analyze(model, backfill=True)[0]["exportable"]
+        physical.analyze(model, backfill=False)
+    original = [
+        ldraw.Instance("3024", 0, np.array([0, y, 0]), ldraw.IDENTITY) for y in (8, 0)
+    ]
+    assert physical.analyze(original) == physical.analyze(original, backfill=False)
+    assert physical.analyze(model)[0]["exportable"]
     with pytest.raises(ValueError, match="No certified"):
-        physical.analyze(model)
+        physical.analyze(model, backfill=False)
     with pytest.raises(ValueError, match="No tested"):
         physical.analyze([replace(model[0], part="19482")], backfill=True)
     for p, reason in [
@@ -131,13 +135,17 @@ def test_mechanical_poses_have_clear_approach_transverse_contact_and_replay():
         )
         assert report["mechanical_connections"][entry["kind"]] > 0
         saved = remap(order.operations, {old: new for new, old in enumerate(order)})
-        replay = physical.analyze([model[i] for i in order], replay=saved, backfill=True)[0]
+        replay = physical.analyze(
+            [model[i] for i in order], replay=saved, backfill=True
+        )[0]
         assert replay["exportable"], (number, replay["errors"])
         assert len(order) == len(model)
         i = next(i for i, p in enumerate(model) if p.part == number)
         model[i] = replace(model[i], xyz=model[i].xyz + [1, 0, 0])
         bad = physical.analyze(model, backfill=True, planning=False)[0]
-        assert not bad["valid"] and any(e[0].startswith("unseated_") for e in bad["errors"]), number
+        assert not bad["valid"] and any(
+            e[0].startswith("unseated_") for e in bad["errors"]
+        ), number
 
 
 @LIBRARY
@@ -145,7 +153,10 @@ def test_mechanical_poses_have_clear_approach_transverse_contact_and_replay():
 def test_mechanical_joints_rotate_together_and_require_correct_clocking(number):
     model = fits.fixture(number)
     rot = parts.rotation("R")
-    rotated = [replace(p, xyz=rot @ p.xyz + [20, 16, -20], matrix=rot @ p.matrix) for p in model]
+    rotated = [
+        replace(p, xyz=rot @ p.xyz + [20, 16, -20], matrix=rot @ p.matrix)
+        for p in model
+    ]
     report = physical.analyze(rotated, backfill=True)[0]
     assert report["exportable"], report["errors"]
     i = next(i for i, p in enumerate(model) if p.part == number)
@@ -183,3 +194,95 @@ def test_joint_pose_and_withdrawal_are_bound_to_the_measured_mesh(monkeypatch):
     monkeypatch.setitem(mechanical.registry()["4274"], "offset", [0, 10, 11])
     with pytest.raises(ValueError, match="geometry changed"):
         mechanical.profile("4274")
+
+
+def test_designer_search_includes_unmounted_details_from_image_and_text():
+    from pip_premium_chatgpt.engine import stock_choices as stock
+
+    assert set(stock.index()[0]) == set(db("available"))
+    assert stock.search("human tousled hair")[0] == "10048"
+    assert stock.search("19482")[0] == "19482"
+    assert stock.search("gds-90596")[0] == "gds-90596"
+    assert stock.search("feet")
+    advice = stock.guidance(
+        "fisherman", [{"section": "head", "detail": "tousled hair"}]
+    )
+    assert "64648 Fish" in advice and "10048 Figure" in advice
+    assert "via 30374 then 15712" in advice
+
+
+@LIBRARY
+def test_every_catalog_extension_can_be_requested_and_only_verified_mounts_place():
+    from pip_premium_chatgpt.engine import stock_choices as stock
+
+    for n in backfill.measurements():
+        color = min(parts.colors(n), default=0)
+        if n in backfill.tested() or n in mechanical.registry():
+            additions = stock.mount(n, ldraw.ZERO, color, "R", "test")
+            assert additions[-1].part == n
+            assert all(p.color in parts.colors(p.part) for p in additions)
+        else:
+            with pytest.raises(
+                ValueError, match="Missing mount|Missing production|No supported color"
+            ):
+                stock.mount(n, ldraw.ZERO, color, "R", "test")
+
+
+@LIBRARY
+@pytest.mark.parametrize(
+    ("part", "color", "adapters"), [("64648", 4, ["15712", "30374"]), ("6179", 0, [])]
+)
+def test_preferred_details_reach_export_and_replay(tmp_path, part, color, adapters):
+    from pip_premium_chatgpt.engine import export, repair
+
+    draft = repair.construct(
+        f'plate(0,0,0,4,4,0) preferPart("{part}",1,1,1,{color},"B","detail")'
+    )
+    assert draft.ready() and draft.parts[-1].part == part
+    assert draft.changes[-1]["supports"] == adapters
+    assert export.export(draft, tmp_path, size=180)["exportable"]
+    assert f"{part}.dat" in (tmp_path / "model.ldr").read_text()
+
+
+@LIBRARY
+def test_part_gap_survives_rejected_draft_and_has_real_fallback(tmp_path):
+    from pip_premium_chatgpt.engine import notes, review
+    from pip_premium_chatgpt.engine.paths import write_json
+
+    src = """plate(0,0,0,4,4,0)
+    section("head")
+    preferPart("10048",1,1,1,0,"B","tousled hair on head","3024",0)
+    preferPart("64648",2,2,1,4,"R","fish held by hand","",4,1,"stud")
+    preferPart("6179",1,1,1,0,"B","cover")"""
+    draft, info = review.stage(tmp_path, "v1", src, size=160)
+    assert info["valid"], info
+    assert [p.part for p in draft.parts][1:] == ["3024"]
+    assert "Missing mount" in review.feedback(draft, info)
+    write_json(
+        tmp_path / "attempt.json", {"selected": "v2", "variants": {"v1": {}, "v2": {}}}
+    )
+    hair, fish, cover = notes.describe(tmp_path)["part_gaps"]
+    assert hair["part"] == "10048" and hair["section"] == "head"
+    assert hair["used"] == "3024" and hair["xzy"] == [1, 1, 1]
+    assert hair["candidate"] == "v1" and not hair["selected"]
+    assert fish["requested_host"] == "stud" and "30374" in fish["failures"][0]["reason"]
+    assert "used" not in cover and cover["failures"]
+
+
+@LIBRARY
+def test_structural_request_is_distinct_from_tested_failure(tmp_path):
+    from pip_premium_chatgpt.engine import notes, review
+    from pip_premium_chatgpt.engine.paths import write_json
+
+    src = """section("frame")
+    plate(0,0,0,4,4,0)
+    flagMount("19482","axle","pneumatic piston support","plate frame")"""
+    draft, info = review.stage(tmp_path, "v1", src, size=160)
+    assert info["valid"] and len(draft.parts) == 1
+    write_json(tmp_path / "attempt.json", {"selected": "v1", "variants": {"v1": {}}})
+    (gap,) = notes.describe(tmp_path)["part_gaps"]
+    assert gap["source"] == "agent request" and gap["selected"]
+    assert (
+        gap["requested_host"] == "axle" and "used" not in gap and "failures" not in gap
+    )
+    assert gap["proposed_alternative"] == "plate frame"

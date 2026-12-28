@@ -227,6 +227,7 @@ def test_workshop_notes_are_owner_only_opt_in_and_scoped_to_the_review(client):
         "example": {"source": "cars/example.lua"}, "sections": [{"region": "roof"}],
         "techniques": [{"id": "clip-hood"}], "offered": {"draft": {"bucket-seats": [2]}},
         "retrieval": {"stages": {"draft": {"opus": chosen, "internal": "SECRET"}}},
+        "part_gaps": [{"part": "10048", "section": "hair"}],
         "unexpected": "SECRET",
     }
     row.update(example_selection={"visual_review": review, "debug": "SECRET"})
@@ -234,7 +235,7 @@ def test_workshop_notes_are_owner_only_opt_in_and_scoped_to_the_review(client):
     assert "build_notes" not in default["structuredContent"]
     notes = call(http, "get_lego_model", request)["structuredContent"]["build_notes"]
     assert notes["technique_choices"]["draft"] == chosen
-    for key in ("example", "sections", "techniques", "offered"):
+    for key in ("example", "sections", "techniques", "offered", "part_gaps"):
         assert notes[key] == review[key]
     assert "SECRET" not in str(notes)
     row.update(user_id=str(uuid4()), is_community=True)

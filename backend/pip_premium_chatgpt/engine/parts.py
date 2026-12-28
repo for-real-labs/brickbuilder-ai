@@ -511,6 +511,12 @@ class Profile:
 @lru_cache(maxsize=256)
 def profile(part):
     if part not in APPROVED and part not in MODULES:
+        from . import backfill, mechanical
+
+        if part in mechanical.registry():
+            return mechanical.profile(part)
+        if part in backfill.tested():
+            return backfill.supported(part)
         raise ValueError("Unregistered " + part)
     g = geometry(part)
     low, high = g.low.astype(float), g.high.astype(float)
