@@ -1,0 +1,871 @@
+Part ID,Name,Source,Geometry ID,Status,Tested connection,Mating part ID,Scope or remaining issue
+10048,"Figure, Hair Tousled",ldraw,10048,Held out,,,Clearance or seating check failed
+10164,"Figure, Headgear Cap, Santa",ldraw,10164,Held out,,,Clearance or seating check failed
+10169,"Figure, Utensil Sack / Bag with Handle",ldraw,10169,Held out,,,No matching connector rule
+10172,"Figure, Utensil Trophy Cup Small",ldraw,10172,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+10183,Figure Wings Insect Extended with Neck Bracket,ldraw,10183,Held out,,,No matching connector rule
+10187,"Figure, Weapon Bladed Claw, Spread",ldraw,10187,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+10247,"Plate, Modified 2 x 2 with Pin Hole - Full Cross Support Underneath",ldraw,10247,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+10288,"Technical, Axle and Pin Connector Angled Triple - 120 degrees",ldraw,10288,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+10884,Plant Leaves 6 x 5 Swordleaf with Open O Clip Thick,ldraw,10884,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+10928,"Technical, Gear 8 Tooth with Dual Face",ldraw,10928,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+11062,"Support 2 x 2 x 7 Lamp Post, 4 Base Flutes",ldraw,11062,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+11089,Barb / Claw / Horn / Tooth - Large,ldraw,11089,Held out,,,Clearance or seating check failed
+11090,Bar Holder with Clip,ldraw,11090,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+11100,Figure Wing Feathered,ldraw,11100,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+11203,"Tile, Modified 2 x 2 Inverted",ldraw,11203,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+11214,"Technical, Axle 1L with Pin 2L with Friction Ridges",ldraw,11214,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+11245,"Accessories School Bag, Plain",ldraw,11245,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+11269,Hero Factory Helmet Visor with Clip,supplemental,11269,Held out,,,Supplemental geometry only
+11272,"Technical, Axle Connector 2 x 3 Quadruple",ldraw,11272,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+11302,"Hero Factory Weapon Accessory, Flame / Lightning Bolt with Axle Hole",supplemental,11302,Held out,,,Supplemental geometry only
+11303,"Figure, Headgear Cap - Short Curved Bill with Seams and Hole on Top",ldraw,11303,Held out,,,Clearance or seating check failed
+11399,"Plate, Modified 4 x 4 with 2 Open O Clips (Horizontal Grip)",ldraw,11399,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+11437,"Figure, Helmet Ninja Horn Elaborate",ldraw,11437,Held out,,,No matching connector rule
+11455,"Technical, Pin Connector Perpendicular 2 x 4 Bent",ldraw,11455,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+11602,"Cat, Sitting",ldraw,11602,Held out,,,No matching connector rule
+11610,Cone 1 x 1 Inverted with Bar,ldraw,11610,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+11618,"Accessories Hair Decoration, Bow with Heart, Long Ribbon, and Small Pin",ldraw,11618,Held out,,,No matching connector rule
+11946,"Technical, Panel Fairing #21 Very Small Smooth, Side B",ldraw,11946,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+11947,"Technical, Panel Fairing #22 Very Small Smooth, Side A",ldraw,11947,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+11950,"Technical, Steering, Wheel Hub Holder with 2 Pin Holes",ldraw,11950,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+11954,"Technical, Panel Curved 11 x 3 with 10 Pin Holes through Panel Surface",ldraw,11954,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+11955,"Technical, Gear 8 Tooth with Dual Face without Friction",ldraw,11955,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+11957,Tire 100.6mm D. Motorcycle,ldraw,11957,Held out,,,No matching connector rule
+12885,"Figure, Utensil Paint Roller Brush Handle",ldraw,12885,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+12891,"Bird, Seagull",ldraw,12891,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+12897,"Figure Backpack Thin, Parachute Container",ldraw,12897,Held out,,,No matching connector rule
+13251,"Figure, Hair Female with Elaborate Knot Bun",ldraw,13251,Held out,,,Clearance or seating check failed
+13564,"Cattle Horn, Long",ldraw,13564,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+13756,Glass for Windscreen 2 x 6 x 2 Train,ldraw,13756,Held out,,,No matching connector rule
+13786,"Cat, Standing",ldraw,13786,Held out,,,No matching connector rule
+13808,"Figure, Utensil Musical Instrument, Saxophone",ldraw,13808,Held out,,,Clearance or seating check failed
+13971,Wheel 18mm D. x 8mm with Fake Bolts and Deep Spokes with Inner Ring,ldraw,13971,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+14045,"Figure, Ear Protectors / Headphones / Headset - Thick Arms",ldraw,14045,Held out,,,No matching connector rule
+14419,"Plate, Modified 1 x 2 with Tow Ball and Small Tow Ball Socket on Ends",ldraw,14419,Digital replay passed,ball,22484,Only the recorded relative pose and insertion direction
+14682,"Vehicle, Exhaust Pipe with Technical Pin, Flat End and Pin with Round Hole",ldraw,14682,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+14704,"Plate, Modified 1 x 2 with Small Tow Ball Socket on Side",ldraw,14704,Digital replay passed,ball,22484,Only the recorded relative pose and insertion direction
+15038,"Wheel 56mm D. x 34mm Technical Racing Medium, 6 Pin Holes",ldraw,15038,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+15070,"Plate, Modified 1 x 1 with Tooth Vertical",ldraw,15070,Digital replay passed,top_stud,3710,Only the recorded relative pose and insertion direction
+15071,"Figure, Weapon Gun, Blaster 1 x 2 x 2/3 with Studs on Sides and Handle",ldraw,15071,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+15082,Figure Wing Webbed,ldraw,15082,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+15092,"Plate, Modified 2 x 2 with Pins on Bottom",ldraw,15092,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+15100,"Technical, Pin with Friction Ridges and Pin Hole",ldraw,15100,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+15210,Road Sign 2 x 2 Square with Open O Clip,ldraw,15210,Held out,,,No matching connector rule
+15362,"Hero Factory Weapon, Claw Wide Curved",ldraw,15362,Held out,,,Clearance or seating check failed
+15392,"Projectile Launcher Part, Trigger for Gun, Mini Blaster / Shooter",ldraw,15392,Held out,,,No matching connector rule
+15429,Cat Tail,ldraw,15429,Held out,,,No matching connector rule
+15456,"Plate, Modified 2 x 2 with Tow Ball and Hole",ldraw,15456,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+15458,"Technical, Panel Plate 3 x 11 x 1",ldraw,15458,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+15459,"Technical, Steering Arm 5 x 1 with Tow Ball Socket Rounded, Chamfered",ldraw,15459,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+15460,"Technical, Steering Arm with 3 Tow Ball, Compact",ldraw,15460,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+15461,"Technical, Pin Connector 3L with 2 Pins and Center Hole",ldraw,15461,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+15469,Plant Leaves 2 x 2 with 4 Petals and Axle Hole,ldraw,15469,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+15500,"Figure, Hair Short Combed Sideways Part Right",ldraw,15500,Held out,,,Clearance or seating check failed
+15540,Helicopter Landing Ski 1 x 6 with Pin Hole {15625},ldraw,15540,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+1566,"Plant Stem / Stalk with Bar, Bar Holder, and Hollow Stud",ldraw,1566,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+15745,Rock 1 x 1 Jewel Heart Shaped,ldraw,15745,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+16091,"Vehicle, Steering Wheel Small, 2 Studs Diameter",ldraw,16091,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+16770,"Barb / Claw / Horn / Tooth with Clip, Curved",ldraw,16770,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+1745,"Plate, Round 1 x 2 Half with 1 Stud (Jumper)",ldraw,1745,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+1747,"Plant Stem / Stalk with Bar, Bar Holder, and 2 Leaves",ldraw,1747,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+1750,"Slope, Curved 2 x 2 Inverted with 2 Recessed Studs",ldraw,1750,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18395,Wave Rounded Curved Single with Bar End and Triangular Base (Flame),ldraw,18395,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+18396,Wave Rounded Curved Double with Axle End (Flame),ldraw,18396,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+18651,"Technical, Axle 2L with Pin with Friction Ridges",ldraw,18651,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+18654,"Technical, Beam Thick 1 x 1 (Spacer)",ldraw,18654,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+18677,"Plate, Modified 1 x 2 with Pin Hole on Bottom",ldraw,18677,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+18746,"Figure, Utensil Snowboard Small",ldraw,18746,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18838,Arch 1 x 12 x 3 Raised Arch with 5 Cross Supports,ldraw,18838,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18853,"Accessories Hair Decoration, Flower with Pointed Petals and Small Pin",ldraw,18853,Held out,,,No matching connector rule
+18895,"Motorcycle Fairing, Racing (Sport) Bike",ldraw,18895,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18896,"Motorcycle Chassis, Clip for Handle",ldraw,18896,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18897,"Brick, Round 6 x 6 with 4 Side Pin Holes and Center Hole",ldraw,18897,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18909,Cone Half 6 x 3 x 6 (Elliptic Paraboloid) with 2 x 1 Top,ldraw,18909,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18910,Panel 3 x 4 x 3 Curved with Double Clip Hinge,ldraw,18910,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18920,"Figure, Utensil Scissors",ldraw,18920,Held out,,,No matching connector rule
+18938,"Technical Turntable 60 Tooth, Top (Undetermined Type)",ldraw,18938,Held out,,,No successful anchored replay
+18939,"Technical Turntable 60 Tooth, Base",ldraw,18939,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+18944,"Technical, Panel Curved 3 x 13",ldraw,18944,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+18945,"Technical, Panel Plate 5 x 11 x 1 Tapered",ldraw,18945,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+18946,"Technical, Gear 16 Tooth with Clutch on Both Sides",ldraw,18946,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+18947,Technical Driving Ring 3L,ldraw,18947,Held out,,,No matching connector rule
+18948,"Technical, Driving Ring Connector 3L",ldraw,18948,Held out,,,Clearance or seating check failed
+18974,"Vehicle, Mudguard 4 x 2 1/2 x 2 1/3 with Arch Round",ldraw,18974,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18978a,Wheel Cover 5 Spoke - for Wheel 18976,ldraw,18978a,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18978b,Wheel Cover 10 Spoke - for Wheel 18976,ldraw,18978b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18979a,Wheel Cover 7 Spoke Y Shape - for Wheel 18976,ldraw,18979a,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18979b,Wheel Cover 10 Spoke T-Shape - for Wheel 18976,ldraw,18979b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+18986,Figure Neck Bracket with 2 Back Studs,ldraw,18986,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+18990,Windscreen 4 x 4 x 1 2/3 Canopy Half Sphere with Bar Handle,ldraw,18990,Held out,,,Clearance or seating check failed
+19119,Plant Flower Stem with Bar and 6 Stems,ldraw,19119,Held out,,,Clearance or seating check failed
+19220,"Figure, Utensil Radio (Walkie-Talkie) with Detailed Grille",ldraw,19220,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+1941,"Figure, Weapon Holder Ring with 3 Bars and 3 Bar Holes - Open Stud",alternate,20612,Held out,,,compare open stud variant
+19482,Pneumatic Pump Small (6L) V2,alternate,19482-f1,Held out,,,retracted pump only
+20596,"Figure, Hair Female Pigtails High, Long Bangs, Hole on Top",ldraw,20596,Held out,,,Clearance or seating check failed
+21229,Fence 4 x 4 x 2 Quarter Round Spindled with 3 Studs,ldraw,21229,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+21445,"Plate, Modified 1 x 2 with Wheel Holder",ldraw,21445,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+21560,"Large Figure Armor, Round, Smooth",ldraw,21560,Held out,,,Clearance or seating check failed
+21699,Bar 4L / 2L Crossed (Lightsaber Blade),ldraw,21699,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+22392,"Shoulder Mechanical, Nexo Bot - Flexible Rubber",ldraw,22392,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+22411,"Figure, Plume Feather Ponytail",ldraw,22411,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+22483,Windscreen 6 x 4 x 1 1/3 Pointed,ldraw,22483,Held out,,,No supported color
+22484,Bar 1L with Tow Ball,ldraw,22484,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+22667,Cherries / Cherry Pair,ldraw,22667,Held out,,,Clearance or seating check failed
+22961,"Technical, Axle and Pin Connector Hub with 1L Axle",ldraw,22961,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+23186,"Figure, Hair Swept Left Tousled with Slight Widow's Peak and Short Sideburns",ldraw,23186,Held out,,,Clearance or seating check failed
+23443,Bar Holder with Handle,ldraw,23443,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+23448,Windscreen 8 x 4 x 2 Curved with Bar Handle,ldraw,23448,Held out,,,Clearance or seating check failed
+23799,Tire 81.6 x 44 ZR Technical Straight Tread,ldraw,23799,Held out,,,No matching connector rule
+23800,Wheel 62.3mm D. x 42mm Technical Racing Large,ldraw,23800,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+23801,"Technical, Steering, Wheel Hub Holder with 2 Pin Holes and 2 Arms with Axle Holes with Slots",ldraw,23801,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2387,"Technical, Panel Fairing # 7 Very Small Smooth Short, Side A",ldraw,2387,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2389,"Technical, Panel Fairing # 8 Very Small Smooth Short, Side B",ldraw,2389,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2391,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 7",ldraw,2391,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+23948,"Technical, Axle 11L",ldraw,23948,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+2395,"Technical, Panel Curved # 9 3 x 3 Tapered Left",ldraw,2395,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2397,Horse Hitching / Harness Traces,ldraw,2397,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2400,Door 1 x 5 x 10 Curved Top,ldraw,2400,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+24014,"Technical, Arm with Gear 8 Tooth and 1.5L Axle",ldraw,24014,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+2403,"Technical, Panel Curved #10 3 x 3 Tapered Right",ldraw,2403,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+24085,"Figure, Utensil Cleaning Mop",ldraw,24085,Held out,,,No matching connector rule
+24093,"Figure, Utensil Book Cover",ldraw,24093,Held out,,,No matching connector rule
+24116,"Technical, Panel Curved 3 x 5 x 3",ldraw,24116,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+24118,"Technical, Panel Car Mudguard Arched 15 x 2 x 5 Straight Top",ldraw,24118,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+24119,"Technical, Panel Curved 7 x 3 with 2 Pin Holes through Panel Surface",ldraw,24119,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+24121,"Technical, Gear Rack 11 x 11 Curved",ldraw,24121,Held out,,,No successful anchored replay
+24122,"Technical, Axle Connector Hub with 2 Bar Holders Perpendicular",ldraw,24122,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+24130,"Container, Faceted, 4 x 4 x 1 2/3, Dragon Egg Bottom",ldraw,24130,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+24131,"Figure, Hat with Small Pin, Party Hat",ldraw,24131,Held out,,,No matching connector rule
+24132,"Container, Faceted, 4 x 4 x 1 2/3, Dragon Egg Top",ldraw,24132,Held out,,,No matching connector rule
+2415,"Plate, Modified 2 x 2 Thin with Plane Single Wheel Holder",ldraw,2415,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+24204,"Appendage Bladed with Pin (Tail, Plant Limb)",ldraw,24204,Held out,,,Clearance or seating check failed
+2421,Propeller 3 Blade Small,ldraw,2421,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+24308b,Wheel Cover 10 Spoke Y Shape - for Wheel 18976,ldraw,24308b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+24316,"Technical, Axle 3L with Stop",ldraw,24316,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+24324,"Figure, Utensil Book Binding with 2 Studs",ldraw,24324,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2433,Hinge Bar with 3 Fingers and End Stud (Control Lever),ldraw,2433,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2436b,Bracket 1 x 2 - 1 x 4 with Rounded Corners,ldraw,2436b,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+24375,"Technical, Link Tread Attachment, Single, Rubber",ldraw,24375,Held out,,,No matching connector rule
+2438,"Technical, Panel Curved 5 x 3 x 2 Corner Quarter Ellipse, Left",ldraw,2438,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2442,"Technical, Panel Curved 5 x 3 x 2 Corner Quarter Ellipse, Right",ldraw,2442,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2447b,"Figure, Visor Standard",ldraw,2447b,Held out,,,No matching connector rule
+24482,"Figure, Weapon Spear Tip with Fins",ldraw,24482,Held out,,,Clearance or seating check failed
+2454,Brick 1 x 2 x 5,ldraw,2454,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2457,"Technical, Panel Curved # 3 2 x 3 x 1 Angled 157.5 degrees",ldraw,2457,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2476a,"Plate, Modified 2 x 2 with Pin on Bottom",ldraw,2476a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2477,"Technical , Beam, Modified Perpendicular Holes Bent Thick L-Shape 3 x 5",ldraw,2477,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2479,Propeller 4 Blade 5 Diameter with Rounded Ends and Open Hub,ldraw,2479,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+24855,"Plant Flower Stem with Bar Holder, Bar, and 3 Stems",ldraw,24855,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2488,"Figure, Weapon Whip / Plant Vine",ldraw,2488,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+2493b,Window 1 x 4 x 5 with Hollow Studs,ldraw,2493b,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2494,Glass for Window 1 x 4 x 5,ldraw,2494,Held out,,,No matching connector rule
+24947,"Brick, Round 2 x 2 Dome Bottom with Studs",ldraw,24947,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2496,Wheel Skateboard / Trolley,ldraw,2496,Held out,,,Clearance or seating check failed
+2507,Windscreen 10 x 4 x 2 1/3 Canopy,ldraw,2507,Held out,,,Clearance or seating check failed
+2508,"Plate, Modified 1 x 2 with Long Tow Ball",ldraw,2508,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+25111,"Figure, Weapon Sword, Saber / Dao Curved Blade and Hilt with Bar End",ldraw,25111,Held out,,,No matching connector rule
+25214,"Brick, Round Tube 1 x 1 d. 90 degrees Elbow Macaroni - No Stud - Type 2 - Axle Hole",ldraw,25214,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2525,Flag 6 x 5,ldraw,2525,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+25375,Chain with Tassel,supplemental,25375,Held out,,,Supplemental geometry only
+25386,Hot Dog / Sausage Bun,ldraw,25386,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+25412,"Figure, Hair Tousled and Sticking Out on Both Sides",ldraw,25412,Held out,,,Clearance or seating check failed
+2546,"Bird, Parrot with Small Beak",ldraw,2546,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+25516,"Figure, Crown with Bar",ldraw,25516,Held out,,,Clearance or seating check failed
+2554,Door 1 x 3 x 6 Curved Top,ldraw,2554,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2566,Bar 1.2L with Top Stud and 4 Bar Arms Up (Palm Tree Top),ldraw,2566,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2570,"Figure, Weapon Crossbow",ldraw,2570,Held out,,,No successful anchored replay
+2585,String Reel 2 x 2 Drum,ldraw,2585,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2586,"Figure, Shield Oval",ldraw,2586,Held out,,,No matching connector rule
+25893a,"Plate, Round 1 x 1 with Bar Handle on Short Stem",ldraw,25893a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+25972,"Figure, Hair Swept Back with Slight Widow's Peak and Short Sideburns",ldraw,25972,Held out,,,Clearance or seating check failed
+26139,"Figure, Hair Short Wavy with Center Part",ldraw,26139,Held out,,,Clearance or seating check failed
+26287,"Technical, Axle Connector 3L",ldraw,26287,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2637,"Technical, Link 1 x 16",ldraw,2637,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2653,"Brick, Modified 1 x 4 with Channel",ldraw,2653,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2654a,"Plate, Round 2 x 2 with Rounded Bottom (Boat Stud)",ldraw,2654a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2655,"Plate, Round 2 x 2 Thin with Wheel Holder",ldraw,2655,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+2712,"Technical, Plate Rotor 3 Blade with Toothed Ends and 3 Studs (Propeller)",ldraw,2712,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2714b,"Bar 8L with Stop Rings and Pin (Technical, Figure Accessory Ski Pole) - Flat End",ldraw,2714b,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+27150,"Figure, Utensil Umbrella Folded",ldraw,27150,Held out,,,No matching connector rule
+27152,Lobster with Black Eyes Pattern,ldraw,27152,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2723,"Technical, Disk 3 x 3",ldraw,2723,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+27255,"Plate, Modified 6 x 6 Hexagonal with Pin Hole",ldraw,27255,Held out,,,No successful anchored replay
+27256,Wave Angular Single with Bar End (Lightning Bolt),ldraw,27256,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+27257,"Figure, Weapon Spear Tip",ldraw,27257,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+27262,Windscreen 6 x 4 x 1 Hexagonal with Bar Handle,ldraw,27262,Held out,,,Clearance or seating check failed
+2736,"Technical, Axle 1L with Tow Ball",ldraw,2736,Held out,,,No matching connector rule
+2739a,"Technical, Link 1 x 6 without Stoppers",ldraw,2739a,Held out,,,No matching connector rule
+2741,"Technical, Steering Wheel Large",ldraw,2741,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2743,Technical Slope 4 x 1 x 1 2/3,ldraw,2743,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+27928,"Wedge, Plate 2 x 2 Pentagonal with Center Stud and 1 x 1/2 Raised Tab on Top",ldraw,27928,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+27938,"Technical, Gear Worm Screw, Short",ldraw,27938,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+27940,"Technical, Axle and Pin Connector Hub with 2 Axles on Opposite Sides",ldraw,27940,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2815,Tire Technical Wedge Belt Wheel,ldraw,2815,Held out,,,No matching connector rule
+2817,"Plate, Modified 2 x 2 with Pin Holes",ldraw,2817,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+28220,Large Figure Armor Plate Small,ldraw,28220,Held out,,,Clearance or seating check failed
+2825,"Technical, Beam, Modified Stud Connector Thin 1 x 4",ldraw,2825,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+2827,"Train, Track Plastic (RC Trains) Curve",alternate,53400,Held out,,,compare track ends and radius
+28326,"Vehicle, Mudguard 4 x 3 x 1 with Arch Curved",ldraw,28326,Held out,,,No successful anchored replay
+28466,Stairs 6 x 6 x 4 Curved,ldraw,28466,Held out,,,Clearance or seating check failed
+2850b,Technical Engine Cylinder with Partial Hollow Studs on Top and Bottom Slots,ldraw,2850b,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+2851,Technical Engine Piston Round,ldraw,2851,Held out,,,No matching connector rule
+2852,Technical Engine Connecting Rod,ldraw,2852,Held out,,,Clearance or seating check failed
+2853,Technical Engine Crankshaft,ldraw,2853,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+2854,Technical Engine Crankshaft Center,ldraw,2854,Held out,,,Clearance or seating check failed
+2873,Hinge Train Gate 2 x 4,ldraw,2873,Held out,,,Clearance or seating check failed
+28782,Windscreen 6 x 6 x 2 with 2 Studs on Top,supplemental,28782,Held out,,,Supplemental geometry only
+28870,"Plant Stem, Curved with Bar, Thorns, and Swirls",ldraw,28870,Held out,,,Clearance or seating check failed
+2907,Technical Ball with Grooves,ldraw,2907,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+29117a,Wheel Cover 5 Spoke Wide - for Wheel 18976,ldraw,29117a,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+29117b,Wheel Cover 5 Spoke Framed - for Wheel 18976,ldraw,29117b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+2926,"Plate, Modified 1 x 4 with Wheels Holder",ldraw,2926,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30028b,Tire 14mm D. x 9mm Smooth Small Wide Slick,ldraw,30028b,Held out,,,No matching connector rule
+30029,"Vehicle, Base 4 x 10 x 2/3 with 2 x 4 Recessed Center with Smooth Underside",ldraw,30029,Held out,,,No successful anchored replay
+30031,"Figure, Utensil Handlebars",ldraw,30031,Held out,,,Clearance or seating check failed
+30043,"Plate, Modified 1 x 4 with Bar Arm Down",ldraw,30043,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30044,Window 1 x 2 x 2 2/3 with Rounded Top,ldraw,30044,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30046,Pane for Window 1 x 2 x 2 2/3 Lattice Diamond with Rounded Top,ldraw,30046,Held out,,,No matching connector rule
+30056,Fence 4 x 4 x 2 Quarter Round Spindled with 2 Studs,ldraw,30056,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30089b,"Figure, Utensil Camera Handheld Style with Extended Bar Handle",ldraw,30089b,Held out,,,No matching connector rule
+30090b,"Figure, Visor Scuba Diver Mask",ldraw,30090b,Held out,,,No matching connector rule
+30093,Plant Sea Grass / Seaweed,ldraw,30093,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30094,"Plate, Modified 2 x 2 with Bar Frame Square",ldraw,30094,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30095,Bar 7 x 3 with 4 Clips (Ladder),ldraw,30095,Held out,,,Clearance or seating check failed
+30106,"Figure, Utensil Crystal Ball Globe 2 x 2 x 2",ldraw,30106,Held out,,,No matching connector rule
+30124b,"Figure, Headgear Helmet Motorcycle (Standard)",ldraw,30124b,Held out,,,No matching connector rule
+30126,"Figure, Plume Feathers with Small Pin",ldraw,30126,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30132,"Figure, Weapon Gun, Pistol Revolver - Large Barrel and Solid Handle",ldraw,30132,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30137,"Brick, Modified 1 x 4 with Log Profile",ldraw,30137,Held out,,,Clearance or seating check failed
+30139,"Container, Barrel 4 x 4 x 3.5",ldraw,30139,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30148,"Figure, Utensil Camera Movie Style",ldraw,30148,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30150,"Container, Crate 3 x 4 x 1 2/3 with Handholds",ldraw,30150,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30151,"Brick, Round 2 x 2 x 1 2/3 Dome Top",ldraw,30151,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30153,Rock 1 x 1 Jewel 24 Facet,ldraw,30153,Held out,,,No matching connector rule
+30157a,"Plate, Modified 2 x 4 with Pins and Thin Angled Supports",ldraw,30157a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30159,Magnet Holder Plate 2 x 2 Bottom with Hole,ldraw,30159,Held out,,,No successful anchored replay
+30162,"Figure, Utensil Binoculars Town",ldraw,30162,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30171b,"Figure, Headgear Cap, Aviator",ldraw,30171b,Held out,,,No matching connector rule
+30172,"Figure, Headgear Pith Helmet",ldraw,30172,Held out,,,No matching connector rule
+30218,"Clam Shell, Folding - Continuous Scalloped Inner Lip",supplemental,30218,Held out,,,Supplemental geometry only
+30222,Ice Pop (Freezer / Lollipop / Lolly / Pole / Popsicle / Stick),ldraw,30222,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30229,"Figure, Utensil Zipline Trolley with Handle and Pulley Wheel",ldraw,30229,Held out,,,Clearance or seating check failed
+30249,Slope 55 6 x 1 x 5 without Bottom Stud Holders,ldraw,30249,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30259a,Road Sign 2 x 2 Triangle with Clip,ldraw,30259a,Held out,,,No matching connector rule
+30261,Road Sign 2 x 2 Round with Clip,ldraw,30261,Held out,,,No matching connector rule
+30350b,"Tile, Modified 2 x 3 with 2 Open O Clips",ldraw,30350b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30361a,"Brick, Round 2 x 2 x 2 Robot Body without Bottom Axle Holder",ldraw,30361a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30374,Bar 4L (Lightsaber Blade / Wand),ldraw,30374,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30375,"Torso Mechanical, Battle Droid",ldraw,30375,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+30377,"Arm Mechanical, Battle Droid",ldraw,30377,Held out,,,Clearance or seating check failed
+30394,"Vehicle, Digger Bucket 7 Teeth 3 x 6 with Locking 2 Finger Hinge",ldraw,30394,Held out,,,No matching connector rule
+30395,Hook with Tow Ball,ldraw,30395,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+30407,"Hinge Plate 1 x 8 with Angled Side Extensions, Squared Plate Underside",ldraw,30407,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+30552,Hinge Cylinder 1 x 2 Locking with 1 Finger and Axle Hole on Ends with Slots,ldraw,30552,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+30553,Hinge Cylinder 1 x 2 Locking with 2 Fingers and Axle Hole on Ends with Slots,ldraw,30553,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+30554b,"Hinge Cylinder 1 x 3 Locking with 1 Finger and 2 Fingers on Ends, with Hole",ldraw,30554b,Held out,,,No matching connector rule
+30602,"Slope, Curved 2 x 2 Lip",ldraw,30602,Held out,,,No matching connector rule
+30647,"Vehicle, Fairing 1 x 4 Side Flaring Intake with 2 Pins",ldraw,30647,Held out,,,No matching connector rule
+3065,Brick 1 x 2 without Bottom Tube,ldraw,3065,Held out,,,Clearance or seating check failed
+3067a,Brick 1 x 6 without Bottom Tubes,ldraw,3067a,Held out,,,Clearance or seating check failed
+30699,Tire 43.2 x 14 Solid,ldraw,30699,Held out,,,No matching connector rule
+3172,"Plate, Modified 1 x 2 with Pin Hole on End",ldraw,3172,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+3184,"Plate, Modified 1 x 4 with Tow Ball",ldraw,3184,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+32000,"Technical, Brick 1 x 2 with Holes",ldraw,32000,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32002,"Technical, Pin 3/4",ldraw,32002,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+32009,"Technical, Beam, Modified Bent Thick 1 x 11.5 Double",ldraw,32009,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32013,"Technical, Axle and Pin Connector Angled #1",ldraw,32013,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32014,"Technical, Axle and Pin Connector Angled #6 - 90 degrees",ldraw,32014,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32015,"Technical, Axle and Pin Connector Angled #5 - 112.5 degrees",ldraw,32015,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32016,"Technical, Axle and Pin Connector Angled #3 - 157.5 degrees",ldraw,32016,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32017,"Technical, Beam Thin 1 x 5",ldraw,32017,Held out,,,Clearance or seating check failed
+32019,Tire 62.4 x 20 S,ldraw,32019,Held out,,,No matching connector rule
+32034,"Technical, Axle and Pin Connector Angled #2 - 180 degrees",ldraw,32034,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32039,"Technical, Axle Connector with Axle Hole",ldraw,32039,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32054,"Technical, Pin 3L with Friction Ridges and Stop Bush",ldraw,32054,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32056,"Technical, Beam, Modified Bent Thin L-Shape 3 x 3",ldraw,32056,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32062,"Technical, Axle 2L Notched",ldraw,32062,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+32063,"Technical, Beam Thin 1 x 6",ldraw,32063,Held out,,,Clearance or seating check failed
+32065,"Technical, Beam Thin 1 x 7",ldraw,32065,Held out,,,Clearance or seating check failed
+32068,"Technical, Axle and Pin Connector Perpendicular 3L with Pin Hole",ldraw,32068,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32069,"Technical, Steering Arm with Pins",ldraw,32069,Held out,,,Clearance or seating check failed
+32072,"Technical, Gear Knob Cog Wheel with Axle Hole (+ Orientation)",ldraw,32072,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32125,"Technical, Plate Rotor 3 Blade with Smooth Ends and 6 Studs (Propeller)",ldraw,32125,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32126,"Technical, Axle and Pin Connector Toggle Joint Smooth",ldraw,32126,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32138,"Technical, Pin Double with Axle Hole",ldraw,32138,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32140,"Technical, Beam, Modified Bent Thick L-Shape 2 x 4",ldraw,32140,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32184,"Technical, Axle and Pin Connector Perpendicular 3L with Center Pin Hole",ldraw,32184,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32187,Technical Driving Ring Extension,ldraw,32187,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+32192,"Technical, Axle and Pin Connector Angled #4 - 135 degrees",ldraw,32192,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32198,"Technical, Gear 20 Tooth Bevel",ldraw,32198,Held out,,,No matching connector rule
+32199,"Hose, Soft Axle 11L",ldraw,32199,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32200,"Hose, Soft Axle 12L",ldraw,32200,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32201,"Hose, Soft Axle 14L",ldraw,32201,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32202,"Hose, Soft Axle 16L",ldraw,32202,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32209,"Technical, Axle 5.5L with Stop",ldraw,32209,Held out,,,No matching connector rule
+32235,"Hose, Soft Axle 19L",ldraw,32235,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32249,"Technical, Beam, Modified L-Shape Quarter Ellipse Thin 3 x 3",ldraw,32249,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32250,"Technical, Beam, Modified L-Shape Quarter Ellipse Thin 3 x 5",ldraw,32250,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32251,"Technical, Beam, Modified L-Shape Quarter Ellipse Thin 5 x 7",ldraw,32251,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32269,"Technical, Gear 20 Tooth Double Bevel",ldraw,32269,Held out,,,No matching connector rule
+32270,"Technical, Gear 12 Tooth Double Bevel",ldraw,32270,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32271,"Technical, Beam, Modified Bent Thick 1 x 9 (7 - 3)",ldraw,32271,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32278,"Technical, Beam Thick 1 x 15",ldraw,32278,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32291,"Technical, Axle and Pin Connector Perpendicular Double",ldraw,32291,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32293,"Technical, Link 1 x 9",ldraw,32293,Held out,,,No matching connector rule
+32294,Technical Wishbone Suspension Arm,ldraw,32294,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32316,"Technical, Beam Thick 1 x 5",ldraw,32316,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32333,"Technical, Pin Connector Block 1 x 5 x 3",ldraw,32333,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32348,"Technical, Beam, Modified Bent Thick 1 x 7 (4 - 4)",ldraw,32348,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32449,"Technical, Beam Thin 1 x 4 - Axle Holes",ldraw,32449,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+3245c,Brick 1 x 2 x 2 with Inside Stud Holder,ldraw,3245c,Held out,,,Clearance or seating check failed
+32474,Technical Ball Joint,ldraw,32474,Held out,,,No matching connector rule
+32494,"Technical, Steering CV Joint",ldraw,32494,Held out,,,Clearance or seating check failed
+32498,"Technical, Gear 36 Tooth Double Bevel",ldraw,32498,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+32523,"Technical, Beam Thick 1 x 3",ldraw,32523,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32524,"Technical, Beam Thick 1 x 7",ldraw,32524,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32525,"Technical, Beam Thick 1 x 11",ldraw,32525,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32526,"Technical, Beam, Modified Bent Thick L-Shape 3 x 5",ldraw,32526,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32527,"Technical, Panel Fairing # 5 Small Short, Large Hole, Side A",ldraw,32527,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32528,"Technical, Panel Fairing # 6 Small Short, Large Hole, Side B",ldraw,32528,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32529,"Technical, Pin Connector Plate with Hole on Bottom",ldraw,32529,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32534,"Technical, Panel Fairing # 7 Small Long, Large Hole, Side A",ldraw,32534,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32535,"Technical, Panel Fairing # 8 Small Long, Large Hole, Side B",ldraw,32535,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32556,"Technical, Pin 3L without Friction Ridges",ldraw,32556,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+32557,"Technical, Pin Connector Perpendicular Double 3L",ldraw,32557,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+32580,"Hose, Soft Axle 7L",ldraw,32580,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+32602,"Figure, Hair Wavy and Windblown to One Side",ldraw,32602,Held out,,,Clearance or seating check failed
+32606,Plant Flower with Bar and Small Pin Hole,ldraw,32606,Held out,,,Clearance or seating check failed
+33048,"Turkey Body (No Drumsticks), Type 1",ldraw,33048,Held out,,,No matching connector rule
+33051,Apple,ldraw,33051,Held out,,,No matching connector rule
+33057,"Turkey Drumstick, 20mm with Round Opening on Back",ldraw,33057,Held out,,,Clearance or seating check failed
+33078,Hot Dog / Sausage,ldraw,33078,Held out,,,No matching connector rule
+33085,Banana,ldraw,33085,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+33125,Croissant with Rounded Ends,ldraw,33125,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+33172,Carrot / Club,ldraw,33172,Held out,,,No matching connector rule
+33183,Plant Stem with Bar (Carrot Top / Twig),ldraw,33183,Held out,,,No matching connector rule
+33212,Wheel Wagon 56mm,ldraw,33212,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+33299a,"Technical, Beam, Modified Crank / Pin 1 x 3 - Axle Holes",ldraw,33299a,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+33320,Frog,ldraw,33320,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+3429,"Vehicle, Forklift 2 x 2 Fork",ldraw,3429,Held out,,,No matching connector rule
+3430,"Vehicle, Forklift 2 x 2 Plate",ldraw,3430,Held out,,,No successful anchored replay
+3464b,Wheel Center Small with Stub Axles (Pulley Wheel),ldraw,3464b,Held out,,,No matching connector rule
+3475b,"Engine, Smooth Small, 1 x 2 Side Plate with Axle Holders",ldraw,3475b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+35157,Glass for Train Door with Lip on All Sides,ldraw,35157,Held out,,,No matching connector rule
+35185,"Technical, Gear 20 Tooth Double Bevel with Clutch on Both Sides",ldraw,35185,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+35186,Technical Driving Ring Extension with 8 Teeth Inside and Outside,ldraw,35186,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+35188,Technical Changeover Rotary Catch,ldraw,35188,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+35189,"Technical, Steering Brake Rotor 3 Pin Holes Round",ldraw,35189,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+35442,"Plate, Round 2 x 2 Gear 6 Tooth",ldraw,35442,Held out,,,Clearance or seating check failed
+35443,"Plate, Round 4 x 4 Gear 10 Tooth",ldraw,35443,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+35446,"Plate, Round 6 x 6 Gear 14 Tooth",ldraw,35446,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+35463,"Tile, Modified 1 x 1 with Tooth / Ear Vertical, Triangular",ldraw,35463,Held out,,,No matching connector rule
+35574,Cone 2 x 2 x 1 2/3 with Stacked Rings (Beehive / Cotton Candy),ldraw,35574,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+35649,"Tile, Modified 1 x 2 Diamond with Bar",ldraw,35649,Held out,,,Clearance or seating check failed
+35654,Bar 1 x 4 x 1 2/3 (Grille Guard / Push Bumper),ldraw,35654,Held out,,,Clearance or seating check failed
+3590,"Technical , Gear 12 Tooth with Clutch",ldraw,3590,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+3614b,"Plate, Round 1 x 1 with Tow Ball with Hexagon Shaped Hole (Homemaker Figure / Maxifigure Hand)",supplemental,3614b,Held out,,,Supplemental geometry only
+3624,"Figure, Headgear Hat, Police",ldraw,3624,Held out,,,Clearance or seating check failed
+3639,Hinge Plate 2 x 4 with Articulated Joint - Male,ldraw,3639,Held out,,,No successful anchored replay
+3640,Hinge Plate 2 x 4 with Articulated Joint - Female,ldraw,3640,Held out,,,No successful anchored replay
+3647,"Technical, Gear 8 Tooth",ldraw,3647,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+3648,"Technical, Gear 24 Tooth with 1 Axle Hole",ldraw,3648,Held out,,,Clearance or seating check failed
+3649,"Technical, Gear 40 Tooth",ldraw,3649,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+3650c,"Technical, Gear 24 Tooth Crown - Reinforced",ldraw,3650c,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+3673,"Technical, Pin without Friction Ridges",ldraw,3673,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+36752a,"Figure, Utensil Wand",ldraw,36752a,Held out,,,No matching connector rule
+3688,Slope 75 2 x 2 x 2 Quadruple Convex,ldraw,3688,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+3705,"Technical, Axle 4L",ldraw,3705,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+3706,"Technical, Axle 6L",ldraw,3706,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+3707,"Technical, Axle 8L",ldraw,3707,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+3708,"Technical, Axle 12L",ldraw,3708,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+3711,"Technical, Link Chain",ldraw,3711,Held out,,,No matching connector rule
+3713,Technical Bush,ldraw,3713,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+3730,"Plate, Modified 2 x 2 with Tow Ball Socket, Short, 4 Slots",ldraw,3730,Held out,,,No successful anchored replay
+3737,"Technical, Axle 10L",ldraw,3737,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+37383,Wheel 62.3mm D. x 42mm Technical Racing Large with Silver Outline Pattern,ldraw,37383,Held out,,,No successful anchored replay
+3742,Plant Flower Small,ldraw,3742,Held out,,,No matching connector rule
+3755a,Brick 1 x 3 x 5,ldraw,3755a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+37695,"Plant Stem with Bar, 3 Leaves, and Small Pin Hole",ldraw,37695,Held out,,,Clearance or seating check failed
+37762,"Figure, Utensil Candle",ldraw,37762,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+37775,Wave Rounded Straight Single with Small Pin End (Candle Flame),ldraw,37775,Held out,,,No matching connector rule
+37776,"Figure, Utensil Lantern",ldraw,37776,Held out,,,Clearance or seating check failed
+3828,1 x 2 Steering Wheel,ldraw,3828,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+38320,Pane for Window 1 x 2 x 2 Lattice Diamond,ldraw,38320,Held out,,,No matching connector rule
+3833,"Figure, Headgear Helmet Construction",ldraw,3833,Held out,,,Clearance or seating check failed
+3834,"Figure, Headgear Fire Helmet",ldraw,3834,Held out,,,Clearance or seating check failed
+3836,"Figure, Utensil Push Broom",ldraw,3836,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3837,"Figure, Utensil Shovel / Spade - Handle with Round End",ldraw,3837,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3838,Figure Air Tanks,ldraw,3838,Held out,,,No matching connector rule
+3839b,"Plate, Modified 1 x 2 with Bar Handles - Flat Ends, Low Attachment",ldraw,3839b,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3841,"Figure, Utensil Pickaxe",ldraw,3841,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3848,"Figure, Weapon Axe, Halberd",ldraw,3848,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3852b,"Figure, Utensil Hairbrush - 10mm Handle",ldraw,3852b,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3873,"Technical, Link Tread",ldraw,3873,Held out,,,No matching connector rule
+3878,"Figure, Headgear Hat, Top Hat",ldraw,3878,Held out,,,Clearance or seating check failed
+3898,"Figure, Headgear Hat, Chef Toque",ldraw,3898,Held out,,,Clearance or seating check failed
+3900,"Figure, Utensil Signal Paddle",ldraw,3900,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+3942c,Cone 2 x 2 x 2 - Open Stud,ldraw,3942c,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+3956,Bracket 2 x 2 - 2 x 2 with 2 Holes,ldraw,3956,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+3961,Dish 8 x 8 Inverted (Radar) - Solid Studs,ldraw,3961,Held out,,,No successful anchored replay
+39790,"Technical, Beam, Modified Frame Thick 11 x 15 Open Center",ldraw,39790,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+39793,"Technical, Pin Connector Block, Beam 1 x 3 x 3",ldraw,39793,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+39794,"Technical, Beam, Modified Frame Thick 7 x 11 Open Center",ldraw,39794,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4006,"Figure, Utensil Tool Spanner Wrench / Screwdriver",ldraw,4006,Held out,,,Clearance or seating check failed
+4019,"Technical, Gear 16 Tooth - Axle Hole with Open Sides",ldraw,4019,Held out,,,No matching connector rule
+40234,Rat / Mouse,ldraw,40234,Held out,,,No matching connector rule
+40243,Stairs Spiral Step,ldraw,40243,Held out,,,No matching connector rule
+40244,Support 1 x 1 x 5 1/3 Spiral Staircase Axle,ldraw,40244,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4034,Glass for Train Window 1 x 4 x 3,ldraw,4034,Held out,,,No matching connector rule
+40378,Dinosaur Tail / Neck Middle Section with Bar Hole and Technical Pin,ldraw,40378,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+40379,Dinosaur Tail End Section / Horn,ldraw,40379,Held out,,,No matching connector rule
+40490,"Technical, Beam Thick 1 x 9",ldraw,40490,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4081b,"Plate, Modified 1 x 1 with Light Attachment - Thick Ring",ldraw,4081b,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+40918-f1,Technical Linear Actuator Long with Dark Bluish Gray Ends,ldraw,40918-f1,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+4094b,"Figure, Utensil Umbrella Top with No Bottom Flaps, 6 x 6 with Top Stud",ldraw,4094b,Held out,,,No successful anchored replay
+4095,Bar 6.6L with Stop Ring (Patio Umbrella Stand),ldraw,4095,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+41239,"Technical, Beam Thick 1 x 13",ldraw,41239,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4133,Pane for Window 2 x 4 x 3,ldraw,4133,Held out,,,No matching connector rule
+41334,"Figure, Headgear Cap, Knit",ldraw,41334,Held out,,,Clearance or seating check failed
+41475-f1,"Technical, Shock Absorber 9.5L (Hard Spring)",ldraw,41475-f1,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+41530,Propeller 8 Blade 5 Diameter,ldraw,41530,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+41531,Cylinder 4 x 4 x 1 2/3 with Pin Holes and Center Bar,ldraw,41531,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+41532,Hinge Cylinder 1 x 3 Locking with 1 Finger and Pin with Round Hole and Friction Ridges on Ends,ldraw,41532,Held out,,,Clearance or seating check failed
+41669,1 x 3 Tooth with Axle Hole,ldraw,41669,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+41677,"Technical, Beam Thin 1 x 2 - Axle Holes",ldraw,41677,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+41678,"Technical, Axle and Pin Connector Perpendicular Double Split",ldraw,41678,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+4175,Ladder 1 1/2 x 2 x 2,ldraw,4175,Held out,,,No successful anchored replay
+41764,Wedge 6 x 2 Inverted Right,ldraw,41764,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+41765,Wedge 6 x 2 Inverted Left,ldraw,41765,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+41835,"Bird, Small",ldraw,41835,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+4185,Technical Wedge Belt Wheel (Pulley),ldraw,4185,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+41862,"Plate, Modified 2 x 2 with Vents",ldraw,41862,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+42003,"Technical, Axle and Pin Connector Perpendicular 3L with 2 Pin Holes",ldraw,42003,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+42023,"Slope, Curved 6 x 1 Inverted",ldraw,42023,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+4218b,Garage Roller Door Section without Handle,ldraw,4218b,Held out,,,No matching connector rule
+42409,"Rock 4 x 4 Crystal, Ice Snowflake",ldraw,42409,Held out,,,Clearance or seating check failed
+42446,Figure Neck Bracket with Back Stud - Thin Back Wall,ldraw,42446,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+42448,Door 1 x 4 x 9 Arched Gate with Bars and Three Studs,ldraw,42448,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+42509,Glass for Window 1 x 6 x 6 Flat Front,ldraw,42509,Held out,,,No matching connector rule
+42511,"Figure, Utensil Skateboard Deck",ldraw,42511,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+42529,Technical Tread Sprocket Wheel Extra Large,ldraw,42529,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+42531,"Technical, Panel Car Mudguard Arched #30 9 x 2 x 3 Straight Top",ldraw,42531,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+42610,"Wheel 11mm D. x 8mm with Center Groove, 4 Spokes",ldraw,42610,Held out,,,Clearance or seating check failed
+4274,"Technical, Pin 1/2 without Friction Ridges",ldraw,4274,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+4285b,Dish 6 x 6 Inverted (Radar) Webbed - Type 2 (Underside Attachment Positions at 90 degrees),ldraw,4285b,Held out,,,No successful anchored replay
+43093,"Technical, Axle 1L with Pin with Friction Ridges",ldraw,43093,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+4332,"Figure, Utensil Broom",ldraw,4332,Held out,,,No matching connector rule
+4342,Bread / Baguette,ldraw,4342,Held out,,,No matching connector rule
+4346,"Container, Box 2 x 2 x 2 Door with Slot",ldraw,4346,Held out,,,Clearance or seating check failed
+4349,"Figure, Utensil Loudhailer / Megaphone / SW Blaster",ldraw,4349,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+43713,Wedge 6 x 4 Triple Inverted Curved,ldraw,43713,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+43857,"Technical, Beam Thick 1 x 2",ldraw,43857,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+43892,Elephant Tail / Trunk with Bar End - Short Curved Tip,ldraw,43892,Held out,,,Clearance or seating check failed
+44224,Technical Rotation Joint Disk with Large Pin Hole and 3L Beam Thick,ldraw,44224,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+44225,Technical Rotation Joint Disk with Large Pin and 3L Beam Thick,ldraw,44225,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+44294,"Technical, Axle 7L",ldraw,44294,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+44309,Tire 43.2 x 22 ZR,ldraw,44309,Held out,,,No matching connector rule
+44352,"Technical, Panel Fairing #22 Large Short, Small Hole, Side A",ldraw,44352,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+44353,"Technical, Panel Fairing #23 Large Short, Small Hole, Side B",ldraw,44353,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+44359,Cylinder Hemisphere 3 x 3 Ball Turret,ldraw,44359,Held out,,,No matching connector rule
+44374,"Technical, Beam, Modified Rotor Thin 3 Blade",ldraw,44374,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+44375b,Dish 6 x 6 Inverted (Radar) - Solid Studs,ldraw,44375b,Held out,,,No successful anchored replay
+4448,Glass for Window 4 x 4 x 3 Roof,ldraw,4448,Held out,,,No matching connector rule
+4459,"Technical, Pin with Long Friction Ridges",ldraw,4459,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+4460b,Slope 75 2 x 1 x 3 - Hollow Stud,ldraw,4460b,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+44771,Tire 68.8 x 36 ZR,ldraw,44771,Held out,,,No matching connector rule
+44809,"Technical, Pin Connector Perpendicular 2 x 2 Bent",ldraw,44809,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4489b,"Wheel Wagon Large 33mm D., Hole Notched for Wheels Holder Pin",ldraw,4489b,Held out,,,No matching connector rule
+4519,"Technical, Axle 3L",ldraw,4519,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+4523,Figure Container D-Basket,ldraw,4523,Held out,,,No matching connector rule
+4527,"Technical, Panel Curved #52 3 x 13 Tapered Left",ldraw,4527,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+4528,"Figure, Utensil Frying Pan",ldraw,4528,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+4533,"Container, Cupboard 2 x 3 x 2 Door",ldraw,4533,Held out,,,No matching connector rule
+4536,"Container, Cupboard 2 x 3 Drawer",ldraw,4536,Held out,,,No matching connector rule
+45590,"Technical, Axle Connector Double - Flexible Rubber",ldraw,45590,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+4593,Antenna Small Lever,ldraw,4593,Held out,,,No matching connector rule
+4595,"Brick, Modified 1 x 2 x 2/3 with Studs on Sides and Extended Stud Receptacle",ldraw,4595,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+4596,"Plate, Modified 1 x 2 with Long Stud Holder (Space Wing)",ldraw,4596,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+4600,"Plate, Modified 2 x 2 with Wheels Holder",ldraw,4600,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+4624,Wheel 8mm D. x 6mm,ldraw,4624,Held out,,,No matching connector rule
+46372,"Technical, Gear 28 Tooth Double Bevel",ldraw,46372,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+46667,"Engine, Large, Center, 10 Blades",ldraw,46667,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+46834,"Technical, Clutch Connector Female / Outside",ldraw,46834,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+46835,"Technical, Clutch Connector Male / Inside",ldraw,46835,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+4697b,Pneumatic T Piece Second Version (T Bar with Ball in Center),ldraw,4697b,Held out,,,Clearance or seating check failed
+4716,"Technical, Gear Worm Screw, Long",ldraw,4716,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+4719,Bicycle Frame with Handlebars,ldraw,4719,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+4738a,"Container, Treasure Chest Bottom with Slots in Back",ldraw,4738a,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+4739,"Container, Treasure Chest Lid Curved with Thick Hinge",ldraw,4739,Held out,,,Clearance or seating check failed
+4742,Cone 4 x 4 x 2 Hollow No Studs,ldraw,4742,Held out,,,No matching connector rule
+47455,Technical Rotation Joint Ball Loop with 2 Perpendicular Pins with Friction,ldraw,47455,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+47458,"Slope, Curved 1 x 2 x 2/3 Wing End",ldraw,47458,Held out,,,Clearance or seating check failed
+47844,Windscreen 9 x 3 x 1 2/3 Bubble Canopy,ldraw,47844,Held out,,,No successful anchored replay
+47973,"Hinge 1 x 3 with Two Pins, Locking 1 Finger - Round Pin Holes",ldraw,47973,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+47994,"Technical, Pin Double Triangle 1 x 3 with 2 Clips with Round Pin Holes",ldraw,47994,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+48002a,"Boat, Mast 2 x 2 x 20 with Holes and Axle Hole (x Shape / + Orientation)",ldraw,48002a,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+48168,"Technical Turntable 56 Tooth, Top",ldraw,48168,Held out,,,No successful anchored replay
+48171,"Technical, Brick Modified 2 x 2 with Pin Hole and Rotation Joint Ball Half Vertical",ldraw,48171,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+48452,"Technical Turntable 56 Tooth, Base",ldraw,48452,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+48496,"Technical, Pin Connector Toggle Joint Smooth Double with 2 Pins",ldraw,48496,Digital replay passed,pin,6541,Only the recorded relative pose and insertion direction
+4856b,Wedge 6 x 4 Triple Inverted with Connections between 4 Studs,supplemental,4856b,Held out,,,Supplemental geometry only
+4861,Slope 45 3 x 4 Double / 33,ldraw,4861,Held out,,,No successful anchored replay
+4870,"Plate, Modified 2 x 2 Thin with Dual Wheels Holder - Split Pins",ldraw,4870,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+48723,"Technical, Axle Connector Hub with 4 Bars and Pin Hole",ldraw,48723,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+48729b,Bar 1L with Clip Mechanical Claw - Cut Edges and Hole on Side,ldraw,48729b,Held out,,,No matching connector rule
+48812,Dog / Wolf,ldraw,48812,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+48989,"Technical, Pin Connector Perpendicular 3L with 4 Pins",ldraw,48989,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+49097,"Vehicle, Mudguard 3 x 3 x 1 with Arch Round",ldraw,49097,Held out,,,No successful anchored replay
+49309,Cone 2 x 2 x 2 Inverted,ldraw,49309,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+49577,Plant Thallus / Seaweed / Coral,ldraw,49577,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+50450,"Technical, Axle 32L",ldraw,50450,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+50451,"Technical, Axle 16L",ldraw,50451,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+5058,"Plant Plate, Round 1 x 2 with Layered Leaves",supplemental,5058,Held out,,,Supplemental geometry only
+50745,"Vehicle, Mudguard 4 x 2 1/2 x 1 2/3 with Arch Round",ldraw,50745,Held out,,,No successful anchored replay
+50747,Windscreen 6 x 6 x 3 Canopy Half Sphere with Dual 2 Fingers,ldraw,50747,Held out,,,No matching connector rule
+50861,Tire 21mm D. x 6mm Motorcycle,ldraw,50861,Held out,,,No matching connector rule
+50862,Wheel 15mm D. x 6mm Motorcycle,ldraw,50862,Held out,,,No matching connector rule
+50923,"Technical, Beam, Modified Ball Joint Angled 1 x 2",ldraw,50923,Held out,,,Clearance or seating check failed
+50946,"Vehicle, Grille 1 x 2 x 2 2/3 Sloping",ldraw,50946,Held out,,,No successful anchored replay
+50951,Tire 14mm D. x 6mm Solid Smooth,ldraw,50951,Held out,,,No matching connector rule
+50955,Wedge 10 x 3 Left,ldraw,50955,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+50956,Wedge 10 x 3 Right,ldraw,50956,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+50990b,Dish 10 x 10 Inverted (Radar) - Solid Studs,ldraw,50990b,Held out,,,No successful anchored replay
+51266,Glass for Window 1 x 3 x 3 Flat Front,ldraw,51266,Held out,,,No matching connector rule
+51283,"Figure, Headgear Helmet Round Fishbowl",ldraw,51283,Held out,,,No matching connector rule
+5151,"Plant Plate, Round 1 x 2 with Curved, Upright Leaf",supplemental,5151,Held out,,,Supplemental geometry only
+52031,Wedge 4 x 6 x 2/3 Triple Curved,ldraw,52031,Held out,,,No successful anchored replay
+52395,"Boat, Ship's Wheel with Slotted Pin",ldraw,52395,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+5264,"Plate, Round 1 x 1 with Clip on Bottom",ldraw,5264,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+52730,"Technical, Steering CV Joint Wide with 3L Axle",ldraw,52730,Held out,,,No matching connector rule
+53118,"Figure, Utensil Video Game Controller",ldraw,53118,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+53451,Barb / Claw / Horn / Tooth - Small,ldraw,53451,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+53585,Technical Ball Joint with Through Axle Hole,ldraw,53585,Held out,,,No matching connector rule
+53989,"Arm Mechanical, Exo-Force Thin Support",ldraw,53989,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+54095,"Slope, Curved 8 x 8 x 2 Double",ldraw,54095,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+54120,Tire 94.8 x 44 R Balloon,ldraw,54120,Held out,,,No matching connector rule
+5414,Wedge 4 x 1 Right,supplemental,5414,Held out,,,Supplemental geometry only
+5415,Wedge 4 x 1 Left,supplemental,5415,Held out,,,Supplemental geometry only
+5426,"Technical, Panel Curved #53 3 x 13 Tapered Right",ldraw,5426,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+55013,"Technical, Axle 8L with Stop",ldraw,55013,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+55236,Plant Vine Seaweed / Appendage Spiked / Spine,ldraw,55236,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+55615,"Technical, Pin Connector Perpendicular 3 x 3 Bent with 4 Pins",ldraw,55615,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+55706,Dragon Wing 8 x 10,ldraw,55706,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+55976,Tire 56 x 26 Balloon,ldraw,55976,Held out,,,No matching connector rule
+55978,Tire 37 x 22 ZR,ldraw,55978,Held out,,,No matching connector rule
+55981,"Wheel 18mm D. x 14mm with Pin Hole, Fake Bolts and Shallow Spokes",ldraw,55981,Held out,,,Clearance or seating check failed
+55982,"Wheel 18mm D. x 14mm with Axle Hole, Fake Bolts and Shallow Spokes",ldraw,55982,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+56890,Tire 24 x 12 R Balloon,ldraw,56890,Held out,,,No matching connector rule
+56898,Tire 43.2 x 14 Offset Tread,ldraw,56898,Held out,,,No matching connector rule
+56903,Wheel 18mm D. x 8mm with Fake Bolts and Shallow Spokes and Axle Hole,ldraw,56903,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+56904,Wheel 30mm D. x 14mm,ldraw,56904,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+56907,Tire 81.6 x 36 R Technical Straight Tread,ldraw,56907,Held out,,,No matching connector rule
+57515,"Technical, Steering Arm 6 x 2 with Tow Ball Socket Rounded, Chamfered",ldraw,57515,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+57518,"Technical, Link Tread Wide with 2 Pin Holes",ldraw,57518,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+57519,Technical Tread Sprocket Wheel Large,ldraw,57519,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+57520,Technical Tread Sprocket Wheel Small,ldraw,57520,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+57585,"Technical, Axle Connector Hub with 3 Axles",ldraw,57585,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+57894,Window 1 x 4 x 6 with 3 Panes,ldraw,57894,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+57895,Glass for Window 1 x 4 x 6,ldraw,57895,Held out,,,No matching connector rule
+57906,Hinge Plate 3 x 12 with Angled Side Extensions and Tapered Ends,ldraw,57906,Held out,,,No successful anchored replay
+58088,Wheel Cover 7 Spoke with Axle Hole - 56mm D. - for Wheel 44772,ldraw,58088,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+58176,Bar with Light Bulb Cover,ldraw,58176,Held out,,,Clearance or seating check failed
+58177,"Technical, Axle and Pin Connector 3 x 3 with Axle, 2 Pin Holes and Axle Hole",ldraw,58177,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+59230,"Arm Mechanical, Straight with Clips at 90 degrees (Vertical Grip)",ldraw,59230,Held out,,,No matching connector rule
+59231,"Figure, Shield Circular / Round Flat Face",ldraw,59231,Held out,,,No successful anchored replay
+59232,"Figure, Weapon Spiked Flail / Mace",ldraw,59232,Held out,,,No matching connector rule
+59233,Wave Angular Double with Bar Handle (Electric Zigzag / Lightning Bolt),ldraw,59233,Held out,,,No matching connector rule
+59275a,Figure Footgear Flipper,ldraw,59275a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+59363,"Figure, Hair Female Mid-Length with Braid Around Sides",ldraw,59363,Held out,,,Clearance or seating check failed
+59443,"Technical, Axle Connector 2L (Smooth with x Hole + Orientation)",ldraw,59443,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+59895,Tire 14mm D. x 4mm Smooth Small Single with Number Embossed on Side,ldraw,59895,Held out,,,No matching connector rule
+6014b,"Wheel 11mm D. x 12mm, Hole Notched for Wheels Holder Pin",ldraw,6014b,Held out,,,No matching connector rule
+6016,Bar 1 x 4 x 3 Window Grille,ldraw,6016,Held out,,,Clearance or seating check failed
+6020,Bar 7 x 3 with 2 U Clips (Ladder),ldraw,6020,Held out,,,Clearance or seating check failed
+60208,Wheel 31mm D. x 15mm Technical,ldraw,60208,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+6039,Cone 2 x 2 x 1 2/3 Octagonal,ldraw,6039,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6041,Propeller 3 Blade 3 Diameter with Axle Hole,ldraw,6041,Held out,,,No matching connector rule
+6044,Slope 53 3 x 1 x 3 1/3 with Studs on Slope,ldraw,6044,Held out,,,Clearance or seating check failed
+604553,"Figure, Utensil Tool 4-Way Lug Wrench",ldraw,604553,Held out,,,No matching connector rule
+60483,"Technical, Beam Thick 1 x 2 - Axle Hole",ldraw,60483,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+60485,"Technical, Axle 9L",ldraw,60485,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+60601,Glass for Window 1 x 2 x 2 Flat Front,ldraw,60601,Held out,,,No matching connector rule
+60602,Glass for Window 1 x 2 x 3 Flat Front,ldraw,60602,Held out,,,No matching connector rule
+60603,Glass for Window 1 x 4 x 3 - Opening,ldraw,60603,Held out,,,No matching connector rule
+60608,Pane for Window 1 x 2 x 3 with Thick Corner Tabs,ldraw,60608,Held out,,,No matching connector rule
+60614,"Door 1 x 2 x 3 with Vertical Handle, Mold for Tabless Frames",ldraw,60614,Held out,,,No matching connector rule
+60616a,Door 1 x 4 x 6 with Stud Handle,ldraw,60616a,Held out,,,No matching connector rule
+60621,Door 1 x 4 x 6 Barred with Stud Handle,ldraw,60621,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+60623,Door 1 x 4 x 6 with 4 Panes and Stud Handle,ldraw,60623,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+6064b,Plant Prickly Bush 2 x 2 x 4,ldraw,6064b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+6070,Windscreen 5 x 2 x 1 2/3,ldraw,6070,Held out,,,No successful anchored replay
+60800a,Shutter for Window 1 x 2 x 3 with Hinges and Handle,ldraw,60800a,Held out,,,Clearance or seating check failed
+60849,"Figure, Utensil Hose Nozzle Elaborate",ldraw,60849,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+6086,Octopus,ldraw,6086,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+6093a,"Figure, Hair Female Ponytail",ldraw,6093a,Held out,,,Clearance or seating check failed
+6105,Door 1 x 4 x 8 Curved Top,ldraw,6105,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+61054,"Technical , Axle and Pin Connector 2 x 7 with 2 Ball Joint Sockets, Squared Ends, Closed Side Axle Holes",ldraw,61054,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+61069,"Technical, Panel Engine Block Half / Side Intake",ldraw,61069,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+61070,"Technical, Panel Car Mudguard Right",ldraw,61070,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+61071,"Technical, Panel Car Mudguard Left",ldraw,61071,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+61073,"Technical , Panel Car Spoiler 3 x 8 with Three Holes",ldraw,61073,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+61183,"Figure, Hair Swept Back Tousled",ldraw,61183,Held out,,,No matching connector rule
+61184,"Technical, Pin 1/2 with 2L Bar Extension (Flick Missile)",ldraw,61184,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+6120,"Figure, Utensil Ski with Hinge",ldraw,6120,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+6124,"Figure, Utensil Magic Wand",ldraw,6124,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+61252,"Plate, Modified 1 x 1 with Open O Clip (Horizontal Grip)",ldraw,61252,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+61254,Tire 24mm D. x 7mm Offset Tread - Band Around Center of Tread,ldraw,61254,Held out,,,No matching connector rule
+6126b,Wave Rounded Straight with Bar End (Castle Dragon Flame / Seaweed / Water),ldraw,6126b,Held out,,,No matching connector rule
+61287,Cylinder Hemisphere 2 x 2 with Cutout,ldraw,61287,Held out,,,No matching connector rule
+61332,"Technical, Pin with Short Friction Ridges",ldraw,61332,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+61480,Tire 68.7 x 34 R,ldraw,61480,Held out,,,No matching connector rule
+61481,Tire 43.2mm D. x 26mm Balloon Small,ldraw,61481,Held out,,,No matching connector rule
+61482,"Figure, Utensil Handcuffs",ldraw,61482,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+61487,"Slope, Curved 4 x 4 x 2 with 4 Studs and Pin Holes",ldraw,61487,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+61506,"Figure, Headgear Hat, Wide Brim Outback Style (Fedora)",ldraw,61506,Held out,,,Clearance or seating check failed
+6155,Door 1 x 4 x 4 Lift,ldraw,6155,Held out,,,No matching connector rule
+6157,"Plate, Modified 2 x 2 with Wheels Holder Wide and Hole",ldraw,6157,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+61800,Wing Small / Tail with Axle Hole,ldraw,61800,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+61903,"Technical, Universal Joint 3L",ldraw,61903,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+61904,"Technical, Axle and Pin Connector Block 4 x 3 x 2 1/2 (Linear Actuator Holder)",ldraw,61904,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+61927c01,"Technical Linear Actuator with Dark Bluish Gray Ends, Type 1",ldraw,61927c01,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+61975,"Figure, Weapon Whip Coiled",ldraw,61975,Held out,,,No matching connector rule
+62113,Bar 1 x 4 x 3 Grille with End Protrusions,ldraw,62113,Held out,,,Clearance or seating check failed
+6233,Cone 3 x 3 x 2,ldraw,6233,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+62361,"Vehicle, Mudguard 1 1/2 x 6 x 1 with Arch",ldraw,62361,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+62462,"Technical, Pin Connector Round 2L with Slot (Pin Joiner Round)",ldraw,62462,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+6246d,"Figure, Utensil Tool Box Wrench - 6-Rib Handle",ldraw,6246d,Held out,,,No matching connector rule
+6251,"Cat, Crouching",ldraw,6251,Held out,,,No matching connector rule
+62531,"Technical, Panel Curved 11 x 3 with 2 Pin Holes through Panel Surface",ldraw,62531,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+62701,Wheel Cover 9 Spoke - 24mm D. - for Wheels 55982 and 56145,ldraw,62701,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+62810,"Figure, Hair Short Tousled with Side Part",ldraw,62810,Held out,,,Clearance or seating check failed
+62821b,"Technical, Gear Differential 28 Tooth Bevel - Inner Tabs with Closed Center",supplemental,62821b,Held out,,,Supplemental geometry only
+63082,"Plate, Modified 2 x 2 with Tow Ball Socket, Short, Flattened with Holes and Axle Hole in Center",ldraw,63082,Digital replay passed,ball,22484,Only the recorded relative pose and insertion direction
+63965a,Bar 6L with Stop Ring,ldraw,63965a,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+64390,"Door 1 x 4 x 6 Round Top with Window and Keyhole, Reinforced Edge",ldraw,64390,Held out,,,Clearance or seating check failed
+64391,"Technical, Panel Fairing # 4 Small Smooth Long, Side B",ldraw,64391,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+64393,"Technical, Panel Fairing # 6 Long Smooth, Side B",ldraw,64393,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+64450,Windscreen 6 x 4 x 3 1/3 Roll Cage,ldraw,64450,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+64451,"Technical, Link 1 x 9 Bent (6 - 4)",ldraw,64451,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+64566,"Technical, Plate Rotor 6 Blade with Clip Ends Connected (Water Wheel) - Hollow Studs",ldraw,64566,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+64567a,"Figure, Weapon Lightsaber Hilt Straight",ldraw,64567a,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+64647,"Figure, Plume Feather Triple Compact / Flame / Water with Small Pin",ldraw,64647,Held out,,,No matching connector rule
+64648,Fish,ldraw,64648,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+64680,"Technical, Panel Fairing #14 Large Short Smooth, Side B",ldraw,64680,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+64727,"Figure, Weapon Sword, Spike Flexible 3.5L with Bar End",ldraw,64727,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+64781,"Technical, Gear Rack 1 x 13 with Axle and Pin Holes",ldraw,64781,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+64847,"Cattle Horn, Short",ldraw,64847,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+65066,Glass for Door Frame 1 x 6 x 7 Arched with Notches and Rounded Pillars,ldraw,65066,Held out,,,No matching connector rule
+65138,"Brick, Round 4 x 4 x 2/3 Dome Top with Hole",ldraw,65138,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+65249,"Technical, Axle 2L with Pin without Friction Ridges",ldraw,65249,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+6536,"Technical, Axle and Pin Connector Perpendicular",ldraw,6536,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6538b,"Technical, Axle Connector 2L (Ridged with x Hole x Orientation)",ldraw,6538b,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6539,Technical Driving Ring 2L with 4 Teeth,ldraw,6539,Held out,,,No matching connector rule
+65413,"Technical, Gear 28 Tooth Double Bevel with Pin Hole",ldraw,65413,Held out,,,Clearance or seating check failed
+65414,"Technical, Gear Differential Housing",ldraw,65414,Held out,,,Clearance or seating check failed
+65416,"Technical, Steering Brake Disk 6 x 6",ldraw,65416,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+65422,Technical Rotor Blade Large Straight with 3L Beam Thick,ldraw,65422,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+6542b,"Technical, Gear 16 Tooth with Clutch, Smooth",ldraw,6542b,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+65509,"Plate, Modified 2 x 4 with 2 Studs (Double Jumper)",ldraw,65509,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+6553,"Technical, Axle 2L with Reverser Handle Axle Connector",ldraw,6553,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+65578,Bar 1L with Angled Hollow Stud,ldraw,65578,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+6558,"Technical, Pin 3L with Friction Ridges",ldraw,6558,Held out,,,No matching connector rule
+6572,"Technical, Steering Knuckle Arm with Tow Ball",ldraw,6572,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6573,"Technical, Gear Differential 24-16 Tooth",ldraw,6573,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+65734,"Slope, Curved 4 x 1 x 2 2/3 with Stud",ldraw,65734,Digital replay passed,top_stud,3710,Only the recorded relative pose and insertion direction
+6575a,Technical Cam,ldraw,6575a,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6587,"Technical, Axle 3L with Stud",ldraw,6587,Digital replay passed,axle,32064a,Only the recorded relative pose and insertion direction
+6589,"Technical, Gear 12 Tooth Bevel",ldraw,6589,Held out,,,No matching connector rule
+6612,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 9",ldraw,6612,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+6628,"Technical, Pin with Friction Ridges and Tow Ball with Round Pin Hole",ldraw,6628,Held out,,,No matching connector rule
+6629,"Technical, Beam, Modified Bent Thick 1 x 9 (6 - 4)",ldraw,6629,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6630,"Technical, Gear Rack 1 x 8 with Holes",ldraw,6630,Held out,,,Clearance or seating check failed
+6632,"Technical, Beam Thin 1 x 3 - Axle Holes",ldraw,6632,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+6641,Technical Changeover Catch,ldraw,6641,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+66727,"Wheel 18mm D. x 12mm with Pin Hole and Stud, Dotted Brake Rotor Lines",ldraw,66727,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+66913,Figure Headphones Around Neck,ldraw,66913,Held out,,,No matching connector rule
+67140,Tire 94.3mm D. Motorcycle Racing Tread Narrow,ldraw,67140,Held out,,,No matching connector rule
+67141,"Technical, Panel Car Mudguard Arched #40 15 x 2 x 5 Rounded Top",ldraw,67141,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+67142,"Technical, Panel Curved #50 5 x 13 Tapered Left",ldraw,67142,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+68196,"Technical, Panel Curved #51 5 x 13 Tapered Right",ldraw,68196,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+68211,Plant Flower Stem with Bar and 3 Stems Short,ldraw,68211,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+6822,"Slope, Curved 3 x 2 Left",supplemental,6822,Held out,,,Supplemental geometry only
+6823,"Slope, Curved 3 x 2 Right",supplemental,6823,Held out,,,Supplemental geometry only
+68325,"Brick, Round 4 x 4 with Recessed Center and Hole",ldraw,68325,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+68382,"Plate, Modified 1 x 4 with Pins on Bottom",ldraw,68382,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+6936,"Tap 1 x 2 with Dual Handles, Large / Sink Faucet",ldraw,6936,Held out,,,Clearance or seating check failed
+69761,"Technical, Gear 22 Tooth Bevel",ldraw,69761,Held out,,,Clearance or seating check failed
+69762,"Technical, Gear 14 Tooth Bevel Thick",ldraw,69762,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+69778,"Technical, Gear 12 Tooth",ldraw,69778,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+69779,"Technical, Gear 20 Tooth",ldraw,69779,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+69819,"Technical, Axle and Pin Connector Perpendicular Double Split, Reinforced Sides",ldraw,69819,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+69906,Bracket 3 x 2 - 2 x 2,ldraw,69906,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+69911,"Technical, Panel Car Mudguard Arched #41 13 x 2 x 5 Rounded Top",ldraw,69911,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+70490,Tire 49.5 x 14,ldraw,70490,Held out,,,No matching connector rule
+70695,Tire 56 x 26 Tractor,ldraw,70695,Held out,,,No matching connector rule
+71682,"Technical, Panel Curved 2 x 3 x 1",ldraw,71682,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+71689,"Technical, Panel Car Mudguard Arched 13 x 2 x 5 Half Circle",ldraw,71689,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+71709,"Technical, Panel Plate 3 x 7 x 1",ldraw,71709,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+71710,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 15",ldraw,71710,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+72824,"Ball, Sports Soccer Plain",ldraw,72824,Held out,,,No matching connector rule
+73111,"Brick, Round 3 x 3 x 2 with Recessed Center and Axle Hole",ldraw,73111,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+73507,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 11",ldraw,73507,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+73590a,"Hose, Flexible 8.5L with (Same Color) Tabless Ends Fixed",ldraw,73590a,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+74741-f1,"Technical, Shock Absorber 9.5L (Soft Spring)",ldraw,74741-f1,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+74967,"Wheel 8mm D. x 9mm for Slicks, Hole Notched for Wheels Holder Pin, Reinforced Back",ldraw,74967,Held out,,,No matching connector rule
+75904,"Figure, Utensil Tool Sledgehammer (Mjolnir, Hammer)",ldraw,75904,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+76019,"Technical, Gear 24 Tooth Clutch",ldraw,76019,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+76537,"Technical, Shock Absorber 6.5L with Black Piston Rod - Hard Spring, Tight Coils in Middle",ldraw,76537,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+78258,Bar 2L with Stop Ring,ldraw,78258,Held out,,,Clearance or seating check failed
+79389,Bracket 1 x 1 - 1 x 2,ldraw,79389,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+79505,Technical Rotation Joint Disk with Large Pin and 2 Rotation Joints,ldraw,79505,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+80267,"Technical, Panel Curved #61 5 x 7 Tapered Left",ldraw,80267,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80268,"Technical, Panel Curved #60 5 x 7 Tapered Right",ldraw,80268,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80271,"Technical, Panel Curved #70 5 x 4 x 3 Tapered Right",ldraw,80271,Digital replay passed,axle_hole,3706,Only the recorded relative pose and insertion direction
+80272,"Technical, Panel Curved #71 5 x 4 x 3 Tapered Left",ldraw,80272,Digital replay passed,axle_hole,3706,Only the recorded relative pose and insertion direction
+80274,"Technical, Panel Curved #62 5 x 4 Tapered Right",ldraw,80274,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80278,"Technical, Panel Curved #63 5 x 4 Tapered Left",ldraw,80278,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80284,"Technical, Panel Car Mudguard Arched #42 13 x 2 x 5 Rounded Top",ldraw,80284,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80285,"Technical, Panel Curved 2 x 5 x 3 Double Modified L-Shape Quarter Ellipse Thick",ldraw,80285,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+80286,"Technical, Beam, Modified L-Shape Quarter Ellipse Thick 2 x 5",ldraw,80286,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+80324,Flag 2 x 2 Trapezoid with Flared Edge,ldraw,80324,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+80326,Flag 2 x 2 Square with Flared Edge,ldraw,80326,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+80563,Technical Rotation Joint Disk with Large Pin Hole and 2 Pins,ldraw,80563,Held out,,,Clearance or seating check failed
+80683,Door 1 x 3 x 6 with Stud Handle,ldraw,80683,Held out,,,No matching connector rule
+80686,"Cat, Baby Kitten, Standing",ldraw,80686,Held out,,,No matching connector rule
+85489a,"Train Wheel RC, Spoked with Technical Axle Hole and Counterweight, 37 mm D. (Flanged Driver)",ldraw,85489a,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+85489b,"Train Wheel RC, Spoked with Technical Axle Hole and Counterweight, 30 mm D. (Blind Driver)",ldraw,85489b,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+85834,"Large Figure Armor, Smooth with 2 x 2 Round Brick Attachment",ldraw,85834,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+85940,"Technical, Beam, Modified Bar Angled 1 x 2",ldraw,85940,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+85959,Wave Rounded Straight Large with Bar End (Flame),ldraw,85959,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+85970,"Slope, Curved 10 x 1",ldraw,85970,Held out,,,No successful anchored replay
+85974,"Figure, Hair Female Mid-Length with Part over Right Shoulder",ldraw,85974,Held out,,,Clearance or seating check failed
+86035,"Figure, Headgear Cap - Short Curved Bill",ldraw,86035,Held out,,,Clearance or seating check failed
+86208,"Figure, Utensil Space Gun / Torch without Grooves",ldraw,86208,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+86500,Cylinder Hemisphere 4 x 4,ldraw,86500,Held out,,,No matching connector rule
+86652,Wheel 43.2mm D. x 18mm - Flush Axle Stem,ldraw,86652,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+87080,"Technical, Panel Fairing # 1 Small Smooth Short, Side A",ldraw,87080,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87081,"Brick, Round 4 x 4 with Hole",ldraw,87081,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+87082,"Technical, Pin 3L with Friction Ridges and Center Pin Hole",ldraw,87082,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87086,"Technical, Panel Fairing # 2 Small Smooth Short, Side B",ldraw,87086,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87407,"Technical, Gear 20 Tooth Bevel with Pin Hole",ldraw,87407,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87414,Tire 15mm D. x 6mm Offset Tread Small - Band Around Center of Tread,ldraw,87414,Held out,,,No matching connector rule
+87585,"Figure, Utensil Oar / Paddle Reinforced",ldraw,87585,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+87612,Glass for Aircraft Fuselage Curved Forward 6 x 10 Top with 3 Window Panes,ldraw,87612,Held out,,,No matching connector rule
+87618,Bar 5L with Handle (Friction Ram),ldraw,87618,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+87697,"Tire 21mm D. x 12mm - Offset Tread Small Wide, Band Around Center of Tread",ldraw,87697,Held out,,,No matching connector rule
+87751,Propeller 7 Blade 6 Diameter,ldraw,87751,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87761,"Technical, Gear Rack 1 x 7 with Axle and Pin Holes",ldraw,87761,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+87989,"Figure, Utensil Syringe",ldraw,87989,Held out,,,No matching connector rule
+87990,"Figure, Hair Female Ponytail and Swept Sideways Fringe",ldraw,87990,Held out,,,Clearance or seating check failed
+87994,Bar 3L (Bar Arrow),ldraw,87994,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+88289,"Plate, Modified 1 x 2 with Pin Hole and Bucket (Catapult)",ldraw,88289,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+88516,Tire 94.2mm D. x 22mm Motorcycle Racing Tread,ldraw,88516,Held out,,,No matching connector rule
+88517,Wheel 75mm D. x 17mm Motorcycle,ldraw,88517,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+88704,"Figure, Weapon Whip Bent Flexible",ldraw,88704,Held out,,,No matching connector rule
+89201,"Tire 24 x 14 Shallow Tread, Band Around Center of Tread",ldraw,89201,Held out,,,No matching connector rule
+89522,"Horn, Unicorn / Spiral",ldraw,89522,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+89523,"Plate, Modified 10 x 10 Octagonal with Hole",ldraw,89523,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+89678,Technical Pin 1/2 with Friction Ridges,ldraw,89678,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+89679,"Technical , Panel Curved 2 x 1 x 1",ldraw,89679,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+902,Dish 2 x 2 x 2/3 Light Reflector,ldraw,902,Held out,,,No matching connector rule
+90201,Train Cow Catcher 2 x 6 with Sloped Bars,ldraw,90201,Held out,,,No successful anchored replay
+90370,"Figure, Utensil Microphone",ldraw,90370,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+90540,"Figure, Utensil Ski Pole 3L with Handle, Stop Ring and Side Stops",ldraw,90540,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+90609,Hero Factory Arm / Leg with Ball Joint on Axle and Ball Socket,ldraw,90609,Held out,,,No matching connector rule
+90611,"Hero Factory Arm / Leg with Ball Joint on Axle and Ball Socket, Short",ldraw,90611,Held out,,,No matching connector rule
+90612,"Hero Factory Arm / Leg with Ball Joint and Ball Socket, Short",ldraw,90612,Held out,,,No matching connector rule
+90640,Hero Factory Armor with Ball Joint Socket - Size 4,ldraw,90640,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+90641,Hero Factory Armor with Ball Joint Socket - Size 3,ldraw,90641,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+91884,"Figure, Shield Circular / Round Rimmed Face with Stud",ldraw,91884,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+92084,"Owl, Angular Features",ldraw,92084,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+92092,Hinge Train Gate 2 x 4 Locking Dual 2 Fingers without Rear Reinforcements,ldraw,92092,Held out,,,No matching connector rule
+92099,"Plate, Modified 4 x 6 with Trap Door Hinge (Long Pins)",ldraw,92099,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+92279,Windscreen 6 x 4 x 2 Round with Bar Handle,ldraw,92279,Held out,,,Clearance or seating check failed
+92290,"Figure, Weapon Trident",ldraw,92290,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+92338,Chain 5 Links,supplemental,92338,Held out,,,Supplemental geometry only
+92402,Tire 30.4 x 14 Offset Tread - Band Around Center of Tread,ldraw,92402,Held out,,,No matching connector rule
+92409,Tire 17.5mm D. x 6mm with Shallow Staggered Treads - Band Around Center of Tread,ldraw,92409,Held out,,,No matching connector rule
+92474,Windscreen 6 x 2 x 2 with Bar Handle,ldraw,92474,Held out,,,Clearance or seating check failed
+92579,Windscreen 8 x 4 x 2 with 4 Studs and Bar Handle,ldraw,92579,Held out,,,Clearance or seating check failed
+92585,"Figure, Utensil Tool Crowbar",ldraw,92585,Held out,,,No matching connector rule
+92589,Bar 1 x 4 x 6 Grille with End Protrusions,ldraw,92589,Held out,,,Clearance or seating check failed
+92590,Figure Backpack / Bag Open,ldraw,92590,Held out,,,No matching connector rule
+92690,Bar 1L with Top Stud and 2 Side Studs (Connector Perpendicular),ldraw,92690,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+92691,"Bone, Long",ldraw,92691,Held out,,,Clearance or seating check failed
+92693c01,Technical Linear Actuator Mini with Dark Bluish Gray Head and Orange Axle,ldraw,92693c01,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+92738,"Figure, Weapon Gun, Blaster SW Small with Scope",ldraw,92738,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+92746,"Figure, Hair Tousled and Layered",ldraw,92746,Held out,,,Clearance or seating check failed
+92756,"Figure, Hair Pulled Back",ldraw,92756,Held out,,,No matching connector rule
+92906,"Technical, Steering CV Joint Narrow with 2L Axle",ldraw,92906,Held out,,,No matching connector rule
+92907,"Technical, Axle and Pin Connector Perpendicular Split",ldraw,92907,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+92908,"Technical, Steering Portal Axle, Housing",ldraw,92908,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+92909,"Technical, Steering, Wheel Hub 3 Pins Round",ldraw,92909,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+92910,"Technical, Steering Ball Joint Large Open with C-Shape Pivot Frame",ldraw,92910,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+92911,"Technical, Steering Ball Joint Large Receptacle",ldraw,92911,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+92926,"Container, Trash Can with 4 Cover Holders",ldraw,92926,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+93061,"Arm Skeleton, Bent with Clips at 90 degrees (Vertical Grip)",ldraw,93061,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+93069,"Figure Beard, Fancy",ldraw,93069,Held out,,,No matching connector rule
+93080c,Accessories Hair Dryer,supplemental,93080c,Held out,,,Supplemental geometry only
+93081a,Accessories Butterfly with Stud Holder,alternate,95828,Held out,,,BrickLink ID in LDraw header
+93081c,Accessories Flower Rose with Pin,supplemental,93081c,Held out,,,Supplemental geometry only
+93081d,Accessories Flower with 6 Rounded Petals and Pin,supplemental,93081d,Held out,,,Supplemental geometry only
+93082b,Accessories Measuring Cup,supplemental,93082b,Held out,,,Supplemental geometry only
+93082h,Accessories Cutlery Knife,supplemental,93082h,Held out,,,Supplemental geometry only
+93082i,Accessories Cutlery Fork,supplemental,93082i,Held out,,,Supplemental geometry only
+93091,Accessories Handbag,ldraw,93091,Held out,,,No matching connector rule
+93092,"Figure, Utensil Basket - Flexible Rubber",ldraw,93092,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+93094,"Figure, Utensil Lipstick with Light Bluish Gray Handle Pattern",ldraw,93094,Held out,,,Clearance or seating check failed
+93160,"Bone, Short",ldraw,93160,Held out,,,Clearance or seating check failed
+93217,"Figure, Hair Top Knot Bun",supplemental,93217,Held out,,,Supplemental geometry only
+93222,"Figure, Utensil Fishing Rod / Pole, 8L",ldraw,93222,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+93223,"Figure Beard, Medium Short",ldraw,93223,Held out,,,No matching connector rule
+93551,"Figure, Utensil Paint Palette",ldraw,93551,Held out,,,Clearance or seating check failed
+93552,"Figure, Utensil Paint Brush",ldraw,93552,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+93553,"Figure, Utensil Hand Fan",ldraw,93553,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+93555,Figure Footgear Ice Skate,ldraw,93555,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+93559,"Figure, Utensil Hockey Stick, Tapered Shaft",ldraw,93559,Held out,,,No matching connector rule
+93560,"Figure, Headgear Helmet Sports / Flight",supplemental,93560,Held out,,,Supplemental geometry only
+93571,"Technical, Axle Connector 2 x 3 with Ball Joint Socket - Closed Sides, Straight Forks with Open Axle Holes",ldraw,93571,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+93594,Wheel 11mm D. x 6mm with Smooth Hubcap,ldraw,93594,Held out,,,No matching connector rule
+93609,"Arm Skeleton, Bent with Clips (Horizontal Grip)",ldraw,93609,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+94925,"Technical, Gear 16 Tooth - Axle Hole with Closed Sides",ldraw,94925,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+95342,"Chicken, Narrow Base",ldraw,95342,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+95344,"Figure, Utensil Bucket 1 x 1 x 1 Handle / Scooter Stand",ldraw,95344,Held out,,,No matching connector rule
+95345,"Figure, Utensil Pitchfork - Handle with Flat End",supplemental,95345,Held out,,,Supplemental geometry only
+95673,"Figure, Weapon Sword, Roman Gladius with Thin Crossguard",ldraw,95673,Held out,,,No matching connector rule
+95832,Accessories Flower with 7 Thin Petals and Pin,ldraw,95832,Held out,,,No matching connector rule
+96482,Accessories Comb with Handle and 3 Hearts,ldraw,96482,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+96483,"Accessories Hair Decoration, Flower with Smooth Petals and Small Pin",ldraw,96483,Held out,,,No matching connector rule
+96488,Accessories Hand Mirror with Heart on Reverse,ldraw,96488,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+96489,"Accessories Hair Decoration, Star with Small Pin",ldraw,96489,Held out,,,No matching connector rule
+96491,"Accessories Hair Decoration, Tiara with 5 Points and Small Pin",ldraw,96491,Held out,,,No matching connector rule
+97790,Accessories Frying Pan,ldraw,97790,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+98134,"Figure, Utensil Snake / Serpent Staff",supplemental,98134,Held out,,,Supplemental geometry only
+98137,Propeller 1 Blade 10L with Bar (Sword Blade),ldraw,98137,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+98139,"Figure, Weapon Sai",ldraw,98139,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+98263,"Plate, Modified 1 x 4 with Tow Ball Socket, Flattened with Holes",ldraw,98263,Digital replay passed,ball,22484,Only the recorded relative pose and insertion direction
+98284,"Plate, Round 2 x 2 with Pin Hole and 4 Bar Arms Up",ldraw,98284,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+983,Hand,ldraw,983,Held out,,,No matching connector rule
+98369,"Figure, Utensil Cleaver",ldraw,98369,Digital replay passed,clip,15712,Only the recorded relative pose and insertion direction
+98374,"Figure, Utensil Pot Small with Handle Holders",ldraw,98374,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+98375,"Figure, Utensil Toy Winder Key",ldraw,98375,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+98381,"Figure, Headgear Cap, Butcher / Food Service",ldraw,98381,Held out,,,No matching connector rule
+98385,"Figure, Hair Spiked",ldraw,98385,Held out,,,No matching connector rule
+98397,"Figure, Utensil Handlebars with Angular Handles",ldraw,98397,Held out,,,Clearance or seating check failed
+98549,Support 2 x 2 x 5 Bar on Tile Base with Hollow Stud and Stop Ring,ldraw,98549,Digital replay passed,stud_socket,3024,Only the recorded relative pose and insertion direction
+98585,"Technical, Axle Connector Block Round with 2 Pin Holes and 3 Axle Holes (Hero Factory Weapon Barrel)",ldraw,98585,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+98587,"Hero Factory Mask, One Eye Opening (XT4)",supplemental,98587,Held out,,,Supplemental geometry only
+98726,"Figure, Hair Swept Right with Front Curl",ldraw,98726,Held out,,,No matching connector rule
+98834,"Vehicle, Spoiler with Bar Handle",ldraw,98834,Held out,,,Clearance or seating check failed
+98989,"Technical, Axle and Pin Connector Perpendicular Double 4L",ldraw,98989,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+99009,"Technical Turntable 28 Tooth, Base",ldraw,99009,Digital replay passed,pin_hole,32556,Only the recorded relative pose and insertion direction
+99010,"Technical Turntable 28 Tooth, Top",ldraw,99010,Held out,,,No successful anchored replay
+99012,Technical Rotor Blade Small with Axle and Pin Connector End,ldraw,99012,Digital replay passed,pin_hole,3673,Only the recorded relative pose and insertion direction
+99021,Pneumatic Hose Connector with Axle Connector,ldraw,99021,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+99240,"Figure, Hair Female Swept Back into Bun, Hole on Top",ldraw,99240,Held out,,,Clearance or seating check failed
+99249,Plant Flower Stem with Bar and 3 Stems Long,ldraw,99249,Held out,,,No matching connector rule
+99773,"Technical, Beam, Modified Triangle Thin 3 x 5 with Short Supports",ldraw,99773,Digital replay passed,axle_hole,3705,Only the recorded relative pose and insertion direction
+99774,"Figure, Utensil Ski without Hinge",ldraw,99774,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+gds-90596,Skull,ldraw,gds-90596,Digital replay passed,bar_socket,30374,Only the recorded relative pose and insertion direction
+u9241,"Train Wheel RC, Spoked with Technical Axle Hole and Rubber Friction Band",ldraw,u9241,Held out,,,No matching connector rule

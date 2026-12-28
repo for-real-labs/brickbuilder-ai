@@ -48,6 +48,11 @@ def _seats(a, b, r, z):
     # Only a stud with a coincident, aligned socket is allowed. Never exempt
     # the whole pair just because they share at least one stud.
     from .backfill import supported
+    from .mechanical import registry
+
+    if any(part not in APPROVED and part not in MODULES and part in registry() for part in (a,b)):
+        # Non-mates of a fixed connector cannot use generic stud exemptions.
+        return
 
     sa, sb = (
         profile(part) if part in APPROVED or part in MODULES else supported(part)
