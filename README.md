@@ -38,7 +38,7 @@ See the [backend setup guide](backend/README.md) for local API details.
 
 In Codex, say **“fix model”** and share a BrickBuilder generation link or ID, an LDraw file, a local run or a screenshot. For example, “Fix model. The hood has a step above the headlights. Keep the wheel arches.” You can also select `$fix-model-and-update-learnings` directly.
 
-The [skill](.agents/skills/fix-model-and-update-learnings/SKILL.md) keeps each revision separate, shows comparable angles and checks parts, connections and assembly order. Screenshots can guide a critique. An exact build check needs the model file or a generation that Codex can access.
+The [skill](.agents/skills/fix-model-and-update-learnings/SKILL.md) keeps each revision separate, shows comparable angles and checks parts, connections and assembly order. Before each edit it looks up relevant sections and techniques in Pip and revisits what worked in earlier revisions. It tracks which ideas it used, adapted or rejected and why. Screenshots can guide a critique. An exact build check needs the model file or a generation that Codex can access.
 
 | What you say | What Codex does |
 | --- | --- |
