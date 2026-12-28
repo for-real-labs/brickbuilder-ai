@@ -46,11 +46,12 @@ def joints(model, issue):
             hosts[p.part, tuple(np.rint(p.xyz))].append(i)
     result = {}
     occupied = set()
-    # A standalone palette can turn a quarter turn away from the flower.
+    # Standalone palettes in steps 38–40 also sit straight or turned 90°.
     # Keep the same seat and normal. The surface check still tests its rim.
     parent, offset, rotation = FITS["93551"]
     turned = ("93551", (parent, offset, parts.rotation("L") @ rotation))
-    for number, (parent, offset, rotation) in (*FITS.items(), turned):
+    straight = ("93551", (parent, offset, np.eye(3)))
+    for number, (parent, offset, rotation) in (*FITS.items(), turned, straight):
         for i, p in enumerate(model):
             if p.part != number:
                 continue

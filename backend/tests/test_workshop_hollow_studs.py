@@ -44,7 +44,7 @@ def test_inserts_require_depth_clocking_and_exclusive_seats():
     candle = hollow_studs.place(stem, "37762", 84)
     for extra in [
         [replace(pad, xyz=pad.xyz + [0, 1, 0])],
-        [replace(pad, matrix=np.eye(3))],
+        [replace(pad, matrix=parts.rotation("F"))],
         [pad, stem],
         [candle],
         [stem, replace(candle, xyz=candle.xyz + [0, 1, 0])],
@@ -65,3 +65,20 @@ def test_turned_palette_replays_but_cannot_share_space_with_brush(facing):
     assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
     brush = hollow_studs.place(plate, "93552", 19)
     assert not physical.analyze([*model, brush], planning=False)[0]["valid"]
+
+
+@pytest.mark.parametrize("facing", "BFLR")
+def test_straight_palette_uses_one_seat_at_the_original_depth(facing):
+    base, plate = pond(facing)
+    angled = hollow_studs.place(plate, "93551", 10)
+    straight = replace(angled, matrix=plate.matrix)
+    model = [straight, plate, base]
+    report, _, order, _ = physical.analyze(model)
+    assert report["exportable"], report["errors"]
+    assert report["mechanical_connections"]["hollow_stud"] == 1
+    ops = remap(order.operations, {old: new for new, old in enumerate(order)})
+    assert physical.analyze([model[i] for i in order], replay=ops)[0]["exportable"]
+    lifted = replace(straight, xyz=straight.xyz + [0, -1, 0])
+    brush = hollow_studs.place(plate, "93552", 19)
+    for invalid in ([lifted], [straight, angled], [straight, brush]):
+        assert not physical.analyze([base, plate, *invalid], planning=False)[0]["valid"]
