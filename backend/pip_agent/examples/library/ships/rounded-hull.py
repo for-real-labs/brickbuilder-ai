@@ -11,6 +11,8 @@ for z in (6, 10, 14):
     for dz in (0, 2):
         place("3660", 4, 0, 0, z + dz, 90)
         place("3660", 4, 6, 0, z + dz, 270)
+# Carry the taper through the waterline. On longer hulls, stagger the ends of
+# adjacent curves and bridge the seams to avoid repeated dips in side view.
 # Sweep the underside up toward both ends. Shorter slopes flank the nose.
 for x in (3, 4):
     place("42023", 4, x, 0, 0)

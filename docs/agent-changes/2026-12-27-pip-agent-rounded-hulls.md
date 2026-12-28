@@ -6,12 +6,12 @@
 
 ## What changed
 
-- With examples enabled, Pip can start a named USS Arizona or BB-39 build from a checked 1,674-piece ship when it fits the request.
+- With examples enabled, Pip can start a named USS Arizona or BB-39 build from a checked 1,705-piece ship when it fits the request.
 - A separate 99-piece hull shows how to adapt the construction to other ships. Mirror inverted slopes across the keel, shorten the outer curves toward the bow, bridge seams with long plates at the waterline and repeat the same corner radius through the stern. Lay deck tiles lengthwise and use Technic holes for recessed ports.
 
 ## Why
 
-Square stacks make the ends look blunt. The smaller example isolates the hull geometry so Pip can use it without inheriting the battleship's weapons or superstructure.
+Square stacks make the ends look blunt. On the full ship, stagger where the inverted slopes end. Bridge the joints with long plates and carry the taper through the red hull to avoid repeated dips along the keel. The smaller example isolates the hull geometry so Pip can use it without inheriting the battleship's weapons or superstructure.
 
 ## What stayed the same
 

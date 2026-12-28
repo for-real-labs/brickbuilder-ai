@@ -24,7 +24,7 @@ class VehicleModel:
 
 
 MODELS = (
-    VehicleModel("uss-arizona-v1", "USS Arizona BB-39 battleship with rounded hull and tiled deck", "boat", 1674,
+    VehicleModel("uss-arizona-v1", "USS Arizona BB-39 battleship with rounded hull and tiled deck", "boat", 1705,
                  ("uss arizona", "u s s arizona", "battleship arizona", "arizona battleship", "bb 39", "bb39"),
                  "USS Arizona brick model by BrickBuilder"),
     VehicleModel("harbor-tug-v1", "Harbor tugboat with wheelhouse, towing deck and round bow", "boat", 242,

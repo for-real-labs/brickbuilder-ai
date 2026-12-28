@@ -102,9 +102,9 @@ def test_selected_inventory_can_build_two_different_widths_with_replay(tmp_path)
 
 def test_arizona_requires_a_named_match_and_room_for_the_whole_ship():
     select = vehicle_models.select_model
-    assert select("USS Arizona", 1674, None).id == "uss-arizona-v1"
+    assert select("USS Arizona", 1705, None).id == "uss-arizona-v1"
     assert select("build BB-39", 2000, "boat").id == "uss-arizona-v1"
-    assert select("USS Arizona", 1673, "boat") is None
+    assert select("USS Arizona", 1704, "boat") is None
     assert select("a battleship", 2000, "boat") is None
     assert select("an Arizona tugboat", 2000, "boat").id == "harbor-tug-v1"
 
@@ -132,7 +132,7 @@ def test_arizona_publishes_the_checked_ship_unchanged(tmp_path, query):
     assert result.status == "published"
     text = (tmp_path / result.published["path"] / "model.ldr").read_text()
     assert "VEHICLE_INSTRUCTIONS_REPLAYED" in text
-    output = read_source_build(text, 1674, instruction_upload=True)
+    output = read_source_build(text, 1705, instruction_upload=True)
 
     def geometry(rows):
         return Counter((p.part, p.color, p.position, p.matrix) for p in rows)
