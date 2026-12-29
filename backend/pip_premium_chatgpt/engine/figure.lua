@@ -140,3 +140,79 @@ function broadBoot(x,z,y,sole,upper)
     piece("cheese2",a,z+2,y+3,upper,"F")
   end
 end
+
+function uniformLegs(rise,legs)
+  assert(rise>=20 and rise<=45 and rise%5==0,"inseam 20..45 plates in steps of five")
+  local hip=5+rise
+  section("Boots and legs")
+  for _,x in ipairs({-3,1}) do
+   broadBoot(x-1,0,0,0,0)
+   box(x,0,5,2,2,rise,legs)
+   for i=0,rise-1,15 do
+    for _,dir in ipairs({"F","B"}) do contourPanel(x,dir=="F" and 1 or 0,5+i,dir,2,math.min(15,rise-i),legs,i==0 and 0 or legs) end
+   end
+  end
+  section("Hips")
+  box(-3,-1,hip,6,4,5,legs)
+  return hip+5
+end
+
+function serviceJacket(waist,shirt,gold)
+  technique("uniform-jacket")
+  local shoulder=waist+19
+  section("Belt")
+  box(-3,-1,waist,6,4,3,0)
+  face(-1,2,waist,"F",0,"square",gold)
+  face(0,2,waist,"F",0,"square",gold)
+  for _,x in ipairs({-3,2}) do face(x,2,waist,"F",0,"lamp",0,72) end
+  section("Torso jacket")
+  local y=waist+3
+  box(-3,-1,y,6,4,16,shirt)
+  for _,x in ipairs({-3,1}) do
+   face(x,2,y+3,"F",shirt,"panel",shirt,0)
+  end
+  for i=0,3 do face(0,2,y+2+i*3,"F",shirt,"dot",71) end
+  face(-2,2,y+10,"F",shirt,"flower",gold,14)
+  face(2,2,y+10,"F",shirt,"square",15)
+  for _,dir in ipairs({"L","R"}) do contourPanel(dir=="L" and -3 or 2,0,y,dir,4,15,shirt) end
+  section("Shoulders")
+  box(-7,0,shoulder,14,2,3,shirt)
+  box(-3,-1,shoulder,6,1,3,shirt)
+  box(-3,2,shoulder,6,1,3,shirt)
+  for _,x in ipairs({-7,5}) do piece("curve2",x,0,shoulder+3,shirt,x<0 and "L" or "R") end
+  for _,x in ipairs({-5,3}) do tile(x,0,shoulder+3,2,2,0) end
+  return shoulder
+end
+
+function portraitHead(shoulder,skin)
+  section("Neck")
+  piece("drum",-1,0,shoulder+3,skin)
+  local head=shoulder+6
+  section("Head")
+  plate(-2,-1,head,4,4,skin)
+  box(-2,-1,head+1,4,4,10,skin)
+  for _,x in ipairs({-2,1}) do face(x,2,head+5,"F",skin,"recessedPupil",0) end
+  face(-1,2,head+3,"F",skin,"square",skin)
+  face(0,2,head+3,"F",skin,"square",skin)
+  face(-2,0,head+3,"L",skin,"dot",skin)
+  face(1,0,head+3,"R",skin,"dot",skin)
+  paint(-2,-1,head+3,4,1,8,70)
+  return head+11
+end
+
+function peakedCap(y,shirt,gold)
+  local head=y-11
+  section("Police cap")
+  plate(-2,-1,head+11,4,4,0)
+  plate(-2,2,head+12,4,2,0)
+  plate(-2,-1,head+12,4,3,0)
+  tile(-2,3,head+13,4,1,0)
+  plate(-2,-1,head+13,4,4,0)
+  box(-2,-1,head+14,4,4,5,shirt)
+  face(-1,2,head+14,"F",shirt,"port",0,gold)
+  plate(-3,-1,head+19,6,4,shirt)
+  for _,x in ipairs({-3,-1,1}) do
+   piece("curve2",x,-1,head+20,shirt,"B")
+   piece("curve2",x,1,head+20,shirt,"F")
+  end
+end

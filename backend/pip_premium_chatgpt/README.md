@@ -71,3 +71,14 @@ python -m pip_premium_chatgpt.engine.premium_studies --prompt "Short spring mapl
 ```
 
 Use `--help` for the allowed example names. The car and tree outputs use native workshop helpers. The reviewedModel command builds a complete bird or house from a fingerprinted drawing with optional shape and section-color edits. The output includes study.json and a verified folder with the program, step guide, parts, model and assembly checks. The record distinguishes executed helpers and placement edits from associated library lessons. All colors depend on available stock. Physical clutch strength and handling require a real build.
+
+### Composing a different silhouette
+
+Seven more study programs combine sections for a walking pigeon, a uniformed figure, glass and timber houses, a palm, a flowering tree and a snowy conifer. The workshop checks request and photo details within the selected domain. Matching combinations of features can also suggest a program for an unfamiliar name. For example, a peaked cap, badge and uniform can suggest the standing jacket assembly. The designer can replace any section or write a different program.
+
+```sh
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "A bigger police officer with one raised arm" /tmp/officer
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "One story timber cottage with a chimney" /tmp/cottage
+```
+
+The comparison source names a curated reference for scale and inventory. These programs use parameterized helpers and can introduce new joints or mounting arrangements. The source ID alone does not establish placement reuse. Inspect the executed helpers and the final Lua for the actual construction. The study record measures the proposed build. Each subsequent revision records its own dimensions, nonrectangular stock percentage and quantity-limited part ID overlap in validation.json. The comparison is feedback, with no minimum similarity score. LDraw uses 20 units per stud and 8 per plate.

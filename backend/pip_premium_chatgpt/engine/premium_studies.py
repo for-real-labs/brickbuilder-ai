@@ -4,7 +4,7 @@ import json
 import logging
 import re
 
-from . import audit, export, portfolio, provider, techniques
+from . import audit, export, portfolio, provider, techniques, variations
 from .materials import ALIASES
 from .paths import ROOT, write_json
 from .repair import construct
@@ -61,13 +61,18 @@ REGIONS = {
 
 def select(text, domain=None, preferred=None):
     groups = SUBJECTS.values() if domain is None else [SUBJECTS.get(domain, {})]
+    for family, options in variations.FAMILIES.items():
+        if domain is None or domain == family:
+            for key, pattern in options.items():
+                if re.search(r"\b(?:" + pattern + r")\b", text, re.IGNORECASE):
+                    return key
     for group in groups:
         for key, pattern in group.items():
             if re.search(r"\b(?:" + pattern + r")\b", text, re.IGNORECASE):
                 return key
-        if preferred in group:
-            return preferred
-    return None
+    if match := variations.by_form(text, domain):
+        return match
+    return preferred if any(preferred in group for group in groups) else None
 
 
 def color(text, nouns, default=None):
@@ -143,6 +148,8 @@ def tree(name, text):
 
 def program(name, text):
     text = text.lower()
+    if name in variations.BASES:
+        return variations.program(name, text, color)
     if name in CARS:
         return car(name, text)
     if name in TREES:
@@ -176,14 +183,15 @@ def build(folder, name, text):
     )
     stats = audit.verify(output)
     (output / "design.lua").write_text(code)
-    key = "reviewed-" + name
+    key = "reviewed-" + variations.BASES.get(name, name)
     library = portfolio.catalog()
     sections = sorted({p.section for p in draft.parts})
     # A lesson associated with a source is distinct from an executed Lua helper.
     lessons = [
         k
         for k, row in library.items()
-        if k.startswith("lesson-" + name + "-") and row.get("studies")
+        if k.startswith("lesson-" + variations.BASES.get(name, name) + "-")
+        and row.get("studies")
     ]
     record = {
         "source": f"examples/{name}.lua" if name in CARS else key,
@@ -195,6 +203,8 @@ def build(folder, name, text):
         "guide_steps": stats["guide_steps"],
         "assembly_verified": stats["assembly"]["replay_verified"],
     }
+    if name in variations.BASES:
+        record["comparison"] = variations.compare(library[key], draft.parts)
     write_json(folder / "study.json", record)
     return record
 
@@ -215,7 +225,11 @@ def preferred_source(plan):
 def evidence(design):
     plan = getattr(design, "feature_plan", None) or {}
     domain = plan.get("domain")
-    if not (design.o.workshop and design.o.strategy == "G" and domain in SUBJECTS):
+    if not (
+        design.o.workshop
+        and design.o.strategy == "G"
+        and (domain in SUBJECTS or domain in variations.FAMILIES)
+    ):
         return []
     try:
         preferred = preferred_source(plan)
@@ -229,7 +243,7 @@ def evidence(design):
             [
                 design.o.prompt,
                 *[
-                    r["detail"]
+                    r.get("section", "") + " " + r["detail"]
                     for r in design.target
                     if r.get("source") in ("request", "photo")
                 ],
@@ -242,6 +256,12 @@ def evidence(design):
         report = build(folder, name, text)
         output = folder / "verified"
         edits = ""
+        if name in variations.BASES:
+            edits = (
+                "The following program is a fresh composition of compatible sections. "
+                "Keep working joints and mounting heights. Use this as your first revision when "
+                "it matches the subject, or change the dimensions, colors and sections as needed. "
+            )
         if name in STYLES:
             shape, materials = STYLES[name]
             edits = (
@@ -274,7 +294,9 @@ if __name__ == "__main__":
         description="Adapt and replay one curated Premium build locally"
     )
     parser.add_argument("--prompt", required=True)
-    parser.add_argument("--example", choices=[*CARS, *TREES, *STYLES])
+    parser.add_argument(
+        "--example", choices=[*CARS, *TREES, *STYLES, *variations.BASES]
+    )
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     name = args.example or select(args.prompt)

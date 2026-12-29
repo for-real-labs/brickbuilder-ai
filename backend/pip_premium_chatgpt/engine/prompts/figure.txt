@@ -73,3 +73,6 @@ and 10 plates above y. For oversized gloves or an inward guard use a full
 load-bearing fixed elbow, move the forearm inwards under the chin, and place
 paddedHand at its top. Keep the forearms substantial. A two-stud jointArm
 glove is too small for oversized padded fists. Do not combine these mounts.
+
+Modular standing uniforms use the same jointArm system with editable dimensions.
+uniformLegs(rise,legs) returns the belt height above broad boots. Rise is 20..45 plates in steps of 5. serviceJacket(waist,shirt,gold) adds a duty belt, curved torso panels, two raised pockets, nameplate, jacket buttons, badge and shoulder beam. It returns the shoulder attachment height. Use jointArm at (-7,0,shoulder,"L",...) and (5,0,shoulder,"R",...). portraitHead(shoulder,skin) adds neck and head with recessed eyes and returns the hat landing. peakedCap(landing,shirt,gold) adds a visor, round badge and arched cap. Keep these calls separate so proportions and pose can change. A rise of 30 with the cap gives about 35 studs overall.

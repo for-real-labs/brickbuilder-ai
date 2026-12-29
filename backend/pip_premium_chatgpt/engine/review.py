@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import body_study, features, figure, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
+from . import variations
 from .designer import extract
 from .parts import NAMED, RECT, ROAD_RIMS, layout_colors, profile
 from .paths import write_json
@@ -318,6 +319,8 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
             completion=status,
         )
         info["valid"] = d.ready()
+        if comparison := variations.revision(path, d):
+            info["variation"] = comparison
         if evidence := figure.evidence(path, d, src):
             info["figure"] = evidence
         rims = Counter((p.part, p.color) for p in d.parts if p.part in ROAD_RIMS)
@@ -367,6 +370,14 @@ def feedback(d, info):
             }
         )
     ]
+    if comparison := info.get("variation"):
+        lines.append(
+            f"Compared with {comparison['source']}, shaped stock "
+            f"{comparison['reference_shaped_percent']}% → {comparison['shaped_percent']}%, "
+            f"dimensions in LDU {comparison['reference_dimensions_ldu']} → {comparison['dimensions_ldu']}. "
+            "Check requested size and pose first. If shaping was lost, revisit specialized "
+            "mounts and contours. Inventory overlap is descriptive, never a quota."
+        )
     if detail := info.get("figure"):
         lines.append("Figure evidence: " + json.dumps(detail))
         if detail["bent_arms_selected"] and not detail["elbow_pairs"] and not detail["rigid_reason"]:

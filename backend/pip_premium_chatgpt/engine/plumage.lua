@@ -301,7 +301,7 @@ end
 
 -- Two shins straddle the keel. Each foot has three molded toes, the
 -- projecting end of the pad behind the ankle, and a short hind toe.
-function walkingFeet(x,z,y,leg,tip)
+function walkingFeet(x,z,y,leg,tip,short)
   technique("walking-feet")
   tip=tip or leg
   -- Keep the narrow post, cone, ankle and heel in a common catalog color.
@@ -317,12 +317,12 @@ function walkingFeet(x,z,y,leg,tip)
     piece("cheese",outside,z+1,y+2,leg,s==1 and "R" or "L")
     piece("bar",ankle,z,y+2,leg,"R")
     for r=0,1 do
-      piece("post",ankle,z+r,y+3,leg)
-      piece("cone",ankle,z+r,y+6,leg)
+      if not short then piece("post",ankle,z+r,y+3,leg) end
+      piece("cone",ankle,z+r,y+(short and 3 or 6),leg)
     end
-    piece("bar",ankle,z,y+9,leg,"R")
+    piece("bar",ankle,z,y+(short and 6 or 9),leg,"R")
   end
-  return y+10
+  return y+(short and 7 or 10)
 end
 
 -- The headlight sill partially recesses the eye without leaving a hole.
@@ -498,7 +498,7 @@ end
 
 -- The lateral 3x2 bricks bridge the rounded leading edge and the
 -- mirrored eight-stud curves. The lowest row clears the hips.
-function sweptWing(x,z,y,side,shoulder,cover,tip)
+function sweptWing(x,z,y,side,shoulder,cover,tip,bars)
   technique("swept-wing")
   local r=side=="R"
   assert(r or side=="L","Use L or R")
@@ -513,7 +513,15 @@ function sweptWing(x,z,y,side,shoulder,cover,tip)
     piece("shell",a,1,3,cover,r and "F" or "R")
     piece("fairingRight",u(0,8),r and -2 or 1,0,shoulder,aft)
     piece("fairingLeft",u(0,8),r and 1 or -2,0,shoulder,aft)
-    piece("shield",u(0,3),0,6,tip,aft)
+    if bars then
+      -- Alternate three narrow pinions on the outer seat of each folded wing.
+      for v=-1,1,2 do plate(u(0,3),v,6,3,2,cover) end
+      for i=0,2 do
+        tile(u(i,1),-1,7,1,4,i==1 and cover or tip)
+      end
+    else
+      piece("shield",u(0,3),0,6,tip,aft)
+    end
   end)
 end
 
