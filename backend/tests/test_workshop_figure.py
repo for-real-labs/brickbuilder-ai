@@ -507,15 +507,33 @@ def test_automatic_measured_draft(tmp_path, prompt, photo, count, plain, curved)
     )
     text, image = figure_draft.evidence(design)
     folder = tmp_path / "reference-draft"
-    assert "unverified" in text["text"] and image.path == folder / "study.png"
-    model = ldraw.load(folder / "study.ldr")
+    assert "seatedFigure(" in text["text"]
+    assert image.path == folder / "verified/angle.png"
+    model = ldraw.load(folder / "verified/model.ldr")
     report = json.loads((folder / "study.json").read_text())
-    assert len(model) == report["screened_parts"] == count
-    assert (report["rectangular"], report["curves"]) == (plain, curved)
+    assert len(model) == report["parts"] == count + 4
+    assert (report["rectangular"], report["curves"]) == (plain + 4, curved)
     assert {"2429", "2430", "60897", "60478", "14704", "22484"} <= {
         p.part for p in model
     }
-    assert not report["new_intersections"] and not report["assembly_verified"]
+    assert report["assembly_verified"]
+    from pip_premium_chatgpt.engine import articulated, audit
+
+    stats = audit.verify(folder / "verified")
+    assert stats["assembly"]["verified_connections"] == count + 3
+    assert stats["guide_steps"] == report["guide_steps"]
+    assert stats["components"] == 1 and not stats["weak_links"]
+    assert stats["stability_margin_ldu"] > 0
+    assert list(articulated.matches(model))
+    code = (folder / "verified/design.lua").read_text()
+    draft = construct(code)
+    assert draft.ready()
+    assert [draft.parts[i].line() for i in draft.order] == [
+        part.line() for part in model
+    ]
+    assert (
+        figure.inspect(draft.parts, draft.report, code, True)["elbow_status"] == "hinge"
+    )
     assert not (tmp_path / "final").exists()
 
 
@@ -558,10 +576,10 @@ def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
     )
     designer.Design.draft(design)
     blocks = design.ctx[0]["content"]
-    assert blocks[1].path == tmp_path / "reference-draft/study.png"
-    study = json.loads(blocks[1].path.with_suffix(".json").read_text())
+    assert blocks[1].path == tmp_path / "reference-draft/verified/angle.png"
+    study = json.loads((tmp_path / "reference-draft/study.json").read_text())
     assert study["style"]["pack"] and not study["style"]["helmet"]
-    assert study["assembly_errors"]
+    assert study["assembly_verified"]
 
 
 @geometry
@@ -582,4 +600,19 @@ def test_colliding_equipment_skips_optional_study(tmp_path, monkeypatch):
         path=tmp_path,
     )
     assert figure_draft.evidence(design) == []
-    assert not (tmp_path / "reference-draft/study.ldr").exists()
+    assert not (tmp_path / "reference-draft/verified/model.ldr").exists()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        '"invented",25,28,-1,0,-1,-1,0,0,4,0',
+        '"rest",25,28,-1,0,-1,-1,2,0,4,0',
+        '"rest",16,28,-1,0,-1,-1,0,0,4,0',
+        '"guard",1',
+        '"wave",25,28,-1,0,-1,-1,0,0,4,0) brick(1,2,3,2,2,2',
+    ],
+)
+def test_seated_figure_rejects_invalid_or_mixed_commands(args):
+    with pytest.raises(ValueError):
+        construct(f"seatedFigure({args})")

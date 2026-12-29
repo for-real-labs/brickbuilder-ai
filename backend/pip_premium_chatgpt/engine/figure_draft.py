@@ -6,8 +6,9 @@ import re
 from dataclasses import asdict, dataclass
 
 from . import (
+    audit,
+    export,
     figure,
-    import_review,
     ldraw,
     physical,
     portfolio,
@@ -15,8 +16,8 @@ from . import (
     seated_figure,
     study_plan,
 )
+from .build import Draft
 from .paths import write_json
-from .render import render
 
 
 @dataclass(frozen=True)
@@ -107,65 +108,79 @@ def interpret(prompt, features):
     )
 
 
-def pairs(report, indices):
-    return {
-        tuple(sorted((indices[i - 1], indices[j - 1])))
-        for i, j in report["intersections_before_joint_review"]
-    }
-
-
-def instances(lines):
-    return [
-        ldraw.Instance(name.removesuffix(".dat"), color, xyz, matrix)
-        for color, xyz, matrix, name in map(ldraw.read1, lines)
+def program(style):
+    values = [
+        style.pose,
+        style.vest,
+        style.shorts,
+        style.skin,
+        style.hair,
+        style.gloves,
+        style.suit,
+        int(style.helmet),
+        int(style.pack),
+        style.stripe,
+        style.visor,
     ]
+    args = ", ".join(json.dumps(v if v is not None else -1) for v in values)
+    return f"-- Seated figure adapted from Nick Lever, Together by the Water’s Edge\nseatedFigure({args})\n"
+
+
+def compile_figure(args):
+    """Decode a bounded workshop command and plan the entire model with its supports."""
+    if len(args) != 11 or args[0] not in ("guard", "rest", "wave"):
+        raise ValueError("Expected seatedFigure pose and ten options")
+    if any(type(v) is not int for v in args[1:]) or any(
+        v not in (0, 1) for v in args[7:9]
+    ):
+        raise ValueError("Expected integer colors and binary helmet and pack flags")
+    values = list(args)
+    for i in (1, 2, 3, 4, 5, 6, 9, 10):
+        if values[i] == -1 and i in (1, 2, 3, 5, 6):
+            values[i] = None
+        elif values[i] not in ldraw.palette() or values[i] in (16, 24):
+            raise ValueError("Unknown figure color")
+    style = Style(*values)
+    row = portfolio.catalog()[seated_figure.SOURCE]
+    model = []
+    for line in portfolio.placements(row):
+        color, xyz, matrix, name = ldraw.read1(line)
+        model.append(ldraw.Instance(name.removesuffix(".dat"), color, xyz, matrix))
+    parts = seated_figure.supported(seated_figure.assemble(model, style))
+    report, _, order, _ = physical.analyze(parts)
+    return Draft(parts, report, order, [], report, parts)
 
 
 def build(out, source, style):
-    """Screen the serialized candidate against the exact same donor mates."""
+    """Run the exact editable command through the normal planner, exporter and audit."""
+    from .repair import construct
+
     if source != seated_figure.SOURCE:
         raise ValueError("No rig for selected section")
-    row = portfolio.catalog()[source]
-    model = instances(portfolio.placements(row))
-    baseline = import_review.diagnose(model)
-    original_pairs = pairs(baseline, range(len(model)))
-    indexed = seated_figure.assemble(model, style)
-    lines = [p.line() for p in indexed.values()]
-    if len({line.split(" ", 2)[2] for line in lines}) != len(lines):
-        raise ValueError("Duplicate reference placement")
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / "study.ldr"
-    content = (
-        f"0 Seated study adapted from {source} by {row['author']} | Assembly unverified\n"
-        + "\n".join(lines)
-        + "\n"
+    code = program(style)
+    draft = construct(code)
+    if not draft.ready():
+        raise ValueError(f"Figure failed planning: {draft.report['errors'][:3]}")
+    folder = out / "verified"
+    title = (
+        "Boxer"
+        if style.gloves is not None
+        else "Space explorer"
+        if style.helmet
+        else "Seated figure"
     )
-    # Parse the rounded export before publishing it as evidence.
-    actual = instances(lines)
-    report = import_review.diagnose(actual)
-    extra = pairs(report, list(indexed)) - original_pairs
-    if (
-        extra
-        or report["screened_parts"] != len(actual)
-        or any(i[1] != "isolated_input" for i in report["issues"])
-    ):
-        raise ValueError("Unscreened pieces, stock issues or new surface intersections")
-    # The whole model can resolve compound joints that isolated part checks cannot.
-    # This supplementary diagnostic never authorizes a production export.
-    try:
-        assembly = physical.analyze(actual, planning=False)[0]
-        report["assembly_errors"] = assembly["errors"]
-    except ValueError as exc:
-        report["assembly_errors"] = [[str(exc)]]
-    report.update(
-        source=source,
-        style=asdict(style),
-        rectangular=sum(p.part in figure.BASIC for p in actual),
-        curves=sum(p.part in figure.CURVES for p in actual),
-        new_intersections=sorted(extra),
-    )
-    render(actual, (-55, 12), size=950).save(out / "study.png")
-    path.write_text(content)
+    export.export(draft, folder, f"{title} · adapted from Nick Lever", size=950)
+    checked = audit.verify(folder)
+    (folder / "design.lua").write_text(code)
+    report = {
+        "source": source,
+        "style": asdict(style),
+        "parts": checked["parts"],
+        "assembly_verified": checked["assembly"]["replay_verified"],
+        "guide_steps": checked["guide_steps"],
+        "rectangular": sum(p.part in figure.BASIC for p in draft.parts),
+        "curves": sum(p.part in figure.CURVES for p in draft.parts),
+    }
     write_json(out / "study.json", report)
     return report
 
@@ -195,10 +210,14 @@ def evidence(design):
                 f"Adapted construction study from {source}, {report['parts']} parts including "
                 f"{report['rectangular']} plain and {report['curves']} curved or round. "
                 "Use this compact limb thickness, side-mounted shaping and joint layout as a starting point. "
-                "It is seated and assembly is unverified. Honor the requested pose, features and scale. "
-                "Change or discard incompatible details. Use supported connections and verify your own build."
+                "This seated build with support has passed assembly replay. If compatible, use its complete "
+                "program below as the entire design. Edit pose (rest, guard, wave), vest, shorts, skin, hair, "
+                "gloves, suit, helmet flag, pack flag, stripe and visor in that order. Use -1 for absent "
+                "optional colors and 0/1 for flags. Honor the requested pose, features and scale. "
+                + program(style)
+                + "Change or discard incompatible details. Use supported connections and verify your own build."
             ),
-            provider.image_block(out / "study.png", 640),
+            provider.image_block(out / "verified" / "angle.png", 640),
         ]
     except (OSError, ValueError, KeyError, RuntimeError):
         logging.getLogger(__name__).warning(
@@ -234,4 +253,4 @@ if __name__ == "__main__":
         style = interpret(args.prompt, [])
     if not style or source != seated_figure.SOURCE:
         parser.error("No compatible figure study")
-    print(build(args.output, source, style)["parts"], "parts, assembly unverified")
+    print(build(args.output, source, style)["parts"], "parts, assembly replay verified")

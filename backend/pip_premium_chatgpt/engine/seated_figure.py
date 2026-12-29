@@ -189,3 +189,36 @@ def assemble(model, style):
     if style.pack:
         backpack(model, style.suit if style.suit is not None else 15, style.stripe)
     return {i: p for i, p in enumerate(model) if i not in omit}
+
+
+def supported(indexed):
+    """Seat the four sockets under the hip on a pedestal clear of both boots."""
+    model = list(indexed.values())
+    for i, piece in indexed.items():
+        if i in (97, 105, 109, 110):
+            piece.section = "Arm elbow"
+        elif i < 39:
+            piece.section = "Hips and thighs"
+        elif i < 53:
+            piece.section = "Legs and boots"
+        elif i < 95:
+            piece.section = "Torso"
+        elif i < 124:
+            piece.section = "Arms"
+        elif i < 148:
+            piece.section = "Head"
+        elif not piece.section:
+            piece.section = "Equipment"
+    for y in (-160, -136, -112):
+        model.append(
+            ldraw.Instance("3003", 72, np.array([648.0, y, 140]), np.eye(3), "Seat")
+        )
+    model.append(
+        ldraw.Instance("3032", 72, np.array([628.0, -88, 140]), np.eye(3), "Seat")
+    )
+    # Map the donor's forward direction (-X) to the workshop's +Z view.
+    frame = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for piece in model:
+        piece.xyz = frame @ (piece.xyz - [628, -80, 140])
+        piece.matrix = frame @ piece.matrix
+    return model

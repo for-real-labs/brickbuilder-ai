@@ -244,6 +244,12 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if any(cmd[0] == "seatedFigure" for cmd in cmds):
+        from .figure_draft import compile_figure
+
+        if len(cmds) != 1:
+            raise ValueError("seatedFigure builds a complete model including its seat")
+        return compile_figure(cmds[0][1:])
     if cmds and cmds[-1] == ["fitStock", "continuous"]:
         from .continuous import compact
 

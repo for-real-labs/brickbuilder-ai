@@ -46,7 +46,7 @@ Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_f
 
 ## Seated figure drafts
 
-When Premium selects the reviewed Water’s Edge figure and recognizes compatible clothing, pose or equipment, it creates a local CAD study before the first design call. The designer sees the render and measurements. It can change the pose and construction. The checked Lua export still goes through the regular assembly process.
+When Premium selects the reviewed Water’s Edge figure and recognizes compatible clothing, pose or equipment, it creates a local CAD study before the first design call. The engine mounts the hip sockets on a four-piece seat and verifies the complete pose. The designer gets the render, measurements and an executable seatedFigure command. It can edit the parameters or draft another construction. Every edited program needs its own assembly check.
 
 From the backend directory with the workshop environment and LDraw library available, run either command to inspect a draft without a provider call.
 
@@ -55,4 +55,4 @@ python -m pip_premium_chatgpt.engine.figure_draft --prompt "Person waving in a b
 python -m pip_premium_chatgpt.engine.figure_draft --run /path/to/saved/run /tmp/replayed-study
 ```
 
-The first command explicitly uses the seated figure. The second reuses the saved feature selection and photo analysis. Each writes an editable study.ldr, a study.png render and study.json diagnostics. Neither performs full assembly replay. New surface intersections or unsupported inventory prevent the study from entering the design call.
+The first command explicitly uses the seated figure. The second reuses the saved feature selection and photo analysis. Each writes study.json and a verified directory containing the editable Lua program, stepped LDraw model, parts list, offline interactive instructions, previews and assembly reports. The engine replays the exported moves and checks the instruction timeline before including the example. Unsupported poses, disconnected parts, unstable supports or mismatched inventory prevent the study from entering the design call. Digital assembly checks do not test physical clutch strength.

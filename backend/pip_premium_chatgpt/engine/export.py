@@ -461,7 +461,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
         if any(p.part in ("15413", "41897") for p in parts):
             note += " Assemble each tire and hub before threading the axle. Hold the inboard bush against its bearing while pressing the axle in from outside."
         if compare["ball_joints"]:
-            note += " Assemble the socket panels off the model, then snap them onto the rear-facing balls. Check that each joint holds its pose under load."
+            note += " Support each socket while snapping it onto the corresponding ball in the direction shown. Check that each joint holds its pose under load."
         if compare["locking_hinges"]:
             note += " Locking hinges are checked in the illustrated pose. Test the snap fit and holding strength by hand."
         write_json(
