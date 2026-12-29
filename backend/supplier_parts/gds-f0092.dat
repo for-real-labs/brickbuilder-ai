@@ -1,0 +1,8 @@
+0 Pneumatic Switch with Pin Holes
+0 Name: gds-f0092.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+0 // Supplier shape reference, retain separate SKU and finishes.
+
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 47223a-f1.dat

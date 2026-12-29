@@ -25,12 +25,12 @@ def test_all_building_products_reach_search_without_leaking_skus():
     assert all("Card" in r["name"] or r["sku"] in {"B0000", "B1569"} for r in omitted)
     suggestions = stock_choices.unmapped()
     assert sum(len(v[1]) for v in suggestions.values()) + len(omitted) == sum(not r["part_id"] for r in rows)
-    key = next(k for k, (name, _) in suggestions.items() if name == "Cat")
-    assert key in stock_choices.search("cat")
+    key = next(k for k, (name, _) in suggestions.items() if name == "Pin and Axle Separator")
+    assert key in stock_choices.search("pin and axle separator")
     message = stock_choices.guidance(key, [])
     assert "flagMount" in message and "GDS-" not in message
     with pytest.raises(ValueError, match="Missing CAD mapping"):
-        stock_choices.mount(key, ldraw.ZERO, 0, "F", "cat")
+        stock_choices.mount(key, ldraw.ZERO, 0, "F", "separator")
 
 
 def test_unknown_changed_finish_is_not_silently_relabelled():
@@ -97,3 +97,59 @@ def test_overhanging_studs_still_need_a_matching_plate_socket():
     assert pose["kind"] == "top_stud" and fits.clear("3065", pose)
     bad = dict(pose, offset=[pose["offset"][0] - 2, 8, 0])
     assert not fits.clear("3065", bad)
+
+
+def test_local_supplier_shapes_are_distinct_orderable_parts():
+    from scripts.refresh_brickwith_catalog import LOCAL_PART_IDS
+
+    with DEFAULT_CATALOG.open() as source:
+        rows = list(csv.DictReader(source))
+    for code, part in LOCAL_PART_IDS.items():
+        if not part.startswith("gds-"):
+            continue
+        finishes = [r for r in rows if r["sku"].startswith(code + "-")]
+        assert finishes and {r["part_id"] for r in finishes} == {part}
+        assert {int(r["color_id"]) for r in finishes} == set(map(int, db("available")[part]))
+        assert part not in stock_choices.unmapped()
+    assert "gds-90136" in stock_choices.search("cat")
+    assert LOCAL_PART_IDS["GDS-2145"] != "6558"
+
+
+@LIBRARY
+def test_supplier_profiles_keep_clip_pin_and_tire_constraints():
+    from pip_premium_chatgpt.engine import mechanical
+    from scripts import check_mechanical_fits as fits
+
+    for number, kind in (
+        ("32017", "pin_hole"),
+        ("3648", "axle_hole"),
+        ("32606", "bar_stem"),
+        ("4006", "snap_clip"),
+        ("30699", "tire"),
+    ):
+        entry = mechanical.registry()[number]
+        assert entry["kind"] == kind
+        assert fits.clear(number, entry) and fits.engaged(number, entry)
+        offset = entry["offset"].copy()
+        offset[1 if kind in ("pin_hole", "axle_hole") else 0] += 2
+        assert not fits.clear(number, dict(entry, offset=offset)), number
+    tire = mechanical.registry()["30699"]
+    assert not fits.clear("30699", dict(tire, host="3464b"))
+    assert not fits.clear("30699", dict(tire, offset=[0, 0, 3]))
+
+
+@LIBRARY
+def test_fractional_inserts_still_require_their_exact_receiver():
+    from dataclasses import replace
+
+    from pip_premium_chatgpt.engine import physical
+    from scripts import check_mechanical_fits as fits
+
+    model = fits.fixture("51266")
+    i = next(i for i, piece in enumerate(model) if piece.part == "51266")
+    assert physical.analyze(model)[0]["exportable"]
+    for j in (0, i):
+        moved = model.copy()
+        moved[j] = replace(model[j], xyz=model[j].xyz + [0, 0.25, 0])
+        with pytest.raises(ValueError, match="Invalid placement"):
+            physical.analyze(moved)

@@ -4,6 +4,7 @@ from itertools import permutations, product
 
 import numpy as np
 
+from pip_agent.seats import FRAMES
 from pip_premium_chatgpt.engine import backfill, contact, ldraw, mechanical, parts
 from scripts.backfill_workshop_profiles import cross_section, surrounds
 
@@ -41,7 +42,42 @@ def rotations(axis, target):
     return [r for r in ROTATIONS if np.array_equal(r @ axis, target)]
 
 
+# Coaxial pairs in the catalog, with the tire centered on the rim.
+TIRES = {
+    "56904": ("30699", "56898", "70490"),
+    "55982": ("89201", "92402"),
+    "55981": ("89201", "92402"),
+    "15038": ("44771", "56907", "54120"),
+    "88517": ("88516",),
+    "23800": ("23799",),
+    "3464b": ("87414", "59895"),
+}
+
+
+# Host, direction of removal, axis of the retaining tabs, and their projection.
+PANES = {
+    "57895": ("57894", Z, 1, 1.0),
+    "51266": ("51239", Z, 1, 0.75),
+    "60603": ("60598", -Z, 0, 1.0),
+}
+
+
 def candidates(number):
+    if number in PANES:
+        host, pull, _, _ = PANES[number]
+        entry = pose("pane", host, [0, 0, 0], np.eye(3, dtype=int), pull)
+        entry["offset"] = list(FRAMES[host][number])
+        yield entry
+    if number == "gds-90100":
+        # Slightly uneven paws extend past the stud datum.
+        entry = pose("stud_socket", "3024", [0, 0, 0], np.eye(3, dtype=int), -Y)
+        entry["offset"] = [0, -0.125, 0]
+        yield entry
+    for rim, tires in TIRES.items():
+        if number in tires:
+            for direction in (Z, -Z):
+                offset = -3 if rim == "15038" else 0
+                yield pose("tire", rim, Z * offset, np.eye(3, dtype=int), direction)
     row = backfill.measurements()[number]
     if number in REFERENCE:
         kind, host, offset, axis, pull = REFERENCE[number]
@@ -54,10 +90,37 @@ def candidates(number):
             yield pose("ball", "22484", -10 * Z - r @ values[:3], r, -Z)
             return
     yield from technic_poses(row)
+    # Several gear hubs are modeled directly without an axle-hole primitive.
+    if number in {"3648", "32198", "4019", "32269", "6589", "55981"}:
+        for r in rotations(Z, X):
+            yield pose("axle_hole", "3705", X * 28, r, X)
+    if number == "65414":
+        yield pose("axle_hole", "3705", X * 30, rotations(Z, X)[0], X)
+    if number == "gds-m235":
+        yield pose("axle_hole", "3705", X * 28, rotations(-Y, X)[0], X)
     yield from cylindrical_poses(row)
     yield from stud_poses(row)
     yield from accessory_poses(row)
     yield from small_pins(row)
+    yield from snap_poses(row)
+    # Sculpted handles whose LDraw meshes omit the cylinder primitive.
+    if number in {"93559", "gds-m182"}:
+        z = 24 if number == "93559" else 1
+        yield pose("snap_clip", "15712", -6 * Y + z * Z, rotations(Y, Z)[0], -Y)
+    if number == "88704":
+        yield pose("bar_stem", "3062b", Y * 0, np.eye(3, dtype=int), -Y)
+
+
+def snap_poses(row):
+    """Side-load a handle when the sculpted ends block sliding through a clip."""
+    for inside, x, y, z, a, b, c, length, radius in row.get("cylinders", []):
+        if inside or abs(radius - 4) > 0.02 or length < 8:
+            continue
+        axis = np.array([a, b, c])
+        for r in rotations(axis, Z):
+            center = r @ [x, y, z] + Z * length / 2
+            if np.max(abs(center[:2] - center[:2].round())) < 0.01:
+                yield pose("snap_clip", "15712", -6 * Y - center.round(), r, -Y)
 
 
 def small_pins(row):
@@ -143,19 +206,20 @@ def technic_poses(row):
         if not np.array_equal(pos, np.rint(pos)):
             continue
         if kind == "pin_hole":
-            # Require an unbroken full-width Technic bore, including both lips.
+            # Require an unbroken full or half-width Technic bore, including both lips.
             for inside, *c in row.get("cylinders", []):
-                if not inside or c[-2:] != [16, 6] or abs(np.dot(c[3:6], axis)) != 1:
+                if not inside or c[-2:] not in ([16, 6], [6, 6]) or abs(np.dot(c[3:6], axis)) != 1:
                     continue
                 # LDraw references either the center of the bore or one of its mouths.
-                center = c[:3] + 8 * np.array(c[3:6])
+                half = int(c[-2] / 2) + 2
+                center = c[:3] + (half - 2) * np.array(c[3:6])
                 if not any(
-                    np.array_equal(center, pos + delta * axis) for delta in (0, 10, -10)
+                    np.array_equal(center, pos + delta * axis) for delta in (0, half, -half)
                 ):
                     continue
                 for sign in (1, -1):
                     for r in rotations(axis * sign, X):
-                        yield pose("pin_hole", "3673", 10 * X - r @ center, r, X)
+                        yield pose("pin_hole", "3673", half * X - r @ center, r, X)
                         # The outward half of the 3L pin points along local -X.
                         yield pose("pin_hole", "32556", -20 * X - r @ center, r, -X)
         if kind == "axle_hole" and length >= 8:
@@ -277,17 +341,32 @@ def fixture(number):
         if number in parts.APPROVED
         else backfill.supported(number)
     ).sockets[0]
-    for step in range(4):
-        model.append(ldraw.Instance("3005", 0, base + 24 * step * Y, ldraw.IDENTITY))
-    # Orient a long, stocked support under the insertion axis.
-    model.append(
-        ldraw.Instance("92438", 0, base + 96 * Y + 10 * X + 50 * Z, parts.rotation("R"))
-    )
+    target = chain[0] if chain else None
+    height = 6 if target and mechanical.registry()[target]["kind"] == "tire" else 4
+    footing = base + 24 * height * Y + 10 * X + 50 * Z
+    pillar = "3005"
+    if target == "54120":
+        # Offset a two-stud pier behind the wide tire. A centered pier
+        # intersects the tread and a single-stud cantilever is too weak.
+        base = base + 10 * X - 10 * Z
+        model.append(ldraw.Instance("3022", 0, base, ldraw.IDENTITY))
+        base = base + 8 * Y - 10 * Z
+        footing = footing + 8 * Y - 20 * Z
+        pillar = "3004"
+    for step in range(height):
+        # A round neck clears the braid extending below the head.
+        support = "3062b" if target == "59363" and step == 0 else pillar
+        model.append(ldraw.Instance(support, 0, base + 24 * step * Y, ldraw.IDENTITY))
+    # The curved gear rack needs the long axis across its overhang.
+    if target == "24121":
+        footing = footing - 40 * Z
+    rotation = parts.rotation("F" if target == "24121" else "R")
+    model.append(ldraw.Instance("92438", 0, footing, rotation))
     return model
 
 
 def clear(number, entry):
-    """Sweep rigid mounts. Allow compression only of a matched pin lip or Joint-8 ball."""
+    """Sweep rigid mounts. Model flex only for specific matched interfaces."""
     r = np.reshape(entry["rotation"], (3, 3))
     a = ldraw.geometry(number).faces @ r.T + entry["offset"]
     b = ldraw.geometry(entry["host"]).faces.astype(float)
@@ -305,7 +384,7 @@ def clear(number, entry):
         offsets = tips[:, None, ::2] - host.sockets[:, ::2]
         if np.linalg.norm(offsets, axis=2).min(axis=1).max() > 6.01:
             return False
-    if kind in ("stud_socket", "bar_socket", "clip", "bar_stem"):
+    if kind in ("stud_socket", "bar_socket", "clip", "snap_clip", "bar_stem"):
         # A lone decorative arc cannot establish clutch. Require distributed
         # contacts in two sections of the actual mating span.
         if kind == "stud_socket":
@@ -321,11 +400,14 @@ def clear(number, entry):
                 [0, -6],
                 1.5,
             )
-        if not all(
-            surrounds((cross_section(sections, y) - center) * scale, (0, 0))
-            for y in levels
-        ):
-            return False
+        for y in levels:
+            segments = (cross_section(sections, y) - center) * scale
+            if kind in ("bar_stem", "clip", "snap_clip"):
+                # An internal bore in a male shaft does not touch the receiver.
+                # Keep the complete mesh for both sweep and resistance tests.
+                segments = segments[~(np.linalg.norm(segments, axis=2) < 5.5).all(1)]
+            if not surrounds(segments, (0, 0)):
+                return False
     if kind == "pin":
         # The protruding collar contracts through the standard 12 LDU bore.
         inside = (np.linalg.norm(a[:, :, :2] - [0, 10], axis=2) <= 6.6) & (
@@ -340,6 +422,39 @@ def clear(number, entry):
     a = np.ascontiguousarray(a, dtype=float)
     b = np.ascontiguousarray(b, dtype=float)
     check = contact._checker()
+    if kind == "pane":
+        # Only flex the protruding tabs during insertion. Both the relaxed
+        # pane and its frame must clear at the final position.
+        host, pull, axis, projection = PANES[number]
+        if host != entry["host"] or not np.array_equal(d, pull):
+            return False
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        edge = a[:, :, axis]
+        np.clip(edge, edge.min() + projection, edge.max() - projection, out=edge)
+    if kind == "tire":
+        # A rubber bead stretches over the flange during installation only.
+        # Require a clear relaxed mesh, axial stops on both sides, and radial
+        # engagement (checked separately). Do not change the installed radius.
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        stop = 4 if entry["host"] == "15038" else 3
+        for shift in (-stop, stop):
+            moved = np.ascontiguousarray(a + shift * Z)
+            if check(moved.ctypes.data, len(moved), b.ctypes.data, len(b), 0, 0, None) != 2:
+                return False
+        radius = np.linalg.norm(a[:, :, :2], axis=2)
+        flange = np.linalg.norm(b[:, :, :2], axis=2).max()
+        stretch = max(1, (flange + 0.25) / radius.min())
+        if stretch > 1.18:
+            return False
+        a[:, :, :2] *= stretch
+    if kind == "snap_clip":
+        # Require an unmodified static fit. The 15712 mouth narrows to
+        # +/-3.696. Flex each jaw by at most 0.32 LDU during entry only.
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        b[:, :, 0] += np.sign(b[:, :, 0]) * (b[:, :, 1] < -6.01) * 0.32
     return all(
         check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, ray) != 2
         for ray in (None, d.ctypes.data)
@@ -353,7 +468,8 @@ def engaged(number, entry):
     host = np.ascontiguousarray(ldraw.geometry(entry["host"]).faces, dtype=float)
     check = contact._checker()
     for axis in np.eye(3):
-        if axis @ entry["pull"]:
+        # A side-loaded bar resists displacement across its shaft, not along it.
+        if axis @ (Z if entry["kind"] == "snap_clip" else entry["pull"]):
             continue
         for sign in (-1, 1):
             shifted = np.ascontiguousarray(mesh + sign * axis * 0.75, dtype=float)

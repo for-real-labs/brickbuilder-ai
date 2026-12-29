@@ -1,0 +1,14 @@
+0 Brick, Modified 1 x 1 x 2 with Studs on 2 Sides, Adjacent
+0 Name: gds-90140.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+
+0 BFC INVERTNEXT
+1 16 0 48 0 6 0 0 0 -44 0 0 0 6 box5.dat
+1 16 0 48 0 10 0 0 0 -48 0 0 0 10 box5.dat
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 0 12 -10 1 0 0 0 0 -1 0 1 0 stud2.dat
+1 16 10 12 0 0 -1 0 1 0 0 0 0 1 stud2.dat
+1 16 0 32 -10 1 0 0 0 0 -1 0 1 0 stud2.dat
+1 16 10 32 0 0 -1 0 1 0 0 0 0 1 stud2.dat

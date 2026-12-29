@@ -1,0 +1,12 @@
+0 Wedge 6 x 4 Inverted with Stud Bridges
+0 Name: 4856b.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+0 // Reinforced webs in the two pairs of nose studs.
+
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 4856.dat
+1 16 0 5.75 40 4.25 0 0 0 5.75 0 0 0 1.25 box.dat
+1 16 0 5.75 40 1.25 0 0 0 5.75 0 0 0 3.25 box.dat
+1 16 0 2.25 60 4.25 0 0 0 2.25 0 0 0 1.25 box.dat
+1 16 0 2.25 60 1.25 0 0 0 2.25 0 0 0 3.25 box.dat

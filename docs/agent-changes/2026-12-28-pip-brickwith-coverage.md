@@ -8,11 +8,11 @@ number when known. Search results expose no prices or supplier order codes.
 | Capability | Entries | Finishes across entries |
 | --- | ---: | ---: |
 | Premium core profile | 201 | 9,500 |
-| Premium stud fixture | 555 | 13,969 |
-| Premium mechanical fixture | 668 | 13,455 |
-| Standard geometry, Premium mount pending | 186 | 2,766 |
-| CAD ID without production mesh | 9 | 73 |
-| No confirmed CAD mapping | 94 | 1,894 |
+| Premium stud fixture | 575 | 14,631 |
+| Premium mechanical fixture | 784 | 15,682 |
+| Standard geometry, Premium mount pending | 126 | 1,651 |
+| CAD ID without production mesh | 1 | 4 |
+| No confirmed CAD mapping | 26 | 189 |
 
 [Part-level evidence](2026-12-28-pip-brickwith-coverage.csv) lists search
 coverage, stock, mounts and required adapters. A passing fixture verifies one
@@ -20,7 +20,34 @@ pose. A finished build still needs a collision, support and assembly check.
 The fallback and flagMount paths record unsupported choices for review.
 Search-only entries cannot enter a generated kit through the search API.
 
-## Changes since the previous assessment
+## Follow-up on the 289 previously unresolved designs
+
+| Original gap | Newly replayed | Geometry only | Search only |
+| --- | ---: | ---: | ---: |
+| 186 pending mounts | 70 | 116 | 0 |
+| 9 missing production meshes | 5 | 3 | 1 |
+| 94 missing supplier mappings | 61 | 7 | 26 |
+
+Standard has geometry for 1,686 designs and 41,464 finishes. Premium has a
+tested placement for 1,560 designs and 39,813 finishes. The remaining 126
+mounts include flexible tires, angled sockets, hinges, window inserts and
+other connections without a passing insertion and replay fixture.
+
+The 68 new local product IDs come from matching Brickwith descriptions and
+photos to reference geometry or building local models from those dimensions.
+They are provisional models. Brickwith supplied no CAD ID for these products.
+See [geometry provenance and limitations](../../backend/supplier_parts/README.md).
+The visor 11269 still lacks a verified distributable mesh. The other 26
+search-only entries include printed sets, electrical parts and special molds.
+
+The fixture generator now checks half-width pin holes, unmarked axle bores,
+hollow stems, side-loaded clips, selected pane tabs and matched tire beads.
+The clip and tire flex limits are simulation assumptions. Installed meshes
+must clear before flex is applied. Fractional offsets require an exact
+registered receiver. Standard staggers bonded plate layers at exposed
+one-row seams, including the 16 by 55 ice base used by two ship recipes.
+
+## Initial catalog update
 
 - Premium uses the exact canonical stock colors. Seven finishes have distinct
   application codes and RGB definitions in the exported LDraw files. Orders
@@ -33,9 +60,6 @@ Search-only entries cannot enter a generated kit through the search API.
   have a replayed mount. Seven other designs passed a top-stud test that
   distinguishes overhanging studs from material entering the plate. The
   swept collision and transverse engagement checks remain in force.
-- The 195 outstanding mapped designs include nine missing production meshes
-  and 186 without a validated attachment. Alternative meshes measured for
-  research do not authorize production placement.
 
 ## Reproduction
 

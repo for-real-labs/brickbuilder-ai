@@ -311,3 +311,10 @@ def test_pigeon_driver_scene_has_a_verified_build_order(road_bench, surveillance
     assert min(h[2] for h in head) < min(b[2] for b in belly)
     assert max(t[2] for t in tail) > max(w[2] for w in wings)
     assert len({p.color for p in parts if p.module.startswith("Barred wings")}) >= 3
+
+
+def test_bonded_plates_bridge_the_last_row_with_expanded_palette(bench):
+    result = bench.runner.run('fill(rect(0, 0, 16, 55), 0, "Dark_Blue", kind="plate", layers=2)')
+    assert result.build, result.error
+    report = bench.checker.check(result.build)
+    assert report.ok, report.errors

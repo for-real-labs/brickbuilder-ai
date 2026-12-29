@@ -1,0 +1,12 @@
+0 Technical Axle and Pin Connector Hub with 2 Axles Angled - 120 degrees
+0 Name: gds-21101.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 connhole.dat
+1 16 0 -10 0 9 0 0 0 20 0 0 0 9 4-4cyli.dat
+1 16 0 0 0 1.0 0.0 0 0 0 -1 -0.0 1.0 0 axlebeam.dat
+1 16 -0.0 0 -10.0 1.0 0.0 0 0 0 -1 -0.0 1.0 0 axleend20.dat
+1 16 0 0 0 -0.5 0.8660254 0 0 0 -1 -0.8660254 -0.5 0 axlebeam.dat
+1 16 -8.660254 0 5.0 -0.5 0.8660254 0 0 0 -1 -0.8660254 -0.5 0 axleend20.dat

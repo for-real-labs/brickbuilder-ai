@@ -279,10 +279,17 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             if p.part in SIDE | ROLLING | {"3700", "3680"}:
                 issue("unsupported_bearing_pose", i)
             turned.add(i)
+        grid_origin = p.xyz
+        if i in mechanical_parts:
+            # A registered pane can sit on a fractional datum. Its receiver
+            # must still be on the grid and connections() requires an exact match.
+            entry = mechanical.registry()[p.part]
+            frame = R @ np.reshape(entry["rotation"], (3, 3)).T
+            grid_origin = p.xyz - frame @ entry["offset"]
         if (
             not np.isfinite(p.xyz).all()
             or np.max(np.abs(p.xyz)) > 10000
-            or (i not in turned and np.max(np.abs(p.xyz - p.xyz.round())) > 0.001)
+            or (i not in turned and np.max(np.abs(grid_origin - grid_origin.round())) > 0.001)
         ):
             raise ValueError("Invalid placement on part " + str(i))
         key = joint if i in turned else ints
