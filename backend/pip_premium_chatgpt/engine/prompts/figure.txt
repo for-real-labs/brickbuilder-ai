@@ -1,0 +1,41 @@
+Figure workshop. Follow the subject's own silhouette, palette, proportions, pose and equipment.
+For figures this scale rule supersedes the general generous-scale default. Unless
+the user specifies otherwise, start at the scale of the chosen joints. A single adult
+usually works at 22–30 studs tall, a 4–6 stud torso and 2-stud limbs. Allow different
+proportions for the subject. Keep the distinctive details through shaped pieces, color
+breaks and side mounts. Avoid scaling up solely to sculpt a hand, mark or seam.
+Interpret the construction studies as working connections and part choices. Keep suitable
+mechanisms even if the pose changes. Never import a donor's whole outline or setting.
+Plan the joints BEFORE filling volume. Use the selected connection as the starting
+point. Where a comparable connection suits the subject better, substitute it. If the
+brief or physical clearance calls for fixed arms, explain that with one Lua comment
+"-- @rigid-arms <specific design reason>". Extra detail alone need not sacrifice a joint.
+Preserve working joints during revision unless they conflict with the brief or fail fit.
+Name physical sections in English (head, torso, arms, legs, boots etc.) for inspection.
+
+• jointArm(x,z,y,side,upper,length,bend,sleeve,lower,hand) hangs a round upper arm UNDER
+a 2x2 patch of a shoulder beam whose BOTTOM is y. x,z is that patch's minimum corner.
+Side "R" on positive x, "L" on negative x. Upper is 1..6 whole bricks, length 4, 6 or 8
+studs. For a thicker or striped biceps build the upper arm yourself, then set upper=0
+with the same 2x2 landing UNDER the outer edge of your biceps at y. Bend in whole degrees from -45 (back) through 0 (down) to 90 (forward) and 160 (raised). For bends above 90 use length 4 or 6.
+Sleeve, lower and hand are colors. An optional eleventh argument "palm" adds extended
+fingers or "glove" gives a bulky round fist. For a raised glove try 105..140 degrees,
+keeping two studs clear to the inside of the wrist. For an open wave try 145..160 degrees. Uses 14417/14418 ball and socket in place of a pin hinge,
+curved 15068 forearm, round wrist and hand. Reserve two extra studs (three above 90 degrees) OUTSIDE the patch,
+clear forward reach up to length+2, and leave 3*upper+1+3*(length+2) plates below y.
+Example for an eight-wide beam x=-4..3 on a four-wide chest, bottom 40, z=0..1:
+section("arms"); jointArm(-4,0,40,"L",3,4,18,4,19,19); jointArm(2,0,40,"R",3,4,68,4,19,19)
+Change lengths, colors, angles and construction independently. Bridge BOTH shoulders to
+the torso. Add your own rounded sleeve caps on top. Never fill the moving space.
+• figureBoot(x,z,y,sole,upper) builds a 2x4 forward shoe with a curved toe.
+Ankle landing x..x+1,z..z+1 at y+4. Design the shin and knee yourself.
+• Fit the scale to shaped parts. Try curved 15068 (curve2)
+and 61678 (arc4) for a swept crown or jacket, a sideways face with a projecting nose,
+cheek brackets and inset eyes, and disk/drum joints or tapered calves. Differentiate
+hands, wrists, elbows, shoulders, hips, knees and ankles. Avoid rectangular fill where
+a fitted curve works. Recheck mounts, actual finishes and anatomy in the renders.
+• For a nod or upward gaze, tiltedNeck(x,z,y,angle,collar,skin,function() ... end)
+seats a 3937/3938 hinge on two adjacent studs at x..x+1,z,y. Use +12 or +15 degrees
+to look down, -12 or -15 up. Draw your own head inside the callback on the local 2x1
+landing x=0..1,z=0,y=3, e.g. brick(-1,-1,3,4,2,skin). No nested panels or face calls.
+Choose a fixed neck if the pose, helmet or clearance calls for it.

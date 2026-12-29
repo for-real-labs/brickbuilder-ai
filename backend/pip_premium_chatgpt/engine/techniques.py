@@ -290,6 +290,15 @@ def _prompt(shown, design, studies):
     lines = [
         "Construction choices matched to the current geometry and feature IDs. Use only methods that help this subject. Alternatives for one surface are exclusive. Keep the measured mounts. For each native choice you use add a brief Lua comment inside its section: -- @technique METHOD-ID | visible reason for choosing it here. Describe only a concrete design decision. Recheck your reasons when editing."
     ]
+    if (design.feature_plan or {}).get("domain") == "figure":
+        from .figure import ELBOW_METHODS
+
+        if ELBOW_METHODS.intersection(shown):
+            lines.append(
+                "The selector chose an elbow connection. Start the design with jointArm "
+                "or a fitted equivalent. Adapt dimensions and colors around it. If the brief "
+                "conflicts with this choice, record the specific reason for changing it."
+            )
     for key, ids in shown.items():
         row = choices()[key]
         kind = "Reference only, adapt using supported Lua" if row.get("advisory") else "Native"

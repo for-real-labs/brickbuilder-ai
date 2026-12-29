@@ -136,6 +136,39 @@ def chain(number):
     return path
 
 
+PLAIN = frozenset().union(*parts.RECT.values())
+
+
+def specialty_mount(number):
+    """Offer stocked shapes first. A standalone mount does not validate a donor pair."""
+    if number in PLAIN or number not in db("available") or parts.provisional(number):
+        return None
+    path = chain(number)
+    root = path[-1]
+    if root not in parts.APPROVED and root not in backfill.tested():
+        return None
+    kind = mechanical.registry().get(number, {}).get("kind")
+    if kind in mechanical.LOOSE or kind == "integral_glazing":
+        return None
+    guide = stock_assemblies.GUIDANCE.get(number)
+    if guide:
+        return guide
+    if len(path) > 1:
+        return f"{kind} via " + " then ".join(path[1:])
+    if number in parts.BRACKETS or number in parts.SIDE:
+        return "side studs"
+    return "stud"
+
+
+def priority(number):
+    route = specialty_mount(number)
+    if not route:
+        return 0
+    if route == "stud":
+        return 1
+    return 2 + len(chain(number))
+
+
 def guidance(prompt, features):
     queries = [prompt] + [
         f.get("section", "") + " " + f.get("action", "") + " " + f.get("detail", "")
@@ -157,7 +190,9 @@ def guidance(prompt, features):
             for source, options, note in reference_options(query)
         )
     )
-    for n in ids[:24]:
+    # Preserve the feature shortlist and explicit requests. Within that
+    # shortlist, present supported adapters and specialized mounts first.
+    for n in sorted(ids[:24], key=priority, reverse=True):
         colors = (
             sorted(parts.colors(n)) if (ldraw.LIB / "LDConfig.ldr").is_file() else []
         )
@@ -188,7 +223,7 @@ def guidance(prompt, features):
         lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors}")
     finishes = ", ".join(f"{code} {name.replace('_', ' ')}" for code, name, *_ in FINISHES.values())
     return (
-        "Brickwith candidates ranked by feature, independent of mounting support. "
+        "Brickwith feature matches, specialized mounts first. "
         "Consider the best shape for each detail even if its mount is missing. "
         "Use preferPart for your first choice and specify a fallback when useful. "
         f"Sizes are local bounding boxes before mounting. Extra finishes: {finishes}.\n"

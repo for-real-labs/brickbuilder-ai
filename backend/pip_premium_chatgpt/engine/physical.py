@@ -927,6 +927,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     if (
         planning
         and all(e[0] in ("disconnected", "balance") for e in errors)
+        # The single-frame solver reports spurious cycles across ball mounts.
+        # Repair disconnected groups first, then plan the joined assembly.
+        and (not ball_joints or len(groups) == 1)
         and any(m != UP for i, m in enumerate(normals) if i not in mechanical_parts)
     ):
         cycle = []
@@ -998,6 +1001,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
         lattice_frames=len(frames),
         ball_joints=len(ball_joints),
+        joint_pairs=list(hinges.items()) + list(ball_joints.items()) + list(handles.items()),
         pivots=len(turntables),
         leaf_sprays=len(sprays),
         vertical_rotors=sum(normals[i] != UP for i in turntables),

@@ -2,7 +2,7 @@
 
 from .bond import bind_courses, reinforce, seam, widen
 from .build import Draft, Plan, direction, integer, volume
-from .parts import ROLLING, colors, profile, rectangles, standard
+from .parts import BALLS, ROLLING, colors, profile, rectangles, standard
 from .physical import UP, analyze, axial, components, ints
 from .sandbox import interpret
 
@@ -154,7 +154,7 @@ def remedy(parts, changes, prior=None):
             lose = set(i for g in groups[1:] for i in g)
             if len(lose) <= min(
                 max(40, min(80, 0.015 * len(parts))), 0.045 * len(parts)
-            ) and not any(parts[i].part in ROLLING for i in lose):
+            ) and not any(parts[i].part in ROLLING or parts[i].part in BALLS for i in lose):
                 kept = [p for j, p in enumerate(parts) if j not in lose]
                 check, _, seq, _ = analyze(kept)
                 if check["valid"]:

@@ -72,7 +72,7 @@ def run(code, methods=None):
       debug.sethook()
       return output,executed
     end""")
-    helpers = ("nature.lua", "flora.lua", "plumage.lua", "vehicles.lua", "architecture.lua")
+    helpers = ("nature.lua", "flora.lua", "plumage.lua", "vehicles.lua", "architecture.lua", "figure.lua")
     library = "local technique=...\n" + "\n".join(
         Path(__file__).with_name(f).read_text() for f in helpers
     )

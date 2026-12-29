@@ -300,7 +300,7 @@ class Plan:
             x, z, y = map(integer, args[:3])
             dr = (
                 args[3]
-                if args[3] in ("U", "D", "J", "S", "E", "H", "C", "T")
+                if args[3] in ("U", "D", "J", "S", "E", "H", "C", "T", "P", "Q")
                 else direction(args[3])
             )
             c = color(args[4])

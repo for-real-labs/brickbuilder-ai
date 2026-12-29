@@ -254,6 +254,8 @@ def restore(d, plan):
     d.feature_plan = plan
     table = {r["id"]: r for r in index()}
     d.refs = [table[k] for k in plan["references"] if k in table]
+    if plan["domain"] == "figure" and d.o.workshop and "jointArm(" not in d.sys:
+        d.sys += "\n" + template("figure")
     architecture = plan["domain"] == "architecture"
     if architecture and "function gable" not in d.sys and "gable(x,z,y,w,d," not in d.sys:
         d.sys += "\n" + template("architecture")

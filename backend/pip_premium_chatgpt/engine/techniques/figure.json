@@ -1,0 +1,32 @@
+[
+  {
+    "id": "ball-elbow",
+    "mounts": ["study-figure"],
+    "feature": "elbow forearm arm sleeve",
+    "shape": "bent wrist hanging reach waving raised fist angled curved tapered",
+    "how": "Hang jointArm under a shoulder beam. Choose upper and lower lengths and bend separately on each side. Leave clearance at the outside of the elbow.",
+    "benefit": "A ball and socket carry the curved forearm at an angle without stepping the elbow.",
+    "example": "reviewed-waters-edge-forearm",
+    "parts": ["14417", "14418", "15068", "3941", "4032a"]
+  },
+  {
+    "id": "curved-boot",
+    "mounts": ["study-figure"],
+    "feature": "foot shoe boot toe sole",
+    "shape": "round toe over flat sole ankle landing",
+    "how": "Use figureBoot for a level sole with a curved toe. Seat the leg on the rear 2x2 and customize the cuff.",
+    "benefit": "The toe tapers in front of a load-bearing heel.",
+    "example": "reviewed-waters-edge-feet",
+    "parts": ["3020", "3003", "15068"]
+  },
+  {
+    "id": "tilted-neck",
+    "mounts": ["study-figure"],
+    "feature": "neck chin gaze head",
+    "shape": "tilt nod looking upwards downwards pitch",
+    "how": "Use tiltedNeck on a 2x1 landing and draw the head in its local frame. Leave room for the jaw to clear the shoulders.",
+    "benefit": "A pivot changes the gaze without stepping the face.",
+    "example": "reviewed-waters-edge-neck",
+    "parts": ["3937", "3938"]
+  }
+]

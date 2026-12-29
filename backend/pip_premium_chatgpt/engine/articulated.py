@@ -261,6 +261,7 @@ def analyze(model, joints, planning, replay):
         "tilt_hinges": kinds["hinge"],
         "lattice_frames": 0,
         "ball_joints": kinds["ball"],
+        "joint_pairs": [(b, a) for (a, b), fit in joints.items() if fit["kind"] in {"ball", "hinge", "clip", "snap"}],
         "pivots": 0,
         "leaf_sprays": 0,
         "vertical_rotors": 0,
