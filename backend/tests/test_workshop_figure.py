@@ -213,11 +213,23 @@ def test_study_scale_excludes_scenery_and_starts_with_mounts(whole):
         "count": 148,
         "studs": [11.6, 18.2, 7.9],
     }
+    assert plan["mix"] == {"rectangular": 30, "curves": 35, "designs": 62}
+    assert "30 are plain" in study_plan.describe(plan)
     assert [s["count"] for s in plan["sections"]] == [24, 14]
     assert plan["sections"][0]["parts"][0]["mount"] == "ball via 22484 then 15712"
     assert "bar_socket via 30374 then 15712" in study_plan.describe(plan)
     assert stock_choices.priority("3004") == 0
     assert stock_choices.priority("14704") > stock_choices.priority("15068") > 0
+
+
+def test_mixed_pose_keeps_both_joint_evidence_and_fixed_arm_explanation():
+    parts = [SimpleNamespace(section="left elbow", part=i) for i in ("14417", "14418")]
+    status, pairs, reason = figure.elbow_evidence(
+        parts, {"joint_pairs": [(0, 1)]}, "-- @rigid-arms fixed right palm for wave", True
+    )
+    assert status == "ball alternative"
+    assert len(pairs) == 1
+    assert reason == "fixed right palm for wave"
 
 
 def test_unrelated_studies_cannot_inherit_angler_scale():

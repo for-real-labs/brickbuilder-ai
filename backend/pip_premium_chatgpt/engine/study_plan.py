@@ -2,7 +2,7 @@
 
 import re
 
-from . import portfolio, stock_choices
+from . import figure, portfolio, stock_choices
 
 
 def plan(studies, domain):
@@ -35,6 +35,12 @@ def plan(studies, domain):
             "count": scale["count"],
             "studs": [round(v / 20, 1) for v in scale["dimensions_ldu"]],
         }
+        if domain == "figure" and (ids := portfolio.placement_ids(scale)):
+            result["mix"] = {
+                "rectangular": sum(i in figure.BASIC for i in ids),
+                "curves": sum(i in figure.CURVES for i in ids),
+                "designs": len(set(ids)),
+            }
     rows = []
     for s in sections:
         if not s.get("count"):
@@ -71,6 +77,14 @@ def describe(data):
             f"{scale['studs']} studs in its original pose. Start near that construction density. "
             "Adapt the pose and design freely. Increase scale only where the brief or fit needs it. "
             "User dimensions and limits take priority. Counts are guidance, never quotas."
+        )
+    if mix := data.get("mix"):
+        lines.append(
+            f"Of those pieces, {mix['rectangular']} are plain rectangular bricks, plates "
+            f"or tiles. At least {mix['curves']} are curves or rounds. The study uses "
+            f"{mix['designs']} distinct designs. Compare your plan before filling volume. "
+            "If it needs many layers of plain parts, try a smaller core with shaped pieces "
+            "mounted sideways or inverted. Preserve needed support. Do not chase a ratio."
         )
     for row in data.get("sections", []):
         options = " / ".join(f"{p['id']} {p['name']} ({p['mount']})" for p in row["parts"])

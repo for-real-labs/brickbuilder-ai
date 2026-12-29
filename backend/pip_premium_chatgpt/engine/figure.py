@@ -56,12 +56,13 @@ def elbow_evidence(parts, report, source, verified):
         label = (a.section + " " + b.section).lower().replace("_", " ")
         if re.search(r"\belbows?\b", label):
             pairs.append([a.part, b.part])
+    intent = re.search(r"(?m)^\s*--\s*@rigid-arms[ \t]+([^\r\n]{1,180})", source)
+    reason = intent[1].strip() if intent and any("arm" in regions(p.section) for p in parts) else ""
     if pairs:
         ball = any("14418" in pair or "14704" in pair for pair in pairs)
-        return "ball alternative" if ball else "hinge", pairs, ""
-    intent = re.search(r"(?m)^\s*--\s*@rigid-arms[ \t]+([^\r\n]{1,180})", source)
-    if intent and intent[1].strip() and any("arm" in regions(p.section) for p in parts):
-        return "declared rigid", [], intent[1].strip()
+        return "ball alternative" if ball else "hinge", pairs, reason
+    if reason:
+        return "declared rigid", [], reason
     return "no verified elbow", [], ""
 
 

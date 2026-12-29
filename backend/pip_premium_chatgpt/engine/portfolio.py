@@ -221,6 +221,15 @@ def select(domain, targets, search, issues=None):
     return result
 
 
+def placement_ids(row):
+    """Return design IDs with multiplicity, independent of the sampled excerpts."""
+    if row.get("visual_only"):
+        return []
+    with ZipFile(REF / "portfolio" / row["book"]) as book:
+        lines = json.loads(book.read(row["id"] + ".json"))["placements"]
+    return [line.split()[-1].removesuffix(".dat") for line in lines]
+
+
 def example(root, key, label):
     """Keep only a measured neighborhood in context. Retain evidence for the review log."""
     row = catalog()[key]
