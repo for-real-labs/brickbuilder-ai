@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from pip_premium_chatgpt.engine.paths import LIB
 from scripts.register_workshop_study import register
 
@@ -240,14 +241,14 @@ def test_instructions_checked_against_real_review_and_order(checker, monkeypatch
         steps.trace(source, revision, ledger())
 
 
-def test_visual_example_search_reports_placement_count_and_status(monkeypatch):
+def test_reviewed_example_search_reports_placement_count_and_status(monkeypatch):
     lookup = load_tool(monkeypatch, "find_similar")
     result = lookup.compare("seated human", ["grasping"], domain="figure")
     example = result["examples"][0]
-    assert example["id"] == "body:study/visual-waters-edge"
-    assert example["visual_only"] and example["pieces"] == 518
+    assert example["id"] == "body:study/reviewed-waters-edge"
+    assert not example["visual_only"] and example["pieces"] == 516
     hand = result["features"]["grasping"]["sections"][0]
-    assert hand["visual_only"] and hand["id"] == "section:study/visual-waters-edge-hand"
+    assert not hand["visual_only"] and hand["id"] == "section:study/reviewed-waters-edge-hand"
 
 
 @HAS_LIBRARY

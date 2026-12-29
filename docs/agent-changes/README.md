@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2026-12-29 | Pip Premium ChatGPT | [Measured seated fisherman](2026-12-29-pip-premium-chatgpt-fisherman.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Automatic catalog mounts](2026-12-28-pip-premium-chatgpt-catalog-mounts.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Multi-axis assemblies](2026-12-28-pip-premium-chatgpt-articulated.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Part search tags and accessory mounts](2026-12-28-pip-premium-chatgpt-part-tags.md) |

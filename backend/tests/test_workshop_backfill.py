@@ -307,8 +307,8 @@ def test_part_search_uses_design_roles_and_scoped_example_tags():
     ]:
         assert stock.search(query)[0] == number
     assert "27261" in stock.search("feet")
-    assert "side stud brick" in part_tags.keywords("22885", "")
-    assert "side stud brick" not in part_tags.keywords("983", "Hand")
+    assert "neck bracket" in part_tags.keywords("36841", "")
+    assert "neck bracket" not in part_tags.keywords("983", "Hand")
     assert set(part_tags.USES) <= db("available").keys()
     assert all(part_tags.keywords(n, row[0]) for n, row in stock.index()[0].items())
     for n, (_, tags, label, _) in stock.index()[0].items():

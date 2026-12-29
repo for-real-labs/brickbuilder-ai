@@ -581,22 +581,30 @@ def test_part_aliases_are_scoped_and_bounded():
             expanded("figure", invalid, "hand", ["3001"])
 
 
-def test_visual_fisherman_preserves_source_and_only_indexes_stock(tmp_path, monkeypatch):
-    path = REF / "portfolio/visual-waters-edge.json"
+def test_fisherman_matches_validated_source_and_measured_sections(tmp_path, monkeypatch):
+    path = REF / "portfolio/reviewed-waters-edge.json"
     brief = json.loads(path.read_text())
-    parts = ldraw.load(path.with_suffix(".ldr"))
-    assert len(parts) == 518
+    parts = ldraw.load(REF.parents[1] / "tests/fixtures/waters-edge-r22.ldr")
+    assert len(parts) == 516
     assert fingerprint(parts) == brief["placement_sha256"]
     assert fingerprint(parts, ordered=True) == brief["ordered_sha256"]
     catalog = portfolio.catalog()
     available = stock.db("available")
-    assert len(brief["sections"]) == 12
+    assert len(brief["sections"]) == 16
+    assert sum(len(s["techniques"]) for s in brief["sections"]) == 16
+    assert "visual-waters-edge" not in catalog
+    assert catalog[path.stem]["replay_verified"]
     for section in [None, *brief["sections"]]:
         key = path.stem + ("-" + section["id"] if section else "")
         row = catalog[key]
         selected = [parts[i - 1] for i in section["placements"]] if section else parts
-        assert row["source_count"] == len(selected)
-        assert row["visual_only"] and not row["replay_verified"]
+        assert row["count"] == len(selected)
+        assert not row.get("visual_only")
+        with ZipFile(path.with_suffix(".zip")) as book:
+            measured = json.loads(book.read(key + ".json"))
+        assert measured["placements"] == [part.line() for part in selected]
+        if key.endswith("-seated-figure"):
+            assert len(selected) == 148 and 510 in section["placements"]
         assert set(row["parts"]) == {
             p.part for p in selected if str(p.color) in available.get(p.part, {})
         }
@@ -604,7 +612,7 @@ def test_visual_fisherman_preserves_source_and_only_indexes_stock(tmp_path, monk
             for method in section["techniques"]:
                 entry = techniques.choices()["lesson-waters-edge-" + method["id"]]
                 assert entry["advisory"] and entry["studies"] == [key]
-                assert "assembly unverified" in entry["how"]
+                assert "assembly unverified" not in entry["how"]
     monkeypatch.setattr(physical, "analyze", lambda _: pytest.fail("unexpected replay"))
     with pytest.raises(ValueError, match="ordering"):
         register(parts[::-1], brief, directory=tmp_path)
@@ -612,21 +620,28 @@ def test_visual_fisherman_preserves_source_and_only_indexes_stock(tmp_path, monk
 
 @HAS_LIBRARY
 def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch):
-    path = REF / "portfolio/visual-waters-edge.json"
+    path = REF / "portfolio/reviewed-waters-edge.json"
     brief = json.loads(path.read_text())
-    parts = ldraw.load(path.with_suffix(".ldr"))
+    parts = ldraw.load(REF.parents[1] / "tests/fixtures/waters-edge-r22.ldr")
+    brief["mode"] = "visual"
     monkeypatch.setattr(physical, "analyze", lambda _: pytest.fail("unexpected replay"))
     register(parts, brief, directory=tmp_path)
-    assert (tmp_path / path.with_suffix(".ldr").name).read_bytes() == path.with_suffix(
-        ".ldr"
-    ).read_bytes()
-    with ZipFile(tmp_path / path.with_suffix(".zip").name) as book:
-        assert len(json.loads(book.read("index.json"))) == 25
+    name = "visual-" + brief["id"]
+    assert fingerprint(ldraw.load(tmp_path / f"{name}.ldr"), ordered=True) == brief["ordered_sha256"]
+    with ZipFile(tmp_path / f"{name}.zip") as book:
+        rows = json.loads(book.read("index.json"))
+        assert len(rows) == 33 and rows[name]["source_count"] == 516
+        assert all(r["visual_only"] and not r["replay_verified"] for r in rows.values())
+        assert name + ".json" not in book.namelist()
 
 
 @pytest.mark.parametrize(
     "subject,query,section,method",
     [
+        ("old man sitting on chair", "seated posture", "seated-figure", "seated-proportions"),
+        ("older person", "tilted neck", "neck", "tilted-neck"),
+        ("fisherman", "round stool", "stool", "round-perch"),
+        ("fisherman", "flowers", "pond-plants", "floating-foliage"),
         ("human", "head", "head", "layered-face"),
         ("humanoid", "body", "torso", "jacket-shell"),
         ("guitarist", "grasping", "hand", "rod-grip"),
@@ -644,17 +659,17 @@ def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch
         ("fisherman", "terrier", "dog", "raised-ears"),
     ],
 )
-def test_visual_studies_reach_designer(tmp_path, subject, query, section, method):
+def test_measured_fisherman_sections_reach_designer(tmp_path, subject, query, section, method):
     d = design(tmp_path, subject, query, "")
     blocks = str(features.blocks(d))
-    assert "visual-waters-edge-" + section in blocks
-    assert "assembly unverified" in blocks and "Stud sites" not in blocks
+    assert "reviewed-waters-edge-" + section in blocks
+    assert "assembly unverified" not in blocks and "Stud sites" in blocks
     assert "lesson-waters-edge-" + method in str(techniques.suggestions(d))
     if subject in {"human", "humanoid", "fisherman"}:
-        assert d.feature_plan["studies"]["model"]["id"] == "visual-waters-edge"
+        assert d.feature_plan["studies"]["model"]["id"] == "reviewed-waters-edge"
 
 
 @pytest.mark.parametrize("subject,query", [("bird", "feet"), ("car", "body")])
-def test_visual_figure_stays_out_of_other_domains(tmp_path, subject, query):
+def test_reviewed_figure_stays_out_of_other_domains(tmp_path, subject, query):
     d = design(tmp_path, subject, query, "")
     assert "waters-edge" not in str(features.blocks(d) + techniques.suggestions(d))
