@@ -1,0 +1,1128 @@
+{
+  "title": "Together by the Water\u2019s Edge",
+  "domain": "figure",
+  "author": "Nick Lever",
+  "keywords": [
+    "fisherman",
+    "angler",
+    "elderly man",
+    "human",
+    "humanoid",
+    "seated figure",
+    "character",
+    "waterside diorama",
+    "fishing rod",
+    "dog",
+    "old man",
+    "grandfather",
+    "older adult",
+    "senior",
+    "sitting down",
+    "seated person",
+    "brick built sculpture",
+    "bent knees",
+    "reaching forward",
+    "grey hair"
+  ],
+  "sections": [
+    {
+      "id": "head",
+      "feature": "head",
+      "keywords": [
+        "face",
+        "nose",
+        "ears",
+        "hair",
+        "beard",
+        "neck",
+        "profile",
+        "old man",
+        "elderly",
+        "grey hair",
+        "skull",
+        "chin",
+        "forehead"
+      ],
+      "part_keywords": {
+        "36841": [
+          "neck bracket",
+          "cheek support"
+        ],
+        "54200": [
+          "nose slope"
+        ],
+        "15068": [
+          "curved grey hair"
+        ],
+        "14704": [
+          "head socket"
+        ],
+        "37352": [
+          "projecting face"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "layered-face",
+          "feature": "layer facial features on a sideways core",
+          "keywords": [
+            "face",
+            "nose",
+            "ears",
+            "hair",
+            "beard",
+            "neck",
+            "profile",
+            "old man",
+            "elderly",
+            "grey hair",
+            "skull",
+            "chin",
+            "forehead",
+            "head"
+          ],
+          "parts": [
+            "36841",
+            "54200",
+            "15068",
+            "14704",
+            "37352"
+          ],
+          "part_keywords": {
+            "36841": [
+              "neck bracket",
+              "cheek support"
+            ],
+            "54200": [
+              "nose slope"
+            ],
+            "15068": [
+              "curved grey hair"
+            ],
+            "14704": [
+              "head socket"
+            ],
+            "37352": [
+              "projecting face"
+            ]
+          },
+          "shape": "head",
+          "how": "Build the face on 3022 and 15573 with 54200 projecting from the front. Return grey curves over the crown. Tie both sides to 14704 with the two 36841 brackets, including placement 510.",
+          "benefit": "The second bracket closes a weak connection to the neck."
+        }
+      ],
+      "placements": [428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 510],
+      "steps": "136\u2013144",
+      "lesson": "Build the face on 3022 and 15573 with 54200 projecting from the front. Return grey curves over the crown. Tie both sides to 14704 with the two 36841 brackets, including placement 510. The second bracket closes a weak connection to the neck."
+    },
+    {
+      "id": "torso",
+      "feature": "torso",
+      "keywords": [
+        "upper body",
+        "chest",
+        "waist",
+        "jacket",
+        "clothing",
+        "shirt",
+        "coat",
+        "clothing",
+        "upper body",
+        "rib cage"
+      ],
+      "part_keywords": {
+        "13547": [
+          "inverted curved jacket"
+        ],
+        "6541": [
+          "pin hole torso"
+        ],
+        "4459": [
+          "waist pin"
+        ],
+        "29119": [
+          "tapered jacket edge"
+        ],
+        "29120": [
+          "mirrored jacket edge"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "jacket-shell",
+          "feature": "round the jacket around the chest",
+          "keywords": [
+            "upper body",
+            "chest",
+            "waist",
+            "jacket",
+            "clothing",
+            "shirt",
+            "coat",
+            "rib cage",
+            "torso"
+          ],
+          "parts": [
+            "13547",
+            "6541",
+            "4459",
+            "29119",
+            "29120"
+          ],
+          "part_keywords": {
+            "13547": [
+              "inverted curved jacket"
+            ],
+            "6541": [
+              "pin hole torso"
+            ],
+            "4459": [
+              "waist pin"
+            ],
+            "29119": [
+              "tapered jacket edge"
+            ],
+            "29120": [
+              "mirrored jacket edge"
+            ]
+          },
+          "shape": "torso",
+          "how": "Tie the two 6541 bricks to the waist with 4459. Pair opposite 29119 and 29120 slopes with inverted 13547 curves to round the jacket.",
+          "benefit": "The shell narrows at the shoulders without widening the waist."
+        }
+      ],
+      "placements": [357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398],
+      "steps": "90\u2013120",
+      "lesson": "Tie the two 6541 bricks to the waist with 4459. Pair opposite 29119 and 29120 slopes with inverted 13547 curves to round the jacket. The shell narrows at the shoulders without widening the waist."
+    },
+    {
+      "id": "shoulder",
+      "feature": "shoulder",
+      "keywords": [
+        "arm",
+        "sleeve",
+        "upper arm",
+        "shoulders",
+        "arms",
+        "upper arms",
+        "shirt sleeves",
+        "arm socket"
+      ],
+      "part_keywords": {
+        "6091": [
+          "curved sleeve cap"
+        ],
+        "32828": [
+          "sleeve bar"
+        ],
+        "35480": [
+          "rounded shoulder plate"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "sleeve-cap",
+          "feature": "round the sleeve at the shoulder",
+          "keywords": [
+            "arm",
+            "sleeve",
+            "upper arm",
+            "shoulders",
+            "arms",
+            "upper arms",
+            "shirt sleeves",
+            "arm socket",
+            "shoulder"
+          ],
+          "parts": [
+            "6091",
+            "32828",
+            "35480"
+          ],
+          "part_keywords": {
+            "6091": [
+              "curved sleeve cap"
+            ],
+            "32828": [
+              "sleeve bar"
+            ],
+            "35480": [
+              "rounded shoulder plate"
+            ]
+          },
+          "shape": "shoulder",
+          "how": "Mount 35480 at each end of the shoulder beam. Insert each 32828 bar into an open stud and round the outer edge with 6091.",
+          "benefit": "Leave space beside the torso for the upper arm."
+        }
+      ],
+      "placements": [361, 362, 394, 396, 404, 405, 406, 407, 408, 421, 422, 423, 424, 425],
+      "steps": "121\u2013135",
+      "lesson": "Mount 35480 at each end of the shoulder beam. Insert each 32828 bar into an open stud and round the outer edge with 6091. Leave space beside the torso for the upper arm."
+    },
+    {
+      "id": "forearm",
+      "feature": "elbow",
+      "keywords": [
+        "bent arm",
+        "forearm",
+        "wrist",
+        "elbow",
+        "arm bend",
+        "reaching",
+        "lower arm",
+        "biceps"
+      ],
+      "part_keywords": {
+        "2429": [
+          "hinge plate"
+        ],
+        "2430": [
+          "elbow hinge mate"
+        ],
+        "60478": [
+          "wrist bar"
+        ],
+        "60897": [
+          "clip at elbow"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "bent-arms",
+          "feature": "angle the forearms toward a shared point",
+          "keywords": [
+            "bent arm",
+            "forearm",
+            "wrist",
+            "elbow",
+            "arm bend",
+            "reaching",
+            "lower arm",
+            "biceps"
+          ],
+          "parts": [
+            "2429",
+            "2430",
+            "60478",
+            "60897"
+          ],
+          "part_keywords": {
+            "2429": [
+              "hinge plate"
+            ],
+            "2430": [
+              "elbow hinge mate"
+            ],
+            "60478": [
+              "wrist bar"
+            ],
+            "60897": [
+              "clip at elbow"
+            ]
+          },
+          "shape": "elbow",
+          "how": "Join 2429 and 2430 at one elbow. On the other arm connect 60897 to 60478. Aim the forearms inward at different angles.",
+          "benefit": "The wrists can reach different points along a shared tool."
+        }
+      ],
+      "placements": [399, 400, 401, 402, 403, 409, 410, 411, 413, 414, 415, 416, 417, 418, 419, 420],
+      "steps": "121\u2013135",
+      "lesson": "Join 2429 and 2430 at one elbow. On the other arm connect 60897 to 60478. Aim the forearms inward at different angles. The wrists can reach different points along a shared tool."
+    },
+    {
+      "id": "hand",
+      "feature": "hand",
+      "keywords": [
+        "grip",
+        "grasp",
+        "wrist",
+        "palm",
+        "holding a rod",
+        "hands",
+        "grasping",
+        "holding a handle",
+        "thumb",
+        "knuckles",
+        "gripping a bar",
+        "tool handle"
+      ],
+      "part_keywords": {
+        "26047": [
+          "horizontal handle plate",
+          "palm"
+        ],
+        "48729b": [
+          "grip clip",
+          "fingers"
+        ],
+        "61252": [
+          "wrist clip"
+        ],
+        "78256": [
+          "bar at wrist"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "rod-grip",
+          "feature": "align both hands around a bar",
+          "keywords": [
+            "grip",
+            "grasp",
+            "wrist",
+            "palm",
+            "holding a rod",
+            "hands",
+            "grasping",
+            "holding a handle",
+            "thumb",
+            "knuckles",
+            "gripping a bar",
+            "tool handle",
+            "hand"
+          ],
+          "parts": [
+            "26047",
+            "48729b",
+            "61252",
+            "78256"
+          ],
+          "part_keywords": {
+            "26047": [
+              "horizontal handle plate",
+              "palm"
+            ],
+            "48729b": [
+              "grip clip",
+              "fingers"
+            ],
+            "61252": [
+              "wrist clip"
+            ],
+            "78256": [
+              "bar at wrist"
+            ]
+          },
+          "shape": "hand",
+          "how": "Join 48729b to 78256 at the gripping wrist. Use 61252 and 26047 for the opposite palm. Only the first clip holds the shaft.",
+          "benefit": "Stagger the hands to suggest a two-handed hold without forcing a second attachment."
+        }
+      ],
+      "placements": [410, 412, 419, 426, 427],
+      "steps": "121\u2013135",
+      "lesson": "Join 48729b to 78256 at the gripping wrist. Use 61252 and 26047 for the opposite palm. Only the first clip holds the shaft. Stagger the hands to suggest a two-handed hold without forcing a second attachment."
+    },
+    {
+      "id": "hips",
+      "feature": "hips",
+      "keywords": [
+        "pelvis",
+        "seated pose",
+        "sitting",
+        "sitting on a chair",
+        "seat contact",
+        "lap",
+        "waist"
+      ],
+      "part_keywords": {
+        "4032a": [
+          "round seat plate"
+        ],
+        "41682": [
+          "hip support"
+        ],
+        "14704": [
+          "pelvis socket"
+        ],
+        "2736": [
+          "waist ball"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "seated-hips",
+          "feature": "place the pelvis above the seat",
+          "keywords": [
+            "pelvis",
+            "seated pose",
+            "sitting",
+            "sitting on a chair",
+            "seat contact",
+            "lap",
+            "waist",
+            "hips"
+          ],
+          "parts": [
+            "4032a",
+            "41682",
+            "14704",
+            "2736"
+          ],
+          "part_keywords": {
+            "4032a": [
+              "round seat plate"
+            ],
+            "41682": [
+              "hip support"
+            ],
+            "14704": [
+              "pelvis socket"
+            ],
+            "2736": [
+              "waist ball"
+            ]
+          },
+          "shape": "hips",
+          "how": "Center 4032a on a two by two stud group. Place 41682 above it. Connect 14704 to 2736 and project the thighs forward on opposite sides.",
+          "benefit": "A centered pelvis leaves space to lean the upper body."
+        }
+      ],
+      "placements": [304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326],
+      "steps": "72\u201380",
+      "lesson": "Center 4032a on a two by two stud group. Place 41682 above it. Connect 14704 to 2736 and project the thighs forward on opposite sides. A centered pelvis leaves space to lean the upper body."
+    },
+    {
+      "id": "legs",
+      "feature": "legs",
+      "keywords": [
+        "knee",
+        "thigh",
+        "shin",
+        "bent legs",
+        "leg",
+        "knees",
+        "thighs",
+        "seated legs",
+        "shins"
+      ],
+      "part_keywords": {
+        "2449": [
+          "inverted slope"
+        ],
+        "43093": [
+          "axle pin knee"
+        ],
+        "61678": [
+          "curved thigh"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "bent-knee",
+          "feature": "shape the knee between thigh and shin",
+          "keywords": [
+            "knee",
+            "thigh",
+            "shin",
+            "bent legs",
+            "leg",
+            "knees",
+            "thighs",
+            "seated legs",
+            "shins",
+            "legs"
+          ],
+          "parts": [
+            "2449",
+            "43093",
+            "61678"
+          ],
+          "part_keywords": {
+            "2449": [
+              "inverted slope"
+            ],
+            "43093": [
+              "axle pin knee"
+            ],
+            "61678": [
+              "curved thigh"
+            ]
+          },
+          "shape": "legs",
+          "how": "Round the thighs with 61678. Fit 43093 into each 2449 at the bend before the shin.",
+          "benefit": "The change in angle distinguishes the knee from the lower leg."
+        }
+      ],
+      "placements": [327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 354, 356],
+      "steps": "81\u201389",
+      "lesson": "Round the thighs with 61678. Fit 43093 into each 2449 at the bend before the shin. The change in angle distinguishes the knee from the lower leg."
+    },
+    {
+      "id": "feet",
+      "feature": "foot",
+      "keywords": [
+        "feet",
+        "ankle",
+        "shoe",
+        "sole",
+        "toe",
+        "footwear",
+        "boots",
+        "ankles",
+        "toes",
+        "lower legs"
+      ],
+      "part_keywords": {
+        "63864": [
+          "sole tile"
+        ],
+        "61252": [
+          "ankle clip"
+        ],
+        "30553": [
+          "shin connector"
+        ],
+        "24201": [
+          "curved toe"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "shoe-shaping",
+          "feature": "taper the shoe over a flat sole",
+          "keywords": [
+            "feet",
+            "ankle",
+            "shoe",
+            "sole",
+            "toe",
+            "footwear",
+            "boots",
+            "ankles",
+            "toes",
+            "lower legs",
+            "foot"
+          ],
+          "parts": [
+            "63864",
+            "61252",
+            "30553",
+            "24201"
+          ],
+          "part_keywords": {
+            "63864": [
+              "sole tile"
+            ],
+            "61252": [
+              "ankle clip"
+            ],
+            "30553": [
+              "shin connector"
+            ],
+            "24201": [
+              "curved toe"
+            ]
+          },
+          "shape": "foot",
+          "how": "Join each 30553 to the ankle clip 61252. Extend 24201 over the toe and finish the sole with 63864.",
+          "benefit": "Leave clearance below the shoe and in front of the seat."
+        }
+      ],
+      "placements": [343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356],
+      "steps": "81\u201389",
+      "lesson": "Join each 30553 to the ankle clip 61252. Extend 24201 over the toe and finish the sole with 63864. Leave clearance below the shoe and in front of the seat."
+    },
+    {
+      "id": "water",
+      "feature": "pond",
+      "keywords": [
+        "clear water",
+        "lily pad",
+        "reeds",
+        "submerged fish",
+        "transparent pond",
+        "fish below surface",
+        "stream"
+      ],
+      "part_keywords": {
+        "6179": [
+          "edge stud plate"
+        ],
+        "26603": [
+          "transparent surface"
+        ],
+        "64648": [
+          "submerged fish"
+        ],
+        "15712": [
+          "fish clip"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "water-layers",
+          "feature": "span underwater details with a transparent surface",
+          "keywords": [
+            "clear water",
+            "lily pad",
+            "reeds",
+            "submerged fish",
+            "transparent pond",
+            "fish below surface",
+            "stream",
+            "pond"
+          ],
+          "parts": [
+            "6179",
+            "26603",
+            "64648",
+            "15712"
+          ],
+          "part_keywords": {
+            "6179": [
+              "edge stud plate"
+            ],
+            "26603": [
+              "transparent surface"
+            ],
+            "64648": [
+              "submerged fish"
+            ],
+            "15712": [
+              "fish clip"
+            ]
+          },
+          "shape": "pond",
+          "how": "Clip the fish to 15712 below the surface. Span the water with 6179 and transparent tiles, keeping exposed studs where plants attach.",
+          "benefit": "Layering clear blue above the fish gives the pond depth."
+        }
+      ],
+      "placements": [45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 511, 512, 516],
+      "steps": "15\u201340",
+      "lesson": "Clip the fish to 15712 below the surface. Span the water with 6179 and transparent tiles, keeping exposed studs where plants attach. Layering clear blue above the fish gives the pond depth."
+    },
+    {
+      "id": "bank",
+      "feature": "riverbank",
+      "keywords": [
+        "grass",
+        "shoreline",
+        "slope",
+        "riverbank",
+        "sideways terrain",
+        "SNOT landscaping"
+      ],
+      "part_keywords": {
+        "4070": [
+          "recessed side stud"
+        ],
+        "87087": [
+          "side stud brick"
+        ],
+        "30414": [
+          "side facing studs"
+        ],
+        "6091": [
+          "rounded grass edge"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "bank-edge",
+          "feature": "turn the grassy bank sideways",
+          "keywords": [
+            "grass",
+            "shoreline",
+            "slope",
+            "riverbank",
+            "sideways terrain",
+            "SNOT landscaping"
+          ],
+          "parts": [
+            "4070",
+            "87087",
+            "30414",
+            "6091"
+          ],
+          "part_keywords": {
+            "4070": [
+              "recessed side stud"
+            ],
+            "87087": [
+              "side stud brick"
+            ],
+            "30414": [
+              "side facing studs"
+            ],
+            "6091": [
+              "rounded grass edge"
+            ]
+          },
+          "shape": "riverbank",
+          "how": "Alternate offset 4070 and 87087 supports across the bank. Use the sideways studs to receive the grass layer and round the lip with 6091.",
+          "benefit": "Check the different offsets before spanning two studs."
+        }
+      ],
+      "placements": [126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 513, 514],
+      "steps": "41\u201367",
+      "lesson": "Alternate offset 4070 and 87087 supports across the bank. Use the sideways studs to receive the grass layer and round the lip with 6091. Check the different offsets before spanning two studs."
+    },
+    {
+      "id": "rod",
+      "feature": "fishing pole",
+      "keywords": [
+        "rod",
+        "shaft",
+        "fishing pole",
+        "long handle"
+      ],
+      "part_keywords": {
+        "37762": [
+          "hollow cylinder"
+        ],
+        "87994": [
+          "bar shaft"
+        ],
+        "48729b": [
+          "shaft clip"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "shaft-segments",
+          "feature": "align narrow cylinders along one axis",
+          "keywords": [
+            "rod",
+            "shaft",
+            "fishing pole",
+            "long handle"
+          ],
+          "parts": [
+            "37762",
+            "87994",
+            "48729b"
+          ],
+          "part_keywords": {
+            "37762": [
+              "hollow cylinder"
+            ],
+            "87994": [
+              "bar shaft"
+            ],
+            "48729b": [
+              "shaft clip"
+            ]
+          },
+          "shape": "fishing pole",
+          "how": "Clip the exposed 87994 core to the hand. Keep the 37762 segments coaxial on both sides of the clip.",
+          "benefit": "A continuous diagonal reads as a thin pole."
+        }
+      ],
+      "placements": [412, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467],
+      "steps": "145\u2013146",
+      "lesson": "Clip the exposed 87994 core to the hand. Keep the 37762 segments coaxial on both sides of the clip. A continuous diagonal reads as a thin pole."
+    },
+    {
+      "id": "dog",
+      "feature": "dog",
+      "keywords": [
+        "terrier",
+        "canine",
+        "muzzle",
+        "tail",
+        "paws",
+        "puppy",
+        "canine",
+        "small dog"
+      ],
+      "part_keywords": {
+        "15209": [
+          "two teeth tile",
+          "ear tips"
+        ],
+        "25269": [
+          "black nose"
+        ],
+        "4733": [
+          "terrier core"
+        ],
+        "48729b": [
+          "collar clip"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "raised-ears",
+          "feature": "suggest pointed ears above a short muzzle",
+          "keywords": [
+            "terrier",
+            "canine",
+            "muzzle",
+            "tail",
+            "paws",
+            "puppy",
+            "small dog",
+            "dog"
+          ],
+          "parts": [
+            "15209",
+            "25269",
+            "4733",
+            "48729b"
+          ],
+          "part_keywords": {
+            "15209": [
+              "two teeth tile",
+              "ear tips"
+            ],
+            "25269": [
+              "black nose"
+            ],
+            "4733": [
+              "terrier core"
+            ],
+            "48729b": [
+              "collar clip"
+            ]
+          },
+          "shape": "dog",
+          "how": "Place 15209 over the head and extend the muzzle toward the black 25269 nose. Join the collar clip to 26047.",
+          "benefit": "The forward muzzle and high ears give the terrier an alert pose."
+        }
+      ],
+      "placements": [468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 508, 509, 515],
+      "steps": "147\u2013160",
+      "lesson": "Place 15209 over the head and extend the muzzle toward the black 25269 nose. Join the collar clip to 26047. The forward muzzle and high ears give the terrier an alert pose."
+    },
+    {
+      "id": "seated-figure",
+      "feature": "seated figure",
+      "steps": "68\u2013144",
+      "keywords": [
+        "seated person",
+        "old man sitting",
+        "grandfather",
+        "human silhouette",
+        "chair",
+        "seated posture",
+        "body proportions"
+      ],
+      "techniques": [
+        {
+          "id": "seated-proportions",
+          "feature": "seated figure",
+          "parts": [
+            "4032a",
+            "14704",
+            "22484"
+          ],
+          "part_keywords": {
+            "4032a": [
+              "seat anchor"
+            ],
+            "14704": [
+              "waist and neck sockets"
+            ],
+            "22484": [
+              "neck ball bar"
+            ]
+          },
+          "how": "Start from the 2 by 2 seat mount. At this scale the figure spans about eight studs. The head rises about fifteen studs above the seat and the shoes hang about three and a half studs below it.",
+          "benefit": "Use the ratios to size furniture and keep knees and hands clear.",
+          "shape": "seated figure",
+          "keywords": [
+            "seated person",
+            "old man sitting",
+            "grandfather",
+            "human silhouette",
+            "chair",
+            "seated posture",
+            "body proportions",
+            "seated figure"
+          ]
+        }
+      ],
+      "placements": [304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 510],
+      "part_keywords": {
+        "4032a": [
+          "seat anchor"
+        ],
+        "14704": [
+          "waist and neck sockets"
+        ],
+        "22484": [
+          "neck ball bar"
+        ]
+      },
+      "lesson": "Start from the 2 by 2 seat mount. At this scale the figure spans about eight studs. The head rises about fifteen studs above the seat and the shoes hang about three and a half studs below it. Use the ratios to size furniture and keep knees and hands clear."
+    },
+    {
+      "id": "neck",
+      "feature": "neck",
+      "steps": "136\u2013144",
+      "keywords": [
+        "tilted neck",
+        "nodding",
+        "ball joint",
+        "neck articulation"
+      ],
+      "techniques": [
+        {
+          "id": "tilted-neck",
+          "feature": "neck",
+          "parts": [
+            "22484",
+            "14704",
+            "36841"
+          ],
+          "part_keywords": {
+            "22484": [
+              "neck ball bar"
+            ],
+            "14704": [
+              "ball socket"
+            ],
+            "36841": [
+              "neck support bracket"
+            ]
+          },
+          "how": "Seat the stem of 22484 in 4070 and its ball in 14704. Brace the socket with both brackets.",
+          "benefit": "Check clearance between beard and collar before changing the head angle.",
+          "shape": "neck",
+          "keywords": [
+            "tilted neck",
+            "nodding",
+            "ball joint",
+            "neck articulation",
+            "neck"
+          ]
+        }
+      ],
+      "placements": [358, 429, 431, 439, 441, 446, 510],
+      "part_keywords": {
+        "22484": [
+          "neck ball bar"
+        ],
+        "14704": [
+          "ball socket"
+        ],
+        "36841": [
+          "neck support bracket"
+        ]
+      },
+      "lesson": "Seat the stem of 22484 in 4070 and its ball in 14704. Brace the socket with both brackets. Check clearance between beard and collar before changing the head angle."
+    },
+    {
+      "id": "pond-plants",
+      "feature": "pond plants",
+      "steps": "15\u201340",
+      "keywords": [
+        "lilies",
+        "flowers",
+        "water lily",
+        "cattails",
+        "aquatic plants"
+      ],
+      "techniques": [
+        {
+          "id": "floating-foliage",
+          "feature": "pond plants",
+          "parts": [
+            "93551",
+            "24866",
+            "87994",
+            "37762"
+          ],
+          "part_keywords": {
+            "93551": [
+              "lily pad leaf"
+            ],
+            "24866": [
+              "flower blossom"
+            ],
+            "87994": [
+              "reed stem"
+            ],
+            "37762": [
+              "cattail tip"
+            ]
+          },
+          "how": "Use exposed studs on rounded plates for low leaves and stacked blossoms. Slip a 37762 cylinder over each upright 87994 stem.",
+          "benefit": "Separate flat lily pads from tall reeds.",
+          "shape": "pond plants",
+          "keywords": [
+            "lilies",
+            "flowers",
+            "water lily",
+            "cattails",
+            "aquatic plants",
+            "pond plants"
+          ]
+        }
+      ],
+      "placements": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125],
+      "part_keywords": {
+        "93551": [
+          "lily pad leaf"
+        ],
+        "24866": [
+          "flower blossom"
+        ],
+        "87994": [
+          "reed stem"
+        ],
+        "37762": [
+          "cattail tip"
+        ]
+      },
+      "lesson": "Use exposed studs on rounded plates for low leaves and stacked blossoms. Slip a 37762 cylinder over each upright 87994 stem. Separate flat lily pads from tall reeds."
+    },
+    {
+      "id": "stool",
+      "feature": "stool",
+      "steps": "68\u201389",
+      "keywords": [
+        "seat pedestal",
+        "round stool",
+        "sitting support"
+      ],
+      "techniques": [
+        {
+          "id": "round-perch",
+          "feature": "stool",
+          "parts": [
+            "6222",
+            "4032a"
+          ],
+          "part_keywords": {
+            "6222": [
+              "stacked round seat base"
+            ],
+            "4032a": [
+              "seat top"
+            ]
+          },
+          "how": "Stack three 6222 drums below the smaller 4032a plate. Keep their centers aligned.",
+          "benefit": "The pedestal supports the sitter without hiding the feet.",
+          "shape": "stool",
+          "keywords": [
+            "seat pedestal",
+            "round stool",
+            "sitting support",
+            "stool"
+          ]
+        }
+      ],
+      "placements": [287, 288, 289, 303, 304],
+      "part_keywords": {
+        "6222": [
+          "stacked round seat base"
+        ],
+        "4032a": [
+          "seat top"
+        ]
+      },
+      "lesson": "Stack three 6222 drums below the smaller 4032a plate. Keep their centers aligned. The pedestal supports the sitter without hiding the feet."
+    }
+  ],
+  "id": "waters-edge",
+  "mode": "reviewed",
+  "license": "Used with written permission for the Pip shared example library. Original design by Nicholas (Nick) Lever. No further rights granted.",
+  "source_url": "https://www.brickwith.com/en/designer-program/brickwith-plus/together-by-the-waters-edge",
+  "instructions": "https://file.brickwith.com/open/instructions/together-by-the-waters-edge.pdf",
+  "shape": "Seated fisherman beside a terrier at a pond",
+  "lesson": "Establish the seat height and shoe clearance before building the pelvis. Keep the head about half the span of the shoulders. Lean the torso and head forward and aim the hands at the prop. The dog and pond are separate subjects.",
+  "limitations": "Revision 22 adapts the illustrated model to stocked parts. Source step ranges identify subjects only. Placement numbers refer to the 516-piece replay order. The full scene passed digital replay. Individual sections require their host connections. Motion and physical strength remain untested.",
+  "placement_sha256": "e068f1ec0791f3414529466e04210b3cdb7f4496f0ae998a382cce3de88a290c",
+  "ordered_sha256": "8dc99352d0f6814068a92fe6cb69167a8e5c2a59e2f64bac426e523d4bc42758"
+}

@@ -41,3 +41,19 @@ def test_failed_install_does_not_publish_a_partial_library(monkeypatch, tmp_path
     with pytest.raises(ValueError, match="Unexpected path"):
         setup_ldraw.install_library(directory)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_supplier_library_preserves_official_files_and_detects_color_conflicts(tmp_path):
+    (tmp_path / "parts").mkdir()
+    official = tmp_path / "parts/5058.dat"
+    official.write_text("0 New official leaf")
+    config = tmp_path / "LDConfig.ldr"
+    config.write_text("0 Colors")
+    for _ in range(2):
+        setup_ldraw.install_supplier_parts(tmp_path)
+    assert official.read_text() == "0 New official leaf"
+    assert (tmp_path / "parts/s/5058s01.dat").is_file()
+    assert config.read_text().count("CODE 60027 ") == 1
+    config.write_text("0 !COLOUR Other CODE 60027 VALUE #000000 EDGE #333333")
+    with pytest.raises(ValueError, match="conflicts"):
+        setup_ldraw.install_supplier_parts(tmp_path)

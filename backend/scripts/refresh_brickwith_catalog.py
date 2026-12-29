@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.utils.supplier_colors import color_reference
 from src.utils.parts_catalog import PartsCatalog, nonnegative_decimal, normalize_part_id
 
 BASE = "https://server.brickwith.com/medusa_api/store_v2/part_main/"
@@ -109,8 +110,113 @@ def studio_pairs(content: str) -> set[tuple[str, int]]:
 STUDIO_IDS = {"GDS-615": "6141", "GDS-618": "60481"}
 
 
-# Separate steering molds and the supplier-specific skull shipped with our parts library.
-LOCAL_PART_IDS = {"GDS-1314": "3829a", "GDS-1315": "3828", "GDS-90596": "gds-90596"}
+# The earlier GDS palette lists 2780 for the short-ridge pin. Brickwith
+# splits the notched axle and 3L bar into non-overlapping finish groups.
+# The Studio catalog and mapped groups GDS-580 and GDS-884 agree on the molds.
+LOCAL_PART_IDS = {
+    # Provisional local meshes retain the existing Premium design search IDs.
+    "GDS-2153": "design118d0f92ceab",
+    "GDS-90160": "design211768561906",
+    "GDS-1544": "design37cfe5fe2499",
+    "GDS-F0375": "design3cb8babdcc89",
+    "GDS-F0089": "design43ff3605d864",
+    "GDS-F0392": "design49e3fd488354",
+    "GDS-B2207": "design4dfefbf8294d",
+    "WCN-SZ563": "design5900d9b72e75",
+    "GDS-F0373": "design62f6a71010b1",
+    "GDS-2167": "design64853f3538c0",
+    "GDS-90502": "design6e9817f6e489",
+    "GDS-F0396C": "design7199fc120c13",
+    "GDS-1553": "design77433c5c7b74",
+    "GDS-2149": "design788e643534d4",
+    "GDS-2257": "design8b7ead9c74e9",
+    "GDS-B2208": "design8c27ac56bdeb",
+    "GDS-F0409": "designc641489bb78a",
+    "GDS-2163": "designc894b64d1ea6",
+    "GDS-2152": "designca45a87ad8a7",
+    "GDS-90468": "designccd9ef5e9bd1",
+    "GDS-1543": "designcf9bba95f047",
+    "GDS-F0029": "designd8b42f8ac058",
+    "GDS-2134": "designe6991600e372",
+    "GDS-F0374": "designf234cddf4be4",
+    "GDS-F0370": "designf36f4c6f294b",
+    "GDS-2058": "designf7f8ab9f1ed4",
+    "GDS-889": "2780",
+    "GDS-1314": "3829a",
+    "GDS-1315": "3828",
+    "GDS-90569": "32062",
+    "GDS-90571": "87994",
+    # Local supplier shapes preserve independent prices for overlapping finishes.
+    "GDS-1013": "gds-1013",
+    "GDS-1581": "gds-1581",
+    "GDS-1589": "gds-1589",
+    "GDS-1591": "gds-1591",
+    "GDS-2057": "gds-2057",
+    "GDS-2079": "gds-2079",
+    "GDS-2080": "gds-2080",
+    "GDS-2082": "gds-2082",
+    "GDS-2095": "gds-2095",
+    "GDS-2098": "gds-2098",
+    "GDS-21061": "gds-21061",
+    "GDS-21062": "gds-21062",
+    "GDS-21071": "gds-21071",
+    "GDS-21081": "gds-21081",
+    "GDS-21082": "gds-21082",
+    "GDS-21091": "gds-21091",
+    "GDS-21092": "gds-21092",
+    "GDS-21101": "gds-21101",
+    "GDS-21102": "gds-21102",
+    "GDS-21111": "gds-21111",
+    "GDS-2121": "gds-2121",
+    "GDS-2132": "gds-2132",
+    "GDS-2145": "gds-2145",
+    "GDS-2159": "gds-2159",
+    "GDS-2177": "gds-2177",
+    "GDS-2201": "gds-2201",
+    "GDS-2231": "gds-2231",
+    "GDS-2232": "gds-2232",
+    "GDS-2233": "gds-2233",
+    "GDS-2236": "gds-2236",
+    "GDS-2237": "gds-2237",
+    "GDS-2238": "gds-2238",
+    "GDS-90029": "gds-90029",
+    "GDS-90030": "gds-90030",
+    "GDS-90073": "gds-90073",
+    "GDS-90100": "gds-90100",
+    "GDS-90136": "gds-90136",
+    "GDS-90140": "gds-90140",
+    "GDS-90145": "gds-90145",
+    "GDS-90190": "gds-90190",
+    "GDS-90192": "gds-90192",
+    "GDS-90193": "gds-90193",
+    "GDS-90194": "gds-90194",
+    "GDS-90196": "gds-90196",
+    "GDS-90198": "gds-90198",
+    "GDS-90245": "gds-90245",
+    "GDS-90248": "gds-90248",
+    "GDS-90254": "gds-90254",
+    "GDS-90264": "gds-90264",
+    "GDS-90267": "gds-90267",
+    "GDS-90292": "gds-90292",
+    "GDS-90293": "gds-90293",
+    "GDS-90294": "gds-90294",
+    "GDS-90295": "gds-90295",
+    "GDS-90296": "gds-90296",
+    "GDS-90498": "gds-90498",
+    "GDS-90508": "gds-90508",
+    "GDS-90526": "gds-90526",
+    "GDS-90549": "gds-90549",
+    "GDS-90561": "gds-90561",
+    "GDS-90596": "gds-90596",
+    "GDS-F0057": "gds-f0057",
+    "GDS-F0092": "gds-f0092",
+    "GDS-M1262": "gds-m1262",
+    "GDS-M182": "gds-m182",
+    "GDS-M235": "gds-m235",
+    "GDS-M356": "gds-m356",
+    "GDS-M540": "gds-m540",
+    "GDS-M541": "gds-m541",
+}
 
 
 def flight_chunks(html: str):
@@ -121,7 +227,7 @@ def flight_chunks(html: str):
 
 
 def catalog_csv(products: list[dict], colors: list[dict], palette: set[tuple[str, int]]) -> tuple[str, dict]:
-    color_map = {row["color_id"]: row["ldraw_color_id"] for row in colors}
+    color_map = {row["color_id"]: color_reference(row) for row in colors}
     if len(color_map) != len(colors):
         raise ValueError("Duplicate Brickwith color references")
     output = io.StringIO()

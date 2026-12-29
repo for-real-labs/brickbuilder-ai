@@ -1,7 +1,7 @@
 {
   "supplier": "Brickwith",
   "currency": "USD",
-  "fetched_at": "2026-12-08T14:54:35.813340+00:00",
+  "fetched_at": "2026-12-28T23:03:29.537300+00:00",
   "list_endpoint": "https://server.brickwith.com/medusa_api/store_v2/part_main/find_list",
   "detail_endpoint": "https://server.brickwith.com/medusa_api/store_v2/part_main/find_map_array",
   "color_reference": "https://www.brickwith.com/en/parts/Brick/3001?color_id=010",
@@ -10,10 +10,10 @@
     "sha256": "c329295b0b32d2d5462bf25789b5387573c8b442dfe0fad5ba6dab136f5e2205",
     "placements": 36912
   },
-  "products": 1721,
-  "variants": 41664,
-  "mapped_part_color_pairs": 36509,
+  "products": 1723,
+  "variants": 41665,
+  "mapped_part_color_pairs": 41755,
   "studio_pairs": 32381,
-  "unmapped_variants": 5253,
-  "sha256": "e7897a0be19da8ba1a87addd08823c217f0746fad286d93fdd3eb61ccdd2150a"
+  "unmapped_variants": 8,
+  "sha256": "8044affcc7e817b2d0bc4bbe4aff9611c0f0b48656abbf2cfb60cae5c983fb9b"
 }

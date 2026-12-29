@@ -1,3 +1,4 @@
+import { applyCatalogColor } from './supplierMaterials';
 import * as THREE from 'three';
 import { gunzipSync, strFromU8 } from 'fflate';
 import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
@@ -34,8 +35,7 @@ export async function loadGenerationCatalog(signal: AbortSignal): Promise<THREE.
       try {
         const response = await fetch(`/assets/generation-parts/${choice.id}.mpd.gz`, { signal });
         if (!response.ok) continue;
-        const source = decodePackedPart(new Uint8Array(await response.arrayBuffer()))
-          .replace(/^1 16 /m, `1 ${choice.color} `);
+        const source = applyCatalogColor(decodePackedPart(new Uint8Array(await response.arrayBuffer())), choice.color);
         const loader = new LDrawLoader();
         loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
         const part = await new Promise<THREE.Group>((resolve, reject) => loader.parse(source, resolve, reject));

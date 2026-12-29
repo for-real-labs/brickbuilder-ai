@@ -73,6 +73,7 @@ class CatalogPalette:
 
     def __init__(self, catalog, library: LDrawLibrary, name: str = "parts catalog"):
         self.name = name
+        self.design_only: dict[str, tuple[str, set[int]]] = {}
         self._by_part: dict[str, dict[int, object]] = {}
         for (part_id, color), entry in catalog.parts.items():
             if color in RESERVED_COLORS or not library.has_part(part_id):
@@ -145,4 +146,13 @@ def load_palette(library: LDrawLibrary, catalog_path: Path | str | None = None, 
     from src.utils.supplier_catalog import catalog_path as default_catalog_path
 
     path = Path(catalog_path) if catalog_path else default_catalog_path()
-    return CatalogPalette(PartsCatalog.load(path, id_column="part_id"), library, path.stem.replace("_", " "))
+    from src.utils.supplier_catalog import DEFAULT_CATALOG, design_only
+
+    catalog = PartsCatalog.load(path, id_column="part_id")
+    palette = CatalogPalette(catalog, library, path.stem.replace("_", " "))
+    if path.resolve() == DEFAULT_CATALOG.resolve():
+        palette.design_only = design_only(path)
+        for (part, color), entry in catalog.parts.items():
+            if color not in RESERVED_COLORS and not library.has_part(part):
+                palette.design_only.setdefault(part, (entry.name, set()))[1].add(color)
+    return palette

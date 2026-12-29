@@ -35,10 +35,49 @@ def color_name(c):
     return palette()[c][0].replace("_", " ")
 
 
-def label(p):
+def placement_labels(parts):
+    from .articulated import compound
+
+    joints = compound(parts)
+    if not joints:
+        from .mechanical import registry
+
+        # Standalone axle mounts and wheel stacks use the same part IDs.
+        poses = {
+            (p.part, tuple(p.xyz.round(5)), tuple(p.matrix.round(6).flat))
+            for p in parts
+        }
+        labels = []
+        for p in parts:
+            mounted = False
+            if p.part in ROLLING and (entry := registry().get(p.part)):
+                r = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
+                origin = p.xyz - r @ entry["offset"]
+                mounted = (
+                    entry["host"],
+                    tuple(origin.round(5)),
+                    tuple(r.round(6).flat),
+                ) in poses
+            labels.append(label(p, standalone=mounted))
+        return labels
+    cues = [[] for p in parts]
+    for (a, b), fit in joints.items():
+        kind = fit["kind"].replace("_", " ")
+        for i, j in ((a, b), (b, a)):
+            cues[i].append(f"{kind} with {parts[j].part}")
+    return [
+        " · ".join(row) if row else "Align studs and sockets as shown" for row in cues
+    ]
+
+
+def label(p, *, standalone=False):
     from .mechanical import registry
 
-    if entry := registry().get(p.part):
+    if p.part == "37762":
+        return "Slide the socket onto the exposed bar or previous rod segment shown"
+    if p.part == "26047" and not np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+        return "Snap the handle into the clip at the angle shown"
+    if (p.part not in ROLLING or standalone) and (entry := registry().get(p.part)):
         return f"Fit to {entry['host']} using the {entry['kind'].replace('_', ' ')} shown in the view"
     spec = profile(p.part)
     a = p.xyz + p.matrix @ spec.low
@@ -233,6 +272,7 @@ def compressed_mesh(parts):
 
 
 def guide(parts, groups, display, marks, destination, timeline, raised=None):
+    labels = placement_labels(parts)
     groups_as_rows = []
     for group in groups:
         rows = []
@@ -249,7 +289,7 @@ def guide(parts, groups, display, marks, destination, timeline, raised=None):
                     p.color,
                     p.xyz.tolist(),
                     p.matrix.ravel().tolist(),
-                    label(p),
+                    labels[i],
                     p.section,
                     np.minimum(lo, hi).round(1).tolist(),
                     np.maximum(lo, hi).round(1).tolist(),
@@ -312,6 +352,9 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             "0 !LDRAW_ORG Unofficial_Model",
             "0 // Coordinates in LDraw units. The step guide uses X Z and height Y.",
         ]
+        from src.utils.supplier_colors import definitions
+
+        lines.extend(definitions(p.color for p in parts))
         placements = []
         record = remap(order.operations, {i: k + 1 for i, k in index.items()})
         write_json(
@@ -322,6 +365,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
                 main_steps=[len(g) for g in groups],
             ),
         )
+        labels = placement_labels(parts)
         sheet = [
             (k, t["heading"], t["action"])
             for k, t in enumerate(timeline, 1)
@@ -342,7 +386,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
                         p.color,
                         color_name(p.color),
                         title(p.part),
-                        label(p),
+                        labels[i],
                         *p.xyz.round(8),
                         *p.matrix.round(8).flat,
                         *sheet[index[i]],
@@ -409,7 +453,12 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             note += " Turntables are shown in the target pose. Verify friction, torque and swept clearance manually."
         if compare["tilt_hinges"]:
             note += " Hold the angled panels during assembly. Test hinge friction and clearances by hand."
-        if any(p.part in ("15462", "87083", "32073") for p in parts):
+        from .parts import provisional
+
+        approximate = sorted({p.part for p in parts if provisional(p.part)})
+        if approximate:
+            note += " Provisional geometry for " + ", ".join(approximate) + ". Verify dimensions and fit before ordering. Prints, pack quantities and moving or electrical functions are outside this check."
+        if any(p.part in ("15413", "41897") for p in parts):
             note += " Assemble each tire and hub before threading the axle. Hold the inboard bush against its bearing while pressing the axle in from outside."
         if compare["ball_joints"]:
             note += " Assemble the socket panels off the model, then snap them onto the rear-facing balls. Check that each joint holds its pose under load."

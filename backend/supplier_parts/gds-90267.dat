@@ -1,0 +1,14 @@
+0 Plate, Modified 1 x 2 with Small Tow Ball Socket on Ends
+0 Name: gds-90267.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+
+0 BFC INVERTNEXT
+1 16 0 8 0 16 0 0 0 -4 0 0 0 6 box5.dat
+1 16 0 8 0 20 0 0 0 -8 0 0 0 10 box5.dat
+1 16 0 4 0 1 0 0 0 -1 0 0 0 1 stud3.dat
+1 16 10 0 0 1 0 0 0 1 0 0 0 1 stud2.dat
+1 16 -10 0 0 1 0 0 0 1 0 0 0 1 stud2.dat
+1 16 -30 4 0 0 0 1 0 1 0 -1 0 0 joint8socket1.dat
+1 16 30 4 0 0 0 -1 0 1 0 1 0 0 joint8socket1.dat

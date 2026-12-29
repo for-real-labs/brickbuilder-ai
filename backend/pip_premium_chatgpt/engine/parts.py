@@ -192,7 +192,7 @@ NAMED.update(
 # Ball and socket centres relative to the LDraw origins.
 BALLS = {"14417": (0, 4, -20), "22890": (30, 4, 0)}
 SOCKET_CENTER = (30, 4, 0)
-EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p0b", "98138pz0"}
+EYE_TILES = {"14769", "14769p01", "14769p0d", "18674", "98138", "98138p07", "98138p0b", "98138pz0"}
 PLANTS = {"32607": 1, "6148": 1, "3565": 1, "30176": 3, "35473": 2, "6255": 2}
 BRACKETS = {"99207", "44728", "99781", "73825", "36841"}
 SIDE = {"4070", "87087", "11211", "32952", "47905"} | BRACKETS
@@ -200,7 +200,8 @@ TIRES = {"18977", "15413", "41897"}
 # Same 20 x 30 rim envelope and through axle socket at z=-20..0.
 RIMS_BY_SIZE = {48: ("56145",), 56: ("56908",)}
 ROAD_RIMS = frozenset(r for rims in RIMS_BY_SIZE.values() for r in rims)
-ROLLING = TIRES | ROAD_RIMS | {"3749", "18976", "24308a", "87083", "15462", "32073", "32123"}
+WHEEL_SHAFTS = frozenset({"3749", "87083", "15462", "32073", "32123"})
+ROLLING = TIRES | ROAD_RIMS | WHEEL_SHAFTS | {"18976", "24308a"}
 WHEEL_ARCHES = {"27507", "76795", "16577", "3660", "35789", "80015"}
 HINGES = {"60471", "44567b"}
 TILTS = {"3937", "3938"}
@@ -303,72 +304,7 @@ LAYOUT = (
 # Layout envelopes are expanded into the actual stocked elements before analysis.
 APPROVED = ((LAYOUT - MODULES.keys()) | COMPONENTS) & db("available").keys()
 DIRS = {"F": (0, 0, 1), "R": (1, 0, 0), "B": (0, 0, -1), "L": (-1, 0, 0)}
-COLOR_CODES = set(
-    map(
-        int,
-        [
-            "0",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "9",
-            "10",
-            "11",
-            "12",
-            "13",
-            "14",
-            "15",
-            "19",
-            "22",
-            "25",
-            "26",
-            "27",
-            "28",
-            "30",
-            "33",
-            "34",
-            "36",
-            "40",
-            "43",
-            "46",
-            "47",
-            "68",
-            "70",
-            "71",
-            "72",
-            "73",
-            "74",
-            "78",
-            "80",
-            "85",
-            "92",
-            "134",
-            "151",
-            "179",
-            "191",
-            "212",
-            "226",
-            "272",
-            "288",
-            "297",
-            "308",
-            "320",
-            "321",
-            "322",
-            "323",
-            "330",
-            "335",
-            "378",
-            "379",
-            "462",
-            "484",
-            "503",
-        ],
-    )
-)
+COLOR_CODES = {int(c) for variants in db("available").values() for c in variants}
 # LDraw underside steps in plates, starting at local -Z. The socket above
 # a recess can accept the stud on a second, higher mounting plane.
 RECESSES = {
@@ -407,11 +343,29 @@ CLEAR_ROWS = {
 
 
 
+# Additional verified finishes outside the default generation palette.
+# The current supplier inventory and LDraw palette must still agree.
+EXTRA_FINISHES = {
+    "22483": {84},
+    "37762": {84},
+    "93552": {84},
+    "5520": {84},
+    "3023b": {29},
+    "11609": {29},
+    "4032a": {18},
+}
+
+
 @lru_cache(maxsize=256)
 def colors(part):
-    # The only stocked finish for this windscreen is Medium Nougat.
-    allowed = COLOR_CODES | {84} if part == "22483" else COLOR_CODES
-    return {int(c) for c in db("available").get(part, {})} & allowed & palette().keys()
+    return {int(c) for c in db("available").get(part, {})} & palette().keys()
+
+
+def provisional(part):
+    """Catalog entries with approximate geometry and no supplier CAD confirmation."""
+    return str(part).startswith(("design", "gds-")) or part in {
+        "11269", "95345", "4856b", "3614b", "2827"
+    }
 
 
 def layout_colors(part):
@@ -515,9 +469,9 @@ def profile(part):
     if part not in APPROVED and part not in MODULES:
         from . import backfill, mechanical
 
-        if part in mechanical.registry():
+        if mechanical.has_profile(part):
             return mechanical.profile(part)
-        if part in backfill.tested():
+        if part in backfill.tested() or part in backfill.FOUNDATIONS:
             return backfill.supported(part)
         raise ValueError("Unregistered " + part)
     g = geometry(part)
@@ -1600,5 +1554,5 @@ def wheel_parts(base, direction, rim, size=0, hub_part=None, plain_axle=False):
         Instance("3749", 19, o, flip, base.section),
         Instance("18976", match("18976", rim), o + u * 10, rot, base.section),
         Instance("18977", 0, o + u * 16, rot, base.section),
-        Instance("24308a", 72, o + u * 26, rot, base.section),
+        Instance("24308a", match("24308a", 72), o + u * 26, rot, base.section),
     ]

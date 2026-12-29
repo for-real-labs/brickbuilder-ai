@@ -1,0 +1,9 @@
+0 Technical Beam Modified Perpendicular Holes Thick 1 x 3
+0 Name: gds-1589.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+
+1 16 0 0 20 1 0 0 0 1 0 0 0 1 s\71710s02.dat
+1 16 0 0 -20 1 0 0 0 1 0 0 0 -1 s\71710s02.dat
+1 16 0 0 0 0 -1 0 -1 0 0 0 0 1 connhole.dat

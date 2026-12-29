@@ -71,6 +71,10 @@ def palette():
             "ALPHA" in t,
             any(x in t for x in ["PEARLESCENT", "METAL", "CHROME"]),
         )
+    from src.utils.supplier_colors import FINISHES
+
+    for code, name, rgb, pearl in FINISHES.values():
+        colors[code] = (name, int(rgb[1:], 16), False, pearl)
     return colors
 
 
