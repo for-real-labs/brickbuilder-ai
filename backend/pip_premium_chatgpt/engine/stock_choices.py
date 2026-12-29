@@ -8,10 +8,10 @@ from functools import cache
 
 import numpy as np
 
-from src.utils.supplier_colors import FINISHES
 from src.utils.supplier_catalog import catalog_path, design_only
+from src.utils.supplier_colors import FINISHES
 
-from . import backfill, ldraw, mechanical, parts, physical
+from . import backfill, ldraw, mechanical, parts, physical, stock_assemblies
 from .build import direction, integer
 from .catalog import db, tokens
 from .part_roles import ROLES, family
@@ -166,6 +166,8 @@ def guidance(prompt, features):
         if row:
             lo, hi = np.array(row["bounds"])
             shape = " xyz LDU " + "x".join(f"{v:.0f}" for v in hi - lo)
+        if n in stock_assemblies.GUIDANCE:
+            shape += " " + stock_assemblies.GUIDANCE[n]
         adapters = chain(n)[1:]
         if adapters:
             shape += " via " + " then ".join(adapters)
@@ -181,6 +183,8 @@ def guidance(prompt, features):
             shape += " (ground only, y=0 under a core at y=1, x/z at a central stud)"
         elif n not in parts.APPROVED and n not in backfill.tested() and not adapters:
             shape += " (unverified mount, give fallback)"
+        if n not in unmapped() and parts.provisional(n):
+            shape += " (provisional geometry, check real fit and appearance)"
         lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors}")
     finishes = ", ".join(f"{code} {name.replace('_', ' ')}" for code, name, *_ in FINISHES.values())
     return (
@@ -208,6 +212,8 @@ def mount(number, xyz, color, facing, section, seat=1):
         raise ValueError("Missing mount rule")
     if color not in parts.colors(number):
         raise ValueError("Unavailable color")
+    if number in stock_assemblies.GUIDANCE:
+        return stock_assemblies.build(number, xyz, color, facing, section, seat)
     spec = parts.profile(root)
     if root in backfill.FOUNDATIONS:
         if seat != 1:
@@ -285,7 +291,7 @@ def apply(draft, requests):
         for rank, (n, paint, site) in enumerate(choices):
             try:
                 additions = mount(n, xyz, paint, face, section, site)
-                actual = additions[-2].part if len(additions) > 1 else "stud"
+                actual = stock_assemblies.host(n, additions)
                 if n in backfill.FOUNDATIONS:
                     actual = "ground"
                 if rank == 0 and desired and actual != desired:
@@ -314,6 +320,8 @@ def apply(draft, requests):
                 record["failures"].append({"part": n, "reason": reason[:150]})
                 continue
             draft.parts, draft.report, draft.order = trial, report, order
+            if parts.provisional(n):
+                record["geometry"] = "provisional"
             record.update(
                 used=n, used_color=paint, supports=[p.part for p in additions[:-1]]
             )

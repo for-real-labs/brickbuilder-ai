@@ -196,6 +196,16 @@ def socket_envelope(number, host, inserting=False):
 
 
 def friction_pins(number):
+    # The split pin on the short end starts at the collar, along local -X.
+    if number in {"design8b7ead9c74e9", "designcf9bba95f047"}:
+        for r in rotations(X, Z):
+            yield pose(
+                "ribbed_pin",
+                "6541",
+                [0, 10, 20 if number == "design8b7ead9c74e9" else 10],
+                r,
+                Z,
+            )
     if number == "30647":
         # Both pins align with the outer bores on the same 1 x 4 brick.
         for r in rotations(Y, -Z):
@@ -328,6 +338,18 @@ def candidates(number):
         yield lens
     if number in GRIPS:
         yield from grip_poses(number)
+    if number in parts.WHEEL_SHAFTS:
+        # Standalone placements use the cross bore of 32064a. Seat the
+        # shaft tip at the far face and keep the shoulder outboard.
+        if number == "32123":
+            for r in rotations(Z, X):
+                yield pose("axle_hole", "3705", 35 * X, r, X)
+        else:
+            distance = {"15462": 40, "32073": 40, "3749": 10, "87083": 30}[number]
+            axis = -X if number in {"32073", "3749"} else X
+            for r in rotations(axis, Z):
+                yield pose("axle", "32064a", 10 * Y + distance * Z, r, Z)
+        return
     if number in parts.ROAD_RIMS:
         yield pose("axle_hole", "3705", (38 if number == "56145" else 46) * X, rotations(Z, X)[0], X)
     if number == "u9241":

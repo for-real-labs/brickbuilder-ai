@@ -39,3 +39,32 @@ poses do not certify other configurations or freedom of movement.
   and no approved bottom attachment. The product photos alone do not
   verify those surfaces. A simulated attachment applies to the geometry
   and pose recorded in the fixture, without certifying the manufactured part.
+
+## Provisional Premium designs
+
+The 26 files named `design*.dat` retain the existing Brickwith search IDs.
+The supplier did not provide CAD mappings. The visor 11269 has a known
+ID and a locally modeled shell. These files give Pip a shape to consider,
+place and test digitally. Their geometry and connections are estimates.
+In particular, the visor uses an axle receiver and does not model the clip.
+A matching ID or a successful simulation cannot confirm physical fit.
+
+- 17347, 25405 and their four subparts come from the LDraw Parts Tracker
+  unofficial archive linked above. Lisa Winter's CC BY 4.0 notices are
+  preserved. Whitespace was normalized.
+- The local hair, head, monkey, fish, long dress, pie, brick separator,
+  retracted pump and two pin designs use similar library meshes. Differences
+  can include silhouettes, friction ribs and pump length. The short pin with
+  a socket uses a friction-pin primitive and a joint-8 socket.
+- The light bricks use a fixed cylindrical envelope with a plate on top.
+  The cake, magnet, skirt, pliers and curved panel use simplified local
+  geometry. These shapes omit molding details. Electrical, pneumatic,
+  magnetic and moving functions have not been tested.
+- Decorated tile entries use blank geometry. Each alphabet or digit set
+  is represented by one sample tile. Verify letter choices and pack
+  quantities before ordering. A color-number tile does not show its print.
+
+The mappings in `scripts/refresh_brickwith_catalog.py` preserve product
+identity independently of the reference geometry used inside the DAT file.
+Update the profile, replay fixture and packed preview together if measured
+geometry becomes available.

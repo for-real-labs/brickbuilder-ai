@@ -18,14 +18,26 @@ from src.utils.supplier_colors import FINISHES, color_reference
 LIBRARY = pytest.mark.skipif(not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
 
 
-def test_all_building_products_reach_search_without_leaking_skus():
+def test_all_building_products_reach_search_without_leaking_skus(tmp_path,monkeypatch):
     with DEFAULT_CATALOG.open() as source:
         rows = list(csv.DictReader(source))
     omitted = [r for r in rows if not r["part_id"] and not r["sku"].startswith(("GDS-", "WCN-SZ563-"))]
     assert all("Card" in r["name"] or r["sku"] in {"B0000", "B1569"} for r in omitted)
     suggestions = stock_choices.unmapped()
     assert sum(len(v[1]) for v in suggestions.values()) + len(omitted) == sum(not r["part_id"] for r in rows)
-    key = next(k for k, (name, _) in suggestions.items() if name == "Pin and Axle Separator")
+    assert not suggestions
+    # A future supplier addition without geometry remains search-only.
+    from src.utils.supplier_catalog import design_only
+
+    source = tmp_path / "new.csv"
+    source.write_text(
+        "part_id,color_id,name,sku\n,0,Pin and Axle Separator,GDS-TEST-001\n"
+    )
+    pending = design_only(source)
+    key = next(iter(pending))
+    assert key not in db("available")
+    monkeypatch.setattr(stock_choices, "unmapped", lambda: pending)
+    monkeypatch.setattr(stock_choices, "index", stock_choices.index.__wrapped__)
     assert key in stock_choices.search("pin and axle separator")
     message = stock_choices.guidance(key, [])
     assert "flagMount" in message and "GDS-" not in message

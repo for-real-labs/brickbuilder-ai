@@ -11,6 +11,18 @@ from .part_roles import ROLES, family
 
 # Curated uses where the catalog label describes the mold, not its design role.
 USES = {
+    "15462":"cross shaft drivetrain transmission stopped retaining shoulder 5l",
+    "32073":"straight shaft drive drivetrain cross transmission gear spindle 5l",
+    "87083":"cross shaft drivetrain spindle retained stop shoulder 4l",
+    "32123":"spacer retaining collar shaft bearing sleeve axle stop bushing",
+    "3749":"hybrid connector shaft smooth free spinning pivot axle pin",
+    "design8b7ead9c74e9":"technic beam joint slotted friction connector long 3l crossbar",
+    "designcf9bba95f047":"technic receiver linkage articulation towball ball joint connector",
+    "designccd9ef5e9bd1":"technic short friction peg beam connector half width",
+    "design43ff3605d864":"technic air piston pressure compressor actuator pneumatic cylinder",
+    "design37cfe5fe2499":"technic wedge tool removal disassembly pry lever",
+    "designd8b42f8ac058":"technic pliers removal tool puller grip disassembly",
+    "11269":"helmet mask visor face armour shield costume robotic head",
     "87747": "fang tusk talon spike tapered",
     "983": "human figure palm fingers grasp grip holding wrist",
     "3626b": "human figure face skull neck cylindrical",

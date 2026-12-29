@@ -80,8 +80,7 @@ def test_catalog_enabled_by_default_and_legacy_analysis_is_identical():
     assert physical.analyze(model)[0]["exportable"]
     with pytest.raises(ValueError, match="No certified"):
         physical.analyze(model, backfill=False)
-    with pytest.raises(ValueError, match="No tested"):
-        physical.analyze([replace(model[0], part="11269")], backfill=True)
+    assert not physical.analyze([replace(model[0], part="11269")], backfill=True)[0]["valid"]
     for p, reason in [
         (model[0], "missing_backfill_support"),
         (replace(model[0], color=9999), "unverified_color"),
@@ -103,9 +102,11 @@ def test_changed_mount_cannot_use_saved_fixture(monkeypatch):
 def test_mechanical_catalog_and_all_roots_have_a_supported_mount():
     entries = mechanical.registry()
     assert not entries.keys() & backfill.tested().keys()
-    assert entries.keys() & parts.APPROVED == {"56145", "56908"}
+    assert entries.keys() & parts.APPROVED == parts.ROAD_RIMS | parts.WHEEL_SHAFTS
     for number, entry in entries.items():
-        if number in parts.ROAD_RIMS:
+        if number in parts.WHEEL_SHAFTS:
+            assert entry["host"] == ("3705" if number == "32123" else "32064a")
+        elif number in parts.ROAD_RIMS:
             assert entry["host"] == "3705" and entry["kind"] == "axle_hole"
         else:
             assert backfill.measurements()[number]["source"] == "ldraw"

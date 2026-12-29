@@ -12,8 +12,8 @@
   },
   "products": 1723,
   "variants": 41665,
-  "mapped_part_color_pairs": 41566,
+  "mapped_part_color_pairs": 41755,
   "studio_pairs": 32381,
-  "unmapped_variants": 197,
-  "sha256": "af00b87dd2bee3fb35cc06a1fbac275425895d70e1679062ea16954df8ddd1ef"
+  "unmapped_variants": 8,
+  "sha256": "8044affcc7e817b2d0bc4bbe4aff9611c0f0b48656abbf2cfb60cae5c983fb9b"
 }

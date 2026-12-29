@@ -31,6 +31,7 @@ from .parts import (
     TILT_ROTATIONS,
     TIRES,
     WHEEL_ARCHES,
+    WHEEL_SHAFTS,
     clipped_leaf,
     colors,
     lattice_panes,
@@ -631,8 +632,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     for i, p in enumerate(parts):
         if p.part == "60607" and i not in seated:
             issue("unseated_lattice", i)
-        if p.part in ROAD_RIMS and i not in rolling and backfill is True:
-            # A stock rim on the straight 3705 axle is a static fixture.
+        if p.part in ROAD_RIMS | WHEEL_SHAFTS and i not in rolling and backfill is True:
+            # Separately mounted rims, shafts and collars require their own matching host.
             # Complete road wheel assemblies keep their original rules.
             from . import mechanical
 
