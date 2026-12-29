@@ -221,13 +221,16 @@ def select(domain, targets, search, issues=None):
     return result
 
 
-def placement_ids(row):
-    """Return design IDs with multiplicity, independent of the sampled excerpts."""
+def placements(row):
+    """Return the complete ordered placements, independent of sampled excerpts."""
     if row.get("visual_only"):
         return []
     with ZipFile(REF / "portfolio" / row["book"]) as book:
-        lines = json.loads(book.read(row["id"] + ".json"))["placements"]
-    return [line.split()[-1].removesuffix(".dat") for line in lines]
+        return json.loads(book.read(row["id"] + ".json"))["placements"]
+
+
+def placement_ids(row):
+    return [line.split()[-1].removesuffix(".dat") for line in placements(row)]
 
 
 def example(root, key, label):

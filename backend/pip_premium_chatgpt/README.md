@@ -43,3 +43,16 @@ Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_f
 
 - The [OMR index](reference/index.json) and [section index](reference/studies.json) identify the source model, author, section and licence for each derived placement record and preview. The excerpts and renders use the attributed [LDraw Official Model Repository](https://library.ldraw.org/omr) models under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).
 - The compressed search indexes are derived from [Rebrickable inventory and set data](https://rebrickable.com/downloads/). They provide searchable set metadata, image links and optional example set IDs. A missing example set leaves the corresponding export field blank. Brickwith determines availability. No catalog photos, private prompts, customer files or benchmark outputs are distributed here.
+
+## Seated figure drafts
+
+When Premium selects the reviewed Water’s Edge figure and recognizes compatible clothing, pose or equipment, it creates a local CAD study before the first design call. The designer sees the render and measurements. It can change the pose and construction. The checked Lua export still goes through the regular assembly process.
+
+From the backend directory with the workshop environment and LDraw library available, run either command to inspect a draft without a provider call.
+
+```sh
+python -m pip_premium_chatgpt.engine.figure_draft --prompt "Person waving in a blue jacket with yellow pants and backpack" /tmp/seated-study
+python -m pip_premium_chatgpt.engine.figure_draft --run /path/to/saved/run /tmp/replayed-study
+```
+
+The first command explicitly uses the seated figure. The second reuses the saved feature selection and photo analysis. Each writes an editable study.ldr, a study.png render and study.json diagnostics. Neither performs full assembly replay. New surface intersections or unsupported inventory prevent the study from entering the design call.

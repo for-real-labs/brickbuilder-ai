@@ -456,3 +456,130 @@ def test_equal_visual_vote_only_rewards_fewer_supports_on_unchanged_base():
     assert not accepted()
     trial.update(base="v1", kind="plate")
     assert not accepted()
+
+
+def test_figure_style_uses_subject_evidence_and_combines_options():
+    from pip_premium_chatgpt.engine.figure_draft import interpret
+
+    rows = [{"detail": "astronaut with backpack", "source": "set"}]
+    assert interpret("person", rows) is None
+    style = interpret(
+        "person waving in a blue jacket with yellow pants and backpack", rows
+    )
+    assert (style.pose, style.vest, style.shorts, style.pack) == ("wave", 1, 14, True)
+    assert not style.helmet
+    assert not interpret("astronaut without a backpack", []).pack
+    assert interpret("boxer with blue boxing gloves", []).gloves == 1
+
+
+@geometry
+@pytest.mark.parametrize(
+    "prompt,photo,count,plain,curved",
+    [
+        ("Man in photo", "Orange padded vest, olive-brown shorts", 148, 30, 35),
+        (
+            "Dark brown skin boxer in green shorts and red boxing gloves",
+            "",
+            153,
+            36,
+            36,
+        ),
+        (
+            "Astronaut waving with visor, white space suit and red stripes, backpack",
+            "",
+            160,
+            44,
+            44,
+        ),
+    ],
+)
+def test_automatic_measured_draft(tmp_path, prompt, photo, count, plain, curved):
+    from pip_premium_chatgpt.engine import figure_draft
+
+    design = SimpleNamespace(
+        o=SimpleNamespace(workshop=True, strategy="G", prompt=prompt),
+        path=tmp_path,
+        target=[{"source": "photo", "detail": photo}],
+        feature_plan={
+            "domain": "figure",
+            "studies": {"model": {"id": "reviewed-waters-edge"}},
+        },
+    )
+    text, image = figure_draft.evidence(design)
+    folder = tmp_path / "reference-draft"
+    assert "unverified" in text["text"] and image.path == folder / "study.png"
+    model = ldraw.load(folder / "study.ldr")
+    report = json.loads((folder / "study.json").read_text())
+    assert len(model) == report["screened_parts"] == count
+    assert (report["rectangular"], report["curves"]) == (plain, curved)
+    assert {"2429", "2430", "60897", "60478", "14704", "22484"} <= {
+        p.part for p in model
+    }
+    assert not report["new_intersections"] and not report["assembly_verified"]
+    assert not (tmp_path / "final").exists()
+
+
+def test_no_rig_for_other_studies_or_changed_order(tmp_path):
+    from pip_premium_chatgpt.engine import figure_draft, seated_figure
+
+    design = SimpleNamespace(
+        o=SimpleNamespace(workshop=True, strategy="G", prompt="astronaut"),
+        feature_plan={"domain": "figure", "studies": {"model": {"id": "unknown"}}},
+        path=tmp_path,
+    )
+    assert figure_draft.evidence(design) == []
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="order"):
+        seated_figure.assemble([], figure_draft.Style("rest"))
+
+
+@geometry
+def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import body_study, designer, targets
+
+    monkeypatch.setattr(targets, "prepare", lambda d: None)
+    monkeypatch.setattr(body_study, "prepare", lambda d: None)
+    design = SimpleNamespace(
+        o=SimpleNamespace(
+            workshop=True,
+            strategy="G",
+            cap=1,
+            revisions=0,
+            prompt="Person waving in a blue jacket and yellow pants with backpack",
+        ),
+        feature_plan={
+            "domain": "figure",
+            "studies": {"model": {"id": "reviewed-waters-edge"}},
+        },
+        target=[],
+        path=tmp_path,
+        input=list,
+        call=lambda phase, items, limit: ("-- design", "ok"),
+    )
+    designer.Design.draft(design)
+    blocks = design.ctx[0]["content"]
+    assert blocks[1].path == tmp_path / "reference-draft/study.png"
+    study = json.loads(blocks[1].path.with_suffix(".json").read_text())
+    assert study["style"]["pack"] and not study["style"]["helmet"]
+    assert study["assembly_errors"]
+
+
+@geometry
+def test_colliding_equipment_skips_optional_study(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import figure_draft, seated_figure
+
+    def overlap(model, shell, stripe):
+        model.append(model[0])
+
+    monkeypatch.setattr(seated_figure, "backpack", overlap)
+    design = SimpleNamespace(
+        o=SimpleNamespace(workshop=True, strategy="G", prompt="Hiker with a backpack"),
+        feature_plan={
+            "domain": "figure",
+            "studies": {"model": {"id": "reviewed-waters-edge"}},
+        },
+        target=[],
+        path=tmp_path,
+    )
+    assert figure_draft.evidence(design) == []
+    assert not (tmp_path / "reference-draft/study.ldr").exists()

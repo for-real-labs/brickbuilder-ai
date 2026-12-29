@@ -262,11 +262,12 @@ class Design:
             from .modules import modular
 
             return modular(self)
-        from . import body_study
+        from . import body_study, figure_draft
 
         targets.prepare(self)
         body_study.prepare(self)
-        items = self.input()
+
+        items = self.input() + figure_draft.evidence(self)
         items.append(api.say("Design and build it now. "))
         if retry:
             items.append(
