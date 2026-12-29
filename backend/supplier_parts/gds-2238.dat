@@ -1,0 +1,16 @@
+0 Baseplate 48 x 48 x 3.2 (Thick)
+0 Name: gds-2238.dat
+0 Author: BrickBuilder
+0 !LDRAW_ORG Unofficial_Part
+0 BFC CERTIFY CCW
+
+1 16 0 4 0 480 0 0 0 4 0 0 0 480 box.dat
+1 16 -320 0 -320 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 -320 0 0 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 -320 0 320 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 0 0 -320 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 0 0 320 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 320 0 -320 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 320 0 0 1 0 0 0 1 0 0 0 1 stug-16x16.dat
+1 16 320 0 320 1 0 0 0 1 0 0 0 1 stug-16x16.dat

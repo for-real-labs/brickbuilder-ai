@@ -497,13 +497,18 @@ class Kit:
                            f"({names[code].name if code in names else '?'}); choose another color or kind")
         height = KIND_HEIGHT[kind]
         placed: list[int] = []
+        track_edges = bond and kind == "plate" and self._used is None
+        below = set()
         for layer in range(layers):
             level = y + layer * height
             parity = (int(math.floor(level / height + 1e-9)) % 2) if bond else 0
-            placed += self._pack(wanted, level, code, pieces, parity, bond)
+            course = set() if track_edges and layer + 1 < layers else None
+            placed += self._pack(wanted, level, code, pieces, parity, bond, below, course)
+            below = course
         return placed
 
-    def _pack(self, cells: set, level: float, color: int, pieces, parity: int, bond: bool) -> list[int]:
+    def _pack(self, cells: set, level: float, color: int, pieces, parity: int, bond: bool,
+              below=None, course=None) -> list[int]:
         longest: dict[int, int] = {}
         candidates = []
         for short, long, part_id in pieces:
@@ -523,6 +528,12 @@ class Kit:
                 if self._used is not None and not self.parts_left(part_id, color):
                     continue
                 if not all((x + i, z + j) in remaining for j in range(depth) for i in range(width)):
+                    continue
+                # A one-stud strip along a matching seam can detach from the
+                # entire base. Leave room to bridge it with the next plate.
+                if below and depth > 1 and (x, z + depth) in below and (x, z + depth) in remaining:
+                    if choice is None:
+                        choice = width, depth, part_id
                     continue
                 if bond and parity and max(width, depth) > 1:
                     # Start odd layers with a half-length piece so seams never line up.
@@ -547,6 +558,8 @@ class Kit:
                 continue
             width, depth, part_id = choice
             placed.append(self._place_footprint(part_id, color, x, level, z, width, depth))
+            if course is not None and depth == 1:
+                course.update((x + i, z) for i in range(width) if (x + i, z + 1) not in cells)
             remaining.difference_update((x + i, z + j) for j in range(depth) for i in range(width))
         return placed
 
@@ -590,6 +603,9 @@ def to_ldraw(build: Build, title: str = "BrickBuilder model", plan=None) -> str:
     safe_title = " ".join(re.sub(r"[^\w .,'()&+-]", " ", title).split())[:80] or "BrickBuilder model"
     lines = [f"0 {safe_title}", "0 Name: model.ldr", "0 Author: BrickBuilder Pip agent",
              "0 !LDRAW_ORG Unofficial_Model", ""]
+    from src.utils.supplier_colors import definitions
+
+    lines.extend(definitions(p.color for p in build.placements))
     if build.credits:
         lines[2:3] = ["0 Author: " + credit for credit in sorted(build.credits)] + [
             "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt" if build.cc_by_4 else

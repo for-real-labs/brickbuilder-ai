@@ -234,6 +234,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     bodies = []
     turned = set()
     mechanical_parts = set()
+    foundations = set()
     grid = defaultdict(list)
     studs = {}
     sockets = {}
@@ -267,7 +268,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             if backfill is not True:
                 raise ValueError("No certified physical profile for " + p.part)
             from . import mechanical
-            from .backfill import supported
+            from .backfill import FOUNDATIONS, supported
+
+            if p.part in FOUNDATIONS:
+                foundations.add(i)
 
             if mechanical.has_profile(p.part):
                 mechanical_parts.add(i)
@@ -279,6 +283,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
+        # Judge a signed tabletop pose by the receiver frame. Exact pose
+        # matching and upright support are checked again in connections().
+        tabletop = i in mechanical_parts and mechanical.registry().get(p.part, {}).get("kind") == "tabletop"
         tilted_ball = i in mechanical_parts and p.part == "2736" and mechanical.tilted_axle(R)
         if i in mechanical_parts and p.part in ("30374", "37762") and any(
             np.max(abs(R - frame)) < 1e-7 for frame in rod_frames
@@ -289,6 +296,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             or not (
                 i in rod_parts
                 or tilted_ball
+                or tabletop
                 or np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
                 or any(
                     np.allclose(R[:, 1], pitch[:, 1], atol=1e-7, rtol=0) and axial(pitch.T @ R)
@@ -299,14 +307,21 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             or abs(np.linalg.det(R) - 1) > 1e-6
         ):
             raise ValueError("Invalid rotation on part " + str(i))
-        if not axial(R):
+        if not tabletop and not axial(R):
             if p.part in SIDE | ROLLING | {"3700", "3680"}:
                 issue("unsupported_bearing_pose", i)
             turned.add(i)
+        grid_origin = p.xyz
+        if i in mechanical_parts and i not in stem_hosts and i not in rod_parts and not tilted_ball:
+            # A registered pane can sit on a fractional datum. Its receiver
+            # must still be on the grid and connections() requires an exact match.
+            entry = mechanical.registry()[p.part]
+            frame = R @ np.reshape(entry["rotation"], (3, 3)).T
+            grid_origin = p.xyz - frame @ entry["offset"]
         if (
             not np.isfinite(p.xyz).all()
             or np.max(np.abs(p.xyz)) > 10000
-            or (i not in turned and np.max(np.abs(p.xyz - p.xyz.round())) > 0.001)
+            or (i not in turned and np.max(np.abs(grid_origin - grid_origin.round())) > 0.001)
         ):
             raise ValueError("Invalid placement on part " + str(i))
         key = joint if i in turned else ints
@@ -323,10 +338,11 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in clip_hosts
             and i not in rod_parts
             and not tilted_ball
+            and not tabletop
             and (not axial(R) or (i not in mechanical_parts and normal != UP))
         ):
             issue("unsupported_orientation", i)
-        normals.append(normal)
+        normals.append(UP if tabletop else normal)
         if (
             i not in mechanical_parts
             and normal != UP
@@ -554,6 +570,15 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     for i, p in enumerate(parts):
         if p.part == "60607" and i not in seated:
             issue("unseated_lattice", i)
+        if p.part in ROAD_RIMS and i not in rolling and backfill is True:
+            # A stock rim on the straight 3705 axle is a static fixture.
+            # Complete road wheel assemblies keep their original rules.
+            from . import mechanical
+
+            if p.part in mechanical.registry():
+                mechanical.profile(p.part)
+                mechanical_parts.add(i)
+                continue
         if p.part in ROLLING | {"3700"} and i not in rolling:
             issue("incomplete_wheel", i)
         if p.part == "3679" and i not in turntables:
@@ -567,6 +592,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.part == "14418" and i not in ball_joints:
             issue("missing_ball", i)
     pulls = {}
+    glazing = {}
     if mechanical_parts:
         pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys(), issue)
         for child, host in stem_hosts.items():
@@ -574,6 +600,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         for a, b in pulls:
             if a in handles.values():
                 issue("occupied_connector", a, b)
+            if mechanical.registry().get(parts[b].part, {}).get("kind") == "integral_glazing":
+                glazing[a] = [b]
             attach(a, b)
             precedence.add((a, b))
             exempt.add(tuple(sorted((a, b))))
@@ -726,6 +754,14 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
+                if (i, q) in pulls and mechanical.registry().get(parts[q].part, {}).get("kind") == "dual_pin":
+                    # The fairing spans the stud boxes. Its exact two-pin fixture
+                    # checks the whole brick, including studs, along the pull.
+                    # Check the installed meshes without collar compression.
+                    from .contact import contact
+
+                    if not contact(parts[i], parts[q]):
+                        continue
                 if (i, q) in pulls and parts[i].part in {"3024", "3626b", "3062b"}:
                     # These hosts have one stud. The pinned attachment consumes it.
                     if j is not None:
@@ -790,6 +826,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
         mounted.update(handles)
         for i, p in enumerate(parts):
+            if i in foundations:
+                continue
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
                 issue("missing_backfill_support", i)
     surfaces = None
@@ -803,7 +841,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     # Its handle cannot certify the supporting assembly's own rotation.
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
     roots.difference_update(child for child, host in handles.items() if host in turned)
-    roots.update(child for host, child in pulls if parts[child].part == "2736")
+    roots.update(child for host, child in pulls if (parts[host].part, parts[child].part) == ("14704", "2736"))
     queue = list(turned.intersection(roots))
     free.difference_update(queue)
     for i in queue:
@@ -820,6 +858,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     if len(groups) > 1:
         issue("disconnected", *[g[0] for g in groups[1:9]])
     ground = max(b[4] for b in boxes)
+    for i in sorted(foundations):
+        if abs(boxes[i][4] - ground) >= 0.05:
+            issue("elevated_foundation", i)
     contacts = []
     total = 0.0
     cx = cz = 0.0
@@ -910,7 +951,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 ball_joints,
                 wheels,
                 order,
-                frames,
+                {**frames, **glazing},
                 pulls=pulls,
             )
             operations = solver.plan() if replay is None else replay
@@ -934,9 +975,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         joints=sum(len(row) for row in adj) // 2,
         stud_contacts=len(precedence)
         - len(pulls)
-        - sum(1 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        - sum(1 for a, b in precedence if (parts[b].part in ROLLING and b not in mechanical_parts) or b in pivots),
         clutch_points=sum(sum(row.values()) for row in adj) // 2
-        - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        - sum(2 for a, b in precedence if (parts[b].part in ROLLING and b not in mechanical_parts) or b in pivots),
         locking_hinges=sum(parts[i].part == "44567b" for i in hinges),
         clip_hinges=len(handles) + sum(parts[i].part == "60470a" for i in hinges),
         tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
@@ -955,14 +996,17 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         errors=errors,
     )
     if mechanical_parts:
-        result["mechanical_connections"] = dict(
-            Counter(
-                hollow_studs.kind(parts[host].part)
-                if i in stem_hosts
-                else mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
-                for host, i in pulls
-            )
-        )
+        kinds = {
+            i: hollow_studs.kind(parts[host].part)
+            if i in stem_hosts
+            else mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
+            for host, i in pulls
+        }
+        result["mechanical_connections"] = dict(Counter(kinds.values()))
+        loose = sorted(i for i, kind in kinds.items() if kind in mechanical.LOOSE)
+        if loose:
+            result["loose_display_parts"] = loose
+            result["clutch_points"] -= len(loose)
     return result, groups, order, adj
 
 

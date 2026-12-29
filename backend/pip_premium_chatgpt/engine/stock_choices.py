@@ -7,7 +7,9 @@ from collections import Counter
 from functools import cache
 
 import numpy as np
-from src.utils.supplier_catalog import catalog_path
+
+from src.utils.supplier_colors import FINISHES
+from src.utils.supplier_catalog import catalog_path, design_only
 
 from . import backfill, ldraw, mechanical, parts, physical
 from .build import direction, integer
@@ -39,12 +41,18 @@ def terms(text):
 
 
 @cache
+def unmapped():
+    return design_only(catalog_path())
+
+
+@cache
 def index():
     stock = db("available")
     with catalog_path().open(encoding="utf-8-sig") as stream:
         names = {r["part_id"]: r["name"] for r in csv.DictReader(stream)}
     rows = {}
-    for n in stock:
+    names.update({key: row[0] for key, row in unmapped().items()})
+    for n in [*stock, *unmapped()]:
         label = terms(names[n])
         hints = terms(keywords(n, names[n]))
         broad = terms(ROLES.get(family(names[n]), ""))
@@ -161,12 +169,25 @@ def guidance(prompt, features):
         adapters = chain(n)[1:]
         if adapters:
             shape += " via " + " then ".join(adapters)
-        lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors[:10]}")
+        kind = mechanical.registry().get(n, {}).get("kind")
+        if kind in mechanical.LOOSE:
+            shape += " (upright loose display only, no clutch or structural support)"
+        if kind == "integral_glazing":
+            shape += " (integral glazing, use only as a preassembled windscreen)"
+        if n in unmapped():
+            shape = " (design only, missing CAD mapping, use flagMount)"
+            colors = sorted(unmapped()[n][1])
+        elif n in backfill.FOUNDATIONS:
+            shape += " (ground only, y=0 under a core at y=1, x/z at a central stud)"
+        elif n not in parts.APPROVED and n not in backfill.tested() and not adapters:
+            shape += " (unverified mount, give fallback)"
+        lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors}")
+    finishes = ", ".join(f"{code} {name.replace('_', ' ')}" for code, name, *_ in FINISHES.values())
     return (
         "Brickwith candidates ranked by feature, independent of mounting support. "
         "Consider the best shape for each detail even if its mount is missing. "
         "Use preferPart for your first choice and specify a fallback when useful. "
-        "Sizes are local bounding boxes before mounting. Sample colors only.\n"
+        f"Sizes are local bounding boxes before mounting. Extra finishes: {finishes}.\n"
         + "\n".join(lines)
     )
 
@@ -174,9 +195,11 @@ def guidance(prompt, features):
 def mount(number, xyz, color, facing, section, seat=1):
     path = chain(number)
     root = path[-1]
+    if number in unmapped():
+        raise ValueError("Missing CAD mapping")
     if number not in db("available"):
         raise ValueError("Unknown supplier ID")
-    if root not in parts.APPROVED and root not in backfill.tested():
+    if root not in parts.APPROVED and root not in backfill.tested() and root not in backfill.FOUNDATIONS:
         row = backfill.measurements()[root]
         if row["source"] != "ldraw":
             raise ValueError("Missing production geometry")
@@ -186,6 +209,12 @@ def mount(number, xyz, color, facing, section, seat=1):
     if color not in parts.colors(number):
         raise ValueError("Unavailable color")
     spec = parts.profile(root)
+    if root in backfill.FOUNDATIONS:
+        if seat != 1:
+            raise ValueError("No such foundation seat")
+        # Even spans put the center half a stud off the integer build grid.
+        pos = xyz - np.array([10, spec.high[1], 10])
+        return [ldraw.Instance(root, color, pos, parts.rotation(facing), section)]
     if not 1 <= seat <= len(spec.sockets):
         raise ValueError("No such upright seat")
     rot = parts.rotation(facing)
@@ -209,7 +238,7 @@ def apply(draft, requests):
             if len(args) != 4:
                 raise ValueError("Expected flagMount(id,host,intent,alternative)")
             n, host, intent, alternative = map(str, args)
-            if n not in db("available"):
+            if n not in index()[0]:
                 raise ValueError("Unknown supplier ID for flagMount")
             draft.changes.append(
                 {
@@ -257,6 +286,8 @@ def apply(draft, requests):
             try:
                 additions = mount(n, xyz, paint, face, section, site)
                 actual = additions[-2].part if len(additions) > 1 else "stud"
+                if n in backfill.FOUNDATIONS:
+                    actual = "ground"
                 if rank == 0 and desired and actual != desired:
                     raise ValueError(
                         f"Missing mount on {desired}. Known mount on {actual}"

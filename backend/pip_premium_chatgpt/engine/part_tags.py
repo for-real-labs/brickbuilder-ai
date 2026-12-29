@@ -7,6 +7,7 @@ from functools import cache
 
 from . import backfill
 from .paths import REF
+from .part_roles import ROLES, family
 
 # Curated uses where the catalog label describes the mold, not its design role.
 USES = {
@@ -19,6 +20,7 @@ USES = {
     "27261": "foot feet shoes toes claws talons",
     "93222": "angler fisherman casting pole fishing tackle",
     "64648": "angler fisherman catch seafood trout aquatic animal",
+    "98138p07": "printed iris pupil eye face animal character creature cartoon gaze sight round dot",
     "98138": "pupil iris eye button spot rivet round",
     "4073": "button spacer eye cylindrical",
     "54200": "eyebrow beak tooth wedge triangular",
@@ -103,4 +105,4 @@ def keywords(number, name):
             hints.append("elongated")
     if row.get("studs"):
         hints.append("studded")
-    return " ".join(" ".join(hints).split())
+    return " ".join(" ".join(hints).split()) or ROLES.get(family(name), "")

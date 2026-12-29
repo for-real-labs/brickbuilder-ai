@@ -1,3 +1,4 @@
+import { applyCatalogColor } from '../src/utils/supplierMaterials';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
@@ -36,4 +37,12 @@ it('accepts both gzipped bytes and browser-decompressed responses', () => {
   const bytes = readFileSync('public/assets/generation-parts/3001.mpd.gz');
   expect(decodePackedPart(bytes)).toBe(gunzipSync(bytes).toString());
   expect(decodePackedPart(gunzipSync(bytes))).toBe(gunzipSync(bytes).toString());
+});
+
+it('defines local finishes once for older and refreshed preview assets', () => {
+  const raw = decodePackedPart(readFileSync('public/assets/generation-parts/3024.mpd.gz'));
+  const result = applyCatalogColor(raw, 60027);
+  expect(result.match(/CODE 60027 VALUE #EFDBB2/g)).toHaveLength(1);
+  expect(result).toMatch(/^1 60027 /m);
+  expect(applyCatalogColor('1 16 example', 4)).toBe('1 4 example');
 });

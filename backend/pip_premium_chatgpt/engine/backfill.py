@@ -10,6 +10,14 @@ from . import ldraw, parts
 from .paths import DATA
 
 
+# These solid plates rest on the build surface. Their bottom faces have no sockets.
+FOUNDATIONS = {
+    "gds-2236": "b9ec77d04ca8d3f89715f4679de17a1227f8a8ad72b933c5b3359021b3295734",
+    "gds-2237": "db94c580daceaecaabdd45f6720c4bcd8be69b81d8e0ca67e718ae246d3dbce6",
+    "gds-2238": "addd3ab4e2171eff777fb36b52caa91a14997a44b5c0aa7b6b39598c58e3981d",
+}
+
+
 @cache
 def measurements():
     return json.loads((DATA / "profile_backfill.json").read_text())
@@ -48,6 +56,17 @@ def candidate(part):
 
 @cache
 def supported(part):
+    if part in FOUNDATIONS:
+        mesh = ldraw.geometry(part)
+        if signature(mesh, measurements()[part]) != FOUNDATIONS[part] or not np.array_equal(
+            mesh.studs, measurements()[part]["studs"]
+        ):
+            raise ValueError("Brickwith foundation geometry changed for " + part)
+        low, high = mesh.low.astype(float), mesh.high.astype(float)
+        low[1] = 0  # The top studs are represented separately.
+        w, h, d = np.rint((high - low) / [20, 8, 20]).astype(int)
+        return parts.Profile(low, high, np.empty((0, 3)), mesh.studs, w, d, h)
+
     row = candidate(part)
     if not row or part not in tested():
         raise ValueError("No tested Brickwith profile for " + part)

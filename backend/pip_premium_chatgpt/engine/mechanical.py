@@ -10,6 +10,8 @@ import numpy as np
 from . import backfill, ldraw, parts
 from .paths import DATA
 
+LOOSE = frozenset({"display_seat", "tabletop", "tab_seat"})
+
 
 @cache
 def registry():
@@ -36,12 +38,12 @@ def signature(number, entry):
 
 
 def has_profile(number):
-    return number == "2736" or number in registry()
+    return number in registry()
 
 
 @cache
 def profile(number):
-    entry = AXLE_BALL if number == "2736" else registry()[number]
+    entry = registry()[number]
     mesh = ldraw.geometry(number)
     if signature(number, entry) != entry["signature"]:
         raise ValueError("Mechanical geometry changed for " + number)
@@ -101,6 +103,11 @@ def connections(model, moving, issue):
         if i in alternate and signature(p.part, entry) != entry["signature"]:
             raise ValueError("Mechanical geometry changed for " + p.part)
         frame = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
+        if entry["kind"] in LOOSE and not np.allclose(
+            frame @ entry["pull"], [0, -1, 0], atol=1e-7, rtol=0
+        ):
+            issue("tilted_display_seat", i)
+            continue
         origin = p.xyz - frame @ entry["offset"]
         candidates = buckets.get(
             (entry["host"], tuple(np.rint(origin).astype(int))), ()
@@ -111,7 +118,7 @@ def connections(model, moving, issue):
             if np.max(abs(model[j].xyz - origin)) < 1e-6
             and np.max(abs(model[j].matrix - frame)) < 1e-7
         ]
-        if p.part == "2736":
+        if entry["kind"] == "ball" and p.part == "2736":
             matches = [j for j in matches if alternate.get(j) is BRACKET_SOCKET]
         if p.part == "37762":
             # Either a registered bar or another segment, never both. Each
@@ -215,16 +222,17 @@ def bracket_mounts(model, moving, buckets):
     mounts = {}
     for i in moving:
         p = model[i]
-        if p.part == "2736":
-            mounts[i] = _axle_mount(p.matrix)
-        elif p.part == "14704":
-            frame = p.matrix @ np.reshape(BRACKET_SOCKET["rotation"], (3, 3)).T
-            origin = p.xyz - frame @ BRACKET_SOCKET["offset"]
-            for j in buckets.get(("41682", tuple(np.rint(origin).astype(int))), ()):
+        if p.part in ("2736", "14704"):
+            # 2736 can also enter a 32064a axle bore. Only select the
+            # ball pose if the corresponding socket is actually present.
+            entry = _axle_mount(p.matrix) if p.part == "2736" else BRACKET_SOCKET
+            frame = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
+            origin = p.xyz - frame @ entry["offset"]
+            for j in buckets.get((entry["host"], tuple(np.rint(origin).astype(int))), ()):
                 if (
                     np.max(abs(model[j].xyz - origin)) < 1e-6
                     and np.max(abs(model[j].matrix - frame)) < 1e-7
                 ):
-                    mounts[i] = BRACKET_SOCKET
+                    mounts[i] = entry
                     break
     return mounts

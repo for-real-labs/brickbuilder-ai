@@ -188,6 +188,10 @@ class LDrawLibrary:
                     except (ValueError, IndexError):
                         continue
                     colors[code] = Color(code, tokens[2], value.upper(), "ALPHA" in tokens)
+            from src.utils.supplier_colors import FINISHES
+
+            for code, name, rgb, _ in FINISHES.values():
+                colors[code] = Color(code, name, rgb, False)
             self._colors = colors
         return self._colors
 

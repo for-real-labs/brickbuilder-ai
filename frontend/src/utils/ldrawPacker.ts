@@ -3,6 +3,8 @@
  * Converts .ldr files to .mpd format for Three.js LDrawLoader
  */
 
+import { supplierMaterials } from './supplierMaterials';
+
 interface PackingResult {
   packedContent: string;
   success: boolean;
@@ -15,6 +17,7 @@ export class LDrawPacker {
 0 Author: LDraw.org
 0 !LDRAW_ORG Configuration UPDATE 2019-12-03
 0 
+${supplierMaterials}
 0 // LEGO colour palette
 0 // Colour values from LEGO
 0 !COLOUR Black                     CODE   0   VALUE #05131D   EDGE #595959
