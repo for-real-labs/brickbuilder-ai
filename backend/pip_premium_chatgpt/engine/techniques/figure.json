@@ -28,5 +28,45 @@
     "benefit": "A pivot changes the gaze without stepping the face.",
     "example": "reviewed-waters-edge-neck",
     "parts": ["3937", "3938"]
+  },
+  {
+    "id": "contour-panel",
+    "mounts": ["study-figure"],
+    "feature": "shoulder sleeve leg thigh calf glove chest jacket armor muscle",
+    "shape": "rounded padded muscular striped band slim shell curved sideways",
+    "how": "Use contourPanel on a narrow connected core. Match panel width to the silhouette and reserve room for its outward curve. Add an optional contrasting lower band.",
+    "benefit": "Two side-stud posts support a continuous curved skin across multiple brick courses.",
+    "example": "reviewed-waters-edge-torso",
+    "parts": ["87087", "3024", "15068"]
+  },
+  {
+    "id": "wrapped-wrist",
+    "mounts": ["study-figure"],
+    "feature": "hand glove arm fist wrist elbow",
+    "shape": "curved palm fingers padded broad cuff mitt",
+    "how": "Use the cuff or mitt style of jointArm. Fit an inverted bow under the palm or a sideways pair of curves across the fist.",
+    "benefit": "The hand has volume without overloading the single-stud connection at the elbow.",
+    "example": "reviewed-waters-edge-hand",
+    "parts": ["14417", "14418", "32803", "15068", "24309"]
+  },
+  {
+    "id": "padded-hand",
+    "mounts": ["study-figure"],
+    "feature": "boxing glove fist hand gauntlet",
+    "shape": "thick padded rounded guard thumb closed large raised",
+    "how": "Set paddedHand on a fixed upright wrist. Leave the inside edge clear for the curved thumb. Choose a different cuff color.",
+    "benefit": "Curved front and rear panels wrap the knuckles and a side mount carries the thumb.",
+    "example": "reviewed-waters-edge-hand",
+    "parts": ["4032a", "87087", "15068"]
+  },
+  {
+    "id": "broad-boot",
+    "mounts": ["study-figure"],
+    "feature": "boot foot shoe ankle",
+    "shape": "wide chunky broad rounded athletic heavy sole",
+    "how": "Use broadBoot to bridge a four-wide heel to a curved toe. Build up the rear two rows for the ankle.",
+    "benefit": "The foot supports the full width of a padded leg while keeping a low toe.",
+    "example": "reviewed-waters-edge-feet",
+    "parts": ["3032", "24309", "85984"]
   }
 ]

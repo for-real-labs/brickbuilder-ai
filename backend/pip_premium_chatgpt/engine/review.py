@@ -944,7 +944,7 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
                     )
                     del decisions["stock"]
     if challenge:
-        from .refinement import improvement
+        from .refinement import equivalent_supports, improvement
 
         base = challenge["base"]
         for k in list(decisions):
@@ -952,7 +952,9 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
                 continue
             change = improvement(design.target, challenge["focus"], stats[base], stats[k])
             ranking[k]["progress"] = change
-            if not change["proven"]:
+            if k == "stock" and equivalent_supports(fit, base, stats, info):
+                ranking[k]["equivalent_supports"] = True
+            elif not change["proven"]:
                 ranking[k]["excluded"] = change["reason"]
                 del decisions[k]
     winner = max(decisions, key=decisions.get)

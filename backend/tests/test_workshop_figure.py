@@ -272,6 +272,7 @@ def test_early_study_plan_precedes_fill_and_survives_revision(tmp_path, monkeypa
         "domain": "figure",
         "studies": {"sections": [{"id": "reviewed-waters-edge-head"}]},
     }
+    monkeypatch.setattr(targets.part_advisor, "guidance", lambda *a: "")
     monkeypatch.setattr(stock_choices, "guidance", lambda *a: "GENERAL STOCK")
     monkeypatch.setattr(targets.body_study, "evidence", lambda *a: [])
     draft = str(targets.checklist(design))
@@ -279,3 +280,179 @@ def test_early_study_plan_precedes_fill_and_survives_revision(tmp_path, monkeypa
     assert "ball via 22484 then 15712" in draft
     assert (tmp_path / "construction-plan.json").is_file()
     assert str(targets.checklist(design, focus={1})) == draft
+
+
+@geometry
+@pytest.mark.parametrize("width,height", [(2, 5), (4, 5), (2, 10), (4, 10), (2, 15), (4, 15)])
+@pytest.mark.parametrize("lateral", [False, True])
+def test_opposed_contour_panels(width, height, lateral):
+    faces = [(0, 0, "L"), (1, 0, "R")] if lateral else [(0, 0, "B"), (0, 1, "F")]
+    src = f"""
+    section("thigh")
+    plate(0,0,0,2,2,4)
+    box(0,0,1,2,2,{height},4)
+    plate(0,0,{height + 1},2,2,4)
+    """
+    src += "".join(
+        f'contourPanel({x},{z},1,"{direction}",{width},{height},4,15)\n'
+        for x, z, direction in faces
+    )
+    methods = []
+    draft = construct(src, repair=False, methods=methods)
+    assert draft.ready(), draft.report["errors"]
+    assert draft.report["assembly"]["replay_verified"]
+    assert methods == ["contour-panel"]
+    assert sum(p.part == "87087" for p in draft.parts) == 4
+    shell = [p for p in draft.parts if p.part == "15068"]
+    assert len(shell) == width * (height // 5)
+    assert sum(p.color == 15 for p in shell) == width
+
+
+@geometry
+@pytest.mark.parametrize("length,bend", [(4, -45), (4, 125), (6, 0), (6, 90), (6, 125)])
+@pytest.mark.parametrize("style", ["cuff", "mitt"])
+def test_wrapped_wrist_has_verified_pivots_and_no_overloaded_studs(style, length, bend):
+    src = FRAME + "".join(
+        f'jointArm({x},0,30,"{side}",2,{length},{bend},19,19,4,"{style}")\n'
+        for x, side in [(2, "R"), (-4, "L")]
+    )
+    methods = []
+    draft = construct(src, repair=False, methods=methods)
+    assert draft.ready(), draft.report["errors"]
+    assert draft.report["assembly"]["replay_verified"]
+    assert not draft.report["weak_links"]
+    assert draft.report["ball_joints"] == 2
+    assert methods == ["ball-elbow", "wrapped-wrist"]
+    assert sum(p.part == "32803" for p in draft.parts) == (2 if style == "cuff" else 0)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        'contourPanel(0,0,0,"U",2,10,4)',
+        'contourPanel(0,0,0,"L",3,10,4)',
+        'contourPanel(0,0,0,"L",2,3,4)',
+        'jointArm(2,0,30,"R",2,8,0,19,19,4,"mitt")',
+        'jointArm(2,0,30,"R",2,4,130,19,19,4,"cuff")',
+    ],
+)
+def test_unsupported_shell_geometry_rejected(code):
+    with pytest.raises(ValueError):
+        interpret(code)
+
+
+@geometry
+@pytest.mark.parametrize("w,d,expected", [(1, 2, "22886"), (2, 2, "30145"), (4, 1, "49311")])
+def test_supports_keep_attachment_planes(w, d, expected):
+    src = f"""
+    section("torso")
+    plate(0,0,0,4,2,0)
+    for y=1,7,3 do brick(0,0,y,{w},{d},15) end
+    plate(0,0,10,{w},{d},4)
+    """
+    draft = construct(src + 'fitStock("continuous")')
+    assert draft.ready(), draft.report["errors"]
+    assert draft.report["assembly"]["replay_verified"]
+    assert len(draft.parts) == 3
+    support = next(p for p in draft.parts if p.color == 15)
+    assert support.part == expected
+    assert support.part in figure.BASIC
+    assert support.xyz[1] == -80
+    assert draft.changes[-1]["saved"] == 2
+
+
+@geometry
+def test_packing_preserves_sections_colors_gaps_and_mounted_curves():
+    from pip_premium_chatgpt.engine.continuous import compact
+    from pip_premium_chatgpt.engine.parts import standard
+
+    parts = [
+        standard("3005", x, 0, 0, c, "B", label)
+        for x, c, label in [(0, 4, "arm"), (1, 15, "arm"), (2, 15, "glove"), (4, 15, "glove")]
+    ]
+    assert compact(parts) == parts
+    src = """
+    section("leg")
+    plate(0,0,0,2,2,4)
+    box(0,0,1,2,2,10,4)
+    plate(0,0,11,2,2,4)
+    contourPanel(0,1,1,"F",4,10,4,15)
+    contourPanel(0,0,1,"B",4,10,4,15)
+    """
+    before = construct(src)
+    after = construct(src + 'fitStock("continuous")')
+    assert before.ready() and after.ready()
+    assert len(after.parts) < len(before.parts)
+    assert sorted(p.line() for p in before.parts if p.part not in figure.BASIC) == sorted(
+        p.line() for p in after.parts if p.part not in figure.BASIC
+    )
+    with pytest.raises(ValueError, match="eligible"):
+        construct(src + 'brick(20,20,0,1,1,4) fitStock("continuous")', repair=False)
+
+
+@geometry
+def test_figure_stock_candidate_replays_original_program(tmp_path):
+    from pip_premium_chatgpt.engine import materials
+
+    (tmp_path / "feature-studies.json").write_text('{"domain":"figure"}')
+    design = SimpleNamespace(
+        path=tmp_path,
+        o=SimpleNamespace(workshop=True, strategy="G", prompt="human"),
+        target=[{"id": 1}],
+        surfaces=[],
+    )
+    src = 'section("torso") plate(0,0,0,2,2,4) for y=1,7,3 do brick(0,0,y,2,2,15) end'
+    draft, info = review.stage(tmp_path, "v1", src)
+    records, drafts = {"v1": info}, {"v1": draft}
+    materials.trial(design, records, drafts)
+    assert drafts["v1"] is draft and len(draft.parts) == 4
+    assert review.eligible(records["stock"])
+    assert len(drafts["stock"].parts) == 2
+    assert records["stock"]["figure"]["rectangular_percent"] == 100
+    packed = construct((tmp_path / "stock/design.lua").read_text())
+    assert [p.line() for p in packed.parts] == [p.line() for p in drafts["stock"].parts]
+
+
+@geometry
+@pytest.mark.parametrize("side", ["R", "L"])
+def test_broad_boot_and_padded_hand(side):
+    src = f"""
+    section("shoe")
+    broadBoot(0,0,0,0,15)
+    section("arm")
+    brick(1,0,5,2,2,19)
+    paddedHand(1,0,8,"{side}",15,4)
+    """
+    methods = []
+    draft = construct(src, repair=False, methods=methods)
+    assert draft.ready(), draft.report["errors"]
+    assert draft.report["assembly"]["replay_verified"]
+    assert not draft.report["weak_links"]
+    assert methods == ["broad-boot", "contour-panel", "padded-hand"]
+    assert sum(p.part == "24309" for p in draft.parts) == 2
+    assert sum(p.part == "15068" for p in draft.parts) == 7
+
+
+def test_equal_visual_vote_only_rewards_fewer_supports_on_unchanged_base():
+    from pip_premium_chatgpt.engine.refinement import equivalent_supports
+
+    trial = {"kind": "continuous", "base": "v1"}
+    original = {"scores": [7, 6], "checks": [{"id": 1, "status": "match"}]}
+    records = {"v1": {"parts": 45}, "stock": {"parts": 40}}
+
+    def accepted(**changes):
+        grades = {"v1": original, "stock": {**original, **changes}}
+        return equivalent_supports(trial, "v1", grades, records)
+
+    assert accepted()
+    assert not accepted(scores=[7, 5])
+    assert not accepted(scores=[])
+    assert not accepted(checks=[{"id": 1, "status": "partial"}])
+    assert not accepted(checks=[{"id": 1, "status": "hidden"}])
+    records["stock"]["parts"] = 45
+    assert not accepted()
+    records["stock"]["parts"] = 40
+    trial["base"] = "v2"
+    assert not accepted()
+    trial.update(base="v1", kind="plate")
+    assert not accepted()

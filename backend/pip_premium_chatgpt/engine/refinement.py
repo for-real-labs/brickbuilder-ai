@@ -37,6 +37,21 @@ def diagnosed(plan, grade):
     return any(r["id"] in required and fit(r) is not None for r in grade.get("checks", []))
 
 
+def equivalent_supports(trial, base, grades, records):
+    """A pure stock change may save pieces without claiming a visual repair."""
+    if not trial or trial.get("kind") != "continuous" or trial.get("base") != base:
+        return False
+    before, after = grades[base], grades["stock"]
+    if not before.get("scores") or after.get("scores") != before["scores"]:
+        return False
+    if not before.get("checks") or records["stock"]["parts"] >= records[base]["parts"]:
+        return False
+    original = {r["id"]: fit(r) for r in before["checks"]}
+    return any(v is not None for v in original.values()) and original == {
+        r["id"]: fit(r) for r in after.get("checks", [])
+    }
+
+
 def improvement(plan, focus, base, edit):
     """Compare both builds in the SAME ballot. No apparent gain from a hidden feature."""
     before = {r["id"]: fit(r) for r in base.get("checks", [])}

@@ -244,6 +244,23 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if cmds and cmds[-1] == ["fitStock", "continuous"]:
+        from .continuous import compact
+
+        original = _requested(cmds[:-1], repair)
+        if not original.ready():
+            raise ValueError("Only pack an eligible original assembly")
+        parts = compact(original.parts)
+        saved = len(original.parts) - len(parts)
+        if not saved:
+            raise ValueError("No compatible runs of supports")
+        report, _, order, _ = analyze(parts)
+        changes = [*original.changes, {"action": "pack continuous supports", "saved": saved}]
+        return Draft(parts, report, order, changes, original.before, original.raw)
+    return _requested(cmds, repair)
+
+
+def _requested(cmds, repair):
     if not any(cmd[0] in ("preferPart", "flagMount") for cmd in cmds):
         return _core(cmds, repair)
     from .stock_choices import apply

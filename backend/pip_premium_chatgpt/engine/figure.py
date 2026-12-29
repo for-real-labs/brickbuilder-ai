@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 
+from .continuous import TALL
 from .parts import RECT
 
 REGIONS = {
@@ -12,7 +13,7 @@ REGIONS = {
     "arm": r"arms?|forearms?|elbows?|wrists?|hands?|sleeves?|biceps?|gloves?|shoulders?",
     "leg": r"legs?|thighs?|knees?|shins?|ankles?|feet|foot|boots?|shoes?|calves|trousers|pants",
 }
-BASIC = frozenset().union(*RECT.values())
+BASIC = frozenset().union(*RECT.values(), TALL)
 # A conservative set of molded bows, rounds and inverted curves. A curve in a
 # region is evidence for review, not proof of a smooth silhouette.
 CURVES = frozenset(
@@ -39,7 +40,7 @@ CURVES = frozenset(
         "98100",
     ]
 )
-ELBOW_METHODS = {"lesson-waters-edge-bent-arms", "ball-elbow"}
+ELBOW_METHODS = {"lesson-waters-edge-bent-arms", "ball-elbow", "wrapped-wrist"}
 
 
 def regions(label):

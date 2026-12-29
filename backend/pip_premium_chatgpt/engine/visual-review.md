@@ -129,13 +129,35 @@ The designer puts a unique `-- @section entrance` marker before a self-contained
 
 ## Human figures
 
-The figure domain offers three optional Lua assemblies. The ball elbow uses the same
+The figure domain offers optional Lua assemblies. The ball elbow uses the same
 local socket frame as a side-mounted panel. It rotates the complete pair to face
 outward, with a separate bearing extension for a raised forearm. The upper arm can
 be supplied by the designer. The neck takes a callback for a custom head. The shoe
 leaves the ankle free. See [the figure prompt](prompts/figure.txt) for dimensions.
 The angler remains an independently retrieved reference. None of its placements are
 inserted by these helpers.
+
+The optional cuff and mitt on a ball arm keep the load beyond the single stud
+to five parts. A cuff uses an inverted bow on the underside. A mitt carries two
+outward curves on a transverse plate. A contour panel mounts a curved skin on
+a vertical pair of side-stud posts. A second panel on the opposite face can
+share the core. Its band can carry a different color without stacking a stripe
+through the entire limb.
+
+When comparing stock for eligible figures, the workshop can propose a single
+additional candidate with `fitStock("continuous")`. It combines touching runs
+of upright rectangular plates and bricks of one section and color along each
+axis. It keeps shaped parts and the occupied volume, and checks the assembled
+result again. A taller rectangular brick still counts as rectangular stock.
+The original remains available for review. An otherwise identical vote on
+all visual axes and target ratings can favor the packed base when its piece
+count drops. The ranking records this as equivalent construction separately
+from evidence of a visible repair. A packed revision still needs to demonstrate
+improvement over the original.
+
+Use the broad boot for a wider heel and the padded hand for an upright wrist
+under a heavy glove. The latter has two opposed shells and a third mount on the
+thumb side. Keep it off the single-stud socket.
 
 Inspect the following evidence separately.
 
@@ -166,7 +188,9 @@ The general stock search preserves its feature shortlist and presents complex
 supported routes first.
 
 For a figure inside a diorama, the scale reference comes from the figure section
-of the same donor. It can be found through a matched section even when there is
+of the same donor. The measured mix counts rectangular pieces, known curves
+and distinct design IDs in that section. These guide scale without setting quotas.
+The section can be found through a matched section even when there is
 no whole-model match. Dimensions describe the donor's pose. Prompt constraints
 override this starting point. The first revision keeps the original scale context.
 
