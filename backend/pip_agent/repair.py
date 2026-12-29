@@ -151,7 +151,8 @@ class BuildRepairer:
                 stocked = self._stock.find(placement.part) or self._stock.similar(placement.part)
                 if stocked is not None and stocked != placement.part:
                     repairs.restocked[(placement.part, stocked)] += 1
-                    placement = replace(placement, part=stocked)
+                    position, matrix = self._stock.placed(placement.part, stocked, placement.position, placement.matrix)
+                    placement = replace(placement, part=stocked, position=position, matrix=matrix)
             placements.append(placement)
         return replace(build, placements=placements)
 
