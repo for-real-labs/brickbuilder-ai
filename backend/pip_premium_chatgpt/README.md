@@ -56,3 +56,18 @@ python -m pip_premium_chatgpt.engine.figure_draft --run /path/to/saved/run /tmp/
 ```
 
 The first command explicitly uses the seated figure. The second reuses the saved feature selection and photo analysis. Each writes study.json and a verified directory containing the editable Lua program, stepped LDraw model, parts list, offline interactive instructions, previews and assembly reports. The engine replays the exported moves and checks the instruction timeline before including the example. Unsupported poses, disconnected parts, unstable supports or mismatched inventory prevent the study from entering the design call. Digital assembly checks do not test physical clutch strength.
+
+## Editable Premium examples
+
+The Premium workshop can adapt the two local coupe programs, four reviewed birds, two reviewed houses and two reviewed trees. A named subject, matching selected Premium model or reviewed section parent can suggest a build. This path excludes the Standard archive. The first designer receives a complete editable program and preview only after assembly planning, export and independent replay. It may use the program, change it or design a different model.
+
+From the backend directory with the workshop environment and LDraw library, try a local build without provider calls.
+
+```sh
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "Blue Ford Mustang with a white stripe and smooth hood" /tmp/mustang
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "Peacock with a teal fan and round yellow spots" /tmp/peacock
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "Lakehouse with a green roof and twin chimneys" /tmp/lakehouse
+python -m pip_premium_chatgpt.engine.premium_studies --prompt "Short spring maple" /tmp/maple
+```
+
+Use `--help` for the allowed example names. The car and tree outputs use native workshop helpers. The reviewedModel command builds a complete bird or house from a fingerprinted drawing with optional shape and section-color edits. The output includes study.json and a verified folder with the program, step guide, parts, model and assembly checks. The record distinguishes executed helpers and placement edits from associated library lessons. All colors depend on available stock. Physical clutch strength and handling require a real build.

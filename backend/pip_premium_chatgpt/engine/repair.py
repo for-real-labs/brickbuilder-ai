@@ -244,6 +244,12 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if any(cmd[0] == "reviewedModel" for cmd in cmds):
+        from .reviewed_build import compile_model
+
+        if len(cmds) != 1:
+            raise ValueError("reviewedModel already builds a complete assembly")
+        return compile_model(cmds[0][1:])
     if any(cmd[0] == "seatedFigure" for cmd in cmds):
         from .figure_draft import compile_figure
 

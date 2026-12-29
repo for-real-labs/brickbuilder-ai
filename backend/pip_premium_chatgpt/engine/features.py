@@ -1,8 +1,10 @@
 """Choose measured examples for the detected features, after inspection."""
 
 import json
+import re
 
-from . import portfolio, provider as api
+from . import portfolio
+from . import provider as api
 from .catalog import tokens
 from .paths import REF, write_json
 from .references import index, inspect_assembly, keywords
@@ -65,6 +67,17 @@ def subject(text):
     words = tokens(text)
     if "beetle" in words and words & {"volkswagen", "vw", "car"}:
         return "car"
+    if "trunk" in words and words & {"tree", "pine", "maple", "fir", "spruce"}:
+        # Keep an explicit animal subject, but a tree trunk alone is not an animal.
+        words = words - {"trunk"}
+    if re.search(r"\ba[- ]frame\b", text, re.IGNORECASE) and words & {
+        "mountain",
+        "dormer",
+        "roof",
+        "chimney",
+        "gable",
+    }:
+        words = words | {"architecture"}
     # Foliage is often secondary scenery, even when many species are named.
     main = [d for d in DOMAINS if d != "woodland" and words & tokens(DOMAINS[d])]
     if main:
