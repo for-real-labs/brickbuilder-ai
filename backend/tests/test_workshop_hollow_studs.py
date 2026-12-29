@@ -82,3 +82,20 @@ def test_straight_palette_uses_one_seat_at_the_original_depth(facing):
     brush = hollow_studs.place(plate, "93552", 19)
     for invalid in ([lifted], [straight, angled], [straight, brush]):
         assert not physical.analyze([base, plate, *invalid], planning=False)[0]["valid"]
+
+
+def test_inverted_reed_tip_lifts_up_in_mixed_orientation_build():
+    _, plate = pond()
+    base = ldraw.Instance("3020", 0, np.array([20, 8, 10]), ldraw.IDENTITY)
+    stem = hollow_studs.place(plate, "87994", 10)
+    tip = hollow_studs.place(stem, "37762", 84)
+    bracket = ldraw.Instance("87087", 0, np.array([50, -16, 0]), ldraw.IDENTITY)
+    side = ldraw.Instance(
+        "3024", 0, np.array([50, -6, -18]), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+    )
+    model = [base, plate, stem, tip, bracket, side]
+    report, _, order, _ = physical.analyze(model)
+    assert report["exportable"], report["errors"]
+    saved = remap(order.operations, {old: new for new, old in enumerate(order)})
+    replay = physical.analyze([model[i] for i in order], replay=saved)[0]
+    assert replay["assembly"]["replay_verified"]

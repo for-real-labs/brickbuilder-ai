@@ -876,7 +876,11 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         cycle = []
         # The socket withdraws along the positive bar axis, opposite the
         # usual plate removal direction. Use the measured pull for planning.
-        normals = [joint(withdrawal[i]) if i in rod_parts else d for i, d in enumerate(normals)]
+        # Inverted reed tips also lift off vertically from above the water.
+        normals = [
+            joint(withdrawal[i]) if i in rod_parts or i in stem_hosts else d
+            for i, d in enumerate(normals)
+        ]
         if ball_joints and len(groups) == 1:
             order = articulated_sequence(
                 adj, ball_joints, boxes, normals, precedence, exempt, cycle, bodies, detail, issue
