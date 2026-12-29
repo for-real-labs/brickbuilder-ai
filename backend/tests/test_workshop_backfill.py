@@ -217,7 +217,7 @@ def test_every_catalog_extension_can_be_requested_and_only_verified_mounts_place
 
     for n in backfill.measurements():
         color = min(parts.colors(n), default=0)
-        if n in backfill.tested() or n in mechanical.registry():
+        if n in backfill.tested() or n in mechanical.registry() or n in backfill.FOUNDATIONS:
             additions = stock.mount(n, ldraw.ZERO, color, "R", "test")
             assert additions[-1].part == n
             assert all(p.color in parts.colors(p.part) for p in additions)
@@ -322,3 +322,111 @@ def test_new_accessory_supports_and_occupied_stud():
     report = physical.analyze([*model, extra])[0]
     assert ["occupied_connector", 0, 1, len(model)] in report["errors"]
     assert not report["exportable"]
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["gds-2236", "gds-2237", "gds-2238"])
+def test_foundations_need_ground_and_only_offer_top_studs(number):
+    from pip_premium_chatgpt.engine import stock_choices as stock
+
+    color = min(parts.colors(number))
+    base, = stock.mount(number, ldraw.ZERO, color, "R", "foundation")
+    assert not len(parts.profile(number).sockets)
+    with pytest.raises(ValueError, match="foundation seat"):
+        stock.mount(number, ldraw.ZERO, color, "R", "foundation", seat=2)
+    brick = ldraw.Instance("3022", 0, np.array([-10, -16, -10]), ldraw.IDENTITY)
+    report = physical.analyze([base, brick])[0]
+    assert report["exportable"] and report["assembly"]["replay_verified"]
+    assert report["clutch_points"] == 4
+    for model, expected in [
+        ([base, replace(brick, xyz=np.array([0, 8, 0]))], "elevated_foundation"),
+        ([replace(base, matrix=np.diag([1, -1, -1]))], "unsupported_orientation"),
+    ]:
+        errors = physical.analyze(model, planning=False)[0]["errors"]
+        assert expected in {e[0] for e in errors}
+
+
+@LIBRARY
+@pytest.mark.parametrize("number,host", [
+    ("2736", "32064a"), ("95673", "15712"), ("50951", "42610"),
+    ("2494", "2493b"), ("61254", "66727"), ("53585", "3705"),
+])
+def test_recessed_and_short_mounts_reject_displaced_host(number, host):
+    model = fits.fixture(number)
+    assert mechanical.registry()[number]["host"] == host
+    index = next(i for i, p in enumerate(model) if p.part == number)
+    model[index] = replace(model[index], xyz=model[index].xyz + [1, 0, 0])
+    errors = physical.analyze(model, planning=False)[0]["errors"]
+    assert any(e[0].startswith("unseated_") and e[1] == index for e in errors)
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["gds-2236", "gds-2237", "gds-2238"])
+def test_foundation_request_aligns_to_integer_core_grid(number):
+    from pip_premium_chatgpt.engine import repair
+
+    color = min(parts.colors(number))
+    draft = repair.construct(
+        f'plate(0,0,1,4,4,0) preferPart("{number}",2,2,0,{color},"B","ground")'
+    )
+    assert draft.ready() and draft.changes[-1]["used"] == number
+    assert draft.report["clutch_points"] == 16
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", sorted(fits.SNAP_SOCKETS))
+def test_socket_clearance_only_applies_to_the_registered_pose(number):
+    entry = mechanical.registry()[number]
+    assert fits.clear(number, entry)
+    assert fits.engaged(number, entry)
+    for bad in [
+        dict(entry, pull=[-v for v in entry["pull"]]),
+        dict(entry, offset=[0, 0, 0]),
+        dict(entry, host="3024"),
+    ]:
+        assert not fits.clear(number, bad)
+    mesh = ldraw.geometry(entry["host"]).faces.astype(float)
+    _, center, radius, _ = fits.SNAP_SOCKETS[number]
+    travel = fits.socket_envelope(number, mesh, inserting=True)
+    changes = np.linalg.norm(mesh - travel, axis=2)
+    assert np.isclose(changes.max(), 0.8, atol=0.001)
+    assert not changes[np.linalg.norm(mesh - center, axis=2) > radius + 0.01].any()
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["2815", "11957", "67140", "30028b", "59895", "92409"])
+def test_bead_clearance_does_not_change_tread_or_accept_other_rims(number):
+    mesh = ldraw.geometry(number).faces.astype(float)
+    old = mesh.copy()
+    radius = np.linalg.norm(old[:, :, :2], axis=2)
+    fits.seated_tire(number, mesh)
+    assert np.array_equal(mesh[radius == radius.max()], old[radius == radius.max()])
+    assert np.max(np.linalg.norm(mesh - old, axis=2)) <= 0.301
+    assert not fits.clear(number, dict(mechanical.registry()[number], host="3024"))
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["2851", "50923", "2854", "18947", "3742", "92590"])
+def test_bearing_and_accessory_tests_keep_the_original_cad(number):
+    entry = mechanical.registry()[number]
+    host = ldraw.geometry(entry["host"])
+    piece = ldraw.geometry(number)
+    snapshots = [mesh.faces.copy() for mesh in (host, piece)]
+    assert fits.clear(number, entry) and fits.engaged(number, entry)
+    for mesh, original in zip((host, piece), snapshots):
+        assert np.array_equal(mesh.faces, original)
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["30647", "24204", "24375"])
+def test_friction_pin_checks_are_bound_to_the_actual_bores(number):
+    entry = mechanical.registry()[number]
+    assert fits.clear(number, entry)
+    assert not fits.clear(number, dict(entry, offset=[0, 0, 0]))
+    assert not fits.clear(number, dict(entry, host="3024"))
+    if number == "30647":
+        from pip_premium_chatgpt.engine.contact import contact
+
+        host, fairing, *_ = fits.fixture(number)
+        assert not contact(host, fairing)
+        assert host.part == "3701" and fairing.part == number

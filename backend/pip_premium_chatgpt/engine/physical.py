@@ -233,6 +233,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     bodies = []
     turned = set()
     mechanical_parts = set()
+    foundations = set()
     grid = defaultdict(list)
     studs = {}
     sockets = {}
@@ -251,7 +252,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             if backfill is not True:
                 raise ValueError("No certified physical profile for " + p.part)
             from . import mechanical
-            from .backfill import supported
+            from .backfill import FOUNDATIONS, supported
+
+            if p.part in FOUNDATIONS:
+                foundations.add(i)
 
             if p.part in mechanical.registry():
                 mechanical_parts.add(i)
@@ -682,6 +686,14 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
+                if (i, q) in pulls and mechanical.registry()[parts[q].part]["kind"] == "dual_pin":
+                    # The fairing spans the stud boxes. Its exact two-pin fixture
+                    # checks the whole brick, including studs, along the pull.
+                    # Check the installed meshes without collar compression.
+                    from .contact import contact
+
+                    if not contact(parts[i], parts[q]):
+                        continue
                 if (i, q) in pulls and parts[i].part in {"3024", "3626b", "3062b"}:
                     # These hosts have one stud. The pinned attachment consumes it.
                     if j is not None:
@@ -745,6 +757,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Fixed connector poses are checked separately against their one allowed host.
         mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
         for i, p in enumerate(parts):
+            if i in foundations:
+                continue
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
                 issue("missing_backfill_support", i)
     surfaces = None
@@ -770,6 +784,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     if len(groups) > 1:
         issue("disconnected", *[g[0] for g in groups[1:9]])
     ground = max(b[4] for b in boxes)
+    for i in sorted(foundations):
+        if abs(boxes[i][4] - ground) >= 0.05:
+            issue("elevated_foundation", i)
     contacts = []
     total = 0.0
     cx = cz = 0.0

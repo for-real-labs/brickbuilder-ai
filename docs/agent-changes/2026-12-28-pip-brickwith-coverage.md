@@ -9,8 +9,9 @@ number when known. Search results expose no prices or supplier order codes.
 | --- | ---: | ---: |
 | Premium core profile | 201 | 9,500 |
 | Premium stud fixture | 575 | 14,631 |
-| Premium mechanical fixture | 784 | 15,682 |
-| Standard geometry, Premium mount pending | 126 | 1,651 |
+| Premium mechanical fixture | 849 | 16,665 |
+| Premium foundation | 3 | 24 |
+| Standard geometry, Premium mount pending | 58 | 644 |
 | CAD ID without production mesh | 1 | 4 |
 | No confirmed CAD mapping | 26 | 189 |
 
@@ -24,12 +25,12 @@ Search-only entries cannot enter a generated kit through the search API.
 
 | Original gap | Newly replayed | Geometry only | Search only |
 | --- | ---: | ---: | ---: |
-| 186 pending mounts | 70 | 116 | 0 |
-| 9 missing production meshes | 5 | 3 | 1 |
-| 94 missing supplier mappings | 61 | 7 | 26 |
+| 186 pending mounts | 134 | 52 | 0 |
+| 9 missing production meshes | 6 | 2 | 1 |
+| 94 missing supplier mappings | 64 | 4 | 26 |
 
 Standard has geometry for 1,686 designs and 41,464 finishes. Premium has a
-tested placement for 1,560 designs and 39,813 finishes. The remaining 126
+tested placement for 1,628 designs and 40,820 finishes. The remaining 58
 mounts include flexible tires, angled sockets, hinges, window inserts and
 other connections without a passing insertion and replay fixture.
 
@@ -42,9 +43,24 @@ search-only entries include printed sets, electrical parts and special molds.
 
 The fixture generator now checks half-width pin holes, unmarked axle bores,
 hollow stems, side-loaded clips, selected pane tabs and matched tire beads.
-The clip and tire flex limits are simulation assumptions. Installed meshes
-must clear before flex is applied. Fractional offsets require an exact
-registered receiver. Standard staggers bonded plate layers at exposed
+The current pass adds 65 mechanical fixtures and three foundations.
+The latter have solid bottoms. Place the core at y=1 and request the
+foundation at y=0 beneath it. Its x and z identify a central stud.
+The engine rejects elevated or inverted foundations.
+
+The extra mechanical checks cover short axles, paired pins, sliding drawers
+and forks, bearings, recessed bar sockets, two sizes of snap socket,
+window tabs and tire beads. A fixture establishes one static configuration.
+It does not verify steering, loaded rotation, repeated flex or manufacturing
+tolerances. The fixture generator models small radial allowances on selected
+mating faces. The two ball sizes use up to 0.5 LDU at rest and 0.8 during
+entry. Selected tires use up to 0.3 LDU of preload, with separate insertion
+limits for local rib compression and overall stretch. These allowances
+are simulation assumptions. The rendered parts keep their original geometry.
+Mesh signatures, offset, orientation, withdrawal direction and host identity
+remain pinned. Other placements still need independent verification.
+
+Standard staggers bonded plate layers at exposed
 one-row seams, including the 16 by 55 ice base used by two ship recipes.
 
 ## Initial catalog update

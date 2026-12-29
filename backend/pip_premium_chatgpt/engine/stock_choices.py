@@ -124,6 +124,8 @@ def guidance(prompt, features):
         if n in unmapped():
             shape = " (design only, missing CAD mapping, use flagMount)"
             colors = sorted(unmapped()[n][1])
+        elif n in backfill.FOUNDATIONS:
+            shape += " (ground only, y=0 under a core at y=1, x/z at a central stud)"
         elif n not in parts.APPROVED and n not in backfill.tested() and not adapters:
             shape += " (unverified mount, give fallback)"
         lines.append(f"{n} {index()[0][n][0]}{shape} colors {colors}")
@@ -144,7 +146,7 @@ def mount(number, xyz, color, facing, section, seat=1):
         raise ValueError("Missing CAD mapping")
     if number not in db("available"):
         raise ValueError("Unknown supplier ID")
-    if root not in parts.APPROVED and root not in backfill.tested():
+    if root not in parts.APPROVED and root not in backfill.tested() and root not in backfill.FOUNDATIONS:
         row = backfill.measurements()[root]
         if row["source"] != "ldraw":
             raise ValueError("Missing production geometry")
@@ -154,6 +156,12 @@ def mount(number, xyz, color, facing, section, seat=1):
     if color not in parts.colors(number):
         raise ValueError("Unavailable color")
     spec = parts.profile(root)
+    if root in backfill.FOUNDATIONS:
+        if seat != 1:
+            raise ValueError("No such foundation seat")
+        # Even spans put the center half a stud off the integer build grid.
+        pos = xyz - np.array([10, spec.high[1], 10])
+        return [ldraw.Instance(root, color, pos, parts.rotation(facing), section)]
     if not 1 <= seat <= len(spec.sockets):
         raise ValueError("No such upright seat")
     rot = parts.rotation(facing)
@@ -225,6 +233,8 @@ def apply(draft, requests):
             try:
                 additions = mount(n, xyz, paint, face, section, site)
                 actual = additions[-2].part if len(additions) > 1 else "stud"
+                if n in backfill.FOUNDATIONS:
+                    actual = "ground"
                 if rank == 0 and desired and actual != desired:
                     raise ValueError(
                         f"Missing mount on {desired}. Known mount on {actual}"

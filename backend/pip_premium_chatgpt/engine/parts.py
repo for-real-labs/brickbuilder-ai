@@ -450,7 +450,7 @@ def profile(part):
 
         if part in mechanical.registry():
             return mechanical.profile(part)
-        if part in backfill.tested():
+        if part in backfill.tested() or part in backfill.FOUNDATIONS:
             return backfill.supported(part)
         raise ValueError("Unregistered " + part)
     g = geometry(part)
