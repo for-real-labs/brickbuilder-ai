@@ -9,9 +9,10 @@ number when known. Search results expose no prices or supplier order codes.
 | --- | ---: | ---: |
 | Premium core profile | 201 | 9,500 |
 | Premium stud fixture | 575 | 14,631 |
-| Premium mechanical fixture | 849 | 16,665 |
+| Premium mechanical fixture | 897 | 17,212 |
 | Premium foundation | 3 | 24 |
-| Standard geometry, Premium mount pending | 58 | 644 |
+| Gravity-supported display | 9 | 95 |
+| Integral assembly | 1 | 2 |
 | CAD ID without production mesh | 1 | 4 |
 | No confirmed CAD mapping | 26 | 189 |
 
@@ -25,14 +26,22 @@ Search-only entries cannot enter a generated kit through the search API.
 
 | Original gap | Newly replayed | Geometry only | Search only |
 | --- | ---: | ---: | ---: |
-| 186 pending mounts | 134 | 52 | 0 |
-| 9 missing production meshes | 6 | 2 | 1 |
-| 94 missing supplier mappings | 64 | 4 | 26 |
+| 186 pending mounts | 186 | 0 | 0 |
+| 9 missing production meshes | 8 | 0 | 1 |
+| 94 missing supplier mappings | 68 | 0 | 26 |
 
 Standard has geometry for 1,686 designs and 41,464 finishes. Premium has a
-tested placement for 1,628 designs and 40,820 finishes. The remaining 58
-mounts include flexible tires, angled sockets, hinges, window inserts and
-other connections without a passing insertion and replay fixture.
+tested placement for each of those designs. The final 58 each passed saved
+assembly replay at four quarter turns. They include 48 mechanical fixtures,
+nine gravity-supported displays and one integral windscreen.
+
+The seven display seats check a downward stop and resistance in 16 lateral
+directions. The laptop rests on a tile and the pane sits by its tab in a
+vertical opening. Keep these nine upright and unloaded. The analysis reports
+them separately from clutch connections. It does not simulate tipping or
+vibration. The 13756 windscreen goes in with 13760 as one preassembled unit.
+The simulation assumes local flex during some insertions, including cockpit
+tabs. These are digital placement tests. No physical fit tests were run.
 
 The 68 new local product IDs come from matching Brickwith descriptions and
 photos to reference geometry or building local models from those dimensions.
@@ -43,7 +52,7 @@ search-only entries include printed sets, electrical parts and special molds.
 
 The fixture generator now checks half-width pin holes, unmarked axle bores,
 hollow stems, side-loaded clips, selected pane tabs and matched tire beads.
-The current pass adds 65 mechanical fixtures and three foundations.
+The earlier pass added 65 mechanical fixtures and three foundations.
 The latter have solid bottoms. Place the core at y=1 and request the
 foundation at y=0 beneath it. Its x and z identify a central stud.
 The engine rejects elevated or inverted foundations.
@@ -54,7 +63,7 @@ window tabs and tire beads. A fixture establishes one static configuration.
 It does not verify steering, loaded rotation, repeated flex or manufacturing
 tolerances. The fixture generator models small radial allowances on selected
 mating faces. The two ball sizes use up to 0.5 LDU at rest and 0.8 during
-entry. Selected tires use up to 0.3 LDU of preload, with separate insertion
+entry. Selected tires use up to 0.8 LDU of preload, with separate insertion
 limits for local rib compression and overall stretch. These allowances
 are simulation assumptions. The rendered parts keep their original geometry.
 Mesh signatures, offset, orientation, withdrawal direction and host identity

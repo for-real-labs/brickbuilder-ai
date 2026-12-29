@@ -267,10 +267,13 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
+        # Judge a signed tabletop pose by the receiver frame. Exact pose
+        # matching and upright support are checked again in connections().
+        tabletop = i in mechanical_parts and mechanical.registry()[p.part]["kind"] == "tabletop"
         if (
             not np.allclose(R.T @ R, np.eye(3), atol=1e-7, rtol=0)
             or not (
-                np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
+                tabletop or np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
                 or any(
                     np.allclose(R[:, 1], pitch[:, 1], atol=1e-7, rtol=0) and axial(pitch.T @ R)
                     for pitch in PITCH_BY_NORMAL.get(joint(R[:, 1]), ())
@@ -279,7 +282,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             or abs(np.linalg.det(R) - 1) > 1e-6
         ):
             raise ValueError("Invalid rotation on part " + str(i))
-        if not axial(R):
+        if not tabletop and not axial(R):
             if p.part in SIDE | ROLLING | {"3700", "3680"}:
                 issue("unsupported_bearing_pose", i)
             turned.add(i)
@@ -299,9 +302,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         key = joint if i in turned else ints
         ids[(p.part, key(p.xyz))].append(i)
         normal = key(-R[:, 1])
-        if extended and (not axial(R) or (i not in mechanical_parts and normal != UP)):
+        if extended and not tabletop and (not axial(R) or (i not in mechanical_parts and normal != UP)):
             issue("unsupported_orientation", i)
-        normals.append(normal)
+        normals.append(UP if tabletop else normal)
         if (
             i not in mechanical_parts
             and normal != UP
@@ -525,6 +528,15 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     for i, p in enumerate(parts):
         if p.part == "60607" and i not in seated:
             issue("unseated_lattice", i)
+        if p.part in ROAD_RIMS and i not in rolling and backfill is True:
+            # A stock rim on the straight 3705 axle is a static fixture.
+            # Complete road wheel assemblies keep their original rules.
+            from . import mechanical
+
+            if p.part in mechanical.registry():
+                mechanical.profile(p.part)
+                mechanical_parts.add(i)
+                continue
         if p.part in ROLLING | {"3700"} and i not in rolling:
             issue("incomplete_wheel", i)
         if p.part == "3679" and i not in turntables:
@@ -538,9 +550,12 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.part == "14418" and i not in ball_joints:
             issue("missing_ball", i)
     pulls = {}
+    glazing = {}
     if mechanical_parts:
         pulls = mechanical.connections(parts, mechanical_parts, ids, issue)
         for a, b in pulls:
+            if mechanical.registry()[parts[b].part]["kind"] == "integral_glazing":
+                glazing[a] = [b]
             attach(a, b)
             precedence.add((a, b))
             exempt.add(tuple(sorted((a, b))))
@@ -870,7 +885,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 ball_joints,
                 wheels,
                 order,
-                frames,
+                {**frames, **glazing},
                 pulls=pulls,
             )
             operations = solver.plan() if replay is None else replay
@@ -894,9 +909,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         joints=sum(len(row) for row in adj) // 2,
         stud_contacts=len(precedence)
         - len(pulls)
-        - sum(1 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        - sum(1 for a, b in precedence if (parts[b].part in ROLLING and b not in mechanical_parts) or b in pivots),
         clutch_points=sum(sum(row.values()) for row in adj) // 2
-        - sum(2 for a, b in precedence if parts[b].part in ROLLING or b in pivots),
+        - sum(2 for a, b in precedence if (parts[b].part in ROLLING and b not in mechanical_parts) or b in pivots),
         locking_hinges=sum(parts[i].part == "44567b" for i in hinges),
         clip_hinges=sum(parts[i].part == "60470a" for i in hinges),
         tilt_hinges=sum(parts[i].part == "3938" for i in hinges),
@@ -915,7 +930,12 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         errors=errors,
     )
     if mechanical_parts:
-        result["mechanical_connections"] = dict(Counter(mechanical.registry()[parts[i].part]["kind"] for _,i in pulls))
+        kinds = {i: mechanical.registry()[parts[i].part]["kind"] for _, i in pulls}
+        result["mechanical_connections"] = dict(Counter(kinds.values()))
+        loose = sorted(i for i, kind in kinds.items() if kind in mechanical.LOOSE)
+        if loose:
+            result["loose_display_parts"] = loose
+            result["clutch_points"] -= len(loose)
     return result, groups, order, adj
 
 

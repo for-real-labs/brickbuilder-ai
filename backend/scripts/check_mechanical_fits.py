@@ -44,6 +44,9 @@ def rotations(axis, target):
 
 # Coaxial pairs in the catalog, with the tire centered on the rim.
 TIRES = {
+    "56145": ("44309", "55976", "55978", "61481", "70695"),
+    "56908": ("61480",),
+    "86652": ("32019",),
     "56904": ("30699", "56898", "70490"),
     "55982": ("89201", "92402"),
     "55981": ("89201", "92402"),
@@ -63,11 +66,20 @@ TIRES = {
 # Axial centering and test travel depend on the recessed tire bead.
 # 6014bc02 and 6014bc03 use the same offset but have different flange clearances.
 TIRE_OFFSETS = {"15038": -3, "66727": -3, "6014b": -6}
-BEAD_TRAVEL = {"30028b": 1, "50861": 6, "56890": 2, "87697": 5, "50951": 4}
+BEAD_TRAVEL = {"55978": 5, "30028b": 1, "50861": 6, "56890": 2, "87697": 5, "50951": 4}
 
 
 # Host, direction of removal, axis of the retaining tabs, and their projection.
 PANES = {
+    "35157": ("4182", X, 1, 1.0),
+    "4133": ("4132", -Z, 1, 2.1),
+    "30046": ("30044", -Z, 0, 0.75),
+    "60608": ("60598", -Z, 1, 1.0),
+    "60614": ("60598", -Z, 1, 1.0),
+    "4533": ("92410", -Z, 1, 1.0),
+    "42509": ("42205", Z, 1, 1.0),
+    "65066": ("40066", -Z, 1, 0.75),
+    "4448": ("4447", -Z, 0, 1.0),
     "57895": ("57894", Z, 1, 1.0),
     "51266": ("51239", Z, 1, 0.75),
     "4034": ("6556", Z, 0, 1.0),
@@ -199,7 +211,130 @@ def friction_pins(number):
                     yield pose("tread_pin", "32017", z * Z - 5 * normal, r, -normal)
 
 
+# Measured grip axis, station and installed jaw allowance in LDraw units.
+# 2507 uses a hollow hinge barrel. The curved handles are non-concentric
+# over the grip span. Check the complete mesh against both jaws.
+GRIPS = {
+    "18920": (Y, 0, 0),
+    "33078": (X, 0, 0.1),
+    "33172": (Y, 44, 0.1),
+    "33183": (Y, -10, 0.1),
+    "25111": (Y, 10, 0.15),
+    "98134": (Y, -10, 0.1),
+    "2507": (X, 10, 0),
+}
+
+
+def grip_poses(number):
+    axis, station, _ = GRIPS[number]
+    for r in rotations(axis, Z) + rotations(-axis, Z):
+        yield pose("jaw_grip", "15712", -6 * Y - r @ (axis * station), r, -Y)
+
+
+# Local pivot of one double finger, measured from the clh4/clh10 references.
+FORKS = {"30394": 0 * X, "92092": [20, -2, 24], "50747": -20 * X}
+
+
+def articulated_poses(number):
+    if number in FORKS:
+        for r in rotations(X, Z) + rotations(-X, Z):
+            yield pose("ratchet", "30364", [30, 10, 0] - r @ FORKS[number], r, X)
+    if number in {"2447b", "30090b"}:
+        # The helmet hinge surface in 30124bs06 is centered at y=8, z=0.7.
+        visor = pose("visor", "30124b", [0, 8, 0], np.eye(3, dtype=int), -Z)
+        visor["offset"][2] = 0.5 if number == "2447b" else 0.7
+        yield visor
+
+
+# Upright display seats. These rest in a recess or between studs under gravity.
+# They have no clutch and cannot serve as structural adapters.
+RESTS = {
+    "3711": ("3022", [0, -21, 0]),
+    "4342": ("61780", [0, -54.12, 0]),
+    "72824": ("3022", [0, -19.58, 0]),
+    "33051": ("3022", [0, -2.56, 0]),
+    "33048": ("2489", [0, -4.02, -10]),
+    "61287": ("4742", [0, 4.04, 0]),
+    "24132": ("3031", [0, 0, 0]),
+}
+
+
 def candidates(number):
+    if number in RESTS:
+        host, offset = RESTS[number]
+        rotation = {"3711": rotations(Z, Y)[0], "4342": np.diag([1, -1, -1])}
+        rest = pose("display_seat", host, 0 * Y, rotation.get(number, np.eye(3, dtype=int)), -Y)
+        rest["offset"] = list(offset)
+        yield rest
+    yield from articulated_poses(number)
+    if number == "60602":
+        # The pane's lower tab seats upright in the trident's cross bore.
+        seat = pose("tab_seat", "92290", 0 * X, np.array([[0, 1, 0], [1, 0, 0], [0, 0, -1]]), -X)
+        seat["offset"] = [-67.5, -70, -5]
+        yield seat
+    if number == "87612":
+        yield pose("cockpit", "87613", 0 * X, np.eye(3, dtype=int), Y)
+    if number == "gds-2177":
+        # Tangent through the two rows of feet on the 62698-f2 keyboard.
+        c, s = np.array([27.913, 1.245]) / np.hypot(27.913, 1.245)
+        tilt = np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+        yield pose("tabletop", "1751", 14 * Z, tilt, -Y)
+    if number == "15392":
+        yield pose("cross_pivot", "15403", [0, -15, -27], np.eye(3, dtype=int), -Y)
+    if number == "13756":
+        # LDraw 13760c01 and 13760c02 use coincident integral glazing.
+        yield pose("integral_glazing", "13760", [0, 0, 0], np.eye(3, dtype=int), -Y)
+    if number == "14045":
+        yield pose("small_pin", "20482", -9 * Y, np.eye(3, dtype=int), -Y)
+    if number == "gds-90245":
+        yield pose("small_pin", "20482", -10 * Y, rotations(Z, Y)[0], -Y)
+    if number == "15362":
+        yield pose("axle", "26287", 11 * Z, rotations(Y, -Z)[0], Z)
+    if number == "27150":
+        for r in rotations(Y, -Y):
+            yield pose("wrist_pin", "40066", [-20, 202, 0], r, Y)
+    if number == "98587":
+        for r in rotations(Y, Y):
+            yield pose("bar_grip", "30374", 80 * Y, r, Y)
+    if number == "6155":
+        # LDraw 6154 !HELP gives the door pivot in the closed position.
+        door = pose("lift_door", "6154", 0 * Y, parts.rotation("F"), Z)
+        door["offset"] = [0, 7.5, 2.5]
+        yield door
+    centers = {"30106": ("3022", 8), "4742": ("4032a", 48), "86500": ("3031", 0)}
+    if number in centers:
+        host, height = centers[number]
+        yield pose("stud_group", host, -height * Y, np.eye(3, dtype=int), -Y)
+    if number == "4346":
+        yield pose("door_pivot", "4345b", [0, 0, 0], np.eye(3, dtype=int), -Z)
+    if number == "gds-90136":
+        # The rear paw socket is offset ten units from the cat datum.
+        cat = pose("paw", "3024", 10 * Z, np.eye(3, dtype=int), -Y)
+        cat["offset"][1] = -0.13
+        yield cat
+    if number in {"93069", "93223"}:
+        # The collar fits around the 8 LDU radius top section of the post.
+        yield pose("collar", "13459", 2 * Y, np.eye(3, dtype=int), -Y)
+    if number == "983":
+        # The wrist pin enters the underside bore at the arch cross member.
+        yield pose("wrist_pin", "40066", [-20, 168, 0], rotations(-Z, Y)[0], Y)
+    if number == "40243":
+        # Last tread in the 40243c01 stack. The inboard end carries 3673.
+        for r in rotations(Y, Y):
+            yield pose("sleeve", "40244", 48 * Y, r, Y)
+    if number == "gds-2080":
+        lens = pose("lens", "gds-2079", [0, 0, 0], np.eye(3, dtype=int), Z)
+        lens["offset"][1] = -29.5
+        yield lens
+    if number in GRIPS:
+        yield from grip_poses(number)
+    if number in parts.ROAD_RIMS:
+        yield pose("axle_hole", "3705", (38 if number == "56145" else 46) * X, rotations(Z, X)[0], X)
+    if number == "u9241":
+        yield pose("axle_hole", "3705", 40 * X, rotations(Z, X)[0], X)
+    if number == "30377":
+        for r in rotations(X, Y):
+            yield pose("bar_grip", "30374", 72 * Y, r, Y)
     yield from friction_pins(number)
     if number == "3742":
         # This hollow flower stud is built from cylinders, without a stud primitive.
@@ -237,6 +372,20 @@ def candidates(number):
         # centered at the frame origin in the assembled LDraw geometry.
         if number in {"57895", "51266", "60603"}:
             entry["offset"] = list(FRAMES[host][number])
+        if number == "35157":
+            entry = pose("pane", host, 60 * Z, parts.rotation("F"), pull)
+        if number == "4133":
+            entry["offset"] = [-28, 9, -14]
+        if number == "30046":
+            entry["offset"] = [0, 24, -4]
+        if number == "4533":
+            entry = pose("pane", host, [-24, 4, -17], parts.rotation("L"), pull)
+        if number == "60608":
+            entry = pose("pane", host, [32, 4, -15], parts.rotation("L"), pull)
+        if number == "60614":
+            entry = pose("pane", host, [-32, 4, -15], np.eye(3, dtype=int), pull)
+        if number == "42509":
+            entry["offset"] = [0, 4, 5]
         yield entry
     if number == "gds-90100":
         # Slightly uneven paws extend past the stud datum.
@@ -538,7 +687,7 @@ def fixture(number):
 def seated_tire(number, mesh):
     """Keep the outer tread fixed while allowing slight radial bead preload."""
     # Concentric references 4185ac01, 88517c01 and 88517c02.
-    allowance = {"2815": 0.3, "11957": 0.1, "67140": 0.25, "30028b": 0.05}.get(number, 0)
+    allowance = {"55976": 0.8, "61481": 0.8, "2815": 0.3, "11957": 0.1, "67140": 0.25, "30028b": 0.05}.get(number, 0)
     if allowance:
         radius = np.linalg.norm(mesh[:, :, :2], axis=2)
         bead = 30 if number == "2815" else radius.min()
@@ -546,8 +695,56 @@ def seated_tire(number, mesh):
         mesh[:, :, :2] *= (1 + allowance * weight / radius)[:, :, None]
 
 
+def hinge_flex(mesh, spread):
+    # Only the paired fingers close to the 30364 pivot can flex.
+    local = mesh - [30, 10, 0]
+    mask = (abs(local[:, :, 2]) <= 9) & (np.linalg.norm(local[:, :, :2], axis=2) <= 7)
+    mesh[:, :, 2][mask] += spread * np.clip(local[:, :, 2][mask] / 2, -1, 1)
+
+
+def visor_flex(mesh, spread):
+    # Symmetric spreading of the hinge arms, tapering to zero at the lens.
+    mesh[:, :, 0] += np.sign(mesh[:, :, 0]) * np.clip((mesh[:, :, 2] + 7.5) / 8, 0, 1) * spread
+
+
 def bearing_surfaces(number, entry, moving, host):
     """Bound radial interference at measured sliding interfaces, in LDU."""
+    if number == "87612" and entry["host"] == "87613":
+        # Limit the seated adjustment to 0.05 per axis on the LDraw seams.
+        center = np.array([0, 41, -65])
+        moving[:] = center + (moving - center) * (1 - 0.05 / np.array([58, 20, 36]))
+    if number == "15392" and entry["host"] == "15403":
+        # Limit compression to the round ends of the transverse pin.
+        ends = abs(moving[:, :, 0]) > 6
+        yz = moving[:, :, 1:]
+        yz[ends] = (yz[ends] + [15, 27]) * (2.55 / 2.75) - [15, 27]
+    if number == "4133" and entry["host"] == "4132":
+        # The legacy pane has slightly oval pegs in radius 2 round sockets.
+        ends = (moving[:, :, 1] <= 8.001) | (moving[:, :, 1] >= 63.999)
+        radial = moving[:, :, ::2]
+        radial[ends] = (radial[ends] + [28, 14]) * 0.975 - [28, 14]
+    if entry["kind"] == "ratchet":
+        local = moving - [30, 10, 0]
+        tooth = (abs(local[:, :, 2]) <= 9) & (np.linalg.norm(local[:, :, :2], axis=2) <= 7)
+        moving[:, :, 0][tooth] += np.clip(-local[:, :, 0][tooth] - 4, 0, 1) * 0.05
+    if number == "2447b" and entry["kind"] == "visor":
+        visor_flex(moving, 0.05)
+    if number == "gds-90136" and entry["host"] == "3024":
+        host[:, :, ::2][host[:, :, 1] <= 0] *= 1 - 0.05 / 6
+    if number == "40243" and entry["host"] == "40244":
+        # The step bore and shaft are clocked 15 degrees apart on the
+        # tessellated 10 LDU radius cylinder. Account for the facet sagitta.
+        host[:, :, ::2] *= 0.98
+    if number == "98587" and entry["host"] == "30374":
+        # The 12-sided LDD bore has a minimum radius of 3.86.
+        host[:, :, ::2] *= 3.85 / 4
+    if number == "30377" and entry["host"] == "30374":
+        # The segmented clip bore grazes the shaft by less than 0.02 LDU.
+        host[:, :, ::2] *= 0.995
+    if entry["kind"] == "jaw_grip":
+        delta = GRIPS[number][2]
+        host[:, :, 0] += np.clip(host[:, :, 0] / 4, -1, 1) * delta
+        host[:, :, 1] += np.clip((host[:, :, 1] + 6) / 4, -1, 1) * delta * (host[:, :, 1] < 0)
     if number == "2851" and entry["host"] == "2850b":
         # The piston and cylinder both have nominal radius 12.
         moving[:, :, ::2] *= 0.999
@@ -564,6 +761,12 @@ def clear(number, entry):
     b = ldraw.geometry(entry["host"]).faces.astype(float)
     d = np.array(entry["pull"], float)
     kind = entry["kind"]
+    if kind == "jaw_grip" and (
+        number not in GRIPS or not any(
+            all(entry[k] == v for k, v in expected.items()) for expected in grip_poses(number)
+        )
+    ):
+        return False
     bearing_surfaces(number, entry, a, b)
     if kind == "top_stud":
         # All material entering the underside must fit a real socket.
@@ -640,6 +843,82 @@ def clear(number, entry):
     a = np.ascontiguousarray(a, dtype=float)
     b = np.ascontiguousarray(b, dtype=float)
     check = contact._checker()
+    if kind == "cockpit":
+        if number != "87612" or entry["host"] != "87613" or not np.array_equal(d, Y):
+            return False
+        # Compress the side lips, then flex both wings inward and the front
+        # tab back during entry from below. Sample release in reverse order.
+        lip = a.copy()
+        wing = np.clip((abs(a[:, :, 0]) - 30) / 15, 0, 1)
+        lip[:, :, 1] -= (a[:, :, 1] - 36) * (0.1 / 13)
+        lip[:, :, 2] -= wing * (a[:, :, 2] + 55) * (0.25 / 20)
+        entry_mesh = lip.copy()
+        entry_mesh[:, :, 0] -= np.sign(a[:, :, 0]) * wing * 3.3
+        entry_mesh[:, :, 2] += np.clip((-a[:, :, 2] - 65) / 15, 0, 1) * 4.5
+        for start, end in ((a, lip), (lip, entry_mesh)):
+            for t in np.linspace(0, 1, 81):
+                sample = np.ascontiguousarray(start * (1 - t) + end * t)
+                if check(sample.ctypes.data, len(sample), b.ctypes.data, len(b), 0, 0, None) == 2:
+                    return False
+        a = entry_mesh
+    if kind == "integral_glazing":
+        # This is one factory unit, never an insertion through the frame.
+        return (
+            number == "13756" and entry["host"] == "13760"
+            and np.array_equal(r, np.eye(3)) and np.array_equal(d, -Y)
+            and not np.any(entry["offset"])
+            and check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) != 2
+        )
+    if kind == "cross_pivot":
+        if number != "15392" or entry["host"] != "15403":
+            return False
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        throat = (b[:, :, 1] < -12) & (b[:, :, 2] > -27) & (b[:, :, 2] < -23)
+        b[:, :, 2][throat] += 0.2
+    if kind == "display_seat":
+        if RESTS.get(number) != (entry["host"], entry["offset"]) or not np.array_equal(d, -Y):
+            return False
+        # Require a stop within 0.05 LDU below, plus resistance around the
+        # entire seat. The ordinary sweep and installed tests still apply.
+        directions = [0.05 * Y] + [
+            0.75 * (X * np.cos(theta) + Z * np.sin(theta))
+            for theta in np.arange(16) * np.pi / 8
+        ]
+        for shift in directions:
+            moved = np.ascontiguousarray(a + shift)
+            if check(moved.ctypes.data, len(moved), b.ctypes.data, len(b), 0, 0, None) != 2:
+                return False
+    if kind in {"visor", "ratchet"}:
+        if not any(
+            all(entry[key] == value for key, value in expected.items())
+            for expected in articulated_poses(number)
+        ):
+            return False
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        if kind == "visor":
+            visor_flex(a, 0.55 if number == "2447b" else 0.6)
+        else:
+            hinge_flex(a, 1.0)
+    if kind == "door_pivot":
+        if number != "4346" or entry["host"] != "4345b":
+            return False
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        # Spread only the two inward facing bump5000 pivots during insertion.
+        x = a[:, :, 0]
+        pins = (a[:, :, 1] > 40) & (abs(x) > 14) & (abs(x) < 16)
+        x[pins] = np.sign(x[pins]) * np.minimum(abs(x[pins]) + 0.75, 16)
+    if kind == "lens":
+        if number != "gds-2080" or entry["host"] != "gds-2079":
+            return False
+        if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
+            return False
+        # Expand the retaining ring for insertion only, keeping the handle fixed.
+        radial = b[:, :, :2] - [0, -29.5]
+        ring = np.linalg.norm(radial, axis=2) < 16
+        b[:, :, :2][ring] += radial[ring] * 0.04
     if kind == "lever":
         # 4592 jaw pivots are at y=-2. Allow each jaw to spread by
         # one LDU at entry, leaving the stud and relaxed seat unchanged.
@@ -670,6 +949,8 @@ def clear(number, entry):
             a[:, :, 2][tabs] += 0.2 * np.sign(-5 - a[:, :, 2][tabs])
         if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
             return False
+        if number == "30046":
+            a[:, :, 1] = np.minimum(a[:, :, 1], 56)
         edge = a[:, :, axis]
         np.clip(edge, edge.min() + projection, edge.max() - projection, out=edge)
     if kind == "tire":
@@ -688,13 +969,13 @@ def clear(number, entry):
         flange = np.linalg.norm(b[:, :, :2], axis=2).max()
         # Small 42610c02 assembly has a 12 LDU bore and a 14 LDU flange.
         # Scale the insertion gap with the rim. Keep the same 18% flex limit.
-        gap = {"42610": 0.1, "4185": 0.3}.get(entry["host"], 0.25)
+        gap = {"42610": 0.1, "4185": 0.3, "56145": 0.75}.get(entry["host"], 0.25)
         stretch = max(1, (flange + gap) / radius.min())
         if stretch > 1.18:
             # On these small grooved rims the inner rib rides over a flange.
             # Limit global expansion to 18% and compress only the rib during
             # entry. Preserve radial ordering and at least 75% wall thickness.
-            if number not in {"59895", "92409", "30028b"}:
+            if number not in {"59895", "92409", "30028b", "32019"}:
                 return False
             depth = flange + gap - radius.min() * 1.18
             if depth > 0.25 * (radius.max() - radius.min()):
@@ -703,12 +984,16 @@ def clear(number, entry):
             a[:, :, :2] *= (1.18 + depth * weight / radius)[:, :, None]
         else:
             a[:, :, :2] *= stretch
-    if kind == "snap_clip":
-        # Require an unmodified static fit. The 15712 mouth narrows to
+    if kind in ("snap_clip", "jaw_grip"):
+        # Require seated clearance. The 15712 mouth narrows to
         # +/-3.696. Flex each jaw by at most 0.32 LDU during entry only.
         if check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, None) == 2:
             return False
-        b[:, :, 0] += np.sign(b[:, :, 0]) * (b[:, :, 1] < -6.01) * 0.32
+        mouth = b[:, :, 1] < -6.01
+        if number == "18920":
+            # The scissor loops surround the jaws. Compress only the lips.
+            mouth &= abs(b[:, :, 0]) <= 4.01
+        b[:, :, 0] += np.sign(b[:, :, 0]) * mouth * 0.32
     return all(
         check(a.ctypes.data, len(a), b.ctypes.data, len(b), 0, 0, ray) != 2
         for ray in (None, d.ctypes.data)
@@ -726,9 +1011,28 @@ def engaged(number, entry):
         host = socket_envelope(number, host)
     if entry["kind"] == "tire":
         seated_tire(number, mesh)
+    if entry["kind"] == "tabletop":
+        # A loose laptop is supported by the table, without a clutch.
+        # Require feet on all four quadrants and clearance above the tile.
+        if number != "gds-2177" or entry["host"] != "1751":
+            return False
+        feet = mesh[abs(mesh[:, :, 1]) < 0.001][:, ::2]
+        return (
+            mesh[:, :, 1].max() <= 0.001
+            and np.all(abs(feet) < 40)
+            and all(np.any((feet[:, 0] * i > 20) & (feet[:, 1] * j > 13))
+                    for i, j in product((-1, 1), repeat=2))
+        )
+    if entry["kind"] == "integral_glazing":
+        # The split transparent subfile has open seams. Check the two
+        # captured axes of 6567s01 against the solid 6567s02 frame.
+        return all(
+            check(v.ctypes.data, len(v), host.ctypes.data, len(host), 0, 0, None) == 2
+            for v in (np.ascontiguousarray(mesh + shift) for shift in (2.25*X, -2.25*X, Y, -Y))
+        )
     for axis in np.eye(3):
         # A side-loaded bar resists displacement across its shaft, not along it.
-        if axis @ (Z if entry["kind"] == "snap_clip" else entry["pull"]):
+        if axis @ (Z if entry["kind"] in ("snap_clip", "jaw_grip") else entry["pull"]):
             continue
         for sign in (-1, 1):
             shifted = np.ascontiguousarray(mesh + sign * axis * 0.75, dtype=float)

@@ -121,6 +121,11 @@ def guidance(prompt, features):
         adapters = chain(n)[1:]
         if adapters:
             shape += " via " + " then ".join(adapters)
+        kind = mechanical.registry().get(n, {}).get("kind")
+        if kind in mechanical.LOOSE:
+            shape += " (upright loose display only, no clutch or structural support)"
+        if kind == "integral_glazing":
+            shape += " (integral glazing, use only as a preassembled windscreen)"
         if n in unmapped():
             shape = " (design only, missing CAD mapping, use flagMount)"
             colors = sorted(unmapped()[n][1])

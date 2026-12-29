@@ -9,6 +9,8 @@ import numpy as np
 from . import backfill, ldraw, parts
 from .paths import DATA
 
+LOOSE = frozenset({"display_seat", "tabletop", "tab_seat"})
+
 
 @cache
 def registry():
@@ -61,6 +63,11 @@ def connections(model, moving, ids, issue):
         p = model[i]
         entry = registry()[p.part]
         frame = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
+        if entry["kind"] in LOOSE and not np.allclose(
+            frame @ entry["pull"], [0, -1, 0], atol=1e-7, rtol=0
+        ):
+            issue("tilted_display_seat", i)
+            continue
         origin = p.xyz - frame @ entry["offset"]
         candidates = ids.get((entry["host"], tuple(np.rint(origin).astype(int))), ())
         matches = [

@@ -51,13 +51,13 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 13547,"Slope, Curved 4 x 1 Inverted",49,17,In palette,Core profile,,Production LDraw,,Core profile
 13548,Wedge 2 x 2 (Slope 45 Corner),51,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 13564,"Cattle Horn, Long",46,14,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-13756,Glass for Windscreen 2 x 6 x 2 Train,2,17,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+13756,Glass for Windscreen 2 x 6 x 2 Train,2,17,In palette,Integral assembly,13760,Production LDraw,integral_glazing,Mount needs verification
 13760,Windscreen 2 x 6 x 2 Train,7,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 13786,"Cat, Standing",11,16,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 13808,"Figure, Utensil Musical Instrument, Saxophone",3,13,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
 13965,Arch 1 x 3 x 3,44,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 13971,Wheel 18mm D. x 8mm with Fake Bolts and Deep Spokes with Inner Ring,30,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
-14045,"Figure, Ear Protectors / Headphones / Headset - Thick Arms",11,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+14045,"Figure, Ear Protectors / Headphones / Headset - Thick Arms",11,12,In palette,Mechanical fixture,20482,Production LDraw,small_pin,Mount needs verification
 14181,"Wedge, Plate 4 x 9 with Stud Notches",13,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
 14413,"Brick, Modified Facet 4 x 4",28,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 14417,"Plate, Modified 1 x 2 with Tow Ball on Side",51,14,In palette,Core profile,,Production LDraw,,Core profile
@@ -85,8 +85,8 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 15254,Arch 1 x 6 x 2 - Medium Thick Top without Reinforced Underside,43,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 15279,Plant Grass Stem,44,12,In palette,Core profile,,Production LDraw,,Core profile
 15332,Fence 1 x 4 x 2 Spindled with 4 Studs,28,14,In palette,Core profile,,Production LDraw,,Core profile
-15362,"Hero Factory Weapon, Claw Wide Curved",23,17,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
-15392,"Projectile Launcher Part, Trigger for Gun, Mini Blaster / Shooter",8,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+15362,"Hero Factory Weapon, Claw Wide Curved",23,17,In palette,Mechanical fixture,26287 > 3705 > 32064a,Production LDraw,axle,Mount needs verification
+15392,"Projectile Launcher Part, Trigger for Gun, Mini Blaster / Shooter",8,13,In palette,Mechanical fixture,15403,Production LDraw,cross_pivot,Mount needs verification
 15395,"Brick, Round 2 x 2 Dome Bottom",55,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 15403,"Projectile Launcher, 1 x 2 Mini Blaster / Shooter",7,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 15406,Figure Backpack with Horizontal Pin Holes and Neck Bracket,3,12,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -141,7 +141,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 18897,"Brick, Round 6 x 6 with 4 Side Pin Holes and Center Hole",24,17,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 18909,Cone Half 6 x 3 x 6 (Elliptic Paraboloid) with 2 x 1 Top,5,14,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 18910,Panel 3 x 4 x 3 Curved with Double Clip Hinge,11,23,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
-18920,"Figure, Utensil Scissors",15,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+18920,"Figure, Utensil Scissors",15,13,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 18938,"Technical Turntable 60 Tooth, Top (Undetermined Type)",6,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 18939,"Technical Turntable 60 Tooth, Base",5,17,In palette,Mechanical fixture,32556 > 6541,Production LDraw,pin_hole,Mechanical fixture
 18944,"Technical, Panel Curved 3 x 13",30,19,In palette,Mechanical fixture,32556 > 6541,Production LDraw,pin_hole,Mechanical fixture
@@ -231,7 +231,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 2412b,"Tile, Modified 1 x 2 Grille with Bottom Groove",60,14,In palette,Core profile,,Production LDraw,,Core profile
 24130,"Container, Faceted, 4 x 4 x 1 2/3, Dragon Egg Bottom",6,15,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 24131,"Figure, Hat with Small Pin, Party Hat",14,12,In palette,Mechanical fixture,20482,Production LDraw,small_pin,Mechanical fixture
-24132,"Container, Faceted, 4 x 4 x 1 2/3, Dragon Egg Top",2,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+24132,"Container, Faceted, 4 x 4 x 1 2/3, Dragon Egg Top",2,14,In palette,Loose display,3031,Production LDraw,display_seat,Mount needs verification
 2415,"Plate, Modified 2 x 2 Thin with Plane Single Wheel Holder",8,16,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 2417,Plant Leaves 6 x 5,35,13,In palette,Core profile,,Production LDraw,,Core profile
 2419,"Wedge, Plate 3 x 6 Cut Corners",39,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -263,7 +263,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 2442,"Technical, Panel Curved 5 x 3 x 2 Corner Quarter Ellipse, Right",7,19,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 24445,"Tile, Modified 1 x 2 with Figure Head Post",11,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 2445,Plate 2 x 12,56,14,In palette,Core profile,,Production LDraw,,Core profile
-2447b,"Figure, Visor Standard",7,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+2447b,"Figure, Visor Standard",7,12,In palette,Mechanical fixture,30124b > 3062b,Production LDraw,visor,Mount needs verification
 24482,"Figure, Weapon Spear Tip with Fins",21,12,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
 2449,"Slope, Inverted 75 2 x 1 x 3",52,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 2450,"Wedge, Plate 3 x 3 Cut Corner",52,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -293,9 +293,9 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 24946,Egg with Small Pin Hole,37,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 24947,"Brick, Round 2 x 2 Dome Bottom with Studs",50,15,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 2496,Wheel Skateboard / Trolley,18,14,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
-2507,Windscreen 10 x 4 x 2 1/3 Canopy,1,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+2507,Windscreen 10 x 4 x 2 1/3 Canopy,1,12,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 2508,"Plate, Modified 1 x 2 with Long Tow Ball",14,16,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
-25111,"Figure, Weapon Sword, Saber / Dao Curved Blade and Hilt with Bar End",4,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+25111,"Figure, Weapon Sword, Saber / Dao Curved Blade and Hilt with Bar End",4,15,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 25214,"Brick, Round Tube 1 x 1 d. 90 degrees Elbow Macaroni - No Stud - Type 2 - Axle Hole",54,15,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 2525,Flag 6 x 5,6,15,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 25269,"Tile, Round 1 x 1 Quarter",62,15,In palette,Core profile,,Production LDraw,,Core profile
@@ -331,7 +331,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 2682a,"Plant Plate, Round 1 x 1 with Curved, Upright Leaf",12,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 2712,"Technical, Plate Rotor 3 Blade with Toothed Ends and 3 Studs (Propeller)",1,16,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 2714b,"Bar 8L with Stop Rings and Pin (Technical, Figure Accessory Ski Pole) - Flat End",17,15,In palette,Mechanical fixture,6541,Production LDraw,pin,Mechanical fixture
-27150,"Figure, Utensil Umbrella Folded",16,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+27150,"Figure, Utensil Umbrella Folded",16,14,In palette,Mechanical fixture,40066,Production LDraw,wrist_pin,Mount needs verification
 27152,Lobster,7,14,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 2719,"Technical, Plate 1 x 10 with Toothed Ends",2,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 2723,"Technical, Disk 3 x 3",34,17,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
@@ -394,7 +394,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3004,Brick 1 x 2,63,13,In palette,Core profile,,Production LDraw,,Core profile
 30043,"Plate, Modified 1 x 4 with Bar Arm Down",14,16,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 30044,Window 1 x 2 x 2 2/3 with Rounded Top,39,15,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
-30046,Pane for Window 1 x 2 x 2 2/3 Lattice Diamond with Rounded Top,36,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+30046,Pane for Window 1 x 2 x 2 2/3 Lattice Diamond with Rounded Top,36,15,In palette,Mechanical fixture,30044 > 3024,Production LDraw,pane,Mount needs verification
 3005,Brick 1 x 1,62,13,In palette,Core profile,,Production LDraw,,Core profile
 30056,Fence 4 x 4 x 2 Quarter Round Spindled with 2 Studs,19,17,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 3006,Brick 2 x 10,43,13,In palette,Core profile,,Production LDraw,,Core profile
@@ -403,7 +403,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3008,Brick 1 x 8,54,13,In palette,Core profile,,Production LDraw,,Core profile
 30089b,"Figure, Utensil Camera Handheld Style with Extended Bar Handle",14,13,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mount needs verification
 3009,Brick 1 x 6,63,13,In palette,Core profile,,Production LDraw,,Core profile
-30090b,"Figure, Visor Scuba Diver Mask",2,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+30090b,"Figure, Visor Scuba Diver Mask",2,12,In palette,Mechanical fixture,30124b > 3062b,Production LDraw,visor,Mount needs verification
 30093,Plant Sea Grass / Seaweed,18,15,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 30094,"Plate, Modified 2 x 2 with Bar Frame Square",8,19,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 30095,Bar 7 x 3 with 4 Clips (Ladder),8,16,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
@@ -411,7 +411,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3010,Brick 1 x 4,59,13,In palette,Core profile,,Production LDraw,,Core profile
 30103,Bat,6,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 30104,Chain 21 Links (16-17L),10,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
-30106,"Figure, Utensil Crystal Ball Globe 2 x 2 x 2",22,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+30106,"Figure, Utensil Crystal Ball Globe 2 x 2 x 2",22,13,In palette,Mechanical fixture,3022,Production LDraw,stud_group,Mount needs verification
 30124b,"Figure, Headgear Helmet Motorcycle (Standard)",23,15,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 30126,"Figure, Plume Feathers with Small Pin",22,13,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 30132,"Figure, Weapon Gun, Pistol Revolver - Large Barrel and Solid Handle",19,12,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
@@ -469,7 +469,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3037,Slope 45 2 x 4,42,15,In palette,Core profile,,Production LDraw,,Core profile
 30374,Bar 4L (Lightsaber Blade / Wand),62,18,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 30375,"Torso Mechanical, Battle Droid",18,17,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-30377,"Arm Mechanical, Battle Droid",38,17,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+30377,"Arm Mechanical, Battle Droid",38,17,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_grip,Mount needs verification
 3038,Slope 45 2 x 3,40,15,In palette,Core profile,,Production LDraw,,Core profile
 30382,Wedge 2 x 16 Triple,4,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
 30383,Hinge Plate 1 x 2 Locking with 1 Finger on Top,41,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -481,7 +481,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 30389b,Hinge Brick 2 x 2 Locking with 1 Finger Vertical and Axle Hole,7,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 3039,Slope 45 2 x 2,59,15,In palette,Core profile,,Production LDraw,,Core profile
 30390,"Slope, Inverted 45 4 x 2 Double with Pins",2,19,In palette,Stud fixture,,Production LDraw,,Stud fixture
-30394,"Vehicle, Digger Bucket 7 Teeth 3 x 6 with Locking 2 Finger Hinge",3,17,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+30394,"Vehicle, Digger Bucket 7 Teeth 3 x 6 with Locking 2 Finger Hinge",3,17,In palette,Mechanical fixture,30364,Production LDraw,ratchet,Mount needs verification
 30395,Hook with Tow Ball,10,15,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 30407,"Hinge Plate 1 x 8 with Angled Side Extensions, Squared Plate Underside",6,16,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 3040b,Slope 45 2 x 1,62,15,In palette,Core profile,,Production LDraw,,Core profile
@@ -536,7 +536,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 32016,"Technical, Axle and Pin Connector Angled #3 - 157.5 degrees",48,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 32017,"Technical, Beam Thin 1 x 5",34,18,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mount needs verification
 32018,"Technical, Brick 1 x 14 with Holes",26,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
-32019,Tire 62.4 x 20 S,1,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+32019,Tire 62.4 x 20 S,1,14,In palette,Mechanical fixture,86652 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 32028,"Plate, Modified 1 x 2 with Door Rail",57,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 32034,"Technical, Axle and Pin Connector Angled #2 - 180 degrees",48,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 32039,"Technical, Axle Connector with Axle Hole",50,15,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
@@ -616,17 +616,17 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3298,Slope 33 3 x 2,47,15,In palette,Core profile,,Production LDraw,,Core profile
 3299,Slope 33 2 x 4 Double,30,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 3300,Slope 33 2 x 2 Double,40,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
-33048,"Turkey Body (No Drumsticks), Type 1",2,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
-33051,Apple,12,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+33048,"Turkey Body (No Drumsticks), Type 1",2,14,In palette,Loose display,2489,Production LDraw,display_seat,Mount needs verification
+33051,Apple,12,14,In palette,Loose display,3022,Production LDraw,display_seat,Mount needs verification
 33057,"Turkey Drumstick, 20mm with Round Opening on Back",9,15,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
-33078,Hot Dog / Sausage,34,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+33078,Hot Dog / Sausage,34,15,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 33085,Banana,28,14,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 33121,Crab,9,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 33122,Starfish / Sea Star,21,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 33125,Croissant with Rounded Ends,20,14,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
-33172,Carrot / Club,17,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+33172,Carrot / Club,17,14,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 33176,"Brick, Round 1 x 1 with Ball (Finial)",33,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
-33183,Plant Stem with Bar (Carrot Top / Twig),36,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+33183,Plant Stem with Bar (Carrot Top / Twig),36,13,In palette,Mechanical fixture,15712,Production LDraw,jaw_grip,Mount needs verification
 33212,Wheel Wagon 56mm,5,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 33243,"Slope, Curved 3 x 1 x 2 with Hollow Stud",41,19,In palette,Stud fixture,,Production LDraw,,Stud fixture
 33291,"Plate, Round 1 x 1 with Flower Edge (4 Knobs / Petals)",59,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -647,7 +647,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3475b,"Engine, Smooth Small, 1 x 2 Side Plate with Axle Holders",6,15,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 34816,"Brick, Modified 1 x 2 with Bar Handle on End - Bar Flush with Edge",6,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 35044,"Plate, Modified 4 x 4 with 3 x 3 Curved Cutout",26,19,In palette,Stud fixture,,Production LDraw,,Stud fixture
-35157,Glass for Train Door with Lip on All Sides,3,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+35157,Glass for Train Door with Lip on All Sides,3,15,In palette,Mechanical fixture,4182,Production LDraw,pane,Mount needs verification
 35185,"Technical, Gear 20 Tooth Double Bevel with Clutch on Both Sides",16,18,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 35186,Technical Driving Ring Extension with 8 Teeth Inside and Outside,19,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 35188,Technical Changeover Rotary Catch,9,16,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
@@ -711,7 +711,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 3708,"Technical, Axle 12L",24,16,In palette,Mechanical fixture,32064a,Production LDraw,axle,Mechanical fixture
 3709b,"Technical, Plate 2 x 4 with 3 Holes",51,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 3710,Plate 1 x 4,62,14,In palette,Core profile,,Production LDraw,,Core profile
-3711,"Technical, Link Chain",6,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+3711,"Technical, Link Chain",6,14,In palette,Loose display,3022,Production LDraw,display_seat,Mount needs verification
 3713,Technical Bush,53,16,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 3730,"Plate, Modified 2 x 2 with Tow Ball Socket, Short, 4 Slots",3,16,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 37352,"Slope, Curved 1 x 2 with Bottom Stud Holder",59,17,In palette,Core profile,,Production LDraw,,Core profile
@@ -789,7 +789,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 40066,"Door, Frame 1 x 6 x 7 Arched with Notches and Rounded Pillars",6,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 4019,"Technical, Gear 16 Tooth - Axle Hole with Open Sides",20,16,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mount needs verification
 40234,Rat / Mouse,7,15,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
-40243,Stairs Spiral Step,2,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+40243,Stairs Spiral Step,2,15,In palette,Mechanical fixture,40244 > 3673 > 6541,Production LDraw,sleeve,Mount needs verification
 40244,Support 1 x 1 x 5 1/3 Spiral Staircase Axle,13,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 4032a,"Plate, Round 2 x 2 with Axle Hole",62,15,In palette,Core profile,,Production LDraw,,Core profile
 4034,Glass for Train Window 1 x 4 x 3,4,14,In palette,Mechanical fixture,6556,Production LDraw,pane,Mount needs verification
@@ -807,7 +807,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 4095,Bar 6.6L with Stop Ring (Patio Umbrella Stand),43,16,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 41239,"Technical, Beam Thick 1 x 13",41,18,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 4132,Window 2 x 4 x 3 - Solid Studs,2,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
-4133,Pane for Window 2 x 4 x 3,2,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4133,Pane for Window 2 x 4 x 3,2,15,In palette,Mechanical fixture,4132,Production LDraw,pane,Mount needs verification
 41334,"Figure, Headgear Cap, Knit",19,15,In palette,Mechanical fixture,3626b,Production LDraw,stud_socket,Mechanical fixture
 41475-f1,"Technical, Shock Absorber 9.5L (Hard Spring)",2,17,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 4151b,"Plate, Modified 8 x 8 with Grille and Hole in Center",20,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -857,7 +857,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 42409,"Rock 4 x 4 Crystal, Ice Snowflake",19,15,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 42446,Figure Neck Bracket with Back Stud - Thin Back Wall,39,13,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 42448,Door 1 x 4 x 9 Arched Gate with Bars and Three Studs,6,15,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-42509,Glass for Window 1 x 6 x 6 Flat Front,6,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+42509,Glass for Window 1 x 6 x 6 Flat Front,6,13,In palette,Mechanical fixture,42205,Production LDraw,pane,Mount needs verification
 42511,"Figure, Utensil Skateboard Deck",12,14,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 42529,Technical Tread Sprocket Wheel Extra Large,11,18,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 42531,"Technical, Panel Car Mudguard Arched #30 9 x 2 x 3 Straight Top",28,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
@@ -877,9 +877,9 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 43093,"Technical, Axle 1L with Pin with Friction Ridges",49,15,In palette,Mechanical fixture,32064a,Production LDraw,axle,Mechanical fixture
 4315,Hinge Plate 1 x 4,29,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 4332,"Figure, Utensil Broom",11,14,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
-4342,Bread / Baguette,11,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4342,Bread / Baguette,11,15,In palette,Loose display,61780,Production LDraw,display_seat,Mount needs verification
 4345b,"Container, Box 2 x 2 x 2",38,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
-4346,"Container, Box 2 x 2 x 2 Door with Slot",35,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4346,"Container, Box 2 x 2 x 2 Door with Slot",35,13,In palette,Mechanical fixture,4345b,Production LDraw,door_pivot,Mount needs verification
 4349,"Figure, Utensil Loudhailer / Megaphone / SW Blaster",13,14,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 43708,Wedge 4 x 4 (Slope 18 Corner),15,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 43710,Wedge 4 x 2 Triple Left,42,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -902,7 +902,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 44300,Hinge Tile 1 x 3 Locking with 1 Finger on Top,14,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 44301b,Hinge Plate 1 x 2 Locking with 1 Finger on End without Bottom Groove,35,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 44302a,Hinge Plate 1 x 2 Locking with 2 Fingers on End,38,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
-44309,Tire 43.2 x 22 ZR,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+44309,Tire 43.2 x 22 ZR,1,13,In palette,Mechanical fixture,56145 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 44352,"Technical, Panel Fairing #22 Large Short, Small Hole, Side A",8,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 44353,"Technical, Panel Fairing #23 Large Short, Small Hole, Side B",8,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 44358,Cylinder Hemisphere 3 x 3 Ball Turret Socket with 2 x 2 Base,4,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -911,7 +911,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 44375b,Dish 6 x 6 Inverted (Radar) - Solid Studs,39,15,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 4445,Slope 45 2 x 8,25,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
 4447,Window 4 x 4 x 3 Roof,4,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
-4448,Glass for Window 4 x 4 x 3 Roof,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4448,Glass for Window 4 x 4 x 3 Roof,1,13,In palette,Mechanical fixture,4447,Production LDraw,pane,Mount needs verification
 44567b,Hinge Plate 1 x 2 Locking with 1 Finger on Side without Bottom Groove,45,13,In palette,Core profile,,Production LDraw,,Core profile
 44568,Hinge Plate 1 x 4 Locking Dual 1 Finger on Side,14,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 44570,Hinge Plate 3 x 4 Locking Dual 2 Fingers,11,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -936,7 +936,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 4529,"Figure, Utensil Saucepan",15,13,In palette,Stud fixture,,Production LDraw,,Stud fixture
 45301,Wedge 16 x 4 Triple Curved with Reinforcements,15,20,In palette,Stud fixture,,Production LDraw,,Stud fixture
 4531,Hinge Tile 1 x 2 1/2 with 2 Fingers on Top,2,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
-4533,"Container, Cupboard 2 x 3 x 2 Door",31,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4533,"Container, Cupboard 2 x 3 x 2 Door",31,15,In palette,Mechanical fixture,92410,Production LDraw,pane,Mount needs verification
 4536,"Container, Cupboard 2 x 3 Drawer",41,14,In palette,Mechanical fixture,92410,Production LDraw,slide,Mount needs verification
 45590,"Technical, Axle Connector Double - Flexible Rubber",5,16,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 45677,Wedge 4 x 4 x 2/3 Triple Curved,31,20,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -969,7 +969,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 47398,"Wedge, Plate 12 x 3 Right",26,15,In palette,Core profile,,Production LDraw,,Core profile
 4740,Dish 2 x 2 Inverted (Radar),61,12,In palette,Core profile,,Production LDraw,,Core profile
 47407,"Wedge, Plate 4 x 6",11,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
-4742,Cone 4 x 4 x 2 Hollow No Studs,17,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+4742,Cone 4 x 4 x 2 Hollow No Studs,17,14,In palette,Mechanical fixture,4032a,Production LDraw,stud_group,Mount needs verification
 47455,Technical Rotation Joint Ball Loop with 2 Perpendicular Pins with Friction,25,14,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 47456,"Slope, Curved 3 x 2 x 2/3 with 2 Studs, Wing End",28,19,In palette,Stud fixture,,Production LDraw,,Stud fixture
 47457,"Slope, Curved 2 x 2 x 2/3 with 2 Studs and Curved Sides",42,19,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1025,7 +1025,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 50451,"Technical, Axle 16L",25,16,In palette,Mechanical fixture,32064a,Production LDraw,axle,Mechanical fixture
 5058,"Plant Plate, Round 1 x 2 with Layered Leaves",2,16,In palette,Mechanical fixture,3024,Supplemental LDraw,stud_socket,Mechanical fixture
 50745,"Vehicle, Mudguard 4 x 2 1/2 x 1 2/3 with Arch Round",27,18,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
-50747,Windscreen 6 x 6 x 3 Canopy Half Sphere with Dual 2 Fingers,8,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+50747,Windscreen 6 x 6 x 3 Canopy Half Sphere with Dual 2 Fingers,8,12,In palette,Mechanical fixture,30364,Production LDraw,ratchet,Mount needs verification
 50861,Tire 21mm D. x 6mm Motorcycle,1,14,In palette,Mechanical fixture,50862 > 20482,Production LDraw,tire,Mount needs verification
 50862,Wheel 15mm D. x 6mm Motorcycle,5,14,In palette,Mechanical fixture,20482,Production LDraw,small_pin,Mount needs verification
 5091,"Tile, Modified 1 x 2 Wedge Left",34,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1077,8 +1077,8 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 55236,Plant Vine Seaweed / Appendage Spiked / Spine,31,15,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 55615,"Technical, Pin Connector Perpendicular 3 x 3 Bent with 4 Pins",20,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 55706,Dragon Wing 8 x 10,4,18,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
-55976,Tire 56 x 26 Balloon,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
-55978,Tire 37 x 22 ZR,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+55976,Tire 56 x 26 Balloon,1,13,In palette,Mechanical fixture,56145 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
+55978,Tire 37 x 22 ZR,1,13,In palette,Mechanical fixture,56145 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 55981,"Wheel 18mm D. x 14mm with Pin Hole, Fake Bolts and Shallow Spokes",21,14,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mount needs verification
 55982,"Wheel 18mm D. x 14mm with Axle Hole, Fake Bolts and Shallow Spokes",25,13,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 56145,Wheel 30.4mm D. x 20mm with No Pin Holes and Reinforced Rim,28,12,In palette,Core profile,,Production LDraw,,Core profile
@@ -1153,11 +1153,11 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 60599,"Door, Frame 2 x 4 x 6",6,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6060,Arch 1 x 6 x 3 1/3 Curved Top,50,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 60601,Glass for Window 1 x 2 x 2 Flat Front,44,13,In palette,Mechanical fixture,60592,Production LDraw,pane,Mount needs verification
-60602,Glass for Window 1 x 2 x 3 Flat Front,29,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+60602,Glass for Window 1 x 2 x 3 Flat Front,29,13,In palette,Loose display,92290 > 15712,Production LDraw,tab_seat,Mount needs verification
 60603,Glass for Window 1 x 4 x 3 - Opening,18,13,In palette,Mechanical fixture,60598,Production LDraw,pane,Mount needs verification
 60607,Pane for Window 1 x 2 x 3 Lattice with Thick Corner Tabs,32,13,In palette,Core profile,,Production LDraw,,Core profile
-60608,Pane for Window 1 x 2 x 3 with Thick Corner Tabs,25,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
-60614,"Door 1 x 2 x 3 with Vertical Handle, Mold for Tabless Frames",21,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+60608,Pane for Window 1 x 2 x 3 with Thick Corner Tabs,25,15,In palette,Mechanical fixture,60598,Production LDraw,pane,Mount needs verification
+60614,"Door 1 x 2 x 3 with Vertical Handle, Mold for Tabless Frames",21,15,In palette,Mechanical fixture,60598,Production LDraw,pane,Mount needs verification
 60616a,Door 1 x 4 x 6 with Stud Handle,40,16,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 60621,Door 1 x 4 x 6 Barred with Stud Handle,4,16,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 60623,Door 1 x 4 x 6 with 4 Panes and Stud Handle,34,16,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
@@ -1197,15 +1197,15 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 61252,"Plate, Modified 1 x 1 with Open O Clip (Horizontal Grip)",62,18,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 61254,Tire 24mm D. x 7mm Offset Tread - Band Around Center of Tread,3,13,In palette,Mechanical fixture,66727 > 3673 > 6541,Production LDraw,tire,Mount needs verification
 6126b,Wave Rounded Straight with Bar End (Castle Dragon Flame / Seaweed / Water),12,14,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
-61287,Cylinder Hemisphere 2 x 2 with Cutout,23,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+61287,Cylinder Hemisphere 2 x 2 with Cutout,23,14,In palette,Loose display,4742 > 4032a,Production LDraw,display_seat,Mount needs verification
 61332,"Technical, Pin with Short Friction Ridges",42,15,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 61345,"Window 1 x 4 x 2 Plane, Single Top Hole and Single Bottom Hole for Glass",9,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6135b,"Plant, Tree Palm Trunk - Short Connector, Axle Hole with 2 Inside Prongs",27,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6140,Bar 1 x 6 with Hollow Studs,18,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 61409b,Slope 18 2 x 1 x 2/3 with Grille,56,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6148,"Plant, Tree Palm Leaf Small 8 x 3",15,11,In palette,Core profile,,Production LDraw,,Core profile
-61480,Tire 68.7 x 34 R,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
-61481,Tire 43.2mm D. x 26mm Balloon Small,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+61480,Tire 68.7 x 34 R,1,13,In palette,Mechanical fixture,56908 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
+61481,Tire 43.2mm D. x 26mm Balloon Small,1,13,In palette,Mechanical fixture,56145 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 61482,"Figure, Utensil Handcuffs",12,14,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 61485,"Turntable 4 x 4 Square Base, Locking",35,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 61487,"Slope, Curved 4 x 4 x 2 with 4 Studs and Pin Holes",20,19,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
@@ -1213,7 +1213,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 6152b,Windscreen 6 x 4 x 1 1/3 without Bottom Tabs and with Solid Studs,2,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6153b,Wedge 6 x 4 Cutout with Stud Notches,7,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 6154,"Door, Frame 1 x 4 x 4 Lift",25,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
-6155,Door 1 x 4 x 4 Lift,13,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+6155,Door 1 x 4 x 4 Lift,13,15,In palette,Mechanical fixture,6154,Production LDraw,lift_door,Mount needs verification
 6157,"Plate, Modified 2 x 2 with Wheels Holder Wide and Hole",10,17,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 61678,"Slope, Curved 4 x 1",57,17,In palette,Core profile,,Production LDraw,,Core profile
 6177,"Tile, Round 8 x 8 with 4 Studs in Center",17,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1276,7 +1276,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 64727,"Figure, Weapon Sword, Spike Flexible 3.5L with Bar End",27,13,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 64781,"Technical, Gear Rack 1 x 13 with Axle and Pin Holes",7,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 64847,"Cattle Horn, Short",34,14,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-65066,Glass for Door Frame 1 x 6 x 7 Arched with Notches and Rounded Pillars,7,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+65066,Glass for Door Frame 1 x 6 x 7 Arched with Notches and Rounded Pillars,7,14,In palette,Mechanical fixture,40066,Production LDraw,pane,Mount needs verification
 65138,"Brick, Round 4 x 4 x 2/3 Dome Top with Hole",28,17,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 65140,"Plate, Round 8 x 8 with Rounded Corners",6,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
 65249,"Technical, Axle 2L with Pin without Friction Ridges",15,16,In palette,Mechanical fixture,32064a,Production LDraw,axle,Mechanical fixture
@@ -1349,7 +1349,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 69911,"Technical, Panel Car Mudguard Arched #41 13 x 2 x 5 Rounded Top",15,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 70490,Tire 49.5 x 14,1,14,In palette,Mechanical fixture,56904 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 70681,Arch 1 x 3 Inverted,50,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
-70695,Tire 56 x 26 Tractor,1,13,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+70695,Tire 56 x 26 Tractor,1,13,In palette,Mechanical fixture,56145 > 3705 > 32064a,Production LDraw,tire,Mount needs verification
 71075a,"Brick, Round 1 x 1 x 1 2/3",57,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 7126,"Slope, Curved 1 x 1",49,17,In palette,Core profile,,Production LDraw,,Core profile
 71682,"Technical, Panel Curved 2 x 3 x 1",25,18,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
@@ -1358,7 +1358,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 71710,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 15",23,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
 71752,"Brick, Modified 2 x 2 x 2/3 Ribbed with Axle Hole",1,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 72454,"Slope, Inverted 45 4 x 4 Double with 2 Holes",15,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
-72824,"Ball, Sports Soccer Plain",6,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+72824,"Ball, Sports Soccer Plain",6,14,In palette,Loose display,3022,Production LDraw,display_seat,Mount needs verification
 73111,"Brick, Round 3 x 3 x 2 with Recessed Center and Axle Hole",33,16,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 73117,"Figure, Utensil Candlestick / Candelabra",9,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
 73507,"Technical, Beam, Modified Perpendicular Holes Thick 1 x 11",28,17,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
@@ -1428,7 +1428,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 85984,Slope 30 1 x 2 x 2/3,60,15,In palette,Core profile,,Production LDraw,,Core profile
 86035,"Figure, Headgear Cap - Short Curved Bill",11,17,In palette,Mechanical fixture,3626b,Production LDraw,stud_socket,Mechanical fixture
 86208,"Figure, Utensil Space Gun / Torch without Grooves",16,13,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-86500,Cylinder Hemisphere 4 x 4,20,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+86500,Cylinder Hemisphere 4 x 4,20,14,In palette,Mechanical fixture,3031,Production LDraw,stud_group,Mount needs verification
 86652,Wheel 43.2mm D. x 18mm - Flush Axle Stem,5,15,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mechanical fixture
 86996,"Brick, Modified 1 x 1 x 2/3 with Open Stud",17,15,In palette,Stud fixture,,Production LDraw,,Stud fixture
 87079,Tile 2 x 4,63,14,In palette,Core profile,,Production LDraw,,Core profile
@@ -1446,7 +1446,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 87585,"Figure, Utensil Oar / Paddle Reinforced",9,14,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 87609,"Plate, Modified 2 x 6 x 2/3 with 4 Studs on Side",28,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 87611,Aircraft Fuselage Forward Bottom Curved 6 x 10 with 3 Holes,4,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
-87612,Glass for Aircraft Fuselage Curved Forward 6 x 10 Top with 3 Window Panes,2,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+87612,Glass for Aircraft Fuselage Curved Forward 6 x 10 Top with 3 Window Panes,2,15,In palette,Mechanical fixture,87613,Production LDraw,cockpit,Mount needs verification
 87613,Aircraft Fuselage Forward Top Curved 6 x 10 x 4 with 3 Window Panes,2,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 87615,Aircraft Fuselage Aft Section Curved Top 6 x 10,3,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 87617,Cylinder 1 x 5 1/2 with Bar Handle (Friction Cylinder),10,14,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1490,7 +1490,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 91884,"Figure, Shield Circular / Round Rimmed Face with Stud",12,13,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
 91988,Plate 2 x 14,51,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 92084,"Owl, Angular Features",8,14,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
-92092,Hinge Train Gate 2 x 4 Locking Dual 2 Fingers without Rear Reinforcements,9,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+92092,Hinge Train Gate 2 x 4 Locking Dual 2 Fingers without Rear Reinforcements,9,15,In palette,Mechanical fixture,30364,Production LDraw,ratchet,Mount needs verification
 92099,"Plate, Modified 4 x 6 with Trap Door Hinge (Long Pins)",15,20,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 92107,"Plate, Modified 6 x 8 Trap Door Frame Horizontal (Long Pin Holders)",14,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 92262,Door 1 x 3 x 2 Left - Open Between Top and Bottom Hinge,28,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1528,7 +1528,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 92946,Slope 45 2 x 1 with 2/3 Cutout,57,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 92950,Arch 1 x 6 Raised Arch,44,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
 93061,"Arm Skeleton, Bent with Clips at 90 degrees (Vertical Grip)",34,15,In palette,Mechanical fixture,30374 > 15712,Production LDraw,bar_socket,Mechanical fixture
-93069,"Figure Beard, Fancy",3,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+93069,"Figure Beard, Fancy",3,12,In palette,Mechanical fixture,13459,Production LDraw,collar,Mount needs verification
 93080c,Accessories Hair Dryer,4,14,In palette,Mechanical fixture,15712,Supplemental LDraw,clip,Mechanical fixture
 93081a,Accessories Butterfly with Stud Holder,33,14,In palette,Mechanical fixture,3024,Supplemental LDraw,stud_socket,Mechanical fixture
 93081c,Accessories Flower Rose with Pin,36,14,In palette,Mechanical fixture,3062b,Supplemental LDraw,bar_stem,Mount needs verification
@@ -1545,7 +1545,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 93160,"Bone, Short",6,14,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
 93217,"Figure, Hair Top Knot Bun",3,16,In palette,Mechanical fixture,3062b,Supplemental LDraw,stud_socket,Mechanical fixture
 93222,"Figure, Utensil Fishing Rod / Pole, 8L",8,18,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
-93223,"Figure Beard, Medium Short",10,12,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+93223,"Figure Beard, Medium Short",10,12,In palette,Mechanical fixture,13459,Production LDraw,collar,Mount needs verification
 93273,"Slope, Curved 4 x 1 x 2/3 Double",59,17,In palette,Core profile,,Production LDraw,,Core profile
 93348,Wedge 4 x 4 Taper with Stud Notches,2,16,In palette,Stud fixture,,Production LDraw,,Stud fixture
 93551,"Figure, Utensil Paint Palette",23,13,In palette,Mechanical fixture,3062b,Production LDraw,bar_stem,Mechanical fixture
@@ -1577,7 +1577,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 96491,"Accessories Hair Decoration, Tiara with 5 Points and Small Pin",12,14,In palette,Mechanical fixture,20482,Production LDraw,small_pin,Mount needs verification
 97790,Accessories Frying Pan,2,14,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 98100,Cone 2 x 2 Truncated,57,13,In palette,Core profile,,Production LDraw,,Core profile
-98134,"Figure, Utensil Snake / Serpent Staff",1,14,In palette,Mount needs verification,,LDD conversion (CC BY 2.0),,Missing production mesh
+98134,"Figure, Utensil Snake / Serpent Staff",1,14,In palette,Mechanical fixture,15712,LDD conversion (CC BY 2.0),jaw_grip,Missing production mesh
 98137,Propeller 1 Blade 10L with Bar (Sword Blade),4,15,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 98138,"Tile, Round 1 x 1",62,21,In palette,Core profile,,Production LDraw,,Core profile
 98138p07,"Tile, Round 1 x 1 with Black Eye with Pupil Pattern",1,25,In palette,Core profile,,Production LDraw,,Core profile
@@ -1589,7 +1589,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 98282,"Vehicle, Mudguard 4 x 2 1/2 x 1 with Arch Round",32,18,In palette,Stud fixture,,Production LDraw,,Stud fixture
 98283,"Brick, Modified 1 x 2 with Masonry Profile",49,12,In palette,Core profile,,Production LDraw,,Core profile
 98284,"Plate, Round 2 x 2 with Pin Hole and 4 Bar Arms Up",20,17,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
-983,Hand,26,14,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+983,Hand,26,14,In palette,Mechanical fixture,40066,Production LDraw,wrist_pin,Mount needs verification
 98368,"Figure, Utensil Toolbox",25,13,In palette,Stud fixture,,Production LDraw,,Stud fixture
 98369,"Figure, Utensil Cleaver",4,13,In palette,Mechanical fixture,15712,Production LDraw,clip,Mechanical fixture
 98374,"Figure, Utensil Pot Small with Handle Holders",14,13,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
@@ -1600,7 +1600,7 @@ Design ID,Name,Finishes,Extra search terms,Standard,Premium,Required adapters,Ge
 98397,"Figure, Utensil Handlebars with Angular Handles",18,13,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
 98549,Support 2 x 2 x 5 Bar on Tile Base with Hollow Stud and Stop Ring,2,16,In palette,Mechanical fixture,3024,Production LDraw,stud_socket,Mechanical fixture
 98585,"Technical, Axle Connector Block Round with 2 Pin Holes and 3 Axle Holes (Hero Factory Weapon Barrel)",28,16,In palette,Mechanical fixture,3673 > 6541,Production LDraw,pin_hole,Mechanical fixture
-98587,"Hero Factory Mask, One Eye Opening (XT4)",1,13,In palette,Mount needs verification,,LDD conversion (CC BY 2.0),,Missing production mesh
+98587,"Hero Factory Mask, One Eye Opening (XT4)",1,13,In palette,Mechanical fixture,30374 > 15712,LDD conversion (CC BY 2.0),bar_grip,Missing production mesh
 98726,"Figure, Hair Swept Right with Front Curl",3,16,In palette,Mechanical fixture,3062b,Production LDraw,stud_socket,Mechanical fixture
 98834,"Vehicle, Spoiler with Bar Handle",15,14,In palette,Mechanical fixture,15712,Production LDraw,snap_clip,Mount needs verification
 98835,"Vehicle, Mudguard 3 x 4 x 1 2/3 Curved Front",16,17,In palette,Stud fixture,,Production LDraw,,Stud fixture
@@ -1648,7 +1648,7 @@ gds-1589,Technical Beam Modified Perpendicular Holes Thick 1 x 3,21,16,In palett
 gds-1591,Technical Beam Modified Perpendicular Holes Thick 1 x 5,25,17,In palette,Mechanical fixture,3673 > 6541,Local modeled geometry,pin_hole,Missing CAD mapping
 gds-2057,"Figure, Utensil Bottle, Erlenmeyer Flask Single Color",13,14,In palette,Stud fixture,,Local reference to u9180.dat,,Missing CAD mapping
 gds-2079,"Figure, Utensil Magnifying Glass Thin Frame and Hollow Handle",14,13,In palette,Mechanical fixture,3062b,Local reference to u9382.dat,bar_stem,Missing CAD mapping
-gds-2080,"Figure, Utensil Magnifying Glass Trans-Clear Lens",5,14,In palette,Mount needs verification,,Local reference to u9381.dat,,Missing CAD mapping
+gds-2080,"Figure, Utensil Magnifying Glass Trans-Clear Lens",5,14,In palette,Mechanical fixture,gds-2079 > 3062b,Local reference to u9381.dat,lens,Missing CAD mapping
 gds-2082,Technical Beam Modified Perpendicular Holes Thick 1 x 13,12,17,In palette,Mechanical fixture,3673 > 6541,Local modeled geometry,pin_hole,Missing CAD mapping
 gds-2095,"Tail, Mermaid",1,14,In palette,Stud fixture,,Local reference to 16529.dat,,Missing CAD mapping
 gds-2098,"Dog, Puppy",8,14,In palette,Mechanical fixture,3024,Local reference to 93088.dat,stud_socket,Missing CAD mapping
@@ -1666,7 +1666,7 @@ gds-2121,Teddy Bear,23,14,In palette,Mechanical fixture,3024,Local reference to 
 gds-2132,"Tile, Round 2 x 3 Oval",24,17,In palette,Mechanical fixture,3024,Local modeled geometry,stud_socket,Missing CAD mapping
 gds-2145,Technical Pin 3L with Friction Ridges,4,16,In palette,Mechanical fixture,30374 > 15712,Local reference to 6558.dat,bar_socket,Missing CAD mapping
 gds-2159,"Figure, Utensil Radio Boom Box with Bar Handle",18,14,In palette,Stud fixture,,Local reference to 93221.dat,,Missing CAD mapping
-gds-2177,Utensil Computer Laptop,4,13,In palette,Mount needs verification,,Local reference to 62698-f2.dat,,Missing CAD mapping
+gds-2177,Utensil Computer Laptop,4,13,In palette,Loose display,1751,Local reference to 62698-f2.dat,tabletop,Missing CAD mapping
 gds-2201,"Plate, Modified 1 x 1 Open Stud with 1 Stud on Side Inverted",59,16,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-2231,"Wedge, Tile 2 x 2 Left",46,17,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-2232,"Wedge, Tile 2 x 2 Right",48,17,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
@@ -1678,7 +1678,7 @@ gds-90029,"Wedge, Tile 4 x 2 Left",43,17,In palette,Stud fixture,,Local modeled 
 gds-90030,"Wedge, Tile 4 x 2 Right",42,17,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-90073,Bunny / Rabbit,8,14,In palette,Mechanical fixture,3062b,Local reference to 98387.dat,stud_socket,Missing CAD mapping
 gds-90100,"Squirrel, Friends Style",7,14,In palette,Mechanical fixture,3024,Local reference to 11568.dat,stud_socket,Missing CAD mapping
-gds-90136,Cat,6,16,In palette,Mount needs verification,,Local reference to 93089.dat,,Missing CAD mapping
+gds-90136,Cat,6,16,In palette,Mechanical fixture,3024,Local reference to 93089.dat,paw,Missing CAD mapping
 gds-90140,"Brick, Modified 1 x 1 x 2 with Studs on 2 Sides, Adjacent",43,15,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-90145,"Figure, Hair Combo, Ponytail with Hat Single Color",2,16,In palette,Mechanical fixture,3626b,Local reference to 35660.dat,stud_socket,Missing CAD mapping
 gds-90190,"Plate, Modified 1 x 1 Open Stud with 1 Stud on Side",55,16,In palette,Mechanical fixture,30374 > 15712,Local modeled geometry,bar_socket,Missing CAD mapping
@@ -1687,7 +1687,7 @@ gds-90193,"Plate, Modified 1 x 2 Open Stud with 2 Studs on Side Inverted",58,16,
 gds-90194,"Plate, Modified 1 x 1 Open Stud with Tow Ball on End",23,16,In palette,Mechanical fixture,30374 > 15712,Local modeled geometry,bar_socket,Missing CAD mapping
 gds-90196,Plate 3 x 4,49,17,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-90198,Tile 3 x 4,52,16,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
-gds-90245,Bicycle Wheel Single Color,1,15,In palette,Mount needs verification,,Local reference to 4720.dat,,Missing CAD mapping
+gds-90245,Bicycle Wheel Single Color,1,15,In palette,Mechanical fixture,20482,Local reference to 4720.dat,small_pin,Missing CAD mapping
 gds-90248,"Plate, Modified 2 x 2 with 4 Studs on Bottom",46,16,In palette,Mechanical fixture,30374 > 15712,Local modeled geometry,bar_socket,Missing CAD mapping
 gds-90254,Slope 30 1 x 1 x 2/3 with 1 Stud on Inclined Plane,60,17,In palette,Mechanical fixture,3024,Local modeled geometry,stud_socket,Missing CAD mapping
 gds-90264,Slope 26 1 x 2 x 1 with 2 Studs on Inclined Plane,44,17,In palette,Mechanical fixture,3024,Local modeled geometry,stud_socket,Missing CAD mapping
@@ -1711,4 +1711,4 @@ gds-m235,"Container, 5 x 5 x 2 Barrel Half Large with Axle Hole",20,15,In palett
 gds-m356,Hinge Train Gate 3 x 4,3,15,In palette,Mechanical fixture,15712,Local modeled geometry,snap_clip,Missing CAD mapping
 gds-m540,"Tile, Modified 2 x 3 (Left)",47,16,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
 gds-m541,"Tile, Modified 2 x 3 (Right)",49,16,In palette,Stud fixture,,Local modeled geometry,,Missing CAD mapping
-u9241,"Train Wheel RC, Spoked with Technical Axle Hole and Rubber Friction Band",12,15,In palette,Mount needs verification,,Production LDraw,,Mount needs verification
+u9241,"Train Wheel RC, Spoked with Technical Axle Hole and Rubber Friction Band",12,15,In palette,Mechanical fixture,3705 > 32064a,Production LDraw,axle_hole,Mount needs verification

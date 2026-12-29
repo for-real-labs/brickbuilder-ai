@@ -100,11 +100,15 @@ def test_changed_mount_cannot_use_saved_fixture(monkeypatch):
         backfill.supported("6179")
 
 
-def test_mechanical_catalog_is_disjoint_and_all_roots_have_a_supported_mount():
+def test_mechanical_catalog_and_all_roots_have_a_supported_mount():
     entries = mechanical.registry()
-    assert not entries.keys() & (backfill.tested().keys() | parts.APPROVED)
+    assert not entries.keys() & backfill.tested().keys()
+    assert entries.keys() & parts.APPROVED == {"56145", "56908"}
     for number, entry in entries.items():
-        assert backfill.measurements()[number]["source"] == "ldraw"
+        if number in parts.ROAD_RIMS:
+            assert entry["host"] == "3705" and entry["kind"] == "axle_hole"
+        else:
+            assert backfill.measurements()[number]["source"] == "ldraw"
         expected = {k: v for k, v in entry.items() if k != "signature"}
         assert expected in fits.candidates(number), number
         seen = {number}
@@ -430,3 +434,66 @@ def test_friction_pin_checks_are_bound_to_the_actual_bores(number):
         host, fairing, *_ = fits.fixture(number)
         assert not contact(host, fairing)
         assert host.part == "3701" and fairing.part == number
+
+
+# Last 58 geometry-backed designs in the December 28 snapshot.
+NEW_PLACEMENTS = (
+    "13756 14045 15362 15392 18920 24132 2447b 2507 25111 27150 "
+    "30046 30090b 30106 30377 30394 32019 33048 33051 33078 33172 "
+    "33183 35157 3711 40243 4133 42509 4342 4346 44309 4448 "
+    "4533 4742 50747 55976 55978 60602 60608 60614 61287 61480 "
+    "61481 6155 65066 70695 72824 86500 87612 92092 93069 93223 "
+    "98134 983 98587 gds-2080 gds-2177 gds-90136 gds-90245 u9241 "
+).split()
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", NEW_PLACEMENTS)
+def test_remaining_stock_places_and_replays_in_all_four_directions(number):
+    from pip_premium_chatgpt.engine import stock_choices
+
+    template = fits.fixture(number)
+    path = stock_choices.chain(number)
+    seat = template[0].xyz + parts.profile(path[-1]).sockets[0]
+    for facing in "FBLR":
+        rot = parts.rotation(facing)
+        model = stock_choices.mount(number, rot @ seat, min(parts.colors(number)), facing, "test")
+        assert [p.part for p in model] == path[::-1]
+        model.extend(
+            replace(p, xyz=rot @ p.xyz, matrix=rot @ p.matrix)
+            for p in template[len(path):]
+        )
+        report, _, order, _ = physical.analyze(model)
+        assert report["exportable"], report["errors"]
+        saved = remap(order.operations, {old: new for new, old in enumerate(order)})
+        replay = physical.analyze([model[i] for i in order], replay=saved)[0]
+        assert replay["exportable"] and replay["assembly"]["replay_verified"]
+        if number == "13756":
+            assert any(set(op["ids"]) == {0, 1} for op in order.operations)
+        if mechanical.registry()[number]["kind"] in mechanical.LOOSE:
+            assert report["loose_display_parts"] == [len(path) - 1]
+
+
+@LIBRARY
+@pytest.mark.parametrize("number", ["87612", "30394", "gds-2177", "72824", "60602", "56145"])
+def test_new_mount_cannot_float_or_use_the_wrong_frame(number):
+    model = fits.fixture(number)
+    i = next(k for k, p in enumerate(model) if p.part == number)
+    model[i] = replace(model[i], xyz=model[i].xyz + [0, 2, 0])
+    assert not physical.analyze(model)[0]["exportable"]
+
+
+@LIBRARY
+def test_display_support_is_upright_and_has_no_clutch():
+    from pip_premium_chatgpt.engine import stock_choices
+
+    model = fits.fixture("72824")
+    report = physical.analyze(model)[0]
+    assert report["clutch_points"] == physical.analyze([model[0], *model[2:]])[0]["clutch_points"]
+    assert "loose display" in stock_choices.guidance("72824", [])
+    assert "preassembled" in stock_choices.guidance("13756", [])
+    flipped = np.diag([1, -1, -1])
+    moved = [replace(p, xyz=flipped @ p.xyz, matrix=flipped @ p.matrix) for p in model]
+    issues = []
+    mechanical.connections(moved, {1}, {}, lambda *args: issues.append(args))
+    assert issues == [("tilted_display_seat", 1)]
