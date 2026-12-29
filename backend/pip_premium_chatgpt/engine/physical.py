@@ -225,11 +225,72 @@ def wheel_clearance(wheel, arch):
     return float(np.linalg.norm(near, axis=2).min() - radius)
 
 
+def support(parts, boxes, bodies, turned, foundations, mechanical_parts, normals, issue):
+    ground = max(b[4] for b in boxes)
+    for i in sorted(foundations):
+        if abs(boxes[i][4] - ground) >= 0.05:
+            issue("elevated_foundation", i)
+    contacts = []
+    total = 0.0
+    cx = cz = 0.0
+    anchors = []
+    for i, b in enumerate(boxes):
+        x, _, z, X, Y, Z = b
+        # Rotating a long plate increases its world bounding box, not its mass.
+        # Use the local envelope, with the two-to-one taper area correction.
+        w, h, d = bodies[i].half
+        mass = float(8 * w * h * d)
+        if parts[i].part in ("47397", "47398"):
+            mass *= 2 / 3
+        if parts[i].part in ROLLING:
+            mass *= 0.48
+        total += mass
+        cx += (x + X) * 0.5 * mass
+        cz += (z + Z) * 0.5 * mass
+        if abs(Y - ground) < 0.05:
+            if i in mechanical_parts:
+                issue("unsupported_mechanical_ground", i)
+                continue
+            anchors.append(i)
+            # Slightly inset contact points avoid assuming corner contact on round stock.
+            if i in turned:
+                # A conservative support point for a rotated footprint.
+                contacts.append(((x + X) / 2, (z + Z) / 2))
+            elif parts[i].part in TIRES:
+                contacts.extend([(x + 2, (z + Z) / 2), (X - 2, (z + Z) / 2)])
+            elif parts[i].part == "27261" and normals[i] == UP:
+                # Only the three tips touch down. Use the actual bottom vertices,
+                # never the empty space under the elevated attachment strip.
+                p = parts[i]
+                pts = geometry(p.part).faces.reshape(-1, 3)
+                for pt in np.unique(pts[pts[:, 1] == 16], axis=0):
+                    tx, _, tz = p.xyz + p.matrix @ pt
+                    contacts.append((tx, tz))
+            else:
+                contacts.extend(
+                    (a, bz)
+                    for a in [x + 0.2 * (X - x), X - 0.2 * (X - x)]
+                    for bz in [z + 0.2 * (Z - z), Z - 0.2 * (Z - z)]
+                )
+    center = [cx / total, cz / total]
+    margin = hull_margin(contacts, center)
+    if margin < 0.05:
+        issue("balance")
+    return ground, anchors, center, margin
+
+
 def analyze(parts, *, planning=True, replay=None, backfill=True):
     """The catalog extension accepts tested upright mounts and fixed connector poses."""
     n = len(parts)
     if not 1 <= n <= 8000:
         raise ValueError("Expected 1..8000 elements")
+    if backfill is True:
+        from . import articulated
+
+        joints = articulated.compound(parts)
+        if joints:
+            return articulated.analyze(parts, joints, planning, replay)
+
     boxes = []
     bodies = []
     turned = set()
@@ -857,56 +918,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     groups = components(adj)
     if len(groups) > 1:
         issue("disconnected", *[g[0] for g in groups[1:9]])
-    ground = max(b[4] for b in boxes)
-    for i in sorted(foundations):
-        if abs(boxes[i][4] - ground) >= 0.05:
-            issue("elevated_foundation", i)
-    contacts = []
-    total = 0.0
-    cx = cz = 0.0
-    anchors = []
-    for i, b in enumerate(boxes):
-        x, y, z, X, Y, Z = b
-        # Rotating a long plate increases its world bounding box, not its mass.
-        # Use the local envelope, with the two-to-one taper area correction.
-        w, h, d = bodies[i].half
-        mass = float(8 * w * h * d)
-        if parts[i].part in ("47397", "47398"):
-            mass *= 2 / 3
-        if parts[i].part in ROLLING:
-            mass *= 0.48
-        total += mass
-        cx += (x + X) * 0.5 * mass
-        cz += (z + Z) * 0.5 * mass
-        if abs(Y - ground) < 0.05:
-            if i in mechanical_parts:
-                issue("unsupported_mechanical_ground", i)
-                continue
-            anchors.append(i)
-            # Slightly inset contact points avoid assuming corner contact on round stock.
-            if i in turned:
-                # A conservative support point for a rotated footprint.
-                contacts.append(((x + X) / 2, (z + Z) / 2))
-            elif parts[i].part in TIRES:
-                contacts.extend([(x + 2, (z + Z) / 2), (X - 2, (z + Z) / 2)])
-            elif parts[i].part == "27261" and normals[i] == UP:
-                # Only the three tips touch down. Use the actual bottom vertices,
-                # never the empty space under the elevated attachment strip.
-                p = parts[i]
-                pts = geometry(p.part).faces.reshape(-1, 3)
-                for pt in np.unique(pts[pts[:, 1] == 16], axis=0):
-                    tx, _, tz = p.xyz + p.matrix @ pt
-                    contacts.append((tx, tz))
-            else:
-                contacts.extend(
-                    (a, bz)
-                    for a in [x + 0.2 * (X - x), X - 0.2 * (X - x)]
-                    for bz in [z + 0.2 * (Z - z), Z - 0.2 * (Z - z)]
-                )
-    center = [cx / total, cz / total]
-    margin = hull_margin(contacts, center)
-    if margin < 0.05:
-        issue("balance")
+    ground, anchors, center, margin = support(
+        parts, boxes, bodies, turned, foundations, mechanical_parts, normals, issue
+    )
     weak = bridges(adj) if len(groups) == 1 else []
     order = []
     if (

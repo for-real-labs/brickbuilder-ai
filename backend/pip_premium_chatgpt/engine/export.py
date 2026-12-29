@@ -35,6 +35,22 @@ def color_name(c):
     return palette()[c][0].replace("_", " ")
 
 
+def placement_labels(parts):
+    from .articulated import compound
+
+    joints = compound(parts)
+    if not joints:
+        return [label(p) for p in parts]
+    cues = [[] for p in parts]
+    for (a, b), fit in joints.items():
+        kind = fit["kind"].replace("_", " ")
+        for i, j in ((a, b), (b, a)):
+            cues[i].append(f"{kind} with {parts[j].part}")
+    return [
+        " · ".join(row) if row else "Align studs and sockets as shown" for row in cues
+    ]
+
+
 def label(p):
     from .mechanical import registry
 
@@ -237,6 +253,7 @@ def compressed_mesh(parts):
 
 
 def guide(parts, groups, display, marks, destination, timeline, raised=None):
+    labels = placement_labels(parts)
     groups_as_rows = []
     for group in groups:
         rows = []
@@ -253,7 +270,7 @@ def guide(parts, groups, display, marks, destination, timeline, raised=None):
                     p.color,
                     p.xyz.tolist(),
                     p.matrix.ravel().tolist(),
-                    label(p),
+                    labels[i],
                     p.section,
                     np.minimum(lo, hi).round(1).tolist(),
                     np.maximum(lo, hi).round(1).tolist(),
@@ -329,6 +346,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
                 main_steps=[len(g) for g in groups],
             ),
         )
+        labels = placement_labels(parts)
         sheet = [
             (k, t["heading"], t["action"])
             for k, t in enumerate(timeline, 1)
@@ -349,7 +367,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
                         p.color,
                         color_name(p.color),
                         title(p.part),
-                        label(p),
+                        labels[i],
                         *p.xyz.round(8),
                         *p.matrix.round(8).flat,
                         *sheet[index[i]],

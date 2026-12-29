@@ -95,7 +95,7 @@ bool blocked(const Triangle& a,const Triangle& b,Vec d) {
 }
 }
 // 0 clear, 1 crossing restricted to a mated stud, 2 interference
-extern "C" int check(const Vec* av,int m,const Vec* bv,int n,const Vec* seats,int count,const Vec* ray) {
+static int inspect(const Vec* av,int m,const Vec* bv,int n,const Vec* seats,int count,const Vec* ray,const Vec* flex) {
     vector<Triangle> B;
     B.reserve(n);
     for(int k=0;k<n;k++) B.emplace_back(bv+3*k);
@@ -121,9 +121,27 @@ extern "C" int check(const Vec* av,int m,const Vec* bv,int n,const Vec* seats,in
             Vec start,other;
             if(!a.clip(b,line,u,v,start) || !b.clip(a,line,w,x,other)) continue;
             if(min(v,x)-max(u,w)<eps) continue;
-            if(!seated(start+line*(max(u,w)-u),start+line*(min(v,x)-u),seats,count)) return 2;
+            Vec first=start+line*(max(u,w)-u),last=start+line*(min(v,x)-u);
+            if(flex) {
+                auto inside=[&](Vec p) {
+                    Vec delta=p-flex[0], axis=flex[1];
+                    double h=axis.dot(delta);
+                    return abs(h)<=flex[2].x+eps && (delta-axis*h).length()<=flex[2].y+eps;
+                };
+                if(!inside(first) || !inside(last)) return 2;
+            } else if(!seated(first,last,seats,count)) return 2;
             state=1;
         }
     }
     return state;
+}
+
+extern "C" int check(const Vec* a,int m,const Vec* b,int n,const Vec* seats,int count,const Vec* ray) {
+    return inspect(a,m,b,n,seats,count,ray,nullptr);
+}
+
+// A measured connector may flex only within its own cylindrical envelope.
+// Both ends of every crossing segment must lie inside this convex volume.
+extern "C" int check_joint(const Vec* a,int m,const Vec* b,int n,const Vec* cylinder) {
+    return inspect(a,m,b,n,nullptr,0,nullptr,cylinder);
 }
