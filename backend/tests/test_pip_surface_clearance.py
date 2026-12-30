@@ -261,3 +261,39 @@ def test_2x2_jumper_accepts_standard_and_centered_stud_positions(offset, connect
     support = at("3024")
     part = at("87580", (offset[0], -8, offset[1]), QUARTER)
     assert bool(bench.checker.measured_joint_pairs([support, part])) is connected
+
+
+def test_opposed_pins_require_both_halves_of_the_same_axle_socket():
+    from pip_agent.fits import FitFinder
+    from pip_agent.ldraw import default_library_dir
+
+    root = default_library_dir()
+    if not (root / "parts/60483.dat").is_file():
+        pytest.skip("Requires LDraw library")
+    finder = FitFinder(LDrawLibrary(root))
+    socket = at("60483", matrix=(0, -1, 0, 1, 0, 0, 0, 0, 1))
+    left = at("43093", (-20, 0, 0))
+    reverse = (-1, 0, 0, 0, 1, 0, 0, 0, -1)
+    assert not finder.find([socket, left])
+    assert not finder.find([socket, left, at("43093", (21, 0, 0), reverse)])
+    assert finder.find([socket, left, at("43093", (20, 0, 0), reverse)]) == {(0, 1), (0, 2)}
+    axle = at("4519", matrix=(0, -1, 0, 1, 0, 0, 0, 0, 1))
+    assert finder.find([axle, at("4032a")]) == {(0, 1)}
+    assert not finder.find([axle, at("4032a", (10, 0, 0))])
+
+
+@pytest.mark.parametrize("part", ["85940", "78258"])
+def test_bar_is_not_a_stud_socket(part):
+    from pip_agent.connectors import ConnectorFindings
+
+    assert not ConnectorFindings.allows_stud_contact(at(part), (0, -1, 0))
+    assert ConnectorFindings.allows_stud_contact(at("3024"), (0, -1, 0))
+
+
+def test_corner_requires_every_triangle_outside_the_open_octant():
+    from pip_agent.clearance import _in_open_corner
+
+    walls = np.concatenate([cuboid((-5, -5, -5), (0, 5, 5)), cuboid((0, -5, -5), (5, 0, 5)),
+                            cuboid((0, 0, -5), (5, 5, 0))])
+    assert _in_open_corner(walls, cuboid((0, 0, 0), (2, 2, 2)))
+    assert not _in_open_corner(walls, cuboid((0, 0, -0.01), (2, 2, 2)))

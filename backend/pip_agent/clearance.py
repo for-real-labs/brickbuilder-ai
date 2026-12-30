@@ -120,6 +120,20 @@ def _separate(a, b):
     return False
 
 
+def _in_open_corner(faces, other):
+    """An unbounded right-angle notch can disappear when open seams are capped.
+
+    Each triangle of the bracket must stay entirely on the outside of at least
+    one of three perpendicular planes bounding the other part. The open octant
+    then reaches infinity without crossing any surface, ruling out containment.
+    """
+    if not len(faces) or not len(other):
+        return False
+    low, high = other.min(axis=(0, 1)), other.max(axis=(0, 1))
+    ends = (faces.max(axis=1) <= low, faces.min(axis=1) >= high)
+    return any(np.all(a[:, 0] | b[:, 1] | c[:, 2]) for a in ends for b in ends for c in ends)
+
+
 def _directions():
     # A diagonal line of sight can separate pieces beside a sloped or bevelled face.
     for direction in (
@@ -331,6 +345,14 @@ class SurfaceClearance:
             # Work around the first origin to preserve precision on translated models.
             moving = a @ np.reshape(first.matrix, (3, 3)).T
             fixed = b @ np.reshape(second.matrix, (3, 3)).T + delta
+            if allow_seats:
+                for piece, seats, shift, other_faces in (
+                    (first, a_seats, 0, fixed), (second, b_seats, delta, moving)
+                ):
+                    if seats:
+                        faces = self._library.without_seated_studs(piece.part, seats)
+                        if _in_open_corner(faces @ np.reshape(piece.matrix, (3, 3)).T + shift, other_faces):
+                            return True
             if _separate(moving, fixed) or _ordered(moving, fixed):
                 return True
             if any(ordered_surfaces(moving @ frame, fixed @ frame) for frame in _directions()):

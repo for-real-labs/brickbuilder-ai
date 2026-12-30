@@ -19,6 +19,10 @@ class ConnectorFindings:
 
     @staticmethod
     def allows_stud_contact(receiver, axis):
+        # A bar passing through a hollow stud is measured separately. Its shaft
+        # has no underside socket (and may touch both ends of a ring).
+        if receiver.part in {"78258", "85940"}:
+            return False
         # The door opening and steering-wheel spokes have no side sockets.
         if receiver.part not in {"60596", "16091"}:
             return True
@@ -137,6 +141,12 @@ def stud_sockets(library: LDrawLibrary, part):
              for x, y, z, dx, dy, dz in geometry.studs if dy == -1 and y == 0]
     if part in {"85984", "15573", "3794b"}:
         grid = [(x, bottom, 0) for x in (-10, 10)]
+    elif part == "54200":
+        grid = [(0, 0, 0)]
+    elif part == "11215":
+        # The two ends of this stepped bracket have different underside planes.
+        grid = [(x, y, z) for x in (-10, 10)
+                for y, z in ((8, 20), (8, 40), (32, -40), (32, -20), (32, 0))]
     elif part == "6091":
         grid = [(0, 16, 0), (0, 32, -20)]
     elif part == "6005":

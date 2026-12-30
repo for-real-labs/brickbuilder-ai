@@ -266,3 +266,18 @@ def test_instruction_upload_part_limit(monkeypatch, routed):
     with pytest.raises(ValueError, match='5,000 parts'):
         generator.plan_instructions(model + BRICK, 'Too large', allow_approximate=True)
     open_bench.assert_called_once()
+
+
+@pytest.mark.skipif(not (default_library_dir() / 'parts/4190.dat').is_file(), reason='Requires LDraw library')
+@pytest.mark.parametrize('pair', [
+    ('1 47 0 0 0 1 0 0 0 1 0 0 0 1 4190.dat', '1 47 0 0 0 1 0 0 0 1 0 0 0 1 54200.dat'),
+    ('1 1 50 -8 -100 0 0 -1 0 1 0 1 0 0 11215.dat', '1 4 110 16 -100 0 0 -1 0 1 0 1 0 0 4304.dat'),
+])
+def test_strict_upload_checks_seated_corners_and_rejects_penetration(pair):
+    model, groups = generator.plan_instructions('\n'.join(pair), 'Seat')
+    assert 'SUGGESTED_ORDER' not in model
+    assert sum(map(len, groups)) == 2
+    moved = pair[1].split()
+    moved[3] = str(int(moved[3]) + (2 if moved[-1] == '54200.dat' else -4))
+    with pytest.raises(ValueError, match='could not verify'):
+        generator.plan_instructions(pair[0] + '\n' + ' '.join(moved), 'Overlap')
