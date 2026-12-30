@@ -26,9 +26,18 @@ def plan_instructions(model, title, *, allow_approximate=False):
             raise ValueError("Use standard, unscaled LEGO parts in your model.")
         if np.linalg.det(matrix) <= 0 or np.max(np.abs(matrix.T @ matrix - np.eye(3))) > 1e-5:
             raise ValueError("invalid_transform: Use a rotation without reflection or shear.")
-    bench = Workbench.open({"assembly_rules": True, "open_palette": True,
-                            "software_rendering": True, "max_parts": MAX_PARTS, "pip_recovery": supplied})
+    settings = {"assembly_rules": True, "open_palette": True, "software_rendering": True,
+                "max_parts": MAX_PARTS, "pip_recovery": supplied}
+    bench = Workbench.open(settings)
     report = bench.checker.check(build, instruction_upload=True)
+    # A coarse box can span an empty bracket corner. Require a complete surface
+    # review and a verified order before replacing the original diagnosis.
+    if (not supplied and report.errors and report.overlap_pairs
+            and all(e.kind in {"overlap", "sequence"} for e in report.errors)):
+        detailed = Workbench.open({**settings, "pip_recovery": True})
+        checked = detailed.checker.check(build, instruction_upload=True)
+        if checked.ok and checked.plan:
+            bench, report = detailed, checked
     plan = report.plan
     approximate = not report.ok or not plan
     recoverable = all(e.kind in {"overlap", "floating", "separate", "technic", "sequence", "fit"}

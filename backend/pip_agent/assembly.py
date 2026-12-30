@@ -216,14 +216,16 @@ class AssemblyReview:
             options = {"threaded_stops": stops} if stops else {}
             report.plan = (self._sequence.plan(build, contacts, boxes, fits, shafts, **options) if shafts
                            else self._sequence.plan(build, contacts, boxes, fits))
-            if self._vehicle:
+            # Detailed uploads must also replay as a connected sequence in the viewer.
+            if self._vehicle or (self._retry_order and report.upload_pairs):
                 pairs = fits | {(min(c.stud, c.receiver), max(c.stud, c.receiver)) for c in contacts}
                 try:
                     replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
                 except InstructionError:
                     report.plan = self._sequence.plan(build, contacts, boxes, fits, shafts, single_root=True, **options)
                     replay(to_ldraw(build, plan=report.plan), build.placements, report.plan.order, pairs)
-                report.vehicle_instruction_pairs = pairs
+                if self._vehicle:
+                    report.vehicle_instruction_pairs = pairs
         except InstructionError as exc:
             report.plan = None
             report.errors.append(Issue("sequence", str(exc)))

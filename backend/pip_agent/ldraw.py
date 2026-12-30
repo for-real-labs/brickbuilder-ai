@@ -67,7 +67,7 @@ PORT_KINDS = (
     ("pin", re.compile(r"(connect|confric|wpin)\d*")),
     ("pin_hole", re.compile(r"(peghole|wpinhole|connhole)\d*")),
     ("axle", re.compile(r"axle")),
-    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|axl[234]hol8")),
+    ("axle_hole", re.compile(r"axlehole|axl[234]hole|axlehol[45]|axl[2345]hol8")),
 )
 
 

@@ -141,19 +141,28 @@ class FitFinder:
                     axles.append((index, point, axis, port.length + AXLE_END, single))
                     axle_pegs.append((index, point, axis, port.length, AXLE_RADIUS, single))
                 elif ("axle", port.kind) in AXLE_FITS:
-                    holes[tuple(int(v) for v in point // AXLE_CELL)].append((index, point, axis, port.length))
+                    holes[tuple(int(v) for v in point // AXLE_CELL)].append((index, point, axis, port.length, port.kind))
         found: set[tuple[int, int]] = set()
+        half_seats = defaultdict(list)
         for owner, start, axis, reach, single in axles:
             near = set()
             for step in range(int(reach // AXLE_CELL) + 2):
                 cx, cy, cz = (int(v) for v in (start + axis * step * AXLE_CELL) // AXLE_CELL)
                 near.update((cx + dx, cy + dy, cz + dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1))
             for cell in near:
-                for other, point, line, depth in holes.get(cell, ()):
+                for other, point, line, depth, kind in holes.get(cell, ()):
                     offset = point - start
                     along = float(offset @ axis)
                     turn = float(axis @ line)
                     far = along + turn * depth
+                    # Opposed axle pins can each occupy exactly half a through
+                    # socket. Require both halves and no shaft overlap. A single
+                    # shallow insertion must still fail the usual depth test.
+                    if (single and kind == "axle_hole" and owner != other and abs(depth - 20) < 0.01
+                            and abs(turn) > 0.99999 and abs(reach - AXLE_END - 20) < 0.01
+                            and np.linalg.norm(start + (reach - AXLE_END) * axis
+                                               - (point + line * depth / 2)) < 0.01):
+                        half_seats[other, tuple(point), tuple(line)].append((owner, axis))
                     if (other != owner and abs(turn) >= PARALLEL
                             and (min(along, far) >= -AXLE_END and max(along, far) <= reach
                                  or depth >= 18 and min(reach - AXLE_END, max(along, far))
@@ -162,6 +171,11 @@ class FitFinder:
                         found.add((min(owner, other), max(owner, other)))
                         if single and shaft_seats is not None:
                             shaft_seats[owner, other] = shaft_station(point + line * depth / 2, axis)
+        for (other, _, _), ends in half_seats.items():
+            if len(ends) != 2 or ends[0][1] @ ends[1][1] > -0.99999:
+                continue
+            for owner, _ in ends:
+                found.add(tuple(sorted((owner, other))))
         return found
 
     # ----- wheels ---------------------------------------------------------
