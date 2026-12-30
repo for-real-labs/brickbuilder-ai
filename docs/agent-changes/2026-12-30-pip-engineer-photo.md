@@ -92,6 +92,14 @@ A new photo-only study independently requested both a six by twelve and a six by
 
 Two new repairs succeeded on a saved 1,525-piece draft. Pip attached three loose leaf plates by their offset sockets and exchanged two adjacent dark blue bricks in a tilted course. Replay verified 695 steps. The draft came from the $0.344176 point of the new generation. This is an offline replay, not a fresh total. The repairs and wide cover option were added after that generation started.
 
+## Fresh run seven and second mounting layout
+
+A fresh generation used only the reference photo and ran 15 revisions, pose fitting and visual review. Its selected build had 1,464 pieces, 714 steps, 49 part IDs and 66.86% silhouette overlap. It used 22 of 46 photo guesses and omitted 45705. The 23 calls cost $1.236938. I continued on the same ledger after the model finished. Claude preferred the retrieved shell on its existing wing pose to both the incumbent and a version with shorter wings.
+
+Pip now recognizes two six-stud rails around a captured insert and can turn the tapered tips sideways on staggered side studs. It fits the parts relative to the local frame and preserves the volume of the supporting brick courses. Claude chose the revised tips. The final staged version contained 1,473 pieces, 728 steps, 49 distinct part IDs and 67.14% silhouette overlap. The cost was $1.288958 including both follow-up comparisons. The frontend loaded both exports and their guides. The shape match and beak adaptation were replayed separately after the fresh run. Their combined automatic selection has not been verified in a new paid run.
+
+The earlier 1,082-piece study is still visually closer. The fresh run and staged continuation both received DIFFERENT. Large gaps at the shoulders and the broad wing panels, head, reeds, tail and water still need work. No inventory or physical assembly has been verified.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

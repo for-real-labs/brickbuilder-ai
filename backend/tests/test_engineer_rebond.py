@@ -78,3 +78,39 @@ def test_offset_leaf_sockets_match_as_batch():
     # An ambiguous nearby support must never be guessed.
     entries.append((0, True, np.array([-20, 0, 0]), np.array([0, -1, 0])))
     assert not overhangs(Model(parts), groups, entries, shapes)
+
+
+def test_rebuild_parallel_tips_in_local_frame():
+    from pip_engineer.points import points
+    from pip_premium_chatgpt.engine.ldraw import Instance
+
+    m = np.array(frame(roll=-16)[1])
+    origin = np.array([37, 86, 101])
+
+    def piece(pid, x, y, z=0, c=0):
+        return Instance(pid, c, origin + m @ [x, y, z], m, "test")
+
+    parts = [
+        piece("3010", -60, 40, -20, 15),
+        piece("3005", -30, 16, -20, 25),
+        piece("3004", -40, -8, -20, 25),
+        piece("3023", 0, 40, 0, 179),
+        piece("3069b", 0, 32, 0, 179),
+    ]
+    for y in [0, 48]:
+        parts.extend(
+            [
+                piece("3666", 0, y),
+                piece("3023", -40, y - 8),
+                piece("3023", -40, y + 8),
+                piece("54200", 50, y),
+            ]
+        )
+    assert points(parts[:-1])[1] is None
+    changed, key = points(parts)
+    assert key == "test"
+    assert sum(p.part == "61406p05" for p in changed) == 2
+    posts = [p for p in changed if p.part == "87087"]
+    assert len(posts) == 3
+    for p, y in zip(posts, [40, 16, -8], strict=True):
+        np.testing.assert_allclose(p.xyz, origin + m @ [-30, y, -20])
