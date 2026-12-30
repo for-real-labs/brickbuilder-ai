@@ -188,6 +188,7 @@ def region_ids(plan, search=None):
                 (hit["score"], key.rsplit("/", 1)[-1])
                 for key, hit in search.hits.get(target["id"], {}).items()
                 if key.startswith("section:")
+                and key.rsplit("/", 1)[-1] in REGIONS
                 and (hit.get("similarity", 0) >= 0.48 or hit.get("parts"))
             ]
             if matches:

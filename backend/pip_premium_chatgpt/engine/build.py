@@ -78,6 +78,7 @@ class Plan:
         self.finish = "studs"
         self.events = Counter()
         self.requests = []
+        self.chain = []
         mount = None
         sub = []
         for i, cmd in enumerate(cmds, 1):
@@ -97,7 +98,7 @@ class Plan:
                 self.command(*cmd)
             except (ValueError, IndexError, KeyError, TypeError, OverflowError) as e:
                 raise ValueError(f"Command {i} {cmd!r} failed: {e}") from None
-        if not self.cells:
+        if not self.cells and not self.chain:
             raise ValueError("Empty design")
         if len(self.cells) > 125000:
             raise ValueError("Too much solid material. Hollow the core.")
@@ -127,6 +128,26 @@ class Plan:
             return
         if kind == "finish":
             self.finish = args[0]
+            return
+        if kind in ("anchorPart", "growPart"):
+            from . import structural
+            from .parts import provisional
+
+            if len(self.chain) >= 64:
+                raise ValueError("Limit of 64 structural mounts")
+            if kind == "anchorPart":
+                self.check(*map(integer, args[1:4]), 1, 1, 1)
+                pieces = structural.anchor(self.section, *args)
+            else:
+                if not self.chain:
+                    raise ValueError("Start with anchorPart")
+                pieces = structural.grow(self.section, self.chain[-1], *args)
+            if any(provisional(p.part) for p in pieces):
+                raise ValueError("Structural mounts need confirmed geometry")
+            # No voxel fill or overwrite. The physical solver checks actual meshes.
+            self.fixed[len(self.requests)] = (pieces, (), kind)
+            self.requests.append((kind, args))
+            self.chain.append(pieces[-1])
             return
         if kind == "course":
             from .part_advisor import course

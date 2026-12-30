@@ -82,6 +82,7 @@ class Options:
     reference_search: bool = True
     retrieval: str = "auto"
     invent: bool = True
+    section_trials: bool = False
 
     def check(self):
         from .retrieval import MODES
@@ -149,6 +150,10 @@ class Design:
                 self.sys += template("road") + "\n" + template("vehicles") + "\n"
                 if opts.photos:
                     self.sys += template("passenger") + "\n"
+        if opts.section_trials:
+            from .section_trials import TOOLS
+
+            self.sys += TOOLS
         self.sys += template("end")
         self.refs = []
         self.sets = []
@@ -271,7 +276,11 @@ class Design:
         items = self.input()
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
-        if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
+        if self.o.section_trials:
+            from .section_trials import study
+
+            items += study(self)
+        elif getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
             from . import invention
 
             items.extend(invention.evidence(self))
