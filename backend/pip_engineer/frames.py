@@ -4,6 +4,7 @@ import math
 
 from pip_agent.kit import KitError
 
+from .sculpture import tools_for
 from .sheet import pack
 
 IDENTITY = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
@@ -45,6 +46,9 @@ def bind(kit):
         position, matrix = compose(frame(x, y, z, yaw, parent=f), offset, IDENTITY)
         return kit.place_ldu(pid, color, position, matrix)
 
+    def raw(pid, color, f):
+        return kit.place_ldu(pid, color, *f)
+
     def sheet(cells, color, y, f=WORLD, layers=2, vertical=False, tile=False):
         pack(put, cells, color, y, f, layers, vertical, tile)
 
@@ -69,6 +73,7 @@ def bind(kit):
 
     return {
         "frame": frame,
+        **tools_for(put, frame, WORLD, sheet, raw),
         "put": put,
         "world": WORLD,
         "sheet": sheet,

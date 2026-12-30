@@ -70,7 +70,7 @@ const stages = [
     "pipeline.py · export.py",
   ],
 ] as const;
-type Stage = typeof stages[number][0];
+type Stage = (typeof stages)[number][0];
 type Config = {
   prompt: string;
   model: string;
@@ -103,7 +103,11 @@ type Run = {
 };
 const track = (action: string, stage?: Stage) =>
   posthog.capture("pip_lab_" + action, { stage });
-async function api<T>(path = "", method = "GET", config?: Config): Promise<T> {
+async function api<T>(
+  path = "",
+  method = "GET",
+  config?: Config & { photo?: string }
+): Promise<T> {
   const response = await fetch(base + path, {
     method,
     cache: "no-store",
@@ -210,6 +214,8 @@ function Evidence({
 export default function PipLab() {
   const [index, setIndex] = useState<Index>();
   const [config, setConfig] = useState<Config>();
+  const photoVersion = React.useRef(0);
+  const [photo, setPhoto] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -276,6 +282,7 @@ export default function PipLab() {
       </div>
     );
   const c = config;
+  const engineer = c.model === "pip-engineer";
   const premium = c.model === "premium";
   const info = stages.find((s) => s[0] === stage)!;
   const events = run?.events.filter((e) => e.stage === stage) || [];
@@ -302,7 +309,9 @@ export default function PipLab() {
         const result = await api<{ id: string }>(
           "/runs?sample=" + (action === "sample"),
           "POST",
-          c
+          engineer && action === "generate"
+            ? { ...c, photo: photo.split(",")[1] }
+            : c
         );
         open(result.id);
         setIndex(await api<Index>());
@@ -356,7 +365,7 @@ export default function PipLab() {
           </button>
           <button
             className="primary"
-            disabled={busy || running}
+            disabled={busy || running || (engineer && !photo)}
             onClick={() => submit("generate")}
           >
             <Play size={15} />
@@ -383,7 +392,7 @@ export default function PipLab() {
                   }}
                 >
                   <b>{i + 1}</b>
-                  {label}
+                  {engineer && key === "search" ? "Study photo" : label}
                   {!!count && <small>{count}</small>}
                 </button>
               );
@@ -403,27 +412,64 @@ export default function PipLab() {
           </p>
         </aside>
         <section key={stage}>
-          <h2>{info[1]}</h2>
-          <p>{info[2]}</p>
+          <h2>{engineer && stage === "search" ? "Study photo" : info[1]}</h2>
+          <p>
+            {engineer && stage === "search"
+              ? "Estimate parts, proportions and connections from your image."
+              : info[2]}
+          </p>
           <div className="lab-source">
             <FileCode2 size={15} />{" "}
-            {premium ? "pip_premium_chatgpt/engine/" : "pip_agent/"}
-            {info[premium ? 4 : 3]}
+            {engineer
+              ? "pip_engineer/" +
+                {
+                  setup: "__main__",
+                  search: "vision",
+                  design: "design",
+                  build: "frames",
+                  checks: "surfaces",
+                  render: "workshop",
+                  review: "revision",
+                  finish: "__main__",
+                }[stage] +
+                ".py"
+              : (premium ? "pip_premium_chatgpt/engine/" : "pip_agent/") +
+                info[premium ? 4 : 3]}
           </div>
           {stage === "setup" && (
             <>
               <label>
-                Build brief
-                <textarea
-                  value={c.prompt}
-                  onChange={(e) => change({ prompt: e.target.value })}
-                />
+                {engineer ? "Run label" : "Build brief"}
+                {engineer ? (
+                  <input
+                    value={c.prompt}
+                    onChange={(e) => change({ prompt: e.target.value })}
+                  />
+                ) : (
+                  <textarea
+                    value={c.prompt}
+                    onChange={(e) => change({ prompt: e.target.value })}
+                  />
+                )}
               </label>
               <label>
                 Engine & model
                 <select
                   value={c.model}
-                  onChange={(e) => change({ model: e.target.value })}
+                  onChange={(e) => {
+                    const model = e.target.value;
+                    photoVersion.current++;
+                    setPhoto("");
+                    track("engine_selected", "setup");
+                    if (model === "pip-engineer") {
+                      change({
+                        model,
+                        budget: 0.99,
+                        rounds: 12,
+                        prompt: "Photo study",
+                      });
+                    } else change({ model, rounds: Math.min(6, c.rounds) });
+                  }}
                 >
                   {index.models.map((m) => (
                     <option key={m} value={m}>
@@ -431,28 +477,88 @@ export default function PipLab() {
                     </option>
                   ))}
                   <option value="premium">Premium · Opus</option>
+                  <option value="pip-engineer">
+                    Engineer · Claude Sonnet 5.6
+                  </option>
                 </select>
               </label>
+              {engineer && (
+                <>
+                  <label>
+                    Reference photo
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const version = ++photoVersion.current;
+                        const file = e.target.files?.[0];
+                        setPhoto("");
+                        if (!file) return;
+                        if (file.size > 8 * 1024 * 1024) {
+                          setError("Choose a photo up to 8 MB.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (version !== photoVersion.current) return;
+                          setPhoto(String(reader.result));
+                          setError("");
+                          track("photo_selected", "setup");
+                        };
+                        reader.onerror = () =>
+                          setError("Could not read photo.");
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  <p>
+                    PNG, JPEG or WebP up to 8 MB. Generation sends the photo to
+                    Anthropic and saves a copy with this local run. The label is
+                    for your history.
+                  </p>
+                  {photo && (
+                    <img
+                      className="lab-reference"
+                      alt="Selected reference"
+                      src={photo}
+                    />
+                  )}
+                </>
+              )}
               <div className="lab-fields">
-                {number("budget", "AI budget ($)", 0.01, 2, 0.01)}
+                {number(
+                  "budget",
+                  "AI budget ($)",
+                  0.01,
+                  engineer ? 1.99 : 2,
+                  0.01
+                )}
                 {number(
                   "rounds",
-                  premium ? "Drafts (1–6)" : "Rounds (1–6)",
+                  engineer
+                    ? "Revisions (1–20)"
+                    : premium
+                    ? "Drafts (1–6)"
+                    : "Rounds (1–6)",
                   1,
-                  6
+                  engineer ? 20 : 6
                 )}
-                {!premium && number("parts", "Part limit", 1, 5000)}
-                <label>
-                  Effort
-                  <select
-                    value={c.effort}
-                    onChange={(e) => change({ effort: e.target.value })}
-                  >
-                    {["low", "medium", "high"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
+                {!premium &&
+                  !engineer &&
+                  number("parts", "Part limit", 1, 5000)}
+                {!engineer && (
+                  <label>
+                    Effort
+                    <select
+                      value={c.effort}
+                      onChange={(e) => change({ effort: e.target.value })}
+                    >
+                      {["low", "medium", "high"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
               <p>
                 Generation uses your local provider keys and may incur charges.
@@ -460,7 +566,7 @@ export default function PipLab() {
               </p>
             </>
           )}
-          {stage === "search" && (
+          {stage === "search" && !engineer && (
             <>
               <label>
                 <input
@@ -556,6 +662,8 @@ export default function PipLab() {
               </details>
               <button
                 onClick={() => {
+                  photoVersion.current++;
+                  setPhoto("");
                   change(run.config);
                   track("restore");
                 }}

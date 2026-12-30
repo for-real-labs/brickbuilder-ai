@@ -42,6 +42,10 @@ def pack(put, cells, color, y, frame, layers, vertical, tile):
                     width = 2 if n == 5 else 3
                 elif first and n > 8 and (row + layer // 2) % 2:
                     width = 4
+                elif not first and n == 7:
+                    # A 4+3 tail puts the seam exactly at the last 8+3
+                    # joint on the neighboring run (11, 15, 19, ... studs).
+                    width = 3
                 first = False
                 if n > width and n - width == 1 and width > 2:
                     width = max(length for length in stock if length < width)

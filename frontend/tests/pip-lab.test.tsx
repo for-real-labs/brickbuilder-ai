@@ -82,3 +82,46 @@ it("keeps run prompts separate from the saved harness until restored", async () 
     vi.unstubAllGlobals();
   }
 });
+
+it("offers photo-only Engineer with a sub-dollar default and requires a photo", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        models: ["standard"],
+        runs: [],
+        config: {
+          model: "standard",
+          prompt: "Boat",
+          rounds: 4,
+          budget: 0.4,
+          effort: "low",
+          parts: 100,
+        },
+      }),
+    }))
+  );
+  try {
+    await act(async () => root.render(<PipLab />));
+    const model = host.querySelector("select")!;
+    await act(async () => {
+      model.value = "pip-engineer";
+      model.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.querySelector('input[type="file"]')).not.toBeNull();
+    expect(
+      host.querySelector<HTMLInputElement>('input[type="number"]')?.value
+    ).toBe("0.99");
+    expect(
+      host.querySelector<HTMLButtonElement>("button.primary")?.disabled
+    ).toBe(true);
+    expect(host.textContent).toContain("Anthropic");
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

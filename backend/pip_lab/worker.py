@@ -47,7 +47,7 @@ class Trace:
         for prefix, label in self.prefixes:
             if args[0].startswith(prefix):
                 path = label + args[0][len(prefix):].replace(os.sep, "/")
-                if path.startswith(("pip_agent/", "pip_premium_chatgpt/", "src/data/", "ldraw/", "run/")):
+                if path.startswith(("pip_engineer/", "pip_agent/", "pip_premium_chatgpt/", "src/data/", "ldraw/", "run/")):
                     if "__pycache__" not in path and (self.stage, path) not in self.files:
                         self.files.add((self.stage, path))
                         self.log("File read", path)
@@ -259,7 +259,10 @@ def main(root):
     trace = Trace(root, record["config"])
     sys.addaudithook(trace.audit)
     try:
-        if not record["sample"] and trace.config["model"] == "premium":
+        if not record["sample"] and trace.config["model"] == "pip-engineer":
+            from .engineer import engineer
+            result = engineer(trace)
+        elif not record["sample"] and trace.config["model"] == "premium":
             result = premium(trace)
         else:
             result = standard(trace, record["sample"])
@@ -270,7 +273,7 @@ def main(root):
         import traceback
         traceback.print_exc()
         result = dict(status="failed", reason=f"{type(exc).__name__} · See local backend log")
-    result["artifacts"] = [p.name for p in root.iterdir() if p.suffix in (".png", ".ldr", ".lua", ".py", ".csv")]
+    result["artifacts"] = [p.name for p in root.iterdir() if p.name == "parts.json" or p.suffix in (".png", ".ldr", ".lua", ".py", ".csv")]
     save(root / "result.json", result)
 
 

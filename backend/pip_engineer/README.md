@@ -1,6 +1,15 @@
 # Pip Engineer
 
-Experimental local photo-to-Python designer. From the backend environment, set
+Experimental local photo-to-Python designer. In local Pip lab, select
+**Engineer · Claude Sonnet 5.6** under **Engine & model**. Choose a reference
+photo and click **Save & generate**. The run label is local history metadata.
+Study photo shows the photo analysis. Render shows the revisions. Select &
+export records the outcome, spending and predicted part uptake. The saved
+harness excludes the photo. Choose it again when starting a new session.
+
+## Command line
+
+From the backend environment, set
 `ANTHROPIC_API_KEY` in the parent process and point `LDRAW_DIR` at an unpacked
 official parts library. Use a fresh private job directory per generation.
 
@@ -40,3 +49,22 @@ tries small rotations of groups supported by a single round plate. This runs
 locally before a final paid comparison when the budget permits. A lower pixel
 error alone cannot replace the current model. The report records whether the
 alternate pose was selected.
+
+## Sculpting tools
+
+A script can choose a local frame and build with individual parts or use the
+following helpers. Each helper emits regular individual placements into the
+same restricted runner. The workshop checks the resulting geometry and joints.
+
+- `vane` and `plume` make tapered surfaces 6, 8, 10 or 12 studs long. The
+  optional curved rim plugs a claw into a side stud. The reach extends beyond
+  the nominal length. Stagger the mounts of neighboring elements.
+- `tilt` makes a single hinge. `bank` uses two hinges to support a wider
+  tilted assembly. The returned moving frame lets the designer build as if
+  the platform were level. Check clearances on the descending side.
+- `bend` bends a stack of round bricks twice and returns an angled end stud.
+- `dais` builds an interlocked display floor with rounded corners and returns
+  the available stud positions. Reserve anchor locations before adding tiles.
+
+The exact script contract is in [design.py](design.py). These are construction
+techniques. There is no Kingfisher model or set-specific layout in the kit.

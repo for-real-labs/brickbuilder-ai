@@ -6,6 +6,7 @@
 
 ## What changed
 
+- The local Pip lab lets you upload a reference photo, inspect renders and checks by stage, and download the selected design, source and part report. The Pip lab link precedes the credit balance to preserve its position beside Tools.
 - A local experimental mode studies one or more photos and writes a custom Python build in Pip's restricted subprocess. It uses Claude Sonnet 5.6 throughout.
 - The script can create rigid coordinate frames, cross-laminated shapes, side mounts and rotating supports. The saved vehicle model tool is unavailable.
 - The workshop measures joints, renders the result, tries to reseat loose details and sends the script and errors back for line edits. Only a model with a replayable guide and successful strict instruction regeneration qualifies for export.
@@ -26,6 +27,10 @@ The first development experiment included two truncated photo studies, a truncat
 A second photo-only generation used $0.964530 across 16 Claude calls, including revisions and a rejected pose. It ran in stages during development. The workshop replayed its final script with identical placements and step markers. The frontend parser counted 1,498 pieces and 625 steps, including 68 bench groups. The connected build passed the upload, replay and additional triangle crossing checks. It used 17 of 45 predicted IDs across 589 placements. The colors and outstretched pose read as a kingfisher. The blocky head and body, rigid reeds and straight wings remain visibly different from the reference. The visual review also rated it different.
 
 The optional pivot search reduced the image difference but lost the visual comparison. Pip kept the original pose. A separate local experiment on an earlier draft showed that alternating the direction of the plate layers can resolve a blocked instruction sequence.
+
+A separate unattended $0.99 trial stopped after repeating a design at $0.899732. The connected draft still had twelve transverse mesh crossings. The workshop now counts those faults even on drafts with instruction ordering errors. Repair calls see a rejected edit and why it failed.
+
+Continuing the second design with explicit feedback about the wings brought its full ledger to $1.839748. Claude selected a 1,456-piece, 616-step build with 18 of the 45 predicted IDs. It still judged the likeness different. A separate developer-guided branch from that trial tested the new surface and hinge tools, including the claw seated in a hollow stud. The guided layout used 1,422 pieces and passed 657 steps with 58 bench groups. This was an experiment in converting manual techniques to reusable tools. The guided layout was never supplied to the designer.
 
 ## Not verified
 

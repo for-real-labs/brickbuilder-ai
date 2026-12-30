@@ -37,6 +37,35 @@ Use sheet with vertical=True on F at y=0 to anchor upright sculptural skins, spa
 A=pivot(x,y,z,yaw,color,f=world,lift=1) places a stack of lift round plates on a stud at that
 position and returns the rotated top frame. Build a beam on A with a clutch at local (0,0,0),
 e.g. put('3460',color,3.5,0,0,f=A) runs 8 studs along local +x. Stagger lift to avoid collisions.
+vane(length,color,f=world,edge=None,side=1) builds a smooth tapered double-wedge with a curved
+root, contrasting edge stripe and pointed tip. Runs along +X from x=0 to length-1, studs at z=0 and
+z=side (side=1 or -1), height six plates. Length 6,8,10,12. Prefer for feathers, fins, thin petals,
+rotor blades. Example vane(10,272,pivot(x,y,z,angle,272,f=F,lift=2),379). Allow six plates
+between overlapping layers, and keep risers clear of neighboring blades. Use varied angles and
+tighter overlap at roots. Clad the exposed support studs with smooth tiles and curved slopes.
+plume(length,color,f=world,edge=71,side=1,curved=False) wider sculpted vane with three stud rows z=0,side,
+2*side. Extends one plate below its mount beyond x=1. Use for dense natural fans. On a sideways
+panel, fan outward from the outermost column of studs, two studs between roots, alternating
+between outer column at lift=2 and one stud inboard at lift=9. Use side=-1 for rightward,
+side=1 for leftward fans (accent below). Shorten successive blades to match the visible tips. Use curved=True to mount a projecting
+11089 curved bar on a hollow stud instead of the straight rim. Allow 2 extra studs of length.
+bank(x,y,z,angle,color,f=world) twin hinges for a heavy tilted object. Support on FOUR studs at
+x,z±.5 and z±1.5 at height y. Return moving frame with the same axes as f, tilted so +X
+rises for angle=21. Its mounting studs are x=0,z=±.5,±1.5. Use 21,-21,45 or -45. Clearance
+example: put('3710',0,0,0,.5,90); put('3710',0,0,1,.5,90); B=bank(0,2,.5,21,0)
+sheet([(x,z) for x in range(-3,3) for z in range(-2,2)],0,0,frame(z=.5,parent=B)).
+Use on turned heads, roofs and raised decks. Build every detail relative to B.
+bend(x,y,z,rise,reach,color,f=world) makes an S-curved narrow rod. Starts on one stud, rise
+vertical round bricks, hinge, reach round bricks leaning left 23 degrees, second hinge then
+one brick leaning right 22 degrees. Returns top stud frame. Example T=bend(x,y,z,8,4,330);
+put('4032a',70,-.5,0,.5,f=T) starts a wider cylinder. Add 3941 cylinders, 30367 dome, 59900 tip.
+deck=dais(rx,rz,color,f=world) makes a smooth rounded rectangular 5-plate display base from
+-rx..rx and -rz..rz with real quarter-circle corners. rx,rz integers 6..18. Returns list of (x,z)
+stud centers at y=5. Excellent display plinth. Leave mounting studs free when tiling deck.
+H=tilt(x,y,z,angle,color,f=world) puts a 3937/3938 hinge on studs x±0.5,z at y, returning the
+moving top frame with studs x=±0.5,z=0. Use -23 or -45. Pitch -23 lowers the +Z end. To achieve an upturned
+profile pointing right, use bank with positive angle. For clearance, elevate
+the hinge well above the surrounding surface on a narrow neck. Put two hinges in parallel for strength.
 All joins must be measured by BrickBuilder. No glue, fake links, floating or intersecting parts,
 no tile-to-plate bonds, no studs pressing into a tilted surface. Use layers of overlapping plates to
 bridge seams. Plan support first, skins last. Remember curved slopes often clutch at only ONE end.
@@ -49,7 +78,7 @@ peripheral subjects. Invent the hidden engineering. It must look beautiful in 3D
 Use richly varied real pieces. Preserve fan angles using separate rotated assemblies where needed.
 Aim at official piece density (hundreds of placements for a large display model, up to 3000).
 Write bespoke parametric functions and repeated sections. Include every section in this script.
-Engineer a connected skeleton before cladding. Use sheet for large shapes and rounded bases.
+Engineer a connected skeleton before cladding. Use sheet for large shapes and dais for rounded display bases. Prefer the bank, bend and plume tools over straight stacks and rectangular bars wherever a contour turns or tapers.
 Anchor branches with spine + sheet(vertical=True) + pivot. In a sideways sheet carve the exact
 stepped silhouette and taper with real curved slopes, tiles and wedge plates. Use multiple depth
 planes and tapering layers for volume. Important: for a swept spoke or feather, choose an integer

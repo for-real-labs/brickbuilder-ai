@@ -309,3 +309,141 @@ def test_fit_skips_opaque_photo(tmp_path):
     photo = tmp_path / "opaque.png"
     Image.new("RGB", (20, 10), "white").save(photo)
     assert reference(photo, 32) is None
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_draft_does_not_hide_surface_faults_behind_connectivity(tmp_path):
+    code = """
+f=frame(0,0,0,pitch=90,yaw=-27)
+put('3666',0,2.5,0,0,f=f)
+put('61678',0,3.5,1,0,yaw=90,f=f)
+put('11477',0,1,1,0,yaw=-90,f=f)
+put('3023',4,20,20,20)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert (
+        result.faults > 2
+        and "mesh intersections" in result.feedback
+        and "Detached" in result.feedback
+    )
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+@pytest.mark.parametrize("side", [-1, 1])
+def test_tapered_shells_have_replayable_connections(tmp_path, side):
+    code = f"""
+sheet([(x,z) for x in range(2) for z in range(-1,12)],0,0)
+for i,length in enumerate([6,8,10,12]):
+    vane(length,272,frame(0,2,3*i),379,{side})
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide and result.steps, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_moving_hinge_frame_seats_both_studs(tmp_path):
+    code = """
+H=tilt(0,0,0,-23,0)
+put('3023',0,0,0,0,f=H)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide and result.count == 3, result.feedback
+
+
+def test_rejected_patch_teaches_next_repair(tmp_path, monkeypatch):
+    from pip_engineer.workshop import Review
+
+    class Bench:
+        def review(self, code, folder):
+            folder.mkdir()
+            return (
+                Review("blocked", faults=1)
+                if code == "original"
+                else Review("collision", faults=2)
+            )
+
+    edits = []
+
+    def revise(run, photos, code, feedback, *args):
+        edits.append((code, feedback))
+        return "bad edit"
+
+    monkeypatch.setattr(engine, "revise", revise)
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    engine.iterate(Bench(), tmp_path, [], "test", 0.99, 3, "original", {"attempts": []})
+    assert edits[1][0] == "original"
+    assert all(word in edits[1][1] for word in ("blocked", "bad edit", "collision"))
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+@pytest.mark.parametrize("angle", [-21, 21])
+def test_tilted_saddle_and_curved_stalk_on_rounded_base(tmp_path, angle):
+    code = f"""
+deck=dais(8,7,0)
+put('3710',0,0,5,.5,90)
+put('3710',0,0,6,.5,90)
+B=bank(0,7,.5,{angle},0)
+sheet([(x,z) for x in range(-2,3) for z in range(-2,2)],0,0,frame(z=.5,parent=B))
+T=bend(-5,5,-4,3,3,330)
+put('4032a',70,-.5,0,.5,f=T)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide and result.steps, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_broad_vanes_have_connected_contrasting_edges(tmp_path):
+    code = """
+sheet([(x,z) for x in range(2) for z in range(-1,22)],0,0)
+for i,length in enumerate([6,8,10,12]):
+    plume(length,272,frame(0,2,7*i),379,1 if i%2==0 else -1,curved=True)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide and result.steps, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_opposing_barbs_need_clearance(tmp_path):
+    code = """
+sheet([(x,z) for x in range(2) for z in range(6)],0,0)
+plume(6,272,frame(0,2,0),71,1,curved=True)
+plume(8,272,frame(0,2,5),71,-1,curved=True)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert not result.guide and "11089" in result.feedback
+
+
+def test_parallel_plate_runs_stagger_terminal_seams():
+    from pip_engineer.sheet import PLATES, pack
+
+    widths = {pid: n for n, pid in PLATES.items()}
+    ends = [set(), set()]
+
+    def record(pid, color, x, y, z, *args):
+        ends[z].add(x + (widths[pid] + 1) / 2)
+
+    for length in range(2, 65):
+        ends = [set(), set()]
+        pack(
+            record,
+            [(x, z) for x in range(length) for z in (0, 1)],
+            0,
+            0,
+            None,
+            1,
+            False,
+            False,
+        )
+        assert ends[0] & ends[1] == {length}

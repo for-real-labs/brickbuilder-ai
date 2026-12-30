@@ -1,6 +1,7 @@
 """Local, isolated job entry point. One job per process."""
 
 import argparse
+import difflib
 import json
 import os
 from pathlib import Path
@@ -135,8 +136,19 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
             continue
         if version >= rounds:
             break
+        feedback = review.feedback
         if previous and review.faults > previous[0].faults:
+            failed = code
             review, code, folder = previous
+            delta = difflib.unified_diff(code.splitlines(), failed.splitlines(), n=1)
+            feedback = (
+                review.feedback
+                + "\nA rejected edit made the design worse. Try a different solution."
+                + "\nRejected changes:\n"
+                + "\n".join(delta)[:1800]
+                + "\nResulting problems:\n"
+                + feedback[:900]
+            )
         else:
             previous = review, code, folder
         if not tried_courses and "connected building order" in review.feedback:
@@ -146,7 +158,7 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
                 code = variant
                 continue
         try:
-            code = revise(run, photos, code, review.feedback, folder, cap, version)
+            code = revise(run, photos, code, feedback, folder, cap, version)
         except ValueError as exc:
             data["stopped"] = str(exc)
             break

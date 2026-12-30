@@ -83,3 +83,54 @@ def test_sample_build(tmp_path):
     prompts = {e["stage"]: e["data"]["system"] for e in events if e["name"] == "Prompt"}
     assert prompts["design"].endswith(config.design)
     assert prompts["review"].endswith(config.review)
+
+
+def test_engineer_requires_photo_and_excludes_it_from_settings(client,monkeypatch,tmp_path):
+    import base64
+    import io
+    from PIL import Image
+    monkeypatch.setenv("ANTHROPIC_API_KEY","example")
+    config={"model":"pip-engineer","rounds":12,"budget":.99}
+    assert client.post("/pip-lab/runs",json=config).status_code==422
+    assert client.post("/pip-lab/runs",json={**config,"photo":"L2V0Yw=="}).status_code==422
+    assert client.put("/pip-lab",json={**config,"budget":2}).status_code==422
+    raw=io.BytesIO()
+    Image.new("RGB",(4,4),"white").save(raw,"PNG")
+    data=base64.b64encode(raw.getvalue()).decode()
+    class Stopped:
+        def wait(self):
+            return 0
+    monkeypatch.setattr(api.subprocess,"Popen",lambda *a,**kw:Stopped())
+    response=client.post("/pip-lab/runs",json={**config,"photo":data})
+    assert response.status_code==200
+    path=tmp_path/response.json()["id"]
+    assert (path/"input/reference.png").is_file()
+    assert data not in (path/"config.json").read_text()
+    assert "photo" not in api.read(tmp_path/"harness.json")
+
+
+def test_engineer_lab_worker_no_paid_calls(tmp_path):
+    library=Path(os.getenv("LDRAW_DIR","~/ldraw")).expanduser()
+    if not (library/"LDConfig.ldr").exists():
+        pytest.skip("needs official part meshes")
+    from PIL import Image
+    (tmp_path/"input").mkdir()
+    Image.new("RGB",(10,10),"white").save(tmp_path/"input/reference.png")
+    config=api.Harness(model="pip-engineer",rounds=1,budget=.99)
+    api.save(tmp_path/"config.json",{"sample":False,"config":config.model_dump()})
+    code="""
+import os
+from pathlib import Path
+from pip_lab.worker import main
+from pip_premium_chatgpt.engine import provider
+def reply(run,phase,*args,**kwargs):
+    return {'study':'#3023','design':"put('3023',4,0,0,0)","compare":"1\\nNEAR"}[phase],"ok"
+provider.complete=reply
+main(Path(os.environ["PIP_STUDWORK_JOB"]))
+"""
+    subprocess.run([sys.executable,"-c",code],cwd=api.BACKEND,check=True,timeout=90,
+        env={**os.environ,"ANTHROPIC_API_KEY":"test","PIP_STUDWORK_JOB":str(tmp_path),"LDRAW_DIR":str(library)})
+    result=api.read(tmp_path/"result.json")
+    assert result["status"]=="validated",result
+    assert {"model.ldr","preview.png","build.py","parts.json"}<=set(result["artifacts"])
+    assert "reference.png" not in result["artifacts"]

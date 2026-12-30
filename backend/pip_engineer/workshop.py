@@ -113,7 +113,11 @@ class Workshop:
                 parts = instances(build)
         for name, view in [("front", (180, 12)), ("angle", (150, 22))]:
             render(parts, view, size=1100).save(folder / (name + ".png"))
-        hits = list(crossings(parts)) if report.ok else []
+        # Count mesh faults on imperfect drafts too. Otherwise a blocked
+        # instruction sequence hides collisions and beats every order repair.
+        from itertools import islice
+
+        hits = list(islice(crossings(parts), 101))
         write_json(
             folder / "parts.json",
             {
@@ -142,7 +146,7 @@ class Workshop:
                 f"{describe(i)} vs {describe(j)}" for i, j in hits[:25]
             )
             feedback += "\nCheck half-stud grid phase, angle signs, and nearby pivot columns. A sloped cap must align with the stud under its high end."
-            return Review(feedback, len(parts), faults=len(hits))
+            return Review(feedback, len(parts), faults=faults + len(hits))
         if not report.ok or not report.plan:
             return Review(feedback, len(parts), faults=max(1, faults))
         try:
