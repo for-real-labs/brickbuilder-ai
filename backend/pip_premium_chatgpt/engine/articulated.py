@@ -16,9 +16,11 @@ from .paths import DATA
 
 
 @cache
-def fixtures():
+def fixtures(*, seated=False):
+    """Each collection uses the same mesh, capture and release tests."""
+    name = "seated_fits.json" if seated else "articulated_fits.json"
     index = defaultdict(list)
-    for row in json.loads((DATA / "articulated_fits.json").read_text()):
+    for row in json.loads((DATA / name).read_text()):
         index[row["host"]].append(row)
     return dict(index)
 
@@ -33,7 +35,7 @@ def matches(model):
         for cell in product(*cells):
             buckets[obj.part, cell].append(i)
     for i, obj in enumerate(model):
-        for fit in fixtures().get(obj.part, ()):
+        for fit in (*fixtures().get(obj.part, ()), *fixtures(seated=True).get(obj.part, ())):
             origin = obj.xyz + obj.matrix @ fit["offset"]
             candidates = buckets.get(
                 (fit["part"], tuple(np.rint(origin).astype(int))), ()
@@ -92,7 +94,7 @@ def sites(number):
         for x in (-10, 10) if number in {"2454", "14704"} else (0,):
             studs.append((x, 0, 0, 0, -1, 0))
             holes.append((x, 120 if number == "2454" else 8, 0))
-    elif number == "2654a":
+    elif number in {"2654a", "11203"}:
         studs.extend((x, 0, z, 0, -1, 0) for x in (-10, 10) for z in (-10, 10))
     elif number == "4595":
         for z in (-10, 10):
@@ -198,6 +200,7 @@ def analyze(model, joints, planning, replay):
                 "15070",
                 "2454",
                 "2654a",
+                "11203",
                 "14704",
                 "61252",
             }:
@@ -261,6 +264,7 @@ def analyze(model, joints, planning, replay):
         "tilt_hinges": kinds["hinge"],
         "lattice_frames": 0,
         "ball_joints": kinds["ball"],
+        "joint_pairs": [(b, a) for (a, b), fit in joints.items() if fit["kind"] in {"ball", "hinge", "clip", "snap"}],
         "pivots": 0,
         "leaf_sprays": 0,
         "vertical_rotors": 0,

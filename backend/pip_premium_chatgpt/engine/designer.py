@@ -23,7 +23,7 @@ def standing_bird(prompt):
     """Offer the slim torso, fan and foot assemblies for relevant bird requests."""
     return bool(
         re.search(
-            r"\b(?:peafowl|peacocks?|peahens?|pheasants?|quails?|partridges?|grouse|roadrunners?|turkeys?|roosters?|cranes?|flamingos?|herons?|egrets?|ostrich(?:es)?)\b|\b(?:standing|freestanding|crested) birds?\b",
+            r"\b(?:pigeons?|doves?|peafowl|peacocks?|peahens?|pheasants?|quails?|partridges?|grouse|roadrunners?|turkeys?|roosters?|cranes?|flamingos?|herons?|egrets?|ostrich(?:es)?)\b|\b(?:standing|freestanding|crested) birds?\b",
             prompt,
             re.IGNORECASE,
         )
@@ -262,11 +262,14 @@ class Design:
             from .modules import modular
 
             return modular(self)
-        from . import body_study
+        from . import body_study, figure_draft, premium_studies
 
         targets.prepare(self)
         body_study.prepare(self)
+
         items = self.input()
+        # Only show the seated alternative when no more specific build fits.
+        items += premium_studies.evidence(self) or figure_draft.evidence(self)
         items.append(api.say("Design and build it now. "))
         if retry:
             items.append(

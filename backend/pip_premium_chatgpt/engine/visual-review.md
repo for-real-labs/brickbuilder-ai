@@ -126,3 +126,75 @@ The original stays eligible. The usual visual vote includes the extra candidate 
 The workshop inspects the whole assembly after local repair. Up to four extra views focus on named features while retaining occlusion by the rest of the model. See `v1/details.json` for frame names, target IDs, part counts and image digests. The critic sees the request, original reference images, targets, measured outlines, four ordinary views and these close-ups. It does not see the assembly donors. The reviser receives the program and the relevant construction studies for features that still need work. This is a full-model review with targeted edits. There is no paid approval round after every part.
 
 The designer puts a unique `-- @section entrance` marker before a self-contained block. A revision to a program with multiple markers returns up to three complete changed blocks. `vision-1.txt` records the response, `vision-1-patch.json` the base and changed IDs, and `vision-1.lua` the assembled result. Unknown or repeated names, an interrupted edit, and text before the first marker cannot replace a working build. Old and incomplete drafts without usable markers use the full-program format. If a multi-block edit fails, the engine checks the edits independently and can retest a surviving pair. Every candidate must pass the same physical and assembly checks before selection.
+
+## Human figures
+
+The figure domain offers optional Lua assemblies. The ball elbow uses the same
+local socket frame as a side-mounted panel. It rotates the complete pair to face
+outward, with a separate bearing extension for a raised forearm. The upper arm can
+be supplied by the designer. The neck takes a callback for a custom head. The shoe
+leaves the ankle free. See [the figure prompt](prompts/figure.txt) for dimensions.
+The angler remains an independently retrieved reference. None of its placements are
+inserted by these helpers.
+
+The optional cuff and mitt on a ball arm keep the load beyond the single stud
+to five parts. A cuff uses an inverted bow on the underside. A mitt carries two
+outward curves on a transverse plate. A contour panel mounts a curved skin on
+a vertical pair of side-stud posts. A second panel on the opposite face can
+share the core. Its band can carry a different color without stacking a stripe
+through the entire limb.
+
+When comparing stock for eligible figures, the workshop can propose a single
+additional candidate with `fitStock("continuous")`. It combines touching runs
+of upright rectangular plates and bricks of one section and color along each
+axis. It keeps shaped parts and the occupied volume, and checks the assembled
+result again. A taller rectangular brick still counts as rectangular stock.
+The original remains available for review. An otherwise identical vote on
+all visual axes and target ratings can favor the packed base when its piece
+count drops. The ranking records this as equivalent construction separately
+from evidence of a visible repair. A packed revision still needs to demonstrate
+improvement over the original.
+
+Use the broad boot for a wider heel and the padded hand for an upright wrist
+under a heavy glove. The latter has two opposed shells and a third mount on the
+thumb side. Keep it off the single-stud socket.
+
+Inspect the following evidence separately.
+
+- The technique files list the offered lessons. The executed methods record the
+  sandbox branches taken, including a method whose parts might later be overwritten.
+- Each figure candidate's validation and review notes record physically matched
+  joint pairs in elbow sections. An explicit rigid-arm explanation records intent.
+  A whole-model replay failure leaves articulation unverified. Section names are
+  supplied by the designer, so a joint with an unidentified role can go uncredited.
+  A successful replay checks the assembled pose, without testing the full range of
+  motion, strength or friction.
+- The reviewer evaluates the rendered anatomy, silhouette and use of curves.
+  The construction tie-break adds up to 0.25 points on a ten-point scale after a
+  visual assessment. It measures the fraction of shaped and curved pieces separately
+  in the head, torso, arms and legs, capped at 20% and 10% respectively. If an elbow
+  method was offered, one fifth of this bonus depends on a verified connection or
+  partial credit for an explicit rigid design decision. The physical eligibility
+  and targeted improvement checks still apply.
+
+## Scale and specialized mounts
+
+Before general stock guidance, the workshop records a construction plan for
+retrieved studies in `construction-plan.json`. Each selected section contributes
+its measured piece count and up to four relevant stock options. Known mounting
+chains, hinges, clip assemblies, brackets and side studs precede simpler forms.
+Individual catalog mounts remain subject to color, clearance and replay checks.
+The general stock search preserves its feature shortlist and presents complex
+supported routes first.
+
+For a figure inside a diorama, the scale reference comes from the figure section
+of the same donor. The measured mix counts rectangular pieces, known curves
+and distinct design IDs in that section. These guide scale without setting quotas.
+The section can be found through a matched section even when there is
+no whole-model match. Dimensions describe the donor's pose. Prompt constraints
+override this starting point. The first revision keeps the original scale context.
+
+For non-vehicle photo analysis that reaches its output limit, the workshop can
+keep a complete subject and feature list followed by truncated optional fields.
+The target record identifies the last fully decoded field. An incomplete feature
+list still falls back to the original brief.

@@ -1,17 +1,19 @@
 """Choose measured examples for the detected features, after inspection."""
 
 import json
+import re
 
-from . import portfolio, provider as api
+from . import portfolio
+from . import provider as api
 from .catalog import tokens
 from .paths import REF, write_json
 from .references import index, inspect_assembly, keywords
 
 DOMAINS = {
-    "architecture": "lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
+    "architecture": "carport lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
     "car": "car sedan convertible sports coupe vehicle suv tesla mustang bmw porsche roadster crossover hatchback fastback lamborghini ferrari sian mclaren corvette volkswagen campervan truck",
     "flight": "plane helicopter airplane aircraft jet rotor airliner seaplane floatplane airfoil biplane",
-    "bird": "bird owl parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
+    "bird": "bird owl dove parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
     "insect": "butterfly insect bug moth beetle ladybug dragonfly",
     "rail": "train locomotive railway",
     "fauna": "animal elephant mammal trunk tusk dragon bat wyvern",
@@ -19,9 +21,9 @@ DOMAINS = {
     "bridge": "bridge suspension viaduct pylon",
     "figure": (
         "sculpture figure diorama figurine statue character human humanoid person people "
-        "man men woman women fisherman fishermen fisherwoman angler fisher astronaut guitarist"
+        "man men woman women fisherman fishermen fisherwoman angler fisher astronaut guitarist officer policeman policewoman cop"
     ),
-    "woodland": "tree woodland canopy foliage maple fir spruce evergreen pine shrub garden forest",
+    "woodland": "tree woodland canopy foliage maple fir spruce evergreen pine shrub garden forest palm sakura cherry conifer",
     "household": "typewriter oven espresso coffeemaker kettle candle toaster console appliance furniture table chair sofa couch armchair desk lamp bed",
 }
 # Constrain ambiguous terms (wing, frame, door) while allowing cross-subject
@@ -65,6 +67,17 @@ def subject(text):
     words = tokens(text)
     if "beetle" in words and words & {"volkswagen", "vw", "car"}:
         return "car"
+    if "trunk" in words and words & {"tree", "pine", "maple", "fir", "spruce", "palm", "sakura", "conifer"}:
+        # Keep an explicit animal subject, but a tree trunk alone is not an animal.
+        words = words - {"trunk"}
+    if re.search(r"\ba[- ]frame\b", text, re.IGNORECASE) and words & {
+        "mountain",
+        "dormer",
+        "roof",
+        "chimney",
+        "gable",
+    }:
+        words = words | {"architecture"}
     # Foliage is often secondary scenery, even when many species are named.
     main = [d for d in DOMAINS if d != "woodland" and words & tokens(DOMAINS[d])]
     if main:
@@ -254,6 +267,8 @@ def restore(d, plan):
     d.feature_plan = plan
     table = {r["id"]: r for r in index()}
     d.refs = [table[k] for k in plan["references"] if k in table]
+    if plan["domain"] == "figure" and d.o.workshop and "jointArm(" not in d.sys:
+        d.sys += "\n" + template("figure")
     architecture = plan["domain"] == "architecture"
     if architecture and "function gable" not in d.sys and "gable(x,z,y,w,d," not in d.sys:
         d.sys += "\n" + template("architecture")

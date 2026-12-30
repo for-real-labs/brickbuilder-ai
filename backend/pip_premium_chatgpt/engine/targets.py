@@ -194,6 +194,19 @@ def checklist(d, study=None, focus=None):
                 "Exclude the setting. Keep the subject facing +z.\n" + json.dumps(d.outlines)
             )
         )
+    if d.o.strategy == "G" and getattr(d, "feature_plan", None):
+        from . import study_plan
+
+        plan = d.feature_plan
+        if plan.get("studies"):
+            file = d.path / "construction-plan.json"
+            if file.is_file():
+                choices = json.loads(file.read_text())
+            else:
+                choices = study_plan.plan(plan["studies"], plan["domain"])
+                write_json(file, choices)
+            if choices:
+                items.append(api.say(study_plan.describe(choices)))
     if d.o.strategy == "G" and (advice := part_advisor.guidance(d.surfaces, d.o.prompt)):
         items.append(api.say(advice))
     if d.o.strategy == "G":
@@ -251,6 +264,30 @@ def restore(d):
         d.o.photos = tuple(str(d.path / f["file"]) for f in files)
 
 
+def completed_fields(text):
+    """Keep only fully decoded top-level fields when optional photo detail was cut off."""
+    decoder = json.JSONDecoder()
+    rest = text[text.index("{") + 1:].lstrip()
+    fields = {}
+    while rest:
+        try:
+            key, end = decoder.raw_decode(rest)
+            rest = rest[end:].lstrip()
+            if not isinstance(key, str) or not rest.startswith(":"):
+                break
+            value, end = decoder.raw_decode(rest[1:].lstrip())
+            fields[key] = value
+            rest = rest[1:].lstrip()[end:].lstrip()
+            if not rest.startswith(","):
+                break
+            rest = rest[1:].lstrip()
+        except ValueError:
+            break
+    if not fields.get("subject") or not fields.get("features"):
+        raise ValueError("Incomplete photo feature list")
+    return fields
+
+
 def prepare(d):
     if d.prepared or not d.o.workshop or d.o.strategy not in ("E", "G"):
         return
@@ -300,9 +337,13 @@ def prepare(d):
             cap=limit,
         )
         (d.path / "target.txt").write_text(text)
-        if status != "ok":
+        if status == "max_tokens" and data["photos"] and not car:
+            raw = completed_fields(text)
+            data["truncated_after"] = list(raw)[-1]
+        elif status == "ok":
+            raw, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
+        else:
             raise api.ProviderError("Incomplete target analysis " + status)
-        raw, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
         if not isinstance(raw, dict):
             raise ValueError("Invalid target")
         data["subject"] = str(raw.get("subject", ""))[:150]

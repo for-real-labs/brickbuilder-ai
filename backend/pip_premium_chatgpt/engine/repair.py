@@ -2,7 +2,7 @@
 
 from .bond import bind_courses, reinforce, seam, widen
 from .build import Draft, Plan, direction, integer, volume
-from .parts import ROLLING, colors, profile, rectangles, standard
+from .parts import BALLS, ROLLING, colors, profile, rectangles, standard
 from .physical import UP, analyze, axial, components, ints
 from .sandbox import interpret
 
@@ -154,7 +154,7 @@ def remedy(parts, changes, prior=None):
             lose = set(i for g in groups[1:] for i in g)
             if len(lose) <= min(
                 max(40, min(80, 0.015 * len(parts))), 0.045 * len(parts)
-            ) and not any(parts[i].part in ROLLING for i in lose):
+            ) and not any(parts[i].part in ROLLING or parts[i].part in BALLS for i in lose):
                 kept = [p for j, p in enumerate(parts) if j not in lose]
                 check, _, seq, _ = analyze(kept)
                 if check["valid"]:
@@ -244,6 +244,35 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if any(cmd[0] == "reviewedModel" for cmd in cmds):
+        from .reviewed_build import compile_model
+
+        if len(cmds) != 1:
+            raise ValueError("reviewedModel already builds a complete assembly")
+        return compile_model(cmds[0][1:])
+    if any(cmd[0] == "seatedFigure" for cmd in cmds):
+        from .figure_draft import compile_figure
+
+        if len(cmds) != 1:
+            raise ValueError("seatedFigure builds a complete model including its seat")
+        return compile_figure(cmds[0][1:])
+    if cmds and cmds[-1] == ["fitStock", "continuous"]:
+        from .continuous import compact
+
+        original = _requested(cmds[:-1], repair)
+        if not original.ready():
+            raise ValueError("Only pack an eligible original assembly")
+        parts = compact(original.parts)
+        saved = len(original.parts) - len(parts)
+        if not saved:
+            raise ValueError("No compatible runs of supports")
+        report, _, order, _ = analyze(parts)
+        changes = [*original.changes, {"action": "pack continuous supports", "saved": saved}]
+        return Draft(parts, report, order, changes, original.before, original.raw)
+    return _requested(cmds, repair)
+
+
+def _requested(cmds, repair):
     if not any(cmd[0] in ("preferPart", "flagMount") for cmd in cmds):
         return _core(cmds, repair)
     from .stock_choices import apply

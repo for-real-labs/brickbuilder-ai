@@ -6,8 +6,9 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from . import body_study, features, materials, part_advisor, regions, silhouette, techniques
+from . import body_study, features, figure, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
+from . import variations
 from .designer import extract
 from .parts import NAMED, RECT, ROAD_RIMS, layout_colors, profile
 from .paths import write_json
@@ -172,6 +173,16 @@ def assess(
             )
         )
         rows.extend(image_block(Path(folder) / (name + ".png"), side) for name in names)
+        validation = Path(folder) / "validation.json"
+        if validation.is_file() and (detail := json.loads(validation.read_text()).get("figure")):
+            measured = {k: v for k, v in detail.items() if k not in ("rigid_reason", "score")}
+            rows.append(
+                say(
+                    "Assess anatomy, taper, curvature and useful articulation for this pose "
+                    "under shaping and part choice. Check the renders for suitability. "
+                    "Construction evidence: " + json.dumps(measured)
+                )
+            )
         if plan:
             rows.extend(silhouette.evidence(Path(folder)))
             rows.extend(regions.evidence(Path(folder)))
@@ -308,6 +319,10 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
             completion=status,
         )
         info["valid"] = d.ready()
+        if comparison := variations.revision(path, d):
+            info["variation"] = comparison
+        if evidence := figure.evidence(path, d, src):
+            info["figure"] = evidence
         rims = Counter((p.part, p.color) for p in d.parts if p.part in ROAD_RIMS)
         if rims:
             info["rims"] = [
@@ -355,6 +370,22 @@ def feedback(d, info):
             }
         )
     ]
+    if comparison := info.get("variation"):
+        lines.append(
+            f"Compared with {comparison['source']}, shaped stock "
+            f"{comparison['reference_shaped_percent']}% → {comparison['shaped_percent']}%, "
+            f"dimensions in LDU {comparison['reference_dimensions_ldu']} → {comparison['dimensions_ldu']}. "
+            "Check requested size and pose first. If shaping was lost, revisit specialized "
+            "mounts and contours. Inventory overlap is descriptive, never a quota."
+        )
+    if detail := info.get("figure"):
+        lines.append("Figure evidence: " + json.dumps(detail))
+        if detail["bent_arms_selected"] and not detail["elbow_pairs"] and not detail["rigid_reason"]:
+            lines.append(
+                "Resolve missing elbow connections with jointArm or another fitted mechanism "
+                "in an elbow section, or explain a deliberate rigid pose with @rigid-arms."
+            )
+        lines.append("Revisit rectangular regions with shaped parts appropriate to the subject.")
     # A long roof seam can produce hundreds of contact reports. Report each
     # distinct pair of sections before using any space on repeated contacts.
     by_region = {}
@@ -892,6 +923,10 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
                 score = 10 * outlines[k]["overlap"]
             else:
                 score = (1 - weight) * score + 10 * weight * outlines[k]["overlap"]
+        if "figure" in info[k] and grade.get("scores"):
+            bonus = 0.25 * info[k]["figure"]["score"]
+            ranking[k]["construction_bonus"] = bonus
+            score += bonus
         ranking[k]["combined"] = score - 0.025 * min(risk(k), 16)
         return (ranking[k]["combined"], -risk(k), fidelity, names.index(k))
 
@@ -920,7 +955,7 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
                     )
                     del decisions["stock"]
     if challenge:
-        from .refinement import improvement
+        from .refinement import equivalent_supports, improvement
 
         base = challenge["base"]
         for k in list(decisions):
@@ -928,7 +963,9 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
                 continue
             change = improvement(design.target, challenge["focus"], stats[base], stats[k])
             ranking[k]["progress"] = change
-            if not change["proven"]:
+            if k == "stock" and equivalent_supports(fit, base, stats, info):
+                ranking[k]["equivalent_supports"] = True
+            elif not change["proven"]:
                 ranking[k]["excluded"] = change["reason"]
                 del decisions[k]
     winner = max(decisions, key=decisions.get)

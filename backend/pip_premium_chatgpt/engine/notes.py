@@ -127,7 +127,9 @@ def describe(root):
         "sections": sections,
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
+        "construction_plan": read(root / "construction-plan.json"),
         "targets": {str(f["id"]): f["section"] for f in target.get("features", [])},
+        **keep(final, "figure"),
         "geometry": keep(body, "config", "reason", "tested"),
         "techniques": reason_rows(root, final.get("techniques", [])),
         "offered": {
@@ -157,6 +159,7 @@ def describe(root):
                            source="agent request" if requested else "placement check")
                 notes.setdefault("part_gaps", []).append(gap)
         summary = keep(row, "valid", "parts", "completion", "rims")
+        summary.update(keep(row, "figure"))
         if row.get("errors"):
             summary["problem"] = str(row["errors"][0])[:200]
         if row.get("body_study", {}).get("preserved") is False:

@@ -332,6 +332,23 @@ def trial(design, records, drafts):
     for key, info in records.items():
         if not eligible(info) or not drafts[key]:
             continue
+        if info.get("figure"):
+            from .continuous import compact
+
+            parts = drafts[key].parts
+            saved = len(parts) - len(compact(parts))
+            if saved and (best is None or saved >= best[1]["priority"]):
+                best = (
+                    key,
+                    {
+                        "section": "Continuous supports",
+                        "kind": "continuous",
+                        "saved": saved,
+                        "priority": saved,
+                        "color": None,
+                        "tint": None,
+                    },
+                )
         for option in shortlist(drafts[key].parts, design.o.prompt, design.surfaces, 1):
             if best is None or option["priority"] >= best[1]["priority"]:
                 best = (key, option)
@@ -339,9 +356,13 @@ def trial(design, records, drafts):
         return
     base, option = best
     src = (design.path / base / "design.lua").read_text()
-    args = ",".join(
-        json.dumps(option[k], ensure_ascii=False)
-        for k in ("section", "kind", "color", "tint", "axis")
+    args = (
+        '"continuous"'
+        if option["kind"] == "continuous"
+        else ",".join(
+            json.dumps(option[k], ensure_ascii=False)
+            for k in ("section", "kind", "color", "tint", "axis")
+        )
     )
     code = src + "\nfitStock(" + args + ")\n"
     basis = records[base].get("body_study", {}).get("basis")

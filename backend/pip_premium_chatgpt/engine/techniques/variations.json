@@ -1,0 +1,57 @@
+[
+  {
+    "id": "uniform-jacket",
+    "mounts": [
+      "figure"
+    ],
+    "parts": [
+      "15068",
+      "3941"
+    ],
+    "feature": "uniform officer badge jacket",
+    "shape": "service belt pockets shoulders",
+    "how": "serviceJacket(waist,shirt,gold) returns the shoulder height for jointArm. Use x=-7 and 5, z=0.",
+    "benefit": "Side skins round the chest while the shoulders clear the swinging arms."
+  },
+  {
+    "id": "timber-casement",
+    "mounts": [
+      "architecture"
+    ],
+    "parts": [
+      "87552"
+    ],
+    "feature": "house cottage facade windows",
+    "shape": "timber two storey paired casements",
+    "how": "timberStoreys(w,d,levels,wall,door) returns wall height for gable(0,0,height,...).",
+    "benefit": "Window pairs repeat between sill courses and keep both roof rails continuous."
+  },
+  {
+    "id": "facade-bays",
+    "mounts": [
+      "architecture"
+    ],
+    "parts": [
+      "87552"
+    ],
+    "feature": "modern house carport glazing entrance",
+    "shape": "flat roof glass front black mullions",
+    "how": "glassPavilion(depth,span,wall,door,roof) uses 12..28 deep walls and an 8..20 stud attached carport.",
+    "benefit": "Six glass bays flank the entrance and two narrow columns support the lower carport roof."
+  },
+  {
+    "id": "palm-crown",
+    "mounts": [
+      "woodland"
+    ],
+    "parts": [
+      "2417",
+      "2423",
+      "3941"
+    ],
+    "feature": "palm tree trunk fronds crown",
+    "shape": "tropical leaning curved radial canopy",
+    "how": "palmTree(base,segments,angle) grows on a supported 2x2 patch at 0,0 with 3..10 segments and 8..20 degree frond offsets.",
+    "benefit": "The trunk shifts on overlapping plates. Alternating branch axes support eight spreading fronds."
+  }
+]

@@ -67,6 +67,19 @@ def panel(x, z, y, direction, base, degrees, assembly, section):
                 Instance(p.part, p.color, pos, lid.matrix @ p.matrix, section + " / " + p.section)
             )
         return out, 2, 1, 3
+    if direction in ("P", "Q"):
+        # Rotate the complete side-ball fixture about its pin, preserving the
+        # local socket frame and insertion axis for either side of a limb.
+        from .parts import rotation
+
+        right = direction == "P"
+        frame = rotation("R" if right else "L")
+        pieces, _, _, _ = panel(0, 0, 0, "S", base, 180 - degrees if right else degrees - 180, assembly, section)
+        origin = np.array([20 * x, -8 * y, 20 * z + 10])
+        return [
+            Instance(p.part, p.color, origin + frame @ (p.xyz - [10, 0, 0]), frame @ p.matrix, p.section)
+            for p in pieces
+        ], 1, 2, 1
     if direction in ("S", "E"):
         # Rear-facing ball on the side (S) or end (E) of a horizontal 1x2.
         # Locate the pivot from the actual socket in the drawing. Rotation

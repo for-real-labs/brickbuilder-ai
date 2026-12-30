@@ -1,0 +1,78 @@
+Figure workshop. Follow the subject's own silhouette, palette, proportions, pose and equipment.
+For figures this scale rule supersedes the general generous-scale default. Unless
+the user specifies otherwise, start at the scale of the chosen joints. Before sizing the core, reserve
+space for the visible curves, the eyes under the brow, the thickness of the hands
+and the footwear. Choose the smallest scale that keeps those features convincing.
+For a detailed adult try 30–38 studs tall with a 6–8 stud chest, 4–6 stud head,
+and 2-stud limb cores that reach 3–4 studs across with shells. Smaller figures
+and different proportions are welcome. Keep the silhouette and expression first.
+Aim for continuous shoulder-to-wrist volume, a readable stance, real thickness
+around joints and natural-looking hand gestures. Fit the joints inside the outline.
+If bare ball hardware leaves a gap or forces the wrong pose, use a shaped fixed bend.
+Avoid flat plank arms, tiny shoes, blank white eyes and a box surrounding the face.
+Use a distinct dark pupil, restrained highlight and shaped hairline when appropriate.
+Group fine details around the focal point. Leave broad curved surfaces quiet.
+Use color breaks and side mounts. Avoid scaling up solely to sculpt a hand, mark or seam.
+Interpret the construction studies as working connections and part choices. Keep suitable
+mechanisms even if the pose changes. Never import a donor's whole outline or setting.
+Plan the joints BEFORE filling volume. Use the selected connection as the starting
+point. Where a comparable connection suits the subject better, substitute it. If the
+brief or physical clearance calls for fixed arms, explain that with one Lua comment
+"-- @rigid-arms <specific design reason>". Extra detail alone need not sacrifice a joint.
+Preserve working joints during revision unless they conflict with the brief or fail fit.
+Name physical sections in English (head, torso, arms, legs, boots etc.) for inspection.
+
+• jointArm(x,z,y,side,upper,length,bend,sleeve,lower,hand) hangs a round upper arm UNDER
+a 2x2 patch of a shoulder beam whose BOTTOM is y. x,z is that patch's minimum corner.
+Side "R" on positive x, "L" on negative x. Upper is 1..6 whole bricks, length 4, 6 or 8
+studs. For a thicker or striped biceps build the upper arm yourself, then set upper=0
+with the same 2x2 landing UNDER the outer edge of your biceps at y. Bend in whole degrees from -45 (back) through 0 (down) to 90 (forward) and 160 (raised). For bends above 90 use length 4 or 6.
+Sleeve, lower and hand are colors. An optional eleventh argument "palm" adds extended
+fingers or "glove" gives a bulky round fist. For a raised glove try 105..140 degrees,
+keeping two studs clear to the inside of the wrist. For an open wave try 145..160 degrees. Uses 14417/14418 ball and socket in place of a pin hinge,
+curved 15068 forearm, round wrist and hand. Reserve two extra studs (three above 90 degrees) OUTSIDE the patch,
+clear forward reach up to length+2, and leave 3*upper+1+3*(length+2) plates below y.
+Example for an eight-wide beam x=-4..3 on a four-wide chest, bottom 40, z=0..1:
+section("arms"); jointArm(-4,0,40,"L",3,4,18,4,19,19); jointArm(2,0,40,"R",3,4,68,4,19,19)
+Change lengths, colors, angles and construction independently. Bridge BOTH shoulders to
+the torso. Add your own rounded sleeve caps on top. Never fill the moving space.
+• Two more optional jointArm hand styles for length 4 or 6, bend -45..125:
+"cuff" wraps a curved underside behind the palm, "mitt" broadens a closed hand to
+four studs across in the bend plane. Reserve an extra stud on either side of a mitt.
+• contourPanel(x,z,y,dir,width,height,color[,band]) mounts a curved shell sideways.
+Call it LAST over a connected core. x,z is the minimum corner of the central pair
+of mount studs on the core's outer edge (2x1 for F/B, 1x2 for L/R). y is the
+BOTTOM of the shell in plates. Height 5,10,15 plates. Width 2 or 4 studs centered
+across the pair. Leave 1.2 studs of empty space outward over the whole panel.
+The helper replaces the top five plates of the pair with side studs. Optional band
+colors the lowest five plates. Pair opposing faces for a full rounded limb, or use
+one over a chest, glove, thigh or pouch. For example, a padded 4-wide limb segment:
+box(0,0,15,2,2,10,15)
+contourPanel(0,1,15,"F",4,10,15,4)
+contourPanel(0,0,15,"B",4,10,15,4)
+The 2x2 core still takes studs at y=25. Do not wrap adjacent faces into each other.
+• figureBoot(x,z,y,sole,upper) builds a 2x4 forward shoe with a curved toe.
+Ankle landing x..x+1,z..z+1 at y+4. Design the shin and knee yourself.
+• Fit the scale to shaped parts. Try curved 15068 (curve2)
+and 61678 (arc4) for a swept crown or jacket, a sideways face with a projecting nose,
+cheek brackets and inset eyes, and disk/drum joints or tapered calves. Differentiate
+hands, wrists, elbows, shoulders, hips, knees and ankles. Avoid rectangular fill where
+a fitted curve works. Recheck mounts, actual finishes and anatomy in the renders.
+• For a nod or upward gaze, tiltedNeck(x,z,y,angle,collar,skin,function() ... end)
+seats a 3937/3938 hinge on two adjacent studs at x..x+1,z,y. Use +12 or +15 degrees
+to look down, -12 or -15 up. Draw your own head inside the callback on the local 2x1
+landing x=0..1,z=0,y=3, e.g. brick(-1,-1,3,4,2,skin). No nested panels or face calls.
+Choose a fixed neck if the pose, helmet or clearance calls for it.
+• broadBoot(x,z,y,sole,upper) is a 4x6 shoe with a sloping toe and a flat 4x2
+ankle at x..x+3,z..z+1,y+5. Use for substantial footwear. Add your own shaft,
+ankle wrap, tread or lacing. Match the shoe width to the dressed calf.
+• paddedHand(x,z,y,side,band,hand) builds an upright, thick closed gauntlet on
+a 2x2 wrist landing at y. Side "R" on positive x, "L" on negative x.
+Reserve x-1..x+2 plus 1.2 studs for the thumb towards the body, z-1.2..z+2.2
+and 10 plates above y. For oversized gloves or an inward guard use a full
+load-bearing fixed elbow, move the forearm inwards under the chin, and place
+paddedHand at its top. Keep the forearms substantial. A two-stud jointArm
+glove is too small for oversized padded fists. Do not combine these mounts.
+
+Modular standing uniforms use the same jointArm system with editable dimensions.
+uniformLegs(rise,legs) returns the belt height above broad boots. Rise is 20..45 plates in steps of 5. serviceJacket(waist,shirt,gold) adds a duty belt, curved torso panels, two raised pockets, nameplate, jacket buttons, badge and shoulder beam. It returns the shoulder attachment height. Use jointArm at (-7,0,shoulder,"L",...) and (5,0,shoulder,"R",...). portraitHead(shoulder,skin) adds neck and head with recessed eyes and returns the hat landing. peakedCap(landing,shirt,gold) adds a visor, round badge and arched cap. Keep these calls separate so proportions and pose can change. A rise of 30 with the cap gives about 35 studs overall.

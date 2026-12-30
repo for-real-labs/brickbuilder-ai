@@ -62,9 +62,14 @@ function gable(x,z,y,w,d,pitch,roof,trim,wall,options)
   end
   if flue then
     section("stovepipe")
-    piece("disk",cx-1,flue,peak,71)
-    for k=0,2 do piece("drum",cx-1,flue,peak+1+3*k,72) end
-    piece("coin",cx-1,flue,peak+10,0)
+    if o.brickStack then
+      for k=0,2 do brick(cx-1,flue,peak+3*k,2,2,o.brickStack) end
+      tile(cx-1,flue,peak+9,2,2,0)
+    else
+      piece("disk",cx-1,flue,peak,71)
+      for k=0,2 do piece("drum",cx-1,flue,peak+1+3*k,72) end
+      piece("coin",cx-1,flue,peak+10,0)
+    end
   end
   section("left roof plane")
   roofplane(x,z,y,"L",d,run+extra,extra,a,trim,roof,o.rib or 0)
@@ -300,4 +305,121 @@ function woodland(x,z,y,height,kind,palette,seed,wood,style)
   else
     crown(x+1,z+1,top-3,0,1,true,palette,seed+1)
   end
+end
+
+function timberStoreys(w,d,levels,wall,door)
+  technique("timber-casement")
+  assert(w>=20 and w<=36 and w%2==0 and d>=8 and d<=30 and levels>=1 and levels<=3,"storey dimensions")
+  section("foundation")
+  box(0,0,0,w,d,3,71)
+  for level=0,levels-1 do
+   local y=3+level*18
+   section("siding")
+   box(0,0,y,w,d,18,wall)
+   erase(1,1,y,w-2,d-2,18)
+   for _,x in ipairs({0,w-1}) do paint(x,0,y,1,d,18,15);paint(x,1,y,1,d-2,18,wall) end
+   for _,x in ipairs({2,w-7}) do
+    section("framed windows")
+    paint(x,d-1,y+3,5,1,12,15)
+    for _,off in ipairs({0,3}) do
+     erase(x+off,d-1,y+4,2,1,9)
+     piece("sideGlass",x+off,d-1,y+4,40,"F")
+     brick(x+off,d-1,y+10,2,1,40)
+    end
+    box(x,d-1,y+2,5,2,1,15)
+   end
+  end
+  section("Entrance")
+  paint(w//2-2,d-1,3,4,1,14,15)
+  paint(w//2-1,d-1,3,2,1,12,door)
+  face(w//2,d-1,8,"F",door,"dot",297)
+  box(w//2-3,d,0,6,3,1,71)
+  box(w//2-3,d,1,6,2,1,71)
+  box(w//2-3,d,2,6,1,1,71)
+  return 3+18*levels
+end
+
+function glassPavilion(d,span,wall,door,roof)
+  technique("facade-bays")
+  assert(d>=12 and d<=28 and span>=8 and span<=20,"pavilion dimensions")
+  local w=30
+  section("Foundation and porch")
+  box(-span,0,0,w+span,d+1,2,71)
+  section("Side walls")
+  box(-span,0,2,w+span,1,16,wall)
+  box(0,1,2,2,d-1,16,wall)
+  box(w-2,1,2,2,d-1,16,wall)
+  erase(0,6,8,2,4,6)
+  for _,z in ipairs({6,8}) do
+   piece("sideGlass",0,z,8,40,"L")
+   piece("sideGlass",1,z,8,40,"L")
+  end
+  section("Glass facade")
+  box(2,d-1,2,w-4,1,1,0)
+  for _,x in ipairs({2,5,8,17,20,23}) do
+   for j=0,1 do piece("sideGlass",x+1,d-1,3+6*j,40,"F") end
+   box(x,d-1,3,1,1,12,0)
+  end
+  box(26,d-1,3,1,1,12,0)
+  box(27,d-1,3,1,1,12,15)
+  box(2,d-1,15,w-4,1,1,0)
+  box(2,d-1,16,w-4,1,2,15)
+  section("Door")
+  box(11,d-1,3,1,1,12,0)
+  box(12,d-1,3,4,1,12,door)
+  box(16,d-1,3,1,1,12,0)
+  face(12,d-1,8,"F",door,"dot",0)
+  tile(12,d,2,4,1,71)
+  section("Carport")
+  for _,z in ipairs({3,d-1}) do box(1-span,z,2,1,1,13,15) end
+  erase(-span,0,15,span,1,3)
+  box(-span,0,15,span,d+1,2,15)
+  box(-span,0,17,span,d+1,1,roof)
+  section("Roof")
+  box(-1,-1,18,w+2,d+3,2,15)
+  box(-1,-1,20,w+2,d+3,1,roof)
+  box(8,4,21,2,2,3,72)
+  tile(8,4,24,2,2,0)
+end
+
+function palmTree(base,segments,angle)
+  technique("palm-crown")
+  assert(segments>=3 and segments<=10 and segments%1==0 and angle>=8 and angle<=20,"palm dimensions")
+  section("Curved trunk")
+  local y,x=base,0
+  for i=1,segments do
+   for j=0,2 do piece("drum",x,0,y+j*3,70) end
+   y=y+9
+   if i==segments//3 or i==2*segments//3 then
+    plate(x,0,y,3,2,70)
+    plate(x,0,y+1,3,2,70)
+    x=x+1
+    y=y+2
+   end
+  end
+  section("Crown")
+  for k=0,3 do
+   local a=k%2==0 and 1 or 0
+   local b=1-a
+   plate(x-2*a+b,a-b*2,y,1+5*a,1+5*b,288)
+   for _,s in ipairs({1,-1}) do
+    local endpos=s==1 and 3 or -2
+    local theta=k<2 and angle or -angle
+    panel(x+a*endpos+b,b*endpos+a,y+1,"T",288,theta,function()
+      local dir=a==1 and (s>0 and "L" or "R") or (s>0 and "B" or "F")
+      local dx,dz=a*s,b*s
+      local function point(u,v) return dz*u+dx*v,dx*u+dz*v end
+      local function spray(kind,u,v,h,r,l,c)
+        local p,q=point(u-r,v)
+        local t,w=point(u+r,v+l)
+        piece(kind,math.min(p,t),math.min(q,w),h,c,dir)
+      end
+      spray("frond",0,0,0,2,5,k<2 and 288 or 2)
+      for _,side in ipairs({-1,1}) do spray("leaf",2*side,3,1,1,3,2) end
+    end)
+   end
+   y=y+3
+   if k<3 then piece("disk",x,0,y-2,288);piece("disk",x,0,y-1,288) end
+  end
+  piece("dome",x,0,y-2,2)
 end
