@@ -244,6 +244,10 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    if cmds[0][0] == "editStudy":
+        from .study_edits import compile_edits
+
+        return compile_edits(cmds)
     if cmds[0][0] == "adaptFigure":
         from .figure_edits import compile_edits
 

@@ -78,6 +78,11 @@ def subject(text):
         "gable",
     }:
         words = words | {"architecture"}
+    # A tree can be the main build even when it carries another subject.
+    lead = re.split(r"\bwith\b", text, maxsplit=1, flags=re.IGNORECASE)
+    if len(lead) == 2 and re.search(r"\btree\s*$", lead[0], re.IGNORECASE):
+        if subject(lead[0]) == "woodland":
+            return "woodland"
     # Foliage is often secondary scenery, even when many species are named.
     main = [d for d in DOMAINS if d != "woodland" and words & tokens(DOMAINS[d])]
     if main:

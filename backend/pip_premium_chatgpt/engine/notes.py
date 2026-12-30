@@ -128,6 +128,8 @@ def describe(root):
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
         "construction_plan": read(root / "construction-plan.json"),
+        "study_edits": read(root / "study-edits.json"),
+        "study_adaptation": final.get("study_adaptation"),
         "figure_edits": read(root / "figure-edits.json"),
         "targets": {str(f["id"]): f["section"] for f in target.get("features", [])},
         **keep(final, "figure", "figure_adaptation"),
