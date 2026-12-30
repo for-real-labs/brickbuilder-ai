@@ -96,6 +96,21 @@ would hide existing detail. A candidate needs a valid instruction sequence
 before it can enter the detail comparison. The extra images count against
 the same budget as the rest of the job.
 
+For adjacent tapered groups on round pivots, the same final review can also
+include a coordinated pose. Pip renders angle and length options into masks,
+then scores neighboring pairs against the reference. A spacing penalty
+discourages tips from crossing in the picture. The search checks each move
+against fixed parts and other groups. Where a row of pivots has accessible
+studs, Pip can add a curved cover on one or two round supports. Both posts
+go in before the cover plate. If the covered assembly fails the workshop,
+the uncapped pose can qualify through its own replay.
+
+The candidate's `fit.json` stores pivot indices, relative degrees and replacement
+lengths in studs. A length of zero preserves the original pieces. The
+`covers` records include mount and brace indices for the posed build, followed
+by the angle in degrees and lift in plates. A null brace denotes a single
+support. Check these attachments by hand before ordering parts.
+
 ## Sculpting tools
 
 A script can choose a local frame and build with individual parts or use the

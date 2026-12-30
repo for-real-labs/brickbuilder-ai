@@ -54,13 +54,19 @@ In the staged run Claude preferred five broader vanes, a rounded crown and a hig
 
 A separate run started with the photo alone. It first qualified at $0.513194 and stopped at $1.205846 when the optional attachment proposal hit the output limit. Its selected export had 1,501 pieces, 740 steps and 0.6409 silhouette IoU. During development I replayed the limit from the saved result to exercise the new fallback. The broad shell variant failed instruction planning. The rounded cap and tapered projections passed independently and Claude chose that treatment. The resumed trial reached $1.227554 including the additional comparison. It had 1,500 pieces, 739 steps, 67 bench groups and 0.6373 silhouette IoU. It used 14 of 46 predicted IDs. Both trials were rated DIFFERENT. Both selected guides passed the frontend parser and offline viewer smoke test. No completed set model or instructions were used. These costs exclude local computation and separate experiments.
 
-The recovered result is a staged continuation. A clean run of all changes together, performance on other sets and physical assembly remain unverified. The focused backend suite passed 155 tests with one existing NumPy warning.
+The recovered result is a staged continuation. A clean run of all changes together, performance on other sets and physical assembly remain unverified. The focused backend suite passed 167 tests with one existing NumPy warning.
 
 ## Fitting curved panels into visible openings
 
 The fitter can add new curved assemblies where the transparent photo shows more material than the current render. It uses the renderer's camera transform to project the candidate panels. It checks clearances on both sides of the support and rejects proposed additions that obscure contrasting trim. A trial improved the silhouette by covering the face, which prompted the depth check. Rear risers now rotate with their panels so the end plate does not cut into the round plate.
 
 I continued both photo trials from saved scripts. No extra design prompt, completed set file or instructions went into the search. Claude selected the new geometry in both comparisons and judged both DIFFERENT. The earlier development build gained a curved panel at the upper wing root. Its front silhouette IoU increased from 0.7423 to 0.7473. It has 1,410 pieces, 744 steps and 42 bench groups at $1.814272 cumulative model spend. The second trial gained four assemblies and increased from 0.6373 to 0.6678. It has 1,531 pieces, 768 steps and 67 bench groups at $1.249572 cumulative spend. The updated models passed software validation, frontend parsing and offline viewer smoke tests. Both still have visible openings and different feather layering from the photo.
+
+## Joint fitting of rotating assemblies
+
+Pip can now score neighboring rotating sections together. It uses the visible outline, spacing between tips and actual mesh clearances to try paired rotations and length changes. It can cover the row of pivots with a curved strip. The first two-point mounting experiment failed instruction replay because the long plate closed over the second support. Placing both supports first fixed the sequence without changing any validators.
+
+I continued both saved photo-generated trials. Claude preferred the revised design in each comparison and rated both DIFFERENT. The first gained eight pose changes and two curved covers including one with two supports. It reached 0.7730 front silhouette IoU, up from 0.7473. It has 1,454 pieces, 788 steps and 42 bench groups. The cumulative charge was $1.836220 over 33 calls. The second gained nine pose changes and two single-support covers. It reached 0.7052 from 0.6678, with 1,564 pieces, 801 steps, 67 bench groups and $1.271990 over 27 calls. The frontend parser and offline viewer opened both exports. The full renders still show bulky wing roots, a thin neck connection and different feather spacing. These are development continuations. No fresh generation has yet tested the entire pipeline including paired fitting.
 
 ## Not verified
 

@@ -139,6 +139,7 @@ def apply_edits(workshop, parts, groups, reply):
 
 def detail_candidates(workshop, folder, photos, run, cap, critique):
     from .contour import add_candidate
+    from .fan_cover import candidate
     from .fit import verify
     from .infill import add_panels
     from .roundbase import rounded
@@ -199,4 +200,10 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
     base_folder = options[-1] if options else folder
     if photos and add_panels(workshop, base_folder, folder / "infill", photos[0]):
         options.append(folder / "infill")
+    if photos:
+        fan = candidate(
+            workshop, options[-1] if options else folder, folder / "fan", photos[0]
+        )
+        if fan:
+            options.append(fan)
     return options
