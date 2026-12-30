@@ -42,7 +42,7 @@ if justified. Write IDs as #1234 or #1234b. Keep under 950 words.""",
     )
 
 
-def compare(run, photos, folders, cap):
+def compare(run, photos, folders, cap, measurements=None):
     """Independent visual review only after mechanical qualification."""
     images = list(photos)
     for folder in folders:
@@ -55,4 +55,13 @@ visible piece shapes, negative space and small details. Penalize flatness and mi
 On the first line write the 1-based index of the best pair. On the next line write NEAR only
 if it could plausibly be mistaken for the same physical set from this angle, otherwise DIFFERENT.
 Then describe the most obvious mismatches in under 120 words."""
+    if measurements and all(measurements):
+        scores = ", ".join(
+            f"pair {i}: {m['iou']:.1%}" for i, m in enumerate(measurements, 1)
+        )
+        prompt += f"""
+Measured silhouette overlap with photo 1 after uniform scaling and centering: {scores}.
+This quantifies visible shape and gaps only. Check where each major projection starts and
+ends against the reference. Account for camera differences. Use surface details, depth
+and proportions to judge the whole design independently. Explain any large tradeoff."""
     return ask(run, "compare", prompt, images, cap, tokens=2800)

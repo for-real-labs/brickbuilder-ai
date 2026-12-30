@@ -34,6 +34,10 @@ Continuing the second design with explicit feedback about the wings brought its 
 
 The workshop can also compare uniformly scaled silhouettes for transparent references and try bounded edits to bent supports, tapered pieces and their pivots. The dimensional search improved a guided test from 0.6109 to 0.7069 IoU. On another guided variation I changed the shoulder layout and proportions. The resulting 1,382-piece build reached 0.7414 IoU, passed 634 steps including 56 bench groups and loaded in the offline viewer. The earlier 1,498-piece baseline measured 0.5749. These scores measure silhouettes only. They do not indicate the fraction of the design reproduced correctly.
 
+The unattended photo-only trial first qualified at $0.613572 and finished its design loop at $1.495098. Claude chose revision 14 (1,545 pieces, 658 steps, 0.6002 silhouette IoU). The local fitter used that revision's Python and the original photo. It raised a side mount, adjusted nine tapered groups, extended paired side tiles and tested a hinge at different heights and stud offsets. No guided layout was provided. Earlier comparisons favored the original. Including silhouette measurements with both views led Claude to select the upward hinge with a one-stud offset. The other tilt failed a mesh intersection check.
+
+The chosen variant reached 0.7492 silhouette IoU, with 1,524 pieces in one component and 714 instruction steps, including 82 bench groups. The frontend parser and offline viewer loaded the export. Its cumulative API ledger was $1.614698 including repeated development comparisons. This was a staged continuation of one unattended generation. Claude still rated it DIFFERENT, citing the torso, head, feathers, reeds and water. No validation rules changed.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

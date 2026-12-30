@@ -18,7 +18,7 @@ from .vision import compare, study
 from .workshop import Workshop
 
 
-def generate(photos, cap, rounds, run="engineer", *, fit_pivots=False):
+def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
     if not 0 < cap <= 1.99 or not 0 <= rounds <= 20:
         raise ValueError("Use a budget through $1.99 and 0–20 revisions.")
     root = RUNS / run
@@ -33,20 +33,13 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=False):
         (root / "draft.txt").write_text(draft)
         iterate(workshop, root, photos, run, cap, rounds, extract(draft), data)
         if fit_pivots and data["accepted"] is not None and not data.get("near_replica"):
-            from .fit import fit_candidate
+            from .fit import fit_candidates
 
             source = root / f"v{data['accepted']}"
-            candidate = fit_candidate(workshop, source, photos[0])
-            if candidate:
-                verdict = compare(run, photos, [source, candidate], cap)
-                data["pose_comparison"] = verdict
-                rows = verdict.strip().splitlines()
-                if len(rows) >= 2 and rows[0].strip() == "2":
-                    data["pose_selected"] = True
-                    data["near_replica"] = rows[1].strip() == "NEAR"
-                    (root / "model.ldr").write_bytes(
-                        (candidate / "model.ldr").read_bytes()
-                    )
+            if provider.spend(run) / provider.USD + 0.04 <= cap:
+                candidates = fit_candidates(workshop, source, photos[0])
+                if candidates:
+                    select_pose(root, source, candidates, photos, run, cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -62,6 +55,32 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=False):
         ]
         write_json(root / "report.json", data)
     return data
+
+
+def select_pose(root, source, candidates, photos, run, cap, data):
+    choices = [source, *candidates]
+    data["pose_options"] = [str(path.relative_to(root)) for path in choices]
+    measurements = [outline(photos[0], path) for path in choices]
+    data["pose_outlines"] = measurements
+    verdict = compare(run, photos, choices, cap, measurements)
+    data["pose_comparison"] = verdict
+    rows = verdict.strip().splitlines()
+    if len(rows) < 2 or rows[0].strip() not in {
+        str(n + 1) for n in range(len(choices))
+    }:
+        return
+    selected = choices[int(rows[0]) - 1]
+    data["near_replica"] = rows[1].strip() == "NEAR"
+    data["pose_selected"] = selected != source
+    if selected != source:
+        data["pose_folder"] = selected.name
+        data["pose_metrics"] = json.loads((selected / "fit.json").read_text())
+        data["pose_outline"] = measurements[choices.index(selected)]
+        counts = json.loads((selected / "parts.json").read_text())["counts"]
+        data["pose_predictions"] = {
+            k: counts[k] for k in data.get("predicted_ids", []) if k in counts
+        }
+        (root / "model.ldr").write_bytes((selected / "model.ldr").read_bytes())
 
 
 def judge(root, photos, run, cap, data, version):
@@ -191,8 +210,9 @@ def main():
     parser.add_argument("--rounds", type=int, default=8)
     parser.add_argument(
         "--fit-pivots",
-        action="store_true",
-        help="Try fitting pivot angles to a transparent reference",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Fit mounts and separate moving sections to a transparent reference",
     )
     args = parser.parse_args()
     if not os.getenv("PIP_STUDWORK_JOB") or not os.getenv("ANTHROPIC_API_KEY"):

@@ -44,11 +44,16 @@ passing the checks when the visual comparison reports differences. Each new
 candidate must pass independently. The last selected passing file survives
 failures and budget exhaustion.
 
-For an isolated object with a transparent background, `--fit-pivots` additionally
-tries small rotations of groups supported by a single round plate. This runs
-locally before a final paid comparison when the budget permits. A lower pixel
-error alone cannot replace the current model. The report records whether the
-alternate pose was selected.
+For an isolated object on transparency, the runner also fits the selected
+draft to the reference when the budget allows a final comparison. Disable
+this with `--no-fit-pivots`. Local search can raise single-stud mounts,
+rotate projections, vary matching tapered groups, extend paired side tiles
+and substitute a hinged support for a stack of plates. It works on Claude's
+placements and their connection graph. Each candidate must pass the workshop
+again. Claude reviews both views of the alternatives beside the original.
+The report records the choice and the selected folder. The original design
+program stays in its revision directory. The selected variant contains a
+placement script, parts and regenerated guide.
 
 ## Sculpting tools
 
@@ -78,7 +83,7 @@ outer shape and holes. It cannot verify the pose in depth, part choices, surface
 detail or the assembly method. Camera differences can affect it.
 
 On a validated draft that needs refinement, the runner can try small changes
-to vane lengths, matching pivot angles and bent support heights locally. It
+to vane lengths, matching pivot angles and bent support heights locally. During the design loop it
 proposes at most one candidate with a predicted IoU gain above two percentage
 points. Checking this candidate consumes one revision. Only an independently
 validated candidate can reach Claude for comparison. The comparison still

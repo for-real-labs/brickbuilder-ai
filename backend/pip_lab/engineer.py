@@ -80,13 +80,16 @@ def engineer(trace):
     trace.log("Outcome", result, "finish")
     if result["accepted"] is not None:
         selected = trace.root / "runs/engineer" / f"v{result['accepted']}"
+        if result.get("pose_selected"):
+            selected = selected / result["pose_folder"]
         for name in ["model.ldr", "build.py", "parts.json"]:
             shutil.copyfile(selected / name, trace.root / name)
         shutil.copyfile(selected / "front.png", trace.root / "preview.png")
     return {
         "status": "validated" if result["accepted"] is not None else "failed",
         "cost": result["cost_usd"],
-        "reason": result.get("comparison")
+        "reason": result.get("pose_comparison")
+        or result.get("comparison")
         or result.get("stopped")
         or "No verified design.",
     }
