@@ -95,6 +95,7 @@ def candidate(design, phase, index, code):
             c[0] not in ("anchorPart", "growPart") for c in commands
         ):
             raise ValueError("Use at most nine anchorPart and growPart calls only")
+        row["commands"] = commands
         pieces = check_commands(commands)
     except (ValueError, FileNotFoundError) as exc:
         row["failure"] = str(exc)[:240]
@@ -102,7 +103,6 @@ def candidate(design, phase, index, code):
     path = design.path / f"{phase}-{index}.png"
     render.render(pieces, size=384).save(path)
     row.update(
-        commands=commands,
         image=path.name,
         geometry=[[p.part, p.color, p.xyz.tolist(), p.matrix.tolist()] for p in pieces],
         basic=sum(any(p.part in ids for ids in parts.RECT.values()) for p in pieces),
@@ -117,6 +117,31 @@ def candidate(design, phase, index, code):
 
 def lua_blocks(answer, limit):
     return re.findall(r"```lua\s*(.*?)```", answer, re.DOTALL | re.IGNORECASE)[:limit]
+
+
+def competed(trials):
+    """Recoloring or moving the same chain does not make another technique."""
+    shapes = set()
+    for row in trials:
+        commands = row.get("commands", [])
+        if not commands or commands[0][0] != "anchorPart" or len(commands[0]) < 6:
+            continue
+        origin = commands[0][2:5]
+        shape = []
+        for op, *args in commands:
+            color = 4 if op == "anchorPart" else 2
+            if len(args) <= color:
+                break
+            if op == "anchorPart":
+                if not all(isinstance(v, (float, int)) for v in origin + args[1:4]):
+                    break
+                args[1:4] = [a - b for a, b in zip(args[1:4], origin, strict=True)]
+            facing = args[color + 1] if len(args) > color + 1 else "B"
+            seat = args[color + 2] if len(args) > color + 2 else 1
+            shape.append((op, *args[:color], facing, seat))
+        else:
+            shapes.add(tuple(shape))
+    return len(shapes) >= 2
 
 
 def compete(design, ask, inputs, number, feature):
@@ -146,7 +171,10 @@ def compete(design, ask, inputs, number, feature):
         or next(iter(valid.values()), None)
     )
     if winner:
-        winner["winner"] = True
+        if competed(result["trials"]):
+            winner["winner"] = True
+        else:
+            winner["uncontested"] = True
     return result
 
 
@@ -222,8 +250,12 @@ def repair_failed(design, records):
             record["trials"].append(row)
             if "geometry" in row:
                 passed.append(row)
-        if passed:
-            passed[0]["winner"] = True
+        if competed(record["trials"]):
+            previous = next((r for r in record["trials"] if r.get("uncontested")), None)
+            if passed:
+                passed[0]["winner"] = True
+            elif previous:
+                previous["winner"] = True
     if records:
         write_json(design.path / "miniatures.json", records)
 

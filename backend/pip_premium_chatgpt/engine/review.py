@@ -387,6 +387,13 @@ def feedback(d, info):
             }
         )
     ]
+    missing = [name for name, present in info.get("required_sections", {}).items() if not present]
+    if missing:
+        lines.append(
+            "Restore these exact predefined assemblies at suitable mounting positions: "
+            + ", ".join(missing)
+            + ". Call each function and adjust the surrounding geometry."
+        )
     if comparison := info.get("variation"):
         lines.append(
             f"Compared with {comparison['source']}, shaped stock "

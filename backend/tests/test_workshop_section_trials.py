@@ -204,5 +204,20 @@ def test_no_one_assembly_can_count_for_two_sections(tmp_path):
     draft, report = review.stage(tmp_path, "single", code, size=128)
     assert draft.ready() and not review.eligible(report)
     assert report["required_sections"] == {"trial1": True, "trial2": False}
+    assert "trial2" in review.feedback(draft, report)
     _, report = review.stage(tmp_path, "pair", code + " trial2(4,0,1)", size=128)
     assert review.eligible(report)
+
+
+def test_competition_requires_more_than_recoloring_or_translation():
+    def option(x, color, stud):
+        return {
+            "commands": [
+                ["anchorPart", "3938", x, 0, 0, 0],
+                ["growPart", "4073", stud, color, "B", 1],
+            ]
+        }
+
+    original = option(0, 4, 1)
+    assert not section_trials.competed([original, option(1, 1, 1)])
+    assert section_trials.competed([original, option(1, 1, 2)])
