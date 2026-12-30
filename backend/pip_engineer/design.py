@@ -26,7 +26,7 @@ A=frame(x=2,z=3,y=1,yaw=22,parent=F) rotates a subassembly on F's stud (2,3) aft
 Use round 1x1 plate pivots on otherwise CLEAR planes (no neighboring exposed studs in the way).
 For dual anchors yaw=degrees(2*atan(1/4)) rotates local (4,1) to parent (4,-1).
 For LDraw experts place_ldu(pid,color,(X,Y,Z),matrix=None) uses raw LDU, Y DOWN, 20/stud 8/plate.
-sheet(cells,color,y,f=world,layers=2,vertical=False,tile=False) fills any connected mask of
+sheet(cells,color,y,f=world,layers=2,vertical=False,tile=False) uses 1 to 24 layers to fill a connected mask of
 (x,z) INTEGER STUD CENTERS in frame f with cross-laminated plates. y=bottom. Use 2+ layers.
 Example sheet([(x,z) for x in range(-9,10) for z in range(-8,9) if (x/9)**2+(z/8)**2<=1],0,0,layers=5)
 builds a rounded interlocked display floor with top at y=5, integer studs. tile=True tiles last layer.
@@ -34,7 +34,7 @@ Use sheet also in sideways frames for load-bearing shaped panels. Keep stud grid
 F=spine(x,y,z,color,rows,f=world) places a vertical stack at studs (x,z) and (x+1,z), height
 5*rows plates above y. Returns its side frame with studs at local x=0,1 z=0,2,...,2*rows-2.
 Use sheet with vertical=True on F at y=0 to anchor upright sculptural skins, spars and supports.
-A=pivot(x,y,z,yaw,color,f=world,lift=1) places a stack of lift round plates on a stud at that
+A=pivot(x,y,z,yaw,color,f=world,lift=1) places a stack of 1 to 12 round plates on a stud at that
 position and returns the rotated top frame. Build a beam on A with a clutch at local (0,0,0),
 e.g. put('3460',color,3.5,0,0,f=A) runs 8 studs along local +x. Stagger lift to avoid collisions.
 vane(length,color,f=world,edge=None,side=1) builds a smooth tapered double-wedge with a curved
@@ -43,6 +43,7 @@ z=side (side=1 or -1), height six plates. Length 6,8,10,12. Prefer for feathers,
 rotor blades. Example vane(10,272,pivot(x,y,z,angle,272,f=F,lift=2),379). Allow six plates
 between overlapping layers, and keep risers clear of neighboring blades. Use varied angles and
 tighter overlap at roots. Clad the exposed support studs with smooth tiles and curved slopes.
+blade(length,color,f=world,edge=379,side=1) for broad tapered shells with a curved claw under the tip. Length 10 or 12, extends along +x, three rows toward side ±1, pivot lift >=3.
 plume(length,color,f=world,edge=71,side=1,curved=False) wider sculpted vane with three stud rows z=0,side,
 2*side. Extends one plate below its mount beyond x=1. Use for dense natural fans. On a sideways
 panel, fan outward from the outermost column of studs, two studs between roots, alternating
@@ -99,7 +100,7 @@ stepped silhouette and taper with real curved slopes, tiles and wedge plates. Us
 planes and tapering layers for volume. Important: for a swept spoke or feather, choose an integer
 stud mount perpendicular to its sweep, place pivot and build from that stud outward. For a row
 of fanning elements, space roots 2+ studs apart and stagger depth to avoid clashes. Don't use
-off-grid x or z except aligned half studs on even widths or inside a pivoted frame. Use bend for curved stems, upright round bricks for straight stems. No loose details or arbitrary tilt. Use just one
+off-grid x or z except aligned half studs on even widths or inside a pivoted frame. Use sweep on top of a column of round bricks when a smooth S curve is visible, bend for angular stems. Use fairing for smooth shields and streamlined panels, particularly the broad curved rear surfaces of animals. Wrap prominent eyes in a contrasting patch and keep the high side of each curved slope toward the center of a rounded surface. No loose details or arbitrary tilt. Use just one
 coherent coordinate scheme anchored to integer studs. Verify yaw 0 dimensions: 3001 = 4x2,
 3020 = 4x2, 3004/3023 = 2x1. Plate seams must be crossed.
 Use the image as ground truth. The attached study contains uncertain guesses. Prefer measured

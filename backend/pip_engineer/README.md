@@ -42,7 +42,9 @@ triangle, including on angled assemblies. It does not detect every kind of
 containment or prove insertion clearance. The script may be revised even after
 passing the checks when the visual comparison reports differences. Each new
 candidate must pass independently. The last selected passing file survives
-failures and budget exhaustion.
+failures and budget exhaustion. With fitting enabled, the editing loop sets
+aside the smaller of $0.27 and 25% of the cap after the first successful
+build. The final comparisons still have to fit within the same job budget.
 
 For an isolated object on transparency, the runner also fits the selected
 draft to the reference when the budget allows a final comparison. Disable
@@ -77,6 +79,13 @@ validated renders go to the final comparison. The report stores
 `detail_review` and, if changed, `detail_folder` relative to the accepted
 revision. The lab uses that folder for all export artifacts.
 
+The detail comparison can include another candidate with broader tapered
+surfaces, a continuous curved roof, contrasting inset trim or pointed ends.
+The matcher checks local part arrangements. If the deeper surfaces prevent
+a valid assembly sequence, the fitter checks the independent changes alone.
+A truncated optional attachment response is discarded and recorded in
+`accents-error.txt`. Local candidates can still qualify for comparison.
+
 ## Sculpting tools
 
 A script can choose a local frame and build with individual parts or use the
@@ -86,6 +95,9 @@ same restricted runner. The workshop checks the resulting geometry and joints.
 - `vane` and `plume` make tapered surfaces 6, 8, 10 or 12 studs long. The
   optional curved rim plugs a claw into a side stud. The reach extends beyond
   the nominal length. Stagger the mounts of neighboring elements.
+- `blade(length, color, f=world, edge=379, side=1)` builds a 10 or 12 stud
+  tapered shell with a contrasting edge and projecting curved point. Leave
+  three plates below the mount and stagger the depth of overlapping shells.
 - `fairing(x, y, z, color, f=world, wide=False)` places a mirrored pair of
   tapered wedges on a short plate support. The broad end is centered between
   studs at x and extends from z to z−9. Use a six-stud width or set wide

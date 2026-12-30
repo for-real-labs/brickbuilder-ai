@@ -31,7 +31,22 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         data["predicted_ids"] = predictions(brief)
         draft = design(run, photos, brief, min(0.65, cap * 0.72))
         (root / "draft.txt").write_text(draft)
-        iterate(workshop, root, photos, run, cap, rounds, extract(draft), data)
+        try:
+            iterate(
+                workshop,
+                root,
+                photos,
+                run,
+                cap,
+                rounds,
+                extract(draft),
+                data,
+                reserve=min(0.27, cap * 0.25) if fit_pivots else 0,
+            )
+        except provider.BudgetError as exc:
+            if data["accepted"] is None:
+                raise
+            data["revision_stop"] = str(exc)
         if fit_pivots and data["accepted"] is not None and not data.get("near_replica"):
             from .fit import fit_candidates
 
@@ -160,7 +175,7 @@ def judge(root, photos, run, cap, data, version):
     return verdict
 
 
-def iterate(workshop, root, photos, run, cap, rounds, code, data):
+def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
     seen = set()
     previous = None
     tried_courses = False
@@ -209,6 +224,11 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
                     code = variant
                     continue
             # A failed local experiment never starts a paid repair chain.
+            if reserve and provider.spend(run) / provider.USD + reserve + 0.08 >= cap:
+                data["revision_stop"] = (
+                    "Reserved remaining budget for fitting and review"
+                )
+                break
             try:
                 code = sculpt(
                     run,
@@ -216,7 +236,7 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
                     selected_code,
                     selected,
                     data["comparison"] + describe(metrics),
-                    cap - 0.045,
+                    cap - reserve - 0.045,
                     version,
                 )
             except ValueError as exc:
@@ -249,7 +269,8 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
                 code = variant
                 continue
         try:
-            code = revise(run, photos, code, feedback, folder, cap, version)
+            repair_cap = cap - reserve if data.get("accepted") is not None else cap
+            code = revise(run, photos, code, feedback, folder, repair_cap, version)
         except ValueError as exc:
             data["stopped"] = str(exc)
             break

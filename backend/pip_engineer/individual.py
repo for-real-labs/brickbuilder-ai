@@ -33,42 +33,49 @@ def templates(workshop):
     return models
 
 
-def variants(group, models):
+def match_plume(group, models):
+    """Require a rigid copy of the template, including every part orientation."""
     root = group[0]
-    side = 1 if any(p.part == "43710" for p in group) else -1
-    edge = next((p.color for p in group if p.color != root.color), root.color)
-    for (length, direction, _), model in models.items():
-        if direction != side or [p.part for p in model] != [p.part for p in group]:
+    for (n, side, _), model in models.items():
+        if [p.part for p in model] != [p.part for p in group]:
             continue
         origin = root.xyz - root.matrix @ model[0].xyz
-        # Match the geometry as well as the part numbers before substituting.
-        if any(
-            not np.allclose(p.xyz, origin + root.matrix @ q.xyz, atol=0.01)
-            or not np.allclose(p.matrix, root.matrix @ q.matrix, atol=0.0001)
+        if all(
+            np.allclose(p.xyz, origin + root.matrix @ q.xyz, atol=0.01)
+            and np.allclose(p.matrix, root.matrix @ q.matrix, atol=0.0001)
             for p, q in zip(group, model, strict=True)
         ):
-            continue
-        for n in (6, 8, 10, 12):
-            if abs(n - length) > 4:
-                continue
-            for shape in (False, True):
-                for degrees in range(-18, 19, 6):
-                    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
-                    rot = root.matrix @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-                    yield (
-                        (n, degrees, shape),
-                        [
-                            replace(
-                                p,
-                                section=root.section,
-                                xyz=origin + rot @ p.xyz,
-                                matrix=rot @ p.matrix,
-                                color=root.color if p.color == 1 else edge,
-                            )
-                            for p in models[n, side, shape]
-                        ],
-                    )
+            return n, side, origin
+    return None
+
+
+def variants(group, models):
+    matched = match_plume(group, models)
+    if not matched:
         return
+    length, side, origin = matched
+    root = group[0]
+    edge = next((p.color for p in group if p.color != root.color), root.color)
+    for n in (6, 8, 10, 12):
+        if abs(n - length) > 4:
+            continue
+        for shape in (False, True):
+            for degrees in range(-18, 19, 6):
+                c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+                rot = root.matrix @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+                yield (
+                    (n, degrees, shape),
+                    [
+                        replace(
+                            p,
+                            section=root.section,
+                            xyz=origin + rot @ p.xyz,
+                            matrix=rot @ p.matrix,
+                            color=root.color if p.color == 1 else edge,
+                        )
+                        for p in models[n, side, shape]
+                    ],
+                )
 
 
 def optimize(workshop, parts, branches, target, seconds=22):

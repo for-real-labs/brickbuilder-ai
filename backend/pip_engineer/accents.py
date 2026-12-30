@@ -5,6 +5,8 @@ from dataclasses import replace
 
 import numpy as np
 
+from pip_premium_chatgpt.engine import provider
+
 from .fit import pivot_groups, turn
 from .vision import ask
 from .workshop import instances
@@ -136,6 +138,7 @@ def apply_edits(workshop, parts, groups, reply):
 
 
 def detail_candidates(workshop, folder, photos, run, cap, critique):
+    from .contour import add_candidate
     from .fit import verify
     from .roundbase import rounded
     from .stems import stalks
@@ -149,7 +152,13 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
     edited = []
     changed = parts
     if groups:
-        reply = propose(run, photos, folder, parts, groups, critique, cap)
+        try:
+            reply = propose(run, photos, folder, parts, groups, critique, cap)
+        except (provider.BudgetError, provider.ProviderError) as exc:
+            # Optional attachment code can exhaust its output allowance.
+            # Keep deterministic surface work eligible for the final review.
+            (folder / "accents-error.txt").write_text(str(exc))
+            reply = "[]"
         (folder / "accents.txt").write_text(reply)
         changed, edited = apply_edits(workshop, parts, groups, reply)
     options = []
@@ -180,4 +189,9 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
             workshop, folder / "foundation", original, {"rounded": True}
         ):
             options.append(folder / "foundation")
+    shape = add_candidate(
+        workshop, options[0] if options else folder, folder / "contours"
+    )
+    if shape:
+        options.append(shape)
     return options

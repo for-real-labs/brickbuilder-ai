@@ -46,6 +46,16 @@ Added an optional small-attachment pass. Claude receives the photo, validated vi
 
 The staged continuation reused Claude's recorded attachment proposal while testing mechanical repairs. The original offset plate intersected another mounting column. The fitter seated the replacement on its own stud and extended it between the adjacent projections. The selected build also changed two side panels, replaced two hinged stalks with 7324 curves and replaced the lower plinth layers with four 6162 bricks and a tiled rim. Claude selected it and still rated it DIFFERENT. The export had 1,414 pieces, 680 steps, 38 bench groups, one component, no reported intersections and 0.7346 outline IoU. The local viewer loaded the export. The cumulative 30-call ledger was $1.765876. The head, wings and body remain visibly different from the photo. Real assembly and a fresh end-to-end run remain unverified.
 
+## Contours and photo-only repeat
+
+The designer can use a wider tapered shell. The final comparison can include checked alternatives for projecting tips, curved caps and inset trim. The fitter can discard wider elements when they prevent a connected instruction sequence and replay the independent edits. Revisions reserve a portion of the cap for comparisons once there is a valid design. A truncated attachment proposal no longer ends local fitting.
+
+In the staged run Claude preferred five broader vanes, a rounded crown and a highlighted inset. The selected build passed with 1,404 pieces, 738 steps, 42 bench groups and 0.7423 front silhouette IoU. Cumulative Claude charges for that trial were $1.791514. The reviewer still flagged the overlong gray tips, flat torso and exposed joints.
+
+A separate run started with the photo alone. It first qualified at $0.513194 and stopped at $1.205846 when the optional attachment proposal hit the output limit. Its selected export had 1,501 pieces, 740 steps and 0.6409 silhouette IoU. During development I replayed the limit from the saved result to exercise the new fallback. The broad shell variant failed instruction planning. The rounded cap and tapered projections passed independently and Claude chose that treatment. The resumed trial reached $1.227554 including the additional comparison. It had 1,500 pieces, 739 steps, 67 bench groups and 0.6373 silhouette IoU. It used 14 of 46 predicted IDs. Both trials were rated DIFFERENT. Both selected guides passed the frontend parser and offline viewer smoke test. No completed set model or instructions were used. These costs exclude local computation and separate experiments.
+
+The recovered result is a staged continuation. A clean run of all changes together, performance on other sets and physical assembly remain unverified. The focused backend suite passed 130 tests with one existing NumPy warning.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
