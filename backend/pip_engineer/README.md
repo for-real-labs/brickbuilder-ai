@@ -65,6 +65,18 @@ incumbent and uses the photo and two rendered views per option. The
 is relative to the accepted revision, including any intermediate pose folder.
 The lab exports that variant. The measured outline is only one factor in selection.
 
+If the remaining API budget is at least $0.14 and the comparison still
+reports differences, Claude can make up to six edits to small attachments.
+The engine identifies isolated branches on front-facing round studs. Claude
+can turn a branch or write a fresh local Python assembly anchored to the
+stud. Replacement scripts run in the restricted worker. The fitter can
+omit a colliding adapter and center a decorated bar between two projecting
+neighbors. A round foundation and curved stalks are also possible at this
+stage. Every candidate must pass the full workshop. The reference and
+validated renders go to the final comparison. The report stores
+`detail_review` and, if changed, `detail_folder` relative to the accepted
+revision. The lab uses that folder for all export artifacts.
+
 ## Sculpting tools
 
 A script can choose a local frame and build with individual parts or use the
@@ -81,6 +93,11 @@ same restricted runner. The workshop checks the resulting geometry and joints.
 - `tilt` makes a single hinge. `bank` uses two hinges to support a wider
   tilted assembly. The returned moving frame lets the designer build as if
   the platform were level. Check clearances on the descending side.
+- `sweep` builds an S-shaped support from two 7324 elbows joined through
+  opposing stud bricks, then tilts its end by 21 degrees. The fitter can
+  also replace exact `bend` assemblies with a sweep while carrying their
+  attached end sections along. Give each stem and its tip a distinct shared
+  module name for this replacement.
 - `bend` bends a stack of round bricks twice and returns an angled end stud.
 - `dais` builds an interlocked display floor with rounded corners and returns
   the available stud positions. Reserve anchor locations before adding tiles.

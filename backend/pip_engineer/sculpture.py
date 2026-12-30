@@ -95,6 +95,24 @@ def tools_for(put, frame, world, sheet, raw):
             moving = tilt(dx, 0, 0, -abs(angle), color, base)
         return frame(yaw=-direction, parent=frame(-1, 0, 0, parent=moving))
 
+    def sweep(x, y, z, color, f=world):
+        """Two opposite 45-degree round elbows return to vertical, then one hinge."""
+        a = frame(x, y, z, parent=f)
+        raw("7324", color, frame(yaw=180, parent=a))
+        # Socket centers in the 7324 part file are 23.432 and 56.568 LDU apart
+        # on the local axes. Each opposing-stud brick spans exactly one stud.
+        b = frame(-23.432 / 20, 56.568 / 8, roll=-45, parent=a)
+        raw("47905", color, frame(y=1.25, z=-0.5, pitch=90, parent=b))
+        c = frame(y=2.5, parent=b)
+        raw("7324", color, c)
+        d = frame(23.432 / 20, 56.568 / 8, roll=45, parent=c)
+        raw("47905", color, frame(y=1.25, z=-0.5, pitch=90, parent=d))
+        support = frame(y=2.5, z=0.5, yaw=90, parent=d)
+        put("35480", color, 0, 0, 0, f=support)
+        end = tilt(0, 1, 0, -21, color, support)
+        put("3062b", color, 0.5, 0, 0, f=end)
+        return frame(0.5, 3, 0, yaw=-90, parent=end)
+
     def bend(x, y, z, rise, reach, color, f=world):
         """Stack round sections with a pair of opposing hinges. Top frame on last stud."""
         if any(type(n) is not int or not 1 <= n <= 48 for n in (rise, reach)):
@@ -151,5 +169,6 @@ def tools_for(put, frame, world, sheet, raw):
         "tilt": tilt,
         "bank": bank,
         "bend": bend,
+        "sweep": sweep,
         "dais": dais,
     }

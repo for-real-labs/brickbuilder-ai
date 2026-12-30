@@ -11,7 +11,7 @@ from pip_premium_chatgpt.engine.render import render
 from .surfaces import crossings
 
 
-def pivot_groups(parts, pairs):
+def pivot_groups(parts, pairs, *, minimum=6):
     graph = nx.Graph()
     graph.add_nodes_from(range(len(parts)))
     graph.add_edges_from(pairs)
@@ -25,7 +25,7 @@ def pivot_groups(parts, pairs):
         graph.remove_edge(a, b)
         group = nx.node_connected_component(graph, b)
         graph.add_edge(a, b)
-        if 6 <= len(group) <= 80 and 2 * len(group) < len(parts) - 1:
+        if minimum <= len(group) <= 80 and 2 * len(group) < len(parts) - 1:
             yield a, group
 
 

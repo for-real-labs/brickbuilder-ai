@@ -45,6 +45,11 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
                     and provider.spend(run) / provider.USD + 0.07 <= cap
                 ):
                     finish_design(workshop, root, source, photos, run, cap, data)
+                if (
+                    not data.get("near_replica")
+                    and provider.spend(run) / provider.USD + 0.14 <= cap
+                ):
+                    refine_details(workshop, root, source, photos, run, cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -60,6 +65,30 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         ]
         write_json(root / "report.json", data)
     return data
+
+
+def refine_details(workshop, root, source, photos, run, cap, data):
+    from .accents import detail_candidates
+
+    current = data.get("surface_folder") or data.get("pose_folder")
+    incumbent = source / current if current else source
+    critique = (
+        data.get("surface_review", {}).get("pose_comparison")
+        or data.get("pose_comparison")
+        or data.get("comparison", "")
+    )
+    candidates = detail_candidates(workshop, incumbent, photos, run, cap, critique)
+    if not candidates:
+        return
+    review = {"predicted_ids": data.get("predicted_ids", [])}
+    select_pose(root, incumbent, candidates, photos, run, cap, review)
+    data["detail_review"] = review
+    if review.get("near_replica"):
+        data["near_replica"] = True
+    if review.get("pose_selected"):
+        data["detail_folder"] = str(
+            (incumbent / review["pose_folder"]).relative_to(source)
+        )
 
 
 def finish_design(workshop, root, source, photos, run, cap, data):

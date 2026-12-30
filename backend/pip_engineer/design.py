@@ -53,6 +53,9 @@ fairing(x,y,z,color,f=world,wide=False) smooth tapered shell of #50956 and #5095
 sheet at y. Center x BETWEEN studs, broad end at z, tip at z-9. Width 6, height 4 plates.
 Mount on x±0.5 at z-2 through z-5. wide=True gives 8 studs across and requires a full sheet
 beneath. Useful for streamlined bodies and long curved panels.
+sweep(x,y,z,color,f=world) smooth S-shaped support with two 7324 elbows and a hinge.
+Mount on one upright stud. The terminal stud rises about 25 plates, 2.5 studs to the left,
+tilted 21 degrees toward the right. Returns its local frame. Use for curving thin stalks.
 bank(x,y,z,angle,color,f=world) twin hinges for a heavy tilted object. Support on FOUR studs at
 x,z±.5 and z±1.5 at height y. Return moving frame with the same axes as f, tilted so +X
 rises for angle=21. Its mounting studs are x=0,z=±.5,±1.5. Use 21,-21,45 or -45. Clearance

@@ -42,6 +42,10 @@ The next stage added a fairing primitive to the Python sandbox and a local searc
 
 I ran the new stage on the 1,524-piece photo-generated assembly. Claude chose the tapered shell, eight revised tips, raised water and additional plants over the earlier result and two other alternatives. It still rated the likeness DIFFERENT. The silhouette IoU decreased from 0.7492 to 0.7364. The export has 1,597 pieces in one component, no reported overlaps or transverse crossings, and 756 instruction steps including 82 bench groups. The cumulative ledger reached $1.684816 for 28 Claude calls including the repeated comparisons. This continues the same trial during development. A fresh unattended test of the entire updated pipeline on other sets remains outstanding.
 
+Added an optional small-attachment pass. Claude receives the photo, validated views, the last critique and local coordinates of isolated pivot groups. It can generate fresh Python for each attachment or rotate it. Added an adapter repair, curved support tool and a tiled round base replacement. None of the matching logic requires subject names or set identifiers.
+
+The staged continuation reused Claude's recorded attachment proposal while testing mechanical repairs. The original offset plate intersected another mounting column. The fitter seated the replacement on its own stud and extended it between the adjacent projections. The selected build also changed two side panels, replaced two hinged stalks with 7324 curves and replaced the lower plinth layers with four 6162 bricks and a tiled rim. Claude selected it and still rated it DIFFERENT. The export had 1,414 pieces, 680 steps, 38 bench groups, one component, no reported intersections and 0.7346 outline IoU. The local viewer loaded the export. The cumulative 30-call ledger was $1.765876. The head, wings and body remain visibly different from the photo. Real assembly and a fresh end-to-end run remain unverified.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

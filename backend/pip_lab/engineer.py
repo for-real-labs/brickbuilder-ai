@@ -80,7 +80,9 @@ def engineer(trace):
     trace.log("Outcome", result, "finish")
     if result["accepted"] is not None:
         selected = trace.root / "runs/engineer" / f"v{result['accepted']}"
-        if result.get("surface_folder"):
+        if result.get("detail_folder"):
+            selected = selected / result["detail_folder"]
+        elif result.get("surface_folder"):
             selected = selected / result["surface_folder"]
         elif result.get("pose_selected"):
             selected = selected / result["pose_folder"]
@@ -90,7 +92,8 @@ def engineer(trace):
     return {
         "status": "validated" if result["accepted"] is not None else "failed",
         "cost": result["cost_usd"],
-        "reason": result.get("surface_review", {}).get("pose_comparison")
+        "reason": result.get("detail_review", {}).get("pose_comparison")
+        or result.get("surface_review", {}).get("pose_comparison")
         or result.get("pose_comparison")
         or result.get("comparison")
         or result.get("stopped")
