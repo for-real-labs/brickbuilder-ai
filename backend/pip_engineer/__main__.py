@@ -40,6 +40,11 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
                 candidates = fit_candidates(workshop, source, photos[0])
                 if candidates:
                     select_pose(root, source, candidates, photos, run, cap, data)
+                if (
+                    not data.get("near_replica")
+                    and provider.spend(run) / provider.USD + 0.07 <= cap
+                ):
+                    finish_design(workshop, root, source, photos, run, cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -55,6 +60,24 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         ]
         write_json(root / "report.json", data)
     return data
+
+
+def finish_design(workshop, root, source, photos, run, cap, data):
+    from .finish import finishes
+
+    incumbent = source / data["pose_folder"] if data.get("pose_selected") else source
+    candidates = finishes(workshop, incumbent)
+    if not candidates:
+        return
+    review = {"predicted_ids": data.get("predicted_ids", [])}
+    select_pose(root, incumbent, candidates, photos, run, cap, review)
+    data["surface_review"] = review
+    if review.get("near_replica"):
+        data["near_replica"] = True
+    if review.get("pose_selected"):
+        data["surface_folder"] = str(
+            (incumbent / review["pose_folder"]).relative_to(source)
+        )
 
 
 def select_pose(root, source, candidates, photos, run, cap, data):

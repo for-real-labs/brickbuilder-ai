@@ -49,6 +49,10 @@ panel, fan outward from the outermost column of studs, two studs between roots, 
 between outer column at lift=2 and one stud inboard at lift=9. Use side=-1 for rightward,
 side=1 for leftward fans (accent below). Shorten successive blades to match the visible tips. Use curved=True to mount a projecting
 11089 curved bar on a hollow stud instead of the straight rim. Allow 2 extra studs of length.
+fairing(x,y,z,color,f=world,wide=False) smooth tapered shell of #50956 and #50955. Place on a
+sheet at y. Center x BETWEEN studs, broad end at z, tip at z-9. Width 6, height 4 plates.
+Mount on x±0.5 at z-2 through z-5. wide=True gives 8 studs across and requires a full sheet
+beneath. Useful for streamlined bodies and long curved panels.
 bank(x,y,z,angle,color,f=world) twin hinges for a heavy tilted object. Support on FOUR studs at
 x,z±.5 and z±1.5 at height y. Return moving frame with the same axes as f, tilted so +X
 rises for angle=21. Its mounting studs are x=0,z=±.5,±1.5. Use 21,-21,45 or -45. Clearance

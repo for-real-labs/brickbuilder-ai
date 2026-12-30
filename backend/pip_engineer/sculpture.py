@@ -3,7 +3,29 @@
 from pip_agent.kit import KitError
 
 
+def cover_layout(wide):
+    """Raw LDraw origins (stud, plate, stud, yaw) from the center of the wide end."""
+    if not wide:
+        yield "3020", 0, 1, -3.5, 90
+        yield "50956", -0.5, 4, 0, 0
+        yield "50955", 0.5, 4, 0, 0
+        return
+    for z in (-1.5, -7.5):
+        yield "3020", 0, 1, z, 90
+    for side in (-1, 1):
+        yield "3710", side * 1.5, 1, -3.5, 90
+        yield "42022", side * 0.5, 4, 0, 0
+        yield "61678", side * 0.5, 4, -7.5, 0
+    yield "50956", -1.5, 4, 0, 0
+    yield "50955", 1.5, 4, 0, 0
+
+
 def tools_for(put, frame, world, sheet, raw):
+    def fairing(x, y, z, color, f=world, wide=False):
+        """Pair tapered shells on a short saddle so studs clear the narrow ends."""
+        for pid, dx, h, dz, yaw in cover_layout(wide):
+            raw(pid, color, frame(x + dx, y + h, z + dz, yaw, parent=f))
+
     def vane(length, color, f=world, edge=None, side=1):
         """A two-stud-wide tapered beam. Its mounting stud is at the origin."""
         if length not in (6, 8, 10, 12) or side not in (-1, 1):
@@ -123,6 +145,7 @@ def tools_for(put, frame, world, sheet, raw):
         return deck
 
     return {
+        "fairing": fairing,
         "vane": vane,
         "plume": plume,
         "tilt": tilt,

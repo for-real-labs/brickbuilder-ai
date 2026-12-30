@@ -55,6 +55,16 @@ The report records the choice and the selected folder. The original design
 program stays in its revision directory. The selected variant contains a
 placement script, parts and regenerated guide.
 
+When budget remains after pose selection, the fitter can propose a second
+visual review. It recognizes repeated tapered subassemblies, curved strips
+covering a sheet of plates, and shallow clear pieces on a translucent field.
+It tries curved rims, replacement fairings and raised foreground details.
+Each candidate goes through the full workshop. The comparison includes the
+incumbent and uses the photo and two rendered views per option. The
+`surface_review` field holds this comparison. When selected, `surface_folder`
+is relative to the accepted revision, including any intermediate pose folder.
+The lab exports that variant. The measured outline is only one factor in selection.
+
 ## Sculpting tools
 
 A script can choose a local frame and build with individual parts or use the
@@ -64,6 +74,10 @@ same restricted runner. The workshop checks the resulting geometry and joints.
 - `vane` and `plume` make tapered surfaces 6, 8, 10 or 12 studs long. The
   optional curved rim plugs a claw into a side stud. The reach extends beyond
   the nominal length. Stagger the mounts of neighboring elements.
+- `fairing(x, y, z, color, f=world, wide=False)` places a mirrored pair of
+  tapered wedges on a short plate support. The broad end is centered between
+  studs at x and extends from z to z−9. Use a six-stud width or set wide
+  for an eight-stud width. Place it over a supported sheet at height y.
 - `tilt` makes a single hinge. `bank` uses two hinges to support a wider
   tilted assembly. The returned moving frame lets the designer build as if
   the platform were level. Check clearances on the descending side.

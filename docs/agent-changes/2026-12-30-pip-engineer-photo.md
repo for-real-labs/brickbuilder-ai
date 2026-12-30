@@ -38,6 +38,10 @@ The unattended photo-only trial first qualified at $0.613572 and finished its de
 
 The chosen variant reached 0.7492 silhouette IoU, with 1,524 pieces in one component and 714 instruction steps, including 82 bench groups. The frontend parser and offline viewer loaded the export. Its cumulative API ledger was $1.614698 including repeated development comparisons. This was a staged continuation of one unattended generation. Claude still rated it DIFFERENT, citing the torso, head, feathers, reeds and water. No validation rules changed.
 
+The next stage added a fairing primitive to the Python sandbox and a local search for curved surface treatments. It finds repeated aligned plates, replaces curved strips with supported mirrored wedges, and tries curved ends on shorter tapered groups. On a shallow field of clear pieces and translucent tiles it can add height and extend existing planting. A fresh comparison sees the incumbent alongside workshop-approved versions. The lab follows the selected folder through both review stages.
+
+I ran the new stage on the 1,524-piece photo-generated assembly. Claude chose the tapered shell, eight revised tips, raised water and additional plants over the earlier result and two other alternatives. It still rated the likeness DIFFERENT. The silhouette IoU decreased from 0.7492 to 0.7364. The export has 1,597 pieces in one component, no reported overlaps or transverse crossings, and 756 instruction steps including 82 bench groups. The cumulative ledger reached $1.684816 for 28 Claude calls including the repeated comparisons. This continues the same trial during development. A fresh unattended test of the entire updated pipeline on other sets remains outstanding.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

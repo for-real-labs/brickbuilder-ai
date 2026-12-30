@@ -124,3 +124,87 @@ def test_visual_review_provides_measurements_for_every_option(monkeypatch):
     assert "Measured silhouette" not in vision.compare(
         "unit", ["photo"], [Path("a")], 1, [None]
     )
+
+
+@pytest.mark.parametrize("wide", [True, False])
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="requires part meshes")
+def test_cover_matches_sandbox_and_passes_workshop(tmp_path, wide):
+    from pip_engineer.finish import shell
+    from pip_engineer.workshop import instances
+
+    w = Workshop()
+    script = f"fairing(.5,0,0,272,wide={wide})"
+    base = piece("3666", 10, 0, -40)
+    result = w.runner.run(script)
+    assert not result.error
+    for actual, expected in zip(
+        instances(result.build), shell(base, wide=wide), strict=True
+    ):
+        assert actual.part == expected.part
+        assert np.allclose(actual.xyz, expected.xyz)
+        assert np.allclose(actual.matrix, expected.matrix)
+    review = w.review(
+        "sheet([(x,z) for x in range(-3,5) for z in range(-9,1)],272,-2)\n" + script,
+        tmp_path,
+    )
+    assert review.guide, review.feedback
+
+
+def test_panel_does_not_remove_nearby_parts_outside_its_frame():
+    from pip_engineer.finish import panels
+
+    rows = [piece("3666", 210, 0, -20 * i) for i in range(8)]
+    skin = [piece("93273", x, 0, -90) for x in (180, 200, 220, 240)]
+    items = rows + skin + [piece("93273", 270, 0, -90), piece("11477", 200, 0, -200)]
+    ((base, indices),) = panels(items)
+    assert base is rows[0] and indices == set(range(8, 12))
+    assert not list(panels(items[1:]))
+
+
+@pytest.mark.parametrize("choice", [1, 2])
+def test_finish_keeps_pose_if_not_selected(tmp_path, monkeypatch, choice):
+    from pip_engineer import finish
+
+    source = tmp_path / "v1"
+    current = source / "tilt-up"
+    alternate = current / "swept"
+    alternate.mkdir(parents=True)
+    (tmp_path / "model.ldr").write_text("current")
+    (alternate / "model.ldr").write_text("new")
+    (alternate / "parts.json").write_text('{"counts":{}}')
+    (alternate / "fit.json").write_text("{}")
+    monkeypatch.setattr(finish, "finishes", lambda w, folder: [folder / "swept"])
+    monkeypatch.setattr(engine, "compare", lambda *args: f"{choice}\nDIFFERENT")
+    monkeypatch.setattr(engine, "outline", lambda *args: None)
+    data = {"pose_selected": True, "pose_folder": "tilt-up"}
+    engine.finish_design(None, tmp_path, source, ["photo"], "unit", 0.99, data)
+    assert data.get("surface_folder") == ("tilt-up/swept" if choice == 2 else None)
+    assert (tmp_path / "model.ldr").read_text() == ("new" if choice == 2 else "current")
+
+
+def test_relief_limits_changes_to_clear_foreground_and_skips_blocked_studs(monkeypatch):
+    from dataclasses import replace
+
+    from pip_engineer import relief
+
+    front = [replace(piece("3024", 20 * i, 8, -20), color=47) for i in range(6)]
+    rear = [replace(piece("3024", 20 * i, 8, 20), color=47) for i in range(6)]
+    water = [
+        replace(piece("3070b", 20 * i, 8, z), color=43)
+        for i in range(4)
+        for z in (-40, 40)
+    ]
+    parts = front + rear + water
+    assert relief.relief(front + rear) == front + rear
+    monkeypatch.setattr(
+        relief,
+        "crossings",
+        lambda group, touched: iter([(0, 1)] if 0 in touched else []),
+    )
+    result = relief.relief(parts)
+    assert result[0] is parts[0] and result[6:20] == parts[6:]
+    assert len(result) == len(parts) + 5
+    for cap, base in zip(result[1:6], result[20:], strict=True):
+        assert cap.xyz[1] == base.xyz[1] - 8 and base.color == 47
+        assert base.part in ("3005", "3024")
+    assert all(p.xyz[1] == -8 for p in front)
