@@ -22,3 +22,4 @@ ldr-viewer
 
 # Temporary voxelization build artifacts
 tmp/
+/.pip-lab/
