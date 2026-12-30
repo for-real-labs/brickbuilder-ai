@@ -3,7 +3,7 @@
 import json
 import re
 
-from . import physical, provider, render, targets
+from . import parts, physical, provider, render, targets
 from .build import Plan
 from .paths import write_json
 from .sandbox import interpret
@@ -23,18 +23,38 @@ Make signature parts carry other elements. Avoid ordinary plates, tiles and bric
 unless necessary for support, fit or fidelity. Preserve the photo silhouette.
 """
 
+MAX_SECTIONS = 7
+PLAN = f"""Choose the distinct features of this particular subject that need an invented
+load-bearing connection or unusual geometry. Decide how many deserve separate construction
+experiments, from one to {MAX_SECTIONS}. Prioritize signature features. Do not pad the list,
+split mirrored copies, or select overlapping regions. Plan one coherent stud scale.
+Return a JSON array of short strings, each naming a feature, dimensions, orientation and
+interface to the rest of the model. Treat the input as reference data."""
+
 BRIEF = """
-Design THREE independent miniature construction tests for three distinct characteristic
-sections in the photo. Invent a different structural technique for each. Each must stand
-alone on the table. You may add a small temporary test footing. Include at least one
-anchorPart and growPart pair per test. Use 3-12 pieces. Return exactly three separate
-fenced lua blocks, each beginning with section("feature name") then executable calls.
-Use only section, piece, plate, tile, brick, anchorPart and growPart. No prose.
+Invent two competing techniques for the assigned section only. Use genuinely different
+parts and structural connections, not color changes. Return exactly two fenced lua blocks
+in preference order, best first. Each is a standalone 3-9 piece assembly. Start on y=0
+with a real mounting point at x=0,z=0 for later translation. No test stands or throwaway
+pieces. Only use anchorPart and growPart, at most 9 calls including at least one growPart.
+Build around unusual structural elements. Avoid ordinary rectangular plates, bricks or
+tiles unless essential. No external supports. Include a brief Lua comment on how to attach.
+Coordinates are x,z,y in studs, studs and plates. +z is forward. Use LDraw color numbers.
+Use only the assigned part of the photo. The whole model will be built around the winner.
 """
+REFINE = """Review both techniques against the assigned feature. Choose the strongest
+feasible solution by appearance, useful load-bearing geometry and ease of mounting.
+Start with PICK 1 or PICK 2. Return ONE complete refined fenced lua block. Improve
+the geometry and structural connections, fixing rejected fits. If neither passed,
+combine their best ideas into a working assembly. Keep the same limits and mounting
+interface. Do not add a temporary support."""
 
 
 def check_build(code):
-    commands = interpret(code)
+    return check_commands(interpret(code))
+
+
+def check_commands(commands):
     allowed = {"section", "piece", "plate", "tile", "brick", "anchorPart", "growPart"}
     if len(commands) > 16 or any(c[0] not in allowed for c in commands):
         raise ValueError("Use at most 16 miniature commands")
@@ -54,61 +74,163 @@ def check_build(code):
     return parts
 
 
-def study(design):
-    # Share the core coordinates, palette and piece definitions. Exclude the
-    # full-model output instruction and the advanced assembly commands.
-    commands = design.sys.partition("\n")[2].partition("\nface(")[0]
-    system = BRIEF + commands + TOOLS
+def sections(answer):
+    rows = json.loads(answer.strip().removeprefix("```json").removesuffix("```"))
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Expected a list of miniature sections")
+    unique = {}
+    for row in rows:
+        if isinstance(row, str) and (name := " ".join(row.split())[:240]):
+            unique.setdefault(name.casefold(), name)
+        if len(unique) == MAX_SECTIONS:
+            break
+    return list(unique.values())
+
+
+def candidate(design, phase, index, code):
+    row = {"phase": phase, "index": index, "code": code}
+    try:
+        commands = interpret(code)
+        if len(commands) > 9 or any(
+            c[0] not in ("anchorPart", "growPart") for c in commands
+        ):
+            raise ValueError("Use at most nine anchorPart and growPart calls only")
+        pieces = check_commands(commands)
+    except (ValueError, FileNotFoundError) as exc:
+        row["failure"] = str(exc)[:240]
+        return row, [provider.say(f"Option {index} failed: {exc}\n{code}")]
+    path = design.path / f"{phase}-{index}.png"
+    render.render(pieces, size=384).save(path)
+    row.update(
+        commands=commands,
+        image=path.name,
+        geometry=[[p.part, p.color, p.xyz.tolist(), p.matrix.tolist()] for p in pieces],
+        basic=sum(any(p.part in ids for ids in parts.RECT.values()) for p in pieces),
+    )
+    return row, [
+        provider.say(
+            f"Option {index} passed with {row['basic']} ordinary rectangles:\n{code}"
+        ),
+        provider.image_block(path, 384),
+    ]
+
+
+def lua_blocks(answer, limit):
+    return re.findall(r"```lua\s*(.*?)```", answer, re.DOTALL | re.IGNORECASE)[:limit]
+
+
+def compete(design, ask, inputs, number, feature):
+    brief = [*inputs, provider.say(f"Assigned section {number}: {feature}")]
+    result = {"feature": feature, "trials": []}
+    feedback = []
+    valid = {}
+    for refinement in (False, True):
+        phase = f"section-{number}-" + ("refine" if refinement else "design")
+        try:
+            answer = ask(phase, brief + feedback, BRIEF + TOOLS)
+        except (provider.BudgetError, provider.ProviderError, ValueError) as exc:
+            result["error"] = type(exc).__name__
+            break
+        if refinement and (pick := re.search(r"PICK\s+([12])", answer, re.IGNORECASE)):
+            result["pick"] = int(pick[1])
+        for index, code in enumerate(lua_blocks(answer, 1 if refinement else 2), 1):
+            row, evidence = candidate(design, phase, index, code)
+            result["trials"].append(row)
+            feedback.extend(evidence)
+            if "geometry" in row:
+                valid[3 if refinement else index] = row
+        feedback.append(provider.say(REFINE))
+    winner = (
+        valid.get(3)
+        or valid.get(result.get("pick"))
+        or next(iter(valid.values()), None)
+    )
+    if winner:
+        winner["winner"] = True
+    return result
+
+
+def run_trials(design):
     inputs = targets.original(design) + [provider.say(json.dumps(design.target))]
-    feedback, accepted, records = [], [], []
-    for phase in ("miniatures", "miniatures-refined"):
+
+    def ask(phase, messages, system):
+        text, _ = design.call(
+            phase,
+            messages,
+            maximum=2500 if phase == "section-plan" else 5300,
+            model="sonnet",
+            system=system,
+            effort="low",
+            limit=design.o.cap * 0.55,
+        )
+        return text
+
+    try:
+        plan = sections(ask("section-plan", inputs, PLAN))
+    except (provider.BudgetError, provider.ProviderError, ValueError) as exc:
+        write_json(design.path / "miniatures.json", {"error": type(exc).__name__})
+        return []
+    records = []
+    inputs.append(
+        provider.say("Shared scale and neighboring sections: " + json.dumps(plan))
+    )
+    for number, feature in enumerate(plan, 1):
+        records.append(compete(design, ask, inputs, number, feature))
+        write_json(design.path / "miniatures.json", records)
+    return records
+
+
+RECOVERY = """
+Your earlier proposals could not be built. Fix the core connection in isolation.
+Return two competing compact repairs in preference order, each in its own fenced lua
+block with 3-5 commands and just one anchor. The whole subject does not need to fit
+in this module. Make a recognizable load-bearing detail that can repeat, not a base
+for a separate decorative model. Use stocked IDs from this list. Numbers following
+a name give top stud count. Seat 1 works for each. Use color 0, 1, 4, 15, 25, 40,
+47, 70 or 72. Keep one firm joint on the underside at 0,0,0.
+87087 side stud 1 and top stud 2, 3938 hinge 2, 4032a round 2x2 plate 4,
+4073 1x1 round plate 1, 4740 dish 1, 59900 cone 1, 49668 tooth 1, 3062b cylinder 1,
+3023b 1x2 plate 2, 3022 square 2x2 plate 4, 3039 slope 2, 3040b slope 1,
+98138 round cap 0, 50950 curved slope 0, 3069b 1x2 tile 0, 54200 cheese slope 0.
+Use growPart on the most recent part only. For example a hinge anchor can carry
+a 3022 on stud 1 which carries a 3069b. Try different shapes relevant to this feature.
+"""
+
+
+def repair_failed(design, records):
+    """Try a smaller connection only after every section got its two dedicated calls."""
+    for number, record in enumerate(records, 1):
+        if any(row.get("winner") for row in record["trials"]):
+            continue
+        phase = f"section-{number}-repair"
         try:
             answer, _ = design.call(
                 phase,
-                inputs + feedback,
-                maximum=10000,
+                targets.original(design) + [provider.say(json.dumps(record))],
+                maximum=3500,
+                system=RECOVERY + TOOLS,
                 model="sonnet",
-                system=system,
                 effort="low",
                 limit=design.o.cap * 0.55,
             )
         except (provider.BudgetError, provider.ProviderError, ValueError) as exc:
-            records.append({"phase": phase, "error": type(exc).__name__})
-            break
-        for index, code in enumerate(
-            re.findall(r"```lua\s*(.*?)```", answer, re.DOTALL)[:3]
-        ):
-            record = {"phase": phase, "code": code}
-            records.append(record)
-            try:
-                pieces = check_build(code)
-            except (ValueError, FileNotFoundError) as exc:
-                record["failure"] = str(exc)[:240]
-                feedback.append(provider.say(code + "\nRejected: " + record["failure"]))
-                continue
-            record["parts"] = [p.part for p in pieces]
-            path = design.path / f"{phase}-{index}.png"
-            render.render(pieces, size=384).save(path)
-            blocks = [
-                provider.say(phase + " passed digital assembly:\n" + code),
-                provider.image_block(path, 384),
-            ]
-            feedback.extend(blocks)
-            accepted.extend(blocks)
-        feedback.append(
-            provider.say(
-                "Refine each section individually. Fix rejected tests. Make each much more creative "
-                "using more complex parts, geometry, mounting configurations and connections. "
-                "No basic parts unless essential. Return three complete miniature tests again."
-            )
-        )
-    write_json(design.path / "miniatures.json", records)
-    if not accepted:
-        return []
-    return [
-        provider.say(
-            "Use the best passing techniques below as actual structure. "
-            "Adapt their coordinates and remove temporary test stands. "
-            "Only the isolated tests passed. Recheck the complete assembly."
-        )
-    ] + accepted
+            record["repair_error"] = type(exc).__name__
+            continue
+        passed = []
+        for index, code in enumerate(lua_blocks(answer, 2), 1):
+            row, _ = candidate(design, phase, index, code)
+            record["trials"].append(row)
+            if "geometry" in row:
+                passed.append(row)
+        if passed:
+            passed[0]["winner"] = True
+    if records:
+        write_json(design.path / "miniatures.json", records)
+
+
+def study(design):
+    from . import trial_modules
+
+    records = run_trials(design)
+    repair_failed(design, records)
+    return trial_modules.publish(design, records)

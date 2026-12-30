@@ -50,6 +50,7 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                 "changes",
                 "outline",
                 "body_study",
+                "required_sections",
                 "invention",
             )
             if k in info
@@ -117,6 +118,12 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
             for row in history
             if not row["phase"].startswith(("search-", "embeddings-"))
         ]
+        if getattr(opts, "section_trials", False):
+            from . import trial_modules
+
+            if not trial_modules.read(design.path):
+                raise ValueError("Missing winning assemblies for saved draft")
+            phases = [phase for phase in phases if not phase.startswith("section-")]
         if phases not in (
             ["target", "body-selection", "draft"],
             ["target", "body-selection", "example-selection", "draft"],
@@ -144,6 +151,8 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
                         if not text.strip():
                             raise ValueError("No model text. Stop status " + status)
                         code = extract(text)
+                        if getattr(opts, "section_trials", False):
+                            code = trial_modules.include(design.path, code)
                     else:
                         code, status = design.draft()
                 except ValueError as e:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import body_study, features, figure, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
-from . import variations
+from . import trial_modules, variations
 from .designer import extract
 from .parts import NAMED, RECT, ROAD_RIMS, layout_colors, profile
 from .paths import write_json
@@ -358,6 +358,7 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
                     )
                 if actual.get("preserved") is False:
                     info["errors"] = [*info["errors"], ["body_outline", *actual["violations"]]]
+        trial_modules.verify(path, d.parts, info)
         write_json(out / "validation.json", info)
         views(d.parts, out, size=size)
         render(d.parts, (90, 0), size=size).save(out / "side.png")
@@ -605,6 +606,8 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
     if review and getattr(design, "retrieval", None):
         design.retrieval.prepare(label, review)
     ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
+    if getattr(design.o, "section_trials", False):
+        ask.extend(trial_modules.evidence(design.path))
     if info.get("invention") and (not design.ctx or design.o.history == "compact"):
         from . import invention
 
@@ -776,6 +779,8 @@ Check the outline first. Compare the relative positions of three defining landma
             raise ValueError("Incomplete section edit, kept the original. Stop status " + status)
         code, changed = regions.apply(src, regions.corrected_edit(text, code))
         write_json(design.path / (label + "-patch.json"), {"base": folder.name, "changed": changed})
+    if getattr(design.o, "section_trials", False):
+        code = trial_modules.include(design.path, code)
     design.ctx = prev + [
         dict(role="user", content=ask),
         dict(role="assistant", content=code if patch else text),

@@ -95,7 +95,11 @@ In this mode plain rectangular plates are a last resort for visible shaping. The
 
 For a local Premium comparison, pass `section_trials=True` to `designer.Options` with `workshop=True` and strategy G. Leave the option off for the regular invention pass. This is a research option with no change to the website or worker defaults.
 
-Sonnet drafts three miniature sections together and receives fit errors and images for one refinement call. Only successful constructions enter the full model prompt. The job directory contains `miniatures.json`, the responses and a render for each passing study. These use the same spending ledger as the full model. Trial pieces go through assembly planning without automatic repair. A passing isolated technique still has to fit the complete model.
+Sonnet chooses one to seven distinct features from the actual brief and photographs. Each gets its own design call for two competing assemblies and a separate refinement call with that section’s renders and fit errors. A passing refinement wins. If refinement fails, the selected passing original takes priority. After these calls, failed sections can try two smaller constructions using a short list of stocked parts. The first passing repair in the designer’s preference order wins. A section with no valid candidate is recorded without a winner. The experiment stops if no section passes. The shared spending limit still applies.
+
+Each winner becomes a predefined Lua function, such as `trial2(x,z,y)`. The designer must include each winning assembly and build around it. Local anchors translate together and child sockets retain their relative orientations. Generated programs include the function definitions for standalone replay. The validator checks the physical parts after packing and repair on the first draft, revisions and alternative builds. Every required section must retain a complete translated copy with the same part IDs, colors and rotations. Shape matching and the normal assembly checks still apply. Matching the geometry does not establish that a joint carries the intended load.
+
+Inspect `miniatures.json` for candidate programs, failures and winners, `required-sections.json` for the functions and measured placements, and `required_sections` in each candidate validation report for integration results. The job directory also contains the individual calls and a preview of every passing miniature.
 
 For example, this program adds a round plate to the first stud of a hinged leaf. The hinge base comes with the leaf. The plate follows the leaf's angle.
 

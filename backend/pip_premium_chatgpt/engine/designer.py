@@ -305,7 +305,12 @@ class Design:
                 limit -= min(self.o.cap / 5, 0.32)
             text, status = self.call("draft", items, limit=limit)
         self.ctx = [dict(role="user", content=items), dict(role="assistant", content=text)]
-        return extract(text), status
+        code = extract(text)
+        if getattr(self.o, "section_trials", False):
+            from .trial_modules import include
+
+            code = include(self.path, code)
+        return code, status
 
 
 def extract(text):
