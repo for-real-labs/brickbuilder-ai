@@ -140,6 +140,7 @@ def apply_edits(workshop, parts, groups, reply):
 def detail_candidates(workshop, folder, photos, run, cap, critique):
     from .contour import add_candidate
     from .fit import verify
+    from .infill import add_panels
     from .roundbase import rounded
     from .stems import stalks
 
@@ -194,4 +195,8 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
     )
     if shape:
         options.append(shape)
+    # Keep the incumbent and the uncapped surfaces in the same photo review.
+    base_folder = options[-1] if options else folder
+    if photos and add_panels(workshop, base_folder, folder / "infill", photos[0]):
+        options.append(folder / "infill")
     return options

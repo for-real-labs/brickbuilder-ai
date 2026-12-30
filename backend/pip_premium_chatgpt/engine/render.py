@@ -85,25 +85,14 @@ def camera(az, el):
     )
 
 
-def render(
-    parts,
-    view="angle",
-    size=960,
-    *,
-    yaw=0,
-    aa=2,
-    bg="#f3f5f7",
-    framing=None,
-    threads=5,
-    aspect=1.0,
-    distance=None,
-):
+def projection(frameparts, view, size, yaw=0, aa=1, aspect=1.0, distance=None):
+    """Camera and pixel transform shared by the renderer and photo fitter."""
     az, el = VIEWS[view] if isinstance(view, str) else view
     cam = camera(az + yaw, el)
     # LDraw has downward Y and the raster takes the largest camera Z.
     # Reverse screen X to view the printed face from outside the model.
     cam[0] *= -1
-    frameparts = framing or parts
+    center = focal = None
     # Bounds of each rotated part rather than the model's (often very loose) box.
     xyz = np.asarray([p.xyz for p in frameparts])
     r = np.asarray([p.matrix for p in frameparts])
@@ -131,6 +120,26 @@ def render(
     w, h = aa * size, aa * round(size / aspect)
     scale = 0.924 * min(w / max(mx[0] - mn[0], 1), h / max(mx[1] - mn[1], 1))
     offset = np.array([w / 2, h / 2, 0]) - scale * (mn + mx) * 0.5
+    return cam, scale, offset, center, focal
+
+
+def render(
+    parts,
+    view="angle",
+    size=960,
+    *,
+    yaw=0,
+    aa=2,
+    bg="#f3f5f7",
+    framing=None,
+    threads=5,
+    aspect=1.0,
+    distance=None,
+):
+    cam, scale, offset, center, focal = projection(
+        framing or parts, view, size, yaw, aa, aspect, distance
+    )
+    w, h = aa * size, aa * round(size / aspect)
     lib = raster()
     f = lib.frame_new(w, h, scale)
     if distance is not None:

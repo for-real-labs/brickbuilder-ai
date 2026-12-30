@@ -86,6 +86,16 @@ a valid assembly sequence, the fitter checks the independent changes alone.
 A truncated optional attachment response is discarded and recorded in
 `accents-error.txt`. Local candidates can still qualify for comparison.
 
+On a transparent reference, Pip can also try adding curved panels to gaps
+visible between existing sections. It samples the front studs and rear sockets
+of plates facing the viewer, projects proposed extensions into the camera used
+for review and checks the missing area against the color of the support. The
+search checks up to 512 sites, ranks the projected shapes and tests up to 400
+placements for at most 14 additions. A depth comparison filters options that
+would hide existing detail. A candidate needs a valid instruction sequence
+before it can enter the detail comparison. The extra images count against
+the same budget as the rest of the job.
+
 ## Sculpting tools
 
 A script can choose a local frame and build with individual parts or use the
