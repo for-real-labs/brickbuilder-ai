@@ -112,6 +112,7 @@ def record_parts(root, data):
 
 def refine_details(workshop, root, source, photos, run, cap, data):
     from .accents import detail_candidates
+    from .fan_shell import candidates as fan_candidates
     from .span import candidate as span_candidate
 
     current = data.get("surface_folder") or data.get("pose_folder")
@@ -126,6 +127,11 @@ def refine_details(workshop, root, source, photos, run, cap, data):
         span = span_candidate(workshop, source, incumbent / "span", photos[0])
         if span:
             candidates.append(span)
+        candidates.extend(
+            fan_candidates(
+                workshop, candidates[-1] if candidates else incumbent, incumbent
+            )
+        )
     if not candidates:
         return
     review = {"predicted_ids": data.get("predicted_ids", [])}

@@ -49,8 +49,8 @@ def layers(parts, pairs):
     ):
         return None
     if any(
-        p.color not in (0, 43, 47, 212, 322)
-        or p.part not in stock | {"11477", "54200", "4073", "3005"}
+        p.color not in (0, 15, 41, 43, 47, 212, 321, 322)
+        or p.part not in stock | {"11477", "54200", "4073", "3005", "6141"}
         or p.matrix[1, 1] < 0.999
         or not -104 <= p.xyz[1] <= -40
         for p in field

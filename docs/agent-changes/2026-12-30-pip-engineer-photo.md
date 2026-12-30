@@ -100,6 +100,14 @@ Pip now recognizes two six-stud rails around a captured insert and can turn the 
 
 The earlier 1,082-piece study is still visually closer. The fresh run and staged continuation both received DIFFERENT. Large gaps at the shoulders and the broad wing panels, head, reeds, tail and water still need work. No inventory or physical assembly has been verified.
 
+## Reusing nearby branches and reframing the display
+
+The local fitter can transplant a long tapered branch onto another pivot, reuse shorter branches down a fan and fit two-post curved covers over flat trim. The alternate lower pose moves only panels on paired side studs. A single round brick on each three-plate post resolved a trapped placement without relaxing the planner. Related passes can raise a display, shift stems to exposed studs, rebuild multicolor water, extend contrasting trim, restore vertical trim or fit paired slopes to a stepped tail. These are pattern-based alternatives with fixed poses, developed on this example. They depend on compatible local geometry. The engine still needs independent photo review to choose among them.
+
+I replayed the passes in stages on the seventh photo generation. The first two comparisons retained the previous result. Claude then chose the lighter shoulder covers, followed by the splayed tail and smoother belly. The final staged build has 1,240 pieces, 56 IDs and 717 steps. It uses 20 of 46 initial ID predictions plus the footprint match 45705. The cost for the generation and all follow-up reviews was $1.406886 across 29 calls. No new set model, inventory or instructions were used.
+
+The mask score rose from 67.14% to 68.17%, below the earlier study at 74.26%. Claude still rated it DIFFERENT. The wings, head, chest, reeds and water need more work. No new unattended generation verified the combined selection path. Local compute and engineering time are excluded from the API cost.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

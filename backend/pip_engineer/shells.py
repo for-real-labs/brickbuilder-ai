@@ -86,6 +86,28 @@ def consolidate(parts, graph):
     return [], {}
 
 
+def paired_fins(p, center):
+    trial = []
+
+    def add(pid, x, h, z, yaw=0, root=p, base=center, out=trial):
+        out.append(
+            replace(
+                root,
+                part=pid,
+                xyz=base + root.matrix @ [x, -h, z],
+                matrix=root.matrix @ frame(yaw=yaw)[1],
+            )
+        )
+
+    for s in (-1, 1):
+        add("3020", 20 * s, 8, -30, 90)
+        add("3023", 20 * s, 16, -20)
+        add("3794b", 20 * s, 24, -20)
+        add("60481a", 20 * s, 72, -20, -12 * s)
+        add("3070b", 20 * s, 80, -20, -12 * s)
+    return trial
+
+
 def fins(parts, graph):
     """Lift low decorative slopes on a display deck, clearing only loose transparent trim."""
     for i, p in enumerate(parts):
@@ -125,24 +147,7 @@ def fins(parts, graph):
             parts[k].part != "6162" for k in nx.node_boundary(graph, trim)
         ):
             continue
-        trial = []
-
-        def add(pid, x, h, z, yaw=0, root=p, base=center, out=trial):
-            out.append(
-                replace(
-                    root,
-                    part=pid,
-                    xyz=base + root.matrix @ [x, -h, z],
-                    matrix=root.matrix @ frame(yaw=yaw)[1],
-                )
-            )
-
-        for s in (-1, 1):
-            add("3020", 20 * s, 8, -30, 90)
-            add("3023", 20 * s, 16, -20)
-            add("3794b", 20 * s, 24, -20)
-            add("60481a", 20 * s, 72, -20, -12 * s)
-            add("3070b", 20 * s, 80, -20, -12 * s)
+        trial = paired_fins(p, center)
         return trial, {"slopes": sorted(row), "trim": sorted(trim)}
     return [], {}
 
@@ -176,3 +181,69 @@ def candidate(workshop, source, dest):
         trial = [q for j, q in enumerate(parts) if j not in remove] + panel
         if verify(workshop, target, trial, {"panel": detail}):
             return target
+
+
+def forked(workshop, source, dest):
+    """Replace two isolated stepped columns with splayed slopes on jumpers."""
+    from .fit import verify
+
+    result = workshop.runner.run((source / "build.py").read_text())
+    if result.error or not result.build:
+        return
+    parts = instances(result.build)
+    graph = nx.Graph(json.loads((source / "parts.json").read_text())["joints"])
+    for p in parts:
+        if p.part != "85984" or not np.allclose(p.matrix, np.eye(3)):
+            continue
+        center = p.xyz + [20, 72, 0]
+        local = np.array([q.xyz - center for q in parts])
+        row = {i for i, q in enumerate(parts) if q.section == p.section}
+        expected = {
+            (part, s * x, -h, 0)
+            for s in (-1, 1)
+            for part, x, h in [
+                ("3005", 10, 24),
+                ("3004", 20, 48),
+                ("3004", 20, 72),
+                ("85984", 20, 72),
+            ]
+        }
+        if len(row) != 8 or {(parts[i].part, *local[i]) for i in row} != expected:
+            continue
+        trim = {
+            i
+            for i, (x, y, z) in enumerate(local)
+            if abs(x) < 40
+            and -100 <= y <= 0
+            and -70 < z < 30
+            and parts[i].color in (47, 15)
+            and parts[i].part in ("3005", "3024", "54200", "4073")
+        }
+        boundary = nx.node_boundary(graph, row | trim)
+        if not boundary or any(parts[i].part != "6162" for i in boundary):
+            continue
+        trial = [q for i, q in enumerate(parts) if i not in row | trim] + paired_fins(
+            p, center
+        )
+        meta = {"parent": source.name, "cleared": len(trim)}
+        for s in (-1, 1):
+            for h in (108, 148):
+                pt = center + [s * 20, -h, 14]
+                adjacent = [
+                    q
+                    for q in parts
+                    if q.matrix[2, 1] > 0.999 and np.linalg.norm(q.xyz - pt) < 24
+                ]
+                if not adjacent:
+                    return
+                trial.append(
+                    replace(
+                        p,
+                        part="15068",
+                        color=p.color if h == 108 else adjacent[0].color,
+                        xyz=pt,
+                        matrix=np.array(frame(pitch=90, yaw=180)[1]),
+                    )
+                )
+        if verify(workshop, dest, trial, meta):
+            return dest
