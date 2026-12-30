@@ -2,7 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from pip_premium_chatgpt.engine import features, figure_edits, repair
+from pip_premium_chatgpt.engine import features, figure_edits, ldraw, repair
+
+geometry = pytest.mark.skipif(
+    not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 
 CODE = """adaptFigure("rest")
 tintRange(1,2,1)
@@ -17,6 +21,7 @@ def test_occupation_without_family_uses_anatomy():
     assert features.plan_domain("truck", cues) == "car"
 
 
+@geometry
 def test_local_edits_keep_assembly_and_check_occupancy():
     draft = repair.construct(CODE)
     assert draft.ready() and draft.report["assembly"]["replay_verified"]
@@ -25,6 +30,7 @@ def test_local_edits_keep_assembly_and_check_occupancy():
     assert not duplicate.ready()
 
 
+@geometry
 @pytest.mark.parametrize(
     "extra",
     [
@@ -58,6 +64,7 @@ def test_pose_and_image_constraints():
     assert not figure_edits.compatible(d)
 
 
+@geometry
 def test_repair_uses_feedback_and_records_actual_parts(tmp_path, monkeypatch):
     from pip_premium_chatgpt.engine import designer, notes
 
