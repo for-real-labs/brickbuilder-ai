@@ -1,0 +1,236 @@
+import math
+
+import pytest
+from pip_agent_support import World
+
+from pip_agent.sandbox import ScriptError, execute_script
+from pip_engineer import __main__ as engine
+from pip_engineer.frames import frame
+from pip_engineer.revision import extract, patch
+from pip_engineer.workshop import Workshop
+from pip_premium_chatgpt.engine import provider
+from pip_premium_chatgpt.engine.paths import LIB
+
+
+def test_centered_placement_in_sideways_frame(tmp_path):
+    kit = World(tmp_path).kit()
+    code = "put('3023',4,.5,0,0,f=frame(0,1.75,-.5,pitch=90))"
+    with pytest.raises(ScriptError, match="put"):
+        execute_script(code, kit)
+    execute_script(code, kit, engineer=True)
+    p = kit.build.placements[0]
+    assert p.position == (10, -14, -18)
+    assert p.matrix == (1, 0, 0, 0, 0, -1, 0, 1, 0)
+
+
+def test_two_stud_rotated_frame():
+    mount = frame(yaw=math.degrees(2 * math.atan(0.25)))
+    xyz, _ = frame(4, 0, 1, parent=mount)
+    assert xyz == pytest.approx((80, 0, -20))
+
+
+@pytest.mark.parametrize(
+    "source", ["import os", "vehicle_model('test')", "open('build.py')"]
+)
+def test_no_saved_models_or_external_sources(tmp_path, source):
+    with pytest.raises(ScriptError):
+        execute_script(source, World(tmp_path).kit(), engineer=True)
+
+
+def test_edits_are_atomic_and_use_original_line_numbers():
+    code = extract("draft\n```python\na\nb\nc\n```")
+    assert patch(code, "<<< 1 1\none\ntwo\n>>>\n<<< 3 3\n>>>") == "one\ntwo\nb\n"
+    with pytest.raises(ValueError):
+        patch(code, "<<< 1 2\n>>>\n<<< 2 3\n>>>")
+    with pytest.raises(ValueError):
+        patch(code, "<<< 0 7\n>>>")
+
+
+@pytest.mark.parametrize("cap", [0, 2, 2.1, float("nan")])
+def test_reject_invalid_budget_before_work(cap):
+    with pytest.raises(ValueError):
+        engine.generate([], cap, 1)
+
+
+def test_uncertain_spend_prevents_second_call(tmp_path):
+    ledger = tmp_path / "meter.sqlite"
+    args = (
+        "engineer",
+        "study",
+        "claude-sonnet-5-6",
+        "low",
+        False,
+        1000,
+        5000,
+        60_000_000,
+        ledger,
+    )
+    provider.reserve(*args)
+    with pytest.raises(provider.BudgetError):
+        provider.reserve(*args)
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_workshop_replays_sideways_mount_and_rejects_bad_joints(tmp_path):
+    shop = Workshop()
+    mount = "put('87087',1,0,0,0)\n"
+    good = shop.review(
+        mount + "put('3023',4,.5,0,0,f=frame(0,1.75,-.5,pitch=90))", tmp_path / "good"
+    )
+    assert good.steps and good.guide and good.faults == 0
+    for i, placement in enumerate([mount, "put('3023',4,0,20,0)"]):
+        bad = shop.review(mount + placement, tmp_path / str(i))
+        assert not bad.guide and bad.faults
+
+
+def test_visual_selection_only_chooses_valid_exports(tmp_path, monkeypatch):
+    from pip_engineer.workshop import Review
+
+    class Bench:
+        def review(self, code, folder):
+            folder.mkdir()
+            return Review("connected", 12, code, 3, 0)
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(engine, "revise", lambda *a: "second")
+    monkeypatch.setattr(engine, "compare", lambda *a: "2\nDIFFERENT\nToo narrow")
+    data = {"attempts": []}
+    engine.iterate(Bench(), tmp_path, [], "test", 0.99, 2, "first", data)
+    assert data["accepted"] == 1 and not data["near_replica"]
+    assert (tmp_path / "model.ldr").read_text() == "second"
+
+
+def test_failed_refinement_retains_original_export(tmp_path, monkeypatch):
+    from pip_engineer.workshop import Review
+
+    class Bench:
+        def review(self, code, folder):
+            folder.mkdir()
+            if code == "second":
+                return Review("clash")
+            return Review("connected", 12, code, 3, 0)
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(engine, "revise", lambda *a: "second")
+    monkeypatch.setattr(engine, "compare", lambda *a: "2\nNEAR")
+    data = {"attempts": []}
+    engine.iterate(Bench(), tmp_path, [], "test", 0.99, 2, "first", data)
+    assert data["accepted"] == 0 and not data.get("near_replica")
+    assert (tmp_path / "model.ldr").read_text() == "first"
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_full_run_with_provider_status_and_invalid_first_draft(tmp_path, monkeypatch):
+    from PIL import Image
+
+    photo = tmp_path / "photo.png"
+    Image.new("RGB", (50, 50), "white").save(photo)
+    monkeypatch.setattr(engine, "RUNS", tmp_path)
+    monkeypatch.setattr(provider, "LEDGER", tmp_path / "ledger.db")
+    replies = {
+        "study": "A #3023 on a #87087",
+        "design": "```python\nput('87087',4,0,0,0)\nput('3023',4,0,20,0)\n```",
+        "edit-0": "<<< 2 2\nput('3023',4,.5,0,0,f=frame(0,1.75,-.5,pitch=90))\n>>>",
+        "compare": "1\nDIFFERENT\nMissing details",
+    }
+
+    def call(run, phase, system, messages, **options):
+        assert (
+            run == "engineer"
+            and options["cap"] <= 0.99
+            and options["model"] in provider.MODELS
+        )
+        assert messages[0]["content"][0]["type"] == "image"
+        return replies.pop(phase), "ok"
+
+    monkeypatch.setattr(provider, "complete", call)
+    result = engine.generate([photo], 0.99, 1)
+    assert result["attempts"][1]["used_predictions"] == {"3023": 1, "87087": 1}
+    assert not replies and result["accepted"] == 1 and not result["near_replica"]
+    assert not (tmp_path / "engineer/v0/model.ldr").exists()
+    assert (tmp_path / "engineer/model.ldr").is_file()
+
+
+def test_sheet_preserves_exact_mask_and_alternates_seams():
+    from collections import Counter
+
+    from pip_engineer.sheet import PLATES, TILES, pack
+
+    cells = {(x, z) for x in range(13) for z in range(8) if x + z < 16}
+    cells.remove((3, 2))
+    covered = Counter()
+
+    def put(pid, color, x, y, z, yaw, frame):
+        assert yaw == 90 * (y % 2)
+        stock = TILES if y == 2 else PLATES
+        n = next(size for size, name in stock.items() if pid == name)
+        for i in range(n):
+            delta = i - (n - 1) / 2
+            covered[x + (delta if not yaw else 0), z + (delta if yaw else 0), y] += 1
+
+    pack(put, cells, 1, 0, None, 3, False, True)
+    assert covered == Counter((x, z, y) for x, z in cells for y in range(3))
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_bonded_display_floor_with_sideways_panel(tmp_path):
+    code = """
+sheet([(x,z) for x in range(-5,6) for z in range(-4,5) if x*x+z*z<=25],0,0,layers=3)
+for y in [3,8]:
+    put("11211",272,.5,y,0)
+    put("3023",272,.5,y+3,0)
+    put("3023",272,.5,y+4,0)
+sheet([(x,z) for x in range(-3,5) for z in range(4)],272,0,frame(0,4.75,-.5,pitch=90))
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide and result.steps, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_large_sheet_bonds_across_eight_stud_seams(tmp_path):
+    result = Workshop().review(
+        "sheet([(x,z) for x in range(20) for z in range(16)],0,0)", tmp_path
+    )
+    assert result.guide, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_staggered_pivots_on_a_vertical_spine(tmp_path):
+    code = """
+sheet([(x,z) for x in range(-4,6) for z in range(-3,4)],0,0)
+put("3023",272,.5,2,0)
+s=spine(0,3,0,272,4)
+sheet([(x,z) for x in range(-2,4) for z in range(7)],272,0,s,vertical=True)
+for i in range(3):
+    a=pivot(3,2,2+2*i,20-20*i,272,s,1+2*i)
+    put('3460',272,3.5,0,0,f=a)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide, result.feedback
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_free_rotated_subassembly_snaps_as_rigid_group(tmp_path):
+    code = """
+sheet([(x,z) for x in range(-4,5) for z in range(-4,5)],0,0)
+put('4073',4,0,2,0)
+f=frame(.18,4.25,0,yaw=32)
+put('3460',4,3.5,0,0,f=f)
+for x in range(5):
+    put('3024',4,x,1,0,f=f)
+"""
+    result = Workshop().review(code, tmp_path)
+    assert result.guide, result.feedback
+    assert (tmp_path / "seated.py").is_file()

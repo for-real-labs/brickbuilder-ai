@@ -101,7 +101,7 @@ def _public(module, names=None) -> types.SimpleNamespace:
     return types.SimpleNamespace(**{name: getattr(module, name) for name in chosen})
 
 
-def execute_script(code: str, kit: Kit) -> str:
+def execute_script(code: str, kit: Kit, *, engineer: bool = False) -> str:
     """Validate and run ``code`` against ``kit``; returns what the script printed."""
     tree = validate_script(code)
     printed: list[str] = []
@@ -136,6 +136,11 @@ def execute_script(code: str, kit: Kit) -> str:
         "vehicle_model": lambda identity, **kwargs: place_model(kit, identity, **kwargs),
         "color": kit.color, "colour": kit.color, "rect": rect, "ring": ring, **bind_helpers(kit),
     }
+    if engineer:
+        from pip_engineer.frames import bind
+
+        scope.pop("vehicle_model")
+        scope.update(bind(kit))
     try:
         exec(compile(tree, SCRIPT_NAME, "exec"), scope)  # noqa: S102 - validated, restricted dialect
     except ScriptError:
@@ -195,7 +200,7 @@ def main() -> None:
     result: dict = {"ok": False, "output": "", "uid": os.geteuid() if hasattr(os, "geteuid") else None}
     try:
         kit = build_kit(request["settings"])
-        result["output"] = execute_script(request["code"], kit)
+        result["output"] = execute_script(request["code"], kit, engineer=request["settings"].get("engineer", False))
         result.update(ok=True, credits=sorted(kit.build.credits), links=kit.build.links, required_joints=sorted(kit.build.required_joints), placements=[
             [p.part, p.color, p.position, p.matrix, p.module, p.step, p.allow_overlap]
             for p in kit.build.placements])

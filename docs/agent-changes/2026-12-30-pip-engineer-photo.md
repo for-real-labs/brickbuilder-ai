@@ -1,0 +1,31 @@
+# Pip Engineer · Photo-guided Python construction
+
+- **Date** 2026-12-30
+- **Agent** Pip Engineer (`pip-engineer`)
+
+## What changed
+
+- A local experimental mode studies one or more photos and writes a custom Python build in Pip's restricted subprocess. It uses Claude Sonnet 5.6 throughout.
+- The script can create rigid coordinate frames, cross-laminated shapes, side mounts and rotating supports. The saved vehicle model tool is unavailable.
+- The workshop measures joints, renders the result, tries to reseat loose details and sends the script and errors back for line edits. Only a model with a replayable guide and successful strict instruction regeneration qualifies for export.
+- The default generation budget is $0.99. The maximum is $1.99 in model charges. All calls go through the Premium ledger.
+
+## Why
+
+A designer working from a photograph needs to invent a hidden structure and repeat angled assemblies. Moving the coordinate math into the kit gives the designer room to experiment.
+
+## What stayed the same
+
+The new id is for local comparisons. Premium, existing scripts, public routing, supplier policies and validation rules are unchanged.
+
+## Results
+
+The first development experiment included two truncated photo studies, a truncated Opus design, a lost Sonnet draft due to a status handling bug, a completed Sonnet draft and two truncated repair calls. The entire attempt cost $1.285106. The 758-piece draft used 40 of 54 predicted IDs, but had 84 disconnected groups and 114 overlaps. It was rejected. Matching IDs do not prove correct recognition or placement.
+
+## Not verified
+
+Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
+
+## Where it lives
+
+See [the local command](../../backend/pip_engineer/README.md) and [tests](../../backend/tests/test_pip_engineer.py).
