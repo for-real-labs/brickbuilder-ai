@@ -106,11 +106,12 @@ def compile_model(args):
             key not in materials
             or key in changes
             or type(color) is not int
-            or color not in ldraw.palette()
             or color in (16, 24)
         ):
             raise ValueError("Invalid reviewed section or color")
         changes[key] = color
+    if any(color not in ldraw.palette() for color in changes.values()):
+        raise ValueError("Invalid reviewed section or color")
     model, sections = drawing(name)
     before = [p.line() for p in model]
     reshape(model, sections, detail)

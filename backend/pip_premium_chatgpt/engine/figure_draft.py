@@ -138,7 +138,7 @@ def compile_figure(args):
     for i in (1, 2, 3, 4, 5, 6, 9, 10):
         if values[i] == -1 and i in (1, 2, 3, 5, 6):
             values[i] = None
-        elif values[i] not in ldraw.palette() or values[i] in (16, 24):
+        elif values[i] in (16, 24) or values[i] not in ldraw.palette():
             raise ValueError("Unknown figure color")
     style = Style(*values)
     row = portfolio.catalog()[seated_figure.SOURCE]
