@@ -346,6 +346,11 @@ def _build(plan, repair):
     }
     marked = {id(plan.fixed[i][0][-1]) for i in protected}
     tiled = clear_eye_studs(plan, firstids, before["errors"]) if protected else 0
+    # Structural mounts have no fill to fall back to. Keep every adapter too.
+    structural = {
+        i for i, (op, _) in enumerate(plan.requests) if op in ("anchorPart", "growPart")
+    }
+    marked.update(id(p) for p, stamp in zip(initial, firstids) if stamp in structural)
     # A conflict with the edge of a door must not silently turn a pair
     # of projecting wheel arches into flat wall fill. Keep both quarters.
     for i, (op, args) in enumerate(plan.requests):
@@ -376,6 +381,8 @@ def _build(plan, repair):
             if report["valid"] and report["weak_links"]:
                 stronger = strengthen(fixed, changes)
                 if stronger is not fixed:
+                    if marked and not marked.issubset(id(p) for p in stronger):
+                        break
                     fixed = stronger
                     report, _, order, _ = analyze(fixed)
             candidate = Draft(fixed, report, order, changes, before, initial)

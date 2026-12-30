@@ -33,7 +33,7 @@ Use only section, piece, plate, tile, brick, anchorPart and growPart. No prose.
 """
 
 
-def test_build(code):
+def check_build(code):
     commands = interpret(code)
     allowed = {"section", "piece", "plate", "tile", "brick", "anchorPart", "growPart"}
     if len(commands) > 16 or any(c[0] not in allowed for c in commands):
@@ -48,26 +48,40 @@ def test_build(code):
         raise ValueError("Use 3 to 16 physical pieces")
     report, _, order, _ = physical.analyze(parts)
     if not report["exportable"] or len(order) != len(parts):
-        raise ValueError(str(report["errors"][:3] or report["weak_links"][:3] or "unstable"))
+        raise ValueError(
+            str(report["errors"][:3] or report["weak_links"][:3] or "unstable")
+        )
     return parts
 
 
 def study(design):
-    system = BRIEF + "\n".join(design.sys.splitlines()[1:18]) + TOOLS
+    # Share the core coordinates, palette and piece definitions. Exclude the
+    # full-model output instruction and the advanced assembly commands.
+    commands = design.sys.partition("\n")[2].partition("\nface(")[0]
+    system = BRIEF + commands + TOOLS
     inputs = targets.original(design) + [provider.say(json.dumps(design.target))]
     feedback, accepted, records = [], [], []
     for phase in ("miniatures", "miniatures-refined"):
         try:
-            answer, _ = design.call(phase, inputs + feedback, maximum=2600,
-                                    system=system, effort="low", limit=design.o.cap * 0.55)
+            answer, _ = design.call(
+                phase,
+                inputs + feedback,
+                maximum=10000,
+                model="sonnet",
+                system=system,
+                effort="low",
+                limit=design.o.cap * 0.55,
+            )
         except (provider.BudgetError, provider.ProviderError, ValueError) as exc:
-            records.append(dict(phase=phase, error=type(exc).__name__))
+            records.append({"phase": phase, "error": type(exc).__name__})
             break
-        for index, code in enumerate(re.findall(r"```lua\s*(.*?)```", answer, re.S)[:3]):
-            record = dict(phase=phase, code=code)
+        for index, code in enumerate(
+            re.findall(r"```lua\s*(.*?)```", answer, re.DOTALL)[:3]
+        ):
+            record = {"phase": phase, "code": code}
             records.append(record)
             try:
-                pieces = test_build(code)
+                pieces = check_build(code)
             except (ValueError, FileNotFoundError) as exc:
                 record["failure"] = str(exc)[:240]
                 feedback.append(provider.say(code + "\nRejected: " + record["failure"]))
@@ -75,18 +89,26 @@ def study(design):
             record["parts"] = [p.part for p in pieces]
             path = design.path / f"{phase}-{index}.png"
             render.render(pieces, size=384).save(path)
-            blocks = [provider.say(phase + " passed digital assembly:\n" + code),
-                      provider.image_block(path, 384)]
+            blocks = [
+                provider.say(phase + " passed digital assembly:\n" + code),
+                provider.image_block(path, 384),
+            ]
             feedback.extend(blocks)
             accepted.extend(blocks)
-        feedback.append(provider.say(
-            "Refine each section individually. Fix rejected tests. Make each much more creative "
-            "using more complex parts, geometry, mounting configurations and connections. "
-            "No basic parts unless essential. Return three complete miniature tests again."
-        ))
+        feedback.append(
+            provider.say(
+                "Refine each section individually. Fix rejected tests. Make each much more creative "
+                "using more complex parts, geometry, mounting configurations and connections. "
+                "No basic parts unless essential. Return three complete miniature tests again."
+            )
+        )
     write_json(design.path / "miniatures.json", records)
     if not accepted:
         return []
-    return [provider.say("Use the best passing techniques below as actual structure. "
-                         "Adapt their coordinates and remove temporary test stands. "
-                         "Only the isolated tests passed. Recheck the complete assembly.")] + accepted
+    return [
+        provider.say(
+            "Use the best passing techniques below as actual structure. "
+            "Adapt their coordinates and remove temporary test stands. "
+            "Only the isolated tests passed. Recheck the complete assembly."
+        )
+    ] + accepted

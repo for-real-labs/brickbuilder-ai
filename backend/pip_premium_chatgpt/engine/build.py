@@ -88,7 +88,9 @@ class Plan:
                 continue
             if mount:
                 if cmd[0] != "endpanel":
-                    if cmd[0] == "wheel" or (cmd[0] == "face" and mount[4] != "J"):
+                    if cmd[0] in ("wheel", "anchorPart", "growPart") or (
+                        cmd[0] == "face" and mount[4] != "J"
+                    ):
                         raise ValueError("Use regular parts inside a panel")
                     sub.append(cmd)
                     continue

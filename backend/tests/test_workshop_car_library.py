@@ -132,3 +132,12 @@ def test_corrupt_preview_is_rebuilt_and_published_atomically(tmp_path, monkeypat
         with Image.open(tmp_path / name) as photo:
             photo.verify()
     assert seen == [1]
+
+
+def test_search_does_not_treat_catalog_examples_as_measured_regions():
+    hits = {
+        "section:portfolio/car-41999-1-brickwith-axles": {"score": 99, "parts": 1},
+        "section:vehicle/hood": {"score": 12, "parts": 1},
+    }
+    search = SimpleNamespace(hits={7: hits})
+    assert library.region_ids([{"id": 7, "section": "accent"}], search) == {"hood": [7]}

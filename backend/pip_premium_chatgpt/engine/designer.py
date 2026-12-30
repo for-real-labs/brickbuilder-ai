@@ -131,6 +131,7 @@ class Design:
         self.feature_plan = None
         self.retrieval = None
         self.prepared = False
+        self.trial_evidence = None
         self.sys = template("design") + "\n"
         if opts.strategy in ("F", "G"):
             self.sys += template("solid") + "\n"
@@ -279,7 +280,9 @@ class Design:
         if self.o.section_trials:
             from .section_trials import study
 
-            items += study(self)
+            if self.trial_evidence is None:
+                self.trial_evidence = study(self)
+            items += self.trial_evidence
         elif getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
             from . import invention
 

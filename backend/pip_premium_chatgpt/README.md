@@ -90,3 +90,18 @@ Pip Premium runs a construction study by default in workshop strategy G. It keep
 Inspect `invention.json` for hypotheses and the revision's `invention` record for uptake through `preferPart`. Unsupported mount requests are proposals only. The verification flag describes the draft's normal digital checks. It cannot tell whether the part plays its intended visual role. New arrangements can combine existing workshop primitives, but the planner cannot add new connection physics.
 
 In this mode plain rectangular plates are a last resort for visible shaping. The designer first considers shaped pieces and joints. Reviewers see counts of ordinary plates, tiles and bricks alongside the renders and are asked to mark down visible filler. The counts exclude specialized mounts and round elements. They do not determine eligibility or impose a quota on hidden reinforcement or intentionally flat surfaces.
+
+## Experimental section trials
+
+For a local Premium comparison, pass `section_trials=True` to `designer.Options` with `workshop=True` and strategy G. Leave the option off for the regular invention pass. This is a research option with no change to the website or worker defaults.
+
+Sonnet drafts three miniature sections together and receives fit errors and images for one refinement call. Only successful constructions enter the full model prompt. The job directory contains `miniatures.json`, the responses and a render for each passing study. These use the same spending ledger as the full model. Trial pieces go through assembly planning without automatic repair. A passing isolated technique still has to fit the complete model.
+
+For example, this program adds a round plate to the first stud of a hinged leaf. The hinge base comes with the leaf. The plate follows the leaf's angle.
+
+```lua
+anchorPart("3938",0,0,0,0,"B",1)
+growPart("4073",1,4,"B",1)
+```
+
+`anchorPart(id,x,z,y,color,dir,seat)` begins a chain. `growPart(id,stud,color,dir,seat)` continues from the most recent requested element. Stud and socket numbering starts at one. A chain can turn at a side stud or follow a tilted hinge. Both commands default to direction B and socket 1. They share a limit of 64 calls outside panels. The complete assembly must retain these pieces. Use `preferPart` for optional details.
