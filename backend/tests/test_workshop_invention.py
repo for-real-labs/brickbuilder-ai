@@ -56,7 +56,7 @@ def test_mounted_and_rejected(tmp_path):
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_draft_opt_in(tmp_path, monkeypatch, enabled):
+def test_draft_invention_setting(tmp_path, monkeypatch, enabled):
     from pip_premium_chatgpt.engine import (
         body_study,
         designer,
@@ -69,9 +69,12 @@ def test_draft_opt_in(tmp_path, monkeypatch, enabled):
         monkeypatch.setattr(module, "prepare", lambda design: None)
     for module in [premium_studies, figure_draft]:
         monkeypatch.setattr(module, "evidence", lambda design: [])
+    monkeypatch.setattr(invention.provider, "spend", lambda run: 200_000_000)
     calls = []
 
     def call(phase, items, **kwargs):
+        if phase == "invent":
+            assert kwargs["limit"] == pytest.approx(0.35)
         calls.append(phase)
         return (json.dumps(plan()) if phase == "invent" else "return", "ok")
 

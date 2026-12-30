@@ -58,13 +58,18 @@ def ideate(design):
             *[f["detail"] for f in design.target if f.get("source") == "photo"],
         ]
     )
+    # Provider limits are cumulative. Allow for planning and retrieval already paid for.
+    spent = provider.spend(design.o.run) / provider.USD
+    allowance = min(0.15, (design.o.cap - spent) / 4)
+    if allowance <= 0:
+        raise provider.BudgetError("No construction study budget remaining")
     raw, status = design.call(
         "invent",
         [provider.say(brief)],
         maximum=3000,
         system=IDEATE,
         effort="low",
-        limit=min(0.15, design.o.cap / 4),
+        limit=spent + allowance,
     )
     if status != "ok":
         raise ValueError("Incomplete invention plan")

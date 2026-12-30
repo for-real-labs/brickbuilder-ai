@@ -81,7 +81,7 @@ class Options:
     critique_model: str = "opus"
     reference_search: bool = True
     retrieval: str = "auto"
-    invent: bool = False
+    invent: bool = True
 
     def check(self):
         from .retrieval import MODES
