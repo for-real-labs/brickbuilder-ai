@@ -89,6 +89,7 @@
   },
   {
     "id": "arched-keel",
+    "parts": ["42918", "32803", "15068"],
     "mounts": [
       "plumage"
     ],
@@ -100,6 +101,7 @@
   },
   {
     "id": "oval-breast",
+    "parts": ["5852", "93273"],
     "mounts": [
       "plumage"
     ],
@@ -111,6 +113,7 @@
   },
   {
     "id": "trailing-tail",
+    "parts": ["43712", "66956", "44567b"],
     "mounts": [
       "plumage"
     ],

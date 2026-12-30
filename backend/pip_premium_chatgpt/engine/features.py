@@ -13,7 +13,7 @@ DOMAINS = {
     "architecture": "carport lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
     "car": "car sedan convertible sports coupe vehicle suv tesla mustang bmw porsche roadster crossover hatchback fastback lamborghini ferrari sian mclaren corvette volkswagen campervan truck",
     "flight": "plane helicopter airplane aircraft jet rotor airliner seaplane floatplane airfoil biplane",
-    "bird": "bird owl dove parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
+    "bird": "bird ostrich owl dove parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
     "insect": "butterfly insect bug moth beetle ladybug dragonfly",
     "rail": "train locomotive railway",
     "fauna": "animal elephant mammal trunk tusk dragon bat wyvern",

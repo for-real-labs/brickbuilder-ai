@@ -270,6 +270,10 @@ class Design:
         items = self.input()
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
+        if self.o.workshop and self.o.strategy == "G":
+            from . import specialty
+
+            items.append(api.say(specialty.brief(self)))
         items.append(api.say("Design and build it now. "))
         if retry:
             items.append(

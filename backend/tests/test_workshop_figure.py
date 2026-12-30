@@ -572,11 +572,13 @@ def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
         target=[],
         path=tmp_path,
         input=list,
+        sys=designer.template("figure"),
         call=lambda phase, items, limit: ("-- design", "ok"),
     )
     designer.Design.draft(design)
     blocks = design.ctx[0]["content"]
     assert blocks[1].path == tmp_path / "reference-draft/verified/angle.png"
+    assert "Design from the outside in" in blocks[-2]["text"]
     study = json.loads((tmp_path / "reference-draft/study.json").read_text())
     assert study["style"]["pack"] and not study["style"]["helmet"]
     assert study["assembly_verified"]

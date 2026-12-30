@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import body_study, features, figure, materials, part_advisor, regions, silhouette, techniques
 from . import targets as target_plan
-from . import variations
+from . import specialty, variations
 from .designer import extract
 from .parts import NAMED, RECT, ROAD_RIMS, layout_colors, profile
 from .paths import write_json
@@ -319,6 +319,8 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
             completion=status,
         )
         info["valid"] = d.ready()
+        if (path / "specialty-options.json").exists():
+            info["specialty"] = specialty.measure(d.parts, info)
         if comparison := variations.revision(path, d):
             info["variation"] = comparison
         if evidence := figure.evidence(path, d, src):
@@ -370,6 +372,8 @@ def feedback(d, info):
             }
         )
     ]
+    if construction := info.get("specialty"):
+        lines.append(specialty.GUIDANCE + "\nMeasured placements: " + json.dumps(construction))
     if comparison := info.get("variation"):
         lines.append(
             f"Compared with {comparison['source']}, shaped stock "
@@ -926,6 +930,10 @@ def choose(design, names, info, *, challenge=None, phase="selection"):
         if "figure" in info[k] and grade.get("scores"):
             bonus = 0.25 * info[k]["figure"]["score"]
             ranking[k]["construction_bonus"] = bonus
+            score += bonus
+        if "specialty" in info[k] and grade.get("scores"):
+            bonus = 0.35 * info[k]["specialty"]["score"]
+            ranking[k]["specialty_bonus"] = bonus
             score += bonus
         ranking[k]["combined"] = score - 0.025 * min(risk(k), 16)
         return (ranking[k]["combined"], -risk(k), fidelity, names.index(k))
