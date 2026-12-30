@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
+import numpy as np
+
 from .ldraw import LDrawError, LDrawLibrary
 from .palette import Palette
 from .shape import ShapeLibrary
@@ -70,21 +72,58 @@ class StockedParts:
         choices = [*self._variants.get(re.sub(r"[a-z]+$", "", part), ()), *RENUMBERED.get(part, ())]
         return next((choice for choice in choices if self._alike(part, choice)), None)
 
+    def placed(self, part: str, stocked: str, position, matrix) -> tuple:
+        """The position and matrix that draw ``stocked`` where ``part`` was drawn.
+
+        The file of a renamed part can shift or turn the part it moved to. They are returned
+        unchanged when it does not, and for a stand-in chosen because it measures the same.
+        """
+        frame = self._frame(part, stocked)
+        if frame is None:
+            back = self._frame(stocked, part)  # stocked under a number that moved to this one
+            if back is None:
+                return position, matrix
+            turn = np.linalg.inv(back[1])
+            frame = -turn @ back[0], turn
+        offset, turn = frame
+        if np.allclose(offset, 0, atol=1e-6) and np.allclose(turn, np.eye(3), atol=1e-6):
+            return position, matrix
+        old = np.asarray(matrix, float).reshape(3, 3)
+        return (tuple((np.asarray(position, float) + old @ offset).tolist()),
+                tuple((old @ turn).ravel().tolist()))
+
+    def _frame(self, part: str, target: str) -> tuple[np.ndarray, np.ndarray] | None:
+        """Where the files of ``part`` put ``target``, or None when they do not lead to it."""
+        offset, turn, seen = np.zeros(3), np.eye(3), {part}
+        while part != target:
+            reference = self._reference(part)
+            if reference is None or reference[0] in seen:
+                return None
+            part, values = reference
+            offset, turn = offset + turn @ values[:3], turn @ values[3:].reshape(3, 3)
+            seen.add(part)
+        return offset, turn
+
     def _moved_to(self, part: str) -> str | None:
+        reference = self._reference(part)
+        return reference[0] if reference else None
+
+    def _reference(self, part: str) -> tuple[str, np.ndarray] | None:
+        """The part a renamed or alias file stands for, with the 12 numbers that place it."""
         path = self._library.root / "parts" / f"{part}.dat"
         if not path.is_file():
             return None
         with path.open(encoding="utf-8", errors="replace") as handle:
             title = " ".join(handle.readline().split())
             moved = re.fullmatch(r"0 ~Moved to (\S+)", title)
-            if moved:
-                return moved.group(1).lower()
-            if title.startswith("0 ="):  # an alias: the file is one reference to the part it stands for
-                for line in handle:
-                    tokens = line.split()
-                    if len(tokens) == 15 and tokens[0] == "1":
-                        return tokens[14].lower().removesuffix(".dat")
-        return None
+            if not moved and not title.startswith("0 ="):
+                return None
+            for line in handle:
+                tokens = line.split()
+                if len(tokens) == 15 and tokens[0] == "1":
+                    target = moved.group(1) if moved else tokens[14].removesuffix(".dat")
+                    return target.lower(), np.array(tokens[2:14], float)
+        return (moved.group(1).lower(), np.array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], float)) if moved else None
 
     def _alike(self, first: str, second: str) -> bool:
         """The same outline and the same studs: one can stand where the other did."""

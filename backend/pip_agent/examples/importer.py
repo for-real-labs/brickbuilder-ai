@@ -283,6 +283,7 @@ class SetImporter:
                 self._shapes.get(part)
             except LDrawError:
                 continue
+            position, matrix = self._stock.placed(named, part, position, matrix)
             shade = color if self._palette.allows(part, color) else nearest_color(self._library, self._palette, part, color)
             if shade is None or max(abs(value) for value in position) > 20_000:
                 continue

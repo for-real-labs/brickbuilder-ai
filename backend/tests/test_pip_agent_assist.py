@@ -92,6 +92,34 @@ def test_repair_swaps_an_unstocked_part_for_its_twin_its_new_number_or_a_part_th
     assert [issue.kind for issue in report.errors if "9955" in issue.message] == ["palette"]
 
 
+def test_a_renamed_part_stays_where_its_file_draws_it(tmp_path):
+    """Some "~Moved to" files shift or turn the new part. The swap has to do the same."""
+    import numpy as np
+    from pip_agent.kit import Placement
+    from pip_agent_support import COLORS
+    extra = {
+        "9001": "0 ~Moved to 3020\n1 16 10 0 -20 0 0 1 0 1 0 -1 0 0 3020.dat\n",  # shifted and turned
+        "9002": "0 ~Moved to 9001\n1 16 0 8 0 1 0 0 0 1 0 0 0 1 9001.dat\n",  # renamed twice
+        "3010old": "0 ~Moved to 3010\n1 16 0 5 0 0 0 1 0 1 0 -1 0 0 3010.dat\n",  # stocked under its old number
+    }
+    skip = unstocked("9001", "9002") | {("3010", color) for color in COLORS}
+    world = World(tmp_path, extra=extra, skip=skip)
+    half = 0.5 ** 0.5
+    tilted = (half, -half, 0.0, half, half, 0.0, 0.0, 0.0, 1.0)
+    build = Build([Placement(part, 4, (100.0 * i, -200.0, 30.0), tilted)
+                   for i, part in enumerate(("9001", "9002", "3010"))])
+    fixed, _ = repairer(world).repair(build)
+    assert [p.part for p in fixed.placements] == ["3020", "3020", "3010old"]
+
+    def corners(placement):
+        points = world.library.surface(placement.part).reshape(-1, 3)
+        points = points @ np.array(placement.matrix).reshape(3, 3).T + placement.position
+        return np.unique(np.round(points, 3), axis=0)
+
+    for before, after in zip(build.placements, fixed.placements):
+        assert np.allclose(corners(before), corners(after), atol=0.01), before.part
+
+
 def test_a_stand_in_must_fill_the_same_space_with_the_same_studs_and_a_like_named_part_is_preferred(tmp_path):
     from pip_agent.stock import StockedParts
     from pip_agent_support import PARTS

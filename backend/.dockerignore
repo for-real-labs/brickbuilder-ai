@@ -35,3 +35,7 @@ Dockerfile.full
 Dockerfile.ubuntu
 pip_premium_chatgpt/.cache/
 pip_premium_chatgpt/native/
+
+# Local lab settings and generation traces
+.pip-lab/
+pip_lab/

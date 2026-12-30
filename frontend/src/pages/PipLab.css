@@ -1,0 +1,257 @@
+.lab {
+  background: #f6f7f9;
+  color: #20283a;
+  min-height: 100dvh;
+  padding: 24px max(16px, calc((100% - 1360px) / 2));
+  font: 14px/1.5 system-ui, sans-serif;
+  & :is(header, button, a, summary, .lab-controls, .lab-source) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  & header {
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  & header img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+  }
+  & h1 {
+    font-weight: 800;
+    font-size: 24px;
+    letter-spacing: -1px;
+  }
+  & h2 {
+    font-weight: 750;
+    font-size: 21px;
+    letter-spacing: -0.5px;
+  }
+  & h3,
+  & header small {
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #667085;
+    font-weight: 750;
+  }
+  & h3 {
+    margin: 16px 0 10px;
+  }
+  & h3:first-child {
+    margin-top: 0;
+  }
+  & p {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #586377;
+    margin: 6px 0 18px;
+    overflow-wrap: anywhere;
+  }
+  & button,
+  & a {
+    cursor: pointer;
+    font-weight: 650;
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: white;
+    border: 1px solid #dfe3ea;
+    justify-content: center;
+  }
+  & button:hover,
+  & a:hover {
+    background: #f1f3f6;
+  }
+  & button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  & .primary {
+    background: #de3027;
+    color: white;
+    border-color: transparent;
+  }
+  & .primary:hover {
+    background: #bf251e;
+  }
+  & .lab-controls {
+    margin-left: auto;
+  }
+  & .lab-grid {
+    display: grid;
+    grid-template-columns: 245px minmax(0, 1fr) minmax(265px, 27%);
+    gap: 18px;
+    align-items: start;
+  }
+  & aside,
+  & section {
+    min-width: 0;
+    border-radius: 20px;
+    background: white;
+    padding: 20px;
+    border: 1px solid #e6e9ee;
+    box-shadow: 0 3px 9px #24335104;
+  }
+  & section {
+    padding: 26px;
+  }
+  & nav button,
+  & .lab-step {
+    width: 100%;
+    justify-content: start;
+    border: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    padding: 10px 7px;
+  }
+  & nav b {
+    font-size: 11px;
+    background: #eef0f5;
+    min-width: 25px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 25px;
+  }
+  & nav small {
+    margin-left: auto;
+  }
+  & nav [aria-current] {
+    background: #fff0ee;
+    color: #c42a22;
+  }
+  & nav [aria-current] b {
+    background: #de3027;
+    color: white;
+  }
+  & label {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    margin-top: 16px;
+  }
+  & textarea,
+  & select,
+  & input:not([type="checkbox"]) {
+    width: 100%;
+    font-size: 14px;
+    font-weight: 450;
+    padding: 10px 12px;
+    border: 1px solid #dce1e8;
+    border-radius: 10px;
+    margin: 6px 0;
+    background: #fcfcfd;
+  }
+  & textarea {
+    resize: vertical;
+    min-height: 115px;
+  }
+  & .lab-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+  }
+  & .lab-source {
+    font: 12px/1.6 monospace;
+    color: #536077;
+    overflow-wrap: anywhere;
+  }
+  & svg {
+    flex-shrink: 0;
+  }
+  & summary {
+    cursor: pointer;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    padding: 11px 0;
+  }
+  & summary:before {
+    content: "+";
+    color: #687287;
+  }
+  & details[open] > summary:before {
+    content: "−";
+  }
+  & summary small {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  & details {
+    border-top: 1px solid #eceef2;
+  }
+  & pre {
+    font: 12px/1.65 monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 460px;
+    overflow: auto;
+    padding: 12px;
+    background: #f6f7f9;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+  & .lab-empty {
+    text-align: center;
+    padding: 40px 0;
+    color: #687287;
+  }
+  & .lab-empty svg {
+    margin: 0 auto 14px;
+  }
+  & .lab-preview {
+    width: 100%;
+    border-radius: 12px;
+  }
+  & .lab-file {
+    margin: 8px 0;
+  }
+  & .lab-step {
+    font: 12px/1.5 monospace;
+  }
+  & .lab-step small {
+    min-width: 46px;
+    color: #667085;
+  }
+  & [role="alert"] {
+    color: #ad281b;
+    background: #ffe4e0;
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 960px) {
+    & .lab-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & nav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & section,
+    & aside {
+      padding: 15px;
+    }
+    & .lab-controls {
+      margin: 0;
+      flex-wrap: wrap;
+    }
+    & button {
+      font-size: 13px;
+      padding: 10px;
+    }
+    & nav button {
+      font-size: 12px;
+      gap: 6px;
+    }
+  }
+}
+.lab .lab-note {
+  margin-top: 22px;
+  background: #f3f5fa;
+  padding: 10px 12px;
+  border-radius: 10px;
+  max-height: 110px;
+  overflow: auto;
+}
