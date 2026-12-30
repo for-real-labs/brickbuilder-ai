@@ -7,6 +7,7 @@ New documents are written with the `agent-change-log` skill
 (`.agents/skills/agent-change-log/SKILL.md`) and ship in the same pull request as the change.
 
 | Date | Agent | Change |
+| 2026-12-30 | Pip Premium | [Photo part predictions and placement counts](2026-12-30-pip-premium-photo-parts.md) |
 |---|---|---|
 | 2026-12-29 | Pip Premium ChatGPT | [Measured seated fisherman](2026-12-29-pip-premium-chatgpt-fisherman.md) |
 | 2026-12-28 | Pip Premium ChatGPT | [Automatic catalog mounts](2026-12-28-pip-premium-chatgpt-catalog-mounts.md) |

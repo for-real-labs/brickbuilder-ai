@@ -82,10 +82,15 @@ class Options:
     reference_search: bool = True
     retrieval: str = "auto"
     invent: bool = True
+    detect_photo_parts: bool = False
 
     def check(self):
         from .retrieval import MODES
 
+        if self.detect_photo_parts and (
+            not self.workshop or self.strategy != "G" or len(self.photos) != 1
+        ):
+            raise ValueError("Photo part detection requires one workshop G image")
         if self.retrieval not in MODES:
             raise ValueError("Retrieval mode")
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,70}", self.run):
@@ -212,7 +217,18 @@ class Design:
         return items
 
     def start(self):
-        self.path.mkdir(parents=True, exist_ok=False)
+        try:
+            self.path.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            # Continue a standalone photo analysis exactly once in the same spend ledger.
+            if not self.o.detect_photo_parts or {p.name for p in self.path.iterdir()} != {
+                "photo-parts.json"
+            }:
+                raise
+            from . import embeddings, photo_parts
+
+            photo_parts.analyze(Path(self.o.photos[0]), self.o.run, self.o.cap, embeddings.api_key)
+            (self.path / "request.json").touch(exist_ok=False)
         write_json(
             self.path / "request.json",
             dict(
@@ -265,10 +281,19 @@ class Design:
             return modular(self)
         from . import body_study, figure_draft, premium_studies
 
+        photo_blocks = []
+        if self.o.detect_photo_parts:
+            from . import embeddings, photo_evidence, photo_parts
+
+            report = photo_parts.analyze(
+                Path(self.o.photos[0]), self.o.run, self.o.cap, embeddings.api_key
+            )
+            photo_blocks = photo_evidence.evidence(Path(self.o.photos[0]), self.path, report)
+
         targets.prepare(self)
         body_study.prepare(self)
 
-        items = self.input()
+        items = self.input() + photo_blocks
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
         if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":

@@ -51,6 +51,7 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                 "outline",
                 "body_study",
                 "invention",
+                "photo_parts",
             )
             if k in info
         }

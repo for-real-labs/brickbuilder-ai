@@ -90,3 +90,17 @@ Pip Premium runs a construction study by default in workshop strategy G. It keep
 Inspect `invention.json` for hypotheses and the revision's `invention` record for uptake through `preferPart`. Unsupported mount requests are proposals only. The verification flag describes the draft's normal digital checks. It cannot tell whether the part plays its intended visual role. New arrangements can combine existing workshop primitives, but the planner cannot add new connection physics.
 
 In this mode plain rectangular plates are a last resort for visible shaping. The designer first considers shaped pieces and joints. Reviewers see counts of ordinary plates, tiles and bricks alongside the renders and are asked to mark down visible filler. The counts exclude specialized mounts and round elements. They do not determine eligibility or impose a quota on hidden reinforcement or intentionally flat surfaces.
+
+## Optional photo study in the local workshop
+
+From the backend directory, configure the runtime above and set `OPENAI_API_KEY`. Use a private job directory. Only provide an image you can send to OpenAI. Building also requires `ANTHROPIC_API_KEY` and sends the photo, crops and guidance to the Premium designer.
+
+```sh
+export PIP_STUDWORK_JOB="$(mktemp -d)"
+python -m pip_premium_chatgpt.engine.photo_parts reference.png --run bird
+python -m pip_premium_chatgpt.engine.photo_parts reference.png --run bird --build "kingfisher bird"
+```
+
+The first command is optional. The second can reuse an analysis of the identical file once. The commands share the $2 run budget. Start another run for a different photograph or a second build.
+
+Under `$PIP_STUDWORK_JOB/runs/bird/`, inspect `photo-parts.json` for predictions and separate approximate matches. The build pairs up to 70 observations in `photo-crops.png` with numbered rows and supported catalog uses in `photo-guidance.json`. Each compiled revision records exact counts by section in `validation.json` under `photo_parts`. Counts include ordinary bricks and cannot establish which decisions the photo influenced. Check export eligibility separately.

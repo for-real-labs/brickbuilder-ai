@@ -93,12 +93,25 @@ def calls(run=None, path=None):
         ]
 
 
+PHOTO_MODEL = "gpt-6.3-astra"
+
+
+def _rates(model):
+    # Vision is a separate Responses API call, never a Claude designer option.
+    if model == PHOTO_MODEL:
+        from pip_agent.provider import PRICES
+
+        prompt, output, read, write = PRICES[model]
+        return tuple(round(float(rate) * 1000) for rate in (prompt, output, write, read))
+    return RATES[model]
+
+
 def reserve(run, phase, model, effort, cache, estimate, wanted, limit, path=None):
     if not run or not 0 < limit <= PER_BUILD or not 0 < estimate <= 60000:
         raise BudgetError("Invalid budget or prompt over 60k")
     if type(wanted) is not int or not 0 < wanted <= MAX_OUTPUT:
         raise BudgetError("Invalid output token limit")
-    rate, output, creation, _ = RATES[model]
+    rate, output, creation, _ = _rates(model)
     # Include input-count drift and assume all input incurs the more expensive
     # cache-writing rate if a cache marker is present. No tools or other fees.
     base = (math.ceil(estimate * 1.15) + 1024) * (creation if cache else rate)
@@ -161,7 +174,7 @@ def price(model, usage):
         "cache_creation_input_tokens",
         "cache_read_input_tokens",
     )
-    return sum(rate * int(usage.get(k, 0) or 0) for rate, k in zip(RATES[model], fields))
+    return sum(rate * int(usage.get(k, 0) or 0) for rate, k in zip(_rates(model), fields))
 
 
 def settle(call, status, elapsed, usage=None, req=None, path=None):

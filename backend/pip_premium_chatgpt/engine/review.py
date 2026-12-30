@@ -333,6 +333,10 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
         info["valid"] = d.ready()
         if comparison := variations.revision(path, d):
             info["variation"] = comparison
+        if (path / "photo-parts.json").is_file():
+            from .photo_evidence import uptake
+
+            info["photo_parts"] = uptake(json.loads((path / "photo-parts.json").read_text()), d)
         if (path / "invention.json").is_file():
             from .invention import usage
 
