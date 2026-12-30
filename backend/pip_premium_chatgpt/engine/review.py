@@ -174,7 +174,19 @@ def assess(
         )
         rows.extend(image_block(Path(folder) / (name + ".png"), side) for name in names)
         validation = Path(folder) / "validation.json"
-        if validation.is_file() and (detail := json.loads(validation.read_text()).get("figure")):
+        report = json.loads(validation.read_text()) if validation.is_file() else {}
+        if stock := (report.get("invention") or {}).get("rectangles"):
+            rows.append(
+                say(
+                    "Under shaping and part choice, mark down visible plate grids, stepped "
+                    "outlines and rectangular filler where shaped parts or joints could "
+                    "describe the feature. Check the views. Do not penalize internal ties, "
+                    "functional mounts or intended flat surfaces. Counts are context, "
+                    "never a quota. Plain rectangular elements and overall part count: "
+                    + json.dumps(stock)
+                )
+            )
+        if detail := report.get("figure"):
             measured = {k: v for k, v in detail.items() if k not in ("rigid_reason", "score")}
             rows.append(
                 say(
@@ -321,6 +333,10 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
         info["valid"] = d.ready()
         if comparison := variations.revision(path, d):
             info["variation"] = comparison
+        if (path / "invention.json").is_file():
+            from .invention import usage
+
+            info["invention"] = usage(path, d)
         if evidence := figure.evidence(path, d, src):
             info["figure"] = evidence
         rims = Counter((p.part, p.color) for p in d.parts if p.part in ROAD_RIMS)
@@ -377,6 +393,14 @@ def feedback(d, info):
             f"dimensions in LDU {comparison['reference_dimensions_ldu']} → {comparison['dimensions_ldu']}. "
             "Check requested size and pose first. If shaping was lost, revisit specialized "
             "mounts and contours. Inventory overlap is descriptive, never a quota."
+        )
+    if trial := info.get("invention"):
+        lines.append(
+            "Inspect visible plate runs first. Replace rectangular filler with shaped "
+            "spans or compact joints. Preserve required ties and flat surfaces. "
+            "Check the focal feature and the spaces it leaves open. Repair missing mounts "
+            "by changing their spacing or attachment, or replace the technique. Preserve "
+            "working connections. " + json.dumps(trial)
         )
     if detail := info.get("figure"):
         lines.append("Figure evidence: " + json.dumps(detail))
@@ -581,6 +605,10 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
     if review and getattr(design, "retrieval", None):
         design.retrieval.prepare(label, review)
     ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
+    if info.get("invention") and (not design.ctx or design.o.history == "compact"):
+        from . import invention
+
+        ask.extend(invention.evidence(design))
     focus = None
     if d:
         names = view_names([folder])

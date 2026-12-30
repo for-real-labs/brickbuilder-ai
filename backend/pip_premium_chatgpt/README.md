@@ -82,3 +82,11 @@ python -m pip_premium_chatgpt.engine.premium_studies --prompt "One story timber 
 ```
 
 The comparison source names a curated reference for scale and inventory. These programs use parameterized helpers and can introduce new joints or mounting arrangements. The source ID alone does not establish placement reuse. Inspect the executed helpers and the final Lua for the actual construction. The study record measures the proposed build. Each subsequent revision records its own dimensions, nonrectangular stock percentage and quantity-limited part ID overlap in validation.json. The comparison is feedback, with no minimum similarity score. LDraw uses 20 units per stud and 8 per plate.
+
+## Construction studies
+
+Pip Premium runs a construction study by default in workshop strategy G. It keeps example retrieval and adds one planning call within the existing generation budget. For comparison runs, set `invent=False`. The planner proposes three analogies and searches the catalog. The workshop tests up to 30 candidate parts on a temporary plate and shows the designer the measured mounts, available color samples and gaps to preserve. A retry can reuse the saved study in the same run. Failed planning retains the plate guidance without the proposed techniques.
+
+Inspect `invention.json` for hypotheses and the revision's `invention` record for uptake through `preferPart`. Unsupported mount requests are proposals only. The verification flag describes the draft's normal digital checks. It cannot tell whether the part plays its intended visual role. New arrangements can combine existing workshop primitives, but the planner cannot add new connection physics.
+
+In this mode plain rectangular plates are a last resort for visible shaping. The designer first considers shaped pieces and joints. Reviewers see counts of ordinary plates, tiles and bricks alongside the renders and are asked to mark down visible filler. The counts exclude specialized mounts and round elements. They do not determine eligibility or impose a quota on hidden reinforcement or intentionally flat surfaces.

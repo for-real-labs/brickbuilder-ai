@@ -184,3 +184,22 @@ def test_native_library_rebuilds_missing_or_stale_local_cache(tmp_path, monkeypa
     assert paths.native_library(source) == (local, False)
     os.utime(local, (1, 1))
     assert paths.native_library(source) == (local, True)
+
+
+def test_premium_worker_uses_construction_study_by_default(monkeypatch):
+    from pip_premium_chatgpt.engine import embeddings, pipeline
+
+    job = {"key": "fake", "prompt": "A fireman", "photos": []}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(job)))
+    monkeypatch.setattr(os, "nice", lambda _: None)
+    monkeypatch.setattr(os, "umask", lambda _: None)
+    monkeypatch.setattr(Path, "write_text", Mock())
+    monkeypatch.setattr(worker, "preflight", Mock())
+    for module in (provider, embeddings):
+        monkeypatch.setattr(module, "api_key", None, raising=False)
+    run = Mock(return_value={"finished": True})
+    monkeypatch.setattr(pipeline, "run", run)
+    assert worker.main() == 0
+    options = run.call_args.args[0]
+    assert options.workshop and options.strategy == "G" and options.invent
+    assert options.retrieval == "auto" and options.cap == 2.0

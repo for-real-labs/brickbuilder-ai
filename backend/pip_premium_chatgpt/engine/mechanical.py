@@ -45,7 +45,9 @@ def has_profile(number):
 def profile(number):
     entry = registry()[number]
     mesh = ldraw.geometry(number)
-    if signature(number, entry) != entry["signature"]:
+    # A library update can retessellate an existing part. Only accept exact
+    # mesh-and-pose signatures that have passed the mechanical replay suite.
+    if signature(number, entry) not in (entry["signature"], *entry.get("additional_signatures", ())):
         raise ValueError("Mechanical geometry changed for " + number)
     # No underside or incidental stud attachments. Only the measured frame below.
     low, high = mesh.low.astype(float), mesh.high.astype(float)

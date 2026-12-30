@@ -66,6 +66,14 @@ def test_progress_needs_targeted_gain_without_hidden_or_lost_essential():
     assert not refinement.request(PLAN, grade(4, "hidden"))["focus"]
 
 
+def roof_study():
+    ideas = [
+        {"analogy": name, "construction": "Link two rafters", "search": ["hinge"]}
+        for name in ("tent", "book", "ladder")
+    ]
+    return json.dumps({"feature": "ridge", "voids": "attic", "ideas": ideas}), "ok"
+
+
 @pytest.fixture(autouse=True)
 def offline(tmp_path, monkeypatch):
     monkeypatch.setattr(designer, "RUNS", tmp_path)
@@ -86,6 +94,8 @@ def test_opus_reopens_visible_issue_and_uses_verified_parent_only(
         calls.append(phase)
         if phase == "target":
             return json.dumps({"subject": "shed", "features": PLAN}), "ok"
+        if phase == "invent":
+            return roof_study()
         if phase == "draft":
             return "brick(0,0,0,2,2,1)", "ok"
         if phase == "critique-1":
@@ -113,6 +123,7 @@ def test_opus_reopens_visible_issue_and_uses_verified_parent_only(
     out = pipeline.run(
         Options("shed", "Sloped blue shed", workshop=True, revisions=2, reference_search=False)
     )
+    assert calls.count("invent") == 1
     assert out["selected"] == winner
     root = tmp_path / "shed"
     trace = json.loads((root / "refinement.json").read_text())
@@ -130,6 +141,8 @@ def test_perfect_target_skips_all_paid_revisions(monkeypatch, tmp_path):
     def fake(run, phase, system, messages, **kw):
         if phase == "target":
             return json.dumps({"features": PLAN}), "ok"
+        if phase == "invent":
+            return roof_study()
         if phase == "draft":
             return "brick(0,0,0,2,2,1)", "ok"
         assert phase == "critique-1"
@@ -149,6 +162,8 @@ def test_identical_second_edit_reuses_latest_review_without_stale_scores(monkeyp
     def fake(run, phase, system, messages, **kw):
         if phase == "target":
             return json.dumps({"features": PLAN}), "ok"
+        if phase == "invent":
+            return roof_study()
         if phase == "draft":
             return "brick(0,0,0,2,2,1)", "ok"
         if phase.startswith("vision-"):

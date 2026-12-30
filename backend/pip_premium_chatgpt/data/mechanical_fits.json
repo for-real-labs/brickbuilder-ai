@@ -922,7 +922,7 @@
 "gds-f0057":{"kind":"pin_hole","host":"3673","offset":[10,0,0],"rotation":[0,0,-1,1,0,0,0,-1,0],"pull":[1,0,0],"signature":"26ab56b7bcf236153636e72719843e2e7ef2767e363cc481e8fcbb5e0b6ce44b"},
 "gds-f0092":{"kind":"pin_hole","host":"32556","offset":[-20,20,0],"rotation":[-1,0,0,0,1,0,0,0,-1],"pull":[-1,0,0],"signature":"7978576ee7462a4a8b2ff0142cf7403226095612a72a24d87429209857654635"},
 "gds-m1262":{"kind":"stud_socket","host":"3024","offset":[0,0,0],"rotation":[1,0,0,0,1,0,0,0,1],"pull":[0,-1,0],"signature":"1469babb4b5ec472c1037821b0743267670dd25f0c78a2252d628ebe95afa472"},
-"gds-m182":{"kind":"snap_clip","host":"15712","offset":[0,-6,1],"rotation":[1,0,0,0,0,-1,0,1,0],"pull":[0,-1,0],"signature":"56e8876b7434ade10da85eefbcc4f5bf56cd9ff05bec143f9ee91ae7a581b297"},
+"gds-m182":{"kind":"snap_clip","host":"15712","offset":[0,-6,1],"rotation":[1,0,0,0,0,-1,0,1,0],"pull":[0,-1,0],"signature":"56e8876b7434ade10da85eefbcc4f5bf56cd9ff05bec143f9ee91ae7a581b297","additional_signatures":["f9158b528489c57ca951e28949f2907811960e2fc6cad12afb7cc43c40d82539"]},
 "gds-m235":{"kind":"axle_hole","host":"3705","offset":[28,0,0],"rotation":[0,-1,0,1,0,0,0,0,1],"pull":[1,0,0],"signature":"3b1639ac91ce32405340bb9d0aa96d0bd0e71af8f6da608ad2efb25bfa4129ec"},
 "gds-m356":{"kind":"snap_clip","host":"15712","offset":[-4,-40,-29],"rotation":[0,1,0,0,0,1,1,0,0],"pull":[0,-1,0],"signature":"7323e8a58bf78fcb65b9785e760f870c4894d229d84a149582c72b2265008556"},
 "u9241":{"kind":"axle_hole","host":"3705","offset":[40,0,0],"rotation":[0,0,1,1,0,0,0,1,0],"pull":[1,0,0],"signature":"c13aa3efefadd2f2868384020da99d487b922f49a7a4608e3595f61b0dcdbd40"}

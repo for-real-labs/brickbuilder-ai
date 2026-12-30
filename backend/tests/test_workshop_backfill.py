@@ -110,7 +110,7 @@ def test_mechanical_catalog_and_all_roots_have_a_supported_mount():
             assert entry["host"] == "3705" and entry["kind"] == "axle_hole"
         else:
             assert backfill.measurements()[number]["source"] == "ldraw"
-        expected = {k: v for k, v in entry.items() if k != "signature"}
+        expected = {k: v for k, v in entry.items() if k not in {"signature", "additional_signatures"}}
         assert expected in fits.candidates(number), number
         seen = {number}
         host = entry["host"]
@@ -623,3 +623,11 @@ def test_display_support_is_upright_and_has_no_clutch():
     issues = []
     mechanical.connections(moved, {1}, lambda *args: issues.append(args))
     assert issues == [("tilted_display_seat", 1)]
+
+
+@LIBRARY
+def test_guitar_clip_rejects_unverified_mesh(monkeypatch):
+    mechanical.profile.cache_clear()
+    monkeypatch.setattr(mechanical, "mesh_digest", lambda number: "unknown")
+    with pytest.raises(ValueError, match="Mechanical geometry changed for gds-m182"):
+        mechanical.profile("gds-m182")
