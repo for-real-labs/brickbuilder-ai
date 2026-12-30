@@ -208,3 +208,52 @@ def test_relief_limits_changes_to_clear_foreground_and_skips_blocked_studs(monke
         assert cap.xyz[1] == base.xyz[1] - 8 and base.color == 47
         assert base.part in ("3005", "3024")
     assert all(p.xyz[1] == -8 for p in front)
+
+
+def test_clash_adjustment_preserves_unrelated_parts(monkeypatch):
+    from pip_engineer import clearance
+
+    branch = [piece("3024", 0, 8 * z, 0) for z in range(4)]
+    parts = branch + [piece("4073", 0, 40, 0), piece("3710", 30, 48, 0)]
+    pairs = [(i, i + 1) for i in range(5)]
+    monkeypatch.setattr(clearance, "crossings", lambda trial, group: iter([]))
+    assert clearance.adjust(parts, pairs, [(0, 1)]) is None
+    assert clearance.adjust(parts, pairs, [(1, 5)], seconds=0) is None
+    moved = clearance.adjust(parts, pairs, [[1, 5]])
+    assert moved[:-1] == parts[:-1]
+    assert moved[-1].xyz[2] != 0
+    assert parts[-1].xyz[2] == 0
+
+
+def test_shorten_paired_hinge_preserves_both_sides():
+    from pip_engineer.frames import frame
+    from pip_engineer.pedestal import lower
+
+    top = [piece("3937", 10, 72, z) for z in [-20, 20]] + [
+        piece("3938", 6, 71, z) for z in [-20, 20]
+    ]
+    for p in top[2:]:
+        p.matrix[:] = frame(pitch=21)[1]
+    upper = [piece("3024", 0, 80 + i * 8, 0) for i in range(10)]
+    bottom = [piece("3024", 0, -i * 8, 0) for i in range(20)]
+    parts = bottom + [piece("3003", 0, 24, 0), piece("3001", 0, 48, 0)] + top + upper
+    pairs = (
+        [(i, i + 1) for i in range(19)]
+        + [
+            (0, 20),
+            (20, 21),
+            (21, 22),
+            (21, 23),
+            (22, 24),
+            (23, 25),
+            (24, 26),
+            (25, 26),
+        ]
+        + [(i, i + 1) for i in range(26, 35)]
+    )
+    assert lower(parts, pairs + [(0, 26)]) is parts
+    changed = lower(parts, pairs)
+    assert [p.part for p in changed[20:22]] == ["3022", "3020"]
+    for i in range(22, 26):
+        assert np.allclose(changed[i].xyz - parts[i].xyz, [0, 32, 0])
+    assert np.isclose(np.linalg.norm(changed[-1].xyz - parts[-1].xyz - [0, 32, 0]), 20)

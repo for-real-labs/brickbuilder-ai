@@ -206,4 +206,11 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
         )
         if fan:
             options.append(fan)
+        from .contrast import candidate as accent_candidate
+        from .pedestal import finishes
+
+        options.extend(finishes(workshop, options[-1] if options else folder, folder))
+        bright = accent_candidate(workshop, options[-1] if options else folder, folder)
+        if bright:
+            options.append(bright)
     return options

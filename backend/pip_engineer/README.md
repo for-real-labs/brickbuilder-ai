@@ -156,3 +156,20 @@ proposes at most one candidate with a predicted IoU gain above two percentage
 points. Checking this candidate consumes one revision. Only an independently
 validated candidate can reach Claude for comparison. The comparison still
 counts toward the same generation cap.
+
+## Local repairs and photo comparison
+
+For a connected draft with up to six mesh clashes, Pip can rotate a branch
+on a single round stud by up to 12 degrees. It replays the resulting script,
+checks connectivity, and checks the meshes again. The original script stays
+in `build.py` and an accepted adjustment is recorded in `seated.py`.
+The adjusted design still has to pass the instruction planner and replay.
+
+Photo review can also compare a shorter paired hinge mount, a curved round
+stem with the original cap, and a circular tiled pool with raised clear
+pieces. These are optional candidates for matching physical arrangements.
+The pool requires separate base and surface sections, a five-plate black
+foundation, and blue and clear elements. It skips surfaces supporting
+other sections. The candidate preserves the original support locations.
+The local searches use CPU time. Claude comparison calls and image inputs
+count toward the generation cap.

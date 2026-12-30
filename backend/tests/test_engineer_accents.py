@@ -138,3 +138,51 @@ def test_cover_can_discard_cross_adapter_and_seat_the_longer_plate():
     assert direct[0].part == "3710" and direct[0].xyz.tolist() == [42, -120, -32]
     assert direct[1].xyz.tolist() == [32, -120, -40]
     assert items[1].xyz.tolist() == [42, -100, -40]
+
+
+def test_trim_only_same_column_preserving_tip():
+    from pip_engineer.stems import clip_tip
+
+    parts = [piece("59900", [0, -120, 0])] + [
+        piece("3062b", [0, -120 + i * 24, 0]) for i in range(1, 6)
+    ]
+    parts.append(piece("3062b", [20, -96, 0]))
+    assert clip_tip(parts, {0, 6}) is None
+    assert clip_tip(parts, {0, 3}) is None
+    trimmed = clip_tip(parts, {0, 1, 2})
+    assert len(trimmed) == len(parts) - 3
+    assert trimmed[-1] is parts[-1]
+    assert np.allclose(trimmed[0].xyz, [0, -48, 0])
+
+
+def test_only_exposed_dark_stud_is_capped():
+    from pip_engineer.contrast import contrast
+
+    stud = replace(piece("4073", [0, 0, -8]), matrix=np.array(frame(pitch=90)[1]))
+    plate = replace(stud, part="3024", color=484, xyz=np.zeros(3))
+    tip = replace(stud, part="98138", xyz=np.array([0.0, 0.0, -16.0]))
+    assembly = [plate, stud, tip]
+    assert contrast(assembly, [(0, 1), (1, 2)]) is assembly
+    option = contrast(assembly[:2], [(0, 1)])
+    assert option[-1].line() == tip.line()
+    assert option[0].color == 25 and plate.color == 484
+
+
+@meshes
+def test_curve_uses_last_stud_and_keeps_cap():
+    from pip_engineer.stems import curve_columns
+
+    w = Workshop()
+    parts = instances(
+        w.runner.run("""module("stem")
+for k in range(14):
+    put('3062b',330,0,k*3,0)
+put('4032a',70,0,42,0)
+put('3941',70,0,43,0)
+put('30367',70,0,46,0)
+""").build
+    )
+    result, meta = curve_columns(w, parts)
+    assert meta["drop"] == 8
+    assert [p.part for p in result[-3:]] == ["4032a", "3941", "30367"]
+    assert not np.allclose(result[-1].matrix, parts[-1].matrix)

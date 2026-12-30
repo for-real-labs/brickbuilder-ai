@@ -111,13 +111,45 @@ class Workshop:
                 build, report = fixed
                 (folder / "seated.py").write_text(draft_script(build))
                 parts = instances(build)
+        from itertools import islice
+
+        from .clearance import adjust
+
+        hits = list(islice(crossings(parts), 101))
+        if hits and report.ok and report.plan:
+            moved = adjust(parts, report.upload_pairs, hits)
+            if moved:
+                trial = replace(
+                    build,
+                    placements=[
+                        replace(
+                            p, position=tuple(q.xyz), matrix=tuple(q.matrix.flatten())
+                        )
+                        for p, q in zip(build.placements, moved, strict=True)
+                    ],
+                )
+                # Validate the serialized script, including its rounded coordinates.
+                script = draft_script(trial)
+                replayed = self.runner.run(script)
+                if not replayed.error and replayed.build:
+                    trial = replayed.build
+                    checked = self.bench.checker.check(trial, instruction_upload=True)
+                    if (
+                        checked.ok
+                        and checked.plan
+                        and next(crossings(instances(trial)), None) is None
+                    ):
+                        build, report, parts, hits = (
+                            trial,
+                            checked,
+                            instances(trial),
+                            [],
+                        )
+                        (folder / "seated.py").write_text(script)
         for name, view in [("front", (180, 12)), ("angle", (150, 22))]:
             render(parts, view, size=1100).save(folder / (name + ".png"))
         # Count mesh faults on imperfect drafts too. Otherwise a blocked
         # instruction sequence hides collisions and beats every order repair.
-        from itertools import islice
-
-        hits = list(islice(crossings(parts), 101))
         write_json(
             folder / "parts.json",
             {

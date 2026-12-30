@@ -113,9 +113,9 @@ def fit_cover(parts, anchors, sign, deadline):
     low, high = bounds(parts)
     points = np.array([p.xyz for p in anchors])
     center = points.mean(axis=0)
-    center[0] -= sign * 30
+    center[0] -= sign * (30 if np.ptp(points[:, 0]) <= 90 else -10)
     height = np.ptp(points[:, 1])
-    if not 140 <= height <= 280 or np.ptp(points[:, 0]) > 90:
+    if not 140 <= height <= 280 or np.ptp(points[:, 0]) > 140:
         return parts, None
     length = 12 if height >= 190 else 10
     color = Counter(p.color for p in anchors).most_common(1)[0][0]
@@ -142,6 +142,8 @@ def fit_cover(parts, anchors, sign, deadline):
     for _, (index, pt, tip, angle, side, start) in rank(pool, sign, center, length)[
         :240
     ]:
+        if tip is not None and np.ptp(points[:, 0]) > 90:
+            continue
         if monotonic() > deadline:
             break
         for lift in (14, 12, 16, 10):

@@ -88,3 +88,118 @@ def stalks(workshop, parts):
             edits.append([first.section, n])
             break
     return [p for p in trial if p is not None], edits
+
+
+def curve_columns(workshop, parts):
+    """Bend a tall straight round stem, keeping its entire cap on the last stud."""
+    from .frames import frame
+
+    groups = defaultdict(list)
+    for i, p in enumerate(parts):
+        groups[p.section].append(i)
+    for indices in groups.values():
+        start = parts[indices[0]]
+        if start.part != "3062b" or not np.allclose(start.matrix[:, 1], (0, 1, 0)):
+            continue
+        rise = 0
+        for i in indices:
+            p = parts[i]
+            if (
+                p.part != "3062b"
+                or p.color != start.color
+                or not np.allclose(p.xyz, start.xyz - [0, 24 * rise, 0])
+            ):
+                break
+            rise += 1
+        if not 11 <= rise <= 48 or not 3 <= len(indices) - rise <= 24:
+            continue
+        cap = parts[indices[rise]]
+        if cap.part != "4032a" or not np.allclose(
+            cap.xyz, parts[indices[rise - 1]].xyz - [0, 8, 0]
+        ):
+            continue
+        model = workshop.runner.run("sweep(0,0,0,0)")
+        if model.error or not model.build:
+            continue
+        elbow = instances(model.build)
+        for drop in (8, 7, 6, 5):
+            n = rise - drop
+            origin = parts[indices[n - 1]].xyz
+            remove = set(indices[n:])
+            rest = [p for i, p in enumerate(parts) if i not in remove]
+            basis = start.matrix
+            curved = [
+                replace(
+                    start,
+                    part=p.part,
+                    xyz=origin + basis @ p.xyz,
+                    matrix=basis @ p.matrix,
+                )
+                for p in elbow
+            ]
+            end = curved[-1]
+            rot = end.matrix @ frame(yaw=-90)[1] @ start.matrix.T
+            joint = parts[indices[rise - 1]].xyz
+            for i in indices[rise:]:
+                p = parts[i]
+                curved.append(
+                    replace(
+                        p, xyz=end.xyz + rot @ (p.xyz - joint), matrix=rot @ p.matrix
+                    )
+                )
+            if next(crossings(curved), None) is not None:
+                continue
+            touched = set(range(len(curved)))
+            conflicts = {i - len(curved) for i, _ in crossings(curved + rest, touched)}
+            if conflicts:
+                reduced = clip_tip(rest, conflicts)
+                if (
+                    not reduced
+                    or next(crossings(curved + reduced, touched), None) is not None
+                ):
+                    continue
+                rest = reduced
+            return rest + curved, {
+                "stem": start.section,
+                "drop": drop,
+                "trimmed": bool(conflicts),
+            }
+    return parts, None
+
+
+def clip_tip(parts, conflicts):
+    """Shorten a neighboring cone-tipped stalk by up to three round bricks."""
+    p = parts[min(conflicts)]
+    if any(
+        parts[i].section != p.section
+        or parts[i].part not in {"3062b", "59900"}
+        or not np.allclose(parts[i].xyz[[0, 2]], p.xyz[[0, 2]])
+        for i in conflicts
+    ):
+        return None
+    column = sorted(
+        (
+            i
+            for i, q in enumerate(parts)
+            if q.section == p.section and np.allclose(q.xyz[[0, 2]], p.xyz[[0, 2]])
+        ),
+        key=lambda i: parts[i].xyz[1],
+    )
+    tip = parts[column[0]]
+    if tip.part != "59900" or not np.allclose(tip.matrix[:, 1], (0, 1, 0)):
+        return None
+    n = max(column.index(i) for i in conflicts) + 1
+    if n > 3 or n + 1 >= len(column):
+        return None
+    if any(
+        parts[i].part != "3062b"
+        or not np.allclose(parts[i].xyz, tip.xyz + [0, k * 24, 0])
+        for k, i in enumerate(column[1 : n + 2], 1)
+    ):
+        return None
+    remove = set(column[1 : n + 1])
+    return [
+        replace(q, xyz=q.xyz + [0, n * 24, 0]) if q is tip else q
+        for i, q in enumerate(parts)
+        if i not in remove
+    ]
