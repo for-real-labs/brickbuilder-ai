@@ -110,7 +110,7 @@ def test_mechanical_catalog_and_all_roots_have_a_supported_mount():
             assert entry["host"] == "3705" and entry["kind"] == "axle_hole"
         else:
             assert backfill.measurements()[number]["source"] == "ldraw"
-        expected = {k: v for k, v in entry.items() if k != "signature"}
+        expected = {k: v for k, v in entry.items() if k not in {"signature", "additional_signatures"}}
         assert expected in fits.candidates(number), number
         seen = {number}
         host = entry["host"]
