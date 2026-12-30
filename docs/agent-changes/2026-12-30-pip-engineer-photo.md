@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-30
 - **Agent** Pip Engineer (`pip-engineer`)
+- **Pull request** [#671](https://github.com/for-real-labs/brickbuilder-ai/pull/671)
 
 ## What changed
 
@@ -22,9 +23,13 @@ The new id is for local comparisons. Premium, existing scripts, public routing, 
 
 The first development experiment included two truncated photo studies, a truncated Opus design, a lost Sonnet draft due to a status handling bug, a completed Sonnet draft and two truncated repair calls. The entire attempt cost $1.285106. The 758-piece draft used 40 of 54 predicted IDs, but had 84 disconnected groups and 114 overlaps. It was rejected. Matching IDs do not prove correct recognition or placement.
 
+A second photo-only generation used $0.964530 across 16 Claude calls, including revisions and a rejected pose. It ran in stages during development. The workshop replayed its final script with identical placements and step markers. The frontend parser counted 1,498 pieces and 625 steps, including 68 bench groups. The connected build passed the upload, replay and additional triangle crossing checks. It used 17 of 45 predicted IDs across 589 placements. The colors and outstretched pose read as a kingfisher. The blocky head and body, rigid reeds and straight wings remain visibly different from the reference. The visual review also rated it different.
+
+The optional pivot search reduced the image difference but lost the visual comparison. Pip kept the original pose. A separate local experiment on an earlier draft showed that alternating the direction of the plate layers can resolve a blocked instruction sequence.
+
 ## Not verified
 
-Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
+The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
 
 ## Where it lives
 

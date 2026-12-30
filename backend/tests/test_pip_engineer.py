@@ -91,9 +91,11 @@ def test_visual_selection_only_chooses_valid_exports(tmp_path, monkeypatch):
     class Bench:
         def review(self, code, folder):
             folder.mkdir()
+            (folder / "build.py").write_text(code)
             return Review("connected", 12, code, 3, 0)
 
     monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(engine, "sculpt", lambda *a: "second")
     monkeypatch.setattr(engine, "revise", lambda *a: "second")
     monkeypatch.setattr(engine, "compare", lambda *a: "2\nDIFFERENT\nToo narrow")
     data = {"attempts": []}
@@ -108,11 +110,13 @@ def test_failed_refinement_retains_original_export(tmp_path, monkeypatch):
     class Bench:
         def review(self, code, folder):
             folder.mkdir()
+            (folder / "build.py").write_text(code)
             if code == "second":
                 return Review("clash")
             return Review("connected", 12, code, 3, 0)
 
     monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(engine, "sculpt", lambda *a: "second")
     monkeypatch.setattr(engine, "revise", lambda *a: "second")
     monkeypatch.setattr(engine, "compare", lambda *a: "2\nNEAR")
     data = {"attempts": []}
@@ -234,3 +238,74 @@ for x in range(5):
     result = Workshop().review(code, tmp_path)
     assert result.guide, result.feedback
     assert (tmp_path / "seated.py").is_file()
+
+
+def test_header_edit_restores_body_and_wrong_indentation():
+    original = "for x in range(4):\n    print(x)\n"
+    reply = "<<< 2 2\n    for x in range(5):\n>>>"
+    assert patch(original, reply) == original.replace("4", "5")
+    reply = "<<< 1 2\n    for x in range(3):\n        print(x)\n>>>"
+    assert patch(original, reply) == original.replace("4", "3")
+
+
+def test_course_variant_only_changes_implicit_sheet_direction():
+    from pip_engineer.variants import course_variants
+
+    code = "sheet(mask,1,0)\nsheet(mask,1,2,vertical=False)\nput('3024',4,1,4,1)"
+    assert (
+        next(course_variants(code))
+        == "sheet(mask, 1, 0, vertical=True)\nsheet(mask, 1, 2, vertical=False)\nput('3024', 4, 1, 4, 1)\n"
+    )
+
+
+@pytest.mark.skipif(
+    not (LIB / "LDConfig.ldr").exists(), reason="requires official part meshes"
+)
+def test_triangle_checker_detects_misaligned_caps_in_sideways_frame(tmp_path):
+    code = """
+f=frame(0,0,0,pitch=90,yaw=-27)
+put('3666',0,2.5,0,0,f=f)
+put('61678',0,3.5,1,0,yaw=90,f=f)
+put('11477',0,1,1,0,yaw=-90,f=f)
+"""
+    from pip_engineer.surfaces import crossings
+    from pip_engineer.workshop import instances
+
+    shop = Workshop()
+
+    def check(src):
+        return set(crossings(instances(shop.runner.run(src).build)))
+
+    assert check(code) == {(0, 2), (1, 2)}
+    assert not check(code.replace("0,1,1,0", "0,.5,1,0"))
+    assert not shop.review(code, tmp_path).guide
+
+
+def test_pivot_fit_only_moves_single_mounts():
+    import numpy as np
+
+    from pip_engineer.fit import pivot_groups, turn
+    from pip_premium_chatgpt.engine.ldraw import Instance
+
+    parts = [
+        Instance(
+            "4073" if i == 6 else "3024", 4, np.array([20.0 * i, 0.0, 0.0]), np.eye(3)
+        )
+        for i in range(14)
+    ]
+    links = [(i, i + 1) for i in range(12)] + [(0, 13), (1, 13)]
+    assert list(pivot_groups(parts, links)) == [(6, set(range(7, 13)))]
+    assert not list(pivot_groups(parts, [*links, (0, 12)]))
+    moved = turn(parts, 6, set(range(7, 13)), 90)
+    assert moved[12].xyz == pytest.approx((120.0, 0.0, -120.0))
+    assert moved[6] is parts[6] and parts[12].xyz[0] == 240.0
+
+
+def test_fit_skips_opaque_photo(tmp_path):
+    from PIL import Image
+
+    from pip_engineer.fit import reference
+
+    photo = tmp_path / "opaque.png"
+    Image.new("RGB", (20, 10), "white").save(photo)
+    assert reference(photo, 32) is None

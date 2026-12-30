@@ -9,12 +9,13 @@ from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
 from .design import design, predictions
-from .revision import extract, revise
+from .revision import extract, revise, sculpt
+from .variants import course_variants
 from .vision import compare, study
 from .workshop import Workshop
 
 
-def generate(photos, cap, rounds, run="engineer"):
+def generate(photos, cap, rounds, run="engineer", *, fit_pivots=False):
     if not 0 < cap <= 1.99 or not 0 <= rounds <= 20:
         raise ValueError("Use a budget through $1.99 and 0–20 revisions.")
     root = RUNS / run
@@ -28,6 +29,21 @@ def generate(photos, cap, rounds, run="engineer"):
         draft = design(run, photos, brief, min(0.65, cap * 0.72))
         (root / "draft.txt").write_text(draft)
         iterate(workshop, root, photos, run, cap, rounds, extract(draft), data)
+        if fit_pivots and data["accepted"] is not None and not data.get("near_replica"):
+            from .fit import fit_candidate
+
+            source = root / f"v{data['accepted']}"
+            candidate = fit_candidate(workshop, source, photos[0])
+            if candidate:
+                verdict = compare(run, photos, [source, candidate], cap)
+                data["pose_comparison"] = verdict
+                rows = verdict.strip().splitlines()
+                if len(rows) >= 2 and rows[0].strip() == "2":
+                    data["pose_selected"] = True
+                    data["near_replica"] = rows[1].strip() == "NEAR"
+                    (root / "model.ldr").write_bytes(
+                        (candidate / "model.ldr").read_bytes()
+                    )
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -45,10 +61,36 @@ def generate(photos, cap, rounds, run="engineer"):
     return data
 
 
+def judge(root, photos, run, cap, data, version):
+    incumbent = data.get("accepted")
+    choices = [version] if incumbent is None else [incumbent, version]
+
+    def select(index):
+        data["accepted"] = index
+        (root / "model.ldr").write_bytes(
+            (root / f"v{index}" / "model.ldr").read_bytes()
+        )
+
+    if incumbent is None:
+        select(version)
+    verdict = compare(run, photos, [root / f"v{i}" for i in choices], cap)
+    data["comparison"] = verdict
+    lines = verdict.strip().splitlines()
+    if len(lines) >= 2 and lines[0] in {str(i + 1) for i in range(len(choices))}:
+        select(choices[int(lines[0]) - 1])
+        data["near_replica"] = lines[1].strip() == "NEAR"
+    return verdict
+
+
 def iterate(workshop, root, photos, run, cap, rounds, code, data):
-    qualified = []
+    seen = set()
     previous = None
+    tried_courses = False
     for version in range(rounds + 1):
+        if code in seen:
+            data["stopped"] = "Repeated design"
+            break
+        seen.add(code)
         folder = root / f"v{version}"
         review = workshop.review(code, folder)
         (folder / "feedback.txt").write_text(review.feedback)
@@ -70,44 +112,44 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
         print(record, flush=True)
         if review.guide:
             (folder / "model.ldr").write_text(review.guide)
-            qualified.append(version)
-            if len(qualified) == 1:
-                data["accepted"] = version
-                (root / "model.ldr").write_text(review.guide)
-            else:
+            verdict = judge(root, photos, run, cap, data, version)
+            (folder / "verdict.txt").write_text(verdict)
+            if data.get("near_replica") or version == rounds:
                 break
-        if version >= rounds or (qualified and version > qualified[0]):
+            selected = root / f"v{data['accepted']}"
+            try:
+                code = sculpt(
+                    run,
+                    photos,
+                    (selected / "build.py").read_text(),
+                    selected,
+                    verdict,
+                    cap - 0.045,
+                    version,
+                )
+            except ValueError as exc:
+                data["stopped"] = str(exc)
+                break
+            previous = None
+            tried_courses = False
+            continue
+        if version >= rounds:
             break
         if previous and review.faults > previous[0].faults:
             review, code, folder = previous
         else:
             previous = review, code, folder
+        if not tried_courses and "connected building order" in review.feedback:
+            tried_courses = True
+            variant = next(course_variants(code), None)
+            if variant:
+                code = variant
+                continue
         try:
-            code = revise(
-                run,
-                photos,
-                code,
-                review.feedback,
-                folder,
-                cap - 0.045 if qualified else cap,
-                version,
-            )
+            code = revise(run, photos, code, review.feedback, folder, cap, version)
         except ValueError as exc:
             data["stopped"] = str(exc)
             break
-
-    if qualified:
-        folders = [root / f"v{i}" for i in qualified]
-        verdict = compare(run, photos, folders, cap)
-        data["comparison"] = verdict
-        lines = verdict.strip().splitlines()
-        if len(lines) >= 2 and lines[0] in {str(n + 1) for n in range(len(folders))}:
-            selection = int(lines[0]) - 1
-            data["accepted"] = qualified[selection]
-            data["near_replica"] = lines[1].strip() == "NEAR"
-            (root / "model.ldr").write_bytes(
-                (folders[selection] / "model.ldr").read_bytes()
-            )
 
 
 def main():
@@ -115,11 +157,16 @@ def main():
     parser.add_argument("photos", nargs="+", type=Path)
     parser.add_argument("--budget", type=float, default=0.99)
     parser.add_argument("--rounds", type=int, default=8)
+    parser.add_argument(
+        "--fit-pivots",
+        action="store_true",
+        help="Try fitting pivot angles to a transparent reference",
+    )
     args = parser.parse_args()
     if not os.getenv("PIP_STUDWORK_JOB") or not os.getenv("ANTHROPIC_API_KEY"):
         parser.error("Set PIP_STUDWORK_JOB to a fresh directory and ANTHROPIC_API_KEY.")
     provider.api_key = os.environ["ANTHROPIC_API_KEY"]
-    data = generate(args.photos, args.budget, args.rounds)
+    data = generate(args.photos, args.budget, args.rounds, fit_pivots=args.fit_pivots)
     print(data)
     if data["accepted"] is None:
         raise SystemExit(1)

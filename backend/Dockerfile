@@ -3,7 +3,7 @@ FROM python:3.12-slim AS studwork-native
 RUN apt-get update && apt-get install -y --no-install-recommends g++
 WORKDIR /native
 COPY pip_premium_chatgpt/engine/*.cpp ./
-RUN for tool in contact raster; do \
+RUN for tool in contact raster crossing; do \
         g++ -std=c++17 -O3 -pthread -fPIC -shared "$tool.cpp" -o "$tool.so" || exit 1; \
     done
 

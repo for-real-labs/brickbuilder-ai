@@ -1,7 +1,7 @@
 """Inspect the actual exported geometry independently of script-supplied hints."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 
 import numpy as np
@@ -22,6 +22,7 @@ from src.utils.instruction_generator import (
 from src.utils.ldraw_upload import normalize_ldraw_upload
 
 from .seating import components, snap
+from .surfaces import crossings
 
 LIMIT = 3000
 
@@ -99,6 +100,10 @@ class Workshop:
         raw = "0 Pip Engineer draft\n" + "\n".join(p.line() for p in parts) + "\n"
         (folder / "draft.ldr").write_text(raw)
         build = read_source_build(raw, LIMIT, instruction_upload=True)
+        build.placements = [
+            replace(p, module=source.section)
+            for p, source in zip(build.placements, parts, strict=True)
+        ]
         report = self.bench.checker.check(build, instruction_upload=True)
         if len(parts) >= 12 and not report.ok:
             fixed = self.reseat(build, report)
@@ -108,6 +113,7 @@ class Workshop:
                 parts = instances(build)
         for name, view in [("front", (180, 12)), ("angle", (150, 22))]:
             render(parts, view, size=1100).save(folder / (name + ".png"))
+        hits = list(crossings(parts)) if report.ok else []
         write_json(
             folder / "parts.json",
             {
@@ -120,23 +126,39 @@ class Workshop:
                 },
                 "joints": sorted(report.upload_pairs),
                 "overlaps": sorted(report.overlap_pairs),
+                "surface_crossings": hits,
             },
         )
         feedback, faults = diagnose(parts, report)
+        if hits:
+
+            def describe(i):
+                p = parts[i]
+                x, y, z = p.xyz
+                return f"{p.section}/{p.part} origin ({x / 20:.2f},{-y / 8:.2f},{z / 20:.2f})"
+
+            feedback += "\nAdditional transverse mesh intersections in rotated parts (must fix):\n"
+            feedback += "\n".join(
+                f"{describe(i)} vs {describe(j)}" for i, j in hits[:25]
+            )
+            feedback += "\nCheck half-stud grid phase, angle signs, and nearby pivot columns. A sloped cap must align with the stud under its high end."
+            return Review(feedback, len(parts), faults=len(hits))
         if not report.ok or not report.plan:
             return Review(feedback, len(parts), faults=max(1, faults))
         try:
             guide = to_ldraw(build, "Pip Engineer", report.plan)
-            replay(guide, build.placements, report.plan.order, report.upload_pairs)
+            printed = replay(
+                guide, build.placements, report.plan.order, report.upload_pairs
+            )
             normal = normalize_ldraw_upload(
                 "model.ldr", guide.encode(), instructions=True
             )
-            _, steps = plan_instructions(normal, "Pip Engineer")
+            plan_instructions(normal, "Pip Engineer")
         except ValueError as exc:
             return Review(
                 feedback + "\nInstruction failure: " + str(exc), len(parts), faults=1
             )
-        return Review(feedback, len(parts), guide, len(steps), 0)
+        return Review(feedback, len(parts), guide, printed, 0)
 
     def reseat(self, build, report):
         """Try small stud-aligned moves or bridging plates, with full upload verification."""
