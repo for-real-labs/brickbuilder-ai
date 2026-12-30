@@ -86,7 +86,11 @@ def engineer(trace):
             selected = selected / result["surface_folder"]
         elif result.get("pose_selected"):
             selected = selected / result["pose_folder"]
-        for name in ["model.ldr", "build.py", "parts.json"]:
+        script = selected / (
+            "seated.py" if (selected / "seated.py").exists() else "build.py"
+        )
+        shutil.copyfile(script, trace.root / "build.py")
+        for name in ["model.ldr", "parts.json"]:
             shutil.copyfile(selected / name, trace.root / name)
         shutil.copyfile(selected / "front.png", trace.root / "preview.png")
     return {

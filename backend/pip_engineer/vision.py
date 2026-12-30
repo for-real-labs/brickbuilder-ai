@@ -35,7 +35,11 @@ Map distinctive regions to normalized 0-100 image coordinates, palette (LDraw co
 angles, layering and inferred mounting methods. For each include specific likely part IDs, quantities,
 what feature identifies them, how to orient and connect them. Mark uncertainty and hidden structure
 guesses. Prioritize what makes the silhouette and part language unique. Aim for 30+ distinct IDs
-if justified. Write IDs as #1234 or #1234b. Keep under 950 words.""",
+if justified. When a distinctive continuous shell or panel has a measurable stud pattern,
+append up to four search lines in the format FIND WxD STUDS CxR followed by the region.
+W and D are the whole footprint in studs, C and R the rectangular exposed stud grid across
+and along it. Use integer estimates, e.g. FIND 4x8 STUDS 2x2. Ignore the intended use of
+the piece. Only request searches supported by visible features. Write IDs as #1234 or #1234b. Keep under 950 words.""",
         photos,
         cap,
         tokens=6000,

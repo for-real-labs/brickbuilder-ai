@@ -10,6 +10,7 @@ from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
 from .design import design, predictions
+from .footprint import searches
 from .outline import describe, outline
 from .proportions import propose
 from .revision import extract, revise, sculpt
@@ -29,6 +30,9 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         brief = study(run, photos, min(0.09, cap))
         (root / "study.txt").write_text(brief)
         data["predicted_ids"] = predictions(brief)
+        data["footprint_matches"] = searches(brief)
+        if data["footprint_matches"]:
+            workshop.footprint_matches = data["footprint_matches"]
         draft = design(run, photos, brief, min(0.65, cap * 0.72))
         (root / "draft.txt").write_text(draft)
         try:
@@ -78,12 +82,37 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
             }
             for row in provider.calls(run)
         ]
+        if data["accepted"] is not None:
+            record_parts(root, data)
         write_json(root / "report.json", data)
     return data
 
 
+def record_parts(root, data):
+    """Count only the winning export, including any subsequent fitting changes."""
+    folder = root / f"v{data['accepted']}"
+    for key in ("detail_folder", "surface_folder", "pose_folder"):
+        if data.get(key):
+            folder = folder / data[key]
+            break
+    path = folder / "parts.json"
+    if not path.is_file():
+        return
+    counts = json.loads(path.read_text())["counts"]
+    data["selected_parts"] = {
+        "folder": str(folder.relative_to(root)),
+        "predictions": {
+            k: counts[k] for k in data.get("predicted_ids", []) if k in counts
+        },
+        "footprint_matches": {
+            k: counts[k] for k in data.get("footprint_matches", {}) if k in counts
+        },
+    }
+
+
 def refine_details(workshop, root, source, photos, run, cap, data):
     from .accents import detail_candidates
+    from .span import candidate as span_candidate
 
     current = data.get("surface_folder") or data.get("pose_folder")
     incumbent = source / current if current else source
@@ -93,6 +122,10 @@ def refine_details(workshop, root, source, photos, run, cap, data):
         or data.get("comparison", "")
     )
     candidates = detail_candidates(workshop, incumbent, photos, run, cap, critique)
+    if photos:
+        span = span_candidate(workshop, source, incumbent / "span", photos[0])
+        if span:
+            candidates.append(span)
     if not candidates:
         return
     review = {"predicted_ids": data.get("predicted_ids", [])}
@@ -235,7 +268,10 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
                     photos,
                     selected_code,
                     selected,
-                    data["comparison"] + describe(metrics),
+                    data["comparison"]
+                    + describe(metrics)
+                    + "\nPhoto footprint suggestions to reconsider if relevant:\n"
+                    + "\n".join(data.get("footprint_matches", {}).values()),
                     cap - reserve - 0.045,
                     version,
                 )

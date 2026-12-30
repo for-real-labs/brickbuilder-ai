@@ -5,6 +5,7 @@ import re
 from pip_agent.sandbox import build_kit
 from pip_premium_chatgpt.engine.paths import LIB
 
+from .footprint import searches
 from .vision import ask
 
 CONTRACT = """
@@ -126,6 +127,12 @@ def catalog(study):
             title = source.readline()[2:].strip()
         info = kit.part(pid)
         rows.append(f"{pid} {title} {info.w}x{info.d}x{info.h}")
+    found = searches(study)
+    if found:
+        rows.append(
+            "Possible parts by footprint and stud pattern, independent of subject. Verify orientation and visible contours against photo before use."
+        )
+        rows.extend(found.values())
     return "\n".join(rows)
 
 

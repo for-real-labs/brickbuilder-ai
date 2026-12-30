@@ -113,3 +113,39 @@ for z, angle, height in [(1,-15,4),(-1,3,2)]:
     trial, meta = narrow(parts, pairs)
     assert len(trial) == len(parts) + meta["extra_plates"] == len(parts) + 3
     assert verify(w, tmp_path / "trial", trial, meta)
+
+
+@meshes
+def test_paired_fans_recenter_before_scoring(tmp_path):
+    from pip_engineer.span import fit
+
+    w = Workshop()
+    script = """module('foot')
+sheet([(x,z) for x in range(-6,5) for z in range(-2,3)],0,0,layers=3)
+module('mast')
+B=spine(-4,3,0,272,10)
+F=frame(z=10,parent=B)
+module('bracket')
+sheet([(x,z) for x in range(-3,6) for z in range(-8,9)],272,0,F,layers=2)
+for s in [1,-1]:
+    for z in (-6,-2,2,6):
+        module(str(z)+str(s))
+        A=pivot(1+s*4,2,z,0 if s==1 else 180,272,F,lift=4)
+        plume(10,272,A,side=-s,curved=True)
+"""
+    parts = instances(w.runner.run(script).build)
+    src = tmp_path / "start"
+    assert verify(w, src, parts, {})
+    pairs = json.loads((src / "parts.json").read_text())["joints"]
+    photo = tmp_path / "target.png"
+    target = instances(
+        w.runner.run(
+            script.replace("s*4,2,z", "s*3,2,z-1").replace("plume(10", "plume(8")
+        ).build
+    )
+    render(target, remount.VIEW, 500, bg=None).save(photo)
+    assert not fit(w, parts, pairs, photo, seconds=0)
+    trial, meta = fit(w, parts, pairs, photo)
+    assert meta["after"] > meta["before"]
+    assert meta["shift"] == 1 and meta["shorten"] == 2
+    assert verify(w, tmp_path / "end", trial, meta)

@@ -82,6 +82,16 @@ I continued the same photo trial. The search moves independent posts to nearby s
 
 After 31 metered calls the total was $1.496666 including rejected comparisons. The selected export has 1,108 pieces, 56 part IDs, 625 steps and 54 bench groups. It contains 20 of 40 photo-predicted IDs. Projected overlap was 74.26%. The inset model with the original beak scored 74.32%. Claude rated both DIFFERENT. The broad layered wings, rounded head and torso, tail and water remain unresolved. The frontend parser and offline viewer opened the export. No physical testing or fresh end-to-end run of the combined changes was performed.
 
+## Photo footprint searches, shell fitting and local repairs
+
+Pip can search individual LDraw meshes outside the category of the subject. I used the visible two rows of four studs and the outline of the back to look for a six by ten stud panel. The only matching result was windscreen 45705. The original photo study did not guess this ID. It is absent from the local supplier catalog, so neither availability nor original inventory is established. The alternative mounts to two plates and a brace. Two separately turned slopes replace a row concealed by clear decoration.
+
+In the staged continuation Claude preferred the single shell and separated tail. The generation totaled $1.525908 across 32 calls. The result has 1,082 pieces, 58 part IDs and 619 verified steps with 54 bench groups. It uses 19 of 40 initial guesses. The measured front silhouette overlap stayed at 74.26%. This comparison shows a visual difference inside the silhouette. Claude still rated it DIFFERENT. The frontend parser and viewer opened the export.
+
+A new photo-only study independently requested both a six by twelve and a six by ten shell with a four by two grid. The latter retrieved 45705. Claude initially designed a wider multi-piece cover. I added a separate fit for this arrangement and kept measured suggestions available in later sculpting passes. Pip can also shift pairs of fans inward and shorten them while recentering the projection for comparison.
+
+Two new repairs succeeded on a saved 1,525-piece draft. Pip attached three loose leaf plates by their offset sockets and exchanged two adjacent dark blue bricks in a tilted course. Replay verified 695 steps. The draft came from the $0.344176 point of the new generation. This is an offline replay, not a fresh total. The repairs and wide cover option were added after that generation started.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

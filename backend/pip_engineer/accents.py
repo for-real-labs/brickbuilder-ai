@@ -230,4 +230,11 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
         )
         if narrowed:
             options.append(narrowed)
+        from .shells import candidate as shell_candidate
+
+        panel = shell_candidate(
+            workshop, options[-1] if options else folder, folder / "shell"
+        )
+        if panel:
+            options.append(panel)
     return options

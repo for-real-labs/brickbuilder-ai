@@ -22,6 +22,12 @@ def seats(parts, shapes):
         shape = shapes.get(p.part)
         for s in shape.studs:
             yield i, True, m @ s[:3] + p.position, m @ s[3:6]
+        # An asymmetric leaf or flag can overhang its socket. Offer the
+        # underside of its sole top stud before trying bounding-box corners.
+        if len(shape.studs) == 1 and shape.studs[0][4] < -0.999:
+            x, _, z = shape.studs[0][:3]
+            if abs(x - shape.lo[0] - 10) > 0.01 or abs(z - shape.lo[2] - 10) > 0.01:
+                yield i, False, m @ (x, shape.hi[1], z) + p.position, -m[:, 1]
         if shape.width > 32 or shape.depth > 32:
             continue
         for x in range(round(shape.width)):
@@ -58,6 +64,36 @@ def offsets(entries, group, fixed, deadline):
     return sorted(proposals, key=lambda d: (sum(x * x for x in d), d))
 
 
+def overhangs(build, groups, entries, shapes):
+    """Try centering loose, asymmetric single-stud caps as one batch."""
+    if any(len(group) != 1 for group in groups[1:]):
+        return
+    proposed = list(build.placements)
+    fixed = [entry for entry in entries if entry[1] and entry[0] in groups[0]]
+    for group in groups[1:]:
+        i = next(iter(group))
+        p = proposed[i]
+        shape = shapes.get(p.part)
+        if len(shape.studs) != 1 or shape.studs[0][4] > -0.999:
+            return
+        x, _, z = shape.studs[0][:3]
+        if abs(x - shape.lo[0] - 10) < 0.01 and abs(z - shape.lo[2] - 10) < 0.01:
+            return
+        mat = np.reshape(p.matrix, (3, 3))
+        socket = p.position + mat @ (x, shape.hi[1], z)
+        offsets = []
+        for j, _, point, axis in fixed:
+            if proposed[j].module != p.module or axis @ mat[:, 1] > -0.999:
+                continue
+            delta = point - socket
+            if abs(delta @ axis) < 0.01 and delta @ delta <= 15**2:
+                offsets.append(delta)
+        if len(offsets) != 1:
+            return
+        proposed[i] = replace(p, position=tuple(p.position + offsets[0]))
+    return replace(build, placements=proposed)
+
+
 def snap(bench, build, report, deadline):
     groups = components(len(build.placements), report.upload_pairs)
     if len(groups) < 2 or len(groups) > 12 or report.overlap_pairs:
@@ -65,6 +101,11 @@ def snap(bench, build, report, deadline):
     entries = list(islice(seats(build.placements, bench.shapes), 50001))
     if len(entries) > 50000:
         return None
+    aligned = overhangs(build, groups, entries, bench.shapes)
+    if aligned and monotonic() < deadline:
+        checked = bench.checker.check(aligned, instruction_upload=True)
+        if checked.ok and checked.plan:
+            return aligned, checked
     fixed = groups[0].copy()
     for group in groups[1:]:
         if len(group) > 60 or monotonic() >= deadline:

@@ -21,6 +21,7 @@ from src.utils.instruction_generator import (
 )
 from src.utils.ldraw_upload import normalize_ldraw_upload
 
+from .rebond import exchange
 from .seating import components, snap
 from .surfaces import crossings
 
@@ -89,6 +90,9 @@ class Workshop:
         )
 
     def review(self, code, folder):
+        return self._review(code, folder, allow_exchange=True)
+
+    def _review(self, code, folder, *, allow_exchange):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "build.py").write_text(code)
         outcome = self.runner.run(code)
@@ -191,6 +195,22 @@ class Workshop:
             )
             plan_instructions(normal, "Pip Engineer")
         except ValueError as exc:
+            if allow_exchange:
+                swapped = exchange(build, str(exc))
+                if swapped:
+                    import shutil
+
+                    trial, indices = swapped
+                    alt = folder / "seam"
+                    result = self._review(
+                        draft_script(trial), alt, allow_exchange=False
+                    )
+                    if result.guide and not (alt / "seated.py").exists():
+                        for name in ("parts.json", "front.png", "angle.png"):
+                            shutil.copyfile(alt / name, folder / name)
+                        shutil.copyfile(alt / "build.py", folder / "seated.py")
+                        write_json(folder / "seam.json", {"swapped": indices})
+                        return result
             return Review(
                 feedback + "\nInstruction failure: " + str(exc), len(parts), faults=1
             )

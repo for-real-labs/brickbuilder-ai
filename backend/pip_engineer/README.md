@@ -182,3 +182,34 @@ recognizes paired tapered panels on separate pivots and tries closing the
 gap by changing the depth of one post and rotating both panels. Both
 proposals must pass mesh checks, planning and replay before photo review.
 These operations only apply to matching joint and part arrangements.
+
+The photo study can include up to four footprint searches. For example,
+`FIND 6x10 STUDS 4x2` asks for a six by ten stud footprint with four
+columns and two rows of studs at the highest surface. The local search
+prefilters individual LDraw part headers, checks the actual mesh bounds
+and stud spacing, and considers a quarter turn. It supplies up to three
+suggestions per query to the designer regardless of part category. A
+match says nothing about the available colors or original inventory.
+
+`footprint_matches` records those suggestions separately from the model's
+guesses in `predicted_ids`. The counts in `selected_parts` describe the
+final export after fitting. A part appearing in both lists may be counted
+in both. A finishing pass can also infer a footprint from paired tapered
+wedges, a supporting plate grid and a row of round caps. It can replace
+the wedges with a continuous shell and brace. Short decorative slopes on
+a display deck can become separate steep fins on jumper plates. Both
+changes go through planning, replay and visual review.
+
+Pip also compares a shorter span on paired arrays of independently
+pivoting plumes. The fitter moves mounts to other studs in their support
+planes, checks the meshes, and measures the entire centered outline
+again after each change. It can use a footprint suggestion on a wide
+fairing before the final comparison. A higher outline score still needs
+visual review. The comparisons share the existing API cap.
+
+When the checker finds several detached asymmetric caps, Pip tries
+aligning the socket under each top stud with a unique nearby stud in
+the same module. If replay identifies a trapped brick, Pip can exchange
+its position with a different length brick of the same width, height
+and color in that course. The new seam must pass independent replay.
+The lab exports the verified placement script after either correction.

@@ -46,7 +46,7 @@ def mounts(parts, pairs, models):
             continue
         if (
             abs(branch[0].matrix[2, 1] - 1) > 0.001
-            or branch[0].matrix[0, 0] * side > -0.5
+            or branch[0].matrix[0, 0] * side > -0.25
         ):
             continue
         post = []
