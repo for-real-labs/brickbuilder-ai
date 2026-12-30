@@ -81,6 +81,7 @@ class Options:
     critique_model: str = "opus"
     reference_search: bool = True
     retrieval: str = "auto"
+    invent: bool = False
 
     def check(self):
         from .retrieval import MODES
@@ -270,6 +271,10 @@ class Design:
         items = self.input()
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
+        if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
+            from . import invention
+
+            items.extend(invention.evidence(self))
         items.append(api.say("Design and build it now. "))
         if retry:
             items.append(

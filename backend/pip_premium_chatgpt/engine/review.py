@@ -321,6 +321,10 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
         info["valid"] = d.ready()
         if comparison := variations.revision(path, d):
             info["variation"] = comparison
+        if (path / "invention.json").is_file():
+            from .invention import usage
+
+            info["invention"] = usage(path, d)
         if evidence := figure.evidence(path, d, src):
             info["figure"] = evidence
         rims = Counter((p.part, p.color) for p in d.parts if p.part in ROAD_RIMS)
@@ -377,6 +381,12 @@ def feedback(d, info):
             f"dimensions in LDU {comparison['reference_dimensions_ldu']} → {comparison['dimensions_ldu']}. "
             "Check requested size and pose first. If shaping was lost, revisit specialized "
             "mounts and contours. Inventory overlap is descriptive, never a quota."
+        )
+    if trial := info.get("invention"):
+        lines.append(
+            "Check the focal feature and the spaces it leaves open. Repair missing mounts "
+            "by changing their spacing or attachment, or replace the technique. Preserve "
+            "working connections. " + json.dumps(trial)
         )
     if detail := info.get("figure"):
         lines.append("Figure evidence: " + json.dumps(detail))
@@ -581,6 +591,10 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
     if review and getattr(design, "retrieval", None):
         design.retrieval.prepare(label, review)
     ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
+    if info.get("invention") and (not design.ctx or design.o.history == "compact"):
+        from . import invention
+
+        ask.extend(invention.evidence(design))
     focus = None
     if d:
         names = view_names([folder])
