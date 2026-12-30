@@ -133,7 +133,9 @@ def stocked_excerpt(parts):
         elif number := replacement(p.part):
             color = nearest_color(b.library, b.palette, number, p.color)
             if color is not None:
-                yield replace(p, part=number, color=color)
+                xyz, matrix = donor_stock().placed(p.part, number, p.xyz, p.matrix)
+                yield replace(p, part=number, color=color, xyz=np.asarray(xyz, float),
+                              matrix=np.asarray(matrix, float).reshape(3, 3))
 
 
 # Describe the interface to the host, including dimensions or clearance
