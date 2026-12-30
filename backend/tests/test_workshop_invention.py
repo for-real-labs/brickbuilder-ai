@@ -30,7 +30,9 @@ def test_reuse_and_bound_search(tmp_path, monkeypatch):
 )
 def test_invalid_proposal_falls_back(tmp_path, raw):
     (tmp_path / "invent.txt").write_text(raw)
-    assert invention.evidence(SimpleNamespace(path=tmp_path)) == []
+    assert invention.evidence(SimpleNamespace(path=tmp_path)) == [
+        invention.provider.say(invention.PLATE_POLICY)
+    ]
     assert not (tmp_path / "invention.json").exists()
 
 
@@ -48,6 +50,7 @@ def test_mounted_and_rejected(tmp_path):
         )
         info = invention.usage(tmp_path, d)
         assert info["verified"]
+        assert info["rectangles"]["plate"] == 1
         assert info["installed"] == (["30374"] if used else [])
         assert info["omitted"] == ([] if used else ["30374"])
 
@@ -83,3 +86,34 @@ def test_draft_opt_in(tmp_path, monkeypatch, enabled):
     assert designer.Design.draft(design) == ("return", "ok")
     designer.Design.draft(design, retry=True)
     assert calls == (["invent"] if enabled else []) + ["draft", "fresh"]
+
+
+def test_rectangle_counts_exclude_mounts_and_round_tiles():
+    ids = ["3023b", "3710", "2431", "3001", "15712", "98138", "63965a"]
+    model = [SimpleNamespace(part=number) for number in ids]
+    assert invention.rectangular_stock(model) == {
+        "plate": 2,
+        "tile": 1,
+        "brick": 1,
+        "total": 7,
+    }
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_review_only_discourages_filler_in_experiment(tmp_path, monkeypatch, enabled):
+    from pip_premium_chatgpt.engine import review
+
+    report = {"invention": {"rectangles": {"plate": 17}}} if enabled else {}
+    (tmp_path / "validation.json").write_text(json.dumps(report))
+    monkeypatch.setattr(review, "view_names", lambda folders: [])
+
+    def capture(*args, **kwargs):
+        raise review.BudgetError("stop before sending")
+
+    monkeypatch.setattr(review, "complete", capture)
+    record = tmp_path / "review.json"
+    with pytest.raises(review.BudgetError):
+        review.assess("test", "selection", "fan", [], [tmp_path], record=record)
+    text = " ".join(json.loads(record.read_text())["sequence"])
+    assert ("visible plate grids" in text) == enabled
+    assert ('"plate": 17' in text) == enabled

@@ -121,6 +121,10 @@ def study(design):
     return data
 
 
+PLATE_POLICY = """Treat plain rectangular plates as a last resort. Before drawing any outline, try two ways for shaped elements or real joints to supply the silhouette. For open structures prefer a compact hub or spine with unsupported visual spans made from individually mounted elements. Leave air between them. Change the orientation, scale within the brief or attachment layout before falling back. Avoid a grid, staircase perimeter, backing sheet or lapped web of strips. Substituting tiles or chunky bricks for the same geometry does not solve it. Use minimal plain plates only for necessary ties, seats, reinforcement or a genuinely flat requested surface. Explain any extensive plate use in a short Lua comment. Protect resemblance, stability and buildability over part counts.
+"""
+
+
 def evidence(design):
     record = design.path / "invention.json"
     try:
@@ -129,15 +133,27 @@ def evidence(design):
         logging.getLogger(__name__).warning(
             "Skipping optional invention pass (%s)", type(exc).__name__
         )
-        return []
+        return [provider.say(PLATE_POLICY)]
     return [
         provider.say(
-            """Invent a new repeatable building technique for the key feature. These ideas are hypotheses, not instructions. Pick or recombine the strongest feasible construction. Define your own small Lua function for the signature unit and repeat it with variation. Start with its connectors, NOT a filled body. Preserve the specified gaps. Use the least stock you can. Give it a short descriptive section name.
-Only the samples passed a one-stud mount trial on a test plate. Make the unusual parts do the visual work. For a repeating thin feature, use a series of compatible samples spanning empty space as the primary lines. Do not trace the same lines in plates underneath. Imagine removing the specialty parts. If the feature still looks complete, simplify the supporting structure. Favor multiple different lengths and directions if useful. preferPart("id",x,z,y,color,"B","purpose") automatically includes the listed fitted chain. Put it on ONE upward free stud at plate height y of an already complete and stable core. No need to add a host yourself. Up to eight requests outside panels. No other attachment to these details. Ensure every request fits independently, clear of other pieces. xz gives [minX,maxX,minZ,maxZ] in studs relative to anchor for B. To transform offsets use F=(-x,-z), R=(-z,x), L=(z,-x). No arbitrary rotations. Leave clearance. Do not fill the cells if a detail fails. Return a compact runnable program.
+            PLATE_POLICY
+            + """Invent a new repeatable building technique for the key feature. These ideas are hypotheses, not instructions. Pick or recombine the strongest feasible construction. Define your own small Lua function for the signature unit and repeat it with variation. Start with its connectors, NOT a filled body. Preserve the specified gaps. Use the least stock you can. Give it a short descriptive section name.
+Only the samples passed a one-stud mount trial on a test plate. Make the unusual parts do the visual work. For a repeating thin feature, use a series of compatible samples spanning empty space as the primary lines. Do not trace the same lines in plates underneath. Imagine removing the specialty parts. If the feature still looks complete, simplify the supporting structure. Favor multiple different lengths and directions if useful. preferPart("id",x,z,y,color,"B","purpose") automatically includes the listed fitted chain. Put it on ONE upward free stud at plate height y of an already complete and stable core. No need to add a host yourself. Up to eight requests outside panels. No other attachment to these details. Ensure every request fits independently, clear of other pieces. xz gives [minX,maxX,minZ,maxZ] in studs relative to anchor for B. To transform offsets use F=(-x,-z), R=(-z,x), L=(z,-x). No arbitrary rotations. Leave clearance. Do not fill the cells if a detail fails. Keep each Lua string argument within 100 bytes, including mount notes. Return a compact runnable program.
 """
             + json.dumps(data)
         )
     ]
+
+
+def rectangular_stock(model):
+    """Count ordinary rectangles separately from clips, wedges and joint plates."""
+    return {
+        "total": len(model),
+        **{
+            kind: sum(piece.part in ids for piece in model)
+            for kind, ids in parts.RECT.items()
+        },
+    }
 
 
 def usage(path, draft):
@@ -149,6 +165,7 @@ def usage(path, draft):
     candidates = {row["id"] for row in data["samples"]}
     requests = [c for c in draft.changes if c.get("action") == "part preference"]
     return {
+        "rectangles": rectangular_stock(draft.parts),
         "feature": data["plan"]["feature"],
         "voids": data["plan"]["voids"],
         "installed": [r["used"] for r in requests if r.get("used") in candidates],
