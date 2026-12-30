@@ -10,6 +10,8 @@ from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
 from .design import design, predictions
+from .outline import describe, outline
+from .proportions import propose
 from .revision import extract, revise, sculpt
 from .variants import course_variants
 from .vision import compare, study
@@ -74,6 +76,10 @@ def judge(root, photos, run, cap, data, version):
 
     if incumbent is None:
         select(version)
+    if photos:
+        metrics = outline(photos[0], root / f"v{version}")
+        if metrics:
+            data.setdefault("outlines", {})[str(version)] = metrics
     verdict = compare(run, photos, [root / f"v{i}" for i in choices], cap)
     data["comparison"] = verdict
     lines = verdict.strip().splitlines()
@@ -87,6 +93,7 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
     seen = set()
     previous = None
     tried_courses = False
+    proportion_trial = None
     for version in range(rounds + 1):
         if code in seen:
             data["stopped"] = "Repeated design"
@@ -109,22 +116,35 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data):
                 for pid in data.get("predicted_ids", [])
                 if pid in counts
             }
+        if version == proportion_trial:
+            record["local_proportions"] = True
         data["attempts"].append(record)
         print(record, flush=True)
         if review.guide:
             (folder / "model.ldr").write_text(review.guide)
             verdict = judge(root, photos, run, cap, data, version)
             (folder / "verdict.txt").write_text(verdict)
+        if review.guide or version == proportion_trial:
             if data.get("near_replica") or version == rounds:
                 break
             selected = root / f"v{data['accepted']}"
+            metrics = data.get("outlines", {}).get(str(data["accepted"]))
+            selected_code = (selected / "build.py").read_text()
+            if metrics and proportion_trial is None:
+                proportion_trial = -1
+                variant = propose(workshop, selected_code, photos[0], metrics)
+                if variant and variant not in seen:
+                    proportion_trial = version + 1
+                    code = variant
+                    continue
+            # A failed local experiment never starts a paid repair chain.
             try:
                 code = sculpt(
                     run,
                     photos,
-                    (selected / "build.py").read_text(),
+                    selected_code,
                     selected,
-                    verdict,
+                    data["comparison"] + describe(metrics),
                     cap - 0.045,
                     version,
                 )

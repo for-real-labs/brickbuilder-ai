@@ -32,6 +32,8 @@ A separate unattended $0.99 trial stopped after repeating a design at $0.899732.
 
 Continuing the second design with explicit feedback about the wings brought its full ledger to $1.839748. Claude selected a 1,456-piece, 616-step build with 18 of the 45 predicted IDs. It still judged the likeness different. A separate developer-guided branch from that trial tested the new surface and hinge tools, including the claw seated in a hollow stud. The guided layout used 1,422 pieces and passed 657 steps with 58 bench groups. This was an experiment in converting manual techniques to reusable tools. The guided layout was never supplied to the designer.
 
+The workshop can also compare uniformly scaled silhouettes for transparent references and try bounded edits to bent supports, tapered pieces and their pivots. The dimensional search improved a guided test from 0.6109 to 0.7069 IoU. On another guided variation I changed the shoulder layout and proportions. The resulting 1,382-piece build reached 0.7414 IoU, passed 634 steps including 56 bench groups and loaded in the offline viewer. The earlier 1,498-piece baseline measured 0.5749. These scores measure silhouettes only. They do not indicate the fraction of the design reproduced correctly.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

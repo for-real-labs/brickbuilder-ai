@@ -68,3 +68,18 @@ same restricted runner. The workshop checks the resulting geometry and joints.
 
 The exact script contract is in [design.py](design.py). These are construction
 techniques. There is no Kingfisher model or set-specific layout in the kit.
+
+## Matching the outline
+
+When the first photo isolates a subject on transparency, the report includes
+silhouette intersection over union (IoU) for validated drafts. The photo and
+front render are centered and scaled uniformly. The comparison measures the
+outer shape and holes. It cannot verify the pose in depth, part choices, surface
+detail or the assembly method. Camera differences can affect it.
+
+On a validated draft that needs refinement, the runner can try small changes
+to vane lengths, matching pivot angles and bent support heights locally. It
+proposes at most one candidate with a predicted IoU gain above two percentage
+points. Checking this candidate consumes one revision. Only an independently
+validated candidate can reach Claude for comparison. The comparison still
+counts toward the same generation cap.

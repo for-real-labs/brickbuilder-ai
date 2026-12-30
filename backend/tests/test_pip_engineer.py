@@ -447,3 +447,69 @@ def test_parallel_plate_runs_stagger_terminal_seams():
             False,
         )
         assert ends[0] & ends[1] == {length}
+
+
+def test_outline_is_scale_independent_and_localizes_errors():
+    from PIL import Image, ImageDraw
+
+    from pip_engineer.outline import mask, measure
+
+    image = Image.new("RGBA", (80, 80))
+    ImageDraw.Draw(image).rectangle((10, 10, 69, 69), fill="white")
+    target = mask(image)
+    scaled = mask(image.resize((160, 160), Image.Resampling.NEAREST))
+    assert measure(target, scaled) == {"iou": 1, "missing": [], "excess": []}
+    scaled[:64, :64] = False
+    result = measure(target, scaled)
+    assert result["iou"] == 0.9375 and result["missing"] == [[12, 12, 100]]
+    assert measure(scaled, target)["excess"] == result["missing"]
+    assert mask(Image.new("RGB", (5, 5), "white")) is None
+    assert mask(Image.new("RGBA", (5, 5))) is None
+
+
+def test_bounded_dimensions_leave_stud_mounts_unchanged():
+    from pip_engineer.proportions import adjust
+
+    src = "T=bend(0,1,2,rise=4,reach=5,color=1)\nplume(10,272,f=T)\n"
+    changed = adjust(src, -2, 2)
+    assert "bend(0, 1, 2, rise=min(48, max(1, 4 + 2)), reach=5, color=1)" in changed
+    assert "plume(min(12, max(6, 10 + -2)), 272, f=T)" in changed
+    assert adjust("put('3001',0,0,0,0)", -2, 2) is None
+
+
+def test_bad_proportion_candidate_cannot_replace_valid_design(tmp_path, monkeypatch):
+    from pip_engineer.workshop import Review
+
+    class Bench:
+        def review(self, code, folder):
+            folder.mkdir()
+            (folder / "build.py").write_text(code)
+            if code == "variant":
+                return Review("collision")
+            return Review("connected", 12, code, 3, 0)
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(engine, "compare", lambda *a: "1\nDIFFERENT")
+    monkeypatch.setattr(
+        engine, "outline", lambda *a: {"iou": 0.5, "missing": [], "excess": []}
+    )
+    monkeypatch.setattr(engine, "propose", lambda *a: "variant")
+    monkeypatch.setattr(engine, "sculpt", lambda run, photos, code, *a: code)
+    data = {"attempts": []}
+    engine.iterate(Bench(), tmp_path, ["photo"], "test", 0.99, 3, "first", data)
+    assert data["attempts"][1]["local_proportions"]
+    assert data["accepted"] == 0 and (tmp_path / "model.ldr").read_text() == "first"
+
+
+def test_sweep_rotates_only_matching_pivot_mounted_surfaces():
+    from pip_engineer.proportions import adjust
+
+    source = """A=pivot(x,y,z,angle,0)
+plume(n,272,A,side=-1)
+B=pivot(x,y,z,angle,0)
+plume(n,272,A,side=1)
+"""
+    changed = adjust(source, 0, 0, 12)
+    assert "A = pivot(x, y, z, angle + -12, 0)" in changed
+    assert "B = pivot(x, y, z, angle, 0)" in changed
+    assert adjust("plume(n,272,A,side=-1)", 0, 0, 12) is None

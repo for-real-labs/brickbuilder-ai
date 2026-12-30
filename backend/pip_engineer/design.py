@@ -75,6 +75,14 @@ QUALITY = """
 Recreate the photographed official LEGO build as precisely as possible. Match its pose, scale,
 individual contours, gaps, colors, distinctive parts, sculpted surfaces and fine details even on
 peripheral subjects. Invent the hidden engineering. It must look beautiful in 3D, not a pixel mosaic.
+Build turned or tilted features in their own moving frames. Sketch their orientation mentally
+before placing any of their parts. If a sloping profile is one of the main landmarks, rotate
+the entire volume on bank(), including its markings. Do not fake a sloping posture with an
+upright block and just one angled accessory. For thin projecting spikes use the 61406p05
+tooth. Put it with put('61406p05',0,3.5,0,.5,-90,f=A) on studs (0,0),(0,1) in frame A.
+If you see a curved claw or barb under a fan use plume(...,curved=True). Include the complete
+root of each fan, covering its support studs and filling the spaces between pivots with
+slopes or tiles. Avoid identical repeated angles where the reference varies.
 Use richly varied real pieces. Preserve fan angles using separate rotated assemblies where needed.
 Aim at official piece density (hundreds of placements for a large display model, up to 3000).
 Write bespoke parametric functions and repeated sections. Include every section in this script.
@@ -84,8 +92,7 @@ stepped silhouette and taper with real curved slopes, tiles and wedge plates. Us
 planes and tapering layers for volume. Important: for a swept spoke or feather, choose an integer
 stud mount perpendicular to its sweep, place pivot and build from that stud outward. For a row
 of fanning elements, space roots 2+ studs apart and stagger depth to avoid clashes. Don't use
-off-grid x or z except aligned half studs on even widths or inside a pivoted frame. Use continuous
-upright stacked round bricks for long stems. No loose details or arbitrary tilt. Use just one
+off-grid x or z except aligned half studs on even widths or inside a pivoted frame. Use bend for curved stems, upright round bricks for straight stems. No loose details or arbitrary tilt. Use just one
 coherent coordinate scheme anchored to integer studs. Verify yaw 0 dimensions: 3001 = 4x2,
 3020 = 4x2, 3004/3023 = 2x1. Plate seams must be crossed.
 Use the image as ground truth. The attached study contains uncertain guesses. Prefer measured
