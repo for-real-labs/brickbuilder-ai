@@ -277,7 +277,7 @@ class Design:
         items = self.input()
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
-        if self.o.section_trials:
+        if getattr(self.o, "section_trials", False):
             from .section_trials import study
 
             if self.trial_evidence is None:
