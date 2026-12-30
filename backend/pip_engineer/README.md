@@ -173,3 +173,12 @@ foundation, and blue and clear elements. It skips surfaces supporting
 other sections. The candidate preserves the original support locations.
 The local searches use CPU time. Claude comparison calls and image inputs
 count toward the generation cap.
+
+On front-facing fans of four to eight standard plumes, the detail pass
+can move independent round posts across nearby studs on the same plate.
+It compares projected coverage for different lengths, heights and angles.
+Long blades can carry a swept tip on a recessed side stud. A second pass
+recognizes paired tapered panels on separate pivots and tries closing the
+gap by changing the depth of one post and rotating both panels. Both
+proposals must pass mesh checks, planning and replay before photo review.
+These operations only apply to matching joint and part arrangements.

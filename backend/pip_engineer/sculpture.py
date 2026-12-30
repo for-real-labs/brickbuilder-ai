@@ -20,7 +20,7 @@ def cover_layout(wide):
     yield "50955", 1.5, 4, 0, 0
 
 
-def blade_layout(length, side, color, edge, place, frame, parent):
+def blade_layout(length, side, color, edge, place, frame, parent, *, hooked=False):
     """Taper a wide shell over a contrasting lower strip. Mount at the first stud of the straight edge."""
     if length not in (10, 12) or side not in (-1, 1):
         raise KitError("Use a 10 or 12 stud blade and a side of -1 or 1")
@@ -32,13 +32,26 @@ def blade_layout(length, side, color, edge, place, frame, parent):
     strip = "3666" if long else "3710"
     mid = length / 2 - 1.5
     add("3022", 0.5, 1, 0.5 * side)
-    add(strip, mid, 1, 0)
-    add(strip, mid, 0, 0)
-    add("3795" if long else "3020", mid, -1, 0.5 * side, shade=edge)
-    add("3034" if long else "3795", mid + 1, -2, 1.5 * side, shade=edge)
+    if not hooked:
+        add(strip, mid, 1, 0)
+        add(strip, mid, 0, 0)
+        add("3795" if long else "3020", mid, -1, 0.5 * side, shade=edge)
+        add("3034" if long else "3795", mid + 1, -2, 1.5 * side, shade=edge)
     pid = {10: {1: "50955", -1: "50956"}, 12: {1: "42061", -1: "42060"}}[length][side]
     add(pid, 0, 4, 0, -90)
     add("2431" if long else "3069b", 1.5 if long else 0.5, 5, 0)
+    if hooked:
+        # Tie the shell to the underside without trapping a stack of plates.
+        add("3005", 2, 1, side)
+        add("3024", 2, -2, side)
+        add("87087", length - 6, 0, 2 * side, -90, edge)
+        socket = frame(length - 5.3, -1.25, 2 * side, yaw=90, parent=parent)
+        # Both mating cylinders have 16 facets. Clock the tip by three facets.
+        tip = frame(roll=-90 * side, parent=socket)
+        place("40379", edge, frame(roll=side * 67.5, parent=tip))
+        add("3795" if long else "3020", mid, -3, 1.5 * side, shade=edge)
+        add("11477", length - 7.5, -3, 2 * side, 90, edge)
+        return
     add("87087", length - 5, 1, 2 * side, -90, edge)
     add("11477", length - 6.5, -2, 2 * side, 90, edge)
     socket = frame(length - 4.3, -0.25, 2 * side, roll=90, parent=parent)
@@ -51,8 +64,8 @@ def tools_for(put, frame, world, sheet, raw):
         for pid, dx, h, dz, yaw in cover_layout(wide):
             raw(pid, color, frame(x + dx, y + h, z + dz, yaw, parent=f))
 
-    def blade(length, color, f=world, edge=379, side=1):
-        blade_layout(length, side, color, edge, raw, frame, f)
+    def blade(length, color, f=world, edge=379, side=1, hooked=False):
+        blade_layout(length, side, color, edge, raw, frame, f, hooked=hooked)
 
     def vane(length, color, f=world, edge=None, side=1):
         """A two-stud-wide tapered beam. Its mounting stud is at the origin."""

@@ -76,6 +76,12 @@ I continued from the saved wing pose. Pip can now compare shorter hinge supports
 
 The frontend parser and offline viewer opened the selected export. I replayed the local finishing operations from the saved wing pose, corrected a trim shade mismatch and reproduced all 1,110 final placements including colors, ignoring order. The revised pipeline combines optional variants in a single detail comparison. That selection has not been tested in a second full paid run. Claude still rated the staged result DIFFERENT at 0.7322 front silhouette IoU. The wing gaps, head, narrow torso, tail and splash remain visibly different. Costs exclude local compute and independent development trials.
 
+## Repositioning wing mounts and paired wedges
+
+I continued the same photo trial. The search moves independent posts to nearby studs and tries tapered shells with recessed curved tips. Claude rejected the first three protruding variants and selected an inset version. A separate routine recognizes two single-pivot tapered panels, adds spacers and changes both angles. It reproduced the tighter prototype without hardcoded placement indices. Claude preferred an intermediate opening over both the tightest and original angles in separate comparisons with the original.
+
+After 31 metered calls the total was $1.496666 including rejected comparisons. The selected export has 1,108 pieces, 56 part IDs, 625 steps and 54 bench groups. It contains 20 of 40 photo-predicted IDs. Projected overlap was 74.26%. The inset model with the original beak scored 74.32%. Claude rated both DIFFERENT. The broad layered wings, rounded head and torso, tail and water remain unresolved. The frontend parser and offline viewer opened the export. No physical testing or fresh end-to-end run of the combined changes was performed.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

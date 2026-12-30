@@ -43,7 +43,7 @@ z=side (side=1 or -1), height six plates. Length 6,8,10,12. Prefer for feathers,
 rotor blades. Example vane(10,272,pivot(x,y,z,angle,272,f=F,lift=2),379). Allow six plates
 between overlapping layers, and keep risers clear of neighboring blades. Use varied angles and
 tighter overlap at roots. Clad the exposed support studs with smooth tiles and curved slopes.
-blade(length,color,f=world,edge=379,side=1) for broad tapered shells with a curved claw under the tip. Length 10 or 12, extends along +x, three rows toward side ±1, pivot lift >=3.
+blade(length,color,f=world,edge=379,side=1,hooked=False) for broad tapered shells with a curved claw under the tip. Length 10 or 12, extends along +x, three rows toward side ±1, pivot lift >=3. Use hooked=True for a swept 40379 tail under the shell when the photo shows long curved tips. Leave room below and behind the hook.
 plume(length,color,f=world,edge=71,side=1,curved=False) wider sculpted vane with three stud rows z=0,side,
 2*side. Extends one plate below its mount beyond x=1. Use for dense natural fans. On a sideways
 panel, fan outward from the outermost column of studs, two studs between roots, alternating

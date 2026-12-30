@@ -213,4 +213,21 @@ def detail_candidates(workshop, folder, photos, run, cap, critique):
         bright = accent_candidate(workshop, options[-1] if options else folder, folder)
         if bright:
             options.append(bright)
+        from .remount import candidate as remount_candidate
+
+        mounted = remount_candidate(
+            workshop,
+            options[-1] if options else folder,
+            folder / "remounted",
+            photos[0],
+        )
+        if mounted:
+            options.append(mounted)
+        from .tapers import candidate as taper_candidate
+
+        narrowed = taper_candidate(
+            workshop, options[-1] if options else folder, folder / "narrowed"
+        )
+        if narrowed:
+            options.append(narrowed)
     return options
