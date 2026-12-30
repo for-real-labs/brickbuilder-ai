@@ -179,7 +179,17 @@ def relevant(row, domain, primary, detail, hit=None):
 def plan_domain(text, features):
     # An unfamiliar subject name can still have one unambiguous inspected family.
     families = {f["family"] for f in features if f.get("family") in DOMAINS}
-    return subject(text) or (next(iter(families)) if len(families) == 1 else "")
+    if domain := subject(text):
+        return domain
+    if len(families) == 1:
+        return next(iter(families))
+    # Occupations often have no exact catalog keyword or family annotation.
+    if not families:
+        cues = tokens(" ".join(f.get("section", "") for f in features))
+        anatomy = ("face head neck", "arm arms hands gloves", "legs trousers boots feet", "torso chest coat")
+        if sum(bool(cues & tokens(group)) for group in anatomy) >= 3:
+            return "figure"
+    return ""
 
 
 def choose_features(text, features, limit=6, *, search=None):

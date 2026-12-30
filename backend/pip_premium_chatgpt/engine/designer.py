@@ -268,7 +268,11 @@ class Design:
         targets.prepare(self)
         body_study.prepare(self)
 
+        from . import figure_edits
+
         items = self.input()
+        if figure_edits.compatible(self):
+            return figure_edits.draft(self, items, retry=retry)
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
         if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
