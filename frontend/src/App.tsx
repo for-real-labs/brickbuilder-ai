@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import ReviewImagePage from './pages/ReviewImagePage';
 import { VOXEL_TOOLS } from './voxelTools';
 import VoxelToolPage from './pages/VoxelToolPage';
@@ -60,6 +61,8 @@ function ExternalRedirect({ to }: { to: string }) {
   }
   return null;
 }
+
+const PipLab = import.meta.env.DEV ? lazy(() => import("./pages/PipLab")) : null;
 
 function MainApp() {
   const localWorkspace = !isSupabaseConfigured && isLocalDevelopment();
@@ -146,6 +149,7 @@ export default function App() {
     <BrowserRouter>
       <MaintenanceNavigation>
         <Routes>
+          {PipLab && isLocalDevelopment() && <Route path="/pip-lab" element={<Suspense fallback="Loading Pip lab…"><PipLab /></Suspense>} />}
           <Route path="/video" element={<VideoPage />} />
           <Route path="/review-image/:generationId/:image" element={<ReviewImagePage />} />
           <Route path="*" element={<MainApp />} />

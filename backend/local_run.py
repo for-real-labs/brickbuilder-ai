@@ -65,6 +65,8 @@ if __name__ == "__main__":
     log("Importing application (src.api)...")
     with heartbeat("Importing application. Please wait."):
         from src.api import app
+        from pip_lab.api import router
+        app.include_router(router)
 
     log(f"Application loaded in {time.perf_counter() - _start:.1f}s")
     port = int(os.environ.get("PORT", "8002"))
