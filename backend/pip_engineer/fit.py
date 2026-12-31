@@ -18,9 +18,9 @@ def pivot_groups(parts, pairs, *, minimum=6):
     if not nx.is_connected(graph):
         return
     for a, b in list(nx.bridges(graph)):
-        if parts[a].part != "4073":
+        if parts[a].part not in ("4073", "85861"):
             a, b = b, a
-        if parts[a].part != "4073" or parts[b].part == "4073":
+        if parts[a].part not in ("4073", "85861") or parts[b].part in ("4073", "85861"):
             continue
         graph.remove_edge(a, b)
         group = nx.node_connected_component(graph, b)

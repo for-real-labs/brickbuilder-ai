@@ -101,12 +101,16 @@ def test_engineer_requires_photo_and_excludes_it_from_settings(client,monkeypatc
         def wait(self):
             return 0
     monkeypatch.setattr(api.subprocess,"Popen",lambda *a,**kw:Stopped())
-    response=client.post("/pip-lab/runs",json={**config,"photo":data})
+    assert client.post("/pip-lab/runs",json={**config,"photo":data,"inventory":"0 MODEL"}).status_code==422
+    stock="part,color,quantity\n3023,4,1"
+    response=client.post("/pip-lab/runs",json={**config,"photo":data,"inventory":stock})
     assert response.status_code==200
     path=tmp_path/response.json()["id"]
     assert (path/"input/reference.png").is_file()
     assert data not in (path/"config.json").read_text()
     assert "photo" not in api.read(tmp_path/"harness.json")
+    assert "inventory" not in api.read(tmp_path/"harness.json")
+    assert (path/"input/inventory.csv").read_text()==stock
 
 
 def test_engineer_lab_worker_no_paid_calls(tmp_path):
@@ -116,6 +120,7 @@ def test_engineer_lab_worker_no_paid_calls(tmp_path):
     from PIL import Image
     (tmp_path/"input").mkdir()
     Image.new("RGB",(10,10),"white").save(tmp_path/"input/reference.png")
+    (tmp_path/"input/inventory.csv").write_text("part,color,quantity\n3023,4,2")
     config=api.Harness(model="pip-engineer",rounds=1,budget=.99)
     api.save(tmp_path/"config.json",{"sample":False,"config":config.model_dump()})
     code="""
@@ -124,6 +129,8 @@ from pathlib import Path
 from pip_lab.worker import main
 from pip_premium_chatgpt.engine import provider
 def reply(run,phase,*args,**kwargs):
+    if phase in ("study","design"):
+        assert "3023 4x2" in str(args)
     return {'study':'#3023','design':"put('3023',4,0,0,0)","compare":"1\\nNEAR"}[phase],"ok"
 provider.complete=reply
 main(Path(os.environ["PIP_STUDWORK_JOB"]))
@@ -134,3 +141,10 @@ main(Path(os.environ["PIP_STUDWORK_JOB"]))
     assert result["status"]=="validated",result
     assert {"model.ldr","preview.png","build.py","parts.json"}<=set(result["artifacts"])
     assert "reference.png" not in result["artifacts"]
+    usage=api.read(tmp_path/"runs/engineer/report.json")["inventory_usage"]
+    assert usage["matched"]==1 and usage["unused"]==[["3023",4,1]]
+
+
+def test_engineer_default_budget():
+    from pip_lab.api import Harness
+    assert Harness(model="pip-engineer").budget == 1.90

@@ -9,7 +9,7 @@ from pathlib import Path
 from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
-from . import deck_fit
+from . import MAX_USD, TARGET_USD, deck_fit, inventory, loop_repair, pivot_fit
 from .design import design, predictions
 from .fixtures import describe as describe_mounts
 from .fixtures import mounting_notes
@@ -22,18 +22,45 @@ from .vision import TruncatedReply, compare, study
 from .workshop import Workshop
 
 
-def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
-    if not 0 < cap <= 1.99 or not 0 <= rounds <= 20:
-        raise ValueError("Use a budget through $1.99 and 0–20 revisions.")
+def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True, parts_csv=None):
+    if not 0 < cap <= MAX_USD or not 0 <= rounds <= 20:
+        raise ValueError("Use a budget through $1.90 and 0–20 revisions.")
+    stock = inventory.read(parts_csv) if parts_csv else None
+    evidence = inventory.describe(stock)
     root = RUNS / run
     root.mkdir(parents=True, exist_ok=False)
     workshop = Workshop()
-    data = {"agent": "pip-engineer", "budget": cap, "attempts": [], "accepted": None}
+    data = {
+        "agent": "pip-engineer",
+        "target_usd": min(TARGET_USD, cap),
+        "budget": cap,
+        "attempts": [],
+        "accepted": None,
+    }
     try:
-        brief = study(run, photos, min(0.09, cap))
+        if stock:
+            workshop.allowed_ids = frozenset(pid for pid, _ in stock)
+            data["inventory"] = [[pid, color, n] for (pid, color), n in stock.items()]
+            brief = study(run, photos, min(0.11, cap), evidence)
+        else:
+            brief = study(run, photos, min(0.09, cap))
+        brief = inventory.allowed_brief(brief, stock)
         (root / "study.txt").write_text(brief)
         data["predicted_ids"] = predictions(brief)
         data["footprint_matches"] = searches(brief)
+        if stock:
+            available = {pid for pid, _ in stock}
+            data["footprint_matches"] = {
+                pid: desc
+                for pid, desc in data["footprint_matches"].items()
+                if pid in available
+            }
+            for line in evidence.splitlines():
+                pid, _, desc = line.partition(" ")
+                if pid in available and ("Windscreen " in desc or "Canopy " in desc):
+                    data["footprint_matches"].setdefault(
+                        pid, line + " at yaw 90 for a vertical panel"
+                    )
         if data["footprint_matches"]:
             workshop.footprint_matches = data["footprint_matches"]
         data["tested_mounts"] = (
@@ -44,7 +71,7 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         draft = design(
             run,
             photos,
-            brief + describe_mounts(data["tested_mounts"]),
+            brief + describe_mounts(data["tested_mounts"]) + evidence,
             min(0.65, cap * 0.72),
         )
         (root / "draft.txt").write_text(draft)
@@ -65,7 +92,11 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
                 raise
             data["revision_stop"] = str(exc)
         if fit_pivots and data["accepted"] is not None and not data.get("near_replica"):
-            finish_accepted(workshop, root, photos, run, cap, data)
+            # Leave room to compare qualified candidates even after an expensive repair.
+            review_cap = min(
+                cap, max(TARGET_USD, provider.spend(run) / provider.USD + 0.22)
+            )
+            finish_accepted(workshop, root, photos, run, review_cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -81,6 +112,12 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         ]
         if data["accepted"] is not None:
             record_parts(root, data)
+            if stock:
+                from pip_premium_chatgpt.engine.ldraw import load
+
+                data["inventory_usage"] = inventory.usage(
+                    stock, load(root / "model.ldr")
+                )
         write_json(root / "report.json", data)
     return data
 
@@ -178,6 +215,7 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         layout,
         ornaments,
         paired_tips,
+        reconstruct,
         ridge,
         skin_fit,
         wedge_fit,
@@ -200,6 +238,8 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         ("ornament", ornaments.candidate, ()),
         ("layout", layout.candidate, (photos[0],)),
     ):
+        if name in ("tips", "ornament") and not ornaments.allowed(data):
+            continue
         option = propose_fit(workshop, active, incumbent / name, *args)
         if option:
             alternatives.append(option)
@@ -226,9 +266,17 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
     shaped = wedge_fit.finish(workshop, start, incumbent, photos[0])
     if shaped != start:
         alternatives.append(shaped)
+    if alternatives:
+        alternatives.extend(ridge.candidates(workshop, alternatives[-1]))
+    if alternatives and alternatives[0].name == "mold":
+        registered = reconstruct.from_mold(workshop, alternatives[0], photos[0], data)
+        if registered != alternatives[0]:
+            alternatives.append(registered)
+    combined = reconstruct.combine(workshop, root, shaped, photos[0], data)
+    if combined:
+        alternatives.append(combined)
     if not alternatives:
         return
-    alternatives.extend(ridge.candidates(workshop, alternatives[-1]))
     review = {"predicted_ids": data.get("predicted_ids", [])}
     select_pose(root, incumbent, alternatives, photos, run, cap, review)
     data["layout_review"] = review
@@ -309,11 +357,16 @@ def judge(root, photos, run, cap, data, version):
 
 
 def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
+    inventory_note = inventory.describe(
+        {(pid, color): n for pid, color, n in data.get("inventory", [])}
+    )
     seen = set()
     previous = None
-    tried_courses = False
+    courses = None
+    stalled_edits = 0
     proportion_trial = None
     for version in range(rounds + 1):
+        code = loop_repair.unique_script(workshop, pivot_fit.align(code))
         if code in seen:
             data["stopped"] = "Repeated design"
             break
@@ -359,7 +412,8 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
                     code = variant
                     continue
             # A failed local experiment never starts a paid repair chain.
-            if reserve and provider.spend(run) / provider.USD + reserve + 0.08 >= cap:
+            target = min(cap, TARGET_USD)
+            if provider.spend(run) / provider.USD + reserve + 0.08 >= target:
                 data["revision_stop"] = (
                     "Reserved remaining budget for fitting and review"
                 )
@@ -374,19 +428,22 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
                     + describe(metrics)
                     + "\nPhoto footprint suggestions to reconsider if relevant:\n"
                     + "\n".join(data.get("footprint_matches", {}).values())
-                    + describe_mounts(data.get("tested_mounts", {})),
-                    cap - reserve - 0.045,
+                    + describe_mounts(data.get("tested_mounts", {}))
+                    + inventory_note,
+                    target - reserve - 0.045,
                     version,
                 )
             except ValueError as exc:
                 data["stopped"] = str(exc)
                 break
             previous = None
-            tried_courses = False
+            courses = None
             continue
         if version >= rounds:
             break
         feedback = review.feedback
+        if not previous or review.faults < previous[0].faults:
+            stalled_edits = 0
         if previous and review.faults > previous[0].faults:
             failed = code
             review, code, folder = previous
@@ -401,15 +458,34 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
             )
         else:
             previous = review, code, folder
-        if not tried_courses and "connected building order" in review.feedback:
-            tried_courses = True
-            variant = next(course_variants(code), None)
+        if "connected building order" in review.feedback:
+            if courses is None:
+                courses = course_variants(code)
+            variant = next((v for v in courses if v not in seen), None)
             if variant:
                 code = variant
                 continue
+        if data.get("accepted") is not None and stalled_edits >= 2:
+            data["revision_stop"] = (
+                "Two paid edits failed to reduce faults. Returning to verified geometry."
+            )
+            break
         try:
-            repair_cap = cap - reserve if data.get("accepted") is not None else cap
-            code = revise(run, photos, code, feedback, folder, repair_cap, version)
+            repair_cap = (
+                min(TARGET_USD, cap) - reserve
+                if data.get("accepted") is not None
+                else cap
+            )
+            code = revise(
+                run,
+                photos,
+                code,
+                feedback + inventory_note,
+                folder,
+                repair_cap,
+                version,
+            )
+            stalled_edits += 1
         except ValueError as exc:
             data["stopped"] = str(exc)
             break
@@ -418,7 +494,8 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("photos", nargs="+", type=Path)
-    parser.add_argument("--budget", type=float, default=0.99)
+    parser.add_argument("--inventory", type=Path, help="LDraw part,color,quantity CSV")
+    parser.add_argument("--budget", type=float, default=MAX_USD)
     parser.add_argument("--rounds", type=int, default=8)
     parser.add_argument(
         "--fit-pivots",
@@ -430,7 +507,13 @@ def main():
     if not os.getenv("PIP_STUDWORK_JOB") or not os.getenv("ANTHROPIC_API_KEY"):
         parser.error("Set PIP_STUDWORK_JOB to a fresh directory and ANTHROPIC_API_KEY.")
     provider.api_key = os.environ["ANTHROPIC_API_KEY"]
-    data = generate(args.photos, args.budget, args.rounds, fit_pivots=args.fit_pivots)
+    data = generate(
+        args.photos,
+        args.budget,
+        args.rounds,
+        fit_pivots=args.fit_pivots,
+        parts_csv=args.inventory,
+    )
     print(data)
     if data["accepted"] is None:
         raise SystemExit(1)

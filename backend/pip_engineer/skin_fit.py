@@ -64,11 +64,26 @@ def planes(parts, ids, graph):
         yield skin, shade, basis, origin, studs, low, high
 
 
-def options(parts, pairs, fixture):
-    graph = nx.Graph(pairs)
+def panels(parts, graph):
+    """Also try decorative modules carried entirely by a single supporting section."""
     sections = defaultdict(list)
     for i, p in enumerate(parts):
         sections[p.section].append(i)
+    yield from sections.items()
+    for name, ids in sections.items():
+        if not 6 <= len(ids) <= 120 or not all(i in graph for i in ids):
+            continue
+        neighbors = {parts[i].section for i in nx.node_boundary(graph, ids)}
+        if len(neighbors) != 1:
+            continue
+        carrier = sections[next(iter(neighbors))]
+        if len(carrier) + len(ids) > 150:
+            continue
+        yield name, carrier + ids
+
+
+def options(parts, pairs, fixture):
+    graph = nx.Graph(pairs)
     support, shell = fixture[-2:]
     # The probe's last two placements share a two-plate deck.
     shell_mesh = geometry(shell.part)
@@ -78,10 +93,12 @@ def options(parts, pairs, fixture):
     contact = geometry(support.part).studs
     feet = support.xyz + contact[:, :3] @ support.matrix.T
     feet[:, 1] = -16
-    for name, ids in sections.items():
+    for name, ids in panels(parts, graph):
         if not 8 <= len(ids) <= 150 or any(parts[i].part == shell.part for i in ids):
             continue
         for skin, color, basis, origin, studs, low, high in planes(parts, ids, graph):
+            if any(parts[i].section != name for i in skin):
+                continue
             for yaw in (0, 90, 180, -90):
                 rot = np.array(frame(yaw=yaw)[1])
                 diff = high - low - abs(rot) @ extent

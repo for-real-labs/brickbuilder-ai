@@ -24,7 +24,7 @@ def strips(cells, vertical=False):
             yield row, run[0], len(run)
 
 
-def pack(put, cells, color, y, frame, layers, vertical, tile):
+def pack(put, cells, color, y, frame, layers, vertical, tile, *, short=False):
     if type(layers) is not int or not 1 <= layers <= 24:
         raise KitError("Use 1 to 24 layers")
     cells = list(islice(cells, 6001))
@@ -33,6 +33,12 @@ def pack(put, cells, color, y, frame, layers, vertical, tile):
     for layer in range(layers):
         along_z = bool(vertical) != bool(layer % 2)
         stock = TILES if tile and layer == layers - 1 else PLATES
+        if short:
+            stock = {
+                w: pid
+                for w, pid in stock.items()
+                if w <= (3 if tile and layer == layers - 1 else 6)
+            }
         for row, start, n in strips(cells, along_z):
             # Keep adjacent long runs from sharing a continuous fault line.
             first = True
@@ -40,7 +46,7 @@ def pack(put, cells, color, y, frame, layers, vertical, tile):
                 width = max(length for length in stock if length <= n)
                 if first and n in (5, 7) and (row + layer // 2) % 2:
                     width = 2 if n == 5 else 3
-                elif first and n > 8 and (row + layer // 2) % 2:
+                elif first and n > 8 and 4 in stock and (row + layer // 2) % 2:
                     width = 4
                 elif not first and n == 7:
                     # A 4+3 tail puts the seam exactly at the last 8+3

@@ -10,7 +10,7 @@
 - A local experimental mode studies one or more photos and writes a custom Python build in Pip's restricted subprocess. It uses Claude Sonnet 5.6 throughout.
 - The script can create rigid coordinate frames, cross-laminated shapes, side mounts and rotating supports. The saved vehicle model tool is unavailable.
 - The workshop measures joints, renders the result, tries to reseat loose details and sends the script and errors back for line edits. Only a model with a replayable guide and successful strict instruction regeneration qualifies for export.
-- The default generation budget is $0.99. The maximum is $1.99 in model charges. All calls go through the Premium ledger.
+- Engineer targets $1.00. The default and maximum limit is $1.90 in model charges. All calls go through the Premium ledger.
 
 ## Why
 
@@ -141,6 +141,16 @@ Engineer now compares rotations and mirrored six-stud wedges at existing pivots.
 On the earlier photo study the new wing passes improved centered front overlap from 77.49% to 79.59%. A different saved study improved from 72.98% to 74.43%. Claude rejected an interim wide tail despite 79.76% overlap because of the visible gap. I used that critique to change the mounting to half-stud jumpers and match the exposed support color. The compact option reached 79.67% with 1,205 pieces, 64 IDs, one connected assembly, no detected overlaps and 686 steps. Recorded cost was $1.470704 for 27 Anthropic calls on the first generation, including prior stages. The two wing fits and later tail and cheek fits reproduced the compact export byte for byte in staged local replay. The frontend parser loaded every placement and the offline viewer opened and advanced.
 
 The compact option was selected during development and has not had another Claude comparison or a fresh end-to-end run. Reproducibility on other subjects, physical assembly, part availability and near-replica fidelity remain unverified. No validation tolerances changed.
+
+## Parts-list experiment
+
+The optional CSV defines the allowed LDraw IDs in Pip Lab and the CLI. Quantities and colors are flexible. The workshop checks expanded placements and the instruction export. The report also measures exact stock matches. The photo guides geometry. No set model or building instructions were supplied.
+
+The preceding photo-only staged trial reached 77.57% centered silhouette overlap with 1,281 pieces and 651 steps at $1.3317. The earlier compact version reached 79.67%.
+
+For [10331](https://v2.bricklink.com/en-us/catalog/set/10331-1/inventory), I mapped 834 regular pieces to 130 distinct LDraw IDs, excluding spares. Variant mappings are provisional. Anthropic charged $1.345882 across the exploratory draft, study and strict run combined. The last strict draft stopped with four foliage intersections. I added a stock-aware plant socket repair and replayed the unchanged script locally. It passed with 964 pieces, 31 listed IDs, 548 steps and 50.98% overlap.
+
+A separate developer-guided refinement of the exploratory script passed with 1,245 pieces, 27 listed IDs and 670 steps at 75.82% overlap. A pointed feather variant reached 75.66% with 1,208 pieces, 30 listed IDs and 642 steps. All three exports have zero unlisted IDs. The staged designs still require human decisions. The score covers silhouette only. Physical strength, exact appearance and reproducibility on other subjects remain unverified.
 
 ## Not verified
 

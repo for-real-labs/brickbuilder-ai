@@ -33,6 +33,31 @@ def panels(p, side, angle):
         )
 
 
+def short_slopes(parts, graph):
+    """Find four narrow tail slopes below a wider bank of exposed studs."""
+    tips = [p for p in parts if p.part == "50950" and "tail" in p.section.lower()]
+    if len(tips) != 4 or any(
+        not np.allclose(p.matrix, frame(pitch=90)[1]) for p in tips
+    ):
+        return
+    tips.sort(key=lambda p: p.xyz[0])
+    if any(
+        not np.allclose(p.xyz - tips[0].xyz, [20 * i, 0, 0]) for i, p in enumerate(tips)
+    ):
+        return
+    center = np.mean([p.xyz for p in tips], axis=0)
+    for i, p in enumerate(parts):
+        if (
+            p.part == "3020"
+            and np.allclose(p.matrix, tips[0].matrix)
+            and np.allclose(p.xyz, center + [0, -54, -4])
+        ):
+            left, right = (
+                replace(tips[0], xyz=p.xyz + [side * 20, -30, -24]) for side in (-1, 1)
+            )
+            return spread(parts, graph, left, right, [], None)
+
+
 def fit(parts, graph):
     tips = sorted(
         [
@@ -54,6 +79,10 @@ def fit(parts, graph):
     parent = next(iter(graph[tips[0]]))
     if parts[parent].part != "3020":
         return
+    return spread(parts, graph, left, right, tips, parent)
+
+
+def spread(parts, graph, left, right, tips, parent):
     indices = [i for i in range(len(parts)) if i not in tips]
     fixed = [parts[i] for i in indices]
     for angle in (7, 10, 14):
@@ -87,11 +116,17 @@ def candidate(workshop, source, dest):
     if not (source / "parts.json").is_file() or not (source / "build.py").is_file():
         return
     stock = json.loads((source / "parts.json").read_text())
-    if stock["counts"].get("30363", 0) < 2:
+    if stock["counts"].get("30363", 0) < 2 and stock["counts"].get("50950", 0) < 4:
         return
     result = workshop.runner.run((source / "build.py").read_text())
     if result.error or not result.build:
         return
-    trial = fit(instances(result.build), nx.Graph(stock["joints"]))
+    parts = instances(result.build)
+    graph = nx.Graph(stock["joints"])
+    trial = (
+        fit(parts, graph)
+        if stock["counts"].get("30363", 0) >= 2
+        else short_slopes(parts, graph)
+    )
     if trial and verify(workshop, dest, *trial):
         return dest

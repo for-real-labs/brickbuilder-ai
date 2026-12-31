@@ -6,6 +6,8 @@ from PIL import Image, ImageOps
 from pip_premium_chatgpt.engine.ldraw import load
 from pip_premium_chatgpt.engine.render import render
 
+from . import landmarks
+
 SIZE = 256
 
 
@@ -62,8 +64,16 @@ def outline(photo, folder):
         target = mask(ImageOps.exif_transpose(image))
     if target is None:
         return None
-    candidate = mask(render(load(model), (180, 12), size=SIZE * 2, bg=None, aa=1))
-    return None if candidate is None else measure(target, candidate)
+    parts = load(model)
+    picture = render(parts, (180, 12), size=SIZE * 2, bg=None, aa=1)
+    candidate = mask(picture)
+    if candidate is None:
+        return None
+    result = measure(target, candidate)
+    details = landmarks.registration(target, candidate, picture, model, parts)
+    if details:
+        result["regions"] = details
+    return result
 
 
 def describe(metrics):
@@ -75,4 +85,5 @@ def describe(metrics):
         "from top left and percent mismatched pixels in a quarter-width square there. "
         f"Missing material {metrics['missing']}. Excess material {metrics['excess']}. "
         "Inspect those areas visually. Preserve depth and visible individual pieces."
+        + landmarks.guidance(metrics.get("regions"))
     )

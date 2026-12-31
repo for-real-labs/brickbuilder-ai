@@ -70,7 +70,7 @@ const stages = [
     "pipeline.py · export.py",
   ],
 ] as const;
-type Stage = (typeof stages)[number][0];
+type Stage = typeof stages[number][0];
 type Config = {
   prompt: string;
   model: string;
@@ -97,6 +97,7 @@ type Run = {
   sample: boolean;
   status: string;
   reason?: string;
+  inventory?: { listed_ids: number; used_ids: number; placed: number };
   cost?: string;
   events: Entry[];
   artifacts?: string[];
@@ -106,7 +107,7 @@ const track = (action: string, stage?: Stage) =>
 async function api<T>(
   path = "",
   method = "GET",
-  config?: Config & { photo?: string }
+  config?: Config & { photo?: string; inventory?: string }
 ): Promise<T> {
   const response = await fetch(base + path, {
     method,
@@ -215,6 +216,7 @@ export default function PipLab() {
   const [index, setIndex] = useState<Index>();
   const [config, setConfig] = useState<Config>();
   const photoVersion = React.useRef(0);
+  const [inventory, setInventory] = useState<File>();
   const [photo, setPhoto] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -310,7 +312,11 @@ export default function PipLab() {
           "/runs?sample=" + (action === "sample"),
           "POST",
           engineer && action === "generate"
-            ? { ...c, photo: photo.split(",")[1] }
+            ? {
+                ...c,
+                photo: photo.split(",")[1],
+                inventory: await inventory?.text(),
+              }
             : c
         );
         open(result.id);
@@ -459,12 +465,13 @@ export default function PipLab() {
                   onChange={(e) => {
                     const model = e.target.value;
                     photoVersion.current++;
+                    setInventory(undefined);
                     setPhoto("");
                     track("engine_selected", "setup");
                     if (model === "pip-engineer") {
                       change({
                         model,
-                        budget: 0.99,
+                        budget: 1.9,
                         rounds: 12,
                         prompt: "Photo study",
                       });
@@ -511,10 +518,34 @@ export default function PipLab() {
                       }}
                     />
                   </label>
+                  <label>
+                    Parts list (optional)
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file && file.size > 65536) {
+                          e.target.value = "";
+                          setInventory(undefined);
+                          setError("Choose a parts CSV up to 64 KiB.");
+                          return;
+                        }
+                        setInventory(file);
+                        setError("");
+                      }}
+                    />
+                  </label>
                   <p>
-                    PNG, JPEG or WebP up to 8 MB. Generation sends the photo to
-                    Anthropic and saves a copy with this local run. The label is
-                    for your history.
+                    Use LDraw IDs and the CSV header{" "}
+                    <code>part,color,quantity</code>. Pip can only use listed
+                    IDs. Colors and quantities can vary. Generation sends the
+                    photo (PNG, JPEG or WebP up to 8 MB) and any parts list to
+                    Anthropic and saves both with this local run.
+                  </p>
+                  <p>
+                    Pip aims for $1 when possible. Repairs and visual review can
+                    use the remaining budget.
                   </p>
                   {photo && (
                     <img
@@ -528,9 +559,9 @@ export default function PipLab() {
               <div className="lab-fields">
                 {number(
                   "budget",
-                  "AI budget ($)",
+                  engineer ? "Maximum AI cost ($)" : "AI budget ($)",
                   0.01,
-                  engineer ? 1.99 : 2,
+                  engineer ? 1.9 : 2,
                   0.01
                 )}
                 {number(
@@ -635,6 +666,13 @@ export default function PipLab() {
                 {run.cost != null && " · $" + Number(run.cost).toFixed(3)}{" "}
                 {run.reason && " · " + run.reason}
               </p>
+              {run.inventory && (
+                <p>
+                  All {run.inventory.placed} pieces use listed IDs. Pip used{" "}
+                  {run.inventory.used_ids} of {run.inventory.listed_ids}{" "}
+                  distinct part IDs.
+                </p>
+              )}
               {run.artifacts?.includes("preview.png") && (
                 <img
                   className="lab-preview"
@@ -663,6 +701,7 @@ export default function PipLab() {
               <button
                 onClick={() => {
                   photoVersion.current++;
+                  setInventory(undefined);
                   setPhoto("");
                   change(run.config);
                   track("restore");

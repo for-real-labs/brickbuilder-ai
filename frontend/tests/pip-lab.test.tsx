@@ -83,7 +83,7 @@ it("keeps run prompts separate from the saved harness until restored", async () 
   }
 });
 
-it("offers photo-only Engineer with a sub-dollar default and requires a photo", async () => {
+it("offers Engineer with an optional parts list, targets $1 and requires a photo", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -115,11 +115,16 @@ it("offers photo-only Engineer with a sub-dollar default and requires a photo", 
     expect(host.querySelector('input[type="file"]')).not.toBeNull();
     expect(
       host.querySelector<HTMLInputElement>('input[type="number"]')?.value
-    ).toBe("0.99");
+    ).toBe("1.9");
+    expect(
+      host.querySelector<HTMLInputElement>('input[type="number"]')?.max
+    ).toBe("1.9");
     expect(
       host.querySelector<HTMLButtonElement>("button.primary")?.disabled
     ).toBe(true);
     expect(host.textContent).toContain("Anthropic");
+    expect(host.querySelector('input[accept*=".csv"]')).not.toBeNull();
+    expect(host.textContent).toContain("part,color,quantity");
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

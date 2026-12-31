@@ -15,11 +15,22 @@ official parts library. Use a fresh private job directory per generation.
 
 ```sh
 export PIP_STUDWORK_JOB="$(mktemp -d)"
-python -m pip_engineer reference.png --budget 0.99
+python -m pip_engineer reference.png --inventory parts.csv --budget 1.90
 ```
 
-Additional positional photos should show the same set. The maximum permitted budget is
-$1.99 in Claude API calls, including analysis, design, edits and comparison. Compute and
+The optional parts CSV uses the header `part,color,quantity` followed by
+rows such as `3023,4,2`. Supply normalized LDraw IDs and numeric LDraw colors.
+Pip Lab accepts the same file alongside the photo. The list and image go to
+Anthropic and stay in the local run. A new run needs fresh attachments.
+
+The list determines which IDs may appear, including inside helpers, repairs and
+the final instructions. Quantities and colors are flexible. The photo guides
+placement, scale, shape and pose. The report's `inventory_usage` records ID
+coverage and how many pieces also fit the original color and quantity counts.
+Omit the CSV for open-palette photo experiments. No set model is needed.
+
+Additional positional photos should show the same set. Engineer aims for $1.
+The default and maximum spend limit is $1.90 in Claude API calls, including analysis, design, edits and comparison. Compute and
 parts are excluded. The workshop reserves estimated input with a margin and the entire
 allowed output before streaming. A lost response retains the reservation. When a call
 cannot fit, inspect the report instead of restarting in a fresh job as a retry.

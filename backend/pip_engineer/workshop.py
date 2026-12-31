@@ -21,6 +21,7 @@ from src.utils.instruction_generator import (
 )
 from src.utils.ldraw_upload import normalize_ldraw_upload
 
+from .inventory import check
 from .rebond import exchange
 from .seating import components, snap
 from .surfaces import crossings
@@ -73,6 +74,8 @@ def diagnose(parts, report):
 
 
 class Workshop:
+    allowed_ids = None
+
     def __init__(self):
         self.runner = SubprocessScriptRunner(
             KitSettings(
@@ -101,6 +104,14 @@ class Workshop:
         if not outcome.build or not outcome.build.placements:
             return Review("No parts placed")
         parts = instances(outcome.build)
+        outside = check(self.allowed_ids, parts)
+        if outside:
+            return Review(
+                "Replace every unlisted part. Colors and quantities are flexible. Unlisted IDs with counts: "
+                + str(dict(outside))[:1600],
+                len(parts),
+                faults=sum(outside.values()) + 1000,
+            )
         raw = "0 Pip Engineer draft\n" + "\n".join(p.line() for p in parts) + "\n"
         (folder / "draft.ldr").write_text(raw)
         build = read_source_build(raw, LIMIT, instruction_upload=True)
@@ -111,23 +122,28 @@ class Workshop:
         report = self.bench.checker.check(build, instruction_upload=True)
         if len(parts) >= 12 and not report.ok:
             fixed = self.reseat(build, report)
-            if fixed is not None:
+            if fixed is not None and not check(self.allowed_ids, fixed[0].placements):
                 build, report = fixed
                 (folder / "seated.py").write_text(draft_script(build))
                 parts = instances(build)
         from itertools import islice
 
-        from .clearance import adjust
+        from .clearance import adjust, leaf_sockets
 
         hits = list(islice(crossings(parts), 101))
         if hits and report.ok and report.plan:
-            moved = adjust(parts, report.upload_pairs, hits)
+            moved = leaf_sockets(parts, hits, self.allowed_ids) or adjust(
+                parts, report.upload_pairs, hits
+            )
             if moved:
                 trial = replace(
                     build,
                     placements=[
                         replace(
-                            p, position=tuple(q.xyz), matrix=tuple(q.matrix.flatten())
+                            p,
+                            part=q.part,
+                            position=tuple(q.xyz),
+                            matrix=tuple(q.matrix.flatten()),
                         )
                         for p, q in zip(build.placements, moved, strict=True)
                     ],
@@ -187,6 +203,21 @@ class Workshop:
             return Review(feedback, len(parts), faults=max(1, faults))
         try:
             guide = to_ldraw(build, "Pip Engineer", report.plan)
+            if self.allowed_ids:
+                from pip_premium_chatgpt.engine.ldraw import load
+
+                export = folder / "checked.ldr"
+                export.write_text(guide)
+                try:
+                    illegal = check(self.allowed_ids, load(export))
+                finally:
+                    export.unlink()
+                if illegal:
+                    return Review(
+                        "Unlisted IDs in instruction export: " + str(dict(illegal)),
+                        len(parts),
+                        faults=1000,
+                    )
             printed = replay(
                 guide, build.placements, report.plan.order, report.upload_pairs
             )

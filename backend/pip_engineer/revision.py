@@ -4,7 +4,7 @@ import ast
 import re
 import textwrap
 
-from .design import CONTRACT, QUALITY
+from .design import contract_for
 from .vision import ask
 
 
@@ -95,8 +95,7 @@ def revise(run, photos, code, feedback, folder, cap, iteration):
         else "Repair the script so it runs. Check similar errors throughout."
     )
     prompt = (
-        QUALITY
-        + CONTRACT
+        contract_for(feedback)
         + visual
         + """
 If there are more than 20 faults, redesign structurally broken sections from their mounts outward
@@ -135,8 +134,7 @@ def sculpt(run, photos, code, folder, diagnosis, cap, cycle):
     """Request a substantial localized redesign after a valid baseline."""
     numbered = "\n".join(f"{n}|{line}" for n, line in enumerate(code.splitlines(), 1))
     prompt = (
-        QUALITY
-        + CONTRACT
+        contract_for(diagnosis)
         + """
 You are improving an already connected design. First images are the target. Last two images
 are this design's renders. Implement the most visually consequential improvements identified

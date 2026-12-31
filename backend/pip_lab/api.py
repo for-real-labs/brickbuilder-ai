@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from pip_engineer import MAX_USD
 from src.utils.building_agents import PIP_MODELS, key_env_for
 from src.utils.local_provider_connections import require_local_development
 
@@ -25,6 +26,7 @@ router = APIRouter(prefix="/pip-lab", dependencies=[Depends(require_local_develo
 
 class Harness(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    inventory: str | None = Field(default=None, exclude=True, repr=False, max_length=65536)
     photo: str | None = Field(default=None, exclude=True, repr=False)
     prompt: str = Field(default="A red lighthouse on a rocky island", min_length=1, max_length=4000)
     model: str = PIP_MODELS[0]
@@ -40,8 +42,15 @@ class Harness(BaseModel):
     @model_validator(mode="after")
     def limits(self):
         if self.model == "pip-engineer":
-            if self.budget > 1.99:
-                raise ValueError("Pip Engineer has a $1.99 maximum.")
+            if "budget" not in self.model_fields_set:
+                self.budget = MAX_USD
+            if self.budget > MAX_USD:
+                raise ValueError("Pip Engineer has a $1.90 maximum.")
+            if self.inventory is not None:
+                from pip_engineer.inventory import parse
+                parse(self.inventory)
+        elif self.inventory is not None:
+            raise ValueError("Parts CSV is only supported in Pip Engineer.")
         elif self.rounds > 6 or self.photo is not None:
             raise ValueError("Use up to six rounds and no photo for this model.")
         return self
@@ -132,6 +141,8 @@ def launch(config: Harness, sample: bool = False):
         if reference is not None:
             (path / "input").mkdir(mode=0o700)
             (path / "input/reference.png").write_bytes(reference)
+            if config.inventory:
+                (path / "input/inventory.csv").write_text(config.inventory, encoding="utf-8")
         process = subprocess.Popen([sys.executable, "-m", "pip_lab.worker", str(path)], cwd=BACKEND)
         ACTIVE[path.name] = process
         threading.Thread(target=reap, args=(process, path), daemon=True).start()

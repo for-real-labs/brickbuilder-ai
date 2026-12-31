@@ -33,7 +33,8 @@ def neighbors(parts, pairs):
         if len(group) < 5 or group & occupied or a in occupied:
             continue
         if not any(
-            parts[i].part in {"43710", "43711", "50955", "50956", "42060", "42061"}
+            parts[i].part
+            in {"3565", "43710", "43711", "50955", "50956", "42060", "42061"}
             for i in group
         ):
             continue

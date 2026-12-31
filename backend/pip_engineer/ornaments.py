@@ -18,6 +18,11 @@ from .workshop import instances
 MOLDS = {"fish": ("64648", 179)}
 
 
+def allowed(data):
+    stock = data.get("inventory")
+    return not stock or any(pid == MOLDS["fish"][0] for pid, _, _ in stock)
+
+
 def bracket(root, mold, n, spin):
     """The rear socket of a headlight brick accepts the round brick's hollow stud.
     Insert the detail's stud into the open bottom of the round brick.
@@ -65,6 +70,25 @@ def attachments(parts, pairs):
             yield group, root, mold
 
 
+def extended(root, mold, n, backing):
+    """Offset a tile over the exposed bracket to hide the long support."""
+    items = list(bracket(root, mold, n, -90))
+    for p in items[:n]:
+        yield replace(p, color=backing)
+    brick, cap, round_brick, detail = items[n:]
+    yield replace(brick, color=25)
+    yield replace(
+        cap,
+        part="3023",
+        color=backing,
+        xyz=cap.xyz + root.matrix[:, 2] * 10,
+        matrix=root.matrix @ frame(yaw=-90)[1],
+    )
+    yield replace(round_brick, color=25)
+    yield detail
+    yield replace(cap, color=0, xyz=cap.xyz + root.matrix @ [0, -8, 20])
+
+
 def candidate(workshop, source, dest):
     script = source / ("seated.py" if (source / "seated.py").exists() else "build.py")
     if not script.is_file() or not (source / "parts.json").is_file():
@@ -82,6 +106,26 @@ def candidate(workshop, source, dest):
     for group, root, mold in attachments(parts, stock["joints"]):
         rest = [p for i, p in enumerate(parts) if i not in group]
         low, high = bounds(rest)
+        if sum(parts[i].part == "4073" for i in group) >= 6:
+            backing = next(
+                (
+                    p.color
+                    for p in rest
+                    if p.part == "3937" and "head" in p.section.lower()
+                ),
+                root.color,
+            )
+            for n in range(3, 8):
+                extra = list(extended(root, mold, n, backing))
+                if next(crossings(extra + rest, set(range(len(extra)))), None) is None:
+                    if verify(
+                        workshop,
+                        dest,
+                        rest + extra,
+                        {"replaced": root.section, "part": mold[0], "lift": n},
+                    ):
+                        return dest
+                    return
         for n in range(1, 6):
             for spin in (-90, 90, 0, 180):
                 extra = list(bracket(root, mold, n, spin))

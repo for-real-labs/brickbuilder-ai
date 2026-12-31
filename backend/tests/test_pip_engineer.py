@@ -46,7 +46,7 @@ def test_edits_are_atomic_and_use_original_line_numbers():
         patch(code, "<<< 0 7\n>>>")
 
 
-@pytest.mark.parametrize("cap", [0, 2, 2.1, float("nan")])
+@pytest.mark.parametrize("cap", [0, 1.91, 2, 2.1, float("nan")])
 def test_reject_invalid_budget_before_work(cap):
     with pytest.raises(ValueError):
         engine.generate([], cap, 1)

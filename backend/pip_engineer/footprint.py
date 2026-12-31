@@ -77,6 +77,31 @@ def matches(w, d, cols, rows):
     )
 
 
+def nearby(w, d, cols, rows):
+    """Tolerate perspective error in one dimension of a partly studded panel."""
+    if not (1 <= cols <= w <= 24 and 1 <= rows <= d <= 24):
+        return
+    if min(cols, rows) < 2 or cols * rows >= w * d or w * d < 30:
+        return
+    sizes = []
+    for delta in (-2, -1, 1, 2):
+        for x, z in ((w + delta, d), (w, d + delta)):
+            if not (cols <= x <= 24 and rows <= z <= 24):
+                continue
+            error = max(abs(x / w - 1), abs(z / d - 1))
+            if error <= 0.20 + 1e-9 and cols * rows < x * z:
+                sizes.append((error, x, z))
+    for _, x, z in sorted(sizes):
+        found = matches(x, z, cols, rows)
+        if found:
+            for pid, title, yaw in found[:3]:
+                yield (
+                    pid,
+                    f"{pid} {title} at yaw {yaw} measures {x}x{z}, top {cols}x{rows} (photo estimate {w}x{d})",
+                )
+            return
+
+
 def searches(brief):
     queries = re.findall(
         r"\bFIND\s+(\d{1,2})[x×](\d{1,2})\s+STUDS\s+(\d{1,2})[x×](\d{1,2})\b",
@@ -84,8 +109,15 @@ def searches(brief):
         re.IGNORECASE,
     )
     results = {}
+    uncertain = []
     for query in list(dict.fromkeys(queries))[:4]:
         w, d, c, r = map(int, query)
-        for pid, title, yaw in matches(w, d, c, r)[:3]:
+        exact = matches(w, d, c, r)
+        if not exact:
+            uncertain.append((w, d, c, r))
+        for pid, title, yaw in exact[:3]:
             results[pid] = f"{pid} {title} at yaw {yaw} fits {w}x{d}, top {c}x{r}"
+    for query in uncertain:
+        for pid, description in nearby(*query):
+            results.setdefault(pid, description)
     return results

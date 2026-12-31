@@ -5,6 +5,7 @@ import re
 from pip_agent.sandbox import build_kit
 from pip_premium_chatgpt.engine.paths import LIB
 
+from . import landmarks
 from .footprint import searches
 from .vision import ask
 
@@ -110,8 +111,30 @@ part data and what you see. Start coding directly. Keep script compact (under 55
 
 
 def predictions(study):
-    guesses = re.findall(r"#([0-9]{2,7}[a-z]?)\b", study)
+    guesses = re.findall(r"#([0-9]{2,7}(?:[a-z][0-9]{0,4})?)\b", study)
     return list(dict.fromkeys(guesses))[:70]
+
+
+def contract_for(context):
+    if "Supplied parts list (" not in context:
+        return QUALITY + CONTRACT
+    return (
+        """
+Recreate the pictured object as a beautiful dimensional sculpture, using only the IDs in the supplied list. Flexible quantities and colors. No set models. Write one complete compact script under 4800 tokens. Capture every major feature and angle. Use the available molded shells and distinctive parts in their photo locations. Build a connected skeleton before cladding.
+"""
+        + CONTRACT.split("Example: put(")[0]
+        + """
+Only frame, put, place_ldu, part, module and the following helpers. Use helpers only if all their parts appear in the list. No other helpers.
+For 87087 or 11211 at x,y,z yaw 0, side studs face camera at F=frame(x,y+1.75,z-.5,pitch=90), x local=0 or ±.5, z=0. Local y is out, z is UP. Repeat side stud rows every 5 plates. Build the shaped outer skin on F.
+sheet(cells,color,y,f=world,layers=2,vertical=False,short=True) makes a laminated mask of integer (x,z) stud centers using 3024 3023 3623 3710 3666. ALWAYS pass short=True. Do NOT pass tile=True. Alternate seams. Make base as round sheet with 3-5 layers. Upright silhouette panels on F also use sheet.
+A=pivot(x,y,z,yaw,color,f=F,lift=3,pid="85861") stacks 1..12 round 85861 plates on a stud in F, returning a rotated mounting frame at the top. ALWAYS pass pid="85861". Positive yaw sends +X toward -Z. Use this to tilt an entire section, including a head, in the side plane. Build a sculpted 3D volume relative to A with the bottom plate clutching its origin. Use turned assemblies and layered markings in this plane. No hinge parts unless listed.
+frond(length,color,f=A,edge=379,side=-1) forms a sweeping tapered fan blade along local +X. Length 6,8,10,12. Two stud rows z=0 and side. Includes curved #3565 palm leaf extending below distal underside by 3 plates. Uses 3023 3710 3666 15068 61678 11477 3565. Stagger the depth of spaced fan roots on the support sheet with lift=3 then 11. Rightward fans use side=-1, leftward side=1. Shorten towards bottom.
+tapered_tip(color,f=A,edge=379,side=-1) uses 3020 15068 61678 85970 3565 for a long pointed outer blade on a 2x4 root. Same side and axes as frond.
+For 61406p05 on a pivot use put("61406p05",0,3.5,0,.5,-90,f=A) on the pivot stud at 0,0. Use two separate pivot angles for an open jaw.
+T=offset_post(x,y,z,rise,lean,color,f=world) stacks rise 85861 round plates, adds a 10-stud angled beam leaning right for lean=14 degrees and returns a tilted upward stud. Uses 85861 87087 3666 3710 3023 63864. Allow 3 studs clear in front. For tilted cylinders put('4032',70,-.5,0,-.5,f=T), then three 3941 centered the same way at heights 1,4,7, then 553 at 10. To add a fine tip q=frame(-.5,15.5,-.5,parent=T); place_ldu('78258',70,q[0],q[1]).
+Stack round 85861 plates or 3941 cylinders where appropriate. 4032 plate and 553 dome fit 3941. Use an offset plate transition on a single stud. Skip unsupported connections. Never use 4073 or 3062b unless listed. Match grid, avoid clashes and tie layers. Hidden pieces must also be listed. No helper may introduce another ID.
+"""
+    )
 
 
 def catalog(study):
@@ -127,7 +150,7 @@ def catalog(study):
             title = source.readline()[2:].strip()
         info = kit.part(pid)
         rows.append(f"{pid} {title} {info.w}x{info.d}x{info.h}")
-    found = searches(study)
+    found = {} if "Supplied parts list (" in study else searches(study)
     if found:
         rows.append(
             "Possible parts by footprint and stud pattern, independent of subject. Verify orientation and visible contours against photo before use."
@@ -138,10 +161,10 @@ def catalog(study):
 
 def design(run, photos, study, cap):
     prompt = (
-        QUALITY
-        + CONTRACT
+        contract_for(study)
         + "\nStudy:\n"
         + study
+        + landmarks.describe(photos)
         + "\nMeasured W x D x H at yaw 0:\n"
         + catalog(study)
     )

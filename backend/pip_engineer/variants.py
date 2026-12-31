@@ -16,7 +16,12 @@ def course_variants(source):
     ]
     if not sheets:
         return
-    for group in [sheets, *([s] for s in sheets[:8] if len(sheets) > 1)]:
+    # After a global change, isolate the last (usually uppermost) sheet.
+    # Limit local retries so an ambiguous failure can still reach the designer.
+    groups = [sheets]
+    if len(sheets) > 1:
+        groups.append([max(sheets, key=lambda s: s.lineno)])
+    for group in groups:
         for node in group:
             node.keywords.append(ast.keyword(arg="vertical", value=ast.Constant(True)))
         yield ast.unparse(tree) + "\n"

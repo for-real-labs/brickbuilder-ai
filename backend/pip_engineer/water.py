@@ -149,8 +149,10 @@ def lower_bed(parts, pairs):
     )
 
 
-def rebuild(parts, pairs):
-    selected = layers(parts, pairs) or lower_bed(parts, pairs)
+def rebuild(parts, pairs, *, preserve=False):
+    selected = layers(parts, pairs)
+    if not selected and not preserve:
+        selected = lower_bed(parts, pairs)
     if selected is None:
         return parts
     base, water, cx, cz, others = selected
@@ -169,9 +171,18 @@ def rebuild(parts, pairs):
         )
 
     cells = set()
-    for sx, sz, yaw in ((1, -1, 0), (-1, -1, 90), (-1, 1, 180), (1, 1, -90)):
-        put("6162", 0, sx * 6 + 0.5, 5, sz * 6 - 0.5, yaw)
-        p = trial[-1]
+    if preserve:
+        trial.extend(p for p in parts if p.section == base.section)
+        if not any(p.part == "2577" for p in trial) or len(trial) + len(others) != sum(
+            p.section != water.section for p in parts
+        ):
+            return parts
+    else:
+        for sx, sz, yaw in ((1, -1, 0), (-1, -1, 90), (-1, 1, 180), (1, 1, -90)):
+            put("6162", 0, sx * 6 + 0.5, 5, sz * 6 - 0.5, yaw)
+    for p in trial:
+        if p.xyz[1] != -40:
+            continue
         for stud in geometry(p.part).studs:
             x, _, z = (p.xyz + p.matrix @ stud[:3]) / 20
             cells.add((round(x - cx), round(z - cz)))
@@ -188,24 +199,25 @@ def rebuild(parts, pairs):
         return -40 - hi[near, 1].max(initial=-999)
 
     def radius(x, z):
-        return hypot(x - 0.5, z + 0.5)
+        return hypot(x, z) if preserve else hypot(x - 0.5, z + 0.5)
 
-    inside = {(x, z) for x, z in cells if radius(x, z) < 10.8}
-    caps = trial
-    trial = []
-    # Interlock the four quadrants from below to leave a smooth outside rim.
-    pack(put, inside, 0, 1, None, 2, True, False)
-    trial += caps
+    if not preserve:
+        inside = {(x, z) for x, z in cells if radius(x, z) < 10.8}
+        caps = trial
+        trial = []
+        # Interlock the four quadrants from below to leave a smooth outside rim.
+        pack(put, inside, 0, 1, None, 2, True, False)
+        trial += caps
     blue = set()
     for x, z in sorted(cells):
         gap = clearance(x, z)
         if gap < 8:
             continue
         r = radius(x, z)
-        if r > 10.65:
+        if r > (9.75 if preserve else 10.65):
             put("3070b", 0, x, 6, z)
             continue
-        if r > 7.9 or z > 2 or abs(x) > 6 or gap < 20:
+        if r > (8 if preserve else 7.9) or z > 2 or abs(x) > 6 or gap < 20:
             blue.add((x, z))
             continue
         # Vary the height along the crest and reserve space for the sloped cap.
@@ -217,10 +229,16 @@ def rebuild(parts, pairs):
         while n < rise:
             d = 3 if rise - n >= 3 else 1
             n += d
-            put("3005" if d == 3 else "3024", 47, x, 5 + n, z)
+            put(
+                "3005" if d == 3 else "3024",
+                43 if preserve and n <= 2 else 47,
+                x,
+                5 + n,
+                z,
+            )
         if (x + 2 * z) % 5:
             put("54200", 47, x, 5 + rise, z, 90 * ((2 * x + z) % 4))
         else:
             put("4073", 47, x, 6 + rise, z)
-    pack(put, blue, 322, 6, None, 1, False, True)
+    pack(put, blue, 43 if preserve else 322, 6, None, 1, False, True)
     return trial + others

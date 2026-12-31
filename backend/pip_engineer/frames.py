@@ -4,6 +4,8 @@ import math
 
 from pip_agent.kit import KitError
 
+from .frond import frond as build_frond
+from .frond import tapered_tip as build_tip
 from .sculpture import tools_for
 from .sheet import pack
 
@@ -49,16 +51,47 @@ def bind(kit):
     def raw(pid, color, f):
         return kit.place_ldu(pid, color, *f)
 
-    def sheet(cells, color, y, f=WORLD, layers=2, vertical=False, tile=False):
-        pack(put, cells, color, y, f, layers, vertical, tile)
+    def sheet(
+        cells, color, y, f=WORLD, layers=2, vertical=False, tile=False, short=False
+    ):
+        pack(put, cells, color, y, f, layers, vertical, tile, short=short)
 
-    def pivot(x, y, z, yaw, color, f=WORLD, lift=1):
+    def pivot(x, y, z, yaw, color, f=WORLD, lift=1, pid="4073"):
         """Lift the rotating plane clear of studs. Local stud (0,0) clutches the riser."""
         if type(lift) is not int or not 1 <= lift <= 12:
             raise KitError("Use a pivot lift of 1 to 12 plates")
         for n in range(lift):
-            put("4073", color, x, y + n, z, 0, f)
+            put(pid, color, x, y + n, z, 0, f)
         return frame(x, y + lift, z, yaw, parent=f)
+
+    def frond(length, color, f=WORLD, edge=379, side=1):
+        build_frond(put, raw, frame, length, color, f, edge, side)
+
+    def tapered_tip(color, f=WORLD, edge=379, side=1):
+        build_tip(put, raw, frame, color, f, edge, side)
+
+    def offset_post(x, y, z, rise, lean, color, f=WORLD):
+        """Turn a vertical post into a ten-stud laminated rail on a side stud."""
+        if type(rise) is not int or not 0 <= rise <= 64:
+            raise KitError("Choose a post height between 0 and 64 plates")
+        for h in range(rise):
+            put("85861", color, x, y + h, z, f=f)
+        put("87087", color, x, y + rise, z, f=f)
+        side = frame(x, y + rise + 1.75, z - 0.5, pitch=90, parent=f)
+        rail = pivot(0, 0, 0, lean, color, f=side, pid="85861")
+        for part, h, center in (
+            ("3666", 0, 2.5),
+            ("3710", 0, 7.5),
+            ("3666", 1, 4.5),
+            ("3023", 1, 0.5),
+            ("3023", 1, 8.5),
+            ("63864", 2, 1),
+            ("63864", 2, 4),
+            ("63864", 2, 7),
+        ):
+            put(part, color, 0, h, center, 90, f=rail)
+        put("87087", color, 0, 2, 9, 180, f=rail)
+        return frame(0, 3.75, 9.5, pitch=-90, parent=rail)
 
     def spine(x, y, z, color, rows, f=WORLD):
         """Two studs wide. Side studs recur on 5-plate centers, exactly 2 studs apart."""
@@ -75,6 +108,9 @@ def bind(kit):
         "frame": frame,
         **tools_for(put, frame, WORLD, sheet, raw),
         "put": put,
+        "frond": frond,
+        "tapered_tip": tapered_tip,
+        "offset_post": offset_post,
         "world": WORLD,
         "sheet": sheet,
         "pivot": pivot,

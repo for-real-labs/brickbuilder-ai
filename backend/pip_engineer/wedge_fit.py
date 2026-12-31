@@ -133,7 +133,7 @@ def candidate(workshop, source, dest, photo):
     if not script.is_file() or not (source / "parts.json").is_file():
         return
     stock = json.loads((source / "parts.json").read_text())
-    if not WEDGES.keys() & stock["counts"].keys():
+    if not (WEDGES.keys() | {"3565"}) & stock["counts"].keys():
         return
     with Image.open(photo) as image:
         target = mask(ImageOps.exif_transpose(image))

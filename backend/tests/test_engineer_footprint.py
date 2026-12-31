@@ -172,3 +172,51 @@ for z in range(10):
     pairs = json.loads((source / "parts.json").read_text())["joints"]
     pairs.append([len(decorated) - 11, len(decorated) - 1])
     assert not list(skin_fit.options(decorated, pairs, kit))
+
+
+@meshes
+def test_uncertain_extent_keeps_exposed_stud_pattern_and_prefers_exact():
+    hit = footprint.searches("FIND 6x12 STUDS 4x2")["45705"]
+    assert "measures 6x10" in hit and "estimate 6x12" in hit
+    assert "45705" not in footprint.searches("FIND 6x13 STUDS 4x2")
+    assert "45705" not in footprint.searches("FIND 6x12 STUDS 2x4")
+    assert (
+        "fits 6x10"
+        in footprint.searches("FIND 6x12 STUDS 4x2 FIND 6x10 STUDS 4x2")["45705"]
+    )
+
+
+def test_separate_decoration_can_only_share_one_carrier():
+    from pip_engineer.skin_fit import panels
+
+    parts = [
+        Instance("11477", 4, np.zeros(3), np.eye(3), section=s)
+        for s in ["rail", "deck"] + ["curves"] * 6
+    ]
+    graph = nx.Graph([(0, 1), *((1, i) for i in range(2, 8))])
+    assert ("curves", list(range(1, 8))) in list(panels(parts, graph))
+    graph.add_edge(0, 2)
+    assert len(list(panels(parts, graph))) == 3
+
+
+@meshes
+def test_mold_can_replace_a_separately_labeled_skin(tmp_path):
+    from pip_engineer import skin_fit
+    from pip_engineer.fixtures import mounting_notes
+
+    w = Workshop()
+    source = tmp_path / "source"
+    code = """module('deck')
+sheet([(x,z) for x in range(6) for z in range(10)],4,0,layers=2)
+module('curved surface')
+for z in range(10):
+    put('3666',4,2.5,2,z)
+"""
+    review = w.review(code, source)
+    assert review.guide
+    notes = mounting_notes(footprint.searches("FIND 6x12 STUDS 4x2"), w)
+    dest = tmp_path / "mold"
+    assert skin_fit.candidate(w, source, dest, notes) == dest
+    assert json.loads((dest / "parts.json").read_text())["sections"][
+        "curved surface"
+    ] == {"3001": 1, "45705": 1}

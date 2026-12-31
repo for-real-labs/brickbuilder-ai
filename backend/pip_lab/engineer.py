@@ -72,10 +72,12 @@ def engineer(trace):
     )
     trace.capture_views([trace.root / "input/reference.png"])
     trace.log("Run label", trace.config["prompt"])
+    stock = trace.root / "input/inventory.csv"
     result = generate(
         [trace.root / "input/reference.png"],
         trace.config["budget"],
         trace.config["rounds"],
+        parts_csv=stock if stock.exists() else None,
     )
     trace.log("Outcome", result, "finish")
     if result["accepted"] is not None:
@@ -96,6 +98,8 @@ def engineer(trace):
     return {
         "status": "validated" if result["accepted"] is not None else "failed",
         "cost": result["cost_usd"],
+        "inventory": {k: result["inventory_usage"][k] for k in ("used_ids", "listed_ids", "placed")}
+        if result.get("inventory_usage") else None,
         "reason": result.get("layout_review", {}).get("pose_comparison")
         or result.get("detail_review", {}).get("pose_comparison")
         or result.get("surface_review", {}).get("pose_comparison")
