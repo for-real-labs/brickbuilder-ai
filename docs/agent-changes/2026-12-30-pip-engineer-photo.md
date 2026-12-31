@@ -224,6 +224,16 @@ The inventory comparison can now fit in-plane angles of swept blades, add suppor
 On the previous saved 10331 draft, the local engine adjusted nine joints and fitted eight extensions. Normalized front silhouette overlap rose from 53.50% to 61.17%. A 20° head mount with shoulder trim reached 61.26%. Extending eight blades reached 67.06% with 16° to 25° sweep retained. The last comparison cost $0.027486 and brought cumulative Anthropic charges to $1.694314. The model selected the longest variant and rated it DIFFERENT.
 
 The final instruction export has 1,360 pieces, one component, no reported overlaps and 826 verified viewer steps. All 38 IDs appear in the supplied inventory. Only 320 placements fit the original color and count limits. The replay started with the saved draft, and the engine fits were run in stages. Fresh unattended results, unrelated subjects and physical stability remain unverified. Gaps between feathers, visible supports, a thin neck and the exposed torso still need improvement.
+## Checking inferred anatomy against the export
+
+Engineer now compares planned dimensions and signed directions with named body sections and measured tip and fan axes. It can fit fans on upright side studs and span the opposed core banks with anchored strips and vertical outer plates. Four-view review checks the silhouette, rear closure, direction of projections and shoulder gaps.
+
+The fresh 10331 photo and CSV attempt stopped at $0.665910 without a verified guide. I resumed from the generated second revision using local backing and joint fitting. The integrated repair reproduced that restart script exactly and reduced 34 faults to 18. Claude reduced those to five and then zero. No hand-edited geometry from the separate 1,044-piece experiment was used for this result.
+
+The resumed export has 1,046 pieces, all 40 used IDs on the list, one component, no reported collisions and 616 viewer steps. The measured torso spans 8 × 14.2 × 7.6 studs. The beak halves project 39.3° and 46.7° from the image plane. Left and right feather axes measure +8° and −7°. The reviewer returned DIFFERENT due to exposed supports, separated feathers and a blocky body. A later refinement ran out of output tokens. Combined Anthropic spend was $0.994108. The new code still needs a fresh uninterrupted run to establish repeatability.
+
+262 Engineer tests passed. After adding offset seams for wider shoulders, 23 spatial and loft checks passed including the new regression. All 616 steps and all five comparison controls ran in the browser with no reported errors. The ZIP integrity check passed.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

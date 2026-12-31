@@ -42,9 +42,9 @@ def study(run, photos, cap, inventory=""):
         "study",
         """Reverse engineer the pictured LEGO sculpture from pixels.
 Before part mapping write a spatial plan, one line each with these labels. Use +X right, +Y up, +Z away from camera, all distances in studs, angles in degrees. Separate inferred depth from observed evidence.
-BODY estimated width x height x depth, primary axis, occupied volume and how the rear closes.
+BODY estimated dimensions in the format <width>W x <height>H x <depth>D, primary axis, occupied volume and how the rear closes.
 FACING head pivot and facing vector (x,y,z), projection along that vector and eye positions. Use the dominant projecting feature for other objects.
-LEFT left wing or lateral branch root, tip (x,y,z), plane, pitch and fore/aft sweep.
+LEFT left wing or lateral branch root (x,y,z), tip (x,y,z), plane, pitch and fore/aft sweep.
 RIGHT independently plan the opposite branch with the same fields. Mark absent elements N/A.
 JOINTS choose actual IDs and techniques per connection, load path, clearances and assembly order. Respect the supplied inventory when present.
 Check that the structure will read from the side and rear. Avoid collapsing depth to match the front photo.
@@ -84,7 +84,7 @@ Pick the closest candidate by overall silhouette, placement, proportions, color 
 visible piece shapes, negative space and small details. Penalize flatness and missing assemblies.
 On the first line write the 1-based index of the best candidate. On the next line write NEAR only
 if it could plausibly be mistaken for the same physical set and all four views show credible anatomy, otherwise DIFFERENT.
-Then describe the most obvious mismatches in under 120 words."""
+Then give one short observation for each view (Front, Side, Rear, Three-quarter) and a concrete repair for the worst mismatch. Stay under 120 words."""
     if measurements and all(measurements):
         scores = ", ".join(
             f"pair {i}: {m['iou']:.1%}" for i, m in enumerate(measurements, 1)
@@ -98,6 +98,8 @@ and proportions to judge the whole design independently. Explain any large trade
         evidence = review(folder)
         if evidence and any(evidence["angles"].values()):
             prompt += f"\nCandidate {n} long-axis angles in degrees out of front plane (+away, -toward): {evidence['angles']}. Zero means parallel to image plane."
+        if evidence and evidence.get("spatial_comparison"):
+            prompt += f"\nCandidate {n} plan vs export (body envelope in studs): {evidence['spatial_comparison']}. Check reversed projections against the photo. Treat inferred directions as uncertain."
     if folders:
         for parent in folders[0].parents:
             if (parent / "spatial-plan.txt").is_file():

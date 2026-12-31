@@ -105,6 +105,11 @@ Use integer-grid vertical stacks, repeated 11211 studs every 5 plates and a shap
 sheet in their side frame for mounting swept details. Anchor each rotated piece at one measured
 stud on a listed round plate riser. Recompute positions from THAT anchor, never eyeball a gap. No arbitrary
 rotation except yaw on stud pivots or a supported swivel joint. Never butt side by side as the only connection.
+For mirrored side studs use pitch=90 on -Z, yaw=180,pitch=-90 on +Z so both normals point OUT.
+If a projection crosses its parent, increase the round riser lift by enough plates to clear the
+full half-depth of its parent. Shift a whole pivot and its support together if a shoulder collides.
+Check curved slopes for the correct half-grid phase and high-end orientation. Seat foliage on
+exposed round sockets, using measured attachment offsets. Keep fitted joint settings intact.
 Prioritize getting all major assemblies physically connected over microdetail.
 Keep repairs under 2500 words. Use the smallest edits to preserve design complexity. Check repeated patterns
 and fix their generators. Never disable validation, never discard whole sections. When valid already,

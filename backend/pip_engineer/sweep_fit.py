@@ -11,10 +11,12 @@ from time import monotonic
 
 import numpy as np
 
+from pip_premium_chatgpt.engine.ldraw import geometry
+
 from .fanfit import hits, make_pose
 from .frames import frame, swivel_geometry
 from .infill import bounds
-from .layout import seats
+from .spatial_plan import targets
 from .surfaces import crossings
 from .workshop import instances
 
@@ -89,6 +91,16 @@ def groups_for(p):
     skip = {idx for j, i, k, t in groups for idx in range(j, t)}
     fixed = [q for i, q in enumerate(p) if i not in skip]
     return groups, fixed
+
+
+def seats(parts):
+    """All outward studs in the frontal plane, including side studs of upright bricks."""
+    return {
+        tuple(np.round(p.xyz + p.matrix @ stud[:3], 3))
+        for p in parts
+        for stud in geometry(p.part).studs
+        if (p.matrix @ stud[3:])[2] < -0.999
+    }
 
 
 def poses(p, m, fixed, n, wide, deadline):
@@ -186,6 +198,7 @@ def solve(parts, seconds=150):
     ):
         return {}
     deadline = monotonic() + seconds
+    side_sites = seats(p for p in fixed if p.part in {"87087", "11211"})
     result = {}
     # Each bank can change shoulders independently. Validate both together on replay.
     for right in (True, False):
@@ -198,10 +211,14 @@ def solve(parts, seconds=150):
             continue
         for wide in (False, True):
             for n, rows in sols.items():
+                # Side-stud columns may have no alternative mount at full stud pitch.
+                origin = parts[groups[n][0]].xyz + [0, 0, 8]
+                pinned = tuple(origin.round(3)) in side_sites
+                limit = 32 if wide else (25 if pinned else 18)
                 for key, row in poses(parts, groups[n], fixed, n, wide, deadline):
-                    if wide or len(rows) < 5 or key[:3] != (0, 0, 0):
+                    if wide or pinned or len(rows) < 5 or key[:3] != (0, 0, 0):
                         rows.append((key, row))
-                    if len(rows) >= (32 if wide else 18):
+                    if len(rows) >= limit:
                         break
             found = choose(sols, deadline)
             if found:
@@ -226,7 +243,23 @@ def adjusted(source, settings):
 
 
 def retry(workshop, source, folder, review):
-    replay = workshop.runner.run(source)
+    # Fit against the proposed backing, since removing floating inner strips
+    # can change clearance. Never keep a combined repair without a full replay.
+    script = source
+    if "connected building order" in review.feedback:
+        from .variants import course_variants
+
+        alternative = next(course_variants(source), None)
+        if (
+            alternative
+            and "spine_width=" in alternative
+            and "spine_width" not in source
+        ):
+            script = alternative
+    replay = workshop.runner.run(script)
+    if script != source and (replay.error or not replay.build):
+        script = source
+        replay = workshop.runner.run(script)
     if replay.error or not replay.build:
         return source, review
     try:
@@ -236,7 +269,7 @@ def retry(workshop, source, folder, review):
     if not settings:
         return source, review
     return trial(
-        workshop, source, folder, review, adjusted(source, settings), "clearance"
+        workshop, source, folder, review, adjusted(script, settings), "clearance"
     )
 
 
@@ -323,8 +356,9 @@ def trial(workshop, source, folder, review, code, label):
     return code, new
 
 
-def turn_fans(source):
+def turn_fans(source, plan=""):
     """Give planar frond loops an outward sweep proportional to blade length."""
+    planned = targets(plan)
     tree = ast.parse(source)
     changed = False
     for loop in ast.walk(tree):
@@ -359,12 +393,18 @@ def turn_fans(source):
         ):
             continue
         pivot.func.id = "swivel"
-        pivot.args.insert(
-            4,
-            ast.parse(
-                "min(28, 7+1.5*(" + ast.unparse(frond.args[0]) + "))", mode="eval"
-            ).body,
-        )
+        length = ast.unparse(frond.args[0])
+        angle = f"min(28, 7+1.5*({length}))"
+        # In the frontal frame a bearing of zero points to the viewer's
+        # right. Choose the bank from the physical bearing, not a loop name.
+        if all(
+            abs(planned.get(k, 0)) >= 5 for k in ("left_fan", "right_fan")
+        ) and isinstance(pivot.args[3], (ast.Name, ast.Constant)):
+            yaw = ast.unparse(pivot.args[3])
+            left, right = planned["left_fan"], planned["right_fan"]
+            sweep = f"({right} if (({yaw})+90)%360<180 else {left})"
+            angle = f"(1 if {sweep}>0 else -1)*max(5,min(32,abs({sweep})+({length})-9))"
+        pivot.args.insert(4, ast.parse(angle, mode="eval").body)
         pivot.keywords = (
             [kw for kw in pivot.keywords if kw.arg != "pid"]
             + side
@@ -375,7 +415,7 @@ def turn_fans(source):
         return ast.unparse(tree)
 
 
-def candidate(workshop, source, dest):
+def candidate(workshop, source, dest, plan=""):
     """Recover sweep when a passing revision has reverted to planar pivots."""
     from .multiview import angles, flat
 
@@ -389,7 +429,7 @@ def candidate(workshop, source, dest):
     script = path.read_text()
     if "fitted_swivel" in script or "frond(" not in script or "pivot(" not in script:
         return
-    turned = turn_fans(script)
+    turned = turn_fans(script, plan)
     if not turned:
         return
     original = workshop.runner.run(script)

@@ -161,7 +161,9 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
         body = contour_fit.candidate(workshop, depth, source / "body-fit")
         if body:
             choices.append(body)
-    swept = sweep_fit.candidate(workshop, source, source / "swept-fit")
+    swept = sweep_fit.candidate(
+        workshop, source, source / "swept-fit", data.get("spatial_plan", "")
+    )
     if swept:
         choices.append(swept)
     shaped = rib_fit.candidate(workshop, choices[-1], source / "rib-fit")

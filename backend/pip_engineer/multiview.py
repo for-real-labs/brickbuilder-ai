@@ -5,6 +5,8 @@ from PIL import Image, ImageChops, ImageDraw
 from pip_premium_chatgpt.engine.ldraw import load
 from pip_premium_chatgpt.engine.render import render
 
+from . import spatial_plan
+
 VIEWS = (
     ("Front", (180, 12)),
     ("Side", (90, 5)),
@@ -87,8 +89,21 @@ def review(folder):
                     if upper
                     else 0,
                 }
-    return {
+    model = folder / "model.ldr"
+    parts = load(model)
+    measurements = angles(parts)
+    result = {
         "image": path.name,
-        "angles": angles(load(folder / "model.ldr")),
+        "angles": measurements,
         "profiles": profiles,
     }
+    for parent in (folder, *folder.parents):
+        plan = parent / "spatial-plan.txt"
+        if plan.is_file():
+            result["spatial_comparison"] = spatial_plan.comparison(
+                plan.read_text(), measurements, spatial_plan.body_size(model, parts)
+            )
+            break
+        if (parent / "study.txt").is_file():
+            break
+    return result

@@ -10,7 +10,7 @@ from .frond import tapered_tip as build_tip
 from .loft import build as build_loft
 from .podium import podium as build_podium
 from .sculpture import tools_for
-from .sheet import pack
+from .sheet import backing, pack
 
 IDENTITY = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 WORLD = ((0, 0, 0), IDENTITY)
@@ -74,8 +74,20 @@ def bind(kit):
         return kit.place_ldu(pid, color, *f)
 
     def sheet(
-        cells, color, y, f=WORLD, layers=2, vertical=False, tile=False, short=False
+        cells,
+        color,
+        y,
+        f=WORLD,
+        layers=2,
+        vertical=False,
+        tile=False,
+        short=False,
+        spine_width=None,
     ):
+        if spine_width is not None:
+            return backing(
+                put, cells, color, y, f, layers, vertical, tile, short, spine_width
+            )
         pack(put, cells, color, y, f, layers, vertical, tile, short=short)
 
     def loft(profile, color, y=0, f=WORLD, recesses=(), bricks=False, backed=False):

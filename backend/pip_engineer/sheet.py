@@ -60,3 +60,38 @@ def pack(put, cells, color, y, frame, layers, vertical, tile, *, short=False):
                 put(stock[width], color, x, y + layer, z, 90 if along_z else 0, frame)
                 start += width
                 n -= width
+
+
+def backing(put, cells, color, y, frame, layers, vertical, tile, short, width):
+    """Seat each inner strip directly on a core stud, bridging gaps on the outer skin."""
+    if (
+        type(width) is not int
+        or width not in (2, 4)
+        or layers != 2
+        or vertical
+        or y != 0
+    ):
+        raise KitError("Use spine_width on a two-layer skin at the core origin")
+    cells = list(islice(cells, 6001))
+    if len(cells) > 6000:
+        raise KitError("Mask exceeds 6000 cells")
+    lengths = {n for n in PLATES if not short or n <= 6}
+    for row, start, length in strips(cells):
+        if row < 0 or row % 2:
+            continue
+        end = start + length
+        if end <= 0 or start >= width:
+            continue
+        # Move the seam by a stud when a centered split would require
+        # unavailable lengths (e.g. 5+5 becomes 4+6). Both halves need studs.
+        for mid in sorted(range(1, width), key=lambda m: abs(2 * m - width)):
+            if mid - start in lengths and end - mid in lengths:
+                spans = [(start, mid), (mid, end)]
+                break
+        else:
+            if length not in lengths:
+                raise KitError("Choose a narrower core skin or a different backing")
+            spans = [(start, end)]
+        for a, b in spans:
+            put(PLATES[b - a], color, (a + b - 1) / 2, y, row, 0, frame)
+    pack(put, cells, color, y + 1, frame, 1, True, tile, short=short)
