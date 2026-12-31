@@ -32,7 +32,7 @@ Six independent text briefs per arm against c04cd2ff1. Paid jobs took 5.3–11.4
 | Rescue truck | 980 | 1,130 | Four brick-built tyres turned 90° on turntables. |
 | Dock crane | 925 | 777 | Only crate trim showed movement. Boom and hoist remained fixed. |
 
-On the four successful pairs, plain plate share fell from 40.0% to 38.1%. Tile share rose from 6.9% to 11.6%. No fresh program explicitly grafted an indexed recipe. A bench test transferred a peacock ball joint and load to another support. Of six additional saved finals, the ostrich gained wing pivots and the chest gained moving handles. The remaining four were unchanged. The 15 exports passed assembly audit and the frontend instruction reader. Local HTML guides opened at first, middle and final steps.
+On the four successful pairs, plain plate share fell from 40.0% to 38.1%. Tile share rose from 6.9% to 11.6%. No fresh program explicitly grafted an indexed recipe. A bench test transferred a peacock ball joint and load to another support. Of six additional saved finals, the ostrich gained wing pivots and the chest gained moving handles in the isolated section pass. A separate full-pipeline replay handled the explicit lid request first. It moved 236 lid pieces on two bearings at 12° and 35° but did not close the chest. The pre-sloped lid leaves a gap at neutral and further rotation produced interference. The remaining four were unchanged. The 15 exports passed assembly audit and the frontend instruction reader. Local HTML guides opened at first, middle and final steps.
 
 ## Not verified
 
