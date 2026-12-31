@@ -252,12 +252,15 @@ def construct(source, repair=True, *, methods=None):
             len(seats) > 6
             or cmds[-len(seats) :] != seats
             or len(cmds) == len(seats)
-            or any(len(c) != 3 for c in seats)
+            or any(
+                len(c) not in (3, 4) or (len(c) == 4 and not isinstance(c[3], str))
+                for c in seats
+            )
         ):
             raise ValueError("Expected one to six final section placements")
         draft = _with_payload(cmds[: -len(seats)], repair)
-        for _, root, option in seats:
-            draft = replay(draft, root, option)
+        for _, *placement in seats:
+            draft = replay(draft, *placement)
         return draft
     return _with_payload(cmds, repair)
 
@@ -291,14 +294,19 @@ def _with_payload(cmds, repair):
 
 def _with_grafts(cmds, repair):
     grafts = [cmd for cmd in cmds if cmd[0] == "graft"]
+    core = [cmd for cmd in cmds if cmd[0] != "graft"]
+    if not core:
+        raise ValueError("Build an assembly support first")
+    draft = _compile(core, repair)
+    if repair and any(e[0] == "unseated_ball" for e in draft.report["errors"]):
+        from .joint_repair import reconnect
+
+        draft = reconnect(draft)
     if grafts:
         from .assemblies import install
 
-        core = [cmd for cmd in cmds if cmd[0] != "graft"]
-        if not core:
-            raise ValueError("Build an assembly support first")
-        return install(_compile(core, repair), grafts)
-    return _compile(cmds, repair)
+        return install(draft, grafts)
+    return draft
 
 
 def _compile(cmds, repair):

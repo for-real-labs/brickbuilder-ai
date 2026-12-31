@@ -109,9 +109,18 @@ def check(goal, model, path):
     return "passed", row["proof"]
 
 
+def carries_section(model, ids, name):
+    # A single half of a symmetric pair can move independently.
+    if name in ("Main", "Custom assembly", ""):
+        return True
+    total = sum(p.section == name for p in model)
+    return total > 0 and 2 * sum(model[i].section == name for i in ids) >= total
+
+
 def verify(draft, features, paths):
     result = []
     cache = {}
+    carried = {i for mounts, updates, _ in paths for i in updates if i not in mounts}
     for f in features or []:
         goal = opportunities.goal(f)
         if goal == "none":
@@ -124,6 +133,20 @@ def verify(draft, features, paths):
                 *(words(p.section) for i, p in updates.items() if i not in mounts)
             )
             if not target & labels:
+                continue
+            names = {
+                p.section
+                for i, p in updates.items()
+                if i not in mounts and words(p.section) & target
+            }
+            if not any(carries_section(draft.parts, carried, name) for name in names):
+                matches.append(
+                    {
+                        "section": row["section"],
+                        "status": "unverified",
+                        "evidence": "only a fragment of the named section moves",
+                    }
+                )
                 continue
             key = goal, tuple(mounts)
             if key not in cache:

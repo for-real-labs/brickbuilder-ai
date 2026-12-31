@@ -1,12 +1,13 @@
 """Find detachable loads by graph cuts. Fit an interface without rebuilding the load."""
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from itertools import islice
 
 import numpy as np
 
-from . import assemblies, connector_fit, ldraw, motion, parts, physical
+from . import assemblies, connector_fit, donor_fit, ldraw, motion, parts, physical
 
 
 @dataclass
@@ -326,7 +327,13 @@ def trial(draft, load, choice):
         ), second
 
 
-def replay(draft, root, option):
+def named_load(model, root):
+    p = model[root]
+    ids = [i for i, q in enumerate(model) if q.section == p.section]
+    return Load(root, ids, [], p.matrix, p.section)
+
+
+def replay(draft, root, option, donor=None):
     if (
         not draft.ready()
         or type(root) != int
@@ -335,6 +342,14 @@ def replay(draft, root, option):
         or option < 0
     ):
         raise ValueError("Bad moving section")
+    if donor is not None:
+        load = named_load(draft.parts, root)
+        choices = donor_fit.choices(draft.parts, load, assemblies.resolve(donor))
+        for i, choice in enumerate(choices):
+            if i == option and (result := trial(draft, load, choice)):
+                result[0].report["retrofits"][-1]["donor"] = donor
+                return result[0]
+        raise ValueError("Donor no longer fits")
     graph = physical.analyze(draft.parts, planning=False)[3]
     load = load_at(draft.parts, graph, ports(draft.parts), root)
     if load:
@@ -464,7 +479,8 @@ def measure(draft, graph, limit=8, *, paths=None):
             limit = max(limit, 1)
         if row["moving"] <= 0 or limit <= 0:
             continue
-        options = connector_fit.rotations(host, leaf, 30)
+        preferred = retrofits[i][1] if i in retrofits else 30
+        options = connector_fit.rotations(host, leaf, preferred)
         if i in retrofits and leaf.part in {"3679", "14418"}:
             desired = retrofits[i]
             options = sorted(options, key=lambda item: item[0] != desired)
@@ -601,7 +617,9 @@ def compatible(model, paths):
     return True
 
 
-def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
+def propose(
+    draft, rows, candidates, *, prior=(), evidence=None, features=(), donors=()
+):
     from . import functional
 
     pairs = defaultdict(list)
@@ -646,11 +664,16 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
         if remaining <= 0:
             break
         row["decision"] = "retain original after fit checks"
+        # Paired loads install atomically. Count both halves, excluding unrelated attachments.
+        carried = {i for load in group for i in load.ids}
+        if not functional.carries_section(draft.parts, carried, label):
+            row["decision"] = "only a fragment of the named section moves"
+            continue
         fitted = draft
         edits = []
         tested = []
         for load in group:
-            opts = list(enumerate(options(fitted.parts, load)))
+            opts = list(enumerate(options(fitted.parts, load))) if load.points else []
             if tested:
                 # Prefer a matched pair of carriers instead of an asymmetric extension.
                 first = fitted.report["retrofits"][-1]
@@ -676,7 +699,15 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
                     for batch in by_kind.values()
                     if len(batch) > k
                 ]
-            for j, choice in islice(opts, min(remaining, 13)):
+            borrowed = []
+            if not lateral and goals.intersection({"pivot", "pose"}):
+                for module in donors:
+                    for j, choice in enumerate(
+                        donor_fit.choices(fitted.parts, load, module)
+                    ):
+                        borrowed.append(((j, module.key), choice))
+            borrowed.sort(key=lambda item: item[0][0])
+            for j, choice in islice(borrowed[:4] + opts, min(remaining, 13)):
                 remaining -= 1
                 row["attempts"] += 1
                 result = trial(fitted, load, choice)
@@ -700,7 +731,11 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
                     continue
                 tested.append(path)
                 fitted = candidate
-                edits.append((load.root, j))
+                if isinstance(j, tuple):
+                    candidate.report["retrofits"][-1]["donor"] = j[1]
+                    edits.append((load.root, *j))
+                else:
+                    edits.append((load.root, j))
                 break
             else:
                 break
@@ -750,6 +785,18 @@ def finish(root, chosen, draft, records, features):
             code = code.rstrip()[:-1] + ',"close")'
             changed = True
     rows, candidates, graph = evaluate(draft, features)
+    donors = donor_fit.offered(root)
+    if donors:
+        for label, row in rows.items():
+            if (
+                2 <= row["pieces"] <= 160
+                and label not in {"Main", "Custom assembly"}
+                and row["decision"] == "keep rigid geometry"
+                and set(row["functions"]) & {"pose", "pivot"}
+                and not any(c.label == label for c in candidates)
+            ):
+                i = next(i for i, p in enumerate(draft.parts) if p.section == label)
+                candidates.append(named_load(draft.parts, i))
     evidence = []
     original = draft
     if not draft.report.get("retrofits"):
@@ -757,13 +804,22 @@ def finish(root, chosen, draft, records, features):
         if candidates:
             measure(draft, graph, paths=prior)
         candidate, edits = propose(
-            draft, rows, candidates, prior=prior, evidence=evidence, features=features
+            draft,
+            rows,
+            candidates,
+            prior=prior,
+            evidence=evidence,
+            features=features,
+            donors=donors,
         )
         if edits or changed:
             code = (
                 code
                 + "\n"
-                + "\n".join(f"seatSection({i},{option})" for i, option in edits)
+                + "\n".join(
+                    "seatSection(" + json.dumps(edit, ensure_ascii=False)[1:-1] + ")"
+                    for edit in edits
+                )
                 + "\n"
             )
             fitted, info = stage(root, "motion", code)

@@ -9,8 +9,13 @@ import pytest
 from pip_premium_chatgpt.engine import (
     assemblies,
     connector_fit,
+    functional,
+    instructions,
+    joint_repair,
     ldraw,
     opportunities,
+    parts,
+    physical,
     repair,
 )
 from pip_premium_chatgpt.engine import section_motion as sm
@@ -215,3 +220,95 @@ def test_find_bracket_to_turn_a_module_sideways():
     )
     assert extra[0].part == "44728" and group[0].matrix[1, 1] == 0
     assert assemblies.verified(stand.parts + extra + group)
+
+
+@geometry
+def test_repair_outward_socket_on_whole_disconnected_panel():
+    d = repair.construct(
+        """section("anchor") plate(0,0,0,6,6,0) for h=1,13,3 do brick(0,0,h,2,1,4) end"""
+    )
+    h = parts.standard("14417", 0, 0, 16, 0)
+    frame = parts.tilt_rotation(90).round() @ parts.rotation("L")
+    o = h.xyz + parts.BALLS["14417"] - frame @ parts.SOCKET_CENTER
+    model = d.parts + [
+        h,
+        ldraw.Instance("14418", 71, o, frame, "load"),
+        ldraw.Instance("3022", 4, o + frame @ [0, -8, 10], frame, "load"),
+        ldraw.Instance("3068b", 4, o + frame @ [0, -16, 10], frame, "load"),
+    ]
+    report, _, order, _ = physical.analyze(model)
+    assert report["components"] == 2
+    fixed = joint_repair.reconnect(replace(d, parts=model, report=report, order=order))
+    assert fixed.ready() and fixed.report["pivots"] == 1
+    assert fixed.changes[-1]["adapter"] == "73825"
+    assert (
+        sm.measure(fixed, physical.analyze(fixed.parts, planning=False)[3])[0]["proof"]
+        == "sampled"
+    )
+    assert np.array_equal(
+        fixed.parts[-3].xyz - fixed.parts[-4].xyz, model[-1].xyz - model[-2].xyz
+    )
+    assert model[-3].part == "14418"
+
+
+def test_end_caps_do_not_prove_arm_motion():
+    from types import SimpleNamespace
+
+    pieces = [SimpleNamespace(section="upper arm") for _ in range(10)]
+    path = (
+        {0: 9},
+        {i: pieces[i] for i in [0, 1, 2]},
+        {"section": "cap", "proof": "sampled"},
+    )
+    goals = functional.verify(
+        SimpleNamespace(parts=pieces),
+        [{"section": "upper arm", "goal": "travel"}],
+        [path],
+    )
+    assert goals[0]["status"] == "unverified"
+    assert "fragment" in goals[0]["checks"][0]["evidence"]
+    assert functional.carries_section(pieces, range(5), "upper arm")
+    paired = ({8: 9}, {i: pieces[i] for i in [3, 4, 5, 8]}, path[2])
+    assert (
+        functional.verify(
+            SimpleNamespace(parts=pieces),
+            [{"section": "upper arm", "goal": "travel"}],
+            [path, paired],
+        )[0]["status"]
+        == "passed"
+    )
+
+
+def test_viewer_markers_preserve_bench_groups():
+    move = {"start": 0, "kind": "join", "action": "Join from above", "pull": [0, -1, 0]}
+    assert list(instructions.viewer_steps([move, dict(move, start=1)])) == [
+        [
+            "0 !BRICKBUILDER BUILD_TOGETHER",
+            "0 !BRICKBUILDER APPROACH 0 -1 0",
+            "0 !BRICKBUILDER DIRECTION Join from above",
+        ]
+    ]
+
+
+@geometry
+def test_donor_hinge_replay(tmp_path):
+    key = "classic-turbo:389e39e9d7992c44"
+    (tmp_path / "assembly-options.json").write_text(
+        json.dumps([assemblies.resolve(key).describe()])
+    )
+    (tmp_path / "orig").mkdir()
+    (tmp_path / "orig/design.lua").write_text(STAND)
+    selected, d = sm.finish(
+        tmp_path,
+        "orig",
+        repair.construct(STAND),
+        {},
+        [{"section": "deck", "mechanism": "pivot"}],
+    )
+    code = (tmp_path / selected / "design.lua").read_text()
+    assert key in code
+    assert [p.line() for p in repair.construct(code).parts] == [
+        p.line() for p in d.parts
+    ]
+    with pytest.raises(ValueError):
+        repair.construct(code.replace(key, key + "x"))
