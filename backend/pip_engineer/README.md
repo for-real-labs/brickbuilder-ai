@@ -197,8 +197,15 @@ shared support plane, Pip can rebuild the groups on staggered plates. It tries
 available blade lengths, angles and exposed studs against the transparent
 photo. It can then cover gaps with curved slopes and align tapered ends with
 dark edges. These local changes use only listed IDs and must pass the model
-checks. The best silhouette score among these candidates and the incoming
-design wins. Other support layouts skip this pass.
+checks. Other support layouts skip this pass.
+
+For two to six matching eight-stud blades, Pip can compare alternate curved
+tips using listed slopes 80177 and 80178. It evaluates combinations of angles,
+trim locations and tip shapes together. The search uses silhouette, relative
+color saturation and the remaining inventory. For outlines within 0.1
+percentage point of each other, the new tips win only if they match more
+pieces in the listed colors within available quantities. Colors and counts
+remain flexible. Every placed ID must still be listed.
 
 ## Local repairs and photo comparison
 

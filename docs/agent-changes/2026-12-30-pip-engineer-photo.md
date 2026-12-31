@@ -170,6 +170,14 @@ Pip can stagger the mounts of opposing groups of fronds, fit individual blade le
 
 Replaying the saved Claude draft locally raised centered silhouette IoU from 68.11% with curved reeds to 74.21% with rebuilt wings. The exported model and script matched a separate run byte for byte. All 887 placements use 34 of the 130 listed IDs. Only 303 placements also match color within stock quantities. The frontend parsed 477 steps. The replay used no new API calls. The original experiment cost $1.346. The lower feathers, head and base still differ visibly, and physical stability remains untested.
 
+## Joint fitting of curved tips from inventory
+
+Pip now tests both handed cutout slopes and two trim positions across groups of compatible eight-stud blades. It scores relative color saturation, shape and inventory use. An alternative within 0.1 percentage point of the previous outline can win when it matches more actual pieces.
+
+The saved Claude draft replayed locally with two 80178 tips, 881 placements, 35 listed IDs, zero unlisted IDs and 474 steps. Exact stock matches rose from 303 to 308. Centered silhouette overlap fell from 74.21% to 74.15%. The independent render and replay exports matched byte for byte. The photo still shows differences in the top feathers, head and base. Physical assembly remains untested. This pass added no model charges.
+
+The 175 tests in test_engineer*.py and 40 tests in test_pip_engineer.py passed. The offline viewer loaded the export and advanced to step two.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

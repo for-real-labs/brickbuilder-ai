@@ -1,9 +1,22 @@
 """Fit inventory-built fans and pillars before optional paid comparisons."""
 
 import json
+from collections import Counter
 
-from . import fan_edges, fan_rebuild, fanfit, layout, slender, stem_fit, wedge_fit
+from pip_premium_chatgpt.engine.ldraw import load
+
+from . import (
+    cutout,
+    fan_edges,
+    fan_rebuild,
+    fanfit,
+    layout,
+    slender,
+    stem_fit,
+    wedge_fit,
+)
 from .fit import verify
+from .inventory import usage
 from .outline import outline
 from .workshop import instances
 
@@ -83,5 +96,31 @@ def refine(workshop, source, photo, stock=()):
                     workshop, edged or rebuilt, source / "fan-finish", photo
                 )
             )
+            if best in (rebuilt, edged, source / "fan-finish"):
+                caps = cutout.candidate(
+                    workshop, best, source / "cap-fit", photo, stock
+                )
+                if caps:
+                    previous = best
+                    consider(caps)
+                    if best == previous and prefers_stock(
+                        previous, caps, metrics, stock
+                    ):
+                        best = caps
     if best != source:
         return best, metrics
+
+
+def prefers_stock(previous, candidate, metrics, stock):
+    """Break near ties in outline using actual available colors and counts."""
+    if (
+        candidate.name not in metrics
+        or metrics[candidate.name] < metrics[previous.name] - 0.001
+    ):
+        return False
+    inventory = Counter({(pid, c): n for pid, c, n in stock})
+
+    def matches(folder):
+        return usage(inventory, load(folder / "model.ldr"))["matched"]
+
+    return matches(candidate) > matches(previous)
