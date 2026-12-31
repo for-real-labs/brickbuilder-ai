@@ -42,9 +42,27 @@ async def validation_attempt(storage, draft: dict) -> dict | None:
     if draft.get("validation_source_id"):
         return draft
     rows = await execute_query(storage.client.table("generations")
-        .select("id,status,user_id,user_type,billing_livemode")
-        .eq("validation_source_id", draft["id"]).eq("admin_validation", False).order("created_at").order("id").limit(1))
-    return next(iter(rows.data), None)
+        .select("id,status,user_id,user_type,billing_livemode,admin_validation")
+        .eq("validation_source_id", draft["id"]).order("admin_validation").order("created_at").order("id").limit(1))
+    attempt = next(iter(rows.data), None)
+    if not attempt or not attempt.get("admin_validation"):
+        return attempt
+    # Only a scheduled repair consumes the idle draft's validation slot.
+    # Manual admin work leaves the customer's own attempt available.
+    if not attempt.get("billing_livemode"):
+        return None
+    timers = await execute_query(storage.client.table("validation_recoveries")
+        .select("second_id,available_at").eq("validation_id", draft["id"]).eq("first_id", attempt["id"]))
+    if not timers.data:
+        return None
+    if attempt["status"] != "failed":
+        return attempt
+    timer = timers.data[0]
+    second = await execute_query(storage.client.table("generations")
+        .select("id,status,user_id,user_type,billing_livemode").eq("id", timer["second_id"]))
+    if second.data:
+        return second.data[0]
+    return {**attempt, "status": "queued"} if timer["available_at"] else attempt
 
 
 def validation_status(attempt: dict) -> str:

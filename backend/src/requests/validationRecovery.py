@@ -1,4 +1,4 @@
-"""Resume failed customer validations from the durable production queue."""
+"""Validate idle drafts and resume failed customer validations from the durable production queue."""
 
 import asyncio
 import logging
@@ -22,7 +22,7 @@ async def advance(storage, job):
         return await owner_alerts.report(
             "Pip validation needs review",
             f"{message}\nModel: https://brickbuilder.ai/?id={model_id}&exact=1\n"
-            f"Customer validation: https://brickbuilder.ai/?id={customer_id}&exact=1",
+            f"Customer model: https://brickbuilder.ai/?id={customer_id}&exact=1",
             f"validation-recovery/{customer_id}",
         )
 
