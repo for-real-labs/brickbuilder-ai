@@ -221,8 +221,11 @@ def compile_edits(commands):
         sections[p.section].append(i)
     plan = {}
     shifts = {}
+    label_new = "Custom assembly"
     for cmd in commands[1:]:
         match cmd:
+            case ["section", str(label)] if label.strip():
+                label_new = " ".join(label.split())[:65]
             case ["studyPlan", str(label), str(action), str(reason)]:
                 if (
                     label not in sections
@@ -291,7 +294,7 @@ def compile_edits(commands):
                     mat = mat @ rotation(angle, axis).round()
                 added.append(
                     ldraw.Instance(
-                        n, c, np.array([x, y, z], float), mat, "Custom assembly"
+                        n, c, np.array([x, y, z], float), mat, label_new
                     )
                 )
             case _:
@@ -346,7 +349,7 @@ Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 c
 studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
 studyRemove(index) remove ANY ONE original piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
-studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Provide comments naming each assembly.
+studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Use section("name") before each new group of studyPart calls. Give independent moving sections distinct names matching the target.
 Stud spacing=20, plate=8, brick=24. X across, +Z toward front, Y DOWN (higher = more negative). At yaw zero use EXACT measured xz footprint below. Yaw 90 swaps width/depth. Center rectangular pieces over the supporting studs. Position Y = supporting surface Y minus part's high y value. New top surface = Y + low y. Curved slopes may have origin at the BOTTOM. Tile tops and curved roofs lack studs. 15068 rises toward +Z; 87087 has a side stud pointing -Z at y=10. Make sure nothing overlaps. Start with a straightforward feasible construction and respond to physical checks. Use enough pieces for the correct contour. 320 calls max, up to 400 added pieces. Black 0, blue 1, green 2, red 4, yellow 14, white 15, tan 19, orange 25, brown 70, light grey 71, dark grey 72, dark blue 272.
 Existing sections and color counts for {name} ({len(model)} pieces):
 {describe(model)}

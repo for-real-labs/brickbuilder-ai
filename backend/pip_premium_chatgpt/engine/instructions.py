@@ -174,3 +174,18 @@ def check_steps(groups, adj):
             raise ValueError(f"Step {k} leaves {count} disconnected groups")
     if len(parent) != len(adj):
         raise ValueError("Missing assembly pieces")
+
+
+def viewer_steps(timeline):
+    """Keep bench modules intact when BrickBuilder splits large loose batches."""
+    for move in timeline:
+        if move["start"] != 0:
+            continue
+        markers = []
+        if move["kind"] in {"join", "bearing", "wheel", "window"}:
+            markers.append("0 !BRICKBUILDER BUILD_TOGETHER")
+        if move["pull"]:
+            vector = " ".join(f"{v:.9g}" for v in move["pull"])
+            markers.append("0 !BRICKBUILDER APPROACH " + vector)
+        markers.append("0 !BRICKBUILDER DIRECTION " + move["action"])
+        yield markers

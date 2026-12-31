@@ -46,19 +46,31 @@ def run(code, methods=None):
         end
       end
       local inside=false
-      env.panel=function(x,z,y,dir,base,angle,fn)
-          if inside or type(fn)~='function' then error('panel requires a single drawing function',2) end
+      local function draw(x,z,y,dir,base,angle,fn,key)
+          if type(fn)~='function' then error('panel requires a single drawing function',2) end
+          if inside and (inside~='bearing' or key or angle~=0 or
+             not (dir=='F' or dir=='B' or dir=='L' or dir=='R')) then
+              error('Only fixed side panels can nest in a bearing',2)
+          end
           if type(dir)~='string' or #dir>1 then error('bad panel direction',2) end
           for _,v in pairs({x,z,y,base,angle}) do
               if type(v)~='number' or not (math.abs(v)<=100000) then error('bad panel parameters',2) end
           end
           if not (x and z and y and base and angle) then error('missing panel parameter',2) end
-          inside=true
-          output[#output+1]={'mount',x,z,y,dir,base,angle}
+          local parent=inside
+          inside=key and 'bearing' or 'panel'
+          output[#output+1]={'mount',x,z,y,dir,base,angle,key}
           fn()
           output[#output+1]={'endpanel'}
-          inside=false
+          inside=parent
           if #output>24000 then error('too many design commands',2) end
+      end
+      env.panel=function(x,z,y,dir,base,angle,fn)
+          draw(x,z,y,dir,base,angle,fn)
+      end
+      env.bearing=function(key,x,z,y,dir,base,angle,fn)
+          if type(key)~='string' or #key>100 then error('bad bearing key',2) end
+          draw(x,z,y,dir,base,angle,fn,key)
       end
       local install=assert(load(helpers,'nature','t',env))
       -- Only the installed helper closures can mark a branch as used.

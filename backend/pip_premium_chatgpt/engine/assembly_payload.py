@@ -163,7 +163,7 @@ def fit(draft, request, key):
     raise ValueError("No pair of verified payload poses")
 
 
-def candidates(draft, rows):
+def candidates(draft, rows, *, attempts=None):
     requests = [
         r
         for r in draft.changes
@@ -174,9 +174,28 @@ def candidates(draft, rows):
             if row["ids"][0] != request["part"]:
                 continue
             try:
-                return fit(draft, request, row["key"])
-            except ValueError:
+                poses = fit(draft, request, row["key"])
+            except ValueError as exc:
+                if attempts is not None:
+                    attempts.append(
+                        {
+                            "key": row["key"],
+                            "section": request["section"],
+                            "parts": row["ids"],
+                            "reason": str(exc),
+                        }
+                    )
                 continue
+            if attempts is not None:
+                attempts.append(
+                    {
+                        "key": row["key"],
+                        "section": request["section"],
+                        "parts": row["ids"],
+                        "reason": "verified two poses",
+                    }
+                )
+            return poses
     return []
 
 
@@ -210,8 +229,8 @@ def main():
 
 
 def available(draft):
-    """Try approved geometry first, then verified editable vehicle pivots."""
-    from . import assembly_library, study_edits
+    """Try approved geometry first, then matching pivots from any indexed category."""
+    from . import assembly_library, opportunities
 
     if not any(
         item.get("action") == "mount request" and item.get("part") == "3937"
@@ -225,16 +244,19 @@ def available(draft):
             if pose not in seen:
                 seen.add(pose)
                 yield m.describe()
-    for source, domain in study_edits.sources().items():
-        if domain != "car":
+    for row in opportunities.catalog():
+        if row["ids"][0] != "3937":
             continue
-        for module in assemblies.extract(source).values():
-            if module.pieces[0].part != "3937" or not module.leaves:
-                continue
-            pose = tuple(module.pieces[module.roots].matrix.flat)
-            if pose not in seen and assemblies.preflight(module):
-                seen.add(pose)
-                yield module.describe()
+        try:
+            module = assemblies.resolve(row["key"])
+        except (ValueError, KeyError, OSError):
+            continue
+        if not module.leaves:
+            continue
+        pose = tuple(module.pieces[module.roots].matrix.flat)
+        if pose not in seen and assemblies.preflight(module):
+            seen.add(pose)
+            yield module.describe()
 
 
 def automate(root, chosen, draft, records):
@@ -244,7 +266,13 @@ def automate(root, chosen, draft, records):
     from .paths import write_json
     from .review import eligible, stage
 
-    poses = candidates(draft, available(draft))
+    attempts = []
+    poses = candidates(draft, available(draft), attempts=attempts)
+    if attempts:
+        write_json(
+            root / "payload-fit.json",
+            {"before": chosen, "attempts": attempts, "status": "no replayed fit"},
+        )
     if not poses:
         return chosen, draft
     meta = poses[0].report["payload_transfer"]
@@ -258,7 +286,12 @@ def automate(root, chosen, draft, records):
     records["fitted"] = info
     write_json(
         root / "payload-fit.json",
-        {"before": chosen, "poses": [p.report["payload_transfer"] for p in poses]},
+        {
+            "before": chosen,
+            "poses": [p.report["payload_transfer"] for p in poses],
+            "attempts": attempts,
+            "status": "installed",
+        },
     )
     return "fitted", fitted
 

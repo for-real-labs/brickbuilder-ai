@@ -252,12 +252,15 @@ def construct(source, repair=True, *, methods=None):
             len(seats) > 6
             or cmds[-len(seats) :] != seats
             or len(cmds) == len(seats)
-            or any(len(c) != 3 for c in seats)
+            or any(
+                len(c) not in (3, 4) or (len(c) == 4 and not isinstance(c[3], str))
+                for c in seats
+            )
         ):
             raise ValueError("Expected one to six final section placements")
         draft = _with_payload(cmds[: -len(seats)], repair)
-        for _, root, option in seats:
-            draft = replay(draft, root, option)
+        for _, *placement in seats:
+            draft = replay(draft, *placement)
         return draft
     return _with_payload(cmds, repair)
 
@@ -291,14 +294,19 @@ def _with_payload(cmds, repair):
 
 def _with_grafts(cmds, repair):
     grafts = [cmd for cmd in cmds if cmd[0] == "graft"]
+    core = [cmd for cmd in cmds if cmd[0] != "graft"]
+    if not core:
+        raise ValueError("Build an assembly support first")
+    draft = _compile(core, repair)
+    if repair and any(e[0] == "unseated_ball" for e in draft.report["errors"]):
+        from .joint_repair import reconnect
+
+        draft = reconnect(draft)
     if grafts:
         from .assemblies import install
 
-        core = [cmd for cmd in cmds if cmd[0] != "graft"]
-        if not core:
-            raise ValueError("Build an assembly support first")
-        return install(_compile(core, repair), grafts)
-    return _compile(cmds, repair)
+        return install(draft, grafts)
+    return draft
 
 
 def _compile(cmds, repair):
@@ -345,12 +353,12 @@ def _requested(cmds, repair):
 
     section = "Main"
     requests, core = [], []
-    inside = False
+    inside = 0
     for cmd in cmds:
         if cmd[0] == "mount":
-            inside = True
+            inside += 1
         elif cmd[0] == "endpanel":
-            inside = False
+            inside -= 1
         elif cmd[0] == "section" and not inside:
             section = " ".join(str(cmd[1]).split())[:65]
         elif cmd[0] in ("preferPart", "flagMount"):
@@ -362,9 +370,76 @@ def _requested(cmds, repair):
     return apply(_core(core, repair), requests)
 
 
+def _without_tilt_trim(cmds):
+    """Remove only optional square face overlays, preserving the underlying wall."""
+    result = []
+    depth = 0
+    tilted = False
+    for cmd in cmds:
+        if cmd[0] == "mount":
+            if depth == 0:
+                tilted = len(cmd) == 8 and cmd[4] in ("D", "H")
+            depth += 1
+        elif cmd[0] == "endpanel":
+            depth -= 1
+        elif depth == 1 and tilted and cmd[0] == "face" and cmd[6] == "square":
+            continue
+        result.append(cmd)
+    return result
+
+
+def _build_with_bearings(cmds, plan, repair):
+    try:
+        draft = _build(plan, repair)
+    except ValueError as exc:
+        if (
+            not repair
+            or not plan.bearings
+            or not str(exc).startswith("Invalid rotation on part ")
+        ):
+            raise
+        trimmed = _without_tilt_trim(cmds)
+        if len(trimmed) == len(cmds):
+            raise
+        plan = Plan(trimmed, repair_loads=True)
+        plan.events["remove unsupported angled square trim"] += len(cmds) - len(trimmed)
+        draft = _build(plan, repair)
+        return plan, draft
+    if (
+        repair
+        and plan.bearings
+        and not draft.ready()
+        and any(
+            e[0] in ("missing_pivot", "disconnected") for e in draft.report["errors"]
+        )
+    ):
+        try:
+            bonded = Plan(cmds, repair_loads=True)
+            if bonded.events["bond moving load before rotation"]:
+                alternate = _build(bonded, repair)
+                if alternate.ready():
+                    return bonded, alternate
+        except (ValueError, KeyError):
+            pass
+    return plan, draft
+
+
 def _core(cmds, repair):
     edit = cmds.pop()[1:] if cmds and cmds[-1][0] == "fitStock" else None
-    draft = _build(Plan(cmds), repair)
+    plan, draft = _build_with_bearings(cmds, Plan(cmds), repair)
+    if plan.bearings:
+        present = {p.line() for p in draft.parts}
+        for key, label, hardware in plan.bearings:
+            if not all(p.line() in present for p in hardware):
+                raise ValueError("Reserved bearing lost during repair")
+            draft.changes.append(
+                {
+                    "action": "reserved bearing",
+                    "key": key,
+                    "section": label,
+                    "parts": [p.part for p in hardware],
+                }
+            )
     if edit is None:
         return draft
     if len(edit) != 5 or not draft.ready():

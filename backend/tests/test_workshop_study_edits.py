@@ -131,6 +131,8 @@ def test_new_registration_can_be_edited_and_replayed(tmp_path, monkeypatch):
         prefix = f'editStudy("coastal-gull","{digest}")\nstudyColor("head",4,1)\n'
         place = 'studyPart("3001",4,0,-24,0)'
         draft = repair.construct(prefix + place)
+        named = repair.construct(prefix + 'section("crest")\n' + place)
+        assert named.parts[-1].section == "crest"
         assert draft.ready() and draft.report["assembly"]["replay_verified"]
         assert draft.report["study_adaptation"]["recolored"] == 1
         assert original[-1].color == 4 and draft.parts[3].color == 1

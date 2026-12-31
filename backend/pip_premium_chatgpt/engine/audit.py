@@ -11,7 +11,7 @@ import numpy as np
 
 from .assembly import remap
 from .catalog import db
-from .instructions import check_steps, instructions
+from .instructions import check_steps, instructions, viewer_steps
 from .ldraw import load
 from .motion import has_closed_lid, open_lid
 from .physical import analyze
@@ -26,12 +26,24 @@ def replay_files(folder):
     if not report["exportable"]:
         raise ValueError(f"Assembly replay failed {report['errors'][:3]}")
     expected, groups = instructions(parts, order.operations)
+    blocks = model.read_text().split("\n0 STEP\n")
     written = [
-        sum(line.startswith("1 ") for line in block.splitlines())
-        for block in model.read_text().split("\n0 STEP\n")
+        sum(line.startswith("1 ") for line in block.splitlines()) for block in blocks
     ]
     if written != saved["main_steps"] or written != list(map(len, groups)):
         raise ValueError("Incorrect LDraw step boundaries")
+    # Older saved guides predate viewer markers. When present they must
+    # preserve the replayed approach and the bench assembly boundaries.
+    if saved.get("viewer_markers") or any(
+        "0 !BRICKBUILDER " in block for block in blocks
+    ):
+        for block, markers in zip(blocks, viewer_steps(expected), strict=True):
+            lines = block.splitlines()
+            actual = [line for line in lines if line.startswith("0 !BRICKBUILDER ")]
+            if actual != markers or lines.index(markers[-1]) >= next(
+                i for i, s in enumerate(lines) if s.startswith("1 ")
+            ):
+                raise ValueError("Viewer steps differ from assembly replay")
     check_steps(groups, graph)
     return parts, report, graph, expected
 
@@ -50,10 +62,9 @@ def verify(folder, *, checked=None):
         raise ValueError("Inventory length mismatch")
     for row in inventory:
         key = (row["Part"], int(row["LDraw color"]))
-        if (
-            counts.pop(key, None) != int(row["Qty"])
-            or row["Example set"] != db("evidence").get(key[0], {}).get(str(key[1]), "")
-        ):
+        if counts.pop(key, None) != int(row["Qty"]) or row["Example set"] != db(
+            "evidence"
+        ).get(key[0], {}).get(str(key[1]), ""):
             raise ValueError("Inventory mismatch")
     page = (folder / "instructions.html").read_text()
     data = re.search(r"const data=(.*), packed='", page)
@@ -75,7 +86,12 @@ def verify(folder, *, checked=None):
         and stats["parts"] == len(parts)
     ):
         raise ValueError("Incomplete assembly record")
-    axes = ["X LDU", "Y LDU", "Z LDU", *[f"R{i}{j}" for i in range(3) for j in range(3)]]
+    axes = [
+        "X LDU",
+        "Y LDU",
+        "Z LDU",
+        *[f"R{i}{j}" for i in range(3) for j in range(3)],
+    ]
     for i, (p, row, item) in enumerate(zip(parts, placements, rows, strict=True)):
         t = steps[int(row["Guide step"]) - 1]
         if not (
@@ -84,7 +100,10 @@ def verify(folder, *, checked=None):
             and p.color == int(row["Color"]) == item[2]
             and row["Location"] == item[5]
             and np.allclose(
-                [float(row[k]) for k in axes], np.r_[p.xyz, p.matrix.ravel()], atol=1e-6, rtol=0
+                [float(row[k]) for k in axes],
+                np.r_[p.xyz, p.matrix.ravel()],
+                atol=1e-6,
+                rtol=0,
             )
             and np.allclose(item[3], p.xyz, atol=1e-6, rtol=0)
             and np.allclose(item[4], p.matrix.ravel(), atol=1e-7, rtol=0)

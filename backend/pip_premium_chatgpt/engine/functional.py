@@ -59,6 +59,40 @@ def revolve(model, mounts, moving):
     return "passed", "360 degrees, sampled every 5 degrees"
 
 
+def fold_check(model, mounts, updates):
+    """Estimate stowage by the gap between the load and support part bounds."""
+    from .ldraw import bounds
+
+    carried = [i for i in updates if i not in mounts]
+    if len(carried) < 3 or len(carried) * len(model) > 1_000_000:
+        return (
+            "unverified",
+            "insufficient or oversized load for distributed folding check",
+        )
+    fixed = np.array([bounds([p]) for i, p in enumerate(model) if i not in updates])
+    if not len(fixed):
+        return "unverified", "missing fixed support"
+
+    def gaps(pose):
+        values = []
+        for i in carried:
+            lo, hi = bounds([pose[i]])
+            gap = np.maximum(0, np.maximum(fixed[:, 0] - hi, lo - fixed[:, 1]))
+            values.append(np.linalg.norm(gap, axis=1).min())
+        return np.percentile(values, [75, 100])
+
+    (near, tip), (far, _) = sorted(
+        (gaps(model), gaps(updates)), key=lambda pair: pair[0]
+    )
+    # Require most pieces within two studs, even the tip within three, and
+    # at least a stud of change. Only checked travel can supply this evidence.
+    status = "passed" if near <= 40 and tip <= 60 and far - near >= 20 else "unverified"
+    return (
+        status,
+        f"estimated support gap (75th percentile) {near:.1f} to {far:.1f} LDU, folded maximum {tip:.1f} LDU",
+    )
+
+
 def check(goal, model, path):
     from .section_motion import checked, sampled_path
 
@@ -94,36 +128,59 @@ def check(goal, model, path):
             "passed" if dy >= 20 else "failed"
         ), f"load center travel {dy:.1f} LDU vertically"
     if goal == "fold":
-        fixed = [p.xyz for i, p in enumerate(model) if i not in updates]
-
-        def reach(pose):
-            return max(
-                min(np.linalg.norm(np.array(fixed) - pose[i].xyz, axis=1))
-                for i in carried
-            )
-
-        a, b = sorted([reach(model), reach(updates)])
-        return (
-            "passed" if a <= 40 and b - a >= 20 else "unverified"
-        ), f"nearest support reach {a:.1f} to {b:.1f} LDU"
+        return fold_check(model, mounts, updates)
     return "passed", row["proof"]
+
+
+def carries_section(model, ids, name):
+    # A single half of a symmetric pair can move independently.
+    if name in ("Main", "Custom assembly", ""):
+        return True
+    total = sum(p.section == name for p in model)
+    return total > 0 and 2 * sum(model[i].section == name for i in ids) >= total
+
+
+def matching_sections(target, sections):
+    """Prefer the most specific label, including labels on stationary parts."""
+    required = words(target)
+    terms = assemblies.words(target)
+    scores = {
+        name: (len(required & words(name)), len(terms & assemblies.words(name)))
+        for name in sections
+        if required & words(name)
+    }
+    best = max(scores.values(), default=None)
+    return {name for name, score in scores.items() if score == best}
 
 
 def verify(draft, features, paths):
     result = []
     cache = {}
+    sections = {p.section for p in draft.parts}
+    carried = {i for mounts, updates, _ in paths for i in updates if i not in mounts}
     for f in features or []:
         goal = opportunities.goal(f)
         if goal == "none":
             continue
-        target = words(f["section"])
+        target = matching_sections(f["section"], sections)
         matches = []
         for path in paths:
             mounts, updates, row = path
-            labels = set().union(
-                *(words(p.section) for i, p in updates.items() if i not in mounts)
-            )
-            if not target & labels:
+            names = {
+                p.section
+                for i, p in updates.items()
+                if i not in mounts and p.section in target
+            }
+            if not names:
+                continue
+            if not any(carries_section(draft.parts, carried, name) for name in names):
+                matches.append(
+                    {
+                        "section": row["section"],
+                        "status": "unverified",
+                        "evidence": "only a fragment of the named section moves",
+                    }
+                )
                 continue
             key = goal, tuple(mounts)
             if key not in cache:

@@ -69,7 +69,8 @@ def volume(x, z, y, w, d, h):
 
 
 class Plan:
-    def __init__(self, cmds):
+    def __init__(self, cmds, *, repair_loads=False):
+        self.repair_loads = repair_loads
         self.cells = {}
         self.fixed = {}
         self.where = {}
@@ -77,17 +78,38 @@ class Plan:
         self.cost = 0
         self.finish = "studs"
         self.events = Counter()
+        self.bearings = []
         self.requests = []
         mount = None
+        nested = False
         sub = []
         for i, cmd in enumerate(cmds, 1):
+            if nested:
+                if cmd[0] == "mount":
+                    raise ValueError("Too many panel levels")
+                sub.append(cmd)
+                nested = cmd[0] != "endpanel"
+                continue
             if cmd[0] == "mount":
+                if mount:
+                    if len(mount) != 8 or len(cmd) != 7 or cmd[4] not in DIRS or cmd[6]:
+                        raise ValueError("Expected a rigid face inside a bearing")
+                    if mount[4] in ("H", "D") or mount[6] % 90:
+                        raise ValueError(
+                            "Side panel on a tilted bearing cannot be validated. "
+                            "Build the load directly in the bearing grid with local layers and paint."
+                        )
+                    nested = True
+                    sub.append(cmd)
+                    continue
                 mount = cmd
                 sub = []
                 continue
             if mount:
                 if cmd[0] != "endpanel":
-                    if cmd[0] == "wheel" or (cmd[0] == "face" and mount[4] != "J"):
+                    if cmd[0] == "wheel" or (
+                        cmd[0] == "face" and mount[4] != "J" and len(mount) != 8
+                    ):
                         raise ValueError("Use regular parts inside a panel")
                     sub.append(cmd)
                     continue
@@ -307,14 +329,37 @@ class Plan:
             angle = args[5] if dr == "D" else integer(args[5])
             if abs(angle) > 180:
                 raise ValueError("Panel angle must be in degrees between -180 and 180")
-            sub = Plan(args[6])
+            sub = Plan(args[-1])
             self.cost += sub.cost
             if self.cost > 600000:
                 raise ValueError("Panel volume limit")
             assembly, _ = sub.compile()
+            if len(args) == 8 and self.repair_loads and 2 <= len(assembly) <= 300:
+                # Course bonding operates on horizontal layers in the local frame.
+                from .bond import reinforce
+
+                changes = []
+                assembly, _, _, _ = reinforce(assembly, changes, passes=2)
+                if changes:
+                    self.events["bond moving load before rotation"] += len(changes)
             if len(assembly) > 1000:
                 raise ValueError("Panel part limit")
             parts, w, d, h = panel(x, z, y, dr, c, angle, assembly, self.section)
+            if len(args) == 8:
+                from .bearing_plan import transplant
+
+                if len(self.bearings) >= 12 or not assembly:
+                    raise ValueError("Expected up to 12 loaded bearings")
+                key = args[6]
+                count = len(parts) - len(assembly)
+                parts = transplant(key, parts, count)
+                self.bearings.append(
+                    (
+                        key,
+                        self.section,
+                        parts[2:count] if dr in ("F", "B", "L", "R") else parts[:count],
+                    )
+                )
         elif kind == "wheel":
             x, z, y = map(integer, args[:3])
             c = 0

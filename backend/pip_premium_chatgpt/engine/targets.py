@@ -40,7 +40,13 @@ only relevant requested or visible details.
 For each feature also give "mechanism": the useful physical behavior, one of
 pivot (fold or open), swivel (turn), pose (articulate), grip, roll, branch (slender
 skeleton), offset (side-facing relief), fixed. Consider posing even if unstated
-where natural. Also give "goal": close (meet the rim or frame and open),
+where natural. For a generic subject with a characteristic mechanical function,
+identify the primary moving load and its useful action even if unstated. Mark it as inference.
+Name the actual moving load, not just its bearing. Add "primary_motion":true to at most two
+features where the subject is machinery and this action is central to its purpose.
+Ordinary figure posing, wheels and incidental moving details are not primary machinery. Prefer swivel for rotation,
+pivot for folding or lifting, pose for other articulation. Respect fixed requests.
+Also give "goal": close (meet the rim or frame and open),
 revolve (clear a complete revolution), fold (stow and extend), lift (raise the
 load), travel (other visible movement), or none. Consider the intended end states
 even if the photo only shows one. Choose fixed where it would harm resemblance or utility. Keep the subject field focused on the primary object.
@@ -58,6 +64,12 @@ def hierarchy(row):
     behavior = row.get("mechanism")
     if isinstance(behavior, str) and (behavior in FUNCTIONS or behavior == "fixed"):
         context["mechanism"] = behavior
+        if row.get("primary_motion") is True and behavior in (
+            "swivel",
+            "pivot",
+            "pose",
+        ):
+            context["primary_motion"] = True
     if row.get("goal") in ("close", "revolve", "fold", "lift", "travel", "none"):
         context["goal"] = row["goal"]
     family = row.get("family")
@@ -241,17 +253,28 @@ def read_features(rows, photos, examples):
     result = []
     for row in rows[:24]:
         if not isinstance(row, dict) or not all(
-            isinstance(row.get(k), str) and row[k].strip() for k in ("section", "detail", "source")
+            isinstance(row.get(k), str) and row[k].strip()
+            for k in ("section", "detail", "source")
         ):
             continue
         kind = row["source"] if row["source"] in allowed else "inference"
+        context = {}
+        if kind in {"photo", "request", "subject"}:
+            context = hierarchy(row)
+        elif row["source"] == "inference":
+            # Inferred motion can inform the joint search without dictating a source family.
+            context = {
+                k: v
+                for k, v in hierarchy(row).items()
+                if k in ("mechanism", "goal", "primary_motion")
+            }
         result.append(
             dict(
                 id=len(result) + 1,
                 section=row["section"].strip()[:90],
                 detail=row["detail"].strip()[:300],
                 source=kind,
-                **(hierarchy(row) if kind in {"photo", "request", "subject"} else {}),
+                **context,
                 priority="optional"
                 if kind in ("inference", "set")
                 else ("essential" if row.get("priority") == "essential" else "detail"),

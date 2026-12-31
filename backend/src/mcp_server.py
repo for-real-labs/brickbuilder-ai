@@ -195,7 +195,7 @@ def _build_notes(row: dict) -> dict:
         "version", "subject", "selected", "targets", "example", "sections", "catalog_by_target",
         "construction_studies", "revision_studies", "geometry", "techniques", "offered",
         "checks", "part_gaps", "candidates", "reviews", "final_review", "verified_applications", "stop",
-        "images", "missing_images",
+        "images", "missing_images", "mechanism_decisions", "bearing_plan", "reserved_bearings", "section_plan", "section_fits",
     )
     result = {key: notes[key] for key in fields if key in notes}
     retrieval = notes.get("retrieval")

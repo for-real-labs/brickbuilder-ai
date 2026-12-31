@@ -1,12 +1,13 @@
 """Find detachable loads by graph cuts. Fit an interface without rebuilding the load."""
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from itertools import islice
 
 import numpy as np
 
-from . import assemblies, connector_fit, ldraw, motion, parts, physical
+from . import assemblies, connector_fit, donor_fit, ldraw, motion, parts, physical
 
 
 @dataclass
@@ -326,7 +327,13 @@ def trial(draft, load, choice):
         ), second
 
 
-def replay(draft, root, option):
+def named_load(model, root):
+    p = model[root]
+    ids = [i for i, q in enumerate(model) if q.section == p.section]
+    return Load(root, ids, [], p.matrix, p.section)
+
+
+def replay(draft, root, option, donor=None):
     if (
         not draft.ready()
         or type(root) != int
@@ -335,6 +342,20 @@ def replay(draft, root, option):
         or option < 0
     ):
         raise ValueError("Bad moving section")
+    if donor is not None:
+        load = named_load(draft.parts, root)
+        if donor.startswith("cut/"):
+            donor = donor[4:]
+            graph = physical.analyze(draft.parts, planning=False)[3]
+            load = load_at(draft.parts, graph, ports(draft.parts), root)
+            if not load:
+                raise ValueError("Lost donor load")
+        choices = donor_fit.choices(draft.parts, load, assemblies.resolve(donor))
+        for i, choice in enumerate(choices):
+            if i == option and (result := trial(draft, load, choice)):
+                result[0].report["retrofits"][-1]["donor"] = donor
+                return result[0]
+        raise ValueError("Donor no longer fits")
     graph = physical.analyze(draft.parts, planning=False)[3]
     load = load_at(draft.parts, graph, ports(draft.parts), root)
     if load:
@@ -440,8 +461,10 @@ def sampled_path(model, moving, pairs, other):
     return count - 1
 
 
-def measure(draft, graph, limit=8, *, paths=None):
+def measure(draft, graph, limit=8, *, paths=None, features=()):
     model = draft.parts
+    from . import functional
+
     pairs = pairs_of(model, draft.report, graph)
     observations = []
     retrofits = {}
@@ -464,7 +487,24 @@ def measure(draft, graph, limit=8, *, paths=None):
             limit = max(limit, 1)
         if row["moving"] <= 0 or limit <= 0:
             continue
-        options = connector_fit.rotations(host, leaf, 30)
+        preferred = retrofits[i][1] if i in retrofits else 30
+
+        labels = set().union(
+            *(functional.words(model[k].section) for k in ids if k not in mounts)
+        )
+        goals = functional.goals_for(features, labels)
+        lifting = "lift" in goals and leaf.part == "3938" and i not in retrofits
+        if lifting:
+            # The closest stop can show travel while barely raising the load.
+            if np.allclose(leaf.matrix, parts.TILT_ROTATIONS[35]):
+                preferred = 12
+            elif np.allclose(leaf.matrix, parts.TILT_ROTATIONS[12]):
+                preferred = 35
+        options = (
+            connector_fit.rotations(host, leaf, preferred, near_preferred=True)
+            if lifting
+            else connector_fit.rotations(host, leaf, preferred)
+        )
         if i in retrofits and leaf.part in {"3679", "14418"}:
             desired = retrofits[i]
             options = sorted(options, key=lambda item: item[0] != desired)
@@ -477,6 +517,10 @@ def measure(draft, graph, limit=8, *, paths=None):
             a, b = payload["tested_angles"]
             target = b if payload["degrees"] == a else a
             options = [([payload["degrees"], target], parts.pivot_lid(host, target))]
+        check_fold = "fold" in goals
+        # Left and right leaves often stow in opposite directions. Only count
+        # an endpoint after it has also passed the ordinary clearance checks.
+        fallback = None
         for angles, other in options:
             if limit <= 0:
                 break
@@ -496,19 +540,34 @@ def measure(draft, graph, limit=8, *, paths=None):
                 if samples < 0:
                     row["proof"] = "intermediate collision"
                     continue
-                if paths is not None:
-                    paths.append((mounts, {k: posed[k] for k in ids}, row))
-                row.update(
-                    angles=angles,
-                    proof="sweep"
+                updates = {k: posed[k] for k in ids}
+                proof = {
+                    "angles": angles,
+                    "proof": "sweep"
                     if intervals
                     else "sampled"
                     if samples
                     else "two poses",
-                    intervals=intervals,
-                    samples=samples,
-                )
+                    "intervals": intervals,
+                    "samples": samples,
+                }
+                if (
+                    check_fold
+                    and functional.fold_check(model, mounts, updates)[0] != "passed"
+                ) or (
+                    lifting
+                    and functional.check("lift", model, (mounts, updates, proof))[0] != "passed"
+                ):
+                    if fallback is None:
+                        fallback = (updates, proof)
+                    continue
+                fallback = updates, proof
                 break
+        if fallback is not None:
+            updates, proof = fallback
+            row.update(proof)
+            if paths is not None:
+                paths.append((mounts, updates, row))
     return observations
 
 
@@ -601,7 +660,17 @@ def compatible(model, paths):
     return True
 
 
-def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
+def propose(
+    draft,
+    rows,
+    candidates,
+    *,
+    prior=(),
+    evidence=None,
+    features=(),
+    donors=(),
+    decisions=None,
+):
     from . import functional
 
     pairs = defaultdict(list)
@@ -646,11 +715,16 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
         if remaining <= 0:
             break
         row["decision"] = "retain original after fit checks"
+        # Paired loads install atomically. Count both halves, excluding unrelated attachments.
+        carried = {i for load in group for i in load.ids}
+        if not functional.carries_section(draft.parts, carried, label):
+            row["decision"] = "only a fragment of the named section moves"
+            continue
         fitted = draft
         edits = []
         tested = []
         for load in group:
-            opts = list(enumerate(options(fitted.parts, load)))
+            opts = list(enumerate(options(fitted.parts, load))) if load.points else []
             if tested:
                 # Prefer a matched pair of carriers instead of an asymmetric extension.
                 first = fitted.report["retrofits"][-1]
@@ -676,9 +750,45 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
                     for batch in by_kind.values()
                     if len(batch) > k
                 ]
-            for j, choice in islice(opts, min(remaining, 13)):
+            borrowed = []
+            from .donor_fit import FAMILIES
+
+            for module in donors:
+                role = FAMILIES[module.pieces[0].part]
+                if role not in goals or (
+                    tested and module.pieces[module.roots].part != first["parts"][-1]
+                ):
+                    continue
+                proposed = list(donor_fit.choices(fitted.parts, load, module))
+                if decisions is not None:
+                    decisions.append(
+                        {
+                            "key": module.key,
+                            "section": label,
+                            "root": load.root,
+                            "reason": "available, not tried"
+                            if proposed
+                            else "no compatible seat or independent load",
+                        }
+                    )
+                for j, choice in enumerate(proposed):
+                    borrowed.append(((j, module.key), choice))
+            # Rotate sources before spending the placement allowance on offsets.
+            borrowed.sort(key=lambda item: item[0][0])
+            for j, choice in islice(borrowed[:6] + opts, min(remaining, 13)):
                 remaining -= 1
                 row["attempts"] += 1
+                attempt = {
+                    "section": label,
+                    "root": load.root,
+                    "parts": [p.part for p in choice[2][0][:2]],
+                    "angles": list(choice[1]),
+                    "reason": "assembly or travel check failed",
+                }
+                if isinstance(j, tuple):
+                    attempt["key"] = j[1]
+                if decisions is not None:
+                    decisions.append(attempt)
                 result = trial(fitted, load, choice)
                 if not result:
                     continue
@@ -693,14 +803,23 @@ def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
                     functional.check(goal, candidate.parts, path)[0] != "passed"
                     for goal in requirements
                 ):
+                    attempt["reason"] = "functional goal missed"
                     row["goal_misses"] = row.get("goal_misses", 0) + 1
                     continue
                 if not compatible(candidate.parts, retained + tested + [path]):
+                    attempt["reason"] = "conflicts with another moving section"
                     row["conflicts"] = row.get("conflicts", 0) + 1
                     continue
+                attempt["reason"] = "passed locally, pending group replay"
                 tested.append(path)
                 fitted = candidate
-                edits.append((load.root, j))
+                if isinstance(j, tuple):
+                    candidate.report["retrofits"][-1]["donor"] = j[1]
+                    edits.append(
+                        (load.root, j[0], ("cut/" if load.points else "") + j[1])
+                    )
+                else:
+                    edits.append((load.root, j))
                 break
             else:
                 break
@@ -750,20 +869,43 @@ def finish(root, chosen, draft, records, features):
             code = code.rstrip()[:-1] + ',"close")'
             changed = True
     rows, candidates, graph = evaluate(draft, features)
+    decisions = []
+    donors = donor_fit.offered(root, decisions)
+    if donors:
+        for label, row in rows.items():
+            if (
+                2 <= row["pieces"] <= 160
+                and label not in {"Main", "Custom assembly"}
+                and row["decision"] == "keep rigid geometry"
+                and set(row["functions"]) & {"pose", "pivot", "swivel"}
+                and not any(c.label == label for c in candidates)
+            ):
+                i = next(i for i, p in enumerate(draft.parts) if p.section == label)
+                candidates.append(named_load(draft.parts, i))
     evidence = []
     original = draft
     if not draft.report.get("retrofits"):
         prior = []
         if candidates:
-            measure(draft, graph, paths=prior)
+            measure(draft, graph, paths=prior, features=features)
         candidate, edits = propose(
-            draft, rows, candidates, prior=prior, evidence=evidence, features=features
+            draft,
+            rows,
+            candidates,
+            prior=prior,
+            evidence=evidence,
+            features=features,
+            donors=donors,
+            decisions=decisions,
         )
         if edits or changed:
             code = (
                 code
                 + "\n"
-                + "\n".join(f"seatSection({i},{option})" for i, option in edits)
+                + "\n".join(
+                    "seatSection(" + json.dumps(edit, ensure_ascii=False)[1:-1] + ")"
+                    for edit in edits
+                )
                 + "\n"
             )
             fitted, info = stage(root, "motion", code)
@@ -792,9 +934,34 @@ def finish(root, chosen, draft, records, features):
         rows[p.section or "Main"]["basic"] += int(p.part in BASIC)
     paths = []
     connections = measure(
-        draft, graph, limit=8 + len(draft.report.get("retrofits", [])), paths=paths
+        draft,
+        graph,
+        limit=8 + len(draft.report.get("retrofits", [])),
+        paths=paths,
+        features=features,
     )
+    installed = draft.report.get("retrofits", [])
+    for attempt in decisions:
+        if attempt["reason"] == "passed locally, pending group replay":
+            attempt["reason"] = (
+                "installed"
+                if any(
+                    r["root"] == attempt["root"]
+                    and r.get("donor") == attempt.get("key")
+                    for r in installed
+                )
+                else "group or replay rejected"
+            )
     report = {
+        "attempts": [
+            a
+            for a in decisions
+            if a["reason"] != "available, not tried"
+            or not any(
+                b.get("root") == a["root"] and b.get("key") == a["key"] and "parts" in b
+                for b in decisions
+            )
+        ],
         "sections": rows,
         "combinations": evidence,
         "cover": draft.report.get("payload_transfer"),

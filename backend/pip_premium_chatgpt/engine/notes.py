@@ -16,7 +16,9 @@ def read(file):
 
 def keep(row, *keys):
     return {
-        k: row[k] for k in keys if k in row and row[k] is not None and row[k] not in ("", [], {})
+        k: row[k]
+        for k in keys
+        if k in row and row[k] is not None and row[k] not in ("", [], {})
     }
 
 
@@ -93,6 +95,115 @@ def reason_rows(root, applied):
     return used
 
 
+def mechanism_decisions(root, final):
+    """Only claim a transfer from final, replayed geometry, never from a suggestion."""
+    from .donor_fit import FAMILIES
+
+    fits = read(root / "section-fits.json")
+    shortlist = read(root / "bearing-options.json") or []
+    reservations = read(root / "bearing-plan.json").get("trials", [])
+    reserved = [
+        r for r in final.get("changes", []) if r.get("action") == "reserved bearing"
+    ]
+    offered = read(root / "assembly-options.json") or []
+    plan = read(root / "section-plan.json") or []
+    options = {r["key"]: r for r in [*offered, *shortlist]}
+    shown = {r["key"] for r in offered}
+    used = {r["donor"] for r in fits.get("installed", []) if r.get("donor")}
+    used.update(r["key"] for r in reserved)
+    for row in reservations:
+        options.setdefault(row["key"], {"ids": row["parts"], "section": row["section"]})
+        if row["proof"]:
+            shown.add(row["key"])
+    if cover := fits.get("cover"):
+        used.add(cover["source"])
+    for row in final.get("assembly_transfers", []):
+        if row.get("installed"):
+            used.add(row.get("resolved", row["key"]))
+    payload = read(root / "payload-fit.json")
+    attempts = fits.get("attempts", []) + payload.get("attempts", [])
+    for pose in payload.get("poses", []):
+        used.add(pose["source"])
+    keys = list(
+        dict.fromkeys(
+            [
+                *options,
+                *(k for r in plan for k in r["candidates"]),
+                *(r["key"] for r in attempts if r.get("key")),
+                *sorted(used),
+            ]
+        )
+    )
+    summary = []
+    for key in keys:
+        item = options.get(key, {})
+        checks = [r for r in attempts if r.get("key") == key]
+        reasons = list(dict.fromkeys(r["reason"] for r in checks))
+        reasons.extend(
+            r["reason"]
+            for r in final.get("assembly_transfers", [])
+            if r.get("key") == key and r.get("reason")
+        )
+        ids = item.get("ids") or next(
+            (r["parts"] for r in checks if r.get("parts")), []
+        )
+        same_interface = [
+            r["section"]
+            for r in fits.get("connections", [])
+            if ids and r["parts"][0] == ids[0] and r["parts"][1] in ids
+        ]
+        if key in used:
+            status = "installed"
+        elif any("parts" in r for r in checks):
+            status = "tested and declined"
+        elif reasons:
+            status = "not selected"
+        elif not fits:
+            status = "no final fitting record"
+        elif key not in options:
+            status = "outside shortlist"
+        else:
+            status = "no recorded fitting attempt"
+
+            role = FAMILIES.get((item.get("ids") or [""])[0])
+            if role:
+                relevant = [
+                    s
+                    for s in fits.get("sections", {}).values()
+                    if role in s["functions"]
+                ]
+                reasons.extend(
+                    sorted(
+                        {
+                            s["decision"]
+                            for s in relevant
+                            if s.get("decision") != "installed"
+                        }
+                    )
+                )
+                if not relevant:
+                    reasons.append("no final section matched this movement")
+                elif not reasons:
+                    reasons.append("another placement selected")
+            elif item.get("ids"):
+                reasons.append("no automatic adapter for this interface")
+        summary.append(
+            {
+                "key": key,
+                "source": key.partition(":")[0],
+                "section": item.get("section"),
+                "parts": ids,
+                "matching_interfaces_in_build": same_interface,
+                "targets": item.get("targets", [])
+                or [r["section"] for r in plan if key in r["candidates"]],
+                "shown_to_designer": key in shown,
+                "status": status,
+                "reasons": list(dict.fromkeys(reasons)),
+            }
+        )
+    return summary
+
+
 def describe(root):
     """Keep requested changes, decisions and verified improvements separate."""
     attempt = read(root / "attempt.json")
@@ -105,7 +216,9 @@ def describe(root):
     selected = attempt.get("selected")
     rows = {k: read(root / k / "validation.json") for k in attempt.get("variants", {})}
     final = rows.get(selected, {})
-    body = read(root / final.get("body_study", {}).get("basis", "body-study") / "decision.json")
+    body = read(
+        root / final.get("body_study", {}).get("basis", "body-study") / "decision.json"
+    )
     for_image = keep(refs, "title", "source", "reason", "assembly_replayed", "search")
     sections = [
         keep(r, "region", "file", "ids", "lesson", "technique", "image", "search")
@@ -117,10 +230,14 @@ def describe(root):
         for f in plan.get("features", [])
         if f["id"] not in covered and f.get("references")
     }
-    revisions = {p.stem: read(p) for p in sorted((root / "techniques").glob("vision-*.json"))}
+    revisions = {
+        p.stem: read(p) for p in sorted((root / "techniques").glob("vision-*.json"))
+    }
     notes = {
         "version": 1,
-        "revision_studies": {k: v["studies"] for k, v in revisions.items() if v.get("studies")},
+        "revision_studies": {
+            k: v["studies"] for k, v in revisions.items() if v.get("studies")
+        },
         **keep(attempt, "selected", "finished", "cost_usd"),
         "subject": target.get("subject", ""),
         "example": for_image,
@@ -128,6 +245,11 @@ def describe(root):
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
         "construction_plan": read(root / "construction-plan.json"),
+        "bearing_plan": read(root / "bearing-plan.json"),
+        "reserved_bearings": [
+            r for r in final.get("changes", []) if r.get("action") == "reserved bearing"
+        ],
+        "mechanism_decisions": mechanism_decisions(root, final),
         "section_plan": read(root / "section-plan.json"),
         "section_fits": read(root / "section-fits.json"),
         "payload_fit": read(root / "payload-fit.json"),
@@ -146,8 +268,18 @@ def describe(root):
             if re.fullmatch(r"(draft|vision-\d+)", f.stem)
         },
         "checks": {
-            **keep(final, "parts", "components", "wheel_sets", "rims", "clip_hinges", "changes"),
-            **keep(final.get("assembly", {}), "replay_verified", "verified_connections"),
+            **keep(
+                final,
+                "parts",
+                "components",
+                "wheel_sets",
+                "rims",
+                "clip_hinges",
+                "changes",
+            ),
+            **keep(
+                final.get("assembly", {}), "replay_verified", "verified_connections"
+            ),
         },
         "candidates": {},
         "reviews": [],
@@ -156,15 +288,31 @@ def describe(root):
     for k, row in rows.items():
         for change in row.get("changes", []):
             requested = change.get("action") == "mount request"
-            failed = change.get("action") == "part preference" and change.get("failures")
+            failed = change.get("action") == "part preference" and change.get(
+                "failures"
+            )
             if requested or failed:
                 gap = keep(
-                    change, "part", "intent", "section", "color", "xzy", "direction",
-                    "seat", "requested_host", "failures", "used", "used_color", "supports",
+                    change,
+                    "part",
+                    "intent",
+                    "section",
+                    "color",
+                    "xzy",
+                    "direction",
+                    "seat",
+                    "requested_host",
+                    "failures",
+                    "used",
+                    "used_color",
+                    "supports",
                     "proposed_alternative",
                 )
-                gap.update(candidate=k, selected=k == selected,
-                           source="agent request" if requested else "placement check")
+                gap.update(
+                    candidate=k,
+                    selected=k == selected,
+                    source="agent request" if requested else "placement check",
+                )
                 notes.setdefault("part_gaps", []).append(gap)
         summary = keep(row, "valid", "parts", "completion", "rims")
         summary.update(keep(row, "figure"))
@@ -201,7 +349,9 @@ def describe(root):
         if request.get("reopen"):
             decision["reopened"] = request["reopen"]
         if step.get("study"):
-            decision["body_choice"] = read(root / step["study"] / "decision.json").get("config", {})
+            decision["body_choice"] = read(root / step["study"] / "decision.json").get(
+                "config", {}
+            )
         options = {}
         previous = {r["id"] for r in rows[base].get("techniques", [])}
         for key in step.get("candidates", []):
@@ -235,7 +385,9 @@ def describe(root):
             # An improvement may still be partial. Only label full visible matches fixed.
             ids = set(options.get(chosen, {}).get("improved", []))
             decision["fixed"] = [
-                c["id"] for c in ballot[chosen].get("checks", []) if c["id"] in ids and fit(c) == 4
+                c["id"]
+                for c in ballot[chosen].get("checks", [])
+                if c["id"] in ids and fit(c) == 4
             ]
         if ballot and not ballot.get(chosen, {}).get("error"):
             grades = ballot
@@ -258,7 +410,12 @@ def describe(root):
         if usage := attempt.get("usage"):
             retrieval["cost_usd"] = {
                 name: round(
-                    sum(row["usd"] for phase, row in usage.items() if phase.startswith(prefix)), 9
+                    sum(
+                        row["usd"]
+                        for phase, row in usage.items()
+                        if phase.startswith(prefix)
+                    ),
+                    9,
                 )
                 for name, prefix in groups.items()
             }
