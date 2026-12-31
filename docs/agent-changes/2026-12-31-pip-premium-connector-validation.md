@@ -2,6 +2,7 @@
 
 - **Date** 2026-12-31
 - **Agent** Pip Premium (`pip-premium`)
+- **Pull request** [687](https://github.com/for-real-labs/brickbuilder-ai/pull/687)
 
 ## What changed
 
@@ -19,7 +20,7 @@ The agent ID, supplier palette, pricing, generation limits and other agents are 
 
 ## Results
 
-One local 707-piece adaptation passed physical validation, inventory matching, saved replay and the frontend reader. The guide covered 550 steps including 31 joins. A regression exposed a duplicate stud on a previous 516-piece assembly. Correcting it preserved its 562 ordinary stud contacts. No paid generations were run.
+One local 707-piece adaptation passed physical validation, inventory matching, saved replay and the frontend reader. The guide covered 550 steps including 31 joins. A regression exposed a duplicate stud on a previous 516-piece assembly. Correcting it preserved its 562 ordinary stud contacts. The first full run exposed eight failures related to duplicate seating. All 689 regression tests passed after the correction. No paid generations were run.
 
 ## Not verified
 
