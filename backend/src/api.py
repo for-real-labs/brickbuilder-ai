@@ -124,6 +124,9 @@ if os.getenv("MCP_ENABLED", "false").lower() == "true":
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from .requests.validationRecovery import start_validation_recovery
+
+    validation_task = start_validation_recovery(generation_storage)
     alert_task = start_owner_alert_worker(generation_storage.client if generation_storage else None)
     postage_task = start_postage_monitor(generation_storage.client if generation_storage else None)
     postcard_task = start_postcard_worker(generation_storage.client if generation_storage else None)
@@ -138,6 +141,9 @@ async def lifespan(app: FastAPI):
         else:
             yield
     finally:
+        if validation_task:
+            validation_task.cancel()
+            await asyncio.gather(validation_task, return_exceptions=True)
         if not getattr(app.state, "generation_drain_attempted", False):
             await drain_generation_tasks()
         if postage_task:
