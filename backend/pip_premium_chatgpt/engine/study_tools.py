@@ -278,3 +278,28 @@ def compact_roots(model, graph):
                 + ", ".join(rows)
                 + ". Design a new outer contour from scratch on the exposed end. Do not restore the old extension."
             )
+
+
+def flat_wheel(x, y, z, rim):
+    """A horizontal 44309 tire on a 56145 rim and vertical cross axle."""
+    if rim not in parts.colors("56145") or rim in (16, 24):
+        raise ValueError("Unavailable rim color")
+
+    def piece(n, dx, dy, dz, turn=0):
+        return ldraw.Instance(
+            n,
+            0,
+            np.array([x + dx, y + dy, z + dz], float),
+            parts.tilt_rotation(turn).round(),
+            SECTION,
+        )
+
+    stack = [
+        piece("3004", 0, -24, 0),
+        piece("87087", -10, -48, 0),
+        piece("87087", 10, -48, 0),
+        piece("32064a", 0, -38, -34, 90),
+    ]
+    for n, c in (("3705", 0), ("56145", rim), ("44309", 0)):
+        stack.append(mechanical.place(stack[-1], n, c))
+    return stack

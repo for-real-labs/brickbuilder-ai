@@ -1,7 +1,7 @@
 ---
 name: brickbuilder-fix-model-or-add-example
 description: >-
-  Use in BrickBuilder or Pip LEGO context for "fix model", "fix this model", "add as example", "add this as an example", "add example", "update learnings" or "add learnings". Start from an existing build, model link, instructions or photo, even without an earlier generation or fix. Continue the review through feedback and approval. Save only an approved revision the user asks to add to Pip Premium.
+  Use in BrickBuilder or Pip LEGO context for "fix model", "fix this model", "add as example", "add this as an example", "add example", "upload to Pip", "add example to Pip", "update learnings" or "add learnings". Start from an existing build, model link, instructions or photo, even without an earlier generation or fix. Continue the review through feedback and approval. Save only an approved revision the user asks to add to Pip Premium.
 ---
 
 # BrickBuilder Fix Model or Add Example
@@ -10,7 +10,7 @@ Help the user fix one model or add a build directly to Pip Premium. Keep the ori
 
 ## Physical assembly validation is optional for examples
 
-An approved example can be saved without a physical build, assembly replay, collision clearance or full part profiles. Use [visual registration](references/registration.md#visual-examples) for that path. Keep the exact source geometry, inspect the renders, record substitutions and uncertainty, and label all lessons as visual observations. Unsupported parts and failed assembly checks do not block this path. Never claim a verified connection or a buildable model without evidence. Preserve the normal checks for generated builds and replay-verified examples.
+For an approved 3D build intended for reuse, first try the editable, replay-verified path. A visual-only record cannot serve as the editable starting assembly. An approved example can be saved without a physical build, assembly replay, collision clearance or full part profiles. Use [visual registration](references/registration.md#visual-examples) for that path. Keep the exact source geometry, inspect the renders, record substitutions and uncertainty, and label all lessons as visual observations. Unsupported parts and failed assembly checks do not block this path. Never claim a verified connection or a buildable model without evidence. Preserve the normal checks for generated builds and replay-verified examples.
 
 ## Choose the starting point
 
@@ -59,6 +59,10 @@ Prepare this privately for the proposal or approved save. Do not make the user l
 - For a visual study, use the expanded LDraw order and available views to select regions. Record only observed details. For a checked assembly, open `extraction.json`, the section renders, assembly and part list. Use source sections or MPD submodels first. For a flat export, the checker proposes connected groups. Inspect them in the whole model, split or merge them at meaningful joints, and name them after visible functions. Group paired elements when their symmetry matters. Keep their exact placement numbers and supporting contacts.
 - Identify the relevant part IDs, colors, orientations, offsets, anchors and clearances. Match `possible_techniques` against executed helpers, measured geometry and the earlier critique. A common part alone is weak evidence. Verify where a method is used before associating it with a section. Treat a technique inferred from LDraw as an observation.
 - For each distinct successful fix, explain what to look for, which pieces to use, how they attach, why that worked and where it would fail. Separate reusable connections from subject-specific styling. Keep useful unchanged sections too. Deduplicate against the existing library and include these specifics in any approval question.
+
+## Register the final build for Premium editing
+
+Treat “upload to Pip” and “add example to Pip” like “add as example” when the user means the reference library. After iteration and approval, use the exact final geometry and the [editable registration checklist](references/registration.md#check-that-pip-can-adapt-a-reviewed-premium-model). Keep useful sections and methods independently searchable. Run the offline checks even for a model supplied by URL. Do not substitute the linked original for the revision the user approved. If only visual registration is possible, explain the failed checks and explicitly label the save as visual. Never claim it is editable.
 
 ## Expand search keywords before saving
 

@@ -311,3 +311,63 @@ def test_shorter_beams_are_verified_before_being_offered():
     options = list(study_tools.compact_roots(model, graph))
     assert any("bill:" in line and "3020" in line for line in options)
     assert not list(study_tools.compact_roots(model, [{} for _ in model]))
+
+
+@geometry
+def test_flat_road_spare_requires_both_side_studs_and_axle():
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import mechanical
+
+    deck = ldraw.Instance("3035", 0, np.array([0.0, 0.0, -10.0]), np.eye(3))
+    stack = study_tools.flat_wheel(0, 0, 0, 71)
+    model = [deck, *stack]
+    report = physical.analyze(model)[0]
+    assert report["exportable"] and report["assembly"]["replay_verified"]
+    assert report["mechanical_connections"] == {"axle": 1, "axle_hole": 1, "tire": 1}
+    assert abs(stack[-1].matrix[1, 2]) == 1
+    assert mechanical.flat_wheel_hosts(model) == {4}
+    for i in [2, 3, 5, 6, 7]:
+        partial = model[:i] + model[i + 1 :]
+        assert not mechanical.flat_wheel_hosts(partial)
+        assert not physical.analyze(partial)[0]["exportable"]
+    stack[-1].xyz[2] += 1
+    assert not mechanical.flat_wheel_hosts(model)
+    assert not physical.analyze(model)[0]["exportable"]
+
+
+@geometry
+def test_profile_moves_attached_additions_and_preserves_both_tail_positions():
+    from pip_premium_chatgpt.engine import study_motion
+
+    m, digest = study_edits.base("perched-toucan")
+    program = f'''editStudy("perched-toucan","{digest}")
+studyProfile("torso",-352,40)
+studyPivot(271,0,4)
+studyRemove(630)
+studyPart("3001",4,-10,-640,30,90)'''
+    d = repair.construct(program)
+    assert d.ready()
+    details = d.report["study_adaptation"]
+    assert len(details["profile"]["cut"]) == 6
+    assert details["poses"][0]["degrees"] == [45, 22.5]
+    assert d.parts[-1].xyz.tolist() == [-10, -616, 70]
+    assert m[-1].xyz.tolist() == [-10, -624, 30]
+    with pytest.raises(ValueError, match="protected"):
+        repair.construct(program + "\nstudyRemove(272)")
+    with pytest.raises(ValueError, match="Missing independent"):
+        study_motion.alternate(d.parts, 1)
+
+
+@geometry
+def test_trim_follows_the_joint_graph_across_section_labels():
+    from pip_premium_chatgpt.engine import study_motion
+
+    for source, anchor, count in [
+        ("perched-toucan", 271, 18),
+        ("ring-necked-pheasant", 76, 15),
+    ]:
+        m, _ = study_edits.base(source)
+        hosts, levels = study_motion.moving_branch(m, anchor)
+        assert len(hosts) == 2 and sum(map(len, levels)) == count
+        assert len(set.union(*levels[:3])) >= 4

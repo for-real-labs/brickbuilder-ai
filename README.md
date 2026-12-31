@@ -59,6 +59,7 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 | “Add as example” with a new source | Checks the source and library, shows the proposed model and asks you to approve and save the exact revision. |
 | “Looks good except for the roof.” | Revises the model and shows it again. |
 | “Looks good.” | Lists the proposed additions and asks whether to update learnings. Nothing is saved yet. |
+| “Upload to Pip” or “add example to Pip” after approving a revision | Registers the approved 3D drawing for Premium edits when replay passes, indexes its useful sections and techniques and checks retrieval. Visual-only entries stay advisory. |
 | “It’s good, add as example.” | Saves the approved build, sections, parts, techniques and lessons. “Update learnings” or “add learnings” after approval also works. |
 | “Yes” to a specific approval and save proposal | Saves the revision and scope in that proposal. |
 

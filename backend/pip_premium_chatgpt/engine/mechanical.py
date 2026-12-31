@@ -238,3 +238,42 @@ def bracket_mounts(model, moving, buckets):
                     mounts[i] = entry
                     break
     return mounts
+
+
+def flat_wheel_hosts(model):
+    """Recognize only the measured transverse axle brick seated on two side studs.
+
+    This adds a receiver orientation. All regular stud, withdrawal, mesh,
+    mechanical signature and assembly checks still apply.
+    """
+    if not any(p.part == "32064a" for p in model):
+        return set()
+
+    def pose(p):
+        return p.part, tuple(p.xyz), tuple(p.matrix.flat)
+
+    from collections import Counter
+
+    index = Counter(
+        pose(p) for p in model if p.part in {"87087", "3705", "56145", "44309"}
+    )
+
+    def unique(p):
+        return index[pose(p)] == 1
+
+    hosts = set()
+    for i, host in enumerate(model):
+        if host.part != "32064a" or not np.array_equal(
+            host.matrix, parts.tilt_rotation(90).round()
+        ):
+            continue
+        if not all(
+            unique(ldraw.Instance("87087", 0, host.xyz + [x, -10, 34], np.eye(3)))
+            for x in (-10, 10)
+        ):
+            continue
+        axle = place(host, "3705", 0)
+        rim = place(axle, "56145", 71)
+        if unique(axle) and unique(rim) and unique(place(rim, "44309", 0)):
+            hosts.add(i)
+    return hosts

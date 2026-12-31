@@ -16,6 +16,7 @@ from . import (
     portfolio,
     premium_studies,
     reviewed_build,
+    study_motion,
     study_tools,
 )
 from .build import Draft
@@ -82,7 +83,7 @@ def candidate(design):
             if name in available and re.search(r"\b(?:" + pattern + r")\b", text):
                 return name
     # Keep the seated figure rig and purpose-built silhouette alternatives.
-    if domain == "figure" or premium_studies.select(text, domain):
+    if premium_studies.select(text, domain):
         return None
     model = studies.get("model") or {}
     key = model.get("id", "")
@@ -92,7 +93,7 @@ def candidate(design):
             key = parent
     if key.startswith("reviewed-"):
         name = key.removeprefix("reviewed-")
-        if available.get(name) == domain:
+        if available.get(name) == domain and name != "waters-edge":
             return name
     if domain == "car" and hasattr(design, "path"):
         manifest = design.path / "body-study/coupe-example.json"
@@ -221,6 +222,8 @@ def compile_edits(commands):
         sections[p.section].append(i)
     plan = {}
     shifts = {}
+    joints = {}
+    contour = None
     for cmd in commands[1:]:
         match cmd:
             case ["studyPlan", str(label), str(action), str(reason)]:
@@ -244,6 +247,26 @@ def compile_edits(commands):
                 shifts[label] = [dx, dy, dz]
                 for i in sections[label]:
                     model[i - 1].xyz = original[i - 1].xyz + shifts[label]
+            case ["studyPivot", int(anchor), int(depth), int(c)]:
+                if (
+                    anchor in joints
+                    or len(joints) >= 4
+                    or c not in ldraw.palette()
+                    or c in (16, 24)
+                ):
+                    raise ValueError("Expected distinct hinge anchor and valid color")
+                hosts, levels = study_motion.moving_branch(original, anchor)
+                if depth < 0 or depth >= len(levels):
+                    raise ValueError("Invalid joint depth")
+                keep = set.union(*(levels[: depth + 1] if depth else levels))
+                removed.update(i + 1 for i in set.union(*levels) - keep)
+                joints[anchor] = (hosts, keep, c)
+            case ["studyProfile", str(label), int(y), int(dz)]:
+                if contour or dz not in (20, 40, -20):
+                    raise ValueError("Choose one tested profile")
+                contour = (label, y, dz)
+            case ["studyFlatWheel", int(x), int(y), int(z), int(rim)]:
+                added.extend(study_tools.flat_wheel(x, y, z, rim))
             case ["studyWheel", int(x), int(y), int(z), str(side), int(size), int(rim)]:
                 added.extend(study_tools.wheel(x, y, z, side, size, rim))
             case ["studyJoint", str(kind), int(c), int(x), int(y), int(z), int(angle)]:
@@ -298,6 +321,29 @@ def compile_edits(commands):
                 raise ValueError(f"Invalid study command {str(cmd)[:130]}")
     if not added or len(added) > 400 or len(removed) == len(model):
         raise ValueError("Keep a connected source anchor and add 1-400 pieces")
+    for hosts, keep, c in joints.values():
+        if any(i + 1 in removed for i in hosts | keep):
+            raise ValueError(
+                "Do not remove or replace a protected joint. Use studyPivot to trim."
+            )
+        for i in keep:
+            if c in parts.colors(model[i].part):
+                model[i].color = c
+    reshaped = {}
+    if contour:
+        label, y, dz = contour
+        graph = physical.analyze(original)[3]
+        cut = study_motion.profile_cut(original, graph, label, y)
+        if not cut or label in shifts:
+            raise ValueError("No separable course. Use the listed profile.")
+        layer, upper = cut
+        removed.update(i + 1 for i in layer)
+        reshaped = {
+            "section": label,
+            "course": y,
+            "cut": sorted(i + 1 for i in layer),
+            "shift": [0, 24, dz],
+        }
     for label, indices in sections.items():
         if label in plan:
             entry = plan[label]
@@ -317,13 +363,38 @@ def compile_edits(commands):
     if not Counter(replace(p, color=16).line() for p in added) - previous:
         raise ValueError("Build new geometry, not just a color swap")
     built = retained + added
+    ids = [i for i in range(1, len(model) + 1) if i not in removed]
+    if contour:
+        graph = physical.analyze(built)[3]
+        moving = {j for j, i in enumerate(ids) if i - 1 in upper}
+        # Follow new details attached to the upper section without crossing back into the base.
+        todo = list(moving)
+        while todo:
+            for j in graph[todo.pop()]:
+                if j >= len(ids) and j not in moving:
+                    moving.add(j)
+                    todo.append(j)
+        built = study_motion.move(built, moving, reshaped["shift"])
+        reshaped["moved"] = len(moving)
     report, _, order, _ = physical.analyze(built)
+    poses = []
+    if report["exportable"]:
+        for anchor in joints:
+            posed, info = study_motion.alternate(built, ids.index(anchor) + 1)
+            other = physical.analyze(posed)[0]
+            if not other["exportable"] or not other["assembly"]["replay_verified"]:
+                raise ValueError(
+                    f"Second hinge pose failed {other['errors'][:4]} {other['weak_links'][:3]}"
+                )
+            poses.append(dict(info, original=anchor))
     meta = {
         "source": name,
         "ordered_sha256": digest,
         "original": len(model),
         "section_plan": plan,
         "shifts": shifts,
+        "poses": poses,
+        "profile": reshaped,
         "retained": len(retained),
         "removed": sorted(removed),
         "recolored": sum(
@@ -338,7 +409,7 @@ def compile_edits(commands):
 
 def instructions(name, prompt=""):
     model, digest = base(name)
-    graph = physical.analyze(model)[3]
+    source_report, _, _, graph = physical.analyze(model)
     options = "\n".join(study_tools.compact_roots(model, graph))
     return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Reuse the engineering, freely REBUILD mismatched features. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
 editStudy("{name}","{digest}") first loads the assembly.
@@ -352,11 +423,13 @@ Existing sections and color counts for {name} ({len(model)} pieces):
 {describe(model)}
 Original interface map (sampled for large models): index, part, origin x,y,z, B=0 F=180 L=90 R=-90 yaw, external neighbor indices. Preserve the join location or substitute an equivalent fitted support.
 {study_tools.interfaces(model, graph)}
+{study_motion.guidance(model, source_report, graph)}
 Verified short interfaces if donor projections are too long:
 {options}
 If adapting to a different subject, rebuild its most distinctive mismatched section from its attachment points. Never let long internal beams force the old profile. Judge requested proportions relative to adjacent features. Focus first on one unmistakable change. Avoid spending the draft budget on decoration.
 SPECIALTY COMMANDS (use these before individual pieces):
-studyWheel(x,y,z,"R",48,71) real upright spare or display wheel: includes black bearing stand, shaft, rim, tire, retainer. Anchor is midpoint of TWO top studs at (x,y,z±10) running along Z. Leaves bottom tire clearance above flat deck. R tire to +X or L to -X. Size 48 (15413 tire 56145 rim) center x+37 y-86 diameter124, size 56 (41897 tire 56908 rim) x+47 y-86 diameter140 or compact size 0 (18977 tire 18976 rim) x+26 y-38 diameter60. Mirror X for L. Leave space for assembly. Rim color 71. Use when appropriate.
+studyFlatWheel(x,y,z,71) full road spare mounted flat on real vertical axle, rim 56145 and tire 44309 diameter 108. Anchor is midpoint of TWO exposed top studs x±10 at y,z. Entire mount included. Tire center at x,y-86,z-24. Leave clear space x±55 z-80..z+32 from y-52 upward. Use THIS for roof cargo or deck spares unless specifically requested upright. Match the low profile. Never stand a spare up just to match diameter.
+studyWheel(x,y,z,"R",48,71) upright wheel or display wheel: includes black bearing stand, shaft, rim, tire, retainer. Anchor is midpoint of TWO top studs at (x,y,z±10) running along Z. Leaves bottom tire clearance above flat deck. R tire to +X or L to -X. Size 48 (15413 tire 56145 rim) center x+37 y-86 diameter124, size 56 (41897 tire 56908 rim) x+47 y-86 diameter140 or compact size 0 (18977 tire 18976 rim) x+26 y-38 diameter60. Mirror X for L. Leave space for assembly. Rim color 71. Use when appropriate.
 studyJoint("clip",0,x,y,z,45) installs 48336 handle and 60470a clips at handle origin, pitch 30/40/45/50/55/60. Mount the handle on a +Z edge at y=stud plane minus 8, two studs x±10, keep +Z clear for tilt. "hinge" installs 3937 + 3938, pitch 15/30/45/60 at base origin.
 studyMount("accessoryID",color,hostColor,x,y,z,yaw) installs host at its origin, any listed adapter, and accessory via measured connector. For a compact flat spare studyMount("50861",0,0,x,y,z,0) uses 20482 stud mount and 50862 rim, diameter 54, host Y=deck minus 8. Use only at appropriate scale. Use these scored candidates when they fit:
 {study_tools.choices(prompt)}"""

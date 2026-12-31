@@ -539,6 +539,11 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
     for archive in (REF / "portfolio").glob("*.zip"):
         if not archive.name.startswith("visual-"):
             (directory / archive.name).symlink_to(archive)
+    from pip_premium_chatgpt.engine import reviewed_build, study_edits
+
+    monkeypatch.setattr(reviewed_build, "REF", tmp_path)
+    monkeypatch.setattr(study_edits, "REF", tmp_path)
+    study_edits.base.cache_clear()
     monkeypatch.setattr(portfolio, "REF", tmp_path)
     portfolio.catalog.cache_clear()
     techniques.choices.cache_clear()
@@ -555,12 +560,17 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
             plan = d.feature_plan["studies"]
             if subject in {"humanoid", "human", "person"}:
                 assert plan["model"]["title"] == "Fisherman"
-            assert [s["id"] for s in plan["sections"]] == ["reviewed-test-angler-" + section]
+                assert study_edits.select(d) == "test-angler"
+                assert study_edits.base("test-angler")[1] == brief["ordered_sha256"]
+            assert [s["id"] for s in plan["sections"]] == [
+                "reviewed-test-angler-" + section
+            ]
             assert "reviewed-test-angler-" + section in str(features.blocks(d))
             assert "lesson-test-angler-" + section in str(techniques.suggestions(d))
         other = design(tmp_path / "other", "bird", "feet", "")
         assert "test-angler" not in str(features.blocks(other) + techniques.suggestions(other))
     finally:
+        study_edits.base.cache_clear()
         portfolio.catalog.cache_clear()
         techniques.choices.cache_clear()
 

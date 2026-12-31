@@ -309,6 +309,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if len(errors) < 100:
             errors.append([reason, *idx])
 
+    from .mechanical import flat_wheel_hosts
+
+    carriers = flat_wheel_hosts(parts) if backfill else set()
     handles = handle_clip.joints(parts, issue) if backfill else {}
     stem_hosts = hollow_studs.joints(parts, issue) if backfill else {}
     clip_hosts = set(handles.values())
@@ -398,6 +401,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in stem_hosts
             and i not in handles
             and i not in clip_hosts
+            and i not in carriers
             and i not in rod_parts
             and not tilted_ball
             and not tabletop
