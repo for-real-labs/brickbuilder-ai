@@ -21,6 +21,7 @@ from . import (
     loop_repair,
     multiview,
     pivot_fit,
+    rib_fit,
     sweep_fit,
 )
 from .design import design, predictions
@@ -158,12 +159,21 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
         body = contour_fit.candidate(workshop, depth, source / "body-fit")
         if body:
             choices.append(body)
+    swept = sweep_fit.candidate(workshop, source, source / "swept-fit")
+    if swept:
+        choices.append(swept)
+    shaped = rib_fit.candidate(workshop, choices[-1], source / "rib-fit")
+    if shaped:
+        choices.append(shaped)
     face = face_fit.candidate(workshop, choices[-1], source / "face-fit", photos[0])
     if face:
         choices.append(face)
     pool = inventory_pool.candidate(workshop, choices[-1], source / "pool-fit")
     if pool:
         choices.append(pool)
+    chin = face_fit.chin_candidate(workshop, choices[-1], source / "chin-fit")
+    if chin:
+        choices.append(chin)
     if len(choices) == 1:
         return source
     checks = [multiview.review(folder) for folder in choices]

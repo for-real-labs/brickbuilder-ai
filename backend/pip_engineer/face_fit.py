@@ -1,5 +1,6 @@
 """Move surface details past a projecting pair and pack a rounded core behind them."""
 
+import itertools
 import json
 from dataclasses import replace
 
@@ -176,3 +177,83 @@ def candidate(workshop, source, dest, photo):
                 return dest
             break
         return
+
+
+def trim_turntable(parts):
+    """Reduce a protruding rectangular chin under a yawed head and round its crown."""
+    caps = [p for p in parts if p.part == "15068" and p.matrix[1, 1] > 0.999]
+    if not caps or sum(p.part in TEETH for p in parts) != 2:
+        return
+    for i, (base, upper) in enumerate(itertools.pairwise(parts)):
+        if (base.part, upper.part) != ("3031", "3035") or base.section != upper.section:
+            continue
+        axes = base.matrix
+        if (
+            axes[1, 1] < 0.999
+            or abs(axes[2, 0]) < 0.1
+            or not np.allclose(axes, upper.matrix)
+        ):
+            continue
+        if not np.allclose(upper.xyz, base.xyz + axes @ [20, -8, 0], atol=0.01):
+            continue
+        if not any(
+            p.part == "85861"
+            and np.allclose(p.xyz, base.xyz + axes @ [10, 8, 10], atol=0.01)
+            for p in parts
+        ):
+            continue
+        centered = [
+            p
+            for p in caps
+            if 64 <= base.xyz[1] - p.xyz[1] <= 144
+            and np.linalg.norm((p.xyz - base.xyz)[[0, 2]]) < 0.01
+            and np.allclose(p.matrix[:, 2], axes[:, 0], atol=0.001)
+        ]
+        if len(centered) != 1:
+            continue
+        cap = centered[0]
+        # Locate the highest supporting stud for each half. A stepped crown
+        # may have its second seat one plate below the first.
+        result = list(parts)
+        result[i] = replace(base, part="3020", color=cap.color)
+        result[i + 1] = replace(upper, part="3032")
+        idx = next(k for k, p in enumerate(parts) if p is cap)
+        seats = {
+            tuple(np.round(axes.T @ (q.xyz + q.matrix @ stud[:3] - cap.xyz), 1))
+            for q in parts
+            if q.section == base.section
+            for stud in geometry(q.part).studs
+            if (q.matrix @ stud[3:])[1] < -0.999
+        }
+        for step in (0, 1):
+            if not all(
+                (-30, 8 * step, z) in seats and (30, 0, z) in seats for z in (-10, 10)
+            ):
+                continue
+            halves = [
+                replace(cap, xyz=cap.xyz + axes @ [-20, 8 * step, 0]),
+                replace(
+                    cap,
+                    xyz=cap.xyz + axes @ [20, 0, 0],
+                    matrix=cap.matrix @ np.diag([-1, 1, -1]),
+                ),
+            ]
+            yield result[:idx] + halves + result[idx + 1 :], step
+            return
+        return
+
+
+def chin_candidate(workshop, source, dest):
+    if not {"3020", "3032", "15068"} <= (
+        getattr(workshop, "allowed_ids", None) or set()
+    ):
+        return
+    path = source / ("seated.py" if (source / "seated.py").exists() else "build.py")
+    if not path.exists():
+        return
+    run = workshop.runner.run(path.read_text())
+    if run.error or not run.build:
+        return
+    for trial, step in trim_turntable(instances(run.build)):
+        if verify(workshop, dest, trial, {"crown_drop": step}):
+            return dest

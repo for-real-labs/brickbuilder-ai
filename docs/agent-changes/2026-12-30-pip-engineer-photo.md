@@ -210,6 +210,13 @@ A fresh 10331 run used the photo, inventory and individual part meshes. Claude u
 
 Claude preferred the swept version over the flat one after four-view review but rated it DIFFERENT. The slab torso, exposed neck and separated feathers remain visible. Model charges including comparison were $1.616944. The revised loop has not demonstrated this quality unattended. Separately, a saved draft refitted with a curved rim passed 748 viewer steps with 1,153 pieces across 44 listed IDs. Its cumulative model charges were $1.447134 and the verdict was also DIFFERENT. No physical build was tested.
 
+## Recovering depth from a flat draft
+
+The inventory reviewer can turn flat pivot-and-frond loops into independent swept assemblies. The spine fitter closes the sides with ribs supported from below, shapes the reverse shell and surrounds a cylindrical neck mount. A separate fitter shortens projecting face plates and places curved caps on measured stud levels. Each candidate needs a full validation and instruction export before visual comparison.
+
+Replayed the saved photo-only Claude draft 13 with the existing automatic end repair. Starting from its 1,184-piece flat-wing result, the solver found positions for all twelve feathers. Both banks now sweep 16° to 25°. The four-view comparison selected the swept, ribbed model with a curved display. After changing the breast curve orientation, a second comparison preferred the narrower chin. The final 1,292-piece export has 37 listed IDs and no unlisted IDs. Only 316 pieces fit the original counts and colors. The viewer replayed all 679 steps. Total generation and comparison charges were $1.666828 including the earlier run. No set model or official instructions were used.
+
+The initial generation failed. This experiment exercised the automated repairs in stages on a saved draft. A fresh unattended run remains unverified. The model was rated DIFFERENT. Reference silhouette overlap dropped from 60.69% to 53.50% and the feathers remain too widely spaced. No physical build was attempted.
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

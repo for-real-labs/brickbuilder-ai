@@ -357,3 +357,13 @@ For a supplied inventory, plan body dimensions and axes, the direction of the he
 - The short-end repair recognizes one local 61678 cap at a colliding 87087 mount and tries a raised 11477 when both replacement IDs are available. The original is retained if the review fails to improve.
 
 These repairs use local geometry. They cannot infer hidden joints from one photo or establish physical strength.
+
+## Recovering volume after mechanical repairs
+
+Claude can flatten moving sections to make an invalid design pass. In the inventory review, Engineer now looks for these cases before comparing the final four-view sheets.
+
+- When both measured fans are flat, the source fitter looks for a pivot feeding a frond in the same loop. It tries swivels with longer blades swept farther back. Both banks must yield placements before the normal full-model validation. Other pivots stay unchanged.
+- A four-stud spine on a 2 × 4 brick with a shallow, two-color reverse panel can receive a wider foundation, vertical ribs, a stepped shell with curved slopes and an optional collar. The support geometry determines the frame, height and colors. This repair requires a separate panel module.
+- On a rotated head with an overhanging two-plate base, the fitter can try narrower plates and opposed crown slopes at measured stud heights. It preserves the jaws and checks the entire assembly again.
+
+These are optional construction alternatives for matching geometry. They add local solver time and candidate images to the budgeted visual comparison. A result can pass mechanical replay and still score poorly for visible shape.

@@ -103,3 +103,75 @@ def test_only_complete_repairs_survive_token_limit(monkeypatch):
     assert patch("a=1\nb=2", reply) == "a=3\nb=2\n"
     with pytest.raises(vision.TruncatedReply):
         vision.ask("test", "compare", "judge", [], 1)
+
+
+def test_turn_fans_only_changes_pivots_used_by_blades():
+    from pip_engineer.sweep_fit import turn_fans
+
+    src = """eye=pivot(0,0,0,5,0)
+for n in (8,10):
+    A=pivot(n,2,0,20,272,f=F,lift=4,pid='85861')
+    frond(n,272,f=A,side=-1)
+"""
+    result = turn_fans(src)
+    assert result.count("swivel(") == 1
+    assert "eye = pivot(" in result
+    assert "side=-1, reach=2" in result
+    assert turn_fans(src.replace("f=A", "f=eye")) is None
+    assert turn_fans(result) is None
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="Requires meshes")
+def test_close_spine_with_ribs_and_verify_guide(tmp_path):
+    from pip_engineer import rib_fit
+    from pip_engineer.workshop import instances
+
+    w = Workshop()
+    w.allowed_ids = rib_fit.REQUIRED | {"3001", "3941"}
+    src = """module("column")
+put("3001",272,2.5,0,1.5)
+put("3001",272,2.5,3,1.5)
+module("core")
+F,B,T=core(1,6,1,6,272)
+module("panel")
+sheet([(x,z) for x in range(-2,6) for z in range(11)],484,0,f=B,short=True,vertical=True)
+sheet([(x,z) for x in range(4) for z in range(2,9)],15,2,f=B,short=True,vertical=True)
+module("neck")
+put("3941",272,1.5,0,.5,f=T)
+"""
+    (tmp_path / "build.py").write_text(src)
+    parts = instances(w.runner.run(src).build)
+    spec = rib_fit.detect(parts)
+    assert (spec.rows, spec.outer, spec.center, spec.collar) == (6, 484, 15, True)
+    assert rib_fit.detect([p for p in parts if p.part != "11211"]) is None
+    dest = tmp_path / "ribs"
+    assert rib_fit.candidate(w, tmp_path, dest) == dest
+    assert len(load(dest / "model.ldr")) > len(parts)
+    w.allowed_ids = w.allowed_ids - {"11477"}
+    assert rib_fit.candidate(w, tmp_path, tmp_path / "rejected") is None
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="Requires meshes")
+def test_trim_turntable_uses_actual_support_levels():
+    from pip_engineer.face_fit import trim_turntable
+    from pip_engineer.workshop import instances
+
+    script = """put("85861",272,0,0,0)
+H=frame(0,1,0,yaw=-32)
+module("head")
+put("3031",15,-.5,0,-.5,f=H)
+put("3035",15,.5,1,-.5,f=H)
+put("3023",272,-2,11,-.5,90,f=H)
+put("3023",272,1,12,-.5,90,f=H)
+put("15068",272,-.5,13,-.5,90,f=H)
+for h in (8,10):
+    put("61406p05",0,7,h,0,f=H)
+"""
+    out = Workshop().runner.run(script)
+    assert not out.error
+    parts = instances(out.build)
+    updated, step = next(trim_turntable(parts))
+    assert step == 1
+    assert [p.part for p in updated[1:3]] == ["3020", "3032"]
+    assert sum(p.part == "15068" for p in updated) == 2
+    assert list(trim_turntable(parts[1:])) == []

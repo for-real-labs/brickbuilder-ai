@@ -321,3 +321,97 @@ def trial(workshop, source, folder, review, code, label):
         else:
             (folder / name).unlink(missing_ok=True)
     return code, new
+
+
+def turn_fans(source):
+    """Give planar frond loops an outward sweep proportional to blade length."""
+    tree = ast.parse(source)
+    changed = False
+    for loop in ast.walk(tree):
+        if not isinstance(loop, ast.For) or len(loop.body) != 2:
+            continue
+        a, b = loop.body
+        if not isinstance(a, ast.Assign) or not isinstance(b, ast.Expr):
+            continue
+        pivot, frond = a.value, b.value
+        if not isinstance(pivot, ast.Call) or not isinstance(frond, ast.Call):
+            continue
+        if ast.unparse(pivot.func) != "pivot" or ast.unparse(frond.func) != "frond":
+            continue
+        if (
+            len(pivot.args) != 5
+            or not frond.args
+            or not isinstance(frond.args[0], (ast.Name, ast.Constant))
+        ):
+            continue
+        parent = next((k.value for k in frond.keywords if k.arg == "f"), None)
+        if (
+            parent is None
+            or len(a.targets) != 1
+            or ast.unparse(parent) != ast.unparse(a.targets[0])
+        ):
+            continue
+        if any(k.arg not in ("f", "lift", "pid") for k in pivot.keywords):
+            continue
+        side = [k for k in frond.keywords if k.arg == "side"]
+        if side and not isinstance(
+            side[0].value, (ast.Constant, ast.Name, ast.UnaryOp)
+        ):
+            continue
+        pivot.func.id = "swivel"
+        pivot.args.insert(
+            4,
+            ast.parse(
+                "min(28, 7+1.5*(" + ast.unparse(frond.args[0]) + "))", mode="eval"
+            ).body,
+        )
+        pivot.keywords = (
+            [kw for kw in pivot.keywords if kw.arg != "pid"]
+            + side
+            + [ast.keyword(arg="reach", value=ast.Constant(2))]
+        )
+        changed = True
+    if changed:
+        return ast.unparse(tree)
+
+
+def candidate(workshop, source, dest):
+    """Recover sweep when a passing revision has reverted to planar pivots."""
+    from .multiview import angles, flat
+
+    if not {"85861", "87087", "3565"} <= (
+        getattr(workshop, "allowed_ids", None) or set()
+    ):
+        return
+    path = source / "build.py"
+    if not path.exists() or (source / "seated.py").exists():
+        return
+    script = path.read_text()
+    if "fitted_swivel" in script or "frond(" not in script or "pivot(" not in script:
+        return
+    turned = turn_fans(script)
+    if not turned:
+        return
+    original = workshop.runner.run(script)
+    if original.error or not original.build:
+        return
+    before = angles(instances(original.build))
+    if not flat(before) or any(
+        abs(a) > 1 for bank in ("left_fan", "right_fan") for a in before[bank]
+    ):
+        return
+    run = workshop.runner.run(turned)
+    if run.error or not run.build:
+        return
+    parts = instances(run.build)
+    try:
+        settings = solve(parts)
+    except TimeoutError:
+        return
+    if len(settings) != len(before["left_fan"]) + len(before["right_fan"]):
+        return
+    review = workshop.review(adjusted(turned, settings), dest)
+    (dest / "feedback.txt").write_text(review.feedback)
+    if review.guide:
+        (dest / "model.ldr").write_text(review.guide)
+        return dest
