@@ -207,6 +207,16 @@ percentage point of each other, the new tips win only if they match more
 pieces in the listed colors within available quantities. Colors and counts
 remain flexible. Every placed ID must still be listed.
 
+For two tooth plates on separate round pivots on a common rotating panel,
+Pip can try a narrower opening. It looks for a short central insert and a
+two-layer panel with a six- or eight-stud upper edge. It extends the rim
+with supported cutout slopes, tries two offsets for the tooth plates, and
+compares raised mounting positions and angles. For compatible bent stems
+it also tests nearby foundation studs against color regions in the photo.
+The existing design stays in place unless the export validates and the
+centered silhouette improves. This search depends on the draft's geometry
+and a transparent photo. It does not infer arbitrary internal mechanisms.
+
 ## Local repairs and photo comparison
 
 For a connected draft with up to six mesh clashes, Pip can rotate a branch

@@ -178,6 +178,14 @@ The saved Claude draft replayed locally with two 80178 tips, 881 placements, 35 
 
 The 175 tests in test_engineer*.py and 40 tests in test_pip_engineer.py passed. The offline viewer loaded the export and advanced to step two.
 
+## Fitting paired tooth plates and nearby stems
+
+Pip found two tooth plates on separate pivots and a narrow insert on the same rotating panel. It tested offsets, angles, upper rim slopes and nearby foundation studs for two bent stems. This pass needs compatible geometry and was tuned on the kingfisher. A flat panel test exposed unsupported recessed sockets, so the upper rim now includes four additional 1x1 plates.
+
+The corrected local replay from the saved Claude draft matched the separate export and placement script byte for byte. The head moved one stud up and one across to a 42° pose. Centered silhouette IoU rose from 74.15% to 77.02%. The export uses 883 pieces across 36 listed IDs and zero unlisted IDs. Exact color and count matches fell from 308 to 306. The eye, angular head, wings and base still differ from the reference. This replay made no new provider calls.
+
+The backend suite passed 221 tests. The seven paired-tip tests passed after adding a separate flat assembly test for both offset positions. The offline viewer reached all 480 step numbers and returned to the complete model. Physical assembly remains unverified.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

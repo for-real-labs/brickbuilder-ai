@@ -13,6 +13,7 @@ from . import (
     layout,
     slender,
     stem_fit,
+    twin_tips,
     wedge_fit,
 )
 from .fit import verify
@@ -25,8 +26,10 @@ def refine(workshop, source, photo, stock=()):
     info = json.loads((source / "parts.json").read_text())
     counts = info["counts"]
     fan = counts.get("3565", 0) >= 2 and "85861" in counts
+    tips = sum(counts.get(pid, 0) for pid in twin_tips.TEETH) >= 2
     if (
-        not fan
+        not tips
+        and not fan
         and counts.get("3941", 0) < 11
         and not ("30374" in counts and counts.get("85861", 0) >= 9)
     ):
@@ -107,6 +110,8 @@ def refine(workshop, source, photo, stock=()):
                         previous, caps, metrics, stock
                     ):
                         best = caps
+    if tips:
+        consider(twin_tips.candidate(workshop, best, source / "tip-pair", photo))
     if best != source:
         return best, metrics
 
