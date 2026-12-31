@@ -140,28 +140,39 @@ def carries_section(model, ids, name):
     return total > 0 and 2 * sum(model[i].section == name for i in ids) >= total
 
 
+def matching_sections(target, sections):
+    """Prefer the most specific label, including labels on stationary parts."""
+    required = words(target)
+    terms = assemblies.words(target)
+    scores = {
+        name: (len(required & words(name)), len(terms & assemblies.words(name)))
+        for name in sections
+        if required & words(name)
+    }
+    best = max(scores.values(), default=None)
+    return {name for name, score in scores.items() if score == best}
+
+
 def verify(draft, features, paths):
     result = []
     cache = {}
+    sections = {p.section for p in draft.parts}
     carried = {i for mounts, updates, _ in paths for i in updates if i not in mounts}
     for f in features or []:
         goal = opportunities.goal(f)
         if goal == "none":
             continue
-        target = words(f["section"])
+        target = matching_sections(f["section"], sections)
         matches = []
         for path in paths:
             mounts, updates, row = path
-            labels = set().union(
-                *(words(p.section) for i, p in updates.items() if i not in mounts)
-            )
-            if not target & labels:
-                continue
             names = {
                 p.section
                 for i, p in updates.items()
-                if i not in mounts and words(p.section) & target
+                if i not in mounts and p.section in target
             }
+            if not names:
+                continue
             if not any(carries_section(draft.parts, carried, name) for name in names):
                 matches.append(
                     {

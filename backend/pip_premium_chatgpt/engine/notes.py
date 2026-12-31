@@ -101,8 +101,10 @@ def mechanism_decisions(root, final):
 
     fits = read(root / "section-fits.json")
     shortlist = read(root / "bearing-options.json") or []
-    reservations=read(root/"bearing-plan.json").get("trials",[])
-    reserved=[r for r in final.get("changes",[]) if r.get("action")=="reserved bearing"]
+    reservations = read(root / "bearing-plan.json").get("trials", [])
+    reserved = [
+        r for r in final.get("changes", []) if r.get("action") == "reserved bearing"
+    ]
     offered = read(root / "assembly-options.json") or []
     plan = read(root / "section-plan.json") or []
     options = {r["key"]: r for r in [*offered, *shortlist]}
@@ -110,7 +112,7 @@ def mechanism_decisions(root, final):
     used = {r["donor"] for r in fits.get("installed", []) if r.get("donor")}
     used.update(r["key"] for r in reserved)
     for row in reservations:
-        options.setdefault(row["key"],{"ids":row["parts"],"section":row["section"]})
+        options.setdefault(row["key"], {"ids": row["parts"], "section": row["section"]})
         if row["proof"]:
             shown.add(row["key"])
     if cover := fits.get("cover"):
@@ -243,8 +245,10 @@ def describe(root):
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
         "construction_plan": read(root / "construction-plan.json"),
-        "bearing_plan":read(root/"bearing-plan.json"),
-        "reserved_bearings":[r for r in final.get("changes",[]) if r.get("action")=="reserved bearing"],
+        "bearing_plan": read(root / "bearing-plan.json"),
+        "reserved_bearings": [
+            r for r in final.get("changes", []) if r.get("action") == "reserved bearing"
+        ],
         "mechanism_decisions": mechanism_decisions(root, final),
         "section_plan": read(root / "section-plan.json"),
         "section_fits": read(root / "section-fits.json"),

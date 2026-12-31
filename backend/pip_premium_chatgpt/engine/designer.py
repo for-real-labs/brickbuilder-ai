@@ -277,14 +277,15 @@ class Design:
 
             self.assembly_guidance = guide(self, library)
         from .bearing_plan import reserve
-        name=study_edits.select(self)
-        figure=not name and figure_edits.compatible(self)
-        reservation=reserve(self,name,figure)
+
+        name = study_edits.select(self)
+        figure = not name and figure_edits.compatible(self)
+        reservation = reserve(self, name, figure)
         if not reservation:
             if name:
-                return study_edits.draft(self,items,name,retry=retry)
+                return study_edits.draft(self, items, name, retry=retry)
             if figure:
-                return figure_edits.draft(self,items,retry=retry)
+                return figure_edits.draft(self, items, retry=retry)
         message = getattr(self, "assembly_guidance", "")
         if message and message not in getattr(self, "sys", ""):
             self.sys = getattr(self, "sys", "") + "\n" + message
@@ -296,9 +297,13 @@ class Design:
             items.extend(invention.evidence(self))
         if reservation:
             if reservation not in self.sys:
-                self.sys+="\n"+reservation
-                (self.path/"system.txt").write_text(self.sys)
-            items.append(api.say("Build around the reserved bearing plan. Start with the support and working load, leave room for their motion, then add the shell and details. Prefer the bearing helper for its measured source footprint and use a different connection when necessary. Avoid oversized static backdrops."))
+                self.sys += "\n" + reservation
+                (self.path / "system.txt").write_text(self.sys)
+            items.append(
+                api.say(
+                    "Build around the reserved bearing plan. Start with the support and working load, leave room for their motion, then add the shell and details. Prefer the bearing helper for its measured source footprint and use a different connection when necessary. Avoid oversized static backdrops."
+                )
+            )
         items.append(api.say("Design and build it now. "))
         if retry:
             items.append(

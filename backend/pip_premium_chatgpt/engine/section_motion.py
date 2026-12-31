@@ -463,6 +463,8 @@ def sampled_path(model, moving, pairs, other):
 
 def measure(draft, graph, limit=8, *, paths=None, features=()):
     model = draft.parts
+    from . import functional
+
     pairs = pairs_of(model, draft.report, graph)
     observations = []
     retrofits = {}
@@ -486,7 +488,23 @@ def measure(draft, graph, limit=8, *, paths=None, features=()):
         if row["moving"] <= 0 or limit <= 0:
             continue
         preferred = retrofits[i][1] if i in retrofits else 30
-        options = connector_fit.rotations(host, leaf, preferred)
+
+        labels = set().union(
+            *(functional.words(model[k].section) for k in ids if k not in mounts)
+        )
+        goals = functional.goals_for(features, labels)
+        lifting = "lift" in goals and leaf.part == "3938" and i not in retrofits
+        if lifting:
+            # The closest stop can show travel while barely raising the load.
+            if np.allclose(leaf.matrix, parts.TILT_ROTATIONS[35]):
+                preferred = 12
+            elif np.allclose(leaf.matrix, parts.TILT_ROTATIONS[12]):
+                preferred = 35
+        options = (
+            connector_fit.rotations(host, leaf, preferred, near_preferred=True)
+            if lifting
+            else connector_fit.rotations(host, leaf, preferred)
+        )
         if i in retrofits and leaf.part in {"3679", "14418"}:
             desired = retrofits[i]
             options = sorted(options, key=lambda item: item[0] != desired)
@@ -499,12 +517,7 @@ def measure(draft, graph, limit=8, *, paths=None, features=()):
             a, b = payload["tested_angles"]
             target = b if payload["degrees"] == a else a
             options = [([payload["degrees"], target], parts.pivot_lid(host, target))]
-        from . import functional
-
-        labels = set().union(
-            *(functional.words(model[k].section) for k in ids if k not in mounts)
-        )
-        check_fold = "fold" in functional.goals_for(features, labels)
+        check_fold = "fold" in goals
         # Left and right leaves often stow in opposite directions. Only count
         # an endpoint after it has also passed the ordinary clearance checks.
         fallback = None
@@ -541,6 +554,9 @@ def measure(draft, graph, limit=8, *, paths=None, features=()):
                 if (
                     check_fold
                     and functional.fold_check(model, mounts, updates)[0] != "passed"
+                ) or (
+                    lifting
+                    and functional.check("lift", model, (mounts, updates, proof))[0] != "passed"
                 ):
                     if fallback is None:
                         fallback = (updates, proof)

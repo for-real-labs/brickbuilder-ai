@@ -64,8 +64,12 @@ def hierarchy(row):
     behavior = row.get("mechanism")
     if isinstance(behavior, str) and (behavior in FUNCTIONS or behavior == "fixed"):
         context["mechanism"] = behavior
-        if row.get("primary_motion") is True and behavior in ("swivel","pivot","pose"):
-            context["primary_motion"]=True
+        if row.get("primary_motion") is True and behavior in (
+            "swivel",
+            "pivot",
+            "pose",
+        ):
+            context["primary_motion"] = True
     if row.get("goal") in ("close", "revolve", "fold", "lift", "travel", "none"):
         context["goal"] = row["goal"]
     family = row.get("family")
@@ -249,18 +253,28 @@ def read_features(rows, photos, examples):
     result = []
     for row in rows[:24]:
         if not isinstance(row, dict) or not all(
-            isinstance(row.get(k), str) and row[k].strip() for k in ("section", "detail", "source")
+            isinstance(row.get(k), str) and row[k].strip()
+            for k in ("section", "detail", "source")
         ):
             continue
         kind = row["source"] if row["source"] in allowed else "inference"
+        context = {}
+        if kind in {"photo", "request", "subject"}:
+            context = hierarchy(row)
+        elif row["source"] == "inference":
+            # Inferred motion can inform the joint search without dictating a source family.
+            context = {
+                k: v
+                for k, v in hierarchy(row).items()
+                if k in ("mechanism", "goal", "primary_motion")
+            }
         result.append(
             dict(
                 id=len(result) + 1,
                 section=row["section"].strip()[:90],
                 detail=row["detail"].strip()[:300],
                 source=kind,
-                **(hierarchy(row) if kind in {"photo", "request", "subject"} else
-                {k:v for k,v in hierarchy(row).items() if k in ("mechanism","goal","primary_motion")} if kind=="inference" and row.get("source")=="inference" else {}),
+                **context,
                 priority="optional"
                 if kind in ("inference", "set")
                 else ("essential" if row.get("priority") == "essential" else "detail"),

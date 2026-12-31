@@ -130,7 +130,7 @@ def placements(model, module, point, turn, color):
         yield module, origin, "face", group, extra
 
 
-def rotations(host, leaf, preferred=None):
+def rotations(host, leaf, preferred=None, *, near_preferred=False):
     """Output the measured mate at another supported pose, not an arbitrary mesh rotation."""
     if leaf.part in ("14418", "3679"):
         if leaf.part == "14418" and host.part not in parts.BALLS:
@@ -177,7 +177,14 @@ def rotations(host, leaf, preferred=None):
     targets = (
         a for a in angles if a != start and (leaf.part != "3938" or start * a > 0)
     )
-    for a in sorted(targets, key=lambda a: (a != preferred, abs(a - start)))[:4]:
+    # A blocked end stop often has a usable neighbor. Keep the original
+    # four-candidate budget and retain two nearby poses for tight assemblies.
+    choices = sorted(targets, key=lambda a: (a != preferred, abs(a - start)))
+    if near_preferred and preferred in choices and len(choices) > 1:
+        neighbor = min(choices[1:], key=lambda a: abs(a - preferred))
+        choices.remove(neighbor)
+        choices.insert(1, neighbor)
+    for a in choices[:4]:
         yield [start, a], make(host, a)
 
 
