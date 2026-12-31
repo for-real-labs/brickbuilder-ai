@@ -344,6 +344,12 @@ def replay(draft, root, option, donor=None):
         raise ValueError("Bad moving section")
     if donor is not None:
         load = named_load(draft.parts, root)
+        if donor.startswith("cut/"):
+            donor = donor[4:]
+            graph = physical.analyze(draft.parts, planning=False)[3]
+            load = load_at(draft.parts, graph, ports(draft.parts), root)
+            if not load:
+                raise ValueError("Lost donor load")
         choices = donor_fit.choices(draft.parts, load, assemblies.resolve(donor))
         for i, choice in enumerate(choices):
             if i == option and (result := trial(draft, load, choice)):
@@ -618,7 +624,15 @@ def compatible(model, paths):
 
 
 def propose(
-    draft, rows, candidates, *, prior=(), evidence=None, features=(), donors=()
+    draft,
+    rows,
+    candidates,
+    *,
+    prior=(),
+    evidence=None,
+    features=(),
+    donors=(),
+    decisions=None,
 ):
     from . import functional
 
@@ -700,16 +714,44 @@ def propose(
                     if len(batch) > k
                 ]
             borrowed = []
-            if not lateral and goals.intersection({"pivot", "pose"}):
-                for module in donors:
-                    for j, choice in enumerate(
-                        donor_fit.choices(fitted.parts, load, module)
-                    ):
-                        borrowed.append(((j, module.key), choice))
+            from .donor_fit import FAMILIES
+
+            for module in donors:
+                role = FAMILIES[module.pieces[0].part]
+                if role not in goals or (
+                    tested and module.pieces[module.roots].part != first["parts"][-1]
+                ):
+                    continue
+                proposed = list(donor_fit.choices(fitted.parts, load, module))
+                if decisions is not None:
+                    decisions.append(
+                        {
+                            "key": module.key,
+                            "section": label,
+                            "root": load.root,
+                            "reason": "available, not tried"
+                            if proposed
+                            else "no compatible seat or independent load",
+                        }
+                    )
+                for j, choice in enumerate(proposed):
+                    borrowed.append(((j, module.key), choice))
+            # Rotate sources before spending the placement allowance on offsets.
             borrowed.sort(key=lambda item: item[0][0])
-            for j, choice in islice(borrowed[:4] + opts, min(remaining, 13)):
+            for j, choice in islice(borrowed[:6] + opts, min(remaining, 13)):
                 remaining -= 1
                 row["attempts"] += 1
+                attempt = {
+                    "section": label,
+                    "root": load.root,
+                    "parts": [p.part for p in choice[2][0][:2]],
+                    "angles": list(choice[1]),
+                    "reason": "assembly or travel check failed",
+                }
+                if isinstance(j, tuple):
+                    attempt["key"] = j[1]
+                if decisions is not None:
+                    decisions.append(attempt)
                 result = trial(fitted, load, choice)
                 if not result:
                     continue
@@ -724,16 +766,21 @@ def propose(
                     functional.check(goal, candidate.parts, path)[0] != "passed"
                     for goal in requirements
                 ):
+                    attempt["reason"] = "functional goal missed"
                     row["goal_misses"] = row.get("goal_misses", 0) + 1
                     continue
                 if not compatible(candidate.parts, retained + tested + [path]):
+                    attempt["reason"] = "conflicts with another moving section"
                     row["conflicts"] = row.get("conflicts", 0) + 1
                     continue
+                attempt["reason"] = "passed locally, pending group replay"
                 tested.append(path)
                 fitted = candidate
                 if isinstance(j, tuple):
                     candidate.report["retrofits"][-1]["donor"] = j[1]
-                    edits.append((load.root, *j))
+                    edits.append(
+                        (load.root, j[0], ("cut/" if load.points else "") + j[1])
+                    )
                 else:
                     edits.append((load.root, j))
                 break
@@ -785,14 +832,15 @@ def finish(root, chosen, draft, records, features):
             code = code.rstrip()[:-1] + ',"close")'
             changed = True
     rows, candidates, graph = evaluate(draft, features)
-    donors = donor_fit.offered(root)
+    decisions = []
+    donors = donor_fit.offered(root, decisions)
     if donors:
         for label, row in rows.items():
             if (
                 2 <= row["pieces"] <= 160
                 and label not in {"Main", "Custom assembly"}
                 and row["decision"] == "keep rigid geometry"
-                and set(row["functions"]) & {"pose", "pivot"}
+                and set(row["functions"]) & {"pose", "pivot", "swivel"}
                 and not any(c.label == label for c in candidates)
             ):
                 i = next(i for i, p in enumerate(draft.parts) if p.section == label)
@@ -811,6 +859,7 @@ def finish(root, chosen, draft, records, features):
             evidence=evidence,
             features=features,
             donors=donors,
+            decisions=decisions,
         )
         if edits or changed:
             code = (
@@ -850,7 +899,28 @@ def finish(root, chosen, draft, records, features):
     connections = measure(
         draft, graph, limit=8 + len(draft.report.get("retrofits", [])), paths=paths
     )
+    installed = draft.report.get("retrofits", [])
+    for attempt in decisions:
+        if attempt["reason"] == "passed locally, pending group replay":
+            attempt["reason"] = (
+                "installed"
+                if any(
+                    r["root"] == attempt["root"]
+                    and r.get("donor") == attempt.get("key")
+                    for r in installed
+                )
+                else "group or replay rejected"
+            )
     report = {
+        "attempts": [
+            a
+            for a in decisions
+            if a["reason"] != "available, not tried"
+            or not any(
+                b.get("root") == a["root"] and b.get("key") == a["key"] and "parts" in b
+                for b in decisions
+            )
+        ],
         "sections": rows,
         "combinations": evidence,
         "cover": draft.report.get("payload_transfer"),

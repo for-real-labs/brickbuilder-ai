@@ -1828,6 +1828,8 @@ def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeyp
         (root / "final/model.ldr").write_text("0 House\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
         (root / "front.png").write_bytes(b"\x89PNG\r\n\x1a\nrender")
         (root / "build-notes.json").write_text(json.dumps({
+            "mechanism_decisions": [{"key": "bird", "status": "tested and declined"}],
+            "section_fits": {"attempts": [{"key": "bird", "reason": "functional goal missed"}]},
             "example": {"title": "Existing design"}, "techniques": [{"id": "slim-arch", "why": "Thin lip"}],
             "images": [{"link": "front.png", "seen_in": ["draft", "selection"]}],
         }))
@@ -1844,6 +1846,8 @@ def test_workshop_archives_decisions_into_this_generation_before_cleanup(monkeyp
     generation_id, metadata = storage.save_example_selection.await_args.args
     assert generation_id == job_id and metadata["existing"]
     review = metadata["visual_review"]
+    assert review["mechanism_decisions"][0]["status"] == "tested and declined"
+    assert review["section_fits"]["attempts"][0]["reason"] == "functional goal missed"
     assert review["techniques"][0]["why"] == "Thin lip"
     assert review["images"][0]["seen_in"] == ["draft", "selection"]
     assert f"/review-image/{job_id}/" in review["images"][0]["link"]

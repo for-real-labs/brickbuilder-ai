@@ -312,3 +312,155 @@ def test_donor_hinge_replay(tmp_path):
     ]
     with pytest.raises(ValueError):
         repair.construct(code.replace(key, key + "x"))
+
+
+def test_alternative_mechanisms_are_available_without_prompt_tokens():
+    from pip_premium_chatgpt.engine import donor_fit
+
+    roles = ["pivot", "swivel", "pose"]
+    plans = [{"section": "display", "functions": roles}]
+    shortlist = donor_fit.shortlist(plans, opportunities.catalog())
+    families = {(r["key"].split(":")[0], r["ids"][0]) for r in shortlist}
+    assert {
+        ("perched-toucan", "3680"),
+        ("ring-necked-pheasant", "60471"),
+        ("display-peacock", "14417"),
+        ("mustang-2020", "3937"),
+    } <= families
+    assert (
+        donor_fit.shortlist(
+            [{"section": "wall", "functions": ["fixed"]}], opportunities.catalog()
+        )
+        == []
+    )
+
+
+@geometry
+def test_toucan_donor_turntable_replays_and_records_decision(tmp_path):
+    from pip_premium_chatgpt.engine import notes
+
+    code = STAND.replace("4,1,0)", "2,2,0)")
+    key = "perched-toucan:a9eabde7b6ee7e22"
+    (tmp_path / "bearing-options.json").write_text(
+        json.dumps([assemblies.resolve(key).describe()])
+    )
+    (tmp_path / "orig").mkdir()
+    (tmp_path / "orig/design.lua").write_text(code)
+    chosen, draft = sm.finish(
+        tmp_path,
+        "orig",
+        repair.construct(code),
+        {},
+        [{"section": "deck", "mechanism": "swivel", "goal": "revolve"}],
+    )
+    assert chosen == "motion"
+    source = (tmp_path / chosen / "design.lua").read_text()
+    assert key in source
+    assert [p.line() for p in repair.construct(source).parts] == [
+        p.line() for p in draft.parts
+    ]
+    fits = json.loads((tmp_path / "section-fits.json").read_text())
+    assert fits["functional_goals"][0]["status"] == "passed"
+    assert fits["attempts"][-1]["reason"] == "installed"
+    assert notes.mechanism_decisions(tmp_path, {})[0]["status"] == "installed"
+
+
+def test_build_notes_keep_unselected_and_failed_mechanisms_distinct(tmp_path):
+    from pip_premium_chatgpt.engine import notes
+
+    options = [
+        {"key": name, "ids": ["3937", "3938"], "section": "hood"}
+        for name in ("one", "two", "three")
+    ]
+    (tmp_path / "assembly-options.json").write_text(json.dumps(options))
+    (tmp_path / "section-fits.json").write_text(
+        json.dumps(
+            {
+                "attempts": [
+                    {
+                        "key": "one",
+                        "parts": ["3937", "3938"],
+                        "reason": "functional goal missed",
+                    },
+                    {"key": "two", "reason": "no compatible seat or independent load"},
+                ]
+            }
+        )
+    )
+    rows = notes.mechanism_decisions(tmp_path, {})
+    assert [r["status"] for r in rows] == [
+        "tested and declined",
+        "not selected",
+        "no recorded fitting attempt",
+    ]
+    assert rows[0]["reasons"] == ["functional goal missed"]
+    assert all(r["shown_to_designer"] for r in rows)
+
+
+@geometry
+@pytest.mark.parametrize(
+    ("goal", "role", "code"),
+    [
+        (
+            "fold",
+            "swivel",
+            """section("column")
+plate(-7,-3,0,16,12,0)
+for i=0,3 do brick(0,0,1+i*3,2,2,0) end
+section("rest")
+for i=0,3 do brick(-6,0,1+i*3,6,2,71) end
+for i=0,5 do tile(-6+i,0,13,1,2,71) end
+section("folding arm")
+plate(0,0,13,2,8,4)
+for i=0,7 do tile(0,i,14,2,1,4) end""",
+        ),
+        (
+            "lift",
+            "pivot",
+            """section("column")
+box(-7,-8,0,16,16,3,0)
+for i=0,3 do brick(0,0,3+i*3,2,1,0) end
+section("lifting arm")
+plate(0,0,15,2,8,4)
+for i=0,7 do tile(0,i,16,2,1,4) end""",
+        ),
+    ],
+)
+def test_functional_arm_travels_with_real_bearing(tmp_path, goal, role, code):
+    (tmp_path / "orig").mkdir()
+    (tmp_path / "orig/design.lua").write_text(code)
+    chosen, draft = sm.finish(
+        tmp_path,
+        "orig",
+        repair.construct(code),
+        {},
+        [{"section": "arm", "mechanism": role, "goal": goal}],
+    )
+    assert chosen == "motion" and draft.report["assembly"]["replay_verified"]
+    fits = json.loads((tmp_path / "section-fits.json").read_text())
+    assert fits["installed"][0]["moving"] == 9
+    assert fits["functional_goals"][0]["status"] == "passed"
+
+
+@geometry
+@pytest.mark.parametrize(
+    ("key", "width", "depth", "leaf"),
+    [
+        ("perched-toucan:a7a4a2d8bcf8b938", 4, 1, "44567b"),
+        ("ring-necked-pheasant:45e3e2677eb5fb5c", 4, 1, "44567b"),
+        ("display-peacock:9cd453b8a8370a95", 2, 2, "14418"),
+        ("display-peacock:b83b944228588edf", 2, 2, "14418"),
+    ],
+)
+def test_donor_group_on_signal_pedestal(key, width, depth, leaf):
+    code = f'''section("signal pedestal")
+box(-7,-8,0,16,16,3,0)
+for i=0,4 do brick(0,0,3+i*3,{width},{depth},0) end
+graft("{key}",0,0,18,16,"B")'''
+    draft = repair.construct(code)
+    assert draft.ready()
+    assert draft.report["assembly_transfers"][0]["resolved"] == key
+    graph = physical.analyze(draft.parts, planning=False)[3]
+    motion = sm.measure(draft, graph)[0]
+    assert motion["parts"][-1] == leaf
+    assert motion["moving"] > 0 and motion["proof"] in ("sweep", "sampled")

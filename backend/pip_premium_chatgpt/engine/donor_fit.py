@@ -1,4 +1,4 @@
-"""Reuse an offered hinge's clocking on an entire named section."""
+"""Transfer verified bearing frames onto independent loads."""
 
 import json
 from dataclasses import replace
@@ -10,20 +10,73 @@ from . import assemblies, connector_fit, parts, physical
 BEARINGS = {"3937": "3938", "60471": "44567b", "48336": "60470a"}
 
 
-def offered(root):
-    path = root / "assembly-options.json"
-    if not path.is_file():
-        return []
+BEARINGS.update({"3680": "3679", "14417": "14418", "22890": "14418"})
+FAMILIES = {
+    "3680": "swivel",
+    "14417": "pose",
+    "22890": "pose",
+    "60471": "pivot",
+    "3937": "pivot",
+    "48336": "pivot",
+}
+
+
+def shortlist(plans, rows):
+    """Keep one recipe per source and family, including alternatives for the same function."""
+    roles = {role for f in plans for role in f["functions"]}
+    pool = {}
+    for row in rows:
+        host = row["ids"][0]
+        role = FAMILIES.get(host)
+        if role not in roles or BEARINGS[host] not in row["ids"]:
+            continue
+        labels = [p["section"] for p in plans if role in p["functions"]]
+        score = (
+            len(assemblies.words(" ".join(labels)) & assemblies.words(row["section"])),
+            -abs(len(row["ids"]) - 6),
+        )
+        key = (host, row["key"].partition(":")[0])
+        if key not in pool or score > pool[key][0]:
+            pool[key] = (
+                score,
+                {
+                    "key": row["key"],
+                    "ids": row["ids"],
+                    "section": row["section"],
+                    "targets": labels,
+                },
+            )
+    return [
+        item for _, item in sorted(pool.values(), key=lambda x: x[0], reverse=True)[:16]
+    ]
+
+
+def offered(root, decisions=None):
     found = {}
-    for item in json.loads(path.read_text())[:8]:
-        if not item.get("ids") or item["ids"][0] not in BEARINGS:
+    for filename in ("assembly-options.json", "bearing-options.json"):
+        path = root / filename
+        if not path.is_file():
             continue
-        try:
-            module = assemblies.resolve(item["key"])
-            host, _leaf = receiver(module)
-        except (KeyError, ValueError, OSError):
-            continue
-        found.setdefault(host.part, module)
+        for item in json.loads(path.read_text())[:16]:
+            if (
+                not item.get("ids")
+                or item["ids"][0] not in BEARINGS
+                or item["key"] in found
+            ):
+                continue
+            try:
+                module = assemblies.resolve(item["key"])
+                receiver(module)
+            except (KeyError, ValueError, OSError):
+                if decisions is not None:
+                    decisions.append(
+                        {
+                            "key": item["key"],
+                            "reason": "unavailable or incompatible bearing",
+                        }
+                    )
+                continue
+            found[item["key"]] = module
     return list(found.values())
 
 
@@ -58,9 +111,47 @@ def choices(model, load, module):
     """Rank nearby stud pairs by displacement of the original load."""
     host, leaf = receiver(module)
     ids = set(load.ids)
-    if len(ids) > 160 or ids != {
-        i for i, p in enumerate(model) if p.section == load.label
-    }:
+    if len(ids) > 160:
+        return
+    if host.part == "3680":
+        from .section_motion import seats
+
+        if not load.points:
+            core = [p for i, p in enumerate(model) if i not in ids]
+            group = [model[i] for i in load.ids]
+            contacts = (set(sites(core)) - set(sites(core, True))) & (
+                set(sites(group, True)) - set(sites(group))
+            )
+            if len(contacts) < 2:
+                return
+            load = replace(load, points=sorted(contacts), frame=np.eye(3))
+        for origin in list(seats(load))[:2]:
+            turn = load.frame @ host.matrix.T
+            fixed = replace(
+                host, xyz=origin, matrix=load.frame, section="Mount / " + load.label
+            )
+            rotor = replace(
+                leaf,
+                xyz=origin + turn @ (leaf.xyz - host.xyz),
+                matrix=turn @ leaf.matrix,
+                section=fixed.section,
+            )
+            for angles, other in connector_fit.rotations(fixed, rotor):
+                yield (
+                    leaf.part,
+                    angles,
+                    [
+                        (
+                            fixed,
+                            p,
+                            origin + load.frame[:, 1] * 8,
+                            p.matrix @ load.frame.T,
+                        )
+                        for p in (rotor, other)
+                    ],
+                )
+        return
+    if ids != {i for i, p in enumerate(model) if p.section == load.label}:
         return
     core = [p for i, p in enumerate(model) if i not in ids]
     group = [model[i] for i in load.ids]
