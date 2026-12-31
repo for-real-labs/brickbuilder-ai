@@ -160,3 +160,73 @@ def test_figure_prompt_allows_only_enabled_extensions(tmp_path, monkeypatch, ena
     items = figure_edits.draft(design, [])
     assert ("graft" in design.sys) == enabled
     assert ("graft" in str(items)) == enabled
+
+
+@geometry
+def test_approved_geometry_only_in_active_snapshot(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import assembly_library as library
+
+    monkeypatch.setattr(library, "RUNS", tmp_path / "runs")
+    module = next(
+        m
+        for m in assemblies.extract("classic-turbo").values()
+        if m.leaves and m.pieces[0].part == "3937" and library.record(m)
+    )
+    row = library.record(module)
+    assert row["recipe"]["alternate"]
+    library.prepare([{**row, "fingerprint": "0" * 64}])
+    assert not library.snapshot()
+    library.prepare([row])
+    key = next(iter(library.snapshot()))
+    restored = assemblies.resolve(key)
+    assert [p.line() for p in restored.pieces] == row["recipe"]["drawing"]
+    assert assemblies.preflight(restored)
+    library.prepare([])
+    assert not (tmp_path / "assembly-library.json").exists()
+    with pytest.raises(ValueError):
+        assemblies.resolve(key)
+
+
+@geometry
+def test_auto_fit_then_reuse_an_approved_deck(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import assembly_library as library
+    from pip_premium_chatgpt.engine import (
+        assembly_payload,
+        review,
+    )
+
+    monkeypatch.setattr(library, "RUNS", tmp_path / "runs")
+    library.prepare([])
+    try:
+        code = (
+            STAND
+            + """section("pivots")
+preferPart("3937",0,0,16,0,"B","rear hinge","3004",0)
+flagMount("3937","leaves carrying the deck","raise deck","flat platform")
+section("deck surface")
+plate(0,2,1,4,2,0)
+"""
+        )
+        draft, info = review.stage(tmp_path, "original", code)
+        records = {"original": info}
+        chosen, fitted = assembly_payload.automate(tmp_path, "original", draft, records)
+        assert chosen == "fitted"
+        assert fitted.report["payload_transfer"]["pieces"] == 1
+        assert fitted.report["assembly"]["replay_verified"]
+        assert len(fitted.parts) == len(draft.parts)
+        replay = repair.construct((tmp_path / "fitted/design.lua").read_text())
+        assert [p.line() for p in replay.parts] == [p.line() for p in fitted.parts]
+        assert not assembly_payload.candidates(
+            fitted, assembly_payload.available(fitted)
+        )
+        entry = next(
+            row for row in library.collect(fitted)["items"] if row["recipe"]["leaves"]
+        )
+        library.prepare([entry])
+        poses = assembly_payload.candidates(draft, assembly_payload.available(draft))
+        assert len(poses) == 2 and poses[0].report["payload_transfer"][
+            "source"
+        ].startswith("review-")
+    finally:
+        library.prepare([])
+        library.snapshot.cache_clear()

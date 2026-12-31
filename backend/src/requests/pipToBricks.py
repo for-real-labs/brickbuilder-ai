@@ -344,7 +344,7 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, premium_version: str = DEFAULT_PREMIUM_VERSION) -> Built:
+         use_larger_parts: bool = False, premium_version: str = DEFAULT_PREMIUM_VERSION, approved_assemblies=None) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -369,7 +369,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
                 from pip_premium_claude_v1.generation import build
             else:
                 raise ValueError("Unknown Premium version")
-            return Built(*build(root, prompt, references, key, on_event, inventory, max_parts))
+            extra = {"approved_assemblies": approved_assemblies} if approved_assemblies is not None else {}
+            return Built(*build(root, prompt, references, key, on_event, inventory, max_parts, **extra))
         if variant.premium:
             from pip_premium.generation import UnpublishedDraft, build
 
@@ -499,6 +500,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     stage = "building the model"
     shown: list[str] = []
 
+    review_batch = {}
+
     def on_event(kind: str, data: dict) -> None:
         """Called on the agent's worker thread for every step it takes."""
         nonlocal exhausted, stop_reason, selection_metadata
@@ -510,6 +513,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             raise BuildCancelled
         if time.monotonic() >= clock["hard_stop"]:
             raise BuildTimedOut
+        if kind == "assembly_candidates" and variant.premium and request.premium_version == DEFAULT_PREMIUM_VERSION:
+            review_batch.update(data)
         if kind == "turn":
             calls.append(data["usage"])
             if ledger is not None:
@@ -557,12 +562,20 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                                  "Replace or remove the unavailable pieces and reduce any excess quantities, "
                                  "preserving the previous design where possible. Keep the result connected. "
                                  f"Inventory differences: {shortage}")
+        library = None
+        if variant.premium and request.premium_version == DEFAULT_PREMIUM_VERSION:
+            from .assembly_reviews import approved
+            try:
+                library = asyncio.run_coroutine_threadsafe(approved(generation_storage.client), loop).result(timeout=8)
+            except Exception:
+                logger.warning("Pip assembly library unavailable")
         built = _run(build_prompt, variant, request.max_parts, references,
                     design.script if design else None, key, on_event, request.use_examples,
                     request.prompt or "", request.parts_inventory, jev_key=jev_key,
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"approved_assemblies": library} if library is not None else {}),
                     **({"premium_version": request.premium_version} if variant.premium else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),
                     **({"validation_sections": design.preserved_sections,
@@ -612,6 +625,12 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             await generation_storage.update_status(generation_id, "completed", model_title=built.vehicle_title)
         else:
             await generation_storage.update_status(generation_id, "completed")
+        if review_batch:
+            from .assembly_reviews import save_candidates
+            try:
+                await save_candidates(generation_storage.client,generation_id,review_batch)
+            except Exception:
+                logger.warning("Could not store private assembly proposals for %s",generation_id)
     except asyncio.CancelledError:
         cancelled.set()  # the worker thread stops at the agent's next step, so no more is spent
         raise

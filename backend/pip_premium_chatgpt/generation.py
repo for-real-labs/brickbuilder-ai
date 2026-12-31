@@ -98,7 +98,7 @@ def _work(work, job, on_event):
                 worker.wait()
 
 
-def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
+def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *, approved_assemblies=None):
     if inventory:
         raise ValueError("This Pip Premium version cannot build from a parts list yet.")
     if not key:
@@ -121,6 +121,8 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         job = {"prompt": prompt, "photos": paths, "key": key,
                "retrieval": os.getenv("PIP_RETRIEVAL", "auto"),
                "embedding_key": os.getenv("OPENAI_API_KEY")}
+        if approved_assemblies is not None:
+            job["approved_assemblies"] = approved_assemblies
         _work(work, job, on_event)
     finally:
         report = work / "runs" / "build" / "build-notes.json"
@@ -142,6 +144,9 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None):
         raise ValueError(f"Reduce the model to {max_parts} pieces or fewer.")
     script, _ = premium._editable(parts)
     if on_event:
+        review = model.parent.parent / "assembly-candidates.json"
+        if review.is_file() and review.resolve().is_relative_to(work) and review.stat().st_size < 4*1024**2:
+            on_event("assembly_candidates", json.loads(review.read_text()))
         on_event("done", {"reason": "finished"})
         on_event("studio_render", {})
     return ldraw, script, premium._preview(root, premium._library(), parts, ldraw, refined=True)

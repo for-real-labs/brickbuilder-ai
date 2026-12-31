@@ -41,6 +41,7 @@ from .requests.llmToBricks import llm_to_bricks, llm_to_bricks_stream, LlmToBric
 from .requests.buildInstructions import get_build_instructions
 from .requests.generationEmail import NotificationEmailRequest, save_notification_email, notification_status
 from .utils.owner_alerts import start_owner_alert_worker
+from .requests.assembly_reviews import router as assembly_reviews_router
 from .utils.mypostcard import start_postcard_worker, start_postage_monitor
 from .requests.validationReviewEmail import validation_review_email
 from .utils.generation_email import start_email_worker
@@ -170,6 +171,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.include_router(assembly_reviews_router)
 app.include_router(local_providers_router)
 app.include_router(build_buddy_router)
 app.include_router(support_email_router)

@@ -1,6 +1,7 @@
 """One generation comprises all model calls, retries, repairs and selection."""
 
 import json
+import logging
 import time
 from dataclasses import fields
 
@@ -28,9 +29,22 @@ def load_design(run, *, lookup=True):
 def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
     out = design.path
     t = time.monotonic()
+    for name in ("payload-fit.json", "assembly-candidates.json"):
+        (out / name).unlink(missing_ok=True)
     if chosen and draft and draft.ready() and eligible(records[chosen]):
+        if design.o.workshop and draft.changes:
+            from .assembly_payload import automate
+
+            try:
+                chosen, draft = automate(out, chosen, draft, records)
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "Retaining original after fitting failed", exc_info=True
+                )
         export(draft, out / "final", targets.display_name(design), size=size)
-        (out / "final" / "design.lua").write_text((out / str(chosen) / "design.lua").read_text())
+        (out / "final" / "design.lua").write_text(
+            (out / str(chosen) / "design.lua").read_text()
+        )
     else:
         chosen = None
 
@@ -90,9 +104,17 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
         try:
             notes.save(out)
         except (OSError, ValueError, KeyError, TypeError):
-            import logging
-
             logging.getLogger(__name__).exception("Unable to archive build notes")
+    if chosen and (out.parent.parent / "approved-assemblies.json").is_file():
+        try:
+            from .assembly_library import collect
+
+            if batch := collect(draft):
+                write_json(out / "assembly-candidates.json", batch)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "Assembly capture skipped", exc_info=True
+            )
     return result
 
 
