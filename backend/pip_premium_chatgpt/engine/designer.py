@@ -268,9 +268,11 @@ class Design:
         targets.prepare(self)
         body_study.prepare(self)
 
-        from . import figure_edits
+        from . import figure_edits, study_edits
 
         items = self.input()
+        if name := study_edits.select(self):
+            return study_edits.draft(self, items, name, retry=retry)
         if figure_edits.compatible(self):
             return figure_edits.draft(self, items, retry=retry)
         # Only show the seated alternative when no more specific build fits.

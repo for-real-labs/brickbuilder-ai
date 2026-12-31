@@ -1,0 +1,187 @@
+from types import SimpleNamespace
+
+import pytest
+
+from pip_premium_chatgpt.engine import (
+    adaptation,
+    car_library,
+    features,
+    ldraw,
+    portfolio,
+    repair,
+    reviewed_build,
+    study_edits,
+)
+from scripts.register_workshop_study import fingerprint, register
+
+
+def design(prompt, domain="bird", **studies):
+    return SimpleNamespace(
+        o=SimpleNamespace(prompt=prompt, workshop=True, strategy="G", photos=[]),
+        feature_plan={"domain": domain, "studies": studies},
+    )
+
+
+def test_only_use_relevant_editable_sources():
+    assert study_edits.candidate(design("Porsche patrol", "car")) == "classic-turbo"
+    assert (
+        study_edits.candidate(
+            design("A nest in a maple", sections=[{"parent": "reviewed-maple-slender"}])
+        )
+        == "maple-slender"
+    )
+    assert (
+        study_edits.candidate(design("a cabin beside a pine", "architecture")) is None
+    )
+    assert (
+        study_edits.candidate(design("a finch", model={"id": "standard-bird"})) is None
+    )
+    assert (
+        study_edits.candidate(
+            design("miner", "figure", model={"id": "reviewed-waters-edge"})
+        )
+        is None
+    )
+    for attr, value in [
+        ("photos", ["photo"]),
+        ("workshop", False),
+        ("strategy", "A"),
+        ("prompt", "edit existing model peacock"),
+    ]:
+        d = design("peacock")
+        setattr(d.o, attr, value)
+        assert study_edits.candidate(d) is None
+
+
+def test_bad_reference_falls_back(monkeypatch):
+    def unavailable(name):
+        raise ValueError("Source failed replay")
+
+    monkeypatch.setattr(study_edits, "base", unavailable)
+    assert study_edits.select(design("a peacock")) is None
+
+
+def test_car_search_ignores_unmapped_regions():
+    search = SimpleNamespace(
+        hits={
+            1: {
+                "section:study/luggage": {"score": 2, "similarity": 0.9},
+                "section:coupe/roof": {"score": 1, "similarity": 0.8},
+            }
+        }
+    )
+    assert car_library.region_ids([{"id": 1, "section": "lightbar"}], search) == {
+        "roof": [1]
+    }
+
+
+@pytest.mark.skipif(not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+def test_new_registration_can_be_edited_and_replayed(tmp_path, monkeypatch):
+    path = tmp_path / "example.ldr"
+    path.write_text(
+        "".join(f"1 4 0 {y} 0 1 0 0 0 1 0 0 0 1 3001.dat\n" for y in (72, 48, 24, 0))
+    )
+    parts = ldraw.load(path)
+    brief = {
+        "id": "coastal-gull",
+        "domain": "bird",
+        "author": "Test",
+        "license": "MIT",
+        "title": "Gull",
+        "shape": "upright",
+        "lesson": "Test",
+        "keywords": ["gull"],
+        "placement_sha256": fingerprint(parts),
+        "ordered_sha256": fingerprint(parts, ordered=True),
+        "sections": [
+            {
+                "id": "head",
+                "placements": [4],
+                "lesson": "Crown",
+                "feature": "head",
+                "keywords": ["crest"],
+            }
+        ],
+    }
+    for module in (portfolio, reviewed_build, study_edits):
+        monkeypatch.setattr(module, "REF", tmp_path)
+    portfolio.catalog.cache_clear()
+    study_edits.base.cache_clear()
+    try:
+        register(parts, brief, directory=tmp_path / "portfolio")
+        register(
+            parts,
+            dict(brief, mode="visual", id="sketch"),
+            directory=tmp_path / "portfolio",
+        )
+        assert "sketch" not in study_edits.sources()
+        key = "reviewed-coastal-gull"
+        assert study_edits.select(design("A tern", model={"id": key})) == "coastal-gull"
+        assert (
+            study_edits.select(design("A tern", sections=[{"parent": key}] * 2))
+            == "coastal-gull"
+        )
+        assert (
+            study_edits.select(design("A coastal gull with a crown")) == "coastal-gull"
+        )
+        original, digest = study_edits.base("coastal-gull")
+        assert "head y=0 open" in study_edits.describe(original)
+        prefix = f'editStudy("coastal-gull","{digest}")\nstudyColor("head",4,1)\n'
+        place = 'studyPart("3001",4,0,-24,0)'
+        draft = repair.construct(prefix + place)
+        assert draft.ready() and draft.report["assembly"]["replay_verified"]
+        assert draft.report["study_adaptation"]["recolored"] == 1
+        assert original[-1].color == 4 and draft.parts[3].color == 1
+        assert not repair.construct(prefix + place + "\n" + place).ready()
+        for bad in [
+            prefix,
+            prefix.replace(digest, "stale") + place,
+            prefix + "studyRemove(0)",
+            prefix + 'studyRemove(4)\nstudyPart("3001",1,0,0,0)',
+            prefix + 'studyPart("3001",16,0,-24,0)',
+            prefix + 'studyPart("3001",4,0,-24,0,45)',
+        ]:
+            with pytest.raises(ValueError):
+                repair.construct(bad)
+    finally:
+        study_edits.base.cache_clear()
+        portfolio.catalog.cache_clear()
+
+
+def test_primary_tree_keeps_its_domain():
+    assert features.subject("a maple tree with a bird nest") == "woodland"
+    assert features.subject("a bird in a tree with a nest") == "bird"
+    assert features.subject("a cabin beside a tree with a chimney") == "architecture"
+
+
+def test_fit_retries_with_mount_failure_and_records_source(tmp_path, monkeypatch):
+    import json
+
+    phases = []
+
+    def call(phase, items, **kwargs):
+        phases.append(phase)
+        if len(phases) == 2:
+            assert "bad mount" in str(items)
+            assert kwargs["context"][1]["content"] == "first"
+            return "repaired", "ok"
+        return "first", "ok"
+
+    def build(code):
+        if code == "first":
+            raise ValueError("bad mount")
+        return SimpleNamespace(
+            report={"study_adaptation": {"source": "test"}, "errors": []},
+            parts=[1],
+            ready=lambda: True,
+        )
+
+    monkeypatch.setattr(repair, "construct", build)
+    d = SimpleNamespace(
+        o=SimpleNamespace(max_tokens=5000, cap=2), path=tmp_path, call=call
+    )
+    assert adaptation.fit(d, [], "test", "study", False) == ("repaired", "ok")
+    details = json.loads((tmp_path / "study-edits.json").read_text())
+    assert details["source"] == "test"
+    assert phases == ["draft", "draft-fit-1"]
+    assert [a["verified"] for a in details["attempts"]] == [False, True]
