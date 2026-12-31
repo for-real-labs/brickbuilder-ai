@@ -440,10 +440,15 @@ def sampled_path(model, moving, pairs, other):
     return count - 1
 
 
-def measure(draft, graph, limit=8):
+def measure(draft, graph, limit=8, *, paths=None):
     model = draft.parts
     pairs = pairs_of(model, draft.report, graph)
     observations = []
+    retrofits = {}
+    end = len(model)
+    for change in reversed(draft.report.get("retrofits", [])):
+        retrofits[end - 1] = change["angles"]
+        end -= len(change["parts"])
     for mounts, ids in bearing_groups(model, pairs, graph):
         i = next(iter(mounts))
         host, leaf = model[mounts[i]], model[i]
@@ -455,9 +460,24 @@ def measure(draft, graph, limit=8):
             "proof": "connection only",
         }
         observations.append(row)
+        if i in retrofits:
+            limit = max(limit, 1)
         if row["moving"] <= 0 or limit <= 0:
             continue
-        for angles, other in connector_fit.rotations(host, leaf, 30):
+        options = connector_fit.rotations(host, leaf, 30)
+        if i in retrofits and leaf.part in {"3679", "14418"}:
+            desired = retrofits[i]
+            options = sorted(options, key=lambda item: item[0] != desired)
+        payload = draft.report.get("payload_transfer", {})
+        if (
+            leaf.part == "3938"
+            and payload.get("pieces") == row["moving"]
+            and payload.get("tested_angles")
+        ):
+            a, b = payload["tested_angles"]
+            target = b if payload["degrees"] == a else a
+            options = [([payload["degrees"], target], parts.pivot_lid(host, target))]
+        for angles, other in options:
             if limit <= 0:
                 break
             limit -= 1
@@ -476,6 +496,8 @@ def measure(draft, graph, limit=8):
                 if samples < 0:
                     row["proof"] = "intermediate collision"
                     continue
+                if paths is not None:
+                    paths.append((mounts, {k: posed[k] for k in ids}, row))
                 row.update(
                     angles=angles,
                     proof="sweep"
@@ -549,16 +571,62 @@ def evaluate(draft, features):
     return rows, candidates, graph
 
 
-def propose(draft, rows, candidates):
+def compatible(model, paths):
+    """Check independent motions at all corners for small groups, pairwise beyond three."""
+    from itertools import combinations
+
+    if len(paths) < 2:
+        return True
+    if len(paths) > 3:
+        return all(compatible(model, [a, b]) for a, b in combinations(paths, 2))
+    seen = set()
+    for mounts, update, _ in paths:
+        if seen.intersection(update):
+            return False
+        seen.update(update)
+    poses = {0: model}
+    for mask in range(1, 1 << len(paths)):
+        i = mask.bit_length() - 1
+        pose = model_with_pose(poses[mask ^ (1 << i)], paths[i][1])
+        if not assemblies.verified(pose):
+            return False
+        poses[mask] = pose
+        for k, (bearings, updates, _) in enumerate(paths):
+            if (
+                mask & (1 << k)
+                and sampled_path(poses[mask ^ (1 << k)], list(updates), bearings, pose)
+                < 0
+            ):
+                return False
+    return True
+
+
+def propose(draft, rows, candidates, *, prior=(), evidence=None, features=()):
+    from . import functional
+
     pairs = defaultdict(list)
     for c in candidates:
         pairs[c.label].append(c)
-    remaining = 28
-    for label, loads in sorted(
-        pairs.items(), key=lambda item: -max(len(l.ids) for l in item[1])
-    ):
+    remaining = 48
+    accepted = []
+    retained = list(prior)
+    occupied = set()
+
+    def priority(item):
+        label, loads = item
+        roles = rows[label or "Main"]["functions"]
+        return (
+            not bool(set(roles) & {"pivot", "pose", "swivel"}),
+            -max(len(load.ids) for load in loads),
+        )
+
+    for label, loads in sorted(pairs.items(), key=priority):
         row = rows[label or "Main"]
         goals = set(row["functions"])
+        requirements = functional.goals_for(features, functional.words(label)) - {
+            "none",
+            "travel",
+        }
         lateral = any(abs(l.frame[1, 1]) < 1e-6 for l in loads)
         if (
             (lateral or goals.intersection({"pose", "pivot", "swivel"}))
@@ -569,6 +637,11 @@ def propose(draft, rows, candidates):
         ) or (goals.intersection({"swivel", "pivot", "pose"}) and len(loads) == 1):
             group = loads
         else:
+            continue
+        if len(group) + len(accepted) > 6 or any(
+            occupied.intersection(load.ids) for load in group
+        ):
+            row["decision"] = "overlap or placement budget"
             continue
         if remaining <= 0:
             break
@@ -610,22 +683,22 @@ def propose(draft, rows, candidates):
                 if not result:
                     continue
                 candidate, second = result
-                # Keep each earlier pose valid after installing the other side.
-                if tested:
-                    joint = model_with_pose(candidate.parts, tested[0])
-                    if not assemblies.verified(joint) or not assemblies.verified(
-                        model_with_pose(second, tested[0])
-                    ):
-                        continue
-                    old = max(tested[0])
-                    if (
-                        sampled_path(
-                            candidate.parts, list(tested[0]), {old: old - 1}, joint
-                        )
-                        < 0
-                    ):
-                        continue
-                tested.append({k: second[k] for k in load.ids + [len(second) - 1]})
+                leaf = len(second) - 1
+                path = (
+                    {leaf: leaf - 1},
+                    {k: second[k] for k in load.ids + [leaf]},
+                    {"section": load.label},
+                )
+                if any(
+                    functional.check(goal, candidate.parts, path)[0] != "passed"
+                    for goal in requirements
+                ):
+                    row["goal_misses"] = row.get("goal_misses", 0) + 1
+                    continue
+                if not compatible(candidate.parts, retained + tested + [path]):
+                    row["conflicts"] = row.get("conflicts", 0) + 1
+                    continue
+                tested.append(path)
                 fitted = candidate
                 edits.append((load.root, j))
                 break
@@ -633,8 +706,19 @@ def propose(draft, rows, candidates):
                 break
         if len(edits) == len(group):
             row["decision"] = "installed"
-            return fitted, edits
-    return draft, []
+            draft = fitted
+            retained.extend(tested)
+            accepted.extend(edits)
+            occupied.update(k for load in group for k in load.ids)
+            if evidence is not None:
+                evidence.append(
+                    {
+                        "group": label,
+                        "mechanisms": len(retained),
+                        "scope": "all corners" if len(retained) <= 3 else "pairs",
+                    }
+                )
+    return draft, accepted
 
 
 def model_with_pose(model, updates):
@@ -642,16 +726,42 @@ def model_with_pose(model, updates):
 
 
 def finish(root, chosen, draft, records, features):
+    from . import functional
     from .paths import write_json
     from .review import eligible, stage
 
+    before = len(draft.parts)
+    changed = False
+    source = root / chosen / "design.lua"
+    code = source.read_text() if source.exists() else ""
+    if (
+        draft.report.get("payload_transfer")
+        and functional.requires_closure(features, draft)
+        and code.strip().endswith('")')
+    ):
+        from .closure import rebuild
+
+        try:
+            repaired = rebuild(draft)
+        except (ValueError, KeyError):
+            repaired = None
+        if repaired:
+            draft = repaired
+            code = code.rstrip()[:-1] + ',"close")'
+            changed = True
     rows, candidates, graph = evaluate(draft, features)
+    evidence = []
     original = draft
-    if not draft.report.get("payload_transfer") and not draft.report.get("retrofits"):
-        candidate, edits = propose(draft, rows, candidates)
-        if edits:
+    if not draft.report.get("retrofits"):
+        prior = []
+        if candidates:
+            measure(draft, graph, paths=prior)
+        candidate, edits = propose(
+            draft, rows, candidates, prior=prior, evidence=evidence, features=features
+        )
+        if edits or changed:
             code = (
-                (root / chosen / "design.lua").read_text()
+                code
                 + "\n"
                 + "\n".join(f"seatSection({i},{option})" for i, option in edits)
                 + "\n"
@@ -668,6 +778,9 @@ def finish(root, chosen, draft, records, features):
                 records[chosen] = info
                 graph = physical.analyze(draft.parts, planning=False)[3]
             else:
+                if changed:
+                    raise ValueError("Closure replay mismatch")
+                evidence.clear()
                 for row in rows.values():
                     if row["decision"] == "installed":
                         row["decision"] = "retained original after replay mismatch"
@@ -677,13 +790,20 @@ def finish(root, chosen, draft, records, features):
         row["basic"] = 0
     for p in original.parts:
         rows[p.section or "Main"]["basic"] += int(p.part in BASIC)
+    paths = []
+    connections = measure(
+        draft, graph, limit=8 + len(draft.report.get("retrofits", [])), paths=paths
+    )
     report = {
         "sections": rows,
+        "combinations": evidence,
+        "cover": draft.report.get("payload_transfer"),
+        "functional_goals": functional.verify(draft, features, paths),
         "opportunities": len(candidates),
-        "before": len(original.parts),
+        "before": before,
         "after": len(draft.parts),
         "installed": draft.report.get("retrofits", []),
-        "connections": measure(draft, graph),
+        "connections": connections,
         "wheel_sets": draft.report.get("wheel_sets", 0),
     }
     write_json(root / "section-fits.json", report)

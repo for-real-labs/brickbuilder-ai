@@ -8,7 +8,7 @@
 
 - The existing feature pass now considers a physical function for each section. It can choose a rigid solution. Suggestions favor shaped parts and mechanical connections ahead of rectangular fill.
 - Premium searches 304 verified fragments from 11 editable sources and the job's approved assemblies. Registration refreshes the shared example index. The installer also tries side studs, brackets and matched wheel assemblies.
-- Local fitting examines actual connections after draft selection. It can place a hinge or pivot under an intact section or matched pair. It checks poses and insertion order and replays the exact result before export. A failed fit preserves the original.
+- Local fitting examines actual connections after draft selection. It can fit independent groups and paired mechanisms after an explicit payload transfer. It also tests the intended function and can repair a level hinged cover. It checks poses and insertion order and replays the exact result before export. A failed fit preserves the original.
 - Build notes separate proposed construction, fitted hardware and movement evidence. New turntable assemblies enter the same private review process as other candidates.
 
 ## Why
@@ -33,6 +33,12 @@ Six independent text briefs per arm against c04cd2ff1. Paid jobs took 5.3–11.4
 | Dock crane | 925 | 777 | Only crate trim showed movement. Boom and hoist remained fixed. |
 
 On the four successful pairs, plain plate share fell from 40.0% to 38.1%. Tile share rose from 6.9% to 11.6%. No fresh program explicitly grafted an indexed recipe. A bench test transferred a peacock ball joint and load to another support. Of six additional saved finals, the ostrich gained wing pivots and the chest gained moving handles in the isolated section pass. A separate full-pipeline replay handled the explicit lid request first. It moved 236 lid pieces on two bearings at 12° and 35° but did not close the chest. The pre-sloped lid leaves a gap at neutral and further rotation produced interference. The remaining four were unchanged. The 15 exports passed assembly audit and the frontend instruction reader. Local HTML guides opened at first, middle and final steps.
+
+## Follow-up on functional goals
+
+The original comparison above preceded the multi-mechanism changes. An offline replay of the same 702-piece chest through the full selection and export path now returns 641 pieces and 423 guide steps. The solver kept 102 crown pieces, replaced 134 lower pieces with a 92-piece level frame and retained the earlier removal of the stays and hasp. Two bearings carry a 194-piece lid from 0° to 35°. Both six-piece handles turn 90°. All eight endpoint combinations and the twelve single-motion transitions passed digital checks. The full replay matched the separate fitting run. The truck also passed a sampled 360° turn on each wheel. No new paid generation was used.
+
+The new planning instructions have not had a fresh paid trial. Closure repair covers a measured rectangular rim and one bearing orientation. Larger sets of motions get pairwise checks. See the [functional checks](../../backend/pip_premium_chatgpt/ASSEMBLY_EXPERIMENT.md#functional-goals-and-multiple-mechanisms) for supported tests and limitations.
 
 ## Not verified
 

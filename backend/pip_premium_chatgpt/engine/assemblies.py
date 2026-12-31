@@ -320,7 +320,10 @@ def rank(prompt, rows):
 
 
 def inventions(prompt):
-    from . import stock_choices
+    from . import ldraw, stock_choices
+
+    if not (ldraw.LIB / "LDConfig.ldr").is_file():
+        return
 
     terms = words(prompt)
     for group in [

@@ -5,7 +5,7 @@ from collections import defaultdict
 from functools import lru_cache
 
 from . import assemblies, study_edits
-from .paths import DATA, write_json
+from .paths import DATA, LIB, write_json
 
 INDEX = DATA / "mounts.json"
 # Functional vocabulary, also used for imported builds without a target pass.
@@ -48,8 +48,50 @@ FUNCTIONS = {
 }
 
 
+GOALS = {
+    "close": "Design the closed position flush against its mating rim first. Keep a free seam and swing open from it. Avoid baking the opening angle into the shell.",
+    "revolve": "Leave radial clearance around the complete revolution, including the corners.",
+    "fold": "Plan both a stowed pose against the support and an extended pose.",
+    "lift": "Attach the real load and provide clearance for a change in height.",
+    "travel": "Ensure the actual load moves between useful positions.",
+}
+
+
+def goal(row):
+    if row.get("goal") in GOALS or row.get("goal") == "none":
+        return row["goal"]
+    words = assemblies.words(row.get("section", "") + " " + (row.get("action") or ""))
+    if words & {"close", "closes", "closure", "shut"} or (
+        words & {"lid", "cover", "hatch", "door"}
+        and words & {"hinge", "hinged", "open", "opening", "working"}
+    ):
+        return "close"
+    if row.get("mechanism") == "roll" or words & {
+        "rolling",
+        "wheel",
+        "wheels",
+        "revolve",
+        "spinning",
+    }:
+        return "revolve"
+    if words & {"fold", "folding", "stow"}:
+        return "fold"
+    if words & {"lift", "lifting", "hoist"}:
+        return "lift"
+    if row.get("mechanism") in ("pivot", "swivel", "pose"):
+        return "travel"
+    return "none"
+
+
 def functions(row):
     explicit = row.get("mechanism")
+    if explicit != "fixed" and explicit not in FUNCTIONS:
+        explicit = {
+            "close": "pivot",
+            "fold": "pivot",
+            "lift": "pivot",
+            "revolve": "swivel",
+        }.get(goal(row))
     if explicit == "fixed":
         return [explicit]
     terms = assemblies.words(row.get("section", "") + " " + (row.get("action") or ""))
@@ -155,7 +197,12 @@ def plan(features, rows):
                 if len(selected) < 5:
                     selected[r["key"]] = r
         plans.append(
-            {"section": f["section"], "functions": roles, "candidates": choices}
+            {
+                "section": f["section"],
+                "goal": goal(f),
+                "functions": roles,
+                "candidates": choices,
+            }
         )
     for p in plans:
         p["shown"] = [key for key in p["candidates"] if key in selected]
@@ -166,7 +213,9 @@ def guide(design, library):
     extras = json.loads(library.read_text()) if library.is_file() else []
     rows = extras + catalog()
     features = design.target or []
-    if any("roll" in functions(f) for f in features):
+    if (LIB / "LDConfig.ldr").is_file() and any(
+        "roll" in functions(f) for f in features
+    ):
         from .connector_fit import rolling
 
         for n in ("3700", "15413", "41897"):
@@ -191,6 +240,10 @@ def guide(design, library):
         f"Features {','.join(ids)}: try {FUNCTIONS[role][2]}."
         for role, ids in groups.items()
     )
+    for key, hint in GOALS.items():
+        numbers = [str(i) for i, p in enumerate(plans, 1) if p["goal"] == key]
+        if numbers:
+            directions += "\nFeatures " + ",".join(numbers) + ": " + hint
     advice = """For EACH visible section, design the connection before filling its outline. Compare a shaped or articulated solution with a rigid one. Keep the best silhouette and preserve working donor joints. Try specialized profiles, offset brackets, clips, bars and open frames first. Plain rectangular plates, bricks and tiles are last resorts for necessary support or intentional smooth surfaces. Give moving groups distinct section names. Keep each load connected only through its bearings. No decorative empty joints. A stable fixed design is fine where movement would spoil the shape. Suggestions by target number, never requirements:\n"""
     return (
         advice
