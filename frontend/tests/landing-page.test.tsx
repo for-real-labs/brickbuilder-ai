@@ -1370,6 +1370,7 @@ it('places loading credits immediately before Tools, without a GitHub button or 
   container.innerHTML = renderToStaticMarkup(<LandingPage />);
   expect(container.querySelector('.landing-header-brand .credit-balance')).toBeNull();
   expect(container.querySelector('nav .credit-balance')).not.toBeNull();
+  expect(container.querySelector('nav .credit-balance')?.previousElementSibling?.getAttribute('href')).toBe('/pip-lab');
   expect(container.querySelector('nav .credit-balance')?.nextElementSibling?.querySelector('[aria-label="Tools"]')).not.toBeNull();
   expect(container.querySelector('.credit-count')?.textContent).toBe('…');
   expect(container.querySelector('.credit-nudge')).toBeNull();
