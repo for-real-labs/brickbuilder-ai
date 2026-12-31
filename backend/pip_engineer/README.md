@@ -367,3 +367,9 @@ Claude can flatten moving sections to make an invalid design pass. In the invent
 - On a rotated head with an overhanging two-plate base, the fitter can try narrower plates and opposed crown slopes at measured stud heights. It preserves the jaws and checks the entire assembly again.
 
 These are optional construction alternatives for matching geometry. They add local solver time and candidate images to the budgeted visual comparison. A result can pass mechanical replay and still score poorly for visible shape.
+
+## Fitting feather coverage to the photo
+
+For a transparent reference and two banks of supported swept blades, the inventory reviewer tests in-plane rotations at the shoulder. It scores pixels newly covered within the reference and penalizes excess outside the outline. The motion keeps the out-of-plane tilt. A second pass searches for inventory-backed plates with curved ends that can seat under an existing edge. Mesh checks reject colliding moves and the planner must produce a verified guide before a variant goes to visual review.
+
+A compatible single-post head carrying two projecting tips can try a raised pose. The fitter finds both jaws in the connection graph, moves attached pieces with each jaw, and can add curved trim at a supported molded shell. Another candidate lengthens a beam by two or four studs using alternating plate seams and retaining the original end assembly. These are optional candidates with specific joint and part requirements. The front silhouette score cannot establish an accurate replica.

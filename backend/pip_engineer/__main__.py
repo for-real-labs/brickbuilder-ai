@@ -20,7 +20,9 @@ from . import (
     inventory_pool,
     loop_repair,
     multiview,
+    neck_fit,
     pivot_fit,
+    plumage,
     rib_fit,
     sweep_fit,
 )
@@ -174,6 +176,17 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
     chin = face_fit.chin_candidate(workshop, choices[-1], source / "chin-fit")
     if chin:
         choices.append(chin)
+    feathers = plumage.candidate(
+        workshop, choices[-1], source / "plumage-fit", photos[0]
+    )
+    if feathers:
+        choices.append(feathers)
+        neck = neck_fit.candidate(workshop, feathers, source / "neck-fit")
+        if neck:
+            choices.append(neck)
+        extended = plumage.longer_candidate(workshop, choices[-1], source / "span-fit")
+        if extended:
+            choices.append(extended)
     if len(choices) == 1:
         return source
     checks = [multiview.review(folder) for folder in choices]

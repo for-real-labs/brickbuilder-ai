@@ -217,6 +217,13 @@ The inventory reviewer can turn flat pivot-and-frond loops into independent swep
 Replayed the saved photo-only Claude draft 13 with the existing automatic end repair. Starting from its 1,184-piece flat-wing result, the solver found positions for all twelve feathers. Both banks now sweep 16° to 25°. The four-view comparison selected the swept, ribbed model with a curved display. After changing the breast curve orientation, a second comparison preferred the narrower chin. The final 1,292-piece export has 37 listed IDs and no unlisted IDs. Only 316 pieces fit the original counts and colors. The viewer replayed all 679 steps. Total generation and comparison charges were $1.666828 including the earlier run. No set model or official instructions were used.
 
 The initial generation failed. This experiment exercised the automated repairs in stages on a saved draft. A fresh unattended run remains unverified. The model was rated DIFFERENT. Reference silhouette overlap dropped from 60.69% to 53.50% and the feathers remain too widely spaced. No physical build was attempted.
+## Photo-guided wing coverage
+
+The inventory comparison can now fit in-plane angles of swept blades, add supported curved extensions in reference gaps, pitch a compatible head while preserving objects held by its jaws, and lengthen the laminated blades with staggered seams. The changes preserve the ordinary mesh, inventory and instruction checks.
+
+On the previous saved 10331 draft, the local engine adjusted nine joints and fitted eight extensions. Normalized front silhouette overlap rose from 53.50% to 61.17%. A 20° head mount with shoulder trim reached 61.26%. Extending eight blades reached 67.06% with 16° to 25° sweep retained. The last comparison cost $0.027486 and brought cumulative Anthropic charges to $1.694314. The model selected the longest variant and rated it DIFFERENT.
+
+The final instruction export has 1,360 pieces, one component, no reported overlaps and 826 verified viewer steps. All 38 IDs appear in the supplied inventory. Only 320 placements fit the original color and count limits. The replay started with the saved draft, and the engine fits were run in stages. Fresh unattended results, unrelated subjects and physical stability remain unverified. Gaps between feathers, visible supports, a thin neck and the exposed torso still need improvement.
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
