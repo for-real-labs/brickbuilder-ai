@@ -59,6 +59,40 @@ def revolve(model, mounts, moving):
     return "passed", "360 degrees, sampled every 5 degrees"
 
 
+def fold_check(model, mounts, updates):
+    """Estimate stowage by the gap between the load and support part bounds."""
+    from .ldraw import bounds
+
+    carried = [i for i in updates if i not in mounts]
+    if len(carried) < 3 or len(carried) * len(model) > 1_000_000:
+        return (
+            "unverified",
+            "insufficient or oversized load for distributed folding check",
+        )
+    fixed = np.array([bounds([p]) for i, p in enumerate(model) if i not in updates])
+    if not len(fixed):
+        return "unverified", "missing fixed support"
+
+    def gaps(pose):
+        values = []
+        for i in carried:
+            lo, hi = bounds([pose[i]])
+            gap = np.maximum(0, np.maximum(fixed[:, 0] - hi, lo - fixed[:, 1]))
+            values.append(np.linalg.norm(gap, axis=1).min())
+        return np.percentile(values, [75, 100])
+
+    (near, tip), (far, _) = sorted(
+        (gaps(model), gaps(updates)), key=lambda pair: pair[0]
+    )
+    # Require most pieces within two studs, even the tip within three, and
+    # at least a stud of change. Only checked travel can supply this evidence.
+    status = "passed" if near <= 40 and tip <= 60 and far - near >= 20 else "unverified"
+    return (
+        status,
+        f"estimated support gap (75th percentile) {near:.1f} to {far:.1f} LDU, folded maximum {tip:.1f} LDU",
+    )
+
+
 def check(goal, model, path):
     from .section_motion import checked, sampled_path
 
@@ -94,18 +128,7 @@ def check(goal, model, path):
             "passed" if dy >= 20 else "failed"
         ), f"load center travel {dy:.1f} LDU vertically"
     if goal == "fold":
-        fixed = [p.xyz for i, p in enumerate(model) if i not in updates]
-
-        def reach(pose):
-            return max(
-                min(np.linalg.norm(np.array(fixed) - pose[i].xyz, axis=1))
-                for i in carried
-            )
-
-        a, b = sorted([reach(model), reach(updates)])
-        return (
-            "passed" if a <= 40 and b - a >= 20 else "unverified"
-        ), f"nearest support reach {a:.1f} to {b:.1f} LDU"
+        return fold_check(model, mounts, updates)
     return "passed", row["proof"]
 
 

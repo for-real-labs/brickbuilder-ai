@@ -461,7 +461,7 @@ def sampled_path(model, moving, pairs, other):
     return count - 1
 
 
-def measure(draft, graph, limit=8, *, paths=None):
+def measure(draft, graph, limit=8, *, paths=None, features=()):
     model = draft.parts
     pairs = pairs_of(model, draft.report, graph)
     observations = []
@@ -499,6 +499,15 @@ def measure(draft, graph, limit=8, *, paths=None):
             a, b = payload["tested_angles"]
             target = b if payload["degrees"] == a else a
             options = [([payload["degrees"], target], parts.pivot_lid(host, target))]
+        from . import functional
+
+        labels = set().union(
+            *(functional.words(model[k].section) for k in ids if k not in mounts)
+        )
+        check_fold = "fold" in functional.goals_for(features, labels)
+        # Left and right leaves often stow in opposite directions. Only count
+        # an endpoint after it has also passed the ordinary clearance checks.
+        fallback = None
         for angles, other in options:
             if limit <= 0:
                 break
@@ -518,19 +527,31 @@ def measure(draft, graph, limit=8, *, paths=None):
                 if samples < 0:
                     row["proof"] = "intermediate collision"
                     continue
-                if paths is not None:
-                    paths.append((mounts, {k: posed[k] for k in ids}, row))
-                row.update(
-                    angles=angles,
-                    proof="sweep"
+                updates = {k: posed[k] for k in ids}
+                proof = {
+                    "angles": angles,
+                    "proof": "sweep"
                     if intervals
                     else "sampled"
                     if samples
                     else "two poses",
-                    intervals=intervals,
-                    samples=samples,
-                )
+                    "intervals": intervals,
+                    "samples": samples,
+                }
+                if (
+                    check_fold
+                    and functional.fold_check(model, mounts, updates)[0] != "passed"
+                ):
+                    if fallback is None:
+                        fallback = (updates, proof)
+                    continue
+                fallback = updates, proof
                 break
+        if fallback is not None:
+            updates, proof = fallback
+            row.update(proof)
+            if paths is not None:
+                paths.append((mounts, updates, row))
     return observations
 
 
@@ -850,7 +871,7 @@ def finish(root, chosen, draft, records, features):
     if not draft.report.get("retrofits"):
         prior = []
         if candidates:
-            measure(draft, graph, paths=prior)
+            measure(draft, graph, paths=prior, features=features)
         candidate, edits = propose(
             draft,
             rows,
@@ -897,7 +918,11 @@ def finish(root, chosen, draft, records, features):
         rows[p.section or "Main"]["basic"] += int(p.part in BASIC)
     paths = []
     connections = measure(
-        draft, graph, limit=8 + len(draft.report.get("retrofits", [])), paths=paths
+        draft,
+        graph,
+        limit=8 + len(draft.report.get("retrofits", [])),
+        paths=paths,
+        features=features,
     )
     installed = draft.report.get("retrofits", [])
     for attempt in decisions:

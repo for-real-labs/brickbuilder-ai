@@ -464,3 +464,96 @@ graft("{key}",0,0,18,16,"B")'''
     motion = sm.measure(draft, graph)[0]
     assert motion["parts"][-1] == leaf
     assert motion["moving"] > 0 and motion["proof"] in ("sweep", "sampled")
+
+
+@geometry
+def test_mirrored_fold_checks_the_other_clear_direction(tmp_path):
+    code = """section("column")
+plate(-7,-3,0,16,12,0)
+for i=0,3 do brick(0,0,1+i*3,2,2,0) end
+section("rest")
+for i=0,3 do brick(2,0,1+i*3,6,2,71) end
+for i=0,5 do tile(2+i,0,13,1,2,71) end
+section("folding arm")
+plate(0,0,13,2,8,4)
+for i=0,7 do tile(0,i,14,2,1,4) end
+seatSection(14,0)"""
+    draft = repair.construct(code)
+    features = [{"section": "folding arm", "goal": "fold"}]
+    graph = physical.analyze(draft.parts, planning=False)[3]
+    paths = []
+    sm.measure(draft, graph, paths=paths, features=features)
+    assert paths[0][2]["angles"] == [0, 90]
+    assert functional.verify(draft, features, paths)[0]["status"] == "passed"
+
+
+def test_payload_lookup_accepts_registered_non_vehicle_sources(monkeypatch):
+    from types import SimpleNamespace
+
+    from pip_premium_chatgpt.engine import assembly_library, assembly_payload
+
+    donor = SimpleNamespace(
+        leaves=1,
+        roots=1,
+        pieces=[None, SimpleNamespace(matrix=np.eye(3))],
+        describe=lambda: {"key": "bird:demo"},
+    )
+    monkeypatch.setattr(assembly_library, "snapshot", dict)
+    monkeypatch.setattr(
+        opportunities,
+        "catalog",
+        lambda: [{"key": "bird:demo", "ids": ["3937", "3938"]}],
+    )
+    monkeypatch.setattr(assemblies, "resolve", lambda key: donor)
+    monkeypatch.setattr(assemblies, "preflight", lambda m: True)
+    draft = SimpleNamespace(
+        changes=[{"action": "mount request", "part": "3937", "section": "wing"}]
+    )
+    assert list(assembly_payload.available(draft)) == [{"key": "bird:demo"}]
+
+
+def test_rejected_payload_is_retained_in_notes(tmp_path):
+    from pip_premium_chatgpt.engine import notes
+
+    trace = {
+        "attempts": [
+            {
+                "key": "bird:demo",
+                "section": "wing",
+                "parts": ["3937", "3938"],
+                "reason": "No pair of verified payload poses",
+            }
+        ]
+    }
+    (tmp_path / "payload-fit.json").write_text(json.dumps(trace))
+    decision = notes.mechanism_decisions(tmp_path, {})[0]
+    assert decision["status"] == "tested and declined"
+    assert decision["reasons"] == ["No pair of verified payload poses"]
+
+
+def test_matching_native_interface_is_not_a_donor_install(tmp_path):
+    from pip_premium_chatgpt.engine import notes
+
+    module = {
+        "key": "toucan:example",
+        "section": "wing",
+        "ids": ["3680", "3679", "3020"],
+    }
+    (tmp_path / "bearing-options.json").write_text(json.dumps([module]))
+    (tmp_path / "section-fits.json").write_text(
+        json.dumps(
+            {
+                "sections": {
+                    "sensor": {
+                        "functions": ["swivel"],
+                        "decision": "preserve existing connection",
+                    }
+                },
+                "connections": [{"section": "sensor", "parts": ["3680", "3679"]}],
+            }
+        )
+    )
+    row = notes.mechanism_decisions(tmp_path, {})[0]
+    assert row["status"] == "no recorded fitting attempt"
+    assert row["matching_interfaces_in_build"] == ["sensor"]
+    assert row["reasons"] == ["preserve existing connection"]

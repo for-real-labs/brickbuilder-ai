@@ -97,6 +97,8 @@ def reason_rows(root, applied):
 
 def mechanism_decisions(root, final):
     """Only claim a transfer from final, replayed geometry, never from a suggestion."""
+    from .donor_fit import FAMILIES
+
     fits = read(root / "section-fits.json")
     shortlist = read(root / "bearing-options.json") or []
     offered = read(root / "assembly-options.json") or []
@@ -109,7 +111,10 @@ def mechanism_decisions(root, final):
     for row in final.get("assembly_transfers", []):
         if row.get("installed"):
             used.add(row.get("resolved", row["key"]))
-    attempts = fits.get("attempts", [])
+    payload = read(root / "payload-fit.json")
+    attempts = fits.get("attempts", []) + payload.get("attempts", [])
+    for pose in payload.get("poses", []):
+        used.add(pose["source"])
     keys = list(
         dict.fromkeys(
             [
@@ -130,6 +135,14 @@ def mechanism_decisions(root, final):
             for r in final.get("assembly_transfers", [])
             if r.get("key") == key and r.get("reason")
         )
+        ids = item.get("ids") or next(
+            (r["parts"] for r in checks if r.get("parts")), []
+        )
+        same_interface = [
+            r["section"]
+            for r in fits.get("connections", [])
+            if ids and r["parts"][0] == ids[0] and r["parts"][1] in ids
+        ]
         if key in used:
             status = "installed"
         elif any("parts" in r for r in checks):
@@ -142,17 +155,41 @@ def mechanism_decisions(root, final):
             status = "outside shortlist"
         else:
             status = "no recorded fitting attempt"
+
+            role = FAMILIES.get((item.get("ids") or [""])[0])
+            if role:
+                relevant = [
+                    s
+                    for s in fits.get("sections", {}).values()
+                    if role in s["functions"]
+                ]
+                reasons.extend(
+                    sorted(
+                        {
+                            s["decision"]
+                            for s in relevant
+                            if s.get("decision") != "installed"
+                        }
+                    )
+                )
+                if not relevant:
+                    reasons.append("no final section matched this movement")
+                elif not reasons:
+                    reasons.append("another placement selected")
+            elif item.get("ids"):
+                reasons.append("no automatic adapter for this interface")
         summary.append(
             {
                 "key": key,
                 "source": key.partition(":")[0],
                 "section": item.get("section"),
-                "parts": item.get("ids", []),
+                "parts": ids,
+                "matching_interfaces_in_build": same_interface,
                 "targets": item.get("targets", [])
                 or [r["section"] for r in plan if key in r["candidates"]],
                 "shown_to_designer": key in shown,
                 "status": status,
-                "reasons": reasons,
+                "reasons": list(dict.fromkeys(reasons)),
             }
         )
     return summary
