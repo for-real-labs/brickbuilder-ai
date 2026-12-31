@@ -9,7 +9,17 @@ from pathlib import Path
 from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
-from . import MAX_USD, TARGET_USD, deck_fit, inventory, loop_repair, pivot_fit
+from . import (
+    MAX_USD,
+    TARGET_USD,
+    contour_fit,
+    deck_fit,
+    depth_fit,
+    inventory,
+    loop_repair,
+    multiview,
+    pivot_fit,
+)
 from .design import design, predictions
 from .fixtures import describe as describe_mounts
 from .fixtures import mounting_notes
@@ -46,6 +56,15 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True, parts_csv=
             brief = study(run, photos, min(0.09, cap))
         brief = inventory.allowed_brief(brief, stock)
         (root / "study.txt").write_text(brief)
+        plan = "\n".join(
+            line
+            for line in brief.splitlines()
+            if line.strip(" #*-")
+            .upper()
+            .startswith(("BODY", "FACING", "LEFT", "RIGHT", "JOINTS"))
+        )
+        data["spatial_plan"] = plan or brief[:1500]
+        (root / "spatial-plan.txt").write_text(data["spatial_plan"])
         data["predicted_ids"] = predictions(brief)
         data["footprint_matches"] = searches(brief)
         if stock:
@@ -112,6 +131,9 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True, parts_csv=
         ]
         if data["accepted"] is not None:
             record_parts(root, data)
+            data["final_views"] = multiview.review(root)
+            if data["final_views"] and multiview.flat(data["final_views"]["angles"]):
+                data["near_replica"] = False
             if stock:
                 from pip_premium_chatgpt.engine.ldraw import load
 
@@ -122,6 +144,50 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True, parts_csv=
     return data
 
 
+def review_stock(workshop, source, winner, photos, run, cap, data):
+    """Compare geometry after local fitting, including any change in depth."""
+    if not photos or photos[0] is None:
+        return winner
+    depth = depth_fit.candidate(workshop, winner, source / "depth-fit")
+    if winner == source and not depth:
+        return source
+    choices = [source] if winner == source else [source, winner]
+    if depth:
+        choices.append(depth)
+        body = contour_fit.candidate(workshop, depth, source / "body-fit")
+        if body:
+            choices.append(body)
+    checks = [multiview.review(folder) for folder in choices]
+    data["stock_views"] = {
+        folder.name: check for folder, check in zip(choices, checks, strict=True)
+    }
+    metrics = [outline(photos[0], folder) for folder in choices]
+    eligible = [
+        i for i, c in enumerate(checks) if c and not multiview.flat(c["angles"])
+    ]
+    for folder, metric in zip(choices, metrics, strict=True):
+        if metric:
+            data["stock_fits"][folder.name] = metric["iou"]
+    if eligible and choices.index(winner) not in eligible:
+        winner = choices[eligible[-1]]
+    if provider.spend(run) / provider.USD + 0.04 <= cap:
+        try:
+            verdict = compare(run, photos, choices, cap, metrics)
+        except (provider.BudgetError, provider.ProviderError) as exc:
+            data["stock_review_stop"] = str(exc)
+        else:
+            data["stock_review"] = verdict
+            lines = verdict.strip().splitlines()
+            if len(lines) >= 2 and lines[0] in {
+                str(i + 1) for i in range(len(choices))
+            }:
+                index = int(lines[0]) - 1
+                if not eligible or index in eligible:
+                    winner = choices[index]
+                    data["near_replica"] = lines[1].strip() == "NEAR" and bool(eligible)
+    return winner
+
+
 def finish_accepted(workshop, root, photos, run, cap, data):
     from .fit import fit_candidates
 
@@ -130,9 +196,10 @@ def finish_accepted(workshop, root, photos, run, cap, data):
         from .stock_fit import refine
 
         selection = refine(workshop, source, photos[0], data["inventory"])
-        if selection:
-            winner, metrics = selection
-            data["stock_fits"] = metrics
+        winner, metrics = selection or (source, {})
+        data["stock_fits"] = metrics
+        winner = review_stock(workshop, source, winner, photos, run, cap, data)
+        if winner != source:
             data["pose_folder"] = winner.name
             data["pose_selected"] = True
             data["pose_outline"] = outline(photos[0], winner)
@@ -320,6 +387,19 @@ def finish_design(workshop, root, source, photos, run, cap, data):
         )
 
 
+def loses_depth(source, selected):
+    if source == selected or not (selected / "views.png").exists():
+        return False
+    current = multiview.review(source)
+    proposed = multiview.review(selected)
+    return bool(
+        current
+        and proposed
+        and not multiview.flat(current["angles"])
+        and multiview.flat(proposed["angles"])
+    )
+
+
 def select_pose(root, source, candidates, photos, run, cap, data):
     choices = [source, *candidates]
     data["pose_options"] = [str(path.relative_to(root)) for path in choices]
@@ -333,6 +413,9 @@ def select_pose(root, source, candidates, photos, run, cap, data):
     }:
         return
     selected = choices[int(rows[0]) - 1]
+    if loses_depth(source, selected):
+        data["near_replica"] = False
+        return
     data["near_replica"] = rows[1].strip() == "NEAR"
     data["pose_selected"] = selected != source
     if selected != source:
@@ -356,18 +439,40 @@ def judge(root, photos, run, cap, data, version):
             (root / f"v{index}" / "model.ldr").read_bytes()
         )
 
-    if incumbent is None:
-        select(version)
     if photos:
         metrics = outline(photos[0], root / f"v{version}")
         if metrics:
             data.setdefault("outlines", {})[str(version)] = metrics
-    verdict = compare(run, photos, [root / f"v{i}" for i in choices], cap)
+    try:
+        verdict = compare(run, photos, [root / f"v{i}" for i in choices], cap)
+    except (provider.ProviderError, provider.BudgetError):
+        if incumbent is None:
+            select(version)
+            data["near_replica"] = False
+        raise
+    if incumbent is None:
+        select(version)
     data["comparison"] = verdict
     lines = verdict.strip().splitlines()
     if len(lines) >= 2 and lines[0] in {str(i + 1) for i in range(len(choices))}:
-        select(choices[int(lines[0]) - 1])
+        proposed = choices[int(lines[0]) - 1]
+        if incumbent is not None and loses_depth(
+            root / f"v{incumbent}", root / f"v{proposed}"
+        ):
+            data["near_replica"] = False
+            return verdict
+        select(proposed)
         data["near_replica"] = lines[1].strip() == "NEAR"
+        if (
+            data["near_replica"]
+            and (root / f"v{data['accepted']}" / "views.png").exists()
+        ):
+            evidence = multiview.review(root / f"v{data['accepted']}")
+            if multiview.flat(evidence["angles"]):
+                data["near_replica"] = False
+                data["comparison"] += (
+                    "\nThe projecting tips or a whole fan lie in the front plane. Use swivel to restore depth."
+                )
     return verdict
 
 
@@ -375,6 +480,10 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
     inventory_note = inventory.describe(
         {(pid, color): n for pid, color, n in data.get("inventory", [])}
     )
+    if data.get("spatial_plan"):
+        inventory_note += (
+            "\nKeep the assembly consistent with this plan:\n" + data["spatial_plan"]
+        )
     seen = set()
     previous = None
     courses = None

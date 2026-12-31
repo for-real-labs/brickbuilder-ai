@@ -41,6 +41,25 @@ def frame(x=0, y=0, z=0, yaw=0, pitch=0, roll=0, parent=WORLD):
     return compose(result, (0, 0, 0), ((c, 0, s), (0, 1, 0), (-s, 0, c)))
 
 
+def swivel_geometry(angle, side, reach):
+    """Two perpendicular side studs create a rotation about local Z."""
+    if side not in (-1, 1) or type(reach) is not int or not 1 <= reach <= 8:
+        raise KitError("Use side ±1 and reach 1..8")
+    yaw = 0 if side == 1 else 180
+    first = frame(y=3, yaw=yaw)
+    # The first lateral stud is 10 LDU below the top. The second
+    # brick grips that stud with its underside, 24 LDU from its top.
+    axis = frame(y=1.75, z=-0.5 * side, roll=angle, yaw=yaw)
+    across = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
+    second = compose(axis, (0, 0, -24), across)
+    parts = [("87087", first), ("87087", second)]
+    for n in range(1, reach + 1):
+        origin, _ = compose(second, (0, 10, -10 - 8 * n), IDENTITY)
+        tip = (origin, frame(roll=angle)[1])
+        parts.append(("85861", tip))
+    return parts
+
+
 def bind(kit):
     def put(pid, color, x, y, z, yaw=0, f=WORLD):
         # Center on body bounds before applying arbitrary rotations about the center.
@@ -64,6 +83,13 @@ def bind(kit):
         for n in range(lift):
             put(pid, color, x, y + n, z, 0, f)
         return frame(x, y + lift, z, yaw, parent=f)
+
+    def swivel(x, y, z, yaw, angle, color, f=WORLD, lift=3, side=1, reach=1):
+        root = pivot(x, y, z, yaw, color, f=f, lift=lift, pid="85861")
+        for pid, (pos, mat) in swivel_geometry(angle, side, reach):
+            tip = compose(root, pos, mat)
+            raw(pid, color, tip)
+        return tip
 
     def frond(length, color, f=WORLD, edge=379, side=1):
         build_frond(put, raw, frame, length, color, f, edge, side)
@@ -119,5 +145,6 @@ def bind(kit):
         "world": WORLD,
         "sheet": sheet,
         "pivot": pivot,
+        "swivel": swivel,
         "spine": spine,
     }

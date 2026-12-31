@@ -186,6 +186,16 @@ The corrected local replay from the saved Claude draft matched the separate expo
 
 The backend suite passed 221 tests. The seven paired-tip tests passed after adding a separate flat assembly test for both offset positions. The offline viewer reached all 480 step numbers and returned to the complete model. Physical assembly remains unverified.
 
+## Planning in three dimensions and checking four views
+
+Claude estimates the body volume and axis, head frame and projection, separate left and right planes, and inventory-based joints before writing Python. The plan travels with repairs. A new swivel uses two 87087 side-stud bricks and round plate spacers. Compatible fan assemblies can also receive swivels and a tapered reverse shell during local fitting. The comparison uses front, side, rear and three-quarter renders of the instruction export. A flat group of identifiable paired tips or fans vetoes a near match.
+
+On a replay of the saved inventory draft, the head assembly turned 24° toward the camera, five left feathers swept back 20–28° and six right feathers swept back 15–36°. The tapered shell added 101 pieces. Claude picked it over the other three options and rated it DIFFERENT. Front overlap was 76.20% versus 77.02% before adding depth. The torso and head still look angular. No set model or instructions were used.
+
+The selected refit passed software validation with 1,025 pieces and 578 steps. Playwright navigated every step and checked five comparison tabs. All 37 distinct IDs were listed. Only 312 placements also fit color and quantity limits. Metered cost including the earlier work and two comparisons was $1.395882. Joint strength, physical stability and real-world assembly remain unverified.
+
+The separate fresh photo and inventory trial produced a five-part spatial plan and used the swivel, but still had 181 faults after its first repair. The next edit hit the token limit at $0.59917 cumulative spend. No model qualified. Subsequent code can recover fully closed repair blocks before a truncated final block. That recovery has only been tested with synthetic responses.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

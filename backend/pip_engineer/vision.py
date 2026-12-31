@@ -22,6 +22,12 @@ def ask(run, phase, prompt, images, cap, *, model="sonnet", tokens=12000):
         max_tokens=tokens,
         cap=cap,
     )
+    # Line edits are independent blocks. Discard the incomplete last one and
+    # let the normal range, syntax and workshop checks evaluate closed blocks.
+    if status == "max_tokens" and phase.startswith("edit-") and reply:
+        closed, marker, _ = reply.rpartition("\n>>>")
+        if marker and "<<< " in closed:
+            return closed + marker
     if status != "ok" and not (
         status == "max_tokens" and reply and phase in {"study", "design"}
     ):
@@ -35,6 +41,13 @@ def study(run, photos, cap, inventory=""):
         run,
         "study",
         """Reverse engineer the pictured LEGO sculpture from pixels.
+Before part mapping write a spatial plan, one line each with these labels. Use +X right, +Y up, +Z away from camera, all distances in studs, angles in degrees. Separate inferred depth from observed evidence.
+BODY estimated width x height x depth, primary axis, occupied volume and how the rear closes.
+FACING head pivot and facing vector (x,y,z), projection along that vector and eye positions. Use the dominant projecting feature for other objects.
+LEFT left wing or lateral branch root, tip (x,y,z), plane, pitch and fore/aft sweep.
+RIGHT independently plan the opposite branch with the same fields. Mark absent elements N/A.
+JOINTS choose actual IDs and techniques per connection, load path, clearances and assembly order. Respect the supplied inventory when present.
+Check that the structure will read from the side and rear. Avoid collapsing depth to match the front photo.
 Report a compact construction brief for another designer. Measure proportions using visible studs.
 Map distinctive regions to normalized 0-100 image coordinates, palette (LDraw codes), contours,
 angles, layering and inferred mounting methods. For each include specific likely part IDs, quantities,
@@ -59,16 +72,18 @@ the piece. Only request searches supported by visible features. Write IDs as #12
 
 def compare(run, photos, folders, cap, measurements=None):
     """Independent visual review only after mechanical qualification."""
+    from .multiview import review, sheet
+
     images = list(photos)
     for folder in folders:
-        images.extend(folder / name for name in ("front.png", "angle.png"))
+        images.append(sheet(folder))
     count = len(folders)
-    prompt = f"""You have {len(photos)} reference photo(s) followed by {count} candidate pair(s)
-(front and angle renders of the same build in each pair). Compare the actual pictures.
+    prompt = f"""You have {len(photos)} reference photo(s) followed by {count} candidate sheets.
+Each sheet shows front and side above rear and three-quarter. Evaluate each view. Check body thickness and orientation, joined surfaces on the back, the direction from the head through its projecting feature and independent sweep on either side. Reject a flat relief posing as a volumetric object even when the front matches. Identify concrete repairs for the worst view.
 Pick the closest candidate by overall silhouette, placement, proportions, color boundaries,
 visible piece shapes, negative space and small details. Penalize flatness and missing assemblies.
-On the first line write the 1-based index of the best pair. On the next line write NEAR only
-if it could plausibly be mistaken for the same physical set from this angle, otherwise DIFFERENT.
+On the first line write the 1-based index of the best candidate. On the next line write NEAR only
+if it could plausibly be mistaken for the same physical set and all four views show credible anatomy, otherwise DIFFERENT.
 Then describe the most obvious mismatches in under 120 words."""
     if measurements and all(measurements):
         scores = ", ".join(
@@ -79,4 +94,18 @@ Measured silhouette overlap with photo 1 after uniform scaling and centering: {s
 This quantifies visible shape and gaps only. Check where each major projection starts and
 ends against the reference. Account for camera differences. Use surface details, depth
 and proportions to judge the whole design independently. Explain any large tradeoff."""
+    for n, folder in enumerate(folders, 1):
+        evidence = review(folder)
+        if evidence and any(evidence["angles"].values()):
+            prompt += f"\nCandidate {n} long-axis angles in degrees out of front plane (+away, -toward): {evidence['angles']}. Zero means parallel to image plane."
+    if folders:
+        for parent in folders[0].parents:
+            if (parent / "spatial-plan.txt").is_file():
+                prompt += (
+                    "\nCheck the following inferred plan against the photos and views:\n"
+                    + (parent / "spatial-plan.txt").read_text()[:1600]
+                )
+                break
+            if (parent / "study.txt").is_file():
+                break
     return ask(run, "compare", prompt, images, cap, tokens=2800)

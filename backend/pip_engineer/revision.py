@@ -5,6 +5,7 @@ import re
 import textwrap
 
 from .design import contract_for
+from .multiview import sheet
 from .vision import ask
 
 
@@ -102,10 +103,10 @@ If there are more than 20 faults, redesign structurally broken sections from the
 using sheet, frame and put. Simplify internals. Preserve the visible forms and layer detail.
 Use integer-grid vertical stacks, repeated 11211 studs every 5 plates and a shaped continuous
 sheet in their side frame for mounting swept details. Anchor each rotated piece at one measured
-stud on a 4073 riser. Recompute positions from THAT anchor, never eyeball a gap. No arbitrary
-rotation except yaw on stud pivots. Never butt side by side as the only connection.
+stud on a listed round plate riser. Recompute positions from THAT anchor, never eyeball a gap. No arbitrary
+rotation except yaw on stud pivots or a supported swivel joint. Never butt side by side as the only connection.
 Prioritize getting all major assemblies physically connected over microdetail.
-Resolve all faults using the smallest edits to preserve design complexity. Check repeated patterns
+Keep repairs under 2500 words. Use the smallest edits to preserve design complexity. Check repeated patterns
 and fix their generators. Never disable validation, never discard whole sections. When valid already,
 improve likeness while retaining all mechanical connections. Output ONLY one or more line edits using
 inclusive original line numbers. No markdown, no line prefixes in replacement text. Example replacing
@@ -136,8 +137,7 @@ def sculpt(run, photos, code, folder, diagnosis, cap, cycle):
     prompt = (
         contract_for(diagnosis)
         + """
-You are improving an already connected design. First images are the target. Last two images
-are this design's renders. Implement the most visually consequential improvements identified
+You are improving an already connected design. First images are the target. The last image shows the design from the front, side, rear and three-quarter angles. Check projection, sweep and volume across all views. Implement the most visually consequential improvements identified
 in the critique. Prioritize silhouette and high-contrast recognizable contours. Concentrate on the FIRST issue in the critique. Make substantial changes to that region only.
 For a head or face, get the slope, contour, orientation, eye contrast, markings and carried objects
 right. Use curved or tapered pieces instead of assembling straight bars. Try a pointed tooth
@@ -171,7 +171,7 @@ Critique:\n"""
         run,
         f"sculpt-{cycle}",
         prompt,
-        [*photos, folder / "front.png", folder / "angle.png"],
+        [*photos, sheet(folder)],
         cap,
         tokens=16000,
     )

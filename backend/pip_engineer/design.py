@@ -10,6 +10,8 @@ from .footprint import searches
 from .vision import ask
 
 CONTRACT = """
+Apply the spatial plan first. Choose a common body frame with real width, height and depth. Build the volume around a connected core with front, flanks and rear. Track all three axes of each child frame. The head, eyes, side markings and projecting features share its orientation. Build paired appendages from distinct shoulder mounts with independent sweep and pitch. Check the side and rear profiles mentally. Separate parallel sheets at different depths still read as a relief.
+
 Return ONE complete executable restricted Python script inside a python fence.
 math and random, functions, lists, dicts, loops OK. No other imports, files, classes, with, globals,
 getattr, underscore attributes, str.format, print debugging, or predefined models. Use string part IDs.
@@ -20,6 +22,7 @@ about center. Global +x right, +y up in PLATES (2.5 per stud), +z away from came
 Studs of a 2x4 centered at (0,0) are x=±.5 z=±.5,±1.5. Align all seams. Positive yaw turns +X to -Z.
 frame(x=0,y=0,z=0,yaw=0,pitch=0,roll=0,parent=world) returns a local system, same units.
 Applied in order yaw then pitch then roll then translate in parent. Angles degrees.
+A=swivel(x,y,z,yaw,angle,color,f=F,lift=3,side=1,reach=1) uses two 87087 and lift+reach 85861. On a front-facing F (pitch 90), yaw sets the in-plane bearing, angle swings local +X out of that plane. Use negative angle toward the camera (e.g. -32 for a projecting head), positive away (e.g. 25 for swept wings). Side ±1 offsets the root -1.2*side studs along the unswept local Z. Attach a plate at local zero in A. Leave clear space behind a swept branch. Lift 1..12, reach 1..8.
 Example: put('87087',0,0,7,1) side stud faces camera. Its face frame is
 F=frame(0,8.75,0.5,pitch=90) # base+1.75 plates, z−.5. Also works on 11211 (two studs at x±.5).
 put('3024',0,0,0,0,f=F) # local x right, local z UP studs, local y OUT toward camera plates.
@@ -127,8 +130,8 @@ Recreate the pictured object as a beautiful dimensional sculpture, using only th
 Only frame, put, place_ldu, part, module and the following helpers. Use helpers only if all their parts appear in the list. No other helpers.
 For 87087 or 11211 at x,y,z yaw 0, side studs face camera at F=frame(x,y+1.75,z-.5,pitch=90), x local=0 or ±.5, z=0. Local y is out, z is UP. Repeat side stud rows every 5 plates. Build the shaped outer skin on F.
 sheet(cells,color,y,f=world,layers=2,vertical=False,short=True) makes a laminated mask of integer (x,z) stud centers using 3024 3023 3623 3710 3666. ALWAYS pass short=True. Do NOT pass tile=True. Alternate seams. Make base as round sheet with 3-5 layers. Upright silhouette panels on F also use sheet.
-A=pivot(x,y,z,yaw,color,f=F,lift=3,pid="85861") stacks 1..12 round 85861 plates on a stud in F, returning a rotated mounting frame at the top. ALWAYS pass pid="85861". Positive yaw sends +X toward -Z. Use this to tilt an entire section, including a head, in the side plane. Build a sculpted 3D volume relative to A with the bottom plate clutching its origin. Use turned assemblies and layered markings in this plane. No hinge parts unless listed.
-frond(length,color,f=A,edge=379,side=-1) forms a sweeping tapered fan blade along local +X. Length 6,8,10,12. Two stud rows z=0 and side. Includes curved #3565 palm leaf extending below distal underside by 3 plates. Uses 3023 3710 3666 15068 61678 11477 3565. Stagger the depth of spaced fan roots on the support sheet with lift=3 then 11. Rightward fans use side=-1, leftward side=1. Shorten towards bottom.
+A=pivot(x,y,z,yaw,color,f=F,lift=3,pid="85861") stacks 1..12 round 85861 plates on a stud in F, returning a rotated mounting frame at the top. ALWAYS pass pid="85861". Positive yaw sends +X toward -Z. This rotates only in-plane. Prefer swivel for forward-facing heads and swept appendages. Build a sculpted 3D volume relative to A with the bottom plate clutching its origin. Use turned assemblies and layered markings in this plane. No hinge parts unless listed.
+frond(length,color,f=A,edge=379,side=-1) forms a sweeping tapered fan blade along local +X. Length 6,8,10,12. Two stud rows z=0 and side. Includes curved #3565 palm leaf extending below distal underside by 3 plates. Uses 3023 3710 3666 15068 61678 11477 3565. Use separate swivel frames for depth and stagger root lifts for clearance. Rightward fans use side=-1, leftward side=1. Shorten towards bottom.
 tapered_tip(color,f=A,edge=379,side=-1) uses 3020 15068 61678 85970 3565 for a long pointed outer blade on a 2x4 root. Same side and axes as frond.
 For 61406p05 on a pivot use put("61406p05",0,3.5,0,.5,-90,f=A) on the pivot stud at 0,0. Use two separate pivot angles for an open jaw.
 T=curved_stem(x,y,z,links,color,yaw=0,f=world,tip=False) stacks 1..12 x 62462 pin joiners (5 plates each) on ONE exposed stud using 2780 pins and a 40378 curved segment. With tip=True finishes in a 40379 S-curve, returning None. Otherwise returns a tilted single stud on 78258 + 85861, about 18 plates above the joiners. Use yaw in multiples of 22.5 degrees. 180 bends away from viewer and 202.5 bends away and right. Leave about 8 studs of depth clearance. Attach a 2x2 round plate centered at (0,0,0) in T to carry a cylinder. Use only when all required parts appear.

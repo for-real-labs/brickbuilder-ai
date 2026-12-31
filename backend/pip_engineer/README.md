@@ -282,3 +282,40 @@ the workshop before Claude compares them with the incumbent. The same
 budget covers that review. See `layout_review` in the report and the
 layout folder's `fit.json` for measured movement. A higher silhouette
 score alone cannot establish a matching model.
+
+## Spatial planning and review
+
+The photo study writes a proposed body volume and axis, head frame and
+projection, independent left and right attachment planes, and mounting
+techniques to `spatial-plan.txt`. Claude sees this plan before writing Python
+and during revisions. Depth hidden by the photograph is an estimate. The
+plan guides the designer and does not constrain every placement numerically.
+
+`swivel(x,y,z,yaw,angle,color,f=F,lift=3,side=1,reach=1)` returns a mounting
+frame. Two 87087 side-stud bricks turn a branch out of its original plane.
+85861 round plates provide clearance below and beyond the joint. Choose
+1–12 plates of lift, 1–8 of reach and side ±1. In a front frame pitched
+90°, negative angles swing local +X toward the viewer. Positive angles
+swing it away. Attach the first plate at the returned origin.
+
+When the inventory permits it, a local fitting pass can also rebuild
+compatible opposing fans on independent swivels and turn a whole branch
+bearing two tapered plates. The search tests alternate attachment studs,
+clearance, connectivity and instruction replay. It currently recognizes
+3565 fans on narrow rails and paired 61406 or 61406p05 tips.
+
+Each visual comparison uses front, side, rear and three-quarter renders
+of the exported instructions in one sheet per candidate. The report
+records projected width relative to height for each view, including a
+second measurement excluding the bottom quarter to reduce base effects.
+For recognizable paired tips and fans, a flat group vetoes a near match.
+A mechanically valid export can remain available when Claude rejects
+the likeness or the budget runs out. Check `near_replica` and the review
+text separately from the selected build. Neither proves physical stability.
+
+The optional torso pass recognizes a reverse panel made from 10–20
+consecutive four-stud strips on matching 11211 mounts. It shifts the
+panel four plates outward, inserts two tapered laminations and uses
+15068 curved slopes to finish the sides. All added IDs must be listed.
+This specialized fit follows the swivel search. Other structures rely
+on the designer and the four-view critique.
