@@ -12,6 +12,8 @@ Help the user fix one model or add a build directly to Pip Premium. Keep the ori
 
 An approved example can be saved without a physical build, assembly replay, collision clearance or full part profiles. Use [visual registration](references/registration.md#visual-examples) for that path. Keep the exact source geometry, inspect the renders, record substitutions and uncertainty, and label all lessons as visual observations. Unsupported parts and failed assembly checks do not block this path. Never claim a verified connection or a buildable model without evidence. Preserve the normal checks for generated builds and replay-verified examples.
 
+For a verified example, follow [the mounting index checks](references/registration.md#check-assembly-fitting) after registration. Preserve real anchors, bearings and movable groups in the measured sections. Check which options are actually offered and installed. Keep generated assembly proposals private pending separate approval.
+
 ## Choose the starting point
 
 - **Add an example directly.** Read [the source and instruction guide](references/add-example.md) even in a new chat. No earlier edit or generation ID is needed. A supplied build can be reviewed as it stands. If an already approved revision is in context, reuse its checks and approval for that exact revision.

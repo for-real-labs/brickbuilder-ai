@@ -272,17 +272,17 @@ class Design:
 
         items = self.input()
         library = RUNS.parent / "assembly-library.json"
-        if self.o.workshop and library.is_file():
-            from .assemblies import guidance
+        if self.o.workshop:
+            from .opportunities import guide
 
-            self.assembly_guidance = guidance(self, library)
+            self.assembly_guidance = guide(self, library)
         if name := study_edits.select(self):
             return study_edits.draft(self, items, name, retry=retry)
         if figure_edits.compatible(self):
             return figure_edits.draft(self, items, retry=retry)
         message = getattr(self, "assembly_guidance", "")
-        if message and message not in self.sys:
-            self.sys += "\n" + message
+        if message and message not in getattr(self, "sys", ""):
+            self.sys = getattr(self, "sys", "") + "\n" + message
         # Only show the seated alternative when no more specific build fits.
         items += premium_studies.evidence(self) or figure_draft.evidence(self)
         if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":

@@ -124,6 +124,9 @@ def extract(source):
 
 def extract_model(source, model):
     report, _, _, graph = physical.analyze(model)
+    from .section_motion import pairs_of
+
+    report["joint_pairs"] = list(pairs_of(model, report, graph).items())
     found = {}
     for ids, roots, leaves in [*branches(model, report, graph), *tips(model, graph)]:
         pieces = [model[i] for i in ids]
@@ -152,7 +155,11 @@ def compose(number):
 
 def resolve(key):
     source = key.partition(":")[0]
-    if source.startswith("review-"):
+    if source.startswith("rolling-"):
+        from .connector_fit import rolling
+
+        module = rolling(source[8:])
+    elif source.startswith("review-"):
         from .assembly_library import snapshot
 
         module = snapshot().get(key)
@@ -246,7 +253,7 @@ def preflight(module):
         return False
     if verified(base + module.pieces):
         return True
-    if not module.leaves and not module.source.startswith("stock-"):
+    if not module.leaves and not module.source.startswith(("stock-", "rolling-")):
         return False
     # A cantilever needs ground clearance and a counterweight during bench tests.
     depth = max(int(max(p.xyz[1] for p in module.pieces) // 24) + 2, 3)
@@ -348,13 +355,15 @@ def inventions(prompt):
             break
 
 
-def guidance(design, index):
+def guidance(design, index, *, choices=None):
     import json
 
-    rows = json.loads(index.read_text())
+    rows = json.loads(index.read_text()) if choices is None else []
     prompt = design.o.prompt
     goals = " ".join(f.get("section", "") for f in design.target or [])
-    selected = list(rank(prompt + " " + goals, rows))[:6] + list(inventions(prompt))
+    selected = (
+        list(rank(prompt + " " + goals, rows))[:6] if choices is None else choices
+    ) + list(inventions(prompt))
     write_json(design.path / "assembly-options.json", selected)
     if not selected:
         return ""
@@ -395,24 +404,9 @@ def alternate(module, placed, preferred=None):
         return
     host = placed[0]
     leaf = placed[module.roots]
-    mechanisms = {
-        "44567b": (parts.locking_leaf, parts.HINGE_PITCHES),
-        "3938": (parts.pivot_lid, parts.TILT_ROTATIONS),
-        "60470a": (parts.clipped_leaf, parts.CLIP_ROTATIONS),
-    }
-    if leaf.part not in mechanisms:
-        return
-    make, angles = mechanisms[leaf.part]
-    angle = next(
-        (a for a in angles if np.allclose(make(host, a).matrix, leaf.matrix)), None
-    )
-    if angle is None:
-        return
-    for target in sorted(
-        (a for a in angles if a != angle and a * angle > 0),
-        key=lambda a: (a != preferred, abs(a - angle)),
-    )[:3]:
-        other = make(host, target)
+    from .connector_fit import rotations
+
+    for angles, other in rotations(host, leaf, preferred):
         transform = other.matrix @ leaf.matrix.T
         moving = [
             replace(
@@ -422,7 +416,7 @@ def alternate(module, placed, preferred=None):
             )
             for p in placed[module.roots :]
         ]
-        yield [angle, target], placed[: module.roots] + moving
+        yield angles, placed[: module.roots] + moving
 
 
 def sizes(module):
@@ -482,7 +476,7 @@ def fits(model, module, point, turn):
 
 
 def install(draft, requests):
-    from itertools import islice
+    from .connector_fit import placements
 
     if len(requests) > 4:
         raise ValueError("At most four grafts")
@@ -514,26 +508,49 @@ def install(draft, requests):
             continue
         if len(draft.parts) + len(module.pieces) > 8000:
             raise ValueError("Assembly exceeds model limit")
-        for chosen, origin, heading in islice(
-            fits(draft.parts, module, (20 * x, -8 * y, 20 * z), turn), 10
+        for chosen, origin, heading, group, extra in placements(
+            draft.parts, module, (20 * x, -8 * y, 20 * z), turn, c
         ):
             module = chosen
             record["tried"] += 1
-            add = place(module, origin, heading, c)
+            add = extra + group
             trial = draft.parts + add
+            if len(trial) > 8000:
+                continue
             check = verified(trial)
             if not check or any(not verified(alt + add) for alt in alternates):
                 continue
             pose = None
-            for angles, other in alternate(module, add):
-                if verified(draft.parts + other):
-                    pose = draft.parts + other
+            for angles, other in alternate(module, group):
+                candidate = draft.parts + extra + other
+                if verified(candidate):
+                    from .section_motion import sampled_path, pairs_of
+
+                    report, _, _, graph = physical.analyze(trial, planning=False)
+                    start = len(trial) - len(group) + module.roots
+                    moving = list(range(start, len(trial)))
+                    mounts = {
+                        i: j
+                        for i, j in pairs_of(trial, report, graph).items()
+                        if start <= i < start + module.leaves and j < start
+                    }
+                    if len(mounts) != module.leaves:
+                        continue
+                    crossing = {(i, j) for i in moving for j in graph[i] if j < start}
+                    if crossing != set(mounts.items()):
+                        continue
+                    samples = sampled_path(trial, moving, mounts, candidate)
+                    if samples < 0:
+                        continue
+                    record["samples"] = samples
+                    pose = candidate
                     record["angles"] = angles
                     break
             if (
                 pose is None
                 and module.leaves
-                and add[module.roots].part in ("44567b", "3938", "60470a")
+                and group[module.roots].part
+                in ("44567b", "3938", "60470a", "26047", "14418", "3679")
             ):
                 continue
             alternates = [a + add for a in alternates]
@@ -547,7 +564,8 @@ def install(draft, requests):
             record.update(
                 resolved=module.key,
                 installed=True,
-                origin=list(map(int, origin)),
+                origin=list(map(float, origin)),
+                adapters=[p.part for p in extra],
                 heading=heading,
                 pieces=[p.line() for p in add],
                 source_indices=list(module.indices),
@@ -576,6 +594,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--publish-index", action="store_true")
     parser.add_argument(
         "--review", type=Path, help="Export proposals from an audited final folder"
     )
@@ -590,6 +609,10 @@ def main():
         rows.extend(valid)
         print(source, len(found), len(valid), flush=True)
     write_json(args.output, rows)
+    if args.publish_index:
+        from .opportunities import publish
+
+        publish(rows)
 
 
 if __name__ == "__main__":

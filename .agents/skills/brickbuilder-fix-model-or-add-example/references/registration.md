@@ -66,3 +66,11 @@ Verify the old case, the new case and an incompatible case. Simulate an unresolv
 For each approved whole build, follow [the editable example checklist](../../../../backend/pip_premium_chatgpt/README.md#editable-premium-examples). Keep the paired reviewed ZIP and JSON together. Give independently editable features separate section IDs and check which studs, covers and stock colors are usable. Run the offline inspection in a fresh process. Confirm that a related request reaches this model and an incompatible request does not. Keep visual-only, Standard imports and unapproved candidates out of this path.
 
 When generation testing is authorized, run one different subject or role using the ordinary Premium pipeline. Let Pip invent the change. Do not prebuild the requested accessory. Show the original and selected views, identify whether the prompt named the example, report the measured additions, removals and recolors, and check saved assembly replay and the guide. Flag failed or merely cosmetic changes. The variant stays private unless separately approved.
+
+## Check assembly fitting
+
+Group each mechanism with its support, bearing or clip, moving half and attached load. Describe the physical purpose, available clearance and what stays fixed. Preserve useful groups even when the new subject does not resemble the source. Give a rigid alternative if the interface is unsuitable. Never turn an unmeasured illustration into a verified assembly.
+
+The reviewed registration CLI refreshes the Premium mounting index. For a new car, replaced source or manual registration, follow the [rebuild instructions](../../../../backend/pip_premium_chatgpt/ASSEMBLY_EXPERIMENT.md). Include the refreshed index in the same PR. Inspect entries beginning with the source slug and a colon, verify the corresponding geometry and run both fitting test files. Report a zero count honestly. A useful example can contain no safe detachable branch. Keep its measured sections and lessons independently searchable.
+
+For an authorized trial use a different prompt without prescribing parts. Compare the target plan, offered keys, actual transfers, section fitting report, final guide and alternate poses. Distinguish demonstrated motion from an installed connector. Generated candidates remain private until approved in the existing admin workflow.

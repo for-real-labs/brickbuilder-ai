@@ -29,7 +29,7 @@ def load_design(run, *, lookup=True):
 def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
     out = design.path
     t = time.monotonic()
-    for name in ("payload-fit.json", "assembly-candidates.json"):
+    for name in ("payload-fit.json", "section-fits.json", "assembly-candidates.json"):
         (out / name).unlink(missing_ok=True)
     if chosen and draft and draft.ready() and eligible(records[chosen]):
         if design.o.workshop and draft.changes:
@@ -41,7 +41,30 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                 logging.getLogger(__name__).warning(
                     "Retaining original after fitting failed", exc_info=True
                 )
-        export(draft, out / "final", targets.display_name(design), size=size)
+        previous = (chosen, draft)
+        if design.o.workshop:
+            from .section_motion import finish
+
+            try:
+                chosen, draft = finish(
+                    out, chosen, draft, records, getattr(design, "target", [])
+                )
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "Keeping verified draft after section evaluation failed",
+                    exc_info=True,
+                )
+        try:
+            export(draft, out / "final", targets.display_name(design), size=size)
+        except Exception:
+            if chosen != "motion" or previous[0] == chosen:
+                raise
+            logging.getLogger(__name__).warning(
+                "Restoring original after section export failed", exc_info=True
+            )
+            chosen, draft = previous
+            (out / "section-fits.json").unlink(missing_ok=True)
+            export(draft, out / "final", targets.display_name(design), size=size)
         (out / "final" / "design.lua").write_text(
             (out / str(chosen) / "design.lua").read_text()
         )

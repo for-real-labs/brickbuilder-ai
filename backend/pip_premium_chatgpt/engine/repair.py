@@ -244,6 +244,21 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    seats = [c for c in cmds if c[0] == "seatSection"]
+    if seats:
+        from .section_motion import replay
+
+        if (
+            len(seats) > 2
+            or cmds[-len(seats) :] != seats
+            or len(cmds) == len(seats)
+            or any(len(c) != 3 for c in seats)
+        ):
+            raise ValueError("Expected one or two final section placements")
+        draft = _with_grafts(cmds[: -len(seats)], repair)
+        for _, root, option in seats:
+            draft = replay(draft, root, option)
+        return draft
     if cmds and cmds[-1][0] == "carryPayload":
         from . import assembly_payload, assemblies
 

@@ -179,4 +179,9 @@ if __name__ == "__main__":
     parser.add_argument("model", type=Path)
     parser.add_argument("brief", type=Path)
     args = parser.parse_args()
-    register(ldraw.load(args.model), json.loads(args.brief.read_text()))
+    brief = json.loads(args.brief.read_text())
+    register(ldraw.load(args.model), brief)
+    if brief.get("mode", "reviewed") == "reviewed":
+        from pip_premium_chatgpt.engine.opportunities import refresh
+
+        print(f"Indexed {refresh()} verified mounting options across Premium examples")

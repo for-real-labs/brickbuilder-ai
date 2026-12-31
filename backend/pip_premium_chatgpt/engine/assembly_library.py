@@ -23,6 +23,7 @@ def describe(module):
             "3938": "Tilt hinge",
             "60470a": "Bar and clip",
             "14418": "Ball joint",
+            "3679": "Turntable",
         }.get(module.pieces[module.roots].part, "Joint")
     return "Detail mount"
 
@@ -44,6 +45,7 @@ def record(module, preferred=None):
             "3938",
             "44567b",
             "60470a",
+            "3679",
         ) and not recipe.get("alternate"):
             return None
     title = f"{describe(module)} · {module.section[:65]} · {len(module.pieces)} parts"
