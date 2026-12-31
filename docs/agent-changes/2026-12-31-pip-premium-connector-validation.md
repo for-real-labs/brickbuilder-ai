@@ -20,7 +20,7 @@ The agent ID, supplier palette, pricing, generation limits and other agents are 
 
 ## Results
 
-One local 707-piece adaptation passed physical validation, inventory matching, saved replay and the frontend reader. The guide covered 550 steps including 31 joins. A regression exposed a duplicate stud on a previous 516-piece assembly. Correcting it preserved its 562 ordinary stud contacts. The first full run exposed eight failures related to duplicate seating. All 689 regression tests passed after the correction. No paid generations were run.
+A local 707-piece adaptation passed physical validation, inventory matching, saved replay and the frontend reader. The revised 709-piece build also passed with two additional side pins and two open eye rims. Its guide covered 550 steps including 33 joins. The side pin tests distinguish the centered opening from a collision 0.5 LDU away. A closed round plate fails the bar check. A regression exposed a duplicate stud on a previous 516-piece assembly. Correcting it preserved its 562 ordinary stud contacts. The first full run exposed eight failures related to duplicate seating. All 689 regression tests passed after the correction. No paid generations were run.
 
 ## Not verified
 

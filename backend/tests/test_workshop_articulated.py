@@ -175,3 +175,23 @@ def test_fractional_ground_needs_a_flat_sole():
     errors.clear()
     assert not articulated.ground_contacts([foot], {0}, 28 * c, issue)
     assert errors == [("unsupported_ground_pose", 0)]
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_side_pin_must_clear_the_support(side):
+    arm = brick("53989", [0, 0, 0])
+    horn = brick("53451", [23, 17.5, 7 * side], np.diag([-side, -1, side]))
+    assert contact.contact(arm, horn) != 2
+    assert articulated.compound([arm, horn])[0, 1]["pull"] == [0, 0, side]
+    horn.xyz[1] -= 0.5
+    assert contact.contact(arm, horn) == 2
+    assert not articulated.compound([arm, horn])
+
+
+def test_bar_socket_requires_an_open_bore():
+    handle = brick("2540", [0, 0, 0])
+    rim = brick("gds-90293", [16, 2, -20], np.array([[0, 1, 0], [0, 0, 1], [1, 0, 0]]))
+    assert articulated.compound([handle, rim])[0, 1]["kind"] == "bar"
+    closed = replace(rim, part="4073")
+    assert contact.contact(handle, closed) == 2
+    assert not articulated.compound([handle, closed])
