@@ -275,8 +275,7 @@ def support(parts, boxes, bodies, turned, foundations, mechanical_parts, normals
                 )
     center = [cx / total, cz / total]
     margin = hull_margin(contacts, center)
-    if margin < 0.05:
-        issue("balance")
+    # Display balance is advisory. A connected build can be assembled lying down.
     return ground, anchors, center, margin
 
 

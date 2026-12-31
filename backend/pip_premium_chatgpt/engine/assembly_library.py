@@ -23,6 +23,7 @@ def describe(module):
             "3938": "Tilt hinge",
             "60470a": "Bar and clip",
             "14418": "Ball joint",
+            "3679": "Turntable",
         }.get(module.pieces[module.roots].part, "Joint")
     return "Detail mount"
 

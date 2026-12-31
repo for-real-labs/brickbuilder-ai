@@ -29,9 +29,10 @@ def load_design(run, *, lookup=True):
 def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
     out = design.path
     t = time.monotonic()
-    for name in ("payload-fit.json", "assembly-candidates.json"):
+    for name in ("payload-fit.json", "assembly-candidates.json", "section-fitting.json"):
         (out / name).unlink(missing_ok=True)
     if chosen and draft and draft.ready() and eligible(records[chosen]):
+        original = chosen, draft
         if design.o.workshop and draft.changes:
             from .assembly_payload import automate
 
@@ -41,7 +42,25 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                 logging.getLogger(__name__).warning(
                     "Retaining original after fitting failed", exc_info=True
                 )
-        export(draft, out / "final", targets.display_name(design), size=size)
+        if design.o.workshop and design.o.strategy == "G":
+            try:
+                from .section_fitting import automate
+
+                chosen, draft = automate(design, chosen, draft, records)
+            except Exception:
+                logging.getLogger(__name__).warning(
+                    "Retaining original after section fitting failed", exc_info=True
+                )
+        try:
+            export(draft, out / "final", targets.display_name(design), size=size)
+        except ValueError:
+            if chosen == original[0]:
+                raise
+            logging.getLogger(__name__).warning("Fitted export failed replay", exc_info=True)
+            chosen, draft = original
+            (out / "payload-fit.json").unlink(missing_ok=True)
+            write_json(out / "section-fitting.json", {"installed": [], "fallback": "export replay failed"})
+            export(draft, out / "final", targets.display_name(design), size=size)
         (out / "final" / "design.lua").write_text(
             (out / str(chosen) / "design.lua").read_text()
         )

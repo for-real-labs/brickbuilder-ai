@@ -4,6 +4,12 @@ Selecting **Generation settings → Premium** uses this engine for both builds a
 
 Opus plans the model, constructs it, reviews the geometry and selects a candidate. Sonnet can extract a short public search query for a text-only request. Premium costs 100 credits per build or edit. Pip Premium supports builds and edits from text and up to four reference images. For edits, the adapter adds the current model to the prompt. For a selected parts list, choose Standard or One-by-one subassemblies. Only One-by-one offers the larger-parts switch. The site enforces an optional maximum part count on the result. An unfinished or mechanically ineligible draft fails the job. A successful build returns the checked LDraw steps, an editable placement script and a studio preview. Digital checks cannot verify real clutch strength or manual assembly.
 
+## Automatic section fitting
+
+Premium considers shape, support and motion for every planned feature. These suggestions are optional. A build can use rigid construction, a small part of an unrelated study, a complete approved assembly or an original solution. The workshop also examines actual connections after selection, including older drafts without mounting requests. It can rebuild a missing joint or fit a complete load onto a supported bearing. It keeps the original verified candidate when fitting or instruction replay fails. Display balance is advisory. The build may need support on the workbench.
+
+See [section fitting and review](ASSEMBLY_EXPERIMENT.md) for authoring, motion limits and offline checks. Read the offered choices separately from the connections and travel measured on the final geometry. A suggested joint, mounted receiver or executable helper alone cannot establish functional movement. New discoveries stay private until approved.
+
 ## Brickwith parts and colors
 
 Pip Premium reads the same [Brickwith inventory](../src/data/brickwith_parts.csv) as Pip Standard. The workshop uses the canonical LDraw part ID and color together. A part also needs a supported physical profile to enter a generated build. `BRICKBUILDER_PARTS_CATALOG` selects the same alternative snapshot for both processes.

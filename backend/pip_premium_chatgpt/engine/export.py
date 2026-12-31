@@ -14,7 +14,7 @@ import numpy as np
 
 from .assembly import remap
 from .audit import replay_files, verify
-from .instructions import check_steps, instructions
+from .instructions import check_steps, instructions, viewer_steps
 from .ldraw import bounds, geometry, load, lookup, palette
 from .motion import has_closed_lid, open_lid
 from .parts import BALLS, BRACKETS, PLANTS, ROAD_RIMS, ROLLING, profile
@@ -363,6 +363,7 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
                 numbering="One-based placement numbers from placements.csv. Pull vectors point toward the approaching builder. Join lengths count units.",
                 units=record,
                 main_steps=[len(g) for g in groups],
+                viewer_markers=True,
             ),
         )
         labels = placement_labels(parts)
@@ -372,9 +373,10 @@ def export(draft, folder, display="Untitled build", size=1200, yaw=0):
             if t["kind"] != "join"
             for _ in range(t["begin"], t["end"])
         ]
-        for k, group in enumerate(groups, 1):
+        for k, (group, markers) in enumerate(zip(groups, viewer_steps(timeline), strict=True), 1):
             if k > 1:
                 lines.append("0 STEP")
+            lines.extend(markers)
             for i in group:
                 p = parts[i]
                 lines.append(p.line())

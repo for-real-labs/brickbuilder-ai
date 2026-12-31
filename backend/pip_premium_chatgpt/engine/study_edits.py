@@ -221,8 +221,11 @@ def compile_edits(commands):
         sections[p.section].append(i)
     plan = {}
     shifts = {}
+    label_new = "Custom assembly"
     for cmd in commands[1:]:
         match cmd:
+            case ["section", str(label)] if label.strip():
+                label_new = " ".join(label.split())[:65]
             case ["studyPlan", str(label), str(action), str(reason)]:
                 if (
                     label not in sections
@@ -291,7 +294,7 @@ def compile_edits(commands):
                     mat = mat @ rotation(angle, axis).round()
                 added.append(
                     ldraw.Instance(
-                        n, c, np.array([x, y, z], float), mat, "Custom assembly"
+                        n, c, np.array([x, y, z], float), mat, label_new
                     )
                 )
             case _:

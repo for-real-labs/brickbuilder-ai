@@ -36,3 +36,7 @@ fi
 ```
 
 The link follows local edits and Git updates in that checkout. Open a new Codex chat and check the skills menu for **BrickBuilder Fix Model or Add Example**. If discovery is stale, restart Codex. Maintainers update this README whenever the skill, its scripts, metadata or guides change.
+
+## Automatic assembly fitting
+
+[Check the mounting interface](references/registration.md#check-automatic-fitting) when adding replay-verified examples. Premium can reuse a bearing and attach a different payload. Separate section labels, a measured interface and a tested alternate pose make that lesson easier to verify across unrelated subjects. Visual-only records stay available as visual studies. Saved candidates remain private until separately approved for shared reuse.

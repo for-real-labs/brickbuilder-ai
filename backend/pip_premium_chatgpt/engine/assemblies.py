@@ -122,10 +122,38 @@ def extract(source):
     return extract_model(source, model)
 
 
+def receivers(model, graph):
+    """Trace complete receiver chains, including pins, axle collars and rims."""
+    from .mechanical import registry
+
+    for i, host in enumerate(model):
+        if host.part in parts.ROLLING or host.part in registry():
+            continue
+        front = {i}
+        chain = [i]
+        while front and len(chain) < 10:
+            adjacent = {j for k in front for j in graph[k]} - set(chain)
+            front = {
+                j
+                for j in adjacent
+                if model[j].part in parts.ROLLING or model[j].part in registry()
+            }
+            chain.extend(sorted(front))
+        if 3 <= len(chain) <= 10:
+            yield tuple(chain), 1, 0
+
+
 def extract_model(source, model):
     report, _, _, graph = physical.analyze(model)
+    from .travel import bearings
+
+    report["joint_pairs"] = list(bearings(model, report, graph).items())
     found = {}
-    for ids, roots, leaves in [*branches(model, report, graph), *tips(model, graph)]:
+    for ids, roots, leaves in [
+        *branches(model, report, graph),
+        *tips(model, graph),
+        *receivers(model, graph),
+    ]:
         pieces = [model[i] for i in ids]
         module = normalize(
             source, pieces[0].section, pieces, roots, leaves, tuple(i + 1 for i in ids)
@@ -138,6 +166,13 @@ def extract_model(source, model):
 @lru_cache(maxsize=512)
 def compose(number):
     """Construct a chain backwards from a requested accessory through its receivers."""
+    from .stock_assemblies import WHEELS
+
+    if number in WHEELS:
+        stack = parts.wheel(0, 0, 0, "R", 71, size=WHEELS[number])
+        return normalize(
+            "stock-" + number, "Rolling wheel with bearing and shaft", stack, 1, 0
+        )
     if number not in mechanical.registry() or not study_tools.receiver(number):
         return None
     host, _ = study_tools.receiver(number)
@@ -348,13 +383,15 @@ def inventions(prompt):
             break
 
 
-def guidance(design, index):
+def guidance(design, index, *, selected=None):
     import json
 
-    rows = json.loads(index.read_text())
     prompt = design.o.prompt
-    goals = " ".join(f.get("section", "") for f in design.target or [])
-    selected = list(rank(prompt + " " + goals, rows))[:6] + list(inventions(prompt))
+    if selected is None:
+        rows = json.loads(index.read_text())
+        goals = " ".join(f.get("section", "") for f in design.target or [])
+        selected = list(rank(prompt + " " + goals, rows))[:6]
+    selected = selected + list(inventions(prompt))
     write_json(design.path / "assembly-options.json", selected)
     if not selected:
         return ""
@@ -370,7 +407,7 @@ def guidance(design, index):
     )
 
 
-def positions(model, point, module, turn):
+def nearby_sites(model, point):
     surfaces = study_edits.surfaces(model)
     sites = {
         (x, y, z)
@@ -382,9 +419,15 @@ def positions(model, point, module, turn):
         (p for p in sites if max(abs(np.subtract(p, point))) <= 40),
         key=lambda p: (sum(abs(np.subtract(p, point))), p),
     )
-    for heading in dict.fromkeys([turn, "B", "F", "L", "R"]):
-        offsets = [parts.rotation(heading) @ s for s in module.sockets()]
-        for p in nearby:
+    return sites, nearby
+
+
+def positions(model, point, module, turn):
+    sites, nearby = nearby_sites(model, point)
+    # Interleave turns before searching farther afield.
+    for p in nearby:
+        for heading in dict.fromkeys([turn, "B", "F", "L", "R"]):
+            offsets = [parts.rotation(heading) @ s for s in module.sockets()]
             if all(tuple(p + d) in sites for d in offsets):
                 yield p, heading
 
@@ -400,6 +443,22 @@ def alternate(module, placed, preferred=None):
         "3938": (parts.pivot_lid, parts.TILT_ROTATIONS),
         "60470a": (parts.clipped_leaf, parts.CLIP_ROTATIONS),
     }
+    from .travel import axis
+
+    if leaf.part in ("3679", "14418") or (
+        leaf.part == "3938" and abs(leaf.matrix[0, 1]) > 1e-5
+    ):
+        pivot, frame, angle, stops = axis(host, leaf)
+        for target in sorted(
+            (a for a in stops if a != angle), key=lambda a: abs(a - angle)
+        )[:6]:
+            turn = frame @ parts.tilt_rotation(target - angle) @ frame.T
+            moving = [
+                replace(p, xyz=pivot + turn @ (p.xyz - pivot), matrix=turn @ p.matrix)
+                for p in placed[module.roots :]
+            ]
+            yield [angle, target], placed[: module.roots] + moving
+        return
     if leaf.part not in mechanisms:
         return
     make, angles = mechanisms[leaf.part]
@@ -409,7 +468,7 @@ def alternate(module, placed, preferred=None):
     if angle is None:
         return
     for target in sorted(
-        (a for a in angles if a != angle and a * angle > 0),
+        (a for a in angles if a != angle and (a * angle > 0 or not angle)),
         key=lambda a: (a != preferred, abs(a - angle)),
     )[:3]:
         other = make(host, target)
@@ -476,9 +535,39 @@ def customize(module, option):
 def fits(model, module, point, turn):
     from itertools import islice
 
+    # Keep the original ten direct seats and reserve attempts for adapters.
+    direct = (
+        (candidate, origin, heading, [])
+        for candidate in sizes(module)
+        for origin, heading in islice(positions(model, point, candidate, turn), 6)
+    )
+    yield from islice(direct, 10)
+    # Raise a colliding load or bridge a gap between studs. The stand spans
+    # all required sockets. Demand two real seats under a bridging plate.
+    sites, nearby = nearby_sites(model, point)
     for candidate in sizes(module):
-        for origin, heading in islice(positions(model, point, candidate, turn), 3):
-            yield candidate, origin, heading
+        base = fixture(candidate)
+        if not base:
+            continue
+        (plate,) = base
+        holes = [
+            plate.xyz + plate.matrix @ v for v in parts.profile(plate.part).sockets
+        ]
+        if not 2 <= len(holes) <= 16:
+            continue
+        for pt in nearby:
+            for heading in dict.fromkeys((turn, "B", "F", "L", "R")):
+                rotation = parts.rotation(heading)
+                origin = np.subtract(pt, [0, 8, 0])
+                if sum(tuple(origin + rotation @ h) in sites for h in holes) < 2:
+                    continue
+                adapter = replace(
+                    plate,
+                    xyz=origin + rotation @ plate.xyz,
+                    matrix=rotation @ plate.matrix,
+                    section="Adapter / " + module.section,
+                )
+                yield candidate, origin, heading, [adapter]
 
 
 def install(draft, requests):
@@ -514,20 +603,23 @@ def install(draft, requests):
             continue
         if len(draft.parts) + len(module.pieces) > 8000:
             raise ValueError("Assembly exceeds model limit")
-        for chosen, origin, heading in islice(
-            fits(draft.parts, module, (20 * x, -8 * y, 20 * z), turn), 10
+        for chosen, origin, heading, adapters in islice(
+            fits(draft.parts, module, (20 * x, -8 * y, 20 * z), turn), 16
         ):
             module = chosen
             record["tried"] += 1
             add = place(module, origin, heading, c)
-            trial = draft.parts + add
+            extra = adapters + add
+            trial = draft.parts + extra
+            if len(trial) > 8000:
+                continue
             check = verified(trial)
-            if not check or any(not verified(alt + add) for alt in alternates):
+            if not check or any(not verified(alt + extra) for alt in alternates):
                 continue
             pose = None
             for angles, other in alternate(module, add):
-                if verified(draft.parts + other):
-                    pose = draft.parts + other
+                if verified(draft.parts + adapters + other):
+                    pose = draft.parts + adapters + other
                     record["angles"] = angles
                     break
             if (
@@ -536,7 +628,7 @@ def install(draft, requests):
                 and add[module.roots].part in ("44567b", "3938", "60470a")
             ):
                 continue
-            alternates = [a + add for a in alternates]
+            alternates = [a + extra for a in alternates]
             if pose:
                 alternates.append(pose)
             report, order = check
@@ -549,6 +641,7 @@ def install(draft, requests):
                 installed=True,
                 origin=list(map(int, origin)),
                 heading=heading,
+                adapters=[p.line() for p in adapters],
                 pieces=[p.line() for p in add],
                 source_indices=list(module.indices),
             )

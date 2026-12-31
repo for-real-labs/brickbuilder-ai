@@ -19,14 +19,22 @@ def _boxes(p):
     # Include the studs, which are usually omitted from body envelopes.
     spec = profile(p.part)
     body = Body.from_profile(p, spec)
-    bodies = body.segments(p) if p.part in ("60470a", "48336") else [body]
+    bodies = body.segments(p) if p.part in ("60470a", "48336", "3937", "3938", "44567b", "60471", "14417", "22890", "14418") else [body]
+    if p.part == "3679":
+        # Only the central pin extends through the lower half of the base.
+        # Enclose the rotating pin radially to avoid sweeping a square corner
+        # into the four stationary studs underneath it.
+        bodies = [
+            Body(p.xyz + p.matrix @ [0, 2, 0], p.matrix, np.array([17.5, 2, 17.5])),
+            Body(p.xyz + p.matrix @ [0, 6, 0], p.matrix, np.array([4.4, 2, 4.4])),
+        ]
     yield from bodies
     for stud in spec.studs:
         center = p.xyz + p.matrix @ (stud[:3] + 2 * stud[3:])
         yield Body(center, p.matrix, np.where(stud[3:] != 0, 2.0, 6.0))
 
 
-def _check_arc(parts, moving, pairs, pivot, travel):
+def _check_arc(parts, moving, pairs, pivot, travel, *, refine=None):
     """Enclose each half-degree interval, including motion between samples.
 
     The radial speed of every point is bounded by its distance from the
@@ -82,6 +90,8 @@ def _check_arc(parts, moving, pairs, pivot, travel):
                 span = b.half + abs(rel.transpose(0, 2, 1)) @ fixed.half
                 span += abs(axes.transpose(0, 2, 1)) @ drift
                 if (possible & (local < span - 1e-6).all(1)).any():
+                    if refine and refine(i, int(ids[j])):
+                        continue
                     raise ValueError(f"Blocked lid path between parts {i} and {ids[j]}")
     return steps
 

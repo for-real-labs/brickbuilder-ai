@@ -129,6 +129,8 @@ def describe(root):
         "construction_studies": plan.get("studies", {}),
         "construction_plan": read(root / "construction-plan.json"),
         "payload_fit": read(root / "payload-fit.json"),
+        "opportunities": read(root / "opportunities.json"),
+        "section_fitting": read(root / "section-fitting.json"),
         "assembly_options": read(root / "assembly-options.json"),
         "assembly_transfers": final.get("assembly_transfers"),
         "study_edits": read(root / "study-edits.json"),

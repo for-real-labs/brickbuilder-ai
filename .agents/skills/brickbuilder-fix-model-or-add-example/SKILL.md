@@ -60,6 +60,8 @@ Prepare this privately for the proposal or approved save. Do not make the user l
 - Identify the relevant part IDs, colors, orientations, offsets, anchors and clearances. Match `possible_techniques` against executed helpers, measured geometry and the earlier critique. A common part alone is weak evidence. Verify where a method is used before associating it with a section. Treat a technique inferred from LDraw as an observation.
 - For each distinct successful fix, explain what to look for, which pieces to use, how they attach, why that worked and where it would fail. Separate reusable connections from subject-specific styling. Keep useful unchanged sections too. Deduplicate against the existing library and include these specifics in any approval question.
 
+For approved, replay-verified examples, [check the mounting interface](references/registration.md#check-automatic-fitting). Keep the support, joint and complete payload identifiable. Record why a rigid choice works when motion has no benefit. Keep discoveries in private review until the user approves the exact scope and asks to save it. Visual examples remain eligible for visual registration alone.
+
 ## Expand search keywords before saving
 
 For every new or revised example, expand search terms privately before registration or upload. Do this for each approved level independently, including an example-only save. Follow [the keyword and retrieval checks](references/add-example.md#expand-and-test-search-terms). Apply them to any domain and preserve the user's scope.

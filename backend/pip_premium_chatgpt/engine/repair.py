@@ -244,8 +244,22 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    fits = []
+    while cmds and cmds[-1][0] == "fitSection":
+        fits.append(cmds.pop()[1:])
+    if not cmds or len(fits) > 4:
+        raise ValueError("Fit at most four sections to a verified model")
+    draft = _payload(cmds, repair)
+    if fits:
+        from .section_fitting import replay
+
+        draft = replay(draft, reversed(fits))
+    return draft
+
+
+def _payload(cmds, repair):
     if cmds and cmds[-1][0] == "carryPayload":
-        from . import assembly_payload, assemblies
+        from . import assemblies, assembly_payload
 
         if len(cmds) < 2 or len(cmds[-1]) != 2 or not isinstance(cmds[-1][1], str):
             raise ValueError("Expected one payload reference")
@@ -260,14 +274,19 @@ def construct(source, repair=True, *, methods=None):
 
 def _with_grafts(cmds, repair):
     grafts = [cmd for cmd in cmds if cmd[0] == "graft"]
+    core = [cmd for cmd in cmds if cmd[0] != "graft"]
+    if not core:
+        raise ValueError("Build an assembly support first")
+    draft = _compile(core, repair)
+    if repair and any(e[0] == "unseated_ball" for e in draft.report["errors"]):
+        from .joint_repair import reconnect
+
+        draft = reconnect(draft)
     if grafts:
         from .assemblies import install
 
-        core = [cmd for cmd in cmds if cmd[0] != "graft"]
-        if not core:
-            raise ValueError("Build an assembly support first")
-        return install(_compile(core, repair), grafts)
-    return _compile(cmds, repair)
+        return install(draft, grafts)
+    return draft
 
 
 def _compile(cmds, repair):

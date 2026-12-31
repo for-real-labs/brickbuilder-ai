@@ -272,13 +272,19 @@ class Design:
 
         items = self.input()
         library = RUNS.parent / "assembly-library.json"
-        if self.o.workshop and library.is_file():
+        name = study_edits.select(self)
+        figure = not name and figure_edits.compatible(self)
+        if self.o.workshop and self.o.strategy == "G" and getattr(self, "lookup", False):
+            from .opportunities import guidance
+
+            self.assembly_guidance = guidance(self, library, figure=figure)
+        elif self.o.workshop and library.is_file():
             from .assemblies import guidance
 
             self.assembly_guidance = guidance(self, library)
-        if name := study_edits.select(self):
+        if name:
             return study_edits.draft(self, items, name, retry=retry)
-        if figure_edits.compatible(self):
+        if figure:
             return figure_edits.draft(self, items, retry=retry)
         message = getattr(self, "assembly_guidance", "")
         if message and message not in self.sys:

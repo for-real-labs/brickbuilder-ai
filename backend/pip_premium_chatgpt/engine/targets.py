@@ -224,6 +224,8 @@ def read_features(rows, photos, examples):
     allowed = (
         {"request", "inference"} | ({"photo"} if photos else set()) | {e["role"] for e in examples}
     )
+    from .opportunities import construction
+
     result = []
     for row in rows[:24]:
         if not isinstance(row, dict) or not all(
@@ -234,6 +236,7 @@ def read_features(rows, photos, examples):
         result.append(
             dict(
                 id=len(result) + 1,
+                **({"construction": construction(row)} if "construction" in row else {}),
                 section=row["section"].strip()[:90],
                 detail=row["detail"].strip()[:300],
                 source=kind,
@@ -298,8 +301,11 @@ def prepare(d):
     )
     if o.strategy == "G" and d.lookup:
         from .features import DOMAINS
+        from .opportunities import PLAN as construction_plan
 
         data["system"] += HIERARCHY.format(families=", ".join(DOMAINS))
+        if o.workshop:
+            data["system"] += construction_plan
     car = "passengerFrame(" in d.sys or "roadFrame(" in d.sys
     if not car and o.strategy == "G" and o.photos and not o.prompt.strip():
         car = True
