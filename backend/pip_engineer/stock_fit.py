@@ -2,7 +2,7 @@
 
 import json
 
-from . import fanfit, layout, slender, stem_fit, wedge_fit
+from . import fan_edges, fan_rebuild, fanfit, layout, slender, stem_fit, wedge_fit
 from .fit import verify
 from .outline import outline
 from .workshop import instances
@@ -72,5 +72,16 @@ def refine(workshop, source, photo, stock=()):
                 and evidence["after"] < 0.95 * evidence["before"]
             ):
                 best = stem
+    if fan:
+        rebuilt = fan_rebuild.candidate(workshop, best, source / "fan-rebuild", photo)
+        if rebuilt:
+            consider(rebuilt)
+            edged = fan_edges.candidate(workshop, rebuilt, source / "edge-fit", photo)
+            consider(edged)
+            consider(
+                wedge_fit.candidate(
+                    workshop, edged or rebuilt, source / "fan-finish", photo
+                )
+            )
     if best != source:
         return best, metrics

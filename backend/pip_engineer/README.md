@@ -192,6 +192,14 @@ points. Checking this candidate consumes one revision. Only an independently
 validated candidate can reach Claude for comparison. The comparison still
 counts toward the same generation cap.
 
+For an inventory build with two opposing groups of matching fronds on a
+shared support plane, Pip can rebuild the groups on staggered plates. It tries
+available blade lengths, angles and exposed studs against the transparent
+photo. It can then cover gaps with curved slopes and align tapered ends with
+dark edges. These local changes use only listed IDs and must pass the model
+checks. The best silhouette score among these candidates and the incoming
+design wins. Other support layouts skip this pass.
+
 ## Local repairs and photo comparison
 
 For a connected draft with up to six mesh clashes, Pip can rotate a branch

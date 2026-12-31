@@ -164,6 +164,12 @@ I added a curved stem using pin joiners, pins and two animal-tail elements. The 
 
 The reference seed heads measured roughly 23° and 14°. The replay changed them from vertical to 18° each. The winner's silhouette overlap fell from 73.24% to 68.11%. I allowed a loss of up to six percentage points for an improvement in both tilt and aggregate error. This heuristic was tuned on the kingfisher. The wings and base still differ substantially, and the stability of the pin and stud connections needs physical testing.
 
+## Rebuilding repeated blades from listed parts
+
+Pip can stagger the mounts of opposing groups of fronds, fit individual blade lengths and angles, cover gaps at exposed studs, and align dark tapered ends with photo edges. This geometry was tuned on the kingfisher and requires compatible supports and a transparent reference.
+
+Replaying the saved Claude draft locally raised centered silhouette IoU from 68.11% with curved reeds to 74.21% with rebuilt wings. The exported model and script matched a separate run byte for byte. All 887 placements use 34 of the 130 listed IDs. Only 303 placements also match color within stock quantities. The frontend parsed 477 steps. The replay used no new API calls. The original experiment cost $1.346. The lower feathers, head and base still differ visibly, and physical stability remains untested.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
