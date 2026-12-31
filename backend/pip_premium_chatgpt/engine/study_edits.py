@@ -367,6 +367,8 @@ def draft(design, items, name, retry=False):
     from .render import render
 
     design.sys = instructions(name, design.o.prompt)
+    if message := getattr(design, "assembly_guidance", ""):
+        design.sys += "\nAdditional authorized study command. " + message
     (design.path / "study-system.txt").write_text(design.sys)
     image = design.path / "study-source.png"
     render(base(name)[0], "angle", 720).save(image)

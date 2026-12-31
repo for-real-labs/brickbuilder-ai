@@ -244,6 +244,18 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    grafts = [cmd for cmd in cmds if cmd[0] == "graft"]
+    if grafts:
+        from .assemblies import install
+
+        core = [cmd for cmd in cmds if cmd[0] != "graft"]
+        if not core:
+            raise ValueError("Build an assembly support first")
+        return install(_compile(core, repair), grafts)
+    return _compile(cmds, repair)
+
+
+def _compile(cmds, repair):
     if cmds[0][0] == "editStudy":
         from .study_edits import compile_edits
 

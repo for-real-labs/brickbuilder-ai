@@ -128,6 +128,8 @@ def describe(root):
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
         "construction_plan": read(root / "construction-plan.json"),
+        "assembly_options": read(root / "assembly-options.json"),
+        "assembly_transfers": final.get("assembly_transfers"),
         "study_edits": read(root / "study-edits.json"),
         "study_adaptation": final.get("study_adaptation"),
         "figure_edits": read(root / "figure-edits.json"),
