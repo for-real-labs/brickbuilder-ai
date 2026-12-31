@@ -26,7 +26,7 @@ def run(code, methods=None):
           tonumber=tonumber,tostring=tostring,select=select,assert=assert,error=error,
           table={unpack=table.unpack,insert=table.insert,remove=table.remove,sort=table.sort,concat=table.concat},
           string={sub=string.sub,format=string.format,len=string.len,byte=string.byte,lower=string.lower,upper=string.upper}}
-      for _,name in ipairs({'brick','plate','tile','piece','course','face','rosette','wheel','box','erase','ellipsoid','paint','section','finish','lattice','roofplane','fitStock','seatedFigure','editStudy','studyRemove','studyColor','studyPart','adaptFigure','tintRange','omitRange','fitLocal','reviewedModel','preferPart','flagMount'}) do
+      for _,name in ipairs({'brick','plate','tile','piece','course','face','rosette','wheel','box','erase','ellipsoid','paint','section','finish','lattice','roofplane','fitStock','seatedFigure','editStudy','studyPlan','studyShift','studyWheel','studyJoint','studyMount','studyRemove','studyColor','studyPart','adaptFigure','tintRange','omitRange','fitLocal','reviewedModel','preferPart','flagMount'}) do
         env[name]=function(...)
           local n=select('#',...)
           while n>0 and select(n,...)==nil do n=n-1 end

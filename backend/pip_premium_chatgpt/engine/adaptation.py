@@ -1,6 +1,27 @@
 """Validate editable assembly programs, returning precise mount failures for repairs."""
 
 
+def problem_sites(built, issues):
+    """Translate solver indices back into coordinates and original removal IDs."""
+    meta = built.report["study_adaptation"]
+    removed = set(meta["removed"])
+    original = [i for i in range(1, meta["original"] + 1) if i not in removed]
+    weak = built.report["weak_links"][:6]
+    targets = {i for row in issues for i in row[1:] if type(i) is int}
+    targets.update(i for row in weak for i in row[:2])
+    sites = []
+    for i in sorted(targets)[:28]:
+        if 0 <= i < len(built.parts):
+            part = built.parts[i]
+            role = f"source {original[i]}" if i < len(original) else "addition"
+            sites.append(f"{i}={part.part} {role} at {part.xyz.round(2).tolist()}")
+    if weak:
+        sites.append(
+            "Six or more parts depend on a single stud. Tie in a second stud across each weak seam."
+        )
+    return "\n".join(sites)
+
+
 def fit(design, items, source, kind, retry):
     from . import parts, provider
     from .designer import extract
@@ -61,12 +82,10 @@ def fit(design, items, source, kind, retry):
                     )
             problem = (
                 f"Errors (indices start at 0 after omissions): {issues}; weak links {built.report['weak_links'][:6]}. Part index to ID: "
-                + " ".join(
-                    f"{j}:{p.part}"
-                    for j, p in enumerate(built.parts)
-                    if kind == "figure"
-                    or p.part in involved
-                    or j >= len(built.parts) - 80
+                + (
+                    problem_sites(built, issues)
+                    if kind == "study"
+                    else " ".join(f"{j}:{p.part}" for j, p in enumerate(built.parts))
                 )
                 + "\n"
                 + "\n".join(mounts)

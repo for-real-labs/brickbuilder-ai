@@ -143,6 +143,22 @@ def score_list(values, photos):
     return values
 
 
+def source_comparison(folder):
+    source = Path(folder).parent / "study-source.png"
+    if not source.is_file():
+        return []
+    return [
+        say(
+            "Original donor for comparison only. Which identifying features still look "
+            "like the donor instead of the request? Penalize unchanged distinguishing "
+            "shapes, decorative recolors and simulated mechanisms. Identify entire "
+            "sections to rebuild. Keep requested similarities and working attachments. "
+            "Prefer complete specialized mechanisms and preserve the section plan."
+        ),
+        image_block(source, 480),
+    ]
+
+
 def assess(
     run,
     phase,
@@ -161,6 +177,7 @@ def assess(
     rows = [say("Request: " + prompt)]
     if photos:
         rows += [say("Input photo(s) for matching")] + [image_block(p, 1200) for p in photos]
+    rows.extend(source_comparison(folders[0]))
     rows.extend(examples)
     if plan:
         rows.append(say("Original targets\n" + json.dumps(plan, ensure_ascii=False)))
@@ -718,6 +735,8 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
                 + "The following indices belong only to the rejected version. "
                 + str(problems)[:450]
             )
+    if info.get("study_adaptation"):
+        ask.extend(source_comparison(folder))
     ask.append(
         say(
             feedback(d, info)

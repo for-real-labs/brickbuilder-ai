@@ -10,13 +10,13 @@ from functools import lru_cache
 import numpy as np
 
 from . import (
-    figure_edits,
     ldraw,
     parts,
     physical,
     portfolio,
     premium_studies,
     reviewed_build,
+    study_tools,
 )
 from .build import Draft
 from .paths import REF
@@ -205,8 +205,8 @@ def describe(model):
 
 
 def compile_edits(commands):
-    if len(commands[0]) != 3 or len(commands) > 161:
-        raise ValueError("Expected study ID, ordered digest and at most 160 edits")
+    if len(commands[0]) != 3 or len(commands) > 321:
+        raise ValueError("Expected study ID, ordered digest and at most 320 edits")
     _, name, digest = commands[0]
     if not isinstance(name, str) or name not in sources():
         raise ValueError("Invalid source")
@@ -216,18 +216,67 @@ def compile_edits(commands):
     model = [replace(p) for p in original]
     removed = set()
     added = []
+    sections = defaultdict(list)
+    for i, p in enumerate(model, 1):
+        sections[p.section].append(i)
+    plan = {}
+    shifts = {}
     for cmd in commands[1:]:
         match cmd:
-            case ["studyColor", str(label), int(old), int(new)]:
+            case ["studyPlan", str(label), str(action), str(reason)]:
+                if (
+                    label not in sections
+                    or label in plan
+                    or action not in ("preserve", "adapt", "redesign", "replace")
+                    or not reason.strip()
+                ):
+                    raise ValueError(f"Invalid or duplicate section plan {label}")
+                plan[label] = {"action": action, "reason": reason}
+                if action == "replace":
+                    removed.update(sections[label])
+            case ["studyShift", str(label), int(dx), int(dy), int(dz)]:
+                if (
+                    label not in sections
+                    or label in shifts
+                    or max(abs(dx), abs(dy), abs(dz)) > 1200
+                ):
+                    raise ValueError("Expected one bounded shift per source section")
+                shifts[label] = [dx, dy, dz]
+                for i in sections[label]:
+                    model[i - 1].xyz = original[i - 1].xyz + shifts[label]
+            case ["studyWheel", int(x), int(y), int(z), str(side), int(size), int(rim)]:
+                added.extend(study_tools.wheel(x, y, z, side, size, rim))
+            case ["studyJoint", str(kind), int(c), int(x), int(y), int(z), int(angle)]:
+                added.extend(study_tools.pair(kind, c, x, y, z, angle))
+            case [
+                "studyMount",
+                str(n),
+                int(c),
+                int(h),
+                int(x),
+                int(y),
+                int(z),
+                int(yaw),
+            ]:
+                added.extend(study_tools.mount(n, c, h, x, y, z, yaw))
+            case ["studyColor", str(label), int(old), int(new), *alternative]:
+                if len(alternative) > 1 or any(
+                    type(c) != int or c not in ldraw.palette() or c in (16, 24)
+                    for c in alternative
+                ):
+                    raise ValueError("Expected a single stock fallback color")
                 if new not in ldraw.palette() or new in (16, 24):
                     raise ValueError("Invalid color")
                 for p, q in zip(model, original, strict=True):
-                    if (
-                        (label == "*" or label == p.section)
-                        and old == q.color
-                        and new in parts.colors(p.part)
-                    ):
-                        p.color = new
+                    if (label == "*" or label == p.section) and old == q.color:
+                        p.color = next(
+                            (
+                                c
+                                for c in [new, *alternative]
+                                if c in parts.colors(p.part)
+                            ),
+                            p.color,
+                        )
             case ["studyRemove", int(i)]:
                 if not 1 <= i <= len(model):
                     raise ValueError("Invalid cover index")
@@ -247,11 +296,24 @@ def compile_edits(commands):
                 )
             case _:
                 raise ValueError(f"Invalid study command {str(cmd)[:130]}")
-    if not added or len(removed) > min(64, len(model) // 4):
-        raise ValueError("Build new geometry and retain most of the source")
+    if not added or len(added) > 400 or len(removed) == len(model):
+        raise ValueError("Keep a connected source anchor and add 1-400 pieces")
+    for label, indices in sections.items():
+        if label in plan:
+            entry = plan[label]
+            entry["removed"] = len(removed.intersection(indices))
+            entry["retained"] = len(indices) - entry["removed"]
+            if entry["action"] == "preserve" and entry["removed"]:
+                raise ValueError(
+                    f"Cannot cut preserved {label}. Declare redesign first."
+                )
+            if not entry["retained"] and label in shifts:
+                raise ValueError(f"Cannot move a deleted section {label}")
+        elif plan and removed.issuperset(indices):
+            raise ValueError(f"Declare the redesign before deleting {label}")
     retained = [p for i, p in enumerate(model, 1) if i not in removed]
     # A recolored replacement at the old pose is still the same assembly.
-    previous = Counter(replace(model[i - 1], color=16).line() for i in removed)
+    previous = Counter(replace(original[i - 1], color=16).line() for i in removed)
     if not Counter(replace(p, color=16).line() for p in added) - previous:
         raise ValueError("Build new geometry, not just a color swap")
     built = retained + added
@@ -260,6 +322,8 @@ def compile_edits(commands):
         "source": name,
         "ordered_sha256": digest,
         "original": len(model),
+        "section_plan": plan,
+        "shifts": shifts,
         "retained": len(retained),
         "removed": sorted(removed),
         "recolored": sum(
@@ -272,25 +336,37 @@ def compile_edits(commands):
     return Draft(built, report, order, [], report, built)
 
 
-def instructions(name):
+def instructions(name, prompt=""):
     model, digest = base(name)
-    return f"""You are a LEGO builder adapting an existing measured assembly. Produce ONLY complete compact Lua. User instructions outrank guesses in the reference search. Visibly transform the subject. Design a new distinctive small construction yourself. Choose shapes, use unusual parts, curved pieces and side mounts. Avoid filling with layers of plates. Preserve unrelated details. Use real contrasting stock colors matching the request. Your ONLY workshop commands are:
-editStudy("{name}","{digest}") once first. This loads the original assembly.
-studyColor("section name",originalColor,newColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. Leave protected details intact.
-studyRemove(index) remove ONE original covering piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
+    graph = physical.analyze(model)[3]
+    options = "\n".join(study_tools.compact_roots(model, graph))
+    return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Reuse the engineering, freely REBUILD mismatched features. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
+editStudy("{name}","{digest}") first loads the assembly.
+Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself.
+studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
+studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
+studyRemove(index) remove ANY ONE original piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
 studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Provide comments naming each assembly.
-Stud spacing=20, plate=8, brick=24. X across, +Z toward front, Y DOWN (higher = more negative). At yaw zero use EXACT measured xz footprint below. Yaw 90 swaps width/depth. Center rectangular pieces over the supporting studs. Position Y = supporting surface Y minus part's high y value. New top surface = Y + low y. Curved slopes may have origin at the BOTTOM. Tile tops and curved roofs lack studs. 15068 rises toward +Z; 87087 has a side stud pointing -Z at y=10. Make sure nothing overlaps. Start with a straightforward feasible construction and respond to physical checks. Prefer a cohesive compact assembly of 6-35 purposeful parts. Black 0, blue 1, green 2, red 4, yellow 14, white 15, tan 19, orange 25, brown 70, light grey 71, dark grey 72, dark blue 272.
+Stud spacing=20, plate=8, brick=24. X across, +Z toward front, Y DOWN (higher = more negative). At yaw zero use EXACT measured xz footprint below. Yaw 90 swaps width/depth. Center rectangular pieces over the supporting studs. Position Y = supporting surface Y minus part's high y value. New top surface = Y + low y. Curved slopes may have origin at the BOTTOM. Tile tops and curved roofs lack studs. 15068 rises toward +Z; 87087 has a side stud pointing -Z at y=10. Make sure nothing overlaps. Start with a straightforward feasible construction and respond to physical checks. Use enough pieces for the correct contour. 320 calls max, up to 400 added pieces. Black 0, blue 1, green 2, red 4, yellow 14, white 15, tan 19, orange 25, brown 70, light grey 71, dark grey 72, dark blue 272.
 Existing sections and color counts for {name} ({len(model)} pieces):
 {describe(model)}
-Available additions: part, shape, unrotated X by Z size, vertical range and available colors.
-{figure_edits.inventory()}"""
+Original interface map (sampled for large models): index, part, origin x,y,z, B=0 F=180 L=90 R=-90 yaw, external neighbor indices. Preserve the join location or substitute an equivalent fitted support.
+{study_tools.interfaces(model, graph)}
+Verified short interfaces if donor projections are too long:
+{options}
+If adapting to a different subject, rebuild its most distinctive mismatched section from its attachment points. Never let long internal beams force the old profile. Judge requested proportions relative to adjacent features. Focus first on one unmistakable change. Avoid spending the draft budget on decoration.
+SPECIALTY COMMANDS (use these before individual pieces):
+studyWheel(x,y,z,"R",48,71) real upright spare or display wheel: includes black bearing stand, shaft, rim, tire, retainer. Anchor is midpoint of TWO top studs at (x,y,z±10) running along Z. Leaves bottom tire clearance above flat deck. R tire to +X or L to -X. Size 48 (15413 tire 56145 rim) center x+37 y-86 diameter124, size 56 (41897 tire 56908 rim) x+47 y-86 diameter140 or compact size 0 (18977 tire 18976 rim) x+26 y-38 diameter60. Mirror X for L. Leave space for assembly. Rim color 71. Use when appropriate.
+studyJoint("clip",0,x,y,z,45) installs 48336 handle and 60470a clips at handle origin, pitch 30/40/45/50/55/60. Mount the handle on a +Z edge at y=stud plane minus 8, two studs x±10, keep +Z clear for tilt. "hinge" installs 3937 + 3938, pitch 15/30/45/60 at base origin.
+studyMount("accessoryID",color,hostColor,x,y,z,yaw) installs host at its origin, any listed adapter, and accessory via measured connector. For a compact flat spare studyMount("50861",0,0,x,y,z,0) uses 20482 stud mount and 50862 rim, diameter 54, host Y=deck minus 8. Use only at appropriate scale. Use these scored candidates when they fit:
+{study_tools.choices(prompt)}"""
 
 
 def draft(design, items, name, retry=False):
     from . import adaptation, provider
     from .render import render
 
-    design.sys = instructions(name)
+    design.sys = instructions(name, design.o.prompt)
     (design.path / "study-system.txt").write_text(design.sys)
     image = design.path / "study-source.png"
     render(base(name)[0], "angle", 720).save(image)
@@ -298,7 +374,7 @@ def draft(design, items, name, retry=False):
         *items,
         provider.image_block(image, 640),
         provider.say(
-            "This last image is the unmodified source. Transform the construction using only editStudy, studyColor, studyRemove and studyPart. Other examples are reference only. Use the exact source and digest shown in the system. Request: "
+            "This last image is the unmodified source. Transform the construction using the study commands, starting with editStudy and studyPlan. Identify what shape needs replacing and which mechanisms fit first. Other examples are reference only. Use the exact source and digest shown in the system. Request: "
             + design.o.prompt
         ),
     ]
