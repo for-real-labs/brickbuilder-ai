@@ -9,6 +9,7 @@ from pathlib import Path
 from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
+from . import deck_fit
 from .design import design, predictions
 from .fixtures import describe as describe_mounts
 from .fixtures import mounting_notes
@@ -17,7 +18,7 @@ from .outline import describe, outline
 from .proportions import propose
 from .revision import extract, revise, sculpt
 from .variants import course_variants
-from .vision import compare, study
+from .vision import TruncatedReply, compare, study
 from .workshop import Workshop
 
 
@@ -59,33 +60,12 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
                 data,
                 reserve=min(0.27, cap * 0.25) if fit_pivots else 0,
             )
-        except provider.BudgetError as exc:
+        except (provider.BudgetError, TruncatedReply) as exc:
             if data["accepted"] is None:
                 raise
             data["revision_stop"] = str(exc)
         if fit_pivots and data["accepted"] is not None and not data.get("near_replica"):
-            from .fit import fit_candidates
-
-            source = root / f"v{data['accepted']}"
-            if provider.spend(run) / provider.USD + 0.04 <= cap:
-                candidates = fit_candidates(workshop, source, photos[0])
-                if candidates:
-                    select_pose(root, source, candidates, photos, run, cap, data)
-                if (
-                    not data.get("near_replica")
-                    and provider.spend(run) / provider.USD + 0.07 <= cap
-                ):
-                    finish_design(workshop, root, source, photos, run, cap, data)
-                if (
-                    not data.get("near_replica")
-                    and provider.spend(run) / provider.USD + 0.14 <= cap
-                ):
-                    refine_details(workshop, root, source, photos, run, cap, data)
-                if (
-                    not data.get("near_replica")
-                    and provider.spend(run) / provider.USD + 0.05 <= cap
-                ):
-                    refine_layout(workshop, root, source, photos, run, cap, data)
+            finish_accepted(workshop, root, photos, run, cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -103,6 +83,31 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
             record_parts(root, data)
         write_json(root / "report.json", data)
     return data
+
+
+def finish_accepted(workshop, root, photos, run, cap, data):
+    from .fit import fit_candidates
+
+    source = root / f"v{data['accepted']}"
+    if provider.spend(run) / provider.USD + 0.04 <= cap:
+        candidates = fit_candidates(workshop, source, photos[0])
+        if candidates:
+            select_pose(root, source, candidates, photos, run, cap, data)
+        if (
+            not data.get("near_replica")
+            and provider.spend(run) / provider.USD + 0.07 <= cap
+        ):
+            finish_design(workshop, root, source, photos, run, cap, data)
+        if (
+            not data.get("near_replica")
+            and provider.spend(run) / provider.USD + 0.14 <= cap
+        ):
+            refine_details(workshop, root, source, photos, run, cap, data)
+        if (
+            not data.get("near_replica")
+            and provider.spend(run) / provider.USD + 0.05 <= cap
+        ):
+            refine_layout(workshop, root, source, photos, run, cap, data)
 
 
 def record_parts(root, data):
@@ -164,7 +169,18 @@ def refine_details(workshop, root, source, photos, run, cap, data):
 
 def refine_layout(workshop, root, source, photos, run, cap, data):
     """Re-register the winning assembly, then compare only qualified proposals."""
-    from . import bridge_fit, drop_fit, finishes, layout, ornaments, ridge, skin_fit
+    from . import (
+        bridge_fit,
+        drop_fit,
+        fan_pivot,
+        finishes,
+        hinge_deck,
+        layout,
+        ornaments,
+        paired_tips,
+        ridge,
+        skin_fit,
+    )
     from .display_height import highlights, ripples
 
     folder = (
@@ -179,6 +195,7 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         ("mold", skin_fit.candidate, (data.get("tested_mounts"),)),
         ("compact", drop_fit.candidate, ()),
         ("covers", bridge_fit.candidate, ()),
+        ("tips", paired_tips.candidate, ()),
         ("ornament", ornaments.candidate, ()),
         ("layout", layout.candidate, (photos[0],)),
     ):
@@ -198,6 +215,12 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         alternatives.append(finished)
     if not alternatives:
         return
+    clad = fan_pivot.candidate(workshop, alternatives[-1], incumbent / "fairing")
+    if clad:
+        alternatives.append(clad)
+    seated = hinge_deck.candidate(workshop, alternatives[-1], incumbent / "deck")
+    if seated:
+        alternatives.append(seated)
     alternatives.extend(ridge.candidates(workshop, alternatives[-1]))
     review = {"predicted_ids": data.get("predicted_ids", [])}
     select_pose(root, incumbent, alternatives, photos, run, cap, review)
@@ -290,6 +313,8 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
         seen.add(code)
         folder = root / f"v{version}"
         review = workshop.review(code, folder)
+        code, review = deck_fit.retry(workshop, code, folder, review)
+        seen.add(code)
         (folder / "feedback.txt").write_text(review.feedback)
         record = {
             "version": version,

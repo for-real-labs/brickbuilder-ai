@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import replace
 from math import hypot
 
+import networkx as nx
 import numpy as np
 
 from pip_premium_chatgpt.engine.ldraw import geometry
@@ -80,7 +81,7 @@ def layers(parts, pairs):
             return None
     lo, hi = bounds(foot)
     limits = lo.min(0), hi.max(0)
-    if any(not 360 <= n <= 481 for n in (limits[1] - limits[0])[[0, 2]]):
+    if any(not 320 <= n <= 481 for n in (limits[1] - limits[0])[[0, 2]]):
         return None
     if abs(limits[1][1]) > 0.01 or abs(limits[0][1] + 44) > 0.01:
         return None
@@ -103,8 +104,53 @@ def layers(parts, pairs):
     return next(p for p in foot if p.section == base), tile, x, z, other
 
 
+def lower_bed(parts, pairs):
+    """Remove a two-course transparent plate bed and move only its isolated decorations."""
+    beds = {
+        p.section
+        for p in parts
+        if p.part in PLATES.values() and p.color == 43 and p.xyz[1] == -56
+    }
+    if len(beds) != 1:
+        return
+    bed = {i for i, p in enumerate(parts) if p.section in beds}
+    if len(bed) < 24 or any(
+        parts[i].part not in PLATES.values()
+        or parts[i].color != 43
+        or parts[i].xyz[1] not in (-48, -56)
+        or parts[i].matrix[1, 1] < 0.999
+        for i in bed
+    ):
+        return
+    graph = nx.Graph(pairs)
+    graph.add_nodes_from(range(len(parts)))
+    if not nx.is_connected(graph):
+        return
+    elevated = set()
+    for group in nx.connected_components(nx.restricted_view(graph, bed, [])):
+        if any(parts[i].xyz[1] >= -40 for i in group):
+            continue
+        if any(
+            parts[i].color not in (2, 10, 41, 43, 47, 288, 321, 322, 330)
+            or parts[i].xyz[1] < -160
+            for i in group
+        ):
+            return
+        elevated.update(group)
+    if len(elevated) < 32:
+        return
+    remap = {i: j for j, i in enumerate(i for i in range(len(parts)) if i not in bed)}
+    lowered = [
+        replace(parts[i], xyz=parts[i].xyz + [0, 16, 0]) if i in elevated else parts[i]
+        for i in remap
+    ]
+    return layers(
+        lowered, [(remap[a], remap[b]) for a, b in pairs if a in remap and b in remap]
+    )
+
+
 def rebuild(parts, pairs):
-    selected = layers(parts, pairs)
+    selected = layers(parts, pairs) or lower_bed(parts, pairs)
     if selected is None:
         return parts
     base, water, cx, cz, others = selected

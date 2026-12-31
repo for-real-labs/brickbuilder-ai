@@ -3,6 +3,10 @@
 from pip_premium_chatgpt.engine import provider
 
 
+class TruncatedReply(provider.ProviderError):
+    """The model hit the output limit with a partial, unusable patch."""
+
+
 def ask(run, phase, prompt, images, cap, *, model="sonnet", tokens=12000):
     blocks = [provider.image_block(path, side=1500) for path in images]
     blocks.append(provider.say(prompt))
@@ -21,7 +25,8 @@ def ask(run, phase, prompt, images, cap, *, model="sonnet", tokens=12000):
     if status != "ok" and not (
         status == "max_tokens" and reply and phase in {"study", "design"}
     ):
-        raise provider.ProviderError(f"{phase} ended with {status}")
+        error = TruncatedReply if status == "max_tokens" else provider.ProviderError
+        raise error(f"{phase} ended with {status}")
     return reply
 
 

@@ -159,7 +159,7 @@ def islands(parts, pairs):
     """Separate tall single-post branches and decks supported by hinge pairs."""
     graph = nx.Graph(pairs)
     cut = graph.copy()
-    for i, j in pairs:
+    for i, j in graph.edges:
         for a, b in ((i, j), (j, i)):
             p, q = parts[a], parts[b]
             if p.part not in ("3062b", "3937") or q.part in ("3062b", "3938", "3937"):
@@ -264,6 +264,37 @@ def fit_islands(parts, pairs, score, deadline):
     return [p for i, p in enumerate(trial) if i not in omit], changes
 
 
+def merge_caps(original, posed, pairs):
+    """Reuse a decorative round plate when a relocated pivot lands on that seat."""
+    graph = nx.Graph(pairs)
+
+    def key(p):
+        return tuple(np.round(np.r_[p.xyz, p.matrix[:, 1]], 3))
+
+    occupied = {
+        key(q)
+        for p, q in zip(original, posed, strict=True)
+        if q.part == "4073" and not np.allclose(p.xyz, q.xyz)
+    }
+    omit = {
+        i
+        for i, q in enumerate(posed)
+        if q.part == "4073"
+        and i in graph
+        and graph.degree(i) == 1
+        and key(q) in occupied
+        and np.allclose(original[i].xyz, q.xyz)
+    }
+    if not omit:
+        return posed, pairs, []
+    order = {i: n for n, i in enumerate(i for i in range(len(posed)) if i not in omit)}
+    return (
+        [posed[i] for i in order],
+        [(order[i], order[j]) for i, j in pairs if i in order and j in order],
+        sorted(omit),
+    )
+
+
 def candidate(workshop, source, dest, photo):
     script = source / ("seated.py" if (source / "seated.py").exists() else "build.py")
     if not script.is_file() or not (source / "parts.json").is_file():
@@ -291,6 +322,7 @@ def candidate(workshop, source, dest, photo):
     posed, angles = fit_branches(parts, pairs, photo, deadline)
     if not angles or score(posed) < baseline:
         posed, angles = parts, {}
+    posed, pairs, reused = merge_caps(parts, posed, pairs)
     trial, shifts = fit_islands(posed, pairs, score, deadline)
     if not angles and not shifts:
         return
@@ -301,6 +333,7 @@ def candidate(workshop, source, dest, photo):
         "after": after,
         "branches": angles,
         "seats": shifts,
+        "merged_caps": reused,
     }
     if after > baseline + 0.005 and verify(workshop, dest, trial, metadata):
         return dest

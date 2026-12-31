@@ -126,6 +126,14 @@ I developed the new fitting passes against the saved unattended assembly and ask
 
 A local replay of the complete fitting sequence on the unattended assembly reproduced all 1,174 LDraw placements of the selected candidate. The replay skipped the paid ranking call. The frontend parser imported the full guide and the offline viewer advanced through the opening steps. 215 focused backend tests passed with the existing NumPy warning. Claude still rated the result DIFFERENT. The head markings, feather layering, tail, stems and splash need work. A new unattended run with the combined changes and performance on other subjects remain unverified.
 
+## Recovering truncated revisions and fitting paired hinges
+
+A new unattended photo-only run qualified at $0.613176. Its final revision hit the model output limit. The best saved assembly had 1,237 pieces, 563 steps and 62.27% front silhouette overlap at $1.16835. Replaying from that checkpoint with the new recovery path selected a 1,162-piece build at 71.20% and $1.316118 cumulative Anthropic cost. The code can also try a half-stud correction on misaligned display grids and fit paired tapered jaws around a fish attachment. These proposals require suitable module names and geometry.
+
+I applied the new wing turntable and paired hinge fitting code to the stronger previous 1,174-piece photo study. Claude selected the wider neck support and then a curved cap with brighter trim. That continuation reached 77.49% overlap from 76.29%, with 1,192 pieces, 61 IDs, one component and 672 steps. Total Anthropic cost for this generation including all comparisons was $1.447256. The exported file matched the selected guide byte for byte. The frontend parser imported all placements and the local viewer loaded and advanced.
+
+Both trials are staged. Claude rated the final design different from the reference, including the face, wing shapes, foliage and water. Neither test establishes physical buildability, repeatability or performance on other subjects. No set model, set inventory or instructions were used in these trials.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
