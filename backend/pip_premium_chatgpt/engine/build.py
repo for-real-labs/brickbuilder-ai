@@ -77,6 +77,7 @@ class Plan:
         self.cost = 0
         self.finish = "studs"
         self.events = Counter()
+        self.bearings = []
         self.requests = []
         mount = None
         sub = []
@@ -307,7 +308,7 @@ class Plan:
             angle = args[5] if dr == "D" else integer(args[5])
             if abs(angle) > 180:
                 raise ValueError("Panel angle must be in degrees between -180 and 180")
-            sub = Plan(args[6])
+            sub = Plan(args[-1])
             self.cost += sub.cost
             if self.cost > 600000:
                 raise ValueError("Panel volume limit")
@@ -315,6 +316,14 @@ class Plan:
             if len(assembly) > 1000:
                 raise ValueError("Panel part limit")
             parts, w, d, h = panel(x, z, y, dr, c, angle, assembly, self.section)
+            if len(args)==8:
+                from .bearing_plan import transplant
+                if len(self.bearings)>=12 or not assembly:
+                    raise ValueError("Expected up to 12 loaded bearings")
+                key=args[6]
+                count=len(parts)-len(assembly)
+                parts=transplant(key,parts,count)
+                self.bearings.append((key,self.section,parts[2:count] if dr in ("F","B","L","R") else parts[:count]))
         elif kind == "wheel":
             x, z, y = map(integer, args[:3])
             c = 0

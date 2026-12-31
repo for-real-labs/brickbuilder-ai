@@ -60,6 +60,12 @@ def run(code, methods=None):
           inside=false
           if #output>24000 then error('too many design commands',2) end
       end
+      env.bearing=function(key,x,z,y,dir,base,angle,fn)
+          if type(key)~='string' or #key>100 or type(output)~='table' then error('bad bearing key',2) end
+          local i=#output+1
+          env.panel(x,z,y,dir,base,angle,fn)
+          output[i][8]=key
+      end
       local install=assert(load(helpers,'nature','t',env))
       -- Only the installed helper closures can mark a branch as used.
       local executed={}

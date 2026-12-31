@@ -372,7 +372,14 @@ def _requested(cmds, repair):
 
 def _core(cmds, repair):
     edit = cmds.pop()[1:] if cmds and cmds[-1][0] == "fitStock" else None
-    draft = _build(Plan(cmds), repair)
+    plan=Plan(cmds)
+    draft = _build(plan, repair)
+    if plan.bearings:
+        present={p.line() for p in draft.parts}
+        for key,label,hardware in plan.bearings:
+            if not all(p.line() in present for p in hardware):
+                raise ValueError("Reserved bearing lost during repair")
+            draft.changes.append({"action":"reserved bearing","key":key,"section":label,"parts":[p.part for p in hardware]})
     if edit is None:
         return draft
     if len(edit) != 5 or not draft.ready():
