@@ -260,7 +260,7 @@ def clipped_leaf(handle, degrees):
 
 
 def pivot_lid(base, degrees):
-    rot = TILT_ROTATIONS[degrees]
+    rot = IDENTITY if degrees == 0 else TILT_ROTATIONS[degrees]
     return Instance(
         "3938", match("3938", base.color), base.xyz + TILT_AXIS - rot @ TILT_AXIS, rot, base.section
     )

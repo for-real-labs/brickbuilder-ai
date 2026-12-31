@@ -36,7 +36,14 @@ section "hand", action "grip a narrow rod". Consider face and hair under head,
 clothing under torso, elbows and wrists under arms, knees and shoes under legs.
 Likewise trace a bird's wing to its feather tips, a building's roof to its eaves,
 or a car's wheels to their hubs. Use the same process for other subjects. Include
-only relevant requested or visible details. Keep the subject field focused on the primary object.
+only relevant requested or visible details.
+For each feature also give "mechanism": the useful physical behavior, one of
+pivot (fold or open), swivel (turn), pose (articulate), grip, roll, branch (slender
+skeleton), offset (side-facing relief), fixed. Consider posing even if unstated
+where natural. Also give "goal": close (meet the rim or frame and open),
+revolve (clear a complete revolution), fold (stow and extend), lift (raise the
+load), travel (other visible movement), or none. Consider the intended end states
+even if the photo only shows one. Choose fixed where it would harm resemblance or utility. Keep the subject field focused on the primary object.
 Use empty parents or action where appropriate. Never invent mechanisms or part IDs.
 """
 
@@ -46,6 +53,13 @@ def hierarchy(row):
     from .features import DOMAINS
 
     context = {}
+    from .opportunities import FUNCTIONS
+
+    behavior = row.get("mechanism")
+    if isinstance(behavior, str) and (behavior in FUNCTIONS or behavior == "fixed"):
+        context["mechanism"] = behavior
+    if row.get("goal") in ("close", "revolve", "fold", "lift", "travel", "none"):
+        context["goal"] = row["goal"]
     family = row.get("family")
     if isinstance(family, str) and family.strip().lower() in DOMAINS:
         context["family"] = family.strip().lower()

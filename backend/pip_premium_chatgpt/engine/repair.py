@@ -244,16 +244,47 @@ def clear_eye_studs(plan, ids, errors):
 
 def construct(source, repair=True, *, methods=None):
     cmds = interpret(source, methods=methods)
+    seats = [c for c in cmds if c[0] == "seatSection"]
+    if seats:
+        from .section_motion import replay
+
+        if (
+            len(seats) > 6
+            or cmds[-len(seats) :] != seats
+            or len(cmds) == len(seats)
+            or any(len(c) != 3 for c in seats)
+        ):
+            raise ValueError("Expected one to six final section placements")
+        draft = _with_payload(cmds[: -len(seats)], repair)
+        for _, root, option in seats:
+            draft = replay(draft, root, option)
+        return draft
+    return _with_payload(cmds, repair)
+
+
+def _with_payload(cmds, repair):
     if cmds and cmds[-1][0] == "carryPayload":
         from . import assembly_payload, assemblies
 
-        if len(cmds) < 2 or len(cmds[-1]) != 2 or not isinstance(cmds[-1][1], str):
+        if (
+            len(cmds) < 2
+            or len(cmds[-1]) < 2
+            or cmds[-1][2:] not in ([], ["close"])
+            or not isinstance(cmds[-1][1], str)
+        ):
             raise ValueError("Expected one payload reference")
         module = assemblies.resolve(cmds[-1][1])
         original = _with_grafts(cmds[:-1], repair)
         poses = assembly_payload.candidates(original, [module.describe()])
         if not poses:
             raise ValueError("Could not replay attached payload")
+        if len(cmds[-1]) == 3:
+            from .closure import rebuild
+
+            result = rebuild(poses[0])
+            if not result:
+                raise ValueError("Cannot replay closed cover")
+            return result
         return poses[0]
     return _with_grafts(cmds, repair)
 

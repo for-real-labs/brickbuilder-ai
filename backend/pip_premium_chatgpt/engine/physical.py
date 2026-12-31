@@ -534,8 +534,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             else:
                 lids = (
                     pivot_lid(p, deg)
-                    for deg in TILT_ROTATIONS
-                    if np.array_equal(p.matrix, rotation("B" if deg > 0 else "F"))
+                    for deg in (*TILT_ROTATIONS, 0)
+                    if np.array_equal(p.matrix, rotation("B" if deg >= 0 else "F"))
                 )
             for lid in lids:
                 for j in ids.get(("3938", joint(lid.xyz)), ()):
