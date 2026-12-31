@@ -42,9 +42,12 @@ def email_payload(row):
     action = 'View your draft' if draft else 'See your model'
     footer = 'You asked us to let you know when this model was ready.'
     review = row.get('validation_review', False)
+    automatic = row.get("automatic_validation", False)
     if review:
         headline = f'{title} passed validation'
         description = 'The BrickBuilder AI team reviewed your draft. The updated model passed our build checks and is ready to view.'
+        if automatic:
+            description = "Pip repaired your draft and the updated model passed our build checks. It’s ready to view."
         preheader = description
         action = 'View your validated model'
         footer = 'The BrickBuilder Team sent you this update about your validation.'
@@ -97,7 +100,7 @@ def email_payload(row):
                'text': (f'{headline}\n\n{description}\n\n{action}: {url}\n\nHappy building!\n'
                         f'The BrickBuilder Team\n\nHave any questions? Email support@brickbuilder.ai\n\n{footer}'),
                'html': email_html}
-    if review and row['email'].casefold() != REVIEW_COPY_EMAIL:
+    if review and not automatic and row['email'].casefold() != REVIEW_COPY_EMAIL:
         message['bcc'] = [REVIEW_COPY_EMAIL]
     return message
 

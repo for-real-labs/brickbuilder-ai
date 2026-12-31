@@ -1287,6 +1287,14 @@ def test_validate_targets_selected_draft_once_with_normal_credit_billing(tmp_pat
     assert storage.create_generation.await_args.kwargs["admin_validation"]
     assert len({job.generation_id for job in (result, first_admin_job, second_admin_job, retry_cancelled_job)}) == 4
 
+    reserved = str(uuid4())
+    recovery_request = dispatch.PipModelCallRequest(source_generation_id=str(source_id), prompt="Validate and repair this model")
+    with pytest.raises(ValueError, match="Only admin"):
+        asyncio.run(fable.pip_to_bricks(recovery_request, viewer, source, validate=True, recovery_id=reserved))
+    recovered = asyncio.run(fable.pip_to_bricks(recovery_request, admin, source, validate=True, recovery_id=reserved))
+    assert recovered.generation_id == reserved
+    assert storage.create_generation.await_args.kwargs["user_id"] == admin["user_id"]
+
     source["status"] = "processing"
     with pytest.raises(HTTPException) as denied:
         asyncio.run(validate_pip_endpoint(source_id, viewer))
