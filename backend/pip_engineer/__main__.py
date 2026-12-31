@@ -17,9 +17,11 @@ from . import (
     depth_fit,
     face_fit,
     inventory,
+    inventory_pool,
     loop_repair,
     multiview,
     pivot_fit,
+    sweep_fit,
 )
 from .design import design, predictions
 from .fixtures import describe as describe_mounts
@@ -159,6 +161,9 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
     face = face_fit.candidate(workshop, choices[-1], source / "face-fit", photos[0])
     if face:
         choices.append(face)
+    pool = inventory_pool.candidate(workshop, choices[-1], source / "pool-fit")
+    if pool:
+        choices.append(pool)
     if len(choices) == 1:
         return source
     checks = [multiview.review(folder) for folder in choices]
@@ -173,7 +178,10 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
         if metric:
             data["stock_fits"][folder.name] = metric["iou"]
     if eligible and choices.index(winner) not in eligible:
-        winner = choices[eligible[-1]]
+        winner = next(
+            (choices[i] for i in reversed(eligible) if choices[i] != pool),
+            choices[eligible[-1]],
+        )
     if provider.spend(run) / provider.USD + 0.04 <= cap:
         try:
             verdict = compare(run, photos, choices, cap, metrics)
@@ -502,6 +510,20 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
         folder = root / f"v{version}"
         review = workshop.review(code, folder)
         code, review = deck_fit.retry(workshop, code, folder, review)
+        code, review = sweep_fit.retry_end(workshop, code, folder, review)
+        if (
+            version >= 2
+            and not data.get("sweep_search")
+            and not review.guide
+            and "swivel(" in code
+            and "frond(" in code
+            and "fitted_swivel" not in code
+            and "Additional transverse mesh" in review.feedback
+            and "components. 0 overlaps." in review.feedback
+        ):
+            data["sweep_search"] = {"version": version, "before": review.faults}
+            code, review = sweep_fit.retry(workshop, code, folder, review)
+            data["sweep_search"]["after"] = review.faults
         seen.add(code)
         (folder / "feedback.txt").write_text(review.feedback)
         record = {

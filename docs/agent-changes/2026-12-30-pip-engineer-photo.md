@@ -202,6 +202,14 @@ Added elliptical sections with optional brick packing and recesses to the restri
 
 On the saved inventory design the final fitter inserted 22 bricks, moved the eye and cheek six plates outward and retained the 24° projection. The verified 1,047-piece export uses 39 listed IDs and 317 placements within color and quantity limits. The offline viewer navigated all 680 steps and the final replay reproduced the script and LDraw export byte for byte. Claude selected the new head from five alternatives, rated it DIFFERENT and flagged the rear, wings and base. The eye was hard to see on the review sheet. Centered front overlap decreased from 76.20% to 75.47%. The final comparison added $0.031626, bringing cumulative spend for this saved design to $1.427508. The new helper has not yet been verified in a fresh end-to-end generation. Physical stability remains untested.
 
+## Opposed mounting frames and swept wings
+
+Added a two-sided spine, a curved display base and inventory-aware local repairs. A bounded search checks swept feathers against the body and neighboring feathers, then replays the modified Python through the normal validator. A separate repair can replace one colliding long end cap with a shorter raised piece.
+
+A fresh 10331 run used the photo, inventory and individual part meshes. Claude used the spine but finished 14 edits without a passing model. After the run, the new automatic end repair recovered draft 13 with 1,184 pieces and 542 steps. Both wings were still flat at 0°. A separate draft 4 experiment required manual changes to the shoulder backing, head, jaws, tail and vegetation. The fitted 1,217-piece version passed 589 viewer steps. The new automated wing search on the repaired body independently found 12 placements with 1,216 pieces and 587 steps. Both swept versions use 28 listed IDs, have 17° to 27° feather sweep and project the jaws 26.1° and 22.6°. Only 235 pieces match inventory color and quantity limits. The validator found one component and no overlaps.
+
+Claude preferred the swept version over the flat one after four-view review but rated it DIFFERENT. The slab torso, exposed neck and separated feathers remain visible. Model charges including comparison were $1.616944. The revised loop has not demonstrated this quality unattended. Separately, a saved draft refitted with a curved rim passed 748 viewer steps with 1,153 pieces across 44 listed IDs. Its cumulative model charges were $1.447134 and the verdict was also DIFFERENT. No physical build was tested.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

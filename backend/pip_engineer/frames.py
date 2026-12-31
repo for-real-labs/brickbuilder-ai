@@ -8,6 +8,7 @@ from .frond import curved_stem as build_stem
 from .frond import frond as build_frond
 from .frond import tapered_tip as build_tip
 from .loft import build as build_loft
+from .podium import podium as build_podium
 from .sculpture import tools_for
 from .sheet import pack
 
@@ -128,6 +129,40 @@ def bind(kit):
         put("87087", color, 0, 2, 9, 180, f=rail)
         return frame(0, 3.75, 9.5, pitch=-90, parent=rail)
 
+    def podium(color, f=WORLD):
+        return build_podium(put, raw, sheet, frame, color, f)
+
+    def core(x, y, z, rows, color, f=WORLD, width=4):
+        """Tie opposed side-stud banks to one grid. Return both skins and the lid."""
+        if (
+            type(rows) is not int
+            or not 1 <= rows <= 16
+            or width not in (2, 4)
+            or type(width) is not int
+        ):
+            raise KitError("Use 1..16 mounting rows and width 2 or 4")
+        mid = x + (width - 1) / 2
+        for i in range(rows):
+            h = y + 5 * i
+            for dx in range(0, width, 2):
+                put("11211", color, x + dx + 0.5, h, z, 0, f)
+                put("11211", color, x + dx + 0.5, h, z + 1, 180, f)
+            for level in (3, 4):
+                put(
+                    "3020" if width == 4 else "3022",
+                    color,
+                    mid,
+                    h + level,
+                    z + 0.5,
+                    0,
+                    f,
+                )
+        front = frame(x, y + 1.75, z - 0.5, pitch=90, parent=f)
+        rear = frame(
+            pitch=90, parent=frame(x + width - 1, y + 1.75, z + 1.5, yaw=180, parent=f)
+        )
+        return front, rear, frame(x, y + 5 * rows, z, parent=f)
+
     def spine(x, y, z, color, rows, f=WORLD):
         """Two studs wide. Side studs recur on 5-plate centers, exactly 2 studs apart."""
         if type(rows) is not int or not 1 <= rows <= 64:
@@ -153,4 +188,6 @@ def bind(kit):
         "pivot": pivot,
         "swivel": swivel,
         "spine": spine,
+        "core": core,
+        "podium": podium,
     }

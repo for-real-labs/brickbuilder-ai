@@ -89,3 +89,73 @@ for z in (0,-2):
     assert origins(expanded, "90370") == [eye]
     w.allowed_ids.remove("3001")
     assert expand(w, parts, 0, set(range(1, len(parts)))) is None
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="Requires meshes")
+@pytest.mark.parametrize("width,cap", [(2, "3022"), (4, "3020")])
+def test_spine_returns_both_mount_banks_and_top(tmp_path, width, cap):
+    w = Workshop()
+    w.allowed_ids = {"11211", cap, "3023", "3623", "3710", "3666", "3024"}
+    script = f"""F,B,T=core(0,0,0,4,272,width={width})
+for side in (F,B):
+    sheet([(x,z) for x in range({width}) for z in range(7)],321,0,f=side,layers=2,short=True,vertical=True)
+put("3024",0,0,0,0,f=T)
+"""
+    result = w.review(script, tmp_path)
+    assert result.guide, result.feedback
+    from pip_engineer.workshop import instances
+
+    parts = instances(w.runner.run(script).build)
+    assert parts[-1].xyz.tolist() == [0, -168, 0]
+    assert {int(q.matrix[2, 1]) for q in parts if q.color == 321} == {-1, 1}
+    assert sum(q.part == "11211" for q in parts) == 4 * width
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="Requires meshes")
+def test_podium_mounts_and_lid(tmp_path):
+    w = Workshop()
+    result = w.review('D=podium(0)\nput("3024",43,0,0,0,f=D)', tmp_path)
+    assert result.guide, result.feedback
+
+
+def test_sweep_checks_neighbors(monkeypatch):
+    from pip_engineer import sweep_fit as sf
+
+    monkeypatch.setattr(sf, "bounds", lambda row: ())
+    monkeypatch.setattr(sf, "make_pose", lambda row: row)
+    monkeypatch.setattr(sf, "hits", lambda x, y: x == y)
+    choices = {0: [((), 1), ((), 2)], 1: [((), 1)]}
+    assert sf.choose(choices, float("inf")) == {0: 1, 1: 0}
+    choices[0].pop()
+    assert sf.choose(choices, float("inf")) is None
+
+
+def test_short_end_preserves_local_frame_and_avoids_ambiguous_edits():
+    from pip_engineer.sweep_fit import shorten
+
+    source = 'put("61678",tone,0,0,-.5,90,f=mount)\n'
+    result = shorten(source)
+    assert (
+        result
+        == "put('3024', tone, 0, 0, 0, f=mount)\nput('11477', tone, 0, 1, 0.5, 0, f=mount)\n"
+    )
+    assert shorten(source * 2) is None
+    assert shorten(source.replace("90", "180")) is None
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").exists(), reason="Requires meshes")
+def test_swivel_fit_keys_by_world_origin():
+    from pip_engineer.sweep_fit import adjusted
+    from pip_engineer.workshop import instances
+
+    source = """F=frame(0,0,0,pitch=90)
+for x in (0,4):
+    A=swivel(x,0,0,0,20,272,f=F)
+"""
+    w = Workshop()
+    result = w.runner.run(adjusted(source, {(80, 0, 0): (1, 0, 0, 4, 1, 1, 0, 0)}))
+    assert not result.error, result.error
+    parts = instances(result.build)
+    assert len(parts) == 13
+    assert parts[0].xyz.tolist() == [0, 0, -8]
+    assert parts[6].xyz.tolist() == [100, 0, -8]

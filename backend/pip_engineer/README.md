@@ -346,3 +346,14 @@ a core behind the outer markings and searches twelve neck positions
 and angles against the photo. It submits only a verified assembly to
 the four-view comparison. This search needs an isolated reference
 with transparency. The loft helper itself is available on any subject.
+
+## Planning and checking depth
+
+For a supplied inventory, plan body dimensions and axes, the direction of the head and its projections, the separate wing planes and the available joints before writing the script. The plan describes intended geometry. Check the exported geometry in the four views and use the measured angles to catch flat projections. A mechanically valid draft can still receive a DIFFERENT rating.
+
+- `core(x,y,z,rows,color,width=4)` provides front and back mounting frames and a top frame. Attach the skins separately. Width 2 and 4 use different bridging plates.
+- `podium(0)` provides a rounded display base and returns its deck frame. The optional pool fitter requires an isolated circular foundation and independent transparent water sections. It skips water that supports other assemblies.
+- For front-mounted `swivel` and `frond` groups, the local search tries adjacent stud positions, standoff heights, yaw, joint direction, reach and blade offsets. It checks neighboring blades together while preserving the original sweep angles. It runs at most once per design loop, with a 150-second search limit. The script must pass the ordinary review again. See `before-clearance.py` for the previous version when a repair is kept.
+- The short-end repair recognizes one local 61678 cap at a colliding 87087 mount and tries a raised 11477 when both replacement IDs are available. The original is retained if the review fails to improve.
+
+These repairs use local geometry. They cannot infer hidden joints from one photo or establish physical strength.
