@@ -26,7 +26,6 @@ def assemble(prompt):
 @pytest.mark.parametrize(
     "small,big,axis",
     [
-        ("small officer", "bigger police officer", 1),
         ("pigeon", "pigeon with a long tail", 2),
         ("dwarf palm", "tall palm", 1),
         ("cherry blossom tree", "large cherry blossom tree", 1),
@@ -48,7 +47,6 @@ def test_sizes_change_physical_bounds(small, big, axis):
 @pytest.mark.parametrize(
     "prompt,joint,count",
     [
-        ("extra tall officer with a raised arm", "ball_joints", 2),
         ("rock pigeon", "locking_hinges", 2),
         ("timber cottage with chimney", "tilt_hinges", 8),
     ],
@@ -93,6 +91,8 @@ def test_photo_details_drive_verified_program(tmp_path):
 def test_variants_stay_within_subject():
     assert features.subject("palm with a curved trunk") == "woodland"
     assert features.subject("a police car") == "car"
+    assert studies.select("police officer", "figure") is None
+    assert studies.select("Conductor with peaked cap, badge and uniform", "figure") is None
     assert studies.select("a police car", "car") is None
     assert studies.select("a cherry tree beside a cottage", "architecture") is None
 
@@ -100,11 +100,6 @@ def test_variants_stay_within_subject():
 @pytest.mark.parametrize(
     "domain,prompt,name",
     [
-        (
-            "figure",
-            "Rail conductor figurine with peaked cap, badge and red uniform",
-            "officer",
-        ),
         ("bird", "A barred bird with short legs and folded wings", "pigeon"),
         ("woodland", "A curved trunk supporting arching green fronds", "palm"),
         (

@@ -1,19 +1,5 @@
 [
   {
-    "id": "uniform-jacket",
-    "mounts": [
-      "figure"
-    ],
-    "parts": [
-      "15068",
-      "3941"
-    ],
-    "feature": "uniform officer badge jacket",
-    "shape": "service belt pockets shoulders",
-    "how": "serviceJacket(waist,shirt,gold) returns the shoulder height for jointArm. Use x=-7 and 5, z=0.",
-    "benefit": "Side skins round the chest while the shoulders clear the swinging arms."
-  },
-  {
     "id": "timber-casement",
     "mounts": [
       "architecture"

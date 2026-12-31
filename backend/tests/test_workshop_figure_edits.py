@@ -89,3 +89,20 @@ def test_repair_uses_feedback_and_records_actual_parts(tmp_path, monkeypatch):
     results = notes.describe(tmp_path)["figure_edits"]["attempts"]
     assert [x["verified"] for x in results] == [False, True]
     assert repair.construct(CODE).report["figure_adaptation"]["retained"] == 146
+
+
+@pytest.mark.parametrize(
+    "prompt, photos, expected",
+    [
+        ("Police officer", (), True),
+        ("Standing police officer", (), False),
+        ("Police officer", ("portrait.jpg",), False),
+        ("Astronaut", (), False),
+    ],
+)
+def test_styling_does_not_displace_compatible_anatomy(prompt, photos, expected):
+    d = SimpleNamespace(
+        feature_plan={"domain": "figure"},
+        o=SimpleNamespace(strategy="G", workshop=True, prompt=prompt, photos=photos),
+    )
+    assert figure_edits.compatible(d) is expected

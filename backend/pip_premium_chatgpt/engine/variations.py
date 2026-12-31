@@ -17,9 +17,6 @@ FAMILIES = {
         "blossom": r"cherry blossom|sakura|flowering cherry|cherry tree",
         "winter-fir": r"(?:snow|winter|frost)\w*[^.\n]{0,50}(?:pine|spruce|fir|conifer)|(?:pine|spruce|fir|conifer)[^.\n]{0,50}(?:snow|winter|frost)\w*",
     },
-    "figure": {
-        "officer": r"police officer|policeman|policewoman|patrol officer|cop|officer"
-    },
     "architecture": {
         "glass-house": r"carport|mid[- ]century|glass facade",
         "timber-house": r"clapboard|timber cottage|scandinavian|nordic|(?:two|2)[- ]stor(?:y|ey) (?:[a-z]+ ){0,2}(?:cottage|house)",
@@ -30,7 +27,6 @@ BASES = {
     "palm": "fir-layered",
     "blossom": "maple-slender",
     "winter-fir": "fir-layered",
-    "officer": "waters-edge-seated-figure",
     "glass-house": "mountain-a-frame",
     "timber-house": "autumn-lakehouse",
 }
@@ -46,7 +42,6 @@ FORMS = {
             r"(?:wing bars|barred|striped)",
         )
     },
-    "figure": {"officer": (r"uniform", r"peaked cap", r"badge|duty belt")},
     "woodland": {
         "palm": (r"fronds", r"leaning|curved|arching", r"trunk"),
         "blossom": (r"pink", r"blooms|blossoms", r"branches|branching|canopy"),
@@ -106,26 +101,6 @@ section("Head")
 roundedHead(0,9,neck,{wing},{wing},0,{ring},{15 if pale else 288},{compact})
 section("Tail")
 trailingTail(0,0,y+9,{back},{back},{band},{tail})
-"""
-
-
-def uniform(text, color):
-    rise = size(text, 20, 25, 30)
-    if "extra tall" in text:
-        rise = 35
-    upper = rise // 5 - 1
-    forearm = 4 if rise == 20 else 6
-    angle = 95 if "raised" in text else 53
-    shirt = color(text, "uniform|jacket|shirt", 272)
-    skin = color(text, "skin", 19)
-    return f"""local shirt,skin,gold={shirt},{skin},297
-local waist=uniformLegs({rise},72)
-local shoulder=serviceJacket(waist,shirt,gold)
-section("Arms")
-jointArm(-7,0,shoulder,"L",{upper},{forearm},21,shirt,shirt,skin,"cuff")
-jointArm(5,0,shoulder,"R",{upper},{forearm},{angle},shirt,shirt,skin,"cuff")
-local cap=portraitHead(shoulder,skin)
-peakedCap(cap,shirt,gold)
 """
 
 
@@ -189,8 +164,6 @@ woodland(0,0,2,{h},"fir",{{288,15,288,15,15}},21,70,"layered")
 
 
 def program(name, text, color):
-    if name == "officer":
-        return uniform(text, color)
     if name == "pigeon":
         return bird(text)
     if name in FAMILIES["architecture"]:

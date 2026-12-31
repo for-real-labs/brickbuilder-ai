@@ -76,10 +76,9 @@ Use `--help` for the allowed example names. The car and tree outputs use native 
 
 ### Composing a different silhouette
 
-Seven more study programs combine sections for a walking pigeon, a uniformed figure, glass and timber houses, a palm, a flowering tree and a snowy conifer. The workshop checks request and photo details within the selected domain. Matching combinations of features can also suggest a program for an unfamiliar name. For example, a peaked cap, badge and uniform can suggest the standing jacket assembly. The designer can replace any section or write a different program.
+Six more study programs combine sections for a walking pigeon, glass and timber houses, a palm, a flowering tree and a snowy conifer. The workshop checks request and photo details within the selected domain. Matching combinations of features can also suggest a program for an unfamiliar name. Compatible humanoid requests such as “police officer” use the editable Water’s Edge figure by default. Explicit poses, supplied photos and movement requirements can change the starting point. The designer can replace any section or write a different program.
 
 ```sh
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "A bigger police officer with one raised arm" /tmp/officer
 python -m pip_premium_chatgpt.engine.premium_studies --prompt "One story timber cottage with a chimney" /tmp/cottage
 ```
 
